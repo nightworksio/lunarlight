@@ -243,5 +243,8 @@ describe('a PEM block', () => {
             'the label is not printable ASCII with single spaces or hyphens between words',
             'the block holds a private key, which is read and written as a PrivateKey',
         ]);
+        expect(kinds.map((kind) => new pem.PemError(kind).said.id)).toEqual(
+            kinds.map((kind) => `crypto.pem.${kind}`),
+        );
     });
 });

@@ -1,6 +1,10 @@
 // Why a certificate is not read, and why a chain of them does not vouch for its key, as the Rust
 // crate names each.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from '../messages.ts';
+
 /** Why a certificate is not read, by its name in every language. */
 export type X509Reason =
     | 'too_large'
@@ -12,17 +16,16 @@ export type X509Reason =
     | 'unreadable_constraints'
     | 'unreadable_list';
 
-const X509_SAYS: Readonly<Record<X509Reason, string>> = {
-    too_large: 'the certificate is larger than a certificate is read from',
-    malformed: 'the bytes are not one X.509 certificate in DER',
-    unreadable_key: "the certificate's key is not one that is read here",
-    negative_serial: "the certificate's serial number is negative, which a strict reading refuses",
-    null_parameters:
-        'the certificate names ECDSA with a NULL parameter, which a strict reading refuses',
-    unreadable_name: "one of the certificate's alternative names is not written as its kind is",
-    unreadable_constraints:
-        "the certificate's name constraints are not written as RFC 5280 writes them",
-    unreadable_list: 'the bytes are not one certificate revocation list in DER that is read here',
+/** What each reason means. */
+const X509_SAID: Readonly<Record<X509Reason, () => Message>> = {
+    too_large: () => messages.certificateTooLarge(),
+    malformed: () => messages.certificateMalformed(),
+    unreadable_key: () => messages.certificateUnreadableKey(),
+    negative_serial: () => messages.certificateNegativeSerial(),
+    null_parameters: () => messages.certificateNullParameters(),
+    unreadable_name: () => messages.certificateUnreadableName(),
+    unreadable_constraints: () => messages.certificateUnreadableConstraints(),
+    unreadable_list: () => messages.certificateUnreadableList(),
 };
 
 /**
@@ -33,14 +36,18 @@ const X509_SAYS: Readonly<Record<X509Reason, string>> = {
  * written as its kind is, and `unreadable_constraints` where the constraints are not written as RFC
  * 5280 writes them. A revocation list that is not read is `unreadable_list`.
  */
-export class X509Error extends Error {
+export class X509Error extends Error implements Says {
     override readonly name = 'X509Error';
     /** Why, by the name a vector expects. */
     readonly kind: X509Reason;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor(kind: X509Reason) {
-        super(X509_SAYS[kind]);
+        const message = X509_SAID[kind]();
+        super(message.english);
         this.kind = kind;
+        this.said = message.said;
     }
 }
 
@@ -62,37 +69,37 @@ export type ChainReason =
     | 'revoked'
     | 'revocation_unknown';
 
-const CHAIN_SAYS: Readonly<Record<ChainReason, string>> = {
-    empty: 'the chain holds no certificate',
-    too_long: 'the chain holds more certificates than a chain is read with',
-    critical_extension:
-        'a certificate of the chain marks critical an extension that is not understood',
-    out_of_date: 'a certificate of the chain does not hold at this moment',
-    unlinked: 'a certificate of the chain is not issued by the next one',
-    not_an_authority:
-        'a certificate of the chain signed another without being an authority that may',
-    path_too_long: 'an authority of the chain signed below more authorities than it allows',
-    unaccepted_algorithm:
-        'a certificate of the chain is signed under an algorithm that is not accepted',
-    unsigned: 'a certificate of the chain is not signed by its issuer',
-    no_root: 'the chain does not end in a certificate one of the roots signed',
-    unreadable_constraints:
-        'the name constraints of an authority of the chain are not ones that are read here',
-    uncompared_name:
-        "a certificate of the chain bears a name that cannot be held to its authority's name constraints",
-    outside_constraints: 'a certificate of the chain bears a name its authority may not vouch for',
-    revoked: 'a certificate of the chain is one its issuer has taken back',
-    revocation_unknown: 'no revocation list answers for a certificate of the chain at this moment',
+/** What each rule a chain breaks means. */
+const CHAIN_SAID: Readonly<Record<ChainReason, () => Message>> = {
+    empty: () => messages.chainEmpty(),
+    too_long: () => messages.chainTooLong(),
+    critical_extension: () => messages.chainCriticalExtension(),
+    out_of_date: () => messages.chainOutOfDate(),
+    unlinked: () => messages.chainUnlinked(),
+    not_an_authority: () => messages.chainNotAnAuthority(),
+    path_too_long: () => messages.chainPathTooLong(),
+    unaccepted_algorithm: () => messages.chainUnacceptedAlgorithm(),
+    unsigned: () => messages.chainUnsigned(),
+    no_root: () => messages.chainNoRoot(),
+    unreadable_constraints: () => messages.chainUnreadableConstraints(),
+    uncompared_name: () => messages.chainUncomparedName(),
+    outside_constraints: () => messages.chainOutsideConstraints(),
+    revoked: () => messages.chainRevoked(),
+    revocation_unknown: () => messages.chainRevocationUnknown(),
 };
 
 /** Why a chain does not vouch for its key, by the first rule it breaks. */
-export class ChainError extends Error {
+export class ChainError extends Error implements Says {
     override readonly name = 'ChainError';
     /** Why, by the name a vector expects. */
     readonly kind: ChainReason;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor(kind: ChainReason) {
-        super(CHAIN_SAYS[kind]);
+        const message = CHAIN_SAID[kind]();
+        super(message.english);
         this.kind = kind;
+        this.said = message.said;
     }
 }

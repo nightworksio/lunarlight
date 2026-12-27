@@ -11,7 +11,9 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { civil } from '@nightworksio/lunarlight-calendar';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
+import * as messages from '../messages.ts';
 import { CryptoError } from '../agreement.ts';
 import { type Algorithm, type KeyKind, curveOf, fits } from '../algorithm.ts';
 import {
@@ -116,18 +118,17 @@ export type MadeReason =
     | 'unpaired'
     | 'outside_constraints';
 
-const MADE_SAYS: Readonly<Record<MadeReason, string>> = {
-    no_name: 'a certificate is made out to at least one name or address',
-    name: "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens",
-    common_name: `a common name is of one to ${MOST_COMMON_NAME} characters, none of them a control character`,
-    dates: 'a certificate holds from a date to a later one, each from the year 0 to the year 9999',
-    algorithm:
-        'the algorithm is not one a certificate is signed under here with a key of this kind',
-    not_an_authority:
-        'a certificate is issued by one that is an authority, may sign certificates and has a name',
-    unreadable_constraints: 'the name constraints of the authority are not ones that are read here',
-    unpaired: "the authority's key is not the one its certificate is for",
-    outside_constraints: 'the certificate would bear a name its authority may not vouch for',
+/** What each reason means. */
+const MADE_SAID: Readonly<Record<MadeReason, () => Message>> = {
+    no_name: () => messages.madeNoName(),
+    name: () => messages.madeName(),
+    common_name: () => messages.madeCommonName(MOST_COMMON_NAME),
+    dates: () => messages.madeDates(),
+    algorithm: () => messages.madeAlgorithm(),
+    not_an_authority: () => messages.madeNotAnAuthority(),
+    unreadable_constraints: () => messages.madeUnreadableConstraints(),
+    unpaired: () => messages.madeUnpaired(),
+    outside_constraints: () => messages.madeOutsideConstraints(),
 };
 
 /**
@@ -137,14 +138,18 @@ const MADE_SAYS: Readonly<Record<MadeReason, string>> = {
  * certificate too large to be read is refused with the {@link X509Error} `too_large`, and a key
  * the implementation of the ports refuses with its `CryptoError`.
  */
-export class MadeError extends Error {
+export class MadeError extends Error implements Says {
     override readonly name = 'MadeError';
     /** Why, by the name a vector expects. */
     readonly kind: MadeReason;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor(kind: MadeReason) {
-        super(MADE_SAYS[kind]);
+        const message = MADE_SAID[kind]();
+        super(message.english);
         this.kind = kind;
+        this.said = message.said;
     }
 }
 

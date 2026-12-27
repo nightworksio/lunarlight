@@ -217,6 +217,13 @@ test('an error says why and names the secret but never the key', () => {
     expect(new KeyError('too_large').message).toBe(
         'the key cannot be read: it is larger than a key is read',
     );
+    expect(JSON.parse(JSON.stringify(error.said))).toEqual({
+        id: 'crypto.unread',
+        arguments: {
+            key: { id: 'crypto.key.named', arguments: { name: 'SIGNING_KEY' } },
+            reason: { id: 'crypto.reason.armour', arguments: {} },
+        },
+    });
     // Each reason, as the crate's `Reason` says it.
     for (const [reason, says] of [
         ['encoding', 'its bytes are not written as the structure of a key is'],

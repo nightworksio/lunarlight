@@ -162,6 +162,7 @@ test('every refusal has a name and says what it is', () => {
     for (const [kind, message] of certificates) {
         const error = new X509Error(kind);
         expect([error.name, error.kind, error.message]).toEqual(['X509Error', kind, message]);
+        expect(error.said.id).toBe(`crypto.certificate.${kind}`);
     }
     const chains: readonly [x509.ChainReason, string][] = [
         ['empty', 'the chain holds no certificate'],
@@ -204,9 +205,14 @@ test('every refusal has a name and says what it is', () => {
     for (const [kind, message] of chains) {
         const error = new ChainError(kind);
         expect([error.name, error.kind, error.message]).toEqual(['ChainError', kind, message]);
+        expect(error.said.id).toBe(`crypto.chain.${kind}`);
         const token = new JwsError(error);
         expect([token.kind, token.chain]).toEqual([kind, error]);
         expect(token.message).toBe(`the token's certificates do not vouch for its key: ${message}`);
+        expect(JSON.parse(JSON.stringify(token.said))).toEqual({
+            id: 'crypto.jws.chain',
+            arguments: { reason: { id: `crypto.chain.${kind}`, arguments: {} } },
+        });
     }
     expect(new JwsError('malformed').chain).toBeUndefined();
 });

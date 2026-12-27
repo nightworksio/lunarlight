@@ -216,6 +216,7 @@ test('each refusal has its name and says what is wrong', () => {
         expect(error.kind).toBe(kind);
         expect(error.name).toBe('PasswordError');
         expect(error.message).not.toBe('');
+        expect(error.said.id).toBe(`crypto.password.${kind}`);
     }
 });
 

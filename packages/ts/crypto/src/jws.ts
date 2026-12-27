@@ -20,7 +20,9 @@
 import { type Bytes, jsonUnique, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
+import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import { type Algorithm, fromJws, keyOf } from './algorithm.ts';
 import { type Jwk, type JwkSet } from './jwk.ts';
 import type { PrivateKey, SharedKey } from './private.ts';
@@ -51,34 +53,33 @@ export type JwsReason =
     | ChainReason;
 
 /** What each refusal means. */
-const SAYS: Readonly<Record<Exclude<JwsReason, ChainReason>, string>> = {
-    malformed: 'the token is not a JWS in its compact form',
-    algorithm: 'the token is signed with an algorithm that is not accepted',
-    critical:
-        'the token marks a member of its header as critical, an extension that is not understood',
-    unknown_key: 'the token names a key that is not among the keys given',
-    unfit_key: 'the key the token names is not one for the algorithm it is signed with',
-    unusable_key:
-        'the key the token names cannot be read or is refused; check the keys that were given',
-    wrong_signature: "the token's signature is not its key's",
+const SAID: Readonly<Record<Exclude<JwsReason, ChainReason>, () => Message>> = {
+    malformed: () => messages.jwsMalformed(),
+    algorithm: () => messages.jwsAlgorithm(),
+    critical: () => messages.jwsCritical(),
+    unknown_key: () => messages.jwsUnknownKey(),
+    unfit_key: () => messages.jwsUnfitKey(),
+    unusable_key: () => messages.jwsUnusableKey(),
+    wrong_signature: () => messages.jwsWrongSignature(),
 };
 
 /** Why a token is refused before or while its signature is checked. It never quotes the token. */
-export class JwsError extends Error {
+export class JwsError extends Error implements Says {
     override readonly name = 'JwsError';
     /** Why, by the name a vector expects. */
     readonly kind: JwsReason;
     /** Where the certificates the token carries do not vouch for its key, why. */
     readonly chain: ChainError | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor(kind: Exclude<JwsReason, ChainReason> | ChainError) {
-        super(
-            kind instanceof ChainError
-                ? `the token's certificates do not vouch for its key: ${kind.message}`
-                : SAYS[kind],
-        );
+        const message =
+            kind instanceof ChainError ? messages.jwsChain(messageOf(kind)) : SAID[kind]();
+        super(message.english);
         this.kind = kind instanceof ChainError ? kind.kind : kind;
         this.chain = kind instanceof ChainError ? kind : undefined;
+        this.said = message.said;
     }
 }
 

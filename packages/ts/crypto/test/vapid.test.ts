@@ -272,6 +272,7 @@ test('each refusal says why', () => {
         expect(error.kind).toBe(kind);
         expect(error.name).toBe('VapidError');
         expect(error.message).toContain(says);
+        expect(error.said.id).toBe(`crypto.vapid.${kind}`);
         expect(error).toBeInstanceOf(TypeError);
     }
 });

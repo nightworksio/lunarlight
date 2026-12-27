@@ -312,6 +312,7 @@ test('a refusal is named and says why', () => {
         const error = new MadeError(kind);
         expect(error.kind).toBe(kind);
         expect(error.message).not.toBe('');
+        expect(error.said.id).toBe(`crypto.made.${kind}`);
         expect(error.name).toBe('MadeError');
     }
 });

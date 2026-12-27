@@ -55,7 +55,9 @@ import {
     fromBase64Unpadded,
 } from '@nightworksio/lunarlight-encoding';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import { argon2id } from './password/argon2.ts';
 import { bcrypt } from './password/bcrypt.ts';
 
@@ -303,31 +305,35 @@ export type PasswordReason =
     | 'nul_byte'
     | 'unsalted';
 
-const SAYS: Readonly<Record<PasswordReason, string>> = {
-    malformed: 'the text is not a password hash in a form that is read here',
-    unsupported:
-        'the hash is of a variant or a version not read here: Argon2id is read at version 19',
-    too_costly: 'the hash costs more to check than is allowed here',
-    invalid: 'no hash is made with these parameters or this salt',
-    below_floor: `the hash would cost less than the floor: Argon2id of ${FLOOR_ARGON2_WORK} KiB times its passes, such as 7 MiB and five passes, bcrypt at cost ${FLOOR_BCRYPT_COST}, or Qt's form at ${FLOOR_QT_ITERATIONS} iterations`,
-    too_long: `the password is longer than the ${MOST_BCRYPT_BYTES} bytes bcrypt reads`,
-    nul_byte: 'the password holds a NUL, where bcrypt stops reading',
-    unsalted: 'no random bytes could be drawn for the salt',
+/** What each refusal means. */
+const SAID: Readonly<Record<PasswordReason, () => Message>> = {
+    malformed: () => messages.passwordMalformed(),
+    unsupported: () => messages.passwordUnsupported(),
+    too_costly: () => messages.passwordTooCostly(),
+    invalid: () => messages.passwordInvalid(),
+    below_floor: () => messages.passwordBelowFloor(),
+    too_long: () => messages.passwordTooLong(),
+    nul_byte: () => messages.passwordNulByte(),
+    unsalted: () => messages.passwordUnsalted(),
 };
 
 /**
  * A hash that is not read or made, and why. It names what is wrong and never the password or the
  * hash. A value that is wrong, so a `TypeError`.
  */
-export class PasswordError extends TypeError {
+export class PasswordError extends TypeError implements Says {
     override readonly name = 'PasswordError';
     /** Why, by the name a vector expects. */
     readonly kind: PasswordReason;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** Refused for `kind`, where `cause` is what the host threw, if it threw. */
     constructor(kind: PasswordReason, options?: ErrorOptions) {
-        super(SAYS[kind], options);
+        const message = SAID[kind]();
+        super(message.english, options);
         this.kind = kind;
+        this.said = message.said;
     }
 }
 

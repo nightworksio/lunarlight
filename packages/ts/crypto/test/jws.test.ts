@@ -296,6 +296,7 @@ describe('a token', () => {
             const error = new JwsError(kind);
             expect([error.kind, error.name]).toEqual([kind, 'JwsError']);
             expect(error.message.startsWith('the ')).toBe(true);
+            expect(error.said.id).toBe(`crypto.jws.${kind}`);
         }
     });
 });

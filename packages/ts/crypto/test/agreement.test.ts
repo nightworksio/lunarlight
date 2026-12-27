@@ -138,18 +138,23 @@ test('each failure names its kind and the secret', () => {
     expect(new CryptoError('wrong_key', undefined, 'EcdsaP384Sha384').message).toContain(
         'give an EC key on P-384',
     );
-    expect(new CryptoError('wrong_key').message).toBe(
-        'the key is not a key the algorithm signs or verifies with',
-    );
     expect(new CryptoError('unsupported', undefined, 'RsaPssSha384').message).toBe(
         'no signature of PS384 is made or checked here',
-    );
-    expect(new CryptoError('unsupported').message).toBe(
-        'no signature of the algorithm is made or checked here',
     );
     expect(new CryptoError('unsupported', undefined, 'EcdsaP256Sha384').message).toBe(
         'no signature of ES384 on P-256 is made or checked here',
     );
+    const crossed = new CryptoError('unsupported', undefined, 'EcdsaP384Sha256');
+    expect(crossed.message).toBe('no signature of ES256 on P-384 is made or checked here');
+    expect(JSON.parse(JSON.stringify(crossed.said))).toEqual({
+        id: 'crypto.failure.unsupported',
+        arguments: {
+            algorithm: {
+                id: 'crypto.algorithm.on_curve',
+                arguments: { name: 'ES256', curve: 'P-384' },
+            },
+        },
+    });
     // Each kind of key, as the crate's `KeyKind` reads, by an algorithm that takes it.
     const kinds: readonly (readonly [Algorithm, string])[] = [
         ['HmacSha256', 'a shared secret'],
@@ -204,7 +209,9 @@ test('a key that cannot be read is a crypto error that says what the key error s
         unread,
     ]);
     expect(error).toBeInstanceOf(CryptoError);
-    expect(new CryptoError('unread').message).toBe('the key cannot be read');
+    // What it says is the key error's message, by its id, and only it has a cause.
+    expect(JSON.stringify(error.said)).toBe(JSON.stringify((unread as KeyError).said));
+    expect(Object.hasOwn(new CryptoError('refused'), 'cause')).toBe(false);
 });
 
 test('a kind of key with no public half here is named', () => {
@@ -217,7 +224,5 @@ test('a kind of key with no public half here is named', () => {
     expect(new CryptoError('unsupported_key', 'APP_KEY', undefined, 'ed25519').message).toBe(
         'no public key of the key APP_KEY, an Ed25519 key, is given here',
     );
-    expect(new CryptoError('unsupported_key').message).toBe(
-        'no public key of a key of its kind is given here',
-    );
+    expect(unnamed.said.id).toBe('crypto.failure.unsupported_key');
 });

@@ -12,26 +12,33 @@
 
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import type { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import { PRIVATE_KEY, armour as armoured, unarmour as unarmoured } from './der.ts';
 
 /** Why a block is not written or not read: the name it has in every language. */
 export type PemReason = 'armour' | 'label' | 'private';
 
-const MESSAGES: Readonly<Record<PemReason, string>> = {
-    armour: 'the text is not one PEM block with nothing around it',
-    label: 'the label is not printable ASCII with single spaces or hyphens between words',
-    private: 'the block holds a private key, which is read and written as a PrivateKey',
+/** What each refusal means. */
+const SAID: Readonly<Record<PemReason, () => Message>> = {
+    armour: () => messages.pemArmour(),
+    label: () => messages.pemLabel(),
+    private: () => messages.pemPrivate(),
 };
 
 /** Why a block is not written or not read. It names what is wrong and never a part of the block. */
-export class PemError extends TypeError {
+export class PemError extends TypeError implements Says {
     override readonly name = 'PemError';
     readonly kind: PemReason;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor(kind: PemReason) {
-        super(MESSAGES[kind]);
+        const message = SAID[kind]();
+        super(message.english);
         this.kind = kind;
+        this.said = message.said;
     }
 }
 

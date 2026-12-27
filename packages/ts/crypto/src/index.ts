@@ -101,6 +101,7 @@ export {
     AuthSecret,
     CryptoError,
     FEWEST_RECORD_BYTES,
+    type Failed,
     type Failure,
     MOST_PUSH_BYTES,
     PUSH_RECORD_SIZE,

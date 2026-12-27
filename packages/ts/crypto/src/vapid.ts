@@ -9,7 +9,9 @@
 import { type Bytes, longerThan, secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import { curveLength } from './algorithm.ts';
 import { KeyError } from './error.ts';
 import { type Sign, sign } from './jws.ts';
@@ -42,24 +44,27 @@ const UNENCODED = /^[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]*$/u;
 export type VapidReason = 'curve' | 'unpaired' | 'subject' | 'audience' | 'lifetime';
 
 /** What each refusal means. */
-const SAYS: Readonly<Record<VapidReason, string>> = {
-    curve: 'the key is not an EC key on P-256, which ES256 signs with',
-    unpaired:
-        'the key carries no public half beside it; give it as a JWK, as the base64url pair, or as PEM written with its public point',
-    subject: `the contact is not a mailto: address or an https: address of at most ${MOST_SUBJECT_BYTES} bytes`,
-    audience: `the push service is not named by an https origin of at most ${MOST_AUDIENCE_BYTES} bytes`,
-    lifetime: `a token is good for at least a second and at most ${MOST_LIFETIME / 3600} hours`,
+const SAID: Readonly<Record<VapidReason, () => Message>> = {
+    curve: () => messages.vapidCurve(),
+    unpaired: () => messages.vapidUnpaired(),
+    subject: () => messages.vapidSubject(MOST_SUBJECT_BYTES),
+    audience: () => messages.vapidAudience(MOST_AUDIENCE_BYTES),
+    lifetime: () => messages.vapidLifetime(MOST_LIFETIME / 3600),
 };
 
 /** A VAPID key, contact or token that is refused, and why. A value that is wrong, so a `TypeError`. */
-export class VapidError extends TypeError {
+export class VapidError extends TypeError implements Says {
     override readonly name = 'VapidError';
     /** Why, by the name a vector expects. */
     readonly kind: VapidReason;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor(kind: VapidReason) {
-        super(SAYS[kind]);
+        const message = SAID[kind]();
+        super(message.english);
         this.kind = kind;
+        this.said = message.said;
     }
 }
 

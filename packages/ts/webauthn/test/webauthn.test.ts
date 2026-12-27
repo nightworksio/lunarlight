@@ -247,7 +247,7 @@ describe('a ceremony checked', () => {
         const party = RelyingParty.fromJson(text(registration['configuration']));
         const ceremony = Ceremony.fromJson(text(registration['ceremony']));
         const response = RegistrationResponse.fromJson(text(registration['response']));
-        const refused = new CryptoError('unsupported');
+        const refused = new CryptoError('unsupported', undefined, 'Ed25519');
         const unsupported = () => Promise.reject(refused);
         const error = await party
             .register(ceremony, response, NOW, unsupported)
@@ -431,7 +431,7 @@ test('a key that fails for what is no refusal of its bytes passes that on', () =
 
 test('a refusal passes on the refusal of what it read, as what it is', () => {
     const key = new KeyError('encoding');
-    const crypto = new CryptoError('unsupported');
+    const crypto = new CryptoError('unsupported', undefined, 'Ed25519');
     const certificate = new x509.X509Error('malformed');
     const chain = new x509.ChainError('no_root');
     const of = (kind: Kind, cause: KeyError | CryptoError | x509.X509Error | x509.ChainError) => {

@@ -20,3 +20,8 @@ groups = ["explained.failure", "explained.jws", "explained.key", "explained.pass
 language = "rust"
 file = "src/x509/explained.rs"
 groups = ["explained.certificate", "explained.chain", "explained.made"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/crypto/src/messages.ts"
+groups = ["algorithm", "certificate", "chain", "failure", "jws", "key", "kind", "made", "password", "pem", "reason", "unread", "vapid"]

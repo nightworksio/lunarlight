@@ -4,9 +4,11 @@
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
+import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import { type Algorithm, type KeyKind, keyOf, nameOf } from './algorithm.ts';
-import { KeyError } from './error.ts';
+import { KeyError, theKey } from './error.ts';
 
 /** The bytes of an uncompressed point on P-256: `0x04`, then `x` and `y`. */
 export const AGREEMENT_PUBLIC_LENGTH = 65;
@@ -183,51 +185,83 @@ export type Failure =
     | 'uncodable';
 
 /** A kind of key, as a sentence names it. */
-const KINDS: Readonly<Record<KeyKind, string>> = {
-    shared: 'a shared secret',
-    rsa: 'an RSA key',
-    ec_p256: 'an EC key on P-256',
-    ec_p384: 'an EC key on P-384',
-    ed25519: 'an Ed25519 key',
-    ml_dsa_44: 'an ML-DSA-44 key',
-    ml_dsa_65: 'an ML-DSA-65 key',
-    ml_dsa_87: 'an ML-DSA-87 key',
+const KINDS: Readonly<Record<KeyKind, () => Message>> = {
+    shared: () => messages.kindShared(),
+    rsa: () => messages.kindNamed('RSA'),
+    ec_p256: () => messages.kindEc('P-256'),
+    ec_p384: () => messages.kindEc('P-384'),
+    ed25519: () => messages.kindNamed('Ed25519'),
+    ml_dsa_44: () => messages.kindNamed('ML-DSA-44'),
+    ml_dsa_65: () => messages.kindNamed('ML-DSA-65'),
+    ml_dsa_87: () => messages.kindNamed('ML-DSA-87'),
 };
 
-/**
- * What each failure means, about the key it names, the algorithm it was handed for and the kind of
- * key it is.
- */
-const SAYS: Readonly<
-    Record<
-        Failure,
-        (key: string, algorithm: Algorithm | undefined, kind: KeyKind | undefined) => string
-    >
-> = {
-    wrong_key: (key, algorithm) =>
-        algorithm === undefined
-            ? `${key} is not a key the algorithm signs or verifies with`
-            : `${key} is not a key ${nameOf(algorithm)} signs or verifies with; give ${KINDS[keyOf(algorithm)]}`,
-    refused: (key) =>
-        `${key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with`,
-    unsupported: (_, algorithm) =>
-        `no signature of ${algorithm === undefined ? 'the algorithm' : nameOf(algorithm)} is made or checked here`,
-    unsupported_key: (key, _, kind) => {
-        const what = kind === undefined ? 'a key of its kind' : KINDS[kind];
-        return key === 'the key'
-            ? `no public key of ${what} is given here`
-            : `no public key of ${key}, ${what}, is given here`;
-    },
-    // A key error's own message is what a crypto error made of one says (`CryptoError.unread`).
-    unread: (key) => `${key} cannot be read`,
-    unsealable: (key) => `nothing can be sealed under ${key} here`,
-    unsealed: (key) =>
-        `what was sealed under ${key} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since`,
-    too_long: () =>
-        `the value is longer than the ${MOST_PUSH_BYTES} bytes it may have to be sealed`,
-    uncodable: () =>
-        'a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes',
+/** The algorithms with the hash of the other curve, by the ECDSA and the curve each is. */
+const CROSSED: Readonly<Partial<Record<Algorithm, () => Message>>> = {
+    EcdsaP256Sha384: () => messages.algorithmOnCurve('ES384', 'P-256'),
+    EcdsaP384Sha256: () => messages.algorithmOnCurve('ES256', 'P-384'),
 };
+
+/** `algorithm`, as a sentence names it. */
+function called(algorithm: Algorithm): Message {
+    return CROSSED[algorithm]?.() ?? messages.algorithmNamed(nameOf(algorithm));
+}
+
+/**
+ * What a {@link CryptoError} is made of: its failure, the name of the secret the key was read from,
+ * and what the failure is about, an algorithm or a kind of key; or the error of a key that could
+ * not be read.
+ */
+export type Failed =
+    | readonly [
+          kind: 'refused' | 'unsealable' | 'unsealed' | 'too_long' | 'uncodable',
+          secretName?: string | undefined,
+          algorithm?: undefined,
+          keyKind?: undefined,
+      ]
+    | readonly [
+          kind: 'wrong_key' | 'unsupported',
+          secretName: string | undefined,
+          algorithm: Algorithm,
+          keyKind?: undefined,
+      ]
+    | readonly [
+          kind: 'unsupported_key',
+          secretName: string | undefined,
+          algorithm: undefined,
+          keyKind: KeyKind,
+      ]
+    | readonly [kind: 'unread', error: KeyError, algorithm?: undefined, keyKind?: undefined];
+
+/** What the error of `failed` says. A key that cannot be read says so itself. */
+function saying(failed: Failed): Message {
+    if (failed[0] === 'unread') {
+        return messageOf(failed[1]);
+    }
+    const key = theKey(failed[1]);
+    switch (failed[0]) {
+        case 'wrong_key':
+            return messages.failureWrongKey(key, called(failed[2]), KINDS[keyOf(failed[2])]());
+        case 'refused':
+            return messages.failureRefused(key);
+        case 'unsupported':
+            return messages.failureUnsupported(called(failed[2]));
+        case 'unsupported_key': {
+            const kind = KINDS[failed[3]]();
+            return failed[1] === undefined
+                ? messages.failureUnsupportedKey(kind)
+                : messages.failureUnsupportedKeyNamed(key, kind);
+        }
+        case 'unsealable':
+            return messages.failureUnsealable(key);
+        case 'unsealed':
+            return messages.failureUnsealed(key);
+        case 'too_long':
+            return messages.failureTooLong(MOST_PUSH_BYTES);
+        case 'uncodable':
+            return messages.failureUncodable(FEWEST_RECORD_BYTES);
+    }
+}
 
 /**
  * Why an implementation of the ports could not do what it was asked, as Rust's `CryptoError` says
@@ -238,7 +272,7 @@ const SAYS: Readonly<
  * sealing and opening. It names the secret the key was read from, where it has one, and never
  * quotes a key.
  */
-export class CryptoError extends Error {
+export class CryptoError extends Error implements Says {
     override readonly name = 'CryptoError';
     /** The failure's name, the word a vector expects. */
     readonly kind: Failure;
@@ -248,19 +282,19 @@ export class CryptoError extends Error {
     readonly algorithm: Algorithm | undefined;
     /** The kind of the key, of a kind no public half of is given here. */
     readonly keyKind: KeyKind | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
-    constructor(kind: Failure, secretName?: string, algorithm?: Algorithm, keyKind?: KeyKind) {
-        super(
-            SAYS[kind](
-                secretName === undefined ? 'the key' : `the key ${secretName}`,
-                algorithm,
-                keyKind,
-            ),
-        );
+    constructor(...failed: Failed) {
+        const message = saying(failed);
+        const [kind, about, algorithm, keyKind] = failed;
+        const unread = about instanceof KeyError ? about : undefined;
+        super(message.english, unread === undefined ? undefined : { cause: unread });
         this.kind = kind;
-        this.secretName = secretName;
+        this.secretName = about instanceof KeyError ? about.secretName : about;
         this.algorithm = algorithm;
         this.keyKind = keyKind;
+        this.said = message.said;
     }
 
     /**
@@ -269,10 +303,7 @@ export class CryptoError extends Error {
      * key read and used in one step.
      */
     static unread(error: KeyError): CryptoError {
-        const unread = new CryptoError('unread', error.secretName);
-        unread.message = error.message;
-        Object.defineProperty(unread, 'cause', { value: error });
-        return unread;
+        return new CryptoError('unread', error);
     }
 }
 
