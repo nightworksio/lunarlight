@@ -155,7 +155,8 @@ let refused = locks.try_lock("notes/2").expect_err("the bound is one key");
 assert_eq!(refused.kind(), "too_many_keys");
 ```
 
-See the [crate README](../../crates/lunarlight-lock/README.md) and
+It reaches no further than its process. [`claim`](storage.md#claim) is the
+lock between processes. See the [crate README](../../crates/lunarlight-lock/README.md) and
 [the spec](../spec/l0.md).
 
 ## `calendar`

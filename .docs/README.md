@@ -155,6 +155,8 @@ the areas.
   migrations.
 - [`native`](components/egress.md#native),
   [`trace-grpc`](components/observing.md#trace): what native hosts share.
+- [`claim`](components/storage.md#claim): a lock held across processes, in a
+  file that says who holds it.
 - [`open`](components/web.md#open): a page of this machine, opened in the
   person's browser.
 

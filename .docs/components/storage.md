@@ -12,6 +12,7 @@ and in a test.
 | [`sql`](#sql) | statements written by hand, their rows and pages, and migrations | yes | | |
 | [`files`](#files) | files below a directory, written whole or not at all | yes | | |
 | [`files-*` backends](#the-backends) | the files port over a disk or a bucket | yes | | |
+| [`claim`](#claim) | a lock held across processes, in a file that says who holds it | yes | | |
 
 ## `store`
 
@@ -216,6 +217,42 @@ grant. A link is a secret until it expires.
 See the
 [crate README](../../crates/lunarlight-files/README.md) and
 [the spec](../spec/l3-storage.md).
+
+## `claim`
+
+A lock between processes: a job that two of them start at once is done by
+one. The claim is a file that names its holder, and one whose holder is
+gone is taken over:
+
+<!-- from: crates/lunarlight-claim/src/lib.rs -->
+
+```rust
+let claim = Claim::new(&files, &timer, Unasked, directory, lifetime)?;
+
+let Taken::Held(mut held) = claim.wait("the nightly import", lifetime).await? else {
+    return Ok(());
+};
+let done = claim.during(&mut held, async { "imported" }).await?;
+assert_eq!(done, Some("imported"));
+assert!(claim.release(held).await?);
+```
+
+`Presence` says whether a holder lives.
+[`claim-std`](../../crates/lunarlight-claim-std/README.md) answers it for a
+machine with a disk, by a lock the system lets go of as a process ends.
+Where nobody can say, as of another machine, a holder is gone once it was
+silent for its whole lifetime.
+
+`held.fence()` is higher each time the claim is taken. Send it with each
+write and refuse a lower one, and a holder that lost its claim and does not
+know it writes nothing.
+
+For a turn between the tasks of one process, take
+[`lock`](time.md#lock); between processes that share a database, the lease
+of [`store`](#store). See the
+[crate README](../../crates/lunarlight-claim/README.md),
+[the spec](../spec/l3-storage.md) and
+[`vectors/claim`](../../vectors/claim).
 
 ## The backends
 
