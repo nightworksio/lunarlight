@@ -3749,6 +3749,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-lock",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-units",

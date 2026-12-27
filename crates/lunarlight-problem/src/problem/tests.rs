@@ -1,6 +1,7 @@
 use std::error::Error as _;
 use std::time::Duration;
 
+use lunarlight_said::{Message, Said};
 use serde_json::json;
 
 use super::*;
@@ -268,8 +269,66 @@ fn a_member_a_problem_does_not_take_is_refused_by_its_reason() {
 fn a_problem_shows_a_member_s_name_and_prints_none_of_it() {
     let problem = a_problem().with_member("token", "\"hunter2\"").unwrap();
     let shown = format!("{problem:?}");
-    assert!(shown.contains(r#"members: Some(["token"])"#), "{shown}");
+    assert!(shown.contains(r#"members: ["token"]"#), "{shown}");
     assert!(!shown.contains("hunter2"));
     assert!(!problem.to_string().contains("token"));
     assert!(problem.document().ends_with(r#","token":"hunter2"}"#));
+}
+
+fn a_problem_of_messages() -> Problem {
+    let what = Message::new("acme.shipped.what", "Order 7 shipped.".to_owned())
+        .public("order", "7")
+        .private("customer", "Robert");
+    let means = Message::plain("acme.shipped.means", "It cannot be changed.");
+    let todo = Message::plain("acme.shipped.todo", "Return it.");
+    Problem::saying(ACME_E0001, &what, &means, &todo)
+}
+
+#[test]
+fn a_problem_of_messages_says_their_english_and_keeps_what_they_say() {
+    let problem = a_problem_of_messages();
+    let sentences = [problem.what(), problem.means(), problem.todo()];
+    assert_eq!(
+        sentences,
+        ["Order 7 shipped.", "It cannot be changed.", "Return it."]
+    );
+    let said = problem.said().unwrap();
+    let ids = [said.what(), said.means(), said.todo()].map(Said::id);
+    assert_eq!(
+        ids,
+        [
+            "acme.shipped.what",
+            "acme.shipped.means",
+            "acme.shipped.todo"
+        ]
+    );
+    assert_eq!(a_problem().said(), None);
+    assert_ne!(
+        problem,
+        Problem::new(
+            ACME_E0001,
+            "Order 7 shipped.",
+            "It cannot be changed.",
+            "Return it."
+        )
+    );
+}
+
+#[test]
+fn what_a_problem_says_is_in_its_document_between_its_wait_and_its_cause() {
+    let problem = a_problem_of_messages()
+        .with_member("cut", "false")
+        .unwrap()
+        .with_retry_after(Duration::from_secs(2))
+        .caused_by(closed());
+    let document = problem.document();
+    let said = concat!(
+        r#""retry_after":2,"message":{"#,
+        r#""detail":{"id":"acme.shipped.what","arguments":{"order":"7","customer":null}},"#,
+        r#""means":{"id":"acme.shipped.means","arguments":{}},"#,
+        r#""todo":{"id":"acme.shipped.todo","arguments":{}}},"cause":{"#,
+    );
+    assert!(document.contains(said), "{document}");
+    assert!(document.ends_with(r#"},"cut":false}"#), "{document}");
+    assert!(!format!("{problem:?}").contains("Robert"));
 }

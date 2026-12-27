@@ -65,6 +65,9 @@ lunarlight-ip = { workspace = true, optional = true }
 lunarlight-lines.workspace = true
 lunarlight-lock = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
+# What a problem says, as messages: the ids and the arguments beside the
+# English, for whoever reads the document in another language.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-units = { workspace = true, optional = true }
 serde.workspace = true

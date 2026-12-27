@@ -21,6 +21,10 @@
 //!   and a JSON value, written into the document after its own members.
 //!   Names and values are bounded, and a [`MemberError`] says why one is
 //!   refused. A problem shows a member by its name alone.
+//! - [`Problem::saying`], a problem whose sentences are messages of a
+//!   catalog: its document holds each one's id and public arguments beside
+//!   the English, in the member `message`, so whoever reads it can say it
+//!   in another language. [`Sentences`] are what was said.
 //! - [`codes!`], which declares a project's codes, each a [`Code`] with
 //!   everything that is published about it.
 //! - [`folded`], which says the same problem once, with how many times it
@@ -81,6 +85,7 @@ mod problem;
 #[cfg(feature = "rand")]
 mod rand;
 mod secret;
+mod sentences;
 #[cfg(feature = "units")]
 mod units;
 // The one constant the twins read is the index's version.
@@ -96,4 +101,5 @@ pub use member::{
     MOST_MEMBER_BYTES, MOST_MEMBER_DEPTH, MOST_MEMBER_NAME, MOST_MEMBERS, MemberError,
 };
 pub use problem::{Explain, Problem};
+pub use sentences::Sentences;
 pub use tried::{Retry, still_failing};

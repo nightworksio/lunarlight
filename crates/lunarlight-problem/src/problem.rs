@@ -3,11 +3,13 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_said::Says;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::code::{Code, Severity};
 use crate::member::{MemberError, Members};
+use crate::sentences::Sentences;
 use crate::withheld::Quoted;
 
 /// Something that went wrong, in the form its reader can act on.
@@ -31,6 +33,7 @@ use crate::withheld::Quoted;
 /// | `code`, `means`, `todo` | the rest of the explanation |
 /// | `severity` | the code's severity |
 /// | `retry_after` | whole seconds until asking again may succeed, where it is known |
+/// | `message` | what `detail`, `means` and `todo` say in no language, each an id and its public arguments, where they are messages |
 /// | `cause` | the problem that led to this one, as a document of its own, where there is one |
 /// | each extension member | the JSON it was given with, after the others, in the order they were given |
 ///
@@ -53,8 +56,17 @@ pub struct Problem {
     detail: Option<Quoted>,
     retry_after: Option<Duration>,
     cause: Option<Box<Problem>>,
-    // Few problems have one, so those that have none pay a pointer.
-    members: Option<Box<Members>>,
+    // Most problems have neither, so those that have none pay a pointer.
+    beside: Option<Box<Beside>>,
+}
+
+/// What a problem holds beside its explanation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Beside {
+    /// Its extension members.
+    members: Members,
+    /// What its sentences say in no language, where they are messages.
+    said: Option<Sentences>,
 }
 
 impl Problem {
@@ -76,7 +88,46 @@ impl Problem {
             detail: None,
             retry_after: None,
             cause: None,
-            members: None,
+            beside: None,
+        }
+    }
+
+    /// The problem `code` whose three sentences are messages: what
+    /// happened, what it means and what to do, each in English as
+    /// [`new`](Self::new) takes it, with its id and its arguments kept
+    /// beside it. The document holds those in its member `message`, for
+    /// whoever shows it in another language.
+    ///
+    /// The document writes the English whole, so an argument that is
+    /// private belongs in the [detail](Self::with_detail), which no
+    /// document holds, and not in one of the three.
+    ///
+    /// ```
+    /// use lunarlight_said::Message;
+    ///
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it instead." }
+    /// }
+    ///
+    /// let what = Message::new("acme.shipped.what", "Order 7 shipped.".to_owned()).public("order", "7");
+    /// let means = Message::plain("acme.shipped.means", "It cannot be changed.");
+    /// let todo = Message::plain("acme.shipped.todo", "Return it.");
+    /// let problem = lunarlight_problem::Problem::saying(ACME_E0001, &what, &means, &todo);
+    /// assert_eq!(problem.what(), "Order 7 shipped.");
+    /// assert!(problem.document().ends_with(
+    ///     r#""message":{"detail":{"id":"acme.shipped.what","arguments":{"order":"7"}},"means":{"id":"acme.shipped.means","arguments":{}},"todo":{"id":"acme.shipped.todo","arguments":{}}}}"#
+    /// ));
+    /// ```
+    #[must_use]
+    pub fn saying(code: Code, what: &impl Says, means: &impl Says, todo: &impl Says) -> Self {
+        let beside = Beside {
+            members: Members::default(),
+            said: Some(Sentences::of(what, means, todo)),
+        };
+        Self {
+            beside: Some(Box::new(beside)),
+            ..Self::new(code, what.to_string(), means.to_string(), todo.to_string())
         }
     }
 
@@ -156,15 +207,25 @@ impl Problem {
     /// [`MOST_MEMBER_BYTES`](crate::MOST_MEMBER_BYTES), nests deeper than
     /// [`MOST_MEMBER_DEPTH`](crate::MOST_MEMBER_DEPTH) or is not JSON.
     pub fn with_member(mut self, name: &str, value: &str) -> Result<Self, MemberError> {
-        let held = self.members.take().map(|held| *held).unwrap_or_default();
-        self.members = Some(Box::new(held.with(name, value)?));
+        let held = self.beside.take().map(|held| *held).unwrap_or_default();
+        self.beside = Some(Box::new(Beside {
+            members: held.members.with(name, value)?,
+            ..held
+        }));
         Ok(self)
     }
 
     /// Its extension members, each its name and the JSON text of its
     /// value, in the order they were given.
     pub fn members(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.members.iter().flat_map(|held| held.each())
+        self.beside.iter().flat_map(|held| held.members.each())
+    }
+
+    /// What its three sentences say in no language, where it was made of
+    /// messages, by [`saying`](Self::saying).
+    #[must_use]
+    pub fn said(&self) -> Option<&Sentences> {
+        self.beside.as_ref()?.said.as_ref()
     }
 
     /// The kind of problem it is.
@@ -304,11 +365,14 @@ impl Serialize for Problem {
         if let Some(wait) = self.retry_after {
             document.serialize_entry("retry_after", &wait.as_secs())?;
         }
+        if let Some(said) = self.said() {
+            document.serialize_entry("message", said)?;
+        }
         if let Some(cause) = self.cause() {
             document.serialize_entry("cause", cause)?;
         }
         // Each is written as the JSON it was read as when it was given.
-        for (name, value) in self.members.iter().flat_map(|held| held.written()) {
+        for (name, value) in self.beside.iter().flat_map(|held| held.members.written()) {
             document.serialize_entry(name, value)?;
         }
         document.end()

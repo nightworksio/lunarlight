@@ -891,6 +891,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
  "lunarlight-lines",
+ "lunarlight-said",
  "lunarlight-secret",
  "serde",
  "serde_json",
@@ -946,6 +947,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "lunarlight-said"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-schedule"
