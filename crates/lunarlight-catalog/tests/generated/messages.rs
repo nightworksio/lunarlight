@@ -87,6 +87,16 @@ pub(crate) fn value_because(because: &dyn Says) -> Message<'_> {
         .public("because", because.said())
 }
 
+/// Words written apart that open a value of a template where they meet, and a number declared to have no comma.
+///
+/// `acme.value.joined`
+pub(crate) fn value_joined(count: impl Into<Whole>) -> Message<'static> {
+    let count: Whole = count.into();
+    let english = format!("costs ${{{count}}}");
+    Message::new("acme.value.joined", english)
+        .public("count", count)
+}
+
 /// By a number: itself, its plural, and anything else.
 ///
 /// `acme.choice.files`

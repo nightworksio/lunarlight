@@ -37,6 +37,9 @@ lunarlight-said.workspace = true
 lunarlight-toml.workspace = true
 
 [dev-dependencies]
+# English's commas in a number and in a list, for the test that holds the
+# code to what a renderer writes of the same message.
+lunarlight-messageformat = { workspace = true, features = ["lists", "numbers"] }
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit = { workspace = true, features = ["vectors"] }
 serde_json.workspace = true

@@ -48,6 +48,14 @@ note = "A message alone."
 message = "{$because}"
 arguments.because = { kind = "message", shown = "public" }
 
+[value.joined]
+note = "Words written apart that open a value of a template where they meet, and a number declared to have no comma."
+message = """
+.input {$count :integer useGrouping=never}
+{{costs ${|{|}{$count :integer}\\}}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
 [choice.files]
 note = "By a number: itself, its plural, and anything else."
 message = """

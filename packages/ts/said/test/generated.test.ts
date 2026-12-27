@@ -18,6 +18,7 @@ const said = [
     messages.valueAlone('$&'),
     messages.valueDigits(1000),
     messages.valueBecause(because),
+    messages.valueJoined(1000),
     messages.choiceFiles(0),
     messages.choiceFiles(1n),
     messages.choiceFiles(1000),

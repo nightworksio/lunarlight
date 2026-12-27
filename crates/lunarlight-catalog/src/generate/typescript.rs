@@ -15,8 +15,11 @@ const HEAD: &str = concat!(
     "hand: a test fails where the two differ.",
 );
 
+/// The name a module imports `lunarlight-said` under.
+const SAID: &str = "said";
+
 /// The names a module or a function has of its own, which no argument has.
-const OWN: [&str; 2] = ["said", "given"];
+const OWN: [&str; 2] = [SAID, "given"];
 
 pub(super) fn module(told: &[&Told<'_>]) -> String {
     let mut writer = Writer::indented(Language::TypeScript, Indent::Spaces(4));
@@ -41,7 +44,7 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
         .collect();
     writer.doc(&doc(one)).open(&format!(
         "export function {}({}): said.Message {{",
-        Language::TypeScript.unreserved(&camel(entry.id()), Place::Function),
+        named(entry.id()),
         parameters.join(", ")
     ));
     let message = |pieces: &[Piece]| format!("return new said.Message({id}, {}", english(pieces));
@@ -65,6 +68,19 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
         writer.line(&format!("{}, given);", message(otherwise)));
     }
     writer.close("}");
+}
+
+/// The name of the function of the message `id`: one that is the module's own
+/// name for `lunarlight-said`, or that the language keeps, has a `_` after it.
+fn named(id: &str) -> String {
+    let cased = camel(id);
+    if cased == SAID {
+        format!("{cased}_")
+    } else {
+        Language::TypeScript
+            .unreserved(&cased, Place::Function)
+            .into_owned()
+    }
 }
 
 /// A line for each argument, given under its name.

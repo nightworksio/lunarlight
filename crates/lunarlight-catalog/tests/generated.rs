@@ -51,7 +51,8 @@ fn a_message_is_there_with_the_features_it_is_behind() {
     assert_eq!(messages::behind_both_second().to_string(), "behind both");
 }
 
-/// Each sentence, which the TypeScript package's test holds its own to.
+/// Each sentence, which the TypeScript package's test holds its own to, and
+/// which is what `lunarlight-messageformat` writes of the same message.
 #[test]
 fn each_message_says_its_english() {
     let because = messages::plain_closed();
@@ -77,6 +78,7 @@ fn each_message_says_its_english() {
         messages::value_alone("$&"),
         messages::value_digits(1_000_i32),
         messages::value_because(&because),
+        messages::value_joined(1_000_i32),
         messages::choice_files(0_i32),
         messages::choice_files(1_i32),
         messages::choice_files(1_000_i32),
@@ -93,4 +95,62 @@ fn each_message_says_its_english() {
     let json: Vec<String> = said.iter().map(|one| one.said().json()).collect();
     let kept: Vec<&str> = include_str!("generated/said.txt").lines().collect();
     assert_eq!(json, kept);
+    let catalog = Catalog::read(FILES, Limits::new()).unwrap();
+    for (one, english) in said.iter().zip(english) {
+        assert_eq!(renderer::rendered(&catalog, &one.said()), english);
+    }
+}
+
+/// The other reading of the text the code is written from.
+#[cfg(test)]
+mod renderer {
+    use lunarlight_catalog::{Catalog, QUOTED};
+    use lunarlight_messageformat::{
+        Arguments, Call, Formatter, FunctionErrorKind, Input, Message, MessageFunction, Resolved,
+        Syntax, Value,
+    };
+    use lunarlight_said::{Argument, Said};
+
+    /// `lunarlight:quoted`, as a renderer has it.
+    struct Quoted;
+
+    impl MessageFunction for Quoted {
+        fn format(&self, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+            let text = call.operand.and_then(Input::text);
+            let text = text.ok_or(FunctionErrorKind::BadOperand)?;
+            Ok(Resolved::from(format!("{text:?}")))
+        }
+    }
+
+    /// The message `said` is of, as `lunarlight-messageformat` writes it from the
+    /// catalog. A value `MessageFormat` has no kind for is given as the text English has for it.
+    pub(crate) fn rendered(catalog: &Catalog, said: &Said<'_>) -> String {
+        let id = said.id().strip_prefix("acme.").unwrap();
+        let message = catalog.message(id).unwrap().message();
+        let message = Message::parse(message, Syntax::Two).unwrap();
+        let mut arguments = Arguments::new();
+        for given in said.arguments() {
+            let value = match given.argument() {
+                Argument::Text(text) => Value::from(&**text),
+                Argument::Whole(number) => Value::from(i64::try_from(number.get()).unwrap()),
+                Argument::Decimal(decimal) => Value::from(decimal.as_str()),
+                Argument::Instant(instant) => Value::from(instant.as_str()),
+                Argument::Lasting(lasting) => Value::from(lasting.to_string()),
+                Argument::Bytes(size) => Value::from(size.to_string()),
+                Argument::List(list) => {
+                    Value::from(list.texts().map(str::to_owned).collect::<Vec<_>>())
+                }
+                Argument::Name(name) => Value::from(name.as_str()),
+                Argument::Said(said) => Value::from(rendered(catalog, said)),
+                Argument::Withheld => panic!("a message withholds nothing itself"),
+            };
+            arguments = arguments.with(given.name(), value);
+        }
+        let formatter = Formatter::new("en".parse().unwrap())
+            .isolating(false)
+            .with(QUOTED, &Quoted);
+        let written = formatter.format(&message, &arguments);
+        assert_eq!(written.errors, Vec::new(), "{id}");
+        written.to_string()
+    }
 }

@@ -32,7 +32,7 @@ pub(super) enum How {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum When {
     /// The whole number of this name is this one.
-    Exactly(String, i64),
+    Exactly(String, i128),
     /// English counts the whole number of this name in the singular.
     One(String),
     /// English counts it in the plural.
@@ -105,14 +105,26 @@ impl Writer<'_> {
             let name = name.to_owned();
             when.push(match self.kind(&name)? {
                 kind @ (ArgumentKind::Text | ArgumentKind::Name) => {
+                    if self.how(&name, None)? != How::Plain {
+                        return Err(format!("it chooses by ${name}, which is quoted"));
+                    }
+                    // A key is compared in one form of Unicode, and code
+                    // compares the text as it came.
+                    if !key.is_ascii() {
+                        return Err(format!("it chooses by {key:?}, which is not ASCII"));
+                    }
                     When::Is(name, kind, key.clone())
                 }
                 ArgumentKind::Whole => {
                     self.how(&name, None)?;
-                    match (key.as_str(), key.parse()) {
+                    match (key.as_str(), key.parse::<i128>()) {
                         ("one", _) => When::One(name),
                         ("other", _) => When::Many(name),
-                        (_, Ok(number)) => When::Exactly(name, number),
+                        // A key is the number as it is written, so `-0` is
+                        // never chosen.
+                        (_, Ok(number)) if number.to_string() == *key => {
+                            When::Exactly(name, number)
+                        }
                         _ => return Err(format!("no whole number is {key}")),
                     }
                 }
@@ -133,8 +145,19 @@ impl Writer<'_> {
             .ok_or_else(|| format!("${name} is not declared"))
     }
 
+    /// The pieces of `pattern`, words beside words as one: what two of them
+    /// open together, as `$` and `{` do in a template, is found in one alone.
     fn pieces(&self, pattern: &[Part]) -> Result<Vec<Piece>, String> {
-        pattern.iter().map(|part| self.piece(part)).collect()
+        let mut pieces = Vec::new();
+        for part in pattern {
+            let piece = self.piece(part)?;
+            if let (Piece::Words(more), Some(Piece::Words(words))) = (&piece, pieces.last_mut()) {
+                words.push_str(more);
+            } else {
+                pieces.push(piece);
+            }
+        }
+        Ok(pieces)
     }
 
     fn piece(&self, part: &Part) -> Result<Piece, String> {
@@ -158,21 +181,38 @@ impl Writer<'_> {
 
     /// How the argument `name` is written by `function`, or where there is
     /// none, by the function an `.input` declares it with.
+    ///
+    /// Where there are both, the declared one is run first: what it makes of
+    /// the value is what `function` is given, with its options, each of which
+    /// holds unless `function` says otherwise.
     fn how(&self, name: &str, function: Option<&Function>) -> Result<How, String> {
         let mut inputs = self.message.declarations().iter();
         let declared = inputs
             .find(|input| input.name == name)
             .and_then(|input| input.value.function.as_ref());
-        let function = function.or(declared);
-        let kind = self.kind(name)?;
-        let Some(function) = function else {
+        if let (Some(function), Some(_)) = (function, declared) {
+            let first = self.how(name, None)?;
+            let then = self.written(name, function)?;
+            return match (first, then) {
+                (How::Quoted, _) => Err(format!("it writes ${name} once it is quoted")),
+                (How::Plain, How::Grouped) => Ok(How::Plain),
+                _ => Ok(then),
+            };
+        }
+        let Some(function) = function.or(declared) else {
+            let kind = self.kind(name)?;
             return Ok(match kind {
                 ArgumentKind::Whole => How::Grouped,
                 _ => How::Plain,
             });
         };
+        self.written(name, function)
+    }
+
+    /// How `function` alone writes the argument `name`.
+    fn written(&self, name: &str, function: &Function) -> Result<How, String> {
         let options = function.options.as_slice();
-        match (kind, function.name.as_str(), options) {
+        match (self.kind(name)?, function.name.as_str(), options) {
             (ArgumentKind::Text | ArgumentKind::Name, "string", []) => Ok(How::Plain),
             (ArgumentKind::Text, QUOTED, []) => Ok(How::Quoted),
             (ArgumentKind::Whole, "integer" | "number", []) => Ok(How::Grouped),

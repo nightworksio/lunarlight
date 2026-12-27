@@ -10,6 +10,8 @@ mod rust;
 mod sentence;
 mod typescript;
 
+use std::collections::BTreeMap;
+
 use lunarlight_codegen::Casing;
 use lunarlight_messageformat::{Message, Syntax};
 
@@ -17,6 +19,13 @@ use crate::settings::within;
 use crate::{Catalog, Entry, Finding, FindingKind, SOURCE, Target, Written, check};
 
 use sentence::Sentence;
+
+/// What the comment at the head of every file of code says, on one line of
+/// it, whatever the language.
+const BY: &str = "`messages/en.toml` by `lunarlight-check messages --write`";
+
+/// How many lines the comment at the head of a file is looked for in.
+const HEAD_LINES: usize = 8;
 
 /// A file of code written from a catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +45,14 @@ impl Code {
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// Whether `text` is a file some catalog's code was written to, as the
+    /// comment at its head says. One that is not is somebody's own, and is
+    /// not written over.
+    #[must_use]
+    pub fn is_written(text: &str) -> bool {
+        text.lines().take(HEAD_LINES).any(|line| line.contains(BY))
     }
 }
 
@@ -60,8 +77,10 @@ impl Catalog {
     /// # Errors
     ///
     /// Every fault [`check`](crate::check) finds, and where it finds none,
-    /// every message that cannot be written as code, and every two whose
-    /// ids give one name.
+    /// every message of one of those files that cannot be written as code,
+    /// every two whose ids give one name, and every one two of whose
+    /// arguments do. A message no file holds is
+    /// rendered from the catalog alone, and may need a locale's data.
     pub fn code(&self) -> Result<Vec<Code>, Vec<Finding>> {
         let faults: Vec<Finding> = check(self)
             .into_iter()
@@ -70,9 +89,11 @@ impl Catalog {
         if !faults.is_empty() {
             return Err(faults);
         }
+        let written = self.settings().written();
+        let asked = |entry: &&Entry| written.iter().any(|output| holds(output, entry));
         let mut told = Vec::new();
         let mut unwritable = Vec::new();
-        for entry in self.messages() {
+        for entry in self.messages().iter().filter(asked) {
             let id = self.whole_id(entry.id());
             match sentence(entry) {
                 Ok(sentence) => told.push(Told {
@@ -87,11 +108,11 @@ impl Catalog {
             }
         }
         unwritable.extend(collided(&told));
+        unwritable.extend(told.iter().filter_map(confused));
         if !unwritable.is_empty() {
             return Err(unwritable);
         }
-        let written = self.settings().written().iter();
-        Ok(written.map(|output| code(output, &told)).collect())
+        Ok(written.iter().map(|output| code(output, &told)).collect())
     }
 }
 
@@ -123,14 +144,32 @@ fn collided(told: &[Told<'_>]) -> Vec<Finding> {
     found
 }
 
+/// What is wrong with a message two of whose arguments have one name in code:
+/// `most_bytes` and `most__bytes` are both `mostBytes`, and `type` is `type_`
+/// where a language keeps the word.
+fn confused(one: &Told<'_>) -> Option<Finding> {
+    let mut names = BTreeMap::new();
+    one.entry.arguments().iter().find_map(|argument| {
+        let name = camel(argument.name());
+        let other = names.insert(name.clone(), argument.name())?;
+        let what = format!(
+            "the name of ${} in code is {name}, which ${other} has",
+            argument.name()
+        );
+        let id = one.id.clone();
+        Some(Finding::new(FindingKind::Unwritable, SOURCE, id, what))
+    })
+}
+
+/// Whether `output` holds `entry`: it names a group the message is in, or
+/// no group.
+fn holds(output: &Written, entry: &Entry) -> bool {
+    let groups = output.groups();
+    groups.is_empty() || groups.iter().any(|group| within(entry.id(), group))
+}
+
 fn code(output: &Written, told: &[Told<'_>]) -> Code {
-    let chosen: Vec<&Told<'_>> = told
-        .iter()
-        .filter(|one| {
-            let groups = output.groups();
-            groups.is_empty() || groups.iter().any(|group| within(one.entry.id(), group))
-        })
-        .collect();
+    let chosen: Vec<&Told<'_>> = told.iter().filter(|one| holds(output, one.entry)).collect();
     let text = match output.target() {
         Target::Rust => rust::module(&chosen),
         Target::TypeScript => typescript::module(&chosen),
@@ -153,8 +192,18 @@ fn camel(id: &str) -> String {
 }
 
 /// What the doc comment of the function of a message says.
+///
+/// A note is Markdown, and what reads a doc comment runs a block of code in
+/// one as a test of the crate. So its lines keep one space alone where they
+/// have more, as four begin a block, and a fence is written as its marks.
 fn doc(one: &Told<'_>) -> String {
-    format!("{}\n\n`{}`", one.entry.note(), one.id)
+    let lines = one.entry.note().split(['\n', '\r']);
+    let lines: Vec<String> = lines
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    let note = lines.join("\n");
+    let note = note.replace("```", "\\`\\`\\`").replace("~~~", "\\~\\~\\~");
+    format!("{note}\n\n`{}`", one.id)
 }
 
 #[cfg(test)]

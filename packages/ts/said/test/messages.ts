@@ -101,6 +101,17 @@ export function valueBecause(because: said.Message): said.Message {
 }
 
 /**
+ * Words written apart that open a value of a template where they meet, and a number declared to have no comma.
+ *
+ * `acme.value.joined`
+ */
+export function valueJoined(count: number | bigint): said.Message {
+    return new said.Message('acme.value.joined', `costs \${${count}}`, [
+        said.publicly('count', said.whole(count)),
+    ]);
+}
+
+/**
  * By a number: itself, its plural, and anything else.
  *
  * `acme.choice.files`

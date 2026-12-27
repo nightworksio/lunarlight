@@ -7,13 +7,16 @@ fn catalog(settings: &str, english: &str) -> Catalog {
     Catalog::read(files, Limits::new()).unwrap()
 }
 
+/// The settings of a catalog written as one Rust module.
+const RUST: &str = "[[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n";
+
 /// Why no code is written for one message with an argument `x` of `kind`.
 fn refused(message: &str, kind: &str) -> String {
     let english = format!(
         "[a]\nnote = \"n\"\nmessage = '''{message}'''\n\
          arguments.x = {{ kind = \"{kind}\", shown = \"public\" }}\n"
     );
-    let found = catalog("", &english).code().unwrap_err();
+    let found = catalog(RUST, &english).code().unwrap_err();
     let [one] = &found[..] else {
         panic!("one finding: {found:?}");
     };
@@ -80,6 +83,33 @@ fn a_message_that_needs_a_locale_is_not_written() {
             "text",
             "it writes a function of no argument",
         ),
+        // Each of these reads otherwise to `lunarlight-messageformat` than
+        // the nearest code would.
+        (
+            ".input {$x :number} .match $x |-0| {{a}} one {{b}} * {{c}}",
+            "whole",
+            "no whole number is -0",
+        ),
+        (
+            ".input {$x :string} .match $x \u{e9} {{a}} * {{b}}",
+            "text",
+            "it chooses by \"\u{e9}\", which is not ASCII",
+        ),
+        (
+            ".input {$x :lunarlight:quoted} .match $x a {{a}} * {{b}}",
+            "text",
+            "it chooses by $x, which is quoted",
+        ),
+        (
+            ".input {$x :lunarlight:quoted} {{{$x :string}}}",
+            "text",
+            "it writes $x once it is quoted",
+        ),
+        (
+            ".input {$x :offset add=1} {{{$x :integer}}}",
+            "whole",
+            "it writes $x with :offset, as only a locale's data can",
+        ),
     ];
     for (message, kind, why) in refusals {
         assert_eq!(refused(message, kind), why, "{message}");
@@ -114,7 +144,7 @@ fn work_that_is_left_stops_no_code() {
 fn two_ids_that_give_one_name_are_not_written() {
     let english =
         "[a.b_c]\nnote = \"n\"\nmessage = \"m\"\n[a_b.c]\nnote = \"n\"\nmessage = \"o\"\n";
-    let found = catalog("", english).code().unwrap_err();
+    let found = catalog(RUST, english).code().unwrap_err();
     let said: Vec<_> = found.iter().map(ToString::to_string).collect();
     assert_eq!(
         said,
@@ -133,4 +163,85 @@ fn a_name_the_language_keeps_is_written_beside_it() {
     assert!(code[0].text().contains("fn delete() ->"));
     assert!(code[1].text().contains("function type(): "));
     assert!(code[1].text().contains("function delete_(): "));
+}
+
+/// A date is rendered from the catalog, where a renderer has the locale's
+/// data, so only a file that would hold the message refuses it.
+#[test]
+fn a_message_no_file_holds_may_need_a_locale() {
+    let english = "[dated.at]\nnote = \"n\"\nmessage = \"{$at :date}\"\n\
+                   arguments.at = { kind = \"instant\", shown = \"public\" }\n\
+                   [plain.a]\nnote = \"n\"\nmessage = \"m\"\n";
+    assert_eq!(catalog("", english).code(), Ok(Vec::new()));
+    let plain = format!("{RUST}groups = [\"plain\"]\n");
+    let code = catalog(&plain, english).code().unwrap();
+    assert!(code[0].text().contains("fn plain_a() ->"));
+    assert!(!code[0].text().contains("dated"));
+    assert_eq!(catalog(RUST, english).code().unwrap_err().len(), 1);
+}
+
+/// The settings of a catalog written as a module of each language.
+const BOTH: &str = "[[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n\
+                    [[written]]\nlanguage = \"typescript\"\nfile = \"a.ts\"\n";
+
+#[test]
+fn two_arguments_that_give_one_name_are_not_written() {
+    for (one, other, name) in [("a_b", "a__b", "aB"), ("type", "type_", "type")] {
+        let shown = "{ kind = \"text\", shown = \"public\" }";
+        let english = format!(
+            "[a]\nnote = \"n\"\nmessage = \"{{${one}}}{{${other}}}\"\n\
+             arguments.{one} = {shown}\narguments.{other} = {shown}\n"
+        );
+        let found = catalog(BOTH, &english).code().unwrap_err();
+        let said: Vec<_> = found.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            said,
+            [format!(
+                "en.toml: acme.a: the name of ${other} in code is {name}, which ${one} has"
+            )]
+        );
+    }
+}
+
+/// Words written apart may open together what neither does alone.
+#[test]
+fn words_that_meet_open_no_value_of_a_template() {
+    let english = "[a]\nnote = \"n\"\nmessage = \"${|{|}run()\\\\} {$x}\"\n\
+                   arguments.x = { kind = \"text\", shown = \"public\" }\n";
+    let code = catalog(BOTH, english).code().unwrap();
+    assert!(code[0].text().contains("format!(\"${{run()}} {x}\")"));
+    assert!(
+        code[1].text().contains(r"`\${run()} ${x}`"),
+        "{}",
+        code[1].text()
+    );
+}
+
+#[test]
+fn a_message_named_as_the_import_is_written_beside_it() {
+    let english = "[said]\nnote = \"n\"\nmessage = \"m\"\n";
+    let code = catalog(BOTH, english).code().unwrap();
+    assert!(code[0].text().contains("fn said() ->"));
+    assert!(code[1].text().contains("function said_(): "));
+}
+
+/// `rustdoc` runs a block of code as a test, whoever wrote it.
+#[test]
+fn a_note_is_no_block_of_code() {
+    let english = "[a]\nnote = \"One.\\n\\n    run();\\r\\t- ```\\n~~~\"\nmessage = \"m\"\n";
+    let code = catalog(RUST, english).code().unwrap();
+    let doc = "/// One.\n///\n/// run();\n/// - \\`\\`\\`\n/// \\~\\~\\~\n///\n/// `acme.a`\n";
+    assert!(code[0].text().contains(doc), "{}", code[0].text());
+}
+
+#[test]
+fn code_says_at_its_head_that_it_is_written() {
+    let code = catalog(BOTH, "").code().unwrap();
+    for one in &code {
+        assert!(Code::is_written(one.text()), "{}", one.file());
+    }
+    assert!(!Code::is_written(""));
+    assert!(!Code::is_written("// edited by hand\n"));
+    let late = format!("{}{}", "\n".repeat(HEAD_LINES), code[0].text());
+    assert!(!Code::is_written(&late));
 }
