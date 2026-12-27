@@ -1920,6 +1920,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-store-sqlite-dialect",
  "lunarlight-tar",
+ "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-toml",
  "lunarlight-trace",

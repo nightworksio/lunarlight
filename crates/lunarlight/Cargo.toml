@@ -556,5 +556,15 @@ lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-store-postgres = { workspace = true, optional = true }
 lunarlight-store-sqlite = { workspace = true, optional = true }
 
+[dev-dependencies]
+# A client that answers as a test scripts it, and a future polled by hand.
+lunarlight-testkit = { workspace = true, features = ["http"] }
+
+# What two guides show joins components of one layer, which name each other
+# nowhere but here.
+[[test]]
+name = "page"
+required-features = ["client", "http", "parts", "secret"]
+
 [lints]
 workspace = true
