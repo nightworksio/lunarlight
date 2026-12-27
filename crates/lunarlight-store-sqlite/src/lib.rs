@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::{
-    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
+    Answer, Answers, Column, Current, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
 };
 use lunarlight_store_sqlite_dialect as sqlite;
 use rusqlite::types::ValueRef;
@@ -100,6 +100,10 @@ fn made(path: &Path) -> io::Result<()> {
         opened => opened.map(drop),
     }
 }
+
+/// Each transaction takes the file's write lock as it begins, so it sees all
+/// that was committed before, by any process.
+impl Current for Sqlite {}
 
 impl Sql for Sqlite {
     fn dialect(&self) -> Dialect {
