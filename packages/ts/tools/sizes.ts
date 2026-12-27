@@ -430,8 +430,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // machine with its reader and classes, the model of types and its comparison. JSON, the pointer
     // and the reference's resolution are `json`'s and `http`'s. Raised for the walk that finds every
     // place a value is off: each place linked to the one it is in and written as a pointer once it
-    // is off, the work of each spent, and the count of places it stops past.
-    schema: 13_900,
+    // is off, the work of each spent, and the count of places it stops past. Raised for the id and
+    // the arguments of what each refusal says.
+    schema: 14_500,
     // The formats asserted where a caller asks: the grammars of dates, mailboxes, references and
     // templates, host names in any script by their labels, and the pattern machine again for
     // `regex`; a label and its tables are `idna`'s, Punycode `bytes`' and the addresses `ip`'s.

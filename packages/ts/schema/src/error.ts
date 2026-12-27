@@ -1,6 +1,10 @@
 // Why a schema is not taken, a check not finished or a model not read, and where, as the Rust
 // crate says it.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
+
 /** What is wrong, by the name it has in every language. */
 export type Kind =
     | 'json'
@@ -18,27 +22,26 @@ export type Kind =
     | 'unmodelled';
 
 /** What each kind says, in the order the Rust crate declares them. */
-const WORDS: Readonly<Record<Kind, string>> = {
-    json: 'the text is not JSON within the limits',
-    untaken: 'the keyword is not one this reader takes',
-    dialect: 'the schema is of another dialect than 2020-12',
-    invalid: 'the keyword holds what it does not take',
-    pattern: 'the pattern is not one this reader takes',
-    remote: 'the reference names a document that was not handed over',
-    unresolved: 'the reference names no schema of its document',
-    duplicate: 'the name is given twice',
-    cycle: 'the schema reaches itself without reading into the value',
-    too_large: 'the schema is larger than the limits take',
-    too_deep: 'the check nests deeper than the limits take',
-    too_much: 'the check does more work than the limits take',
-    unmodelled: 'the schema has no place in a model of types',
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    json: () => messages.kindJson(),
+    untaken: () => messages.kindUntaken(),
+    dialect: () => messages.kindDialect(),
+    invalid: () => messages.kindInvalid(),
+    pattern: () => messages.kindPattern(),
+    remote: () => messages.kindRemote(),
+    unresolved: () => messages.kindUnresolved(),
+    duplicate: () => messages.kindDuplicate(),
+    cycle: () => messages.kindCycle(),
+    too_large: () => messages.kindTooLarge(),
+    too_deep: () => messages.kindTooDeep(),
+    too_much: () => messages.kindTooMuch(),
+    unmodelled: () => messages.kindUnmodelled(),
 };
 
 /** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS) as [
-    Kind,
-    string,
-][];
+export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
+    ([kind, message]) => [kind as Kind, message().english],
+);
 
 /** Where an error is: each part it names. */
 export interface Place {
@@ -52,6 +55,22 @@ export interface Place {
     readonly offset?: number | undefined;
 }
 
+/** What an error of `kind` at `place` says: what is wrong, and where. */
+function wrong(kind: Kind, { document, at = '', keyword, offset }: Place): Message {
+    const what = SAID[kind]();
+    if (document === undefined) {
+        return offset === undefined
+            ? messages.placeValue(what)
+            : messages.placeValueByte(what, offset);
+    }
+    if (offset !== undefined) {
+        return messages.placeSchemaByte(what, document, offset);
+    }
+    return keyword === undefined
+        ? messages.placeSchema(what, document, at)
+        : messages.placeKeyword(what, keyword, document, at);
+}
+
 /**
  * A schema that is not taken, a check that was not finished, or a model that was not read, with
  * where it is.
@@ -60,7 +79,7 @@ export interface Place {
  * within it. Of the value checked, an error names the byte it is at and nothing else, as a value
  * may hold a credential.
  */
-export class SchemaError extends Error {
+export class SchemaError extends Error implements Says {
     override readonly name = 'SchemaError';
     /** The kind's name, the same in every language, and what a vector expects. */
     readonly kind: Kind;
@@ -77,26 +96,21 @@ export class SchemaError extends Error {
     /** For a text that is not JSON, the byte it was refused at. */
     readonly offset: number | undefined;
 
+    /**
+     * What it says in no language. The document's name, the keyword and the place are private in
+     * it, since a stranger may have written the schema.
+     */
+    readonly said: Said;
+
     /** @internal */
     constructor(kind: Kind, place: Place = {}) {
-        const { document, at = '', keyword, offset } = place;
-        let where: string;
-        if (offset === undefined) {
-            where =
-                document === undefined
-                    ? ', in the value checked'
-                    : `, in ${JSON.stringify(document)} at ${JSON.stringify(at)}`;
-        } else {
-            where =
-                document === undefined
-                    ? `, in the value checked at byte ${offset}`
-                    : `, in ${JSON.stringify(document)} at byte ${offset}`;
-        }
-        super(WORDS[kind] + (keyword === undefined ? '' : `: \`${keyword}\``) + where);
+        const message = wrong(kind, place);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
-        this.document = document;
-        this.at = at;
-        this.keyword = keyword;
-        this.offset = offset;
+        this.document = place.document;
+        this.at = place.at ?? '';
+        this.keyword = place.keyword;
+        this.offset = place.offset;
     }
 }

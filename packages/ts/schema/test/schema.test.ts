@@ -19,6 +19,7 @@ import {
     PATTERN,
     SCHEMAS,
     Schema,
+    type SchemaError,
     WORK,
 } from '../src/index.ts';
 import { held, Index, resolved, uriOf } from '../src/found.ts';
@@ -174,8 +175,43 @@ test('a refusal names its place and keyword', () => {
     expect(deep.message).toBe('the check nests deeper than the limits take, in the value checked');
     const remote = refusal(() => Schema.readAll('b.json', [['a.json', '{}']]));
     expect([remote.kind, remote.document, remote.at]).toEqual(['remote', 'b.json', '']);
+    expect(remote.message).toBe(
+        'the reference names a document that was not handed over, in "b.json" at ""',
+    );
     const said = KINDS.map(([, words]) => words);
     expect(new Set(said).size).toBe(KINDS.length);
+});
+
+test('what an error says names its kind, and keeps its place private', () => {
+    const said = (error: SchemaError): unknown => JSON.parse(JSON.stringify(error.said));
+    const what = (kind: string): unknown => ({ id: `schema.kind.${kind}`, arguments: {} });
+    expect(said(refusal(() => Schema.readAll('b.json', [['a.json', '{}']])))).toEqual({
+        id: 'schema.place.schema',
+        arguments: { what: what('remote'), document: null, at: null },
+    });
+    const untaken = refusal(() => Schema.readAll('a.json', [['a.json', '{"minimun": 0}']]));
+    expect(untaken.message).toBe(
+        'the keyword is not one this reader takes: `minimun`, in "a.json" at "/minimun"',
+    );
+    expect(said(untaken)).toEqual({
+        id: 'schema.place.keyword',
+        arguments: { what: what('untaken'), keyword: null, document: null, at: null },
+    });
+    const unread = refusal(() => Schema.readAll('a.json', [['a.json', '{']]));
+    expect(said(unread)).toEqual({
+        id: 'schema.place.schema_byte',
+        arguments: { what: what('json'), document: null, byte: unread.offset },
+    });
+    const value = refusal(() => Schema.read('{}').check('['));
+    expect(said(value)).toEqual({
+        id: 'schema.place.value_byte',
+        arguments: { what: what('json'), byte: value.offset },
+    });
+    const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], new Limits().nesting(1));
+    expect(said(refusal(() => nested.check('[[1]]')))).toEqual({
+        id: 'schema.place.value',
+        arguments: { what: what('too_deep') },
+    });
 });
 
 test('a keyword of the wrong shape is refused as invalid, at the keyword', () => {
