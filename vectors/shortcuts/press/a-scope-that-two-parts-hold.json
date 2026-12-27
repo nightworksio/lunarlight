@@ -1,0 +1,132 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-scope-that-two-parts-hold",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "page",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "two",
+        "scope": "panel",
+        "keys": [
+          "F14 F15"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "open": "panel"
+      },
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "open": "panel"
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "F15",
+          "code": "F15"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "close": "panel"
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "F15",
+          "code": "F15"
+        }
+      },
+      {
+        "close": "panel"
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "close": "panel"
+      },
+      {
+        "open": "panel"
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "close": "panel"
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "F15",
+          "code": "F15"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      "begun",
+      false,
+      {
+        "act": "two"
+      },
+      "begun",
+      false,
+      {
+        "act": "two"
+      },
+      true,
+      "passed",
+      false,
+      true,
+      "begun",
+      true,
+      "passed"
+    ]
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-scope-that-a-part-of-a-dialog-holds-too",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "page",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "panel",
+        "scope": "panel",
+        "keys": [
+          "F14"
+        ]
+      },
+      {
+        "does": "dialog",
+        "scope": "dialog",
+        "keys": [
+          "F15"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "open": "panel"
+      },
+      {
+        "open": "dialog"
+      },
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "open": "panel"
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "F15",
+          "code": "F15"
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "open": "page"
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "close": "panel"
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "close": "dialog"
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "at_ms": 7,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "close": "panel"
+      },
+      {
+        "at_ms": 8,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      "passed",
+      true,
+      {
+        "act": "panel"
+      },
+      {
+        "act": "dialog"
+      },
+      "passed",
+      false,
+      "passed",
+      true,
+      "passed",
+      true,
+      {
+        "act": "panel"
+      },
+      {
+        "act": "page"
+      },
+      true,
+      "passed"
+    ]
+  }
+}
