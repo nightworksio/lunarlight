@@ -169,6 +169,10 @@ pull request of its own or a stack of them.
       reader with, formally and informally, and where a text has them:
       whole words, each with its bytes and whether it is ambiguous, and
       no verdict. In every twin, with vectors and a fuzz target.
+- [x] **P9.198 `locale`: a tag through serde.** (agent:
+      `lunarlight-extractor`, S) An off-by-default `serde` feature writes
+      and reads a `Tag` as its text, a map's key too, refused as it is
+      read, so that a parser names the line.
 - [x] **P9.153 `shown` and text for a terminal.** (agent:
       `lunarlight-extractor`, S) A byte that is no text shown as `\xff`, a
       cut at a number of columns and lines wrapped to a width, each with no
