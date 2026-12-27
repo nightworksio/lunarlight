@@ -166,9 +166,12 @@ write. What is missing is refused as the application starts.
       mails and each refusal and problem are told in it, by `catalog`'s
       `Catalogs` over `messageformat`.
 - [ ] **P10.95 The reader's language where no request is.** (M) A notice of
-      sign-in is sent once its request was answered, and names an address and
-      no language. A job has no reader. The language is kept with the account
-      and carried by the notice, and `signin-mailer` has a wording for each.
+      sign-in is sent once its request was answered. It carries the language
+      the application keeps of whoever it is for, and a
+      link the request's where none is kept, by `Outbox::read_in`. None is
+      guessed from an address. `signin-mailer` and
+      a link's mail have a wording for each. The refusals of `signin`,
+      `moth-contract` and `moth-files` are messages.
 
 ## An app in the browser
 
