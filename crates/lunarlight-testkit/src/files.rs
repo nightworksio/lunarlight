@@ -13,6 +13,11 @@ use lunarlight_files::{
 use crate::awaited::awaited;
 use crate::held::Held;
 
+mod told;
+
+pub use told::Fails;
+use told::Told;
+
 /// A [`Files`] in memory, for the test of what keeps its state in files, with
 /// no disk under it. It passes
 /// [`files_conformance`](crate::conformance::files_conformance) as a
@@ -60,7 +65,10 @@ use crate::held::Held;
 /// Every directory it makes is the writer's own, and it holds no link, so
 /// it never refuses a write as [`FilesErrorKind::NotOwned`] or a link as
 /// `Escaped` of its own accord: a test that needs either asks for it with
-/// [`FakeFiles::fail_next`].
+/// [`FakeFiles::fail_next`], whatever the next call is, or for the reads or
+/// the writes of one path with [`FakeFiles::fail_reads`] and
+/// [`FakeFiles::fail_writes`]. [`FakeFiles::after_read`] has another writer
+/// come between a read and what is done with it.
 ///
 /// It counts the calls of each path that were waited for, whatever they
 /// answered: what a test asks to see that a file was read once, or not
@@ -94,6 +102,7 @@ const ROOT: &str = "";
 #[derive(Default)]
 struct Tree {
     fails: Option<FilesError>,
+    told: Told,
     files: BTreeMap<Vec<String>, Written>,
     /// Each directory below the root, with the mode it was made with.
     directories: BTreeMap<Vec<String>, u32>,
@@ -589,10 +598,18 @@ impl FakeFiles {
             .of(call);
         // No test makes `usize::MAX` calls; past it, the count stays there.
         *count = count.saturating_add(1);
-        match tree.fails.take() {
+        let next = tree.fails.take();
+        let answered = match next.or_else(|| tree.told.fault(place.segments(), call)) {
             Some(error) => Err(error),
             None => answer(&mut tree),
+        };
+        let between = tree.told.between(place.segments(), call);
+        // The other writer asks the same tree, so it is let go of first.
+        drop(tree);
+        if let Some(between) = between {
+            between(self);
         }
+        answered
     }
 }
 

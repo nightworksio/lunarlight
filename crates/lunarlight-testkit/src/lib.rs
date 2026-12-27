@@ -252,7 +252,7 @@ pub use crypto::FakeCrypto;
 #[cfg(feature = "socket")]
 pub use dialer::{ScriptedDialer, ScriptedStream};
 #[cfg(feature = "files")]
-pub use files::FakeFiles;
+pub use files::{Fails, FakeFiles};
 #[cfg(feature = "http")]
 pub use http::{ScriptedHttp, received};
 #[cfg(feature = "llm")]
