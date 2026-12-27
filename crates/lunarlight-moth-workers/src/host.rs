@@ -22,6 +22,7 @@ use crate::console::{Console, said};
 use crate::env::Env;
 use crate::gate::Gate;
 use crate::jobs::MINUTE;
+use crate::objects::{Alarm, Answers, Calls};
 use crate::polling::Polling;
 use crate::settle::Marked;
 
@@ -39,6 +40,8 @@ pub struct Worker<C, K: Hold = Unheld> {
     polled: Option<Polling>,
     forward: Option<Forward>,
     connections: Option<Box<dyn Connections>>,
+    calls: Option<Box<dyn Answers>>,
+    alarm: Option<Box<dyn Alarm>>,
 }
 
 impl<C, K: Hold> fmt::Debug for Worker<C, K> {
@@ -65,6 +68,8 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
             polled: None,
             forward: None,
             connections: None,
+            calls: None,
+            alarm: None,
         }
     }
 
@@ -144,6 +149,22 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
         self
     }
 
+    /// The same, a call a Worker makes to an object of its class `Held`
+    /// answered as `calls` say. [`Env::calls`] is the other end.
+    #[must_use]
+    pub fn calls(mut self, calls: impl Calls) -> Self {
+        self.calls = Some(Box::new(calls));
+        self
+    }
+
+    /// The same, `alarm` the work of the alarm an object of its class `Held`
+    /// set with `Object::wake_at`.
+    #[must_use]
+    pub fn alarm(mut self, alarm: impl Alarm) -> Self {
+        self.alarm = Some(Box::new(alarm));
+        self
+    }
+
     /// The same, started: its start steps run.
     async fn start(self) -> Result<Host, StartError> {
         let app = self.app.start(runs()).await?;
@@ -156,6 +177,8 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
             polled: self.polled,
             forward: self.forward,
             connections: self.connections,
+            calls: self.calls,
+            alarm: self.alarm,
         })
     }
 }
@@ -181,6 +204,8 @@ pub(crate) struct Host {
     pub(crate) polled: Option<Polling>,
     pub(crate) forward: Option<Forward>,
     pub(crate) connections: Option<Box<dyn Connections>>,
+    pub(crate) calls: Option<Box<dyn Answers>>,
+    pub(crate) alarm: Option<Box<dyn Alarm>>,
 }
 
 /// A start under way, its context's type forgotten.

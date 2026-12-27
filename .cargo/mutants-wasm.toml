@@ -155,6 +155,7 @@ files = [
     "crates/lunarlight-moth-workers/src/entry.rs",
     "crates/lunarlight-moth-workers/src/env.rs",
     "crates/lunarlight-moth-workers/src/host.rs",
+    "crates/lunarlight-moth-workers/src/objects.rs",
     "crates/lunarlight-moth-workers/src/sender.rs",
     "crates/lunarlight-moth-workers/src/timer.rs",
     "crates/lunarlight-moth-workers/src/workflows.rs",

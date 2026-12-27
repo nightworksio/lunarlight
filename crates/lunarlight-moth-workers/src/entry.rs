@@ -37,14 +37,16 @@ use worker::worker_sys::{
     Queue, ScheduledEvent, WebSocketPair,
 };
 
+use crate::alarm::{Then as After, Woken, decided};
 use crate::application::{Admits, Application};
 use crate::asked::Asked;
+use crate::called::refused;
 use crate::connections::{Object, Opened, Said};
 use crate::console::{Console, said};
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
 use crate::incoming::{Unread, head, upgrades};
-use crate::jobs::fire;
+use crate::jobs::{fire, instant};
 use crate::outgoing::Outgoing;
 use crate::sender::sent;
 use crate::settle::{Consuming, First, Settled, letters, thrown_by};
@@ -798,6 +800,67 @@ impl Held {
         })
     }
 
+    /// The answer to a call a Worker made to the object, as `called` writes
+    /// it. An application that did not start did nothing, and says so.
+    pub fn called(&self, asked: String) -> Promise {
+        let (env, object, build) = self.parts();
+        future_to_promise(async move {
+            let Some(host) = started(&env, &*build).await else {
+                return Ok(refused("the application did not start").into());
+            };
+            let answer = match &host.calls {
+                Some(calls) => calls.answer(&object, &asked).await,
+                None => refused("the application takes no calls to its objects"),
+            };
+            begin(host.app.as_ref());
+            Ok(answer.into())
+        })
+    }
+
+    /// The object's alarm, fired as `info` says.
+    ///
+    /// Where its work is to be done again the promise is refused, or another
+    /// alarm set, as `alarm` decides. An alarm the application has no work for
+    /// is refused as well, so that a version that has may take it.
+    pub fn alarm(&self, info: JsValue) -> Promise {
+        let (env, object, build) = self.parts();
+        future_to_promise(async move {
+            let host = started(&env, &*build)
+                .await
+                .ok_or_else(|| thrown(&Unserved::Unstarted))?;
+            let app = Some(host.app.as_ref());
+            let Some(alarm) = &host.alarm else {
+                let why = "the application has no work for an object's alarm";
+                said(app, why);
+                return Err(thrown(&why));
+            };
+            let due = member(&info, "scheduledTime").as_f64().and_then(instant);
+            let retries = member(&info, "retryCount").as_f64();
+            // A count is whole, so its decimal writing is one of a `u32`.
+            let retries = retries.and_then(|count| count.to_string().parse().ok());
+            let woken = Woken::new(due, retries.unwrap_or(0));
+            let (then, line) = decided(alarm.woken(&object, woken).await, woken);
+            if let Some(line) = line {
+                said(app, line);
+            }
+            begin(host.app.as_ref());
+            match then {
+                After::Rest => Ok(JsValue::UNDEFINED),
+                After::Throw => Err(thrown(&"the work of an object's alarm failed")),
+                After::Again(wait) => {
+                    // One the work set itself stands. Where neither is kept,
+                    // the platform fires this one again.
+                    let kept = object.wakes_at().await.map_err(|unset| thrown(&unset))?;
+                    if kept.is_none() {
+                        let set = object.wake_after(wait).await;
+                        set.map_err(|unset| thrown(&unset))?;
+                    }
+                    Ok(JsValue::UNDEFINED)
+                }
+            }
+        })
+    }
+
     /// The answer to the transaction a Worker sent the object's database,
     /// as `lunarlight-store-durable-object` writes it.
     ///
@@ -860,12 +923,16 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
         }
         Opened::Answer => answered(app, head, request, None, |_| {}).await,
     };
-    // An object runs until the work it began is done, so the work after
-    // the answer is begun beside it.
+    begin(app);
+    answer
+}
+
+/// Begins the work `app` does once an object answered, beside the answer: an
+/// object runs until the work it began is done.
+fn begin(app: &dyn Application) {
     if let Some(work) = app.afterwards(Then::Stops) {
         spawn_local(work);
     }
-    answer
 }
 
 /// A WebSocket the object accepts with `tags`, and the `101` that hands its

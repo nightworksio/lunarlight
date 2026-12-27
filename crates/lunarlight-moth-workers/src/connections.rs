@@ -7,16 +7,22 @@ use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+use std::time::{Duration, SystemTime};
 
 use http::request::Parts;
-use js_sys::Uint8Array;
+use js_sys::{Date, Object as Dictionary, Promise, Uint8Array};
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_moth::{Publisher, Refusal, Wiring};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_durable_object::DurableObject;
 use lunarlight_store_js::message;
 use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::JsFuture;
 use worker::web_sys::WebSocket;
-use worker::worker_sys::DurableObjectState;
+use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
+
+use crate::alarm::{Unset, set_for};
+use crate::jobs::instant;
 
 /// What a handler of a connection does, which the object waits for before
 /// it takes the connection's next event.
@@ -214,12 +220,86 @@ impl Object {
         self.streams.borrow_mut().push(Kept { tags, publisher });
     }
 
+    /// Sets the object's alarm for `at`, and moves the one it has: an object
+    /// has one. It fires at that instant or later, and a millisecond from now
+    /// where the instant is past, and its work is what
+    /// [`Worker::alarm`](crate::Worker::alarm) names.
+    ///
+    /// For an instant counted from now there is
+    /// [`wake_after`](Self::wake_after): `SystemTime::now` panics in a Worker.
+    ///
+    /// It is kept with the object's storage, so it fires in an object that was
+    /// let go of since.
+    ///
+    /// # Errors
+    ///
+    /// [`Unset`] where the storage did not keep it, or the instant is past the
+    /// last there is.
+    pub async fn wake_at(&self, at: SystemTime) -> Result<(), Unset> {
+        let at = set_for(at, now()).ok_or(Unset::Untimed)?;
+        let at = Date::new(&JsValue::from(at));
+        let setting = self.storage()?.set_alarm(at, Dictionary::new());
+        done(setting).await.map(drop)
+    }
+
+    /// Sets the object's alarm for `wait` from now, as
+    /// [`wake_at`](Self::wake_at) does for an instant.
+    ///
+    /// # Errors
+    ///
+    /// As [`wake_at`](Self::wake_at).
+    pub async fn wake_after(&self, wait: Duration) -> Result<(), Unset> {
+        let at = now().checked_add(wait).ok_or(Unset::Untimed)?;
+        self.wake_at(at).await
+    }
+
+    /// The instant the object's alarm is set for, or none where it has none:
+    /// as while its work is done, until that sets the next.
+    ///
+    /// # Errors
+    ///
+    /// [`Unset`] where the storage did not say.
+    pub async fn wakes_at(&self) -> Result<Option<SystemTime>, Unset> {
+        let at = done(self.storage()?.get_alarm(Dictionary::new())).await?;
+        Ok(at.as_f64().and_then(instant))
+    }
+
+    /// Clears the object's alarm, so that it does not fire. One it does not
+    /// have is cleared as well.
+    ///
+    /// # Errors
+    ///
+    /// [`Unset`] where the storage did not clear it.
+    pub async fn wake_never(&self) -> Result<(), Unset> {
+        done(self.storage()?.delete_alarm(Dictionary::new()))
+            .await
+            .map(drop)
+    }
+
+    /// The object's storage, which keeps its alarm.
+    fn storage(&self) -> Result<DurableObjectStorage, Unset> {
+        self.state.storage().map_err(|thrown| unset(&thrown))
+    }
+
     /// The object's own SQLite database, where its storage can be reached.
     #[must_use]
     pub fn sql(&self) -> Option<DurableObject> {
         let storage = self.state.storage().ok()?;
         Some(DurableObject::new(storage.into()))
     }
+}
+
+/// What the storage answered `asked`, a promise of it or what was thrown.
+async fn done(asked: Result<Promise, JsValue>) -> Result<JsValue, Unset> {
+    let promise = asked.map_err(|thrown| unset(&thrown))?;
+    JsFuture::from(promise)
+        .await
+        .map_err(|thrown| unset(&thrown))
+}
+
+/// What the storage threw as it was asked of the alarm.
+fn unset(thrown: &JsValue) -> Unset {
+    Unset::Storage(Quoted::new(message(thrown)))
 }
 
 /// A WebSocket the object holds.
@@ -304,3 +384,10 @@ impl fmt::Display for Unsent {
 }
 
 impl Error for Unsent {}
+
+/// Now, by the clock of the runtime: a Worker has no other.
+fn now() -> SystemTime {
+    let now = u64::try_from(SystemClock.now().as_millisecond()).unwrap_or(0);
+    let now = SystemTime::UNIX_EPOCH.checked_add(Duration::from_millis(now));
+    now.unwrap_or(SystemTime::UNIX_EPOCH)
+}

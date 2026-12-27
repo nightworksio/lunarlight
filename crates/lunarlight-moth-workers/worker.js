@@ -10,7 +10,8 @@ import module from "./app_bg.wasm";
 app.initSync({ module });
 
 // The Durable Object that holds the application's connections. It extends
-// the runtime's own class, so that a Worker can call `transaction` on it,
+// the runtime's own class, so that a Worker can call `transaction` and
+// `called` on it, and the runtime its `alarm`,
 // and it hands each call to the application's object.
 export class Held extends DurableObject {
   constructor(ctx, env) {
@@ -32,6 +33,14 @@ export class Held extends DurableObject {
 
   webSocketError(socket, error) {
     return this.held.error(socket, error);
+  }
+
+  called(asked) {
+    return this.held.called(asked);
+  }
+
+  alarm(info) {
+    return this.held.alarm(info);
   }
 
   transaction(asked) {

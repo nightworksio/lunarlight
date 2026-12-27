@@ -5,7 +5,7 @@
 // from an outbox in D1, an event's two receivers, a
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
 // WebSocket held in the isolate, the same stream answered in its Durable
-// Object, the SQL of the object, and a room of sockets and streams the object
+// Object, the SQL of the object, typed calls to one and its alarm, and a room of sockets and streams the object
 // holds, each guarded as any request, a room whose socket and stream open to a
 // bearer token alone, a session kept in D1 until its lifetime is up; its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
@@ -126,7 +126,12 @@ const message = (one) =>
 const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map(message) : member(all, name)) });
 
 export default {
-  fetch: (request, env, ctx) => worker.fetch(request, watched(env), ctx),
+  // A request that says so goes straight to an object, past the Worker's own
+  // work for it.
+  fetch: (request, env, ctx) =>
+    request.headers.has("x-straight")
+      ? env.HELD.get(env.HELD.idFromName("straight")).fetch(request)
+      : worker.fetch(request, watched(env), ctx),
   scheduled: (event, env, ctx) => worker.scheduled(event, watched(env), ctx),
   queue: (all, env, ctx) => worker.queue(batch(all), watched(env), ctx),
 };
@@ -252,6 +257,16 @@ try {
     await sleep(200);
     answer = await ask("/counted");
     check("a counter's point is written to Analytics Engine", (await answer.text()) === "Analytics { written: Written { written: 1, refused: 0, failed: 0 }, .. }");
+
+    // An object does what its application left for after its answer itself.
+    // It is asked past the Worker, which would do its own as it forwards.
+    const straight = async () => {
+      await sleep(200);
+      const told = await (await ask("/rooms/straight/counted", { headers: { "x-straight": "1" } })).text();
+      return Number(told.match(/ written: (\d+), refused: 0, failed: 0 /)?.[1]);
+    };
+    const [before, after] = [await straight(), await straight()];
+    check(`an object's point is written once it answered, not ${before} and then ${after}`, after === before + 1);
 
     // How the Worker's glue shows itself: its Env, the Worker, what a
     // binding it lacks says, its queues and its workflows, none with a
@@ -610,6 +625,32 @@ try {
       socket.close(1000, "done");
     }
     await events.cancel();
+
+    // A tally in a Durable Object, asked by typed calls: it adds, fails as
+    // its application says, and its alarm is set, moved and cleared.
+    const tally = async (asked) => (await ask(`/tallies/tea/${asked}`, { method: "POST" })).text();
+    for (const [asked, told] of [
+      ["add", "1 false"],
+      ["fail", "after Some(1.5s)"],
+      ["later", "1 true"],
+      ["clear", "1 false"],
+      ["later", "1 true"],
+      ["soon", "1 true"],
+    ]) {
+      const found = await tally(asked);
+      check(`a tally asked to ${asked} tells ${told}, not ${found}`, found === told);
+    }
+    const tallies = await (await ask("/tallies")).text();
+    check(`the objects a Worker calls show no binding, not ${tallies}`, tallies === "Objects { .. }");
+    // The alarm's first try fails, so the platform fires it again two seconds
+    // later, and its work is done once.
+    let stands = "";
+    for (let tries = 0; tries < 60 && stands !== "11 false"; tries += 1) {
+      await sleep(250);
+      stands = await tally("read");
+    }
+    check(`an alarm whose work failed is fired again, not ${stands}`, stands === "11 false");
+    check("the alarm's failure is said", logged.some(({ level, message }) => level === "error" && message.includes("the platform fires it again: the first try of an alarm")));
 
     // A room whose socket and stream the connections open to a bearer
     // token alone, which the application admitted beside its request.

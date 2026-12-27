@@ -12,6 +12,10 @@
 //! kept in D1; and how its glue shows itself, none of it with a binding.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+#[path = "held/object.rs"]
+mod object;
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
     use std::sync::{Arc, OnceLock};
@@ -65,6 +69,8 @@ mod worker {
         WorkflowName, Workflows,
     };
     use send_wrapper::SendWrapper;
+
+    use crate::object::{answering, routed};
 
     /// What the handlers use: the D1 database, the queues it sends to, the
     /// outbox it sends from and who receives a word paid for, the database of the Durable Object `kept`, the workflow of orders with
@@ -858,17 +864,21 @@ mod worker {
     /// polls.
     type Table = SqlQueue<Arc<D1>, SystemClock>;
 
-    /// `app`, whose start lays `table` out and sends it the word `polled`,
-    /// once.
-    fn polled(app: App<Notes>, table: &Arc<Table>) -> Result<App<Notes>, Box<dyn Error>> {
-        let (laid, table) = (Arc::clone(table), Arc::clone(table));
+    /// `app`, whose start lays the queues' table out in `db` and sends it the
+    /// word `polled`, once; and that table.
+    fn polled(app: App<Notes>, db: &Arc<D1>) -> Result<(App<Notes>, Arc<Table>), Box<dyn Error>> {
+        let table = SqlQueue::new(Arc::clone(db), SystemClock, Duration::from_mins(5))?;
+        let table = Arc::new(table);
+        let (laid, sent) = (Arc::clone(&table), Arc::clone(&table));
         let (work, id) = (work()?, MessageId::new("polled")?);
         let word = work.outgoing(id, &Word("polled".to_owned()))?;
-        Ok(app
+        let app = app
             .starting("queues", async move { laid.lay_out().await })
-            .starting("polled", async move {
-                table.send(work.name(), vec![word]).await
-            }))
+            .starting(
+                "polled",
+                async move { sent.send(work.name(), vec![word]).await },
+            );
+        Ok((app, table))
     }
 
     /// The counter of requests to `/counted`, of a meter of delta points,
@@ -890,8 +900,7 @@ mod worker {
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let (bearers, sessions, kv) = signing(env, &db)?;
         let (counted, analytics) = metered(env)?;
-        let table = SqlQueue::new(Arc::clone(&db), SystemClock, Duration::from_mins(5))?;
-        let (table, shown) = (Arc::new(table), Arc::new(OnceLock::new()));
+        let shown = Arc::new(OnceLock::new());
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
@@ -907,7 +916,6 @@ mod worker {
             analytics: analytics.clone(),
             shown: Arc::clone(&shown),
         };
-        let made = laid_out(Arc::clone(&db));
         let worked = {
             let db = Arc::clone(&db);
             move |received: Received<Word>| {
@@ -941,18 +949,19 @@ mod worker {
             }
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = polled(App::new(context), &table)?;
-        let app = signed_in(app, bearers, sessions, &kv)?;
+        let (app, table) = polled(App::new(context), &db)?;
+        let app = signed_in(routed(app, env)?, bearers, sessions, &kv)?;
         let app = outboxed(hooked(checked(app, &db)?, &db)?, outbox, receivers)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
-            .starting("tables", made)
+            .starting("tables", laid_out(Arc::clone(&db)))
             .after(analytics)
             .get("/hello", hello)?
             .get("/counted", count)?
             .get("/shown", show)?
             .get("/rooms/{room}/hello", room)?
+            .get("/rooms/{room}/counted", count)?
             .post("/notes", note)?
             .get("/notes", notes)?
             .get("/files", files)?
@@ -972,7 +981,7 @@ mod worker {
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
-        let served = Worker::new(app)
+        let served = answering(Worker::new(app))
             .polling(table, 5)
             .dead_letters("DEAD")
             .forward("HELD", room_of)

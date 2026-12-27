@@ -16,6 +16,7 @@ use lunarlight_store_durable_object::Reached;
 use lunarlight_store_js::member;
 use wasm_bindgen::prelude::*;
 
+use crate::objects::{Calls, Objects};
 use crate::sender::WorkersQueues;
 use crate::workflows::WorkersWorkflows;
 
@@ -98,6 +99,17 @@ impl Env {
     ) -> Result<Reached, Unbound> {
         self.binding(namespace)
             .map(|namespace| Reached::new(namespace, object))
+    }
+
+    /// The Durable Objects of the namespace bound as `namespace`, whose class
+    /// is this crate's `Held`, called as `K` says: typed at this end as
+    /// [`Worker::calls`](crate::Worker::calls) types the object's.
+    ///
+    /// # Errors
+    ///
+    /// [`Unbound`] where the Worker has no binding of the name.
+    pub fn calls<K: Calls>(&self, namespace: &str) -> Result<Objects<K>, Unbound> {
+        self.binding(namespace).map(Objects::new)
     }
 
     /// The sender of Workers Queues that sends each queue of `queues` to

@@ -275,6 +275,12 @@
 //! stops after the work and before the platform recorded it leaves the
 //! work to the next run.
 //!
+//! An instance outlives the version of the Worker that started it, and
+//! Cloudflare does not document which version runs it while one is rolled out.
+//! So an input and a step's value are read by later code, and may be by
+//! earlier: `lunarlight-workflow` says how each changes. An instance ended as
+//! errored is not started again under its id here.
+//!
 //! # Connections held in the isolate
 //!
 //! A route of `App::events` or `App::socket` is held by the isolate that
@@ -340,6 +346,30 @@
 //! The class's `transaction` answers the SQL of `Env::object_sql`, so a
 //! Worker reaches the object's database through it.
 //!
+//! # Calls to an object, and its alarm
+//!
+//! A Worker asks an object of its class `Held` to do something with a typed
+//! call: an implementation of `Calls` names what is asked, what it is
+//! answered and what the object does. `Env::calls` is the Worker's end and
+//! `Worker::calls` the object's, so both are held to the one type. A call and
+//! its reply cross as JSON, as a queue's messages do. One is made once, and
+//! `Uncalled` says on which side it stopped.
+//!
+//! While Cloudflare rolls a Worker out, a Worker and an object of two versions
+//! call each other: `Calls` says how a call, a reply and a failure change so
+//! that each side reads the other's.
+//!
+//! An object has one alarm, which `Object::wake_after` sets or moves,
+//! `Object::wakes_at` reads and `Object::wake_never` clears. It fires at its
+//! instant or later, in an object that may have been let go of since, and its
+//! work is `Worker::alarm`'s, done at least once.
+//!
+//! Work that fails is done again as its `Failure` says: by the platform, two
+//! seconds later and then twice as long each time, six times at most; after
+//! the wait the failure names, by an alarm the host sets; or never. After the
+//! platform's last retry the object has no alarm, and a line on the console
+//! says so.
+//!
 //! A frame, a stream's chunk and a request's body are the application's,
 //! and may hold a credential, so nothing here prints one: a socket's
 //! message shows its length alone, and the host's own lines name none.
@@ -349,11 +379,15 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod alarm;
 pub mod analytics;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod application;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod asked;
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod called;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod connections;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -374,6 +408,8 @@ mod incoming;
 mod instance;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod jobs;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod objects;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod outgoing;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
@@ -392,6 +428,10 @@ mod unserved;
 mod workflows;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use crate::alarm::{ALARM_RETRIES, Unset, Woken};
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use crate::called::Uncalled;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket, Unsent};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::console::Console;
@@ -401,6 +441,8 @@ pub use crate::dataset::{Analytics, Written};
 pub use crate::env::{Env, Unbound, http, sockets};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::host::Worker;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use crate::objects::{Alarm, Calls, Objects, Working};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::sender::WorkersQueues;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -590,6 +632,22 @@ macro_rules! serve {
                 error: $crate::__private::wasm_bindgen::JsValue,
             ) -> $crate::__private::js_sys::Promise {
                 self.held.error(socket, error)
+            }
+
+            /// A call a Worker made to the object.
+            pub fn called(
+                &self,
+                asked: ::std::string::String,
+            ) -> $crate::__private::js_sys::Promise {
+                self.held.called(asked)
+            }
+
+            /// The object's alarm, fired.
+            pub fn alarm(
+                &self,
+                info: $crate::__private::wasm_bindgen::JsValue,
+            ) -> $crate::__private::js_sys::Promise {
+                self.held.alarm(info)
             }
 
             /// A transaction a Worker sent the object's database.
