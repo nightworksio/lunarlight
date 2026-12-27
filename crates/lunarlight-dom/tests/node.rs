@@ -17,8 +17,9 @@ use std::rc::Rc;
 
 use js_sys::{Function, Object, Reflect};
 use lunarlight_dom::{
-    Listener, NotCopied, Timer, ask_before_closing, closed, copy, direction, dress, height, listen,
-    mark_of, mark_value, open, platform, press, pressed, say, scroll, select, settle, stay, view,
+    Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress, height,
+    listen, mark_of, mark_value, open, platform, press, pressed, say, scroll, select, settle, stay,
+    view,
 };
 use lunarlight_parts::{
     Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Role, Uncopied, View,
@@ -385,6 +386,32 @@ fn a_list_has_one_stop_and_a_neighbour_takes_the_focus_of_a_row_that_is_gone() {
     let plan = Plan::new("main").or(&moved.id);
     assert_eq!(settle(&page, &plan), Some("l-c"));
     assert_eq!(done(&window), "focus l-c");
+}
+
+#[wasm_bindgen_test]
+fn late_content_takes_the_focus_only_from_where_it_was() {
+    let window = window("body root search field title", "ltr");
+    let page = document(&window);
+    let to = |id: &str| {
+        let went = settle(&page, &Plan::new(id)).is_some();
+        assert!(went, "{id} takes the focus");
+    };
+    let nowhere = Waited::from_here(&page);
+    assert!(nowhere.is_still_here(&page));
+    to("search");
+    assert!(!nowhere.is_still_here(&page));
+    let search = Waited::from_here(&page);
+    assert!(search.is_still_here(&page));
+    to("field");
+    assert!(!search.is_still_here(&page));
+    // What had the focus was taken away, and it is nowhere.
+    for id in ["body", "root"] {
+        to(id);
+        assert!(search.is_still_here(&page), "{id}");
+    }
+    let lost = Waited::from_here(&page);
+    to("title");
+    assert!(!lost.is_still_here(&page));
 }
 
 #[wasm_bindgen_test]

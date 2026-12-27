@@ -33,7 +33,16 @@
     window({ ids, style }) {
         const done = [];
         const waiting = new Map();
-        const document = { activeElement: null, getElementById: (id) => elements.get(id) ?? null };
+        const document = {
+            activeElement: null,
+            getElementById: (id) => elements.get(id) ?? null,
+            get body() {
+                return this.getElementById('body');
+            },
+            get documentElement() {
+                return this.getElementById('root');
+            },
+        };
         const element = (id, takes) => ({
             id,
             attributes: {},

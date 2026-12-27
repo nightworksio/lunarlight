@@ -108,6 +108,41 @@ pub fn settle<'a>(document: &Document, plan: &'a Plan) -> Option<&'a str> {
     plan.settle(&|id| focus(document, id))
 }
 
+/// Where the focus was as something was asked for that takes time to come: the
+/// content of a page that was gone to, or the row a search is to find.
+///
+/// Once it has come the focus goes there, so that a screen reader reads on
+/// from it. A person who went on in the meantime, into a field they are typing
+/// in, is not to be pulled out of it.
+#[derive(Debug, Clone)]
+pub struct Waited {
+    at: Option<Element>,
+}
+
+impl Waited {
+    /// The focus of `document` as it is at this moment, while what is asked
+    /// for is waited for.
+    #[must_use]
+    pub fn from_here(document: &Document) -> Self {
+        Self {
+            at: document.active_element(),
+        }
+    }
+
+    /// Whether the focus of `document` is the page's to move: it stayed where
+    /// it was, or is nowhere, as where the element that had it was taken away.
+    /// [`settle`] moves it.
+    #[must_use]
+    pub fn is_still_here(&self, document: &Document) -> bool {
+        let at = document.active_element();
+        let nowhere = at.as_ref().is_none_or(|at| {
+            let body = document.body().map(Element::from);
+            Some(at) == body.as_ref() || Some(at) == document.document_element().as_ref()
+        });
+        nowhere || at == self.at
+    }
+}
+
 /// Opens `element` over the page, which is inert while it is open, with the
 /// focus where `dialog` says it starts.
 ///

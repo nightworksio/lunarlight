@@ -40,7 +40,9 @@
 //!   near its view. `mark_value` and `mark_of` are where a person was in
 //!   one, as an object the browser keeps until they come back.
 //! - `open` and `closed` are for a `<dialog>`, and `settle` puts the focus
-//!   where a plan says after any other action.
+//!   where a plan says after any other action. `Waited` tells whether the
+//!   focus is still the page's to move once content has come that it was to
+//!   go to.
 //! - `say` has a notice read aloud. `moment` reads an event's time, and
 //!   `Timer` waits for a person to pause.
 //! - `ask_before_closing` and `stay` hold a page whose text is not saved.
@@ -80,8 +82,8 @@ pub use listener::Listener;
 pub use mark::{mark_of, mark_value};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use page::{
-    ask_before_closing, closed, direction, dress, height, open, pressed, say, scroll, settle, stay,
-    view,
+    Waited, ask_before_closing, closed, direction, dress, height, open, pressed, say, scroll,
+    settle, stay, view,
 };
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use timer::Timer;
