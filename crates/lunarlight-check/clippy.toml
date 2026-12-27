@@ -1,13 +1,15 @@
 # The workspace's clippy.toml, less the bans on what a command reaches:
 # `std::env::args_os` and `std::env::vars_os`, its arguments and its
 # environment, read once in `src/main.rs`; `std::fs::read_to_string`, the
-# manifest of pins; `std::fs::write` and `std::fs::OpenOptions`, the SARIF log
-# and the step's summary; and `std::process::Command`, the tools it starts,
-# which is its purpose (`src/tools.rs`). The tests lay out a project of fake
-# tools for each case, which takes `std::fs::create_dir_all`,
-# `std::fs::remove_dir_all` and `std::fs::remove_file` too. Clippy reads the
-# nearest clippy.toml and no other, so every other ban is repeated here and
-# still holds.
+# manifest of pins; `std::fs::write` and `std::fs::OpenOptions`, the SARIF
+# log, the step's summary and the kit's scripts; `std::fs::remove_dir_all`,
+# the kit's directory taken away again (`src/kit.rs`); `std::fs::remove_file`,
+# the report an earlier coverage run left (`src/coverage.rs`); and
+# `std::process::Command`, the tools it starts, which is its purpose
+# (`src/tools.rs`). `std::fs::create_dir_all` is for the tests alone, which
+# lay out a project of fake tools for each case. Clippy reads the nearest
+# clippy.toml and no other, so every other ban is repeated here and still
+# holds.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
