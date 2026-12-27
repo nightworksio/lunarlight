@@ -59,6 +59,10 @@ and whether it fails open or closed.
   reads as another's.
 - A limit that cannot be counted does as its `Fails` says, and its line
   in the log carries the request's id.
+- A request costs one, the application's limits and a group's alike. A
+  handler that finds it to ask for several things, as a batch does, counts
+  the others by the same limits with `Incoming::costing`, before it begins.
+  What the application's limits took stays taken where a group's refuse.
 
 ## The fallback
 

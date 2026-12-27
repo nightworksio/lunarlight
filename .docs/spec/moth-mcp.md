@@ -39,7 +39,13 @@ or a name listed twice is refused as the application is built.
   challenge that names its metadata (RFC 9728). Neither crate names the
   other: the token's check is an admission's.
 - **What they may do.** An extractor of a tool's own that refuses answers
-  the post, and no tool of it runs.
+  the post. Every extractor of every tool a post calls has read it before the
+  first of them is called, so then none runs.
+- **How many calls a post makes.** `2025-03-26` alone takes a batch, of
+  eight messages unless `Limits::batch` says another number. Each call is
+  counted by the rate limits that hold the route, through the core's
+  `Incoming::costing`: a batch past one is `429`, and no tool of it is
+  called.
 
 ## Revisions and sessions
 
