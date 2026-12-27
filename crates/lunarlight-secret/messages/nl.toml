@@ -38,7 +38,7 @@ state = "draft"
 source = "45d49929c5b3fb74"
 
 [bound.not_a_host]
-message = "host nummer {$place :integer useGrouping=never} waaraan een geheim is gebonden is geen losse naam of los adres: {$fault}, bij byte {$at :integer useGrouping=never}"
+message = "host nummer {$place :integer useGrouping=never}, waaraan een geheim is gebonden, is geen losse naam of los adres: {$fault}, bij byte {$at :integer useGrouping=never}"
 state = "draft"
 source = "d5e73197a34a13ac"
 
