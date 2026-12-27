@@ -18,7 +18,14 @@ import {
     same,
     withoutSecrets,
 } from '../src/index.ts';
-import { KEY_KINDED, KEY_LENGTH, KEY_PIECES, KEY_PREFIXES } from '../src/key.ts';
+import {
+    KEY_KINDED,
+    KEY_LENGTH,
+    KEY_PIECES,
+    KEY_PREFIXES,
+    isLongEnough,
+    isMixed,
+} from '../src/key.ts';
 import { SECRET_HEADERS } from '../src/login.ts';
 import { COMMIT_WORDS, KEY_NAMES, SEGMENT_WORDS } from '../src/names.ts';
 import { answer, places, templated } from './answer.ts';
@@ -140,6 +147,22 @@ test('the words that name a credential in a path are the Rust crate’s', () => 
     expect(KEY_KINDED).toEqual(tables('secret')['KEY_KINDED']);
     expect(KEY_NAMES).toEqual(tables('secret')['KEY_NAMES']);
     expect(COMMIT_WORDS).toEqual(tables('secret')['COMMIT_WORDS']);
+});
+
+test('a text that is short, or of one kind of characters, is let go before it is read for a key', () => {
+    expect([14, 15].map((length) => isLongEnough('a'.repeat(length)))).toEqual([false, true]);
+    for (const [text, mixed] of [
+        ['', false],
+        ['docs-guide', false],
+        ['DOCS', false],
+        ['2026-12', false],
+        ['Docs', true],
+        ['docs2', true],
+        ['DOCS2', true],
+        ['Docs2', true],
+    ] as const) {
+        expect(isMixed(text), text).toBe(mixed);
+    }
 });
 
 test('a value presented is the one held by every byte, and not repeated or cut short', () => {

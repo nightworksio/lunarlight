@@ -2,7 +2,7 @@ import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/luna
 
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
-import { readsAsKey } from './key.ts';
+import { isLongEnough, readsAsKey } from './key.ts';
 import { Logins } from './logins.ts';
 import { isAKeyName, isSecret, namesACommit, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
@@ -296,7 +296,7 @@ export class Withholder {
         return (
             (announced.credential && !isAKeyName(standing)) ||
             readsAsKey(standing, announced.commit) ||
-            withoutJwts(standing, this.marker) !== standing
+            (isLongEnough(standing) && withoutJwts(standing, this.marker) !== standing)
         );
     }
 

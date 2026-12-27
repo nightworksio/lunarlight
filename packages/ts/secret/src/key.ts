@@ -3,8 +3,6 @@
 // and numbers, parted by what parts words. So a text is read piece by piece, and what is a word or a
 // number says nothing of a key.
 
-import { segmentWords } from './names.ts';
-
 /**
  * The shortest run that reads as a key where it stands as a path segment of its own: longer than
  * any word or version a path is built from, and shorter than the keys services put there.
@@ -128,13 +126,42 @@ const JOINT = new RegExp(`[${JOINTS}]`);
  * `afterACommitWord` is whether forty hexadecimal digits in it are a commit's hash.
  */
 export function readsAsKey(text: string, afterACommitWord = false): boolean {
+    return isLongEnough(text) && holdsAKey(text, afterACommitWord);
+}
+
+/** The fewest characters of a text that reads as a key: of the shortest key a prefix opens, or of a run. */
+const SHORTEST = Math.min(
+    KEY_LENGTH,
+    ...Object.entries(KEY_PREFIXES).map(([prefix, { least }]) => prefix.length + least),
+);
+
+/** Whether `text` has the length of a key: most segments are a word or two, and are let go by it. */
+export function isLongEnough(text: string): boolean {
+    return text.length >= SHORTEST;
+}
+
+/** {@link readsAsKey}, of a text that is long enough. */
+function holdsAKey(text: string, afterACommitWord: boolean): boolean {
     // An escape of a byte past ASCII is a part of a letter, as in `Universit%C3%A9`, and its digits
     // are none of the text's.
     const parted = text.replace(/%[89A-F][0-9A-F]/gi, ' ');
-    const runs = Array.from(parted.matchAll(RUN), String);
-    return (
-        PREFIXED.test(parted) ||
-        [...runs, runs.join('_')].some((run) => isDrawn(run, afterACommitWord))
+    return PREFIXED.test(parted) || (isMixed(parted) && holdsADrawnRun(parted, afterACommitWord));
+}
+
+/**
+ * Whether `text` holds two kinds of characters or three, of digits, capitals and small letters: of
+ * one kind, each piece of it is a word or a number.
+ */
+export function isMixed(text: string): boolean {
+    return [/\d/, /[A-Z]/, /[a-z]/].filter((kind) => kind.test(text)).length > 1;
+}
+
+/** Whether a run of `text` is drawn at random, or all its runs together are. */
+function holdsADrawnRun(text: string, afterACommitWord: boolean): boolean {
+    const runs = Array.from(text.matchAll(RUN), String);
+    // One run is all of them together.
+    return Array.from(new Set([...runs, runs.join('_')])).some((run) =>
+        isDrawn(run, afterACommitWord),
     );
 }
 
@@ -148,13 +175,20 @@ function isDrawn(run: string, afterACommitWord: boolean): boolean {
         return false;
     }
     const pieces = run.split(JOINT);
-    const named = pieces.filter((piece, at) => {
+    const drawn: string[] = [];
+    let worded = false;
+    for (const [at, piece] of pieces.entries()) {
         const commit = afterACommitWord && piece.length === COMMIT;
         const hashed = commit || /^(?:sha\d+|md5)$/i.test(String(pieces[at - 1]));
-        return !hashed || !/^[0-9a-f]*$/.test(piece);
-    });
-    const worded = named.some((piece) => isWords(piece) && piece.length > SHORT);
-    const drawn = named.filter((piece) => !isWords(piece));
+        if (hashed && /^[0-9a-f]*$/.test(piece)) {
+            continue;
+        }
+        if (isWords(piece)) {
+            worded ||= piece.length > SHORT;
+        } else {
+            drawn.push(piece);
+        }
+    }
     if (drawn.some((piece) => piece.length >= KEY_LENGTH)) {
         return true;
     }
@@ -180,7 +214,8 @@ function isWords(piece: string): boolean {
     if (/\d/.test(letters)) {
         return false;
     }
-    const words = segmentWords(letters).length;
+    // Of several capitals in front of small letters, the last one opens the next word.
+    const words = letters.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/).length;
     const digits = piece.length - letters.length;
     const joined =
         /[A-Z]/.test(letters) && /[a-z]/.test(letters) && letters.length >= SHORT * words;

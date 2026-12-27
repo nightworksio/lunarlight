@@ -155,8 +155,15 @@ export const COMMIT_WORDS: readonly string[] = [
 
 /** The lists as they are compared, each spelled once. */
 const PLAIN_NAMES: ReadonlySet<string> = new Set(KEY_NAMES.map(plainName));
-const CREDENTIALS: ReadonlySet<string> = new Set([...CREDENTIAL_WORDS, ...SEGMENT_WORDS]);
-const ENDINGS: readonly string[] = CREDENTIAL_ENDINGS.map((ending) => upper(plainName(ending)));
+
+/** One of {@link COMMIT_WORDS}, in any case. */
+const COMMIT = new RegExp(`^(?:${COMMIT_WORDS.join('|')})$`, 'i');
+
+/** A credential's name, or a word that ends with one, or the plural of either. */
+const CREDENTIAL = new RegExp(
+    `^(?:(?:${[...CREDENTIAL_WORDS, ...SEGMENT_WORDS].join('|')})|.*(?:${CREDENTIAL_ENDINGS.map(plainName).join('|')}))s?$`,
+    'is',
+);
 
 /**
  * Whether a path segment names a credential, so the segment after it is that credential: one of its
@@ -165,10 +172,11 @@ const ENDINGS: readonly string[] = CREDENTIAL_ENDINGS.map((ending) => upper(plai
  * separators and changes of case; a letter outside ASCII is part of one, and has no case here.
  */
 export function namesAKey(segment: string): boolean {
-    return segmentWords(segment).some((word) => {
-        const raised = upper(word);
-        return isCredential(raised) || isCredential(raised.replace(/S$/, ''));
-    });
+    // Of several capitals in front of small letters, the last one opens the next word.
+    const words = segment.match(
+        /(?<![A-Z])[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g,
+    );
+    return words?.some((word) => CREDENTIAL.test(word)) === true;
 }
 
 /**
@@ -183,19 +191,5 @@ export function isAKeyName(text: string): boolean {
 
 /** Whether forty hexadecimal digits after `segment` are a commit's hash. */
 export function namesACommit(segment: string): boolean {
-    return COMMIT_WORDS.includes(lower(segment));
-}
-
-/** The words of a path segment, each written in one case or with a capital first. */
-export function segmentWords(segment: string): readonly string[] {
-    // Of several capitals in front of small letters, the last one opens the next word.
-    const words = segment.matchAll(
-        /(?<![A-Z])[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g,
-    );
-    return Array.from(words, String);
-}
-
-/** Whether `word`, in capitals, is a credential's name or ends with one. */
-function isCredential(word: string): boolean {
-    return CREDENTIALS.has(word) || ENDINGS.some((ending) => word.endsWith(ending));
+    return COMMIT.test(segment);
 }
