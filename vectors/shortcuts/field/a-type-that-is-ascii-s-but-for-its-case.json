@@ -1,0 +1,24 @@
+{
+  "component": "shortcuts",
+  "case": "field/a-type-that-is-ascii-s-but-for-its-case",
+  "input": {
+    "elements": [
+      [
+        "input",
+        "checKbox",
+        false
+      ],
+      [
+        "input",
+        "CHECKBOX",
+        false
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}
