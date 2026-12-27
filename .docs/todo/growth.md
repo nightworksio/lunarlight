@@ -1,8 +1,8 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186 and P9.189
-to P9.199: what a self-hosted application, its clients and its plugins need of
-the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
+Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189
+to P9.199 and P9.217: what a self-hosted application, its clients and its
+plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
 package. Each box lands whole, with its vectors, its twins and its docs, as a
 pull request of its own or a stack of them.
 
@@ -402,3 +402,10 @@ pull request of its own or a stack of them.
       follow to where `mcp` is reached without Moth, and an `Input` of its
       own is read without `Extract`. `moth-contract` and `moth-mcp` hand on
       the same names, so no application changes.
+- [x] **P9.217 `messageformat`: Laravel's placeholders by the keys an
+      application passes.** (agent: `lunarlight-extractor`, S)
+      `laravel_with` finds each key where Laravel replaces it, its span
+      ending with the key, and `compare_laravel_with` names each
+      placeholder by the longest key it begins with, so `:nm` and `:nmin`
+      agree where `n` is passed. `compare_laravel` is it with no keys.
+      Rust only, as the placeholders are.
