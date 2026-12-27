@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189
-to P9.199, P9.211 and P9.217: what a self-hosted application, its clients and
-its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
-package. Each box lands whole, with its vectors, its twins and its docs, as a
-pull request of its own or a stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
+P9.199, P9.211 to P9.215 and P9.217: what a self-hosted application, its clients
+and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
+rules and every other package. Each box lands whole, with its vectors, its
+twins and its docs, as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -411,6 +411,21 @@ pull request of its own or a stack of them.
       follow to where `mcp` is reached without Moth, and an `Input` of its
       own is read without `Extract`. `moth-contract` and `moth-mcp` hand on
       the same names, so no application changes.
+- [ ] **P9.214 `secret`: a URL is shown without its query in every
+      language.** (agent: `lunarlight-extractor`, S)
+      `SecretText::without_credentials` is a URL as a log shows it, held by
+      `vectors/secret/address/`. A request, a WebSocket's handshake and a
+      connection a policy let be made show theirs by it, and a dry run
+      asks for the query by name. The Rust crates, the TypeScript twins,
+      the extension and the Go package carry it, and Python's
+      `SecretText`. Python's connections, the Swift and the JVM packages
+      follow on their own branches.
+- [ ] **P9.215 A type that holds a URL shows it no other way.** (agent:
+      `lunarlight-extractor`, M) What else holds a URL as a `SecretText`,
+      such as a reader's options, a link or a list, shows it by
+      `SecretText::without_credentials`, and `lunarlight-url`'s `Url`
+      withholds its query. `lunarlight-arch` fails a type that derives
+      `Debug` over a field that is a URL.
 - [x] **P9.217 `messageformat`: Laravel's placeholders by the keys an
       application passes.** (agent: `lunarlight-extractor`, S)
       `laravel_with` finds each key where Laravel replaces it, its span
