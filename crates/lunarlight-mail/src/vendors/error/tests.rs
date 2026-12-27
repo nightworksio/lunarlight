@@ -48,6 +48,12 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
             "{name} says what another says"
         );
         assert_eq!(error.to_string(), format!("Resend: {kind}"));
+        let id = match kind {
+            Kind::BadCredentials => "http.credential.refused".to_owned(),
+            Kind::InlineWithoutHtml => format!("mail.kind.{name}"),
+            _ => format!("mail.vendors.kind.{name}"),
+        };
+        assert_eq!(lunarlight_said::Says::said(&kind).id(), id);
     }
 }
 
@@ -64,6 +70,10 @@ fn an_answer_is_said_by_its_status_its_code_and_its_wait_and_never_its_words() {
         error.to_string(),
         "Amazon SES: the provider refused for its rate limit or its quota (429 \
          TooManyRequestsException), and asked to wait 1.5 s"
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        r#"{"id":"mail.vendors.wait","arguments":{"fault":{"id":"mail.vendors.answered","arguments":{"fault":{"id":"mail.vendors.of","arguments":{"provider":"Amazon SES","fault":{"id":"mail.vendors.kind.rate_limited","arguments":{}}}},"status":429,"code":null}},"wait":"1.5"}}"#
     );
     assert_eq!(error.provider(), Provider::Ses);
     assert_eq!(error.status(), Some(429));
@@ -89,6 +99,10 @@ fn an_answer_is_said_by_its_status_its_code_and_its_wait_and_never_its_words() {
         "Mailgun: the provider refused the request (400)"
     );
     assert_eq!(
+        lunarlight_said::Says::said(&bare).json(),
+        r#"{"id":"mail.more.code","arguments":{"fault":{"id":"mail.vendors.of","arguments":{"provider":"Mailgun","fault":{"id":"mail.vendors.kind.refused","arguments":{}}}},"code":400}}"#
+    );
+    assert_eq!(
         (bare.code(), bare.retry_after(), bare.said()),
         (None, None, None)
     );
@@ -102,12 +116,17 @@ fn a_size_says_whether_it_counts_bytes_or_recipients() {
         "Microsoft Graph: the message is larger than the provider takes: it is 3000001 bytes, \
          and may be 3000000"
     );
+    assert_eq!(lunarlight_said::Says::said(&large).id(), "mail.more.sizes");
     assert_eq!(large.sizes(), Some((3_000_001, 3_000_000)));
     let many = Error::new(Kind::TooManyRecipients, Provider::Postmark).sized(51, 50);
     assert_eq!(
         many.to_string(),
         "Postmark: the message names more recipients than the provider takes: it is 51 \
          recipients, and may be 50"
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&many).id(),
+        "mail.vendors.recipients"
     );
     assert_eq!(large.status(), None);
 }
@@ -135,6 +154,10 @@ fn a_request_that_went_unanswered_says_how_far_it_got() {
         assert_eq!(
             error.to_string(),
             format!("Gmail: the request got no answer ({})", how.name())
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            "mail.vendors.unanswered"
         );
         assert_eq!(error.transient(), !how.refused_before_sending(), "{how:?}");
         assert_eq!(error.perhaps_taken(), how.connected(), "{how:?}");

@@ -52,6 +52,14 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
             "{name} says what another says"
         );
         assert_eq!(error.to_string(), kind.to_string());
+        assert_eq!(
+            lunarlight_said::Says::said(&kind).id(),
+            format!("mail.kind.{name}")
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            lunarlight_said::Says::said(&kind).id()
+        );
     }
     assert_eq!(
         Kind::BadLocal.to_string(),
@@ -79,6 +87,13 @@ fn every_stage_has_its_name() {
         let error = Error::at(Kind::Refused, stage);
         assert_eq!(error.stage(), Some(stage));
         assert_eq!(error.to_string(), format!("the SMTP server refused {said}"));
+        let place = if name == "message" { "content" } else { name };
+        assert_eq!(
+            lunarlight_said::Says::said(&error).json(),
+            format!(
+                r#"{{"id":"mail.during.{place}","arguments":{{"fault":{{"id":"mail.kind.refused","arguments":{{}}}}}}}}"#
+            )
+        );
     }
 }
 
@@ -96,6 +111,13 @@ fn a_refusal_names_its_stage_its_recipient_and_its_codes_and_a_size_its_lengths(
         "the SMTP server refused in its answer to RCPT TO, for the envelope's recipient 1 \
          counted from 0, so the message went to no one (550 5.1.1)"
     );
+    let recipient = r#"{"id":"mail.more.recipient","arguments":{"fault":{"id":"mail.during.recipient","arguments":{"fault":{"id":"mail.kind.refused","arguments":{}}}},"at":1}}"#;
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        format!(
+            r#"{{"id":"mail.more.codes","arguments":{{"fault":{recipient},"code":550,"enhanced":"5.1.1"}}}}"#
+        )
+    );
     let bare = Error::at(Kind::Transient, Stage::Auth).answered(454, None);
     assert_eq!(bare.enhanced(), None);
     assert!(bare.transient());
@@ -103,6 +125,7 @@ fn a_refusal_names_its_stage_its_recipient_and_its_codes_and_a_size_its_lengths(
         bare.to_string(),
         "the SMTP server asked to be tried again later in its answer to AUTH (454)"
     );
+    assert_eq!(lunarlight_said::Says::said(&bare).id(), "mail.more.code");
     let large = Error::too_large(120, 100);
     assert_eq!(large.sizes(), Some((120, 100)));
     assert_eq!(large.stage(), None);
@@ -111,6 +134,10 @@ fn a_refusal_names_its_stage_its_recipient_and_its_codes_and_a_size_its_lengths(
     assert_eq!(
         large.to_string(),
         "the message is larger than it may be: it is 120 bytes, and may be 100"
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&large).json(),
+        r#"{"id":"mail.more.sizes","arguments":{"fault":{"id":"mail.kind.too_large","arguments":{}},"bytes":120,"most":100}}"#
     );
 }
 
@@ -133,11 +160,18 @@ fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
          nothing in time, waiting for its answer to MAIL FROM: smtp.example.org:587 did not \
          answer in time: no reply within 300 s"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        r#"{"id":"mail.more.connection","arguments":{"fault":{"id":"mail.waiting.mail","arguments":{"fault":{"id":"mail.kind.unanswered","arguments":{}}}},"connection":{"id":"http.unanswered.timed_out","arguments":{"url":null,"reason":null}}}}"#
+    );
     let written = Error::unanswered_at(Some(Stage::Message), silent, true);
     assert!(written.perhaps_delivered());
     assert!(written.to_string().contains(
         ", waiting for the message to be written, or its answer to it, after the whole message \
          was written, so it may have been delivered: smtp.example.org:587"
+    ));
+    assert!(lunarlight_said::Says::said(&written).json().contains(
+        r#"{"id":"mail.more.written","arguments":{"fault":{"id":"mail.waiting.content""#
     ));
     let unreached = HttpError::new(UnansweredKind::Unconnected, &place, "refused");
     let error = Error::unanswered_at(None, unreached, false);
@@ -177,6 +211,14 @@ fn every_stage_names_what_was_waited_for() {
                 .to_string()
                 .contains(&format!(", waiting for {awaited}: ")),
             "{stage:?}"
+        );
+        let name = stage.name();
+        let place = if name == "message" { "content" } else { name };
+        let waiting = format!(r#""id":"mail.waiting.{place}""#);
+        assert!(
+            lunarlight_said::Says::said(&error)
+                .json()
+                .contains(&waiting)
         );
     }
 }

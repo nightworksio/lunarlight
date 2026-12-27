@@ -1,12 +1,12 @@
 //! Why an address, a message or an SMTP dialogue was refused.
 
-use std::fmt;
-
 use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_said::Message;
 
 use crate::address::{MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME};
 use crate::attachment::{MOST_ATTACHMENTS, MOST_FILENAME, MOST_MEDIA_TYPE};
 use crate::message::{MOST_MESSAGE_ID, MOST_RECIPIENTS};
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -156,135 +156,50 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Empty => f.write_str("it is empty"),
-            Self::Control => f.write_str("it holds a control character, such as a line break"),
-            Self::Unaddressed => {
-                f.write_str("it is no address: write it as local@domain or as Name <local@domain>")
-            }
-            Self::BadLocal => write!(
-                f,
-                "its local part is not letters, digits and !#$%&'*+-/=?^_`{{|}}~ in runs joined by \
-                 single dots, at most {MOST_LOCAL} bytes"
-            ),
-            Self::BadDomain => write!(
-                f,
-                "its domain is not labels of ASCII letters, digits and hyphens joined by single \
-                 dots, each at most {MOST_LABEL} bytes and starting and ending with a letter or \
-                 digit, the last no number; write an international domain in its xn-- form and \
-                 an address in brackets"
-            ),
-            Self::TooLong => write!(
-                f,
-                "it is longer than the {MOST_ADDRESS} bytes an address holds"
-            ),
-            Self::BadName => write!(
-                f,
-                "its display name is longer than {MOST_NAME} bytes, or holds a control \
-                 character, a line separator, a quote, a backslash, < or >"
-            ),
-            Self::BadMessageId => f.write_str("the message id is not a dot-atom, @ and a domain"),
-            Self::NoRecipient => f.write_str("the message names no recipient"),
-            Self::TooManyRecipients => write!(
-                f,
-                "the message names more than the {MOST_RECIPIENTS} recipients every mail server \
-                 takes in one message"
-            ),
-            Self::RepeatedRecipient => f.write_str("the message names one address twice"),
-            Self::BadFieldName => f.write_str(
-                "the header field's name is not printable ASCII without a colon, of a length a \
-                 line holds",
-            ),
-            Self::ReservedField => {
-                f.write_str("the header field is one the message writes itself from its own parts")
-            }
-            Self::BadFilename => write!(
-                f,
-                "the attachment's name is empty, . or .., longer than {MOST_FILENAME} bytes, or \
-                 holds a control character, a line separator, a quote, a slash, a backslash or a \
-                 character that hides or reorders text"
-            ),
-            Self::BadMediaType => write!(
-                f,
-                "the attachment's media type is not a type and a subtype of letters, digits and \
-                 !#$&-^_.+ of at most {MOST_MEDIA_TYPE} bytes, or is a multipart or message type"
-            ),
-            Self::TooManyAttachments => write!(
-                f,
-                "the message carries more than the {MOST_ATTACHMENTS} attachments it may"
-            ),
-            Self::BadContentId => write!(
-                f,
-                "the inline part's content id is not a dot-atom, @ and a domain of at most \
-                 {MOST_MESSAGE_ID} bytes"
-            ),
-            Self::RepeatedContentId => {
-                f.write_str("the message carries two inline parts of one content id")
-            }
-            Self::InlineWithoutHtml => {
-                f.write_str("the message carries an inline part and no HTML to show it")
-            }
-            Self::TooLarge => f.write_str("the message is larger than it may be"),
-            Self::BareLineEnd => f.write_str(
-                "the message holds a carriage return or a line feed outside a CRLF pair",
-            ),
-            Self::LineTooLong => {
-                f.write_str("the message holds a line longer than the 998 bytes a line holds")
-            }
-            dialogue => dialogue.dialogue(f),
+            Self::Empty => messages::kind_empty(),
+            Self::Control => messages::kind_control(),
+            Self::Unaddressed => messages::kind_unaddressed(),
+            Self::BadLocal => messages::kind_bad_local(MOST_LOCAL),
+            Self::BadDomain => messages::kind_bad_domain(MOST_LABEL),
+            Self::TooLong => messages::kind_too_long(MOST_ADDRESS),
+            Self::BadName => messages::kind_bad_name(MOST_NAME),
+            Self::BadMessageId => messages::kind_bad_message_id(),
+            Self::NoRecipient => messages::kind_no_recipient(),
+            Self::TooManyRecipients => messages::kind_too_many_recipients(MOST_RECIPIENTS),
+            Self::RepeatedRecipient => messages::kind_repeated_recipient(),
+            Self::BadFieldName => messages::kind_bad_field_name(),
+            Self::ReservedField => messages::kind_reserved_field(),
+            Self::BadFilename => messages::kind_bad_filename(MOST_FILENAME),
+            Self::BadMediaType => messages::kind_bad_media_type(MOST_MEDIA_TYPE),
+            Self::TooManyAttachments => messages::kind_too_many_attachments(MOST_ATTACHMENTS),
+            Self::BadContentId => messages::kind_bad_content_id(MOST_MESSAGE_ID),
+            Self::RepeatedContentId => messages::kind_repeated_content_id(),
+            Self::InlineWithoutHtml => messages::kind_inline_without_html(),
+            Self::TooLarge => messages::kind_too_large(),
+            Self::BareLineEnd => messages::kind_bare_line_end(),
+            Self::LineTooLong => messages::kind_line_too_long(),
+            Self::UnreadableReply => messages::kind_unreadable_reply(),
+            Self::ReplyTooLong => messages::kind_reply_too_long(),
+            Self::BadHello => messages::kind_bad_hello(),
+            Self::BadCredentials => messages::kind_bad_credentials(),
+            Self::Refused => messages::kind_refused(),
+            Self::Transient => messages::kind_transient(),
+            Self::NoStartTls => messages::kind_no_starttls(),
+            Self::Injected => messages::kind_injected(),
+            Self::OutOfTurn => messages::kind_out_of_turn(),
+            Self::NoMechanism => messages::kind_no_mechanism(),
+            Self::Cleartext => messages::kind_cleartext(),
+            Self::NoSmtpUtf8 => messages::kind_no_smtputf8(),
+            Self::Unasked => messages::kind_unasked(),
+            Self::Unanswered => messages::kind_unanswered(),
         }
     }
 }
 
-impl Kind {
-    /// The sentence of a kind of the SMTP dialogue, kept apart from those of
-    /// what the caller hands over so that each list stays one a reader
-    /// takes in whole. Its last arm is [`Kind::Unasked`]'s.
-    fn dialogue(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnreadableReply => {
-                f.write_str("the SMTP server answered with something that is no SMTP reply")
-            }
-            Self::ReplyTooLong => {
-                f.write_str("the SMTP server answered with a reply longer than is read")
-            }
-            Self::BadHello => f.write_str(
-                "the name the client greets with is neither a host name nor an address literal",
-            ),
-            Self::BadCredentials => f.write_str(
-                "the user name or the password holds a character its mechanism cannot carry",
-            ),
-            Self::Refused => f.write_str("the SMTP server refused"),
-            Self::Transient => f.write_str("the SMTP server asked to be tried again later"),
-            Self::NoStartTls => f.write_str(
-                "the SMTP server does not offer STARTTLS, which the dialogue requires; someone \
-                 between may have removed it, or the server takes TLS on another port",
-            ),
-            Self::Injected => f.write_str(
-                "the SMTP server sent more after its answer to STARTTLS, before TLS began, which \
-                 someone between may have added",
-            ),
-            Self::OutOfTurn => f.write_str("the SMTP server sent a reply nothing asked for"),
-            Self::NoMechanism => {
-                f.write_str("the SMTP server does not offer the mechanism the dialogue signs in by")
-            }
-            Self::Cleartext => {
-                f.write_str("the connection is not secured, and a credential is not sent over it")
-            }
-            Self::NoSmtpUtf8 => f.write_str(
-                "the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs \
-                 (RFC 6531)",
-            ),
-            Self::Unanswered => f.write_str(
-                "the connection to the SMTP server could not be made or broke off, or the server \
-                 said nothing in time",
-            ),
-            _ => f.write_str("the dialogue was handed what it did not ask for"),
-        }
-    }
-}
+lunarlight_said::says!(Kind);
 
 /// Where in a dialogue a server answered, as an error names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -324,32 +239,34 @@ impl Stage {
         }
     }
 
-    /// What was waited for, as a sentence names it.
-    const fn awaited(self) -> &'static str {
+    /// `fault`, said to be what the server answered here.
+    fn during(self, fault: &Message<'_>) -> Message<'static> {
         match self {
-            Self::Greeting => "its greeting",
-            Self::Hello => "its answer to EHLO",
-            Self::StartTls => "its answer to STARTTLS, or TLS",
-            Self::Auth => "its answer to AUTH",
-            Self::Mail => "its answer to MAIL FROM",
-            Self::Recipient => "its answer to RCPT TO",
-            Self::Data => "its answer to DATA",
-            Self::Message => "the message to be written, or its answer to it",
+            Self::Greeting => messages::during_greeting(fault),
+            Self::Hello => messages::during_hello(fault),
+            Self::StartTls => messages::during_starttls(fault),
+            Self::Auth => messages::during_auth(fault),
+            Self::Mail => messages::during_mail(fault),
+            Self::Recipient => messages::during_recipient(fault),
+            Self::Data => messages::during_data(fault),
+            Self::Message => messages::during_content(fault),
         }
+        .into_owned()
     }
 
-    /// What was said, as a sentence names it.
-    const fn said(self) -> &'static str {
+    /// `fault`, said to be of a connection that failed as this was waited for.
+    fn waiting(self, fault: &Message<'_>) -> Message<'static> {
         match self {
-            Self::Greeting => "in its greeting",
-            Self::Hello => "in its answer to EHLO",
-            Self::StartTls => "in its answer to STARTTLS",
-            Self::Auth => "in its answer to AUTH",
-            Self::Mail => "in its answer to MAIL FROM",
-            Self::Recipient => "in its answer to RCPT TO",
-            Self::Data => "in its answer to DATA",
-            Self::Message => "in its answer to the message",
+            Self::Greeting => messages::waiting_greeting(fault),
+            Self::Hello => messages::waiting_hello(fault),
+            Self::StartTls => messages::waiting_starttls(fault),
+            Self::Auth => messages::waiting_auth(fault),
+            Self::Mail => messages::waiting_mail(fault),
+            Self::Recipient => messages::waiting_recipient(fault),
+            Self::Data => messages::waiting_data(fault),
+            Self::Message => messages::waiting_content(fault),
         }
+        .into_owned()
     }
 }
 
@@ -512,41 +429,40 @@ impl Error {
     }
 }
 
-/// What a refused recipient's place is said with: one refusal stops the
-/// whole message.
-const NO_ONE: &str = "counted from 0, so the message went to no one";
-
 /// The reason, then the stage, the recipient's place, the server's codes
 /// and the sizes, where there are any; never the server's words.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.kind, f)?;
-        match (self.stage, &self.connection) {
-            (Some(stage), Some(_)) => write!(f, ", waiting for {}", stage.awaited())?,
-            (Some(stage), None) => write!(f, " {}", stage.said())?,
-            (None, _) => {}
+impl Error {
+    fn message(&self) -> Message<'static> {
+        let mut said = self.kind.message();
+        if let Some(stage) = self.stage {
+            said = match self.connection {
+                Some(_) => stage.waiting(&said),
+                None => stage.during(&said),
+            };
         }
         if let Some(index) = self.recipient {
-            write!(f, ", for the envelope's recipient {index} {NO_ONE}")?;
+            said = messages::more_recipient(&said, index).into_owned();
         }
         if let Some(code) = self.code {
-            match &self.enhanced {
-                Some(enhanced) => write!(f, " ({code} {enhanced})")?,
-                None => write!(f, " ({code})")?,
-            }
+            said = match &self.enhanced {
+                Some(enhanced) => messages::more_codes(&said, code, enhanced).into_owned(),
+                None => messages::more_code(&said, code).into_owned(),
+            };
         }
         if let Some((bytes, most)) = self.sizes {
-            write!(f, ": it is {bytes} bytes, and may be {most}")?;
+            said = messages::more_sizes(&said, bytes, most).into_owned();
         }
         if self.written {
-            f.write_str(", after the whole message was written, so it may have been delivered")?;
+            said = messages::more_written(&said).into_owned();
         }
         if let Some(connection) = &self.connection {
-            write!(f, ": {connection}")?;
+            said = messages::more_connection(&said, &**connection).into_owned();
         }
-        Ok(())
+        said
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

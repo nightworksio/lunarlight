@@ -1,0 +1,600 @@
+# Why an address, a mail or the dialogue with a mail server was refused, and why a
+# provider that sends mail did not take one.
+
+# What is wrong with an address, a mail or the dialogue with a mail server.
+
+[kind.empty]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it."
+message = "it is empty"
+
+[kind.control]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it."
+message = "it holds a control character, such as a line break"
+
+[kind.unaddressed]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it."
+message = "it is no address: write it as local@domain or as Name <local@domain>"
+
+[kind.bad_local]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it. The local part is what stands before the `@`."
+message = "its local part is not letters, digits and !#$%&'*+-/=?^_`\\{|\\}~ in runs joined by single dots, at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.bad_domain]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it. The domain is what stands after the `@`, and a label a part of it between two dots."
+message = "its domain is not labels of ASCII letters, digits and hyphens joined by single dots, each at most {$most :integer useGrouping=never} bytes and starting and ending with a letter or digit, the last no number; write an international domain in its xn-- form and an address in brackets"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_long]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it."
+message = "it is longer than the {$most :integer useGrouping=never} bytes an address holds"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.bad_name]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it."
+message = "its display name is longer than {$most :integer useGrouping=never} bytes, or holds a control character, a line separator, a quote, a backslash, < or >"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.bad_message_id]
+note = "It is said of a mail that is to be sent. A message id is a text by which a mail is known."
+message = "the message id is not a dot-atom, @ and a domain"
+
+[kind.no_recipient]
+note = "It is said of a mail that is to be sent."
+message = "the message names no recipient"
+
+[kind.too_many_recipients]
+note = "It is said of a mail that is to be sent."
+message = "the message names more than the {$most :integer useGrouping=never} recipients every mail server takes in one message"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.repeated_recipient]
+note = "It is said of a mail that is to be sent."
+message = "the message names one address twice"
+
+[kind.bad_field_name]
+note = "It is said of a mail that is to be sent. A header field is a line at the head of a mail."
+message = "the header field's name is not printable ASCII without a colon, of a length a line holds"
+
+[kind.reserved_field]
+note = "It is said of a mail that is to be sent. A header field is a line at the head of a mail."
+message = "the header field is one the message writes itself from its own parts"
+
+[kind.bad_filename]
+note = "It is said of a file that goes with a mail."
+message = "the attachment's name is empty, . or .., longer than {$most :integer useGrouping=never} bytes, or holds a control character, a line separator, a quote, a slash, a backslash or a character that hides or reorders text"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.bad_media_type]
+note = "It is said of a file that goes with a mail. A media type says what a file is, such as `image/png`."
+message = "the attachment's media type is not a type and a subtype of letters, digits and !#$&-^_.+ of at most {$most :integer useGrouping=never} bytes, or is a multipart or message type"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_attachments]
+note = "It is said of a file that goes with a mail."
+message = "the message carries more than the {$most :integer useGrouping=never} attachments it may"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.bad_content_id]
+note = "An inline part is a picture or another file that the text of a mail shows by its content id."
+message = "the inline part's content id is not a dot-atom, @ and a domain of at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.repeated_content_id]
+note = "An inline part is a picture or another file that the text of a mail shows by its content id."
+message = "the message carries two inline parts of one content id"
+
+[kind.inline_without_html]
+note = "An inline part is a picture or another file that the text of a mail shows by its content id."
+message = "the message carries an inline part and no HTML to show it"
+
+[kind.too_large]
+note = "It is said of a mail that is to be sent."
+message = "the message is larger than it may be"
+
+[kind.bare_line_end]
+note = "It is said of a mail that is to be sent. CRLF is the pair of characters that ends a line."
+message = "the message holds a carriage return or a line feed outside a CRLF pair"
+
+[kind.line_too_long]
+note = "It is said of a mail that is to be sent."
+message = "the message holds a line longer than the 998 bytes a line holds"
+
+[kind.unreadable_reply]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the SMTP server answered with something that is no SMTP reply"
+
+[kind.reply_too_long]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the SMTP server answered with a reply longer than is read"
+
+[kind.bad_hello]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The client is what sends the mail."
+message = "the name the client greets with is neither a host name nor an address literal"
+
+[kind.bad_credentials]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The mechanism is the way the client signs in."
+message = "the user name or the password holds a character its mechanism cannot carry"
+
+[kind.refused]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the SMTP server refused"
+
+[kind.transient]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the SMTP server asked to be tried again later"
+
+[kind.no_starttls]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. STARTTLS and TLS secure the connection."
+message = "the SMTP server does not offer STARTTLS, which the dialogue requires; someone between may have removed it, or the server takes TLS on another port"
+
+[kind.injected]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. STARTTLS and TLS secure the connection."
+message = "the SMTP server sent more after its answer to STARTTLS, before TLS began, which someone between may have added"
+
+[kind.out_of_turn]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the SMTP server sent a reply nothing asked for"
+
+[kind.no_mechanism]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The mechanism is the way the client signs in."
+message = "the SMTP server does not offer the mechanism the dialogue signs in by"
+
+[kind.cleartext]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. A credential is what the client signs in with."
+message = "the connection is not secured, and a credential is not sent over it"
+
+[kind.no_smtputf8]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. SMTPUTF8 is what a server calls it to take such an address."
+message = "the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs (RFC 6531)"
+
+[kind.unasked]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the dialogue was handed what it did not ask for"
+
+[kind.unanswered]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "the connection to the SMTP server could not be made or broke off, or the server said nothing in time"
+
+# Where in the dialogue it went wrong.
+
+[during.greeting]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its greeting"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.hello]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to EHLO"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.starttls]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to STARTTLS"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.auth]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to AUTH"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.mail]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to MAIL FROM"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.recipient]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to RCPT TO"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.data]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to DATA"
+arguments.fault = { kind = "message", shown = "public" }
+
+[during.content]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault} in its answer to the message"
+arguments.fault = { kind = "message", shown = "public" }
+
+# What was waited for as the connection failed.
+
+[waiting.greeting]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its greeting"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.hello]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its answer to EHLO"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.starttls]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its answer to STARTTLS, or TLS"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.auth]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its answer to AUTH"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.mail]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its answer to MAIL FROM"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.recipient]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its answer to RCPT TO"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.data]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for its answer to DATA"
+arguments.fault = { kind = "message", shown = "public" }
+
+[waiting.content]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own."
+message = "{$fault}, waiting for the message to be written, or its answer to it"
+arguments.fault = { kind = "message", shown = "public" }
+
+# More of what went wrong.
+
+[more.recipient]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The recipient is a place in the list of those the mail is for, counted from 0. The fault is a message of its own."
+message = "{$fault}, for the envelope's recipient {$at :integer useGrouping=never} counted from 0, so the message went to no one"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[more.code]
+note = "The code is a number a server answered with. The fault is a message of its own."
+message = "{$fault} ({$code :integer useGrouping=never})"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.code = { kind = "whole", shown = "public" }
+
+[more.codes]
+note = "The codes are what a server answered with. The fault is a message of its own."
+message = "{$fault} ({$code :integer useGrouping=never} {$enhanced})"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.code = { kind = "whole", shown = "public" }
+arguments.enhanced = { kind = "text", shown = "public", holds = "name" }
+
+[more.sizes]
+note = "It is said of a mail that is to be sent. The fault is a message of its own."
+message = "{$fault}: it is {$bytes :integer useGrouping=never} bytes, and may be {$most :integer useGrouping=never}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.bytes = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[more.written]
+note = "It is said of a mail that is to be sent. The fault is a message of its own."
+message = "{$fault}, after the whole message was written, so it may have been delivered"
+arguments.fault = { kind = "message", shown = "public" }
+
+[more.connection]
+note = "The fault is a message of its own. The connection is one too, and says how it failed."
+message = "{$fault}: {$connection}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.connection = { kind = "message", shown = "public" }
+
+# Why a provider did not take a mail.
+
+[vendors.of]
+note = "The provider is a service that sends mail. The fault is a message of its own."
+message = "{$provider}: {$fault}"
+arguments.provider = { kind = "text", shown = "public", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[vendors.answered]
+note = "The provider is a service that sends mail. The fault is a message of its own. The code is the provider's own word for the refusal."
+message = "{$fault} ({$status :integer useGrouping=never} {$code})"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+arguments.code = { kind = "text", shown = "private", holds = "name" }
+
+[vendors.unanswered]
+note = "The provider is a service that sends mail. The fault is a message of its own. How is a word such as `timed_out`."
+message = "{$fault} ({$how})"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.how = { kind = "text", shown = "public", holds = "name" }
+
+[vendors.wait]
+note = "The provider is a service that sends mail. The fault is a message of its own. The wait is a number of seconds."
+message = "{$fault}, and asked to wait {$wait} s"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.wait = { kind = "text", shown = "public", holds = "name" }
+
+[vendors.recipients]
+note = "The provider is a service that sends mail. The fault is a message of its own."
+message = "{$fault}: it is {$count :integer useGrouping=never} recipients, and may be {$most :integer useGrouping=never}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.count = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[vendors.kind.bad_url]
+note = "The provider is a service that sends mail."
+message = "the base URL is not https, or plain http to this machine"
+
+[vendors.kind.bad_domain]
+note = "The provider is a service that sends mail."
+message = "the sending domain is not labels of ASCII letters, digits and hyphens joined by single dots"
+
+[vendors.kind.bad_user]
+note = "The provider is a service that sends mail."
+message = "the sending user is empty, . or .."
+
+[vendors.kind.ascii_only]
+note = "The provider is a service that sends mail."
+message = "the provider takes addresses of ASCII alone"
+
+[vendors.kind.blind_unwritten]
+note = "The provider is a service that sends mail. A blind copy goes to somebody the others do not see. `Bcc` is the field that names them."
+message = "the provider reads the recipients from the message's fields alone, and the message has blind copies and no Bcc field: write it with its Bcc field, or send each blind copy a message of its own"
+
+[vendors.kind.too_many_recipients]
+note = "The provider is a service that sends mail."
+message = "the message names more recipients than the provider takes"
+
+[vendors.kind.too_large]
+note = "The provider is a service that sends mail."
+message = "the message is larger than the provider takes"
+
+[vendors.kind.bad_tag]
+note = "The provider is a service that sends mail. A tag and a metadata entry are texts that go with a mail for whoever sends it."
+message = "a tag or a metadata entry holds characters the provider does not take, is longer than it takes or names a key twice, or there are more of them than it takes"
+
+[vendors.kind.bad_thread]
+note = "The provider is a service that sends mail. A thread is a row of mails that answer each other."
+message = "the thread is not an id the provider gives"
+
+[vendors.kind.bad_id]
+note = "The provider is a service that sends mail."
+message = "the message's id is not one the provider gives"
+
+[vendors.kind.holds_boundary]
+note = "The provider is a service that sends mail. The boundary is a line that parts a form."
+message = "the message holds the boundary of the form it is sent in"
+
+[vendors.kind.unsupported]
+note = "The provider is a service that sends mail."
+message = "the provider takes nothing of what is asked"
+
+[vendors.kind.rejected_recipient]
+note = "The provider is a service that sends mail."
+message = "the provider refused a recipient"
+
+[vendors.kind.rate_limited]
+note = "The provider is a service that sends mail."
+message = "the provider refused for its rate limit or its quota"
+
+[vendors.kind.auth_failed]
+note = "The provider is a service that sends mail. A credential is what the application proves itself by."
+message = "the provider did not take the credential, or it may not send"
+
+[vendors.kind.provider_down]
+note = "The provider is a service that sends mail."
+message = "the provider failed on its side"
+
+[vendors.kind.transient]
+note = "The provider is a service that sends mail."
+message = "the provider asked to be asked again later"
+
+[vendors.kind.refused]
+note = "The provider is a service that sends mail."
+message = "the provider refused the request"
+
+[vendors.kind.bad_answer]
+note = "The provider is a service that sends mail. The reference is the provider's own description."
+message = "the provider answered with what its reference does not write"
+
+[vendors.kind.unanswered]
+note = "The provider is a service that sends mail."
+message = "the request got no answer"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unsent]
+note = "It is said of a mail that is to be sent."
+message = "Nothing was sent."
+
+[explained.undelivered]
+note = "It is said of a mail that is to be sent."
+message = "The message reached no one."
+
+[explained.unwritten.what]
+note = "It is said of a mail that is to be sent."
+message = "An address, a name or a part of the message is not one that is written."
+
+[explained.unwritten.todo]
+note = "It is said of an e-mail address, written as `local@domain` or with a name before it."
+message = "Write each address as local@domain or Name <local@domain>, and name each recipient once."
+
+[explained.too_large.what]
+note = "It is said of a mail that is to be sent."
+message = "The message is larger than it may be."
+
+[explained.too_large.todo]
+note = "It is said of a mail that is to be sent."
+message = "Send a smaller message, or raise the bound where it is the caller's own."
+
+[explained.transient.what]
+note = "It is said of a mail that is to be sent."
+message = "The mail server asked to be tried again later."
+
+[explained.transient.todo]
+note = "It is said of a mail that is to be sent."
+message = "Send the message again later."
+
+[explained.refused.what]
+note = "It is said of a mail that is to be sent."
+message = "The mail server refused the message or the sign-in."
+
+[explained.refused.todo]
+note = "It is said of a mail that is to be sent. A credential is what the application signs in with."
+message = "Check the credentials and every recipient's address, by the stage and the codes the error names."
+
+[explained.unsecured.what]
+note = "It is said of a mail that is to be sent."
+message = "The connection to the mail server could not be secured."
+
+[explained.unsecured.todo]
+note = "It is said of a mail that is to be sent. TLS secures a connection."
+message = "Reach the server on its TLS port, or check what stands between this host and it."
+
+[explained.perhaps.what]
+note = "It is said of a mail that is to be sent."
+message = "The mail server said nothing after the whole message was written."
+
+[explained.perhaps.means]
+note = "It is said of a mail that is to be sent."
+message = "The message may have reached its recipients."
+
+[explained.perhaps.todo]
+note = "It is said of a mail that is to be sent."
+message = "Check whether it arrived before sending it again, so that no one receives it twice."
+
+[explained.unanswered.what]
+note = "It is said of a mail that is to be sent."
+message = "The mail server could not be reached, or stopped answering."
+
+[explained.unanswered.todo]
+note = "It is said of a mail that is to be sent."
+message = "Check that the host and port are a mail server's and reachable from here, then try again."
+
+[explained.unoffered.what]
+note = "It is said of a mail that is to be sent."
+message = "The mail server does not offer what the message needs."
+
+[explained.unoffered.todo]
+note = "It is said of a mail that is to be sent. SMTPUTF8 is what a server calls it to take an address beyond ASCII."
+message = "Sign in by a mechanism the server offers, or send through a server that offers SMTPUTF8."
+
+[explained.undialogued.what]
+note = "An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other."
+message = "The mail server answered what is no SMTP dialogue."
+
+[explained.undialogued.todo]
+note = "It is said of a mail that is to be sent."
+message = "Check that the host and port are a mail server's, then try again."
+
+[explained.vendors.unasked]
+note = "The provider is a service that sends mail."
+message = "Nothing was sent to the provider."
+
+[explained.vendors.untaken]
+note = "The provider is a service that sends mail."
+message = "The provider did not take the message, which reached no one."
+
+[explained.vendors.read_back]
+note = "The provider is a service that sends mail. A Message-ID is a text by which a mail is known."
+message = "The message was sent all the same; only the Message-ID it went out with is unknown."
+
+[explained.vendors.unsaid.what]
+note = "The provider is a service that sends mail. A Message-ID is a text by which a mail is known."
+message = "The provider does not say which Message-ID it wrote into a message it sent."
+
+[explained.vendors.unsaid.todo]
+note = "The provider is a service that sends mail. To thread a mail is to send it as an answer to one before."
+message = "Thread the next message on the id this one was written with, or send through a provider that says it."
+
+[explained.vendors.bad_id.what]
+note = "The provider is a service that sends mail."
+message = "The id of the message is not one the provider gives."
+
+[explained.vendors.bad_id.todo]
+note = "The provider is a service that sends mail."
+message = "Ask with the id the provider's answer gave when it took the message."
+
+[explained.vendors.bad_answer.what]
+note = "The provider is a service that sends mail. A Message-ID is a text by which a mail is known."
+message = "The provider's answer names no Message-ID that can be read."
+
+[explained.vendors.bad_answer.todo]
+note = "The provider is a service that sends mail. To thread a mail is to send it as an answer to one before."
+message = "Thread the next message without it, or ask again later."
+
+[explained.vendors.not_read_back.what]
+note = "The provider is a service that sends mail. A Message-ID is a text by which a mail is known."
+message = "The provider did not say which Message-ID it wrote into a message it sent."
+
+[explained.vendors.not_read_back.todo]
+note = "The provider is a service that sends mail. The key is the one the provider gave the application."
+message = "Read the provider's code for the refusal: ask again once a wait it asked for has passed, and with a key that may read what was sent where it refused the key."
+
+[explained.vendors.unaddressed.what]
+note = "The provider is a service that sends mail."
+message = "The provider's address, its sending domain or its sending user is not one a request is sent to."
+
+[explained.vendors.unaddressed.todo]
+note = "The provider is a service that sends mail. Mailgun, Graph and Gmail are such services."
+message = "Name the provider by its HTTPS URL, Mailgun's domain by its host name, Graph's user by its id or its user principal name, and Gmail's by its address."
+
+[explained.vendors.beyond.what]
+note = "The provider is a service that sends mail."
+message = "The message, or what is sent beside it, is not one the provider takes."
+
+[explained.vendors.beyond.todo]
+note = "The provider is a service that sends mail."
+message = "Send it through a provider that takes it, or keep it within what this one takes, by the kind the error names."
+
+[explained.vendors.too_large.what]
+note = "The provider is a service that sends mail."
+message = "The provider answered that the message is larger than it takes."
+
+[explained.vendors.too_large.todo]
+note = "The provider is a service that sends mail."
+message = "Send a smaller message, with fewer or smaller attachments."
+
+[explained.vendors.rejected.what]
+note = "The provider is a service that sends mail."
+message = "The provider refused a recipient of the message."
+
+[explained.vendors.rejected.todo]
+note = "The provider is a service that sends mail. It holds an address as inactive once mail to it came back."
+message = "Check the recipients' addresses, and whether the provider holds one as inactive."
+
+[explained.vendors.later.what]
+note = "The provider is a service that sends mail."
+message = "The provider asks to be asked again later."
+
+[explained.vendors.later.todo]
+note = "The provider is a service that sends mail."
+message = "Send the message again once the wait it asked for has passed."
+
+[explained.vendors.perhaps.what]
+note = "The provider is a service that sends mail."
+message = "The provider took the request and gave no answer."
+
+[explained.vendors.perhaps.means]
+note = "The provider is a service that sends mail."
+message = "The message may have been taken, and may reach its recipients."
+
+[explained.vendors.perhaps.todo]
+note = "The provider is a service that sends mail."
+message = "Check whether it arrived before it is sent again, through this provider or another."
+
+[explained.vendors.unreached.what]
+note = "The provider is a service that sends mail."
+message = "The provider could not be reached."
+
+[explained.vendors.unreached.todo]
+note = "The provider is a service that sends mail."
+message = "Send it again once the provider can be reached, or through another provider."
+
+[explained.vendors.auth_failed.what]
+note = "The provider is a service that sends mail. A credential is what the application proves itself by."
+message = "The provider did not take the credential, or it may not send."
+
+[explained.vendors.auth_failed.todo]
+note = "The provider is a service that sends mail. A credential is what the application proves itself by."
+message = "Give a credential the provider issued, allowed to send from this address."
+
+[explained.vendors.refused.what]
+note = "The provider is a service that sends mail."
+message = "The provider refused the request."
+
+[explained.vendors.refused.todo]
+note = "The provider is a service that sends mail."
+message = "Read the provider's code for the refusal, such as an unverified sender, and change the request."

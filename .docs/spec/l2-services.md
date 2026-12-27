@@ -290,6 +290,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   session that waits on its network, which the module would not make
   faster, and the package stays within 9 kB gzipped where a wasm module
   would add its encoders to the shared budget.
+- What each refusal says is a message of the crate's catalog, and where in
+  the dialogue it was, the codes and the sizes are messages around it.
 
 ## L2 `lunarlight-gateway` (Rust + TS)
 

@@ -40,6 +40,8 @@ lunarlight-json = { workspace = true, optional = true }
 # A read raced against the wait for it.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A password and an access token, and the `AUTH` lines that carry them.
 lunarlight-secret.workspace = true
 # The connection `deliver` carries a dialogue over, and the rule that

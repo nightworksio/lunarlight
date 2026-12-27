@@ -1,11 +1,11 @@
 //! Why a provider's request was not written, or its answer says the
 //! message was not taken.
 
-use std::fmt;
-
 use lunarlight_http::{Credential, HttpError, ServiceAnswer, UnansweredKind};
+use lunarlight_said::Message;
 
 use super::Provider;
+use crate::messages;
 
 /// What went wrong, before the request was sent or in what the provider
 /// answered.
@@ -120,44 +120,36 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadUrl => "the base URL is not https, or plain http to this machine",
-            Self::BadDomain => {
-                "the sending domain is not labels of ASCII letters, digits and hyphens joined by \
-                 single dots"
-            }
-            Self::BadUser => "the sending user is empty, . or ..",
-            Self::BadCredentials => Credential::REFUSED,
-            Self::AsciiOnly => "the provider takes addresses of ASCII alone",
-            Self::BlindUnwritten => {
-                "the provider reads the recipients from the message's fields alone, and the \
-                 message has blind copies and no Bcc field: write it with its Bcc field, or send \
-                 each blind copy a message of its own"
-            }
-            Self::TooManyRecipients => "the message names more recipients than the provider takes",
-            Self::TooLarge => "the message is larger than the provider takes",
-            Self::InlineWithoutHtml => "the message carries an inline part and no HTML to show it",
-            Self::BadTag => {
-                "a tag or a metadata entry holds characters the provider does not take, is longer \
-                 than it takes or names a key twice, or there are more of them than it takes"
-            }
-            Self::BadThread => "the thread is not an id the provider gives",
-            Self::BadId => "the message's id is not one the provider gives",
-            Self::HoldsBoundary => "the message holds the boundary of the form it is sent in",
-            Self::Unsupported => "the provider takes nothing of what is asked",
-            Self::RejectedRecipient => "the provider refused a recipient",
-            Self::RateLimited => "the provider refused for its rate limit or its quota",
-            Self::AuthFailed => "the provider did not take the credential, or it may not send",
-            Self::ProviderDown => "the provider failed on its side",
-            Self::Transient => "the provider asked to be asked again later",
-            Self::Refused => "the provider refused the request",
-            Self::BadAnswer => "the provider answered with what its reference does not write",
-            Self::Unanswered => "the request got no answer",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::BadUrl => messages::vendors_kind_bad_url(),
+            Self::BadDomain => messages::vendors_kind_bad_domain(),
+            Self::BadUser => messages::vendors_kind_bad_user(),
+            Self::BadCredentials => Credential::refused(),
+            Self::AsciiOnly => messages::vendors_kind_ascii_only(),
+            Self::BlindUnwritten => messages::vendors_kind_blind_unwritten(),
+            Self::TooManyRecipients => messages::vendors_kind_too_many_recipients(),
+            Self::TooLarge => messages::vendors_kind_too_large(),
+            Self::InlineWithoutHtml => messages::kind_inline_without_html(),
+            Self::BadTag => messages::vendors_kind_bad_tag(),
+            Self::BadThread => messages::vendors_kind_bad_thread(),
+            Self::BadId => messages::vendors_kind_bad_id(),
+            Self::HoldsBoundary => messages::vendors_kind_holds_boundary(),
+            Self::Unsupported => messages::vendors_kind_unsupported(),
+            Self::RejectedRecipient => messages::vendors_kind_rejected_recipient(),
+            Self::RateLimited => messages::vendors_kind_rate_limited(),
+            Self::AuthFailed => messages::vendors_kind_auth_failed(),
+            Self::ProviderDown => messages::vendors_kind_provider_down(),
+            Self::Transient => messages::vendors_kind_transient(),
+            Self::Refused => messages::vendors_kind_refused(),
+            Self::BadAnswer => messages::vendors_kind_bad_answer(),
+            Self::Unanswered => messages::vendors_kind_unanswered(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a provider's request was not written, or its answer did not take the
 /// message: the kind, the provider, and what of its answer is part of the
@@ -298,33 +290,35 @@ impl Error {
 /// The provider, the reason, then the status and the provider's code, the
 /// wait it asked for and the sizes, where there are any; never what the
 /// provider said.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.provider, self.kind)?;
-        match (
-            self.answered.status(),
-            self.answered.code(),
-            self.unanswered(),
-        ) {
-            (Some(status), Some(code), _) => write!(f, " ({status} {code})")?,
-            (Some(status), None, _) => write!(f, " ({status})")?,
-            (None, _, Some(how)) => write!(f, " ({})", how.name())?,
-            _ => {}
+impl Error {
+    fn message(&self) -> Message<'static> {
+        let provider = self.provider.to_string();
+        let kind = self.kind.message();
+        let mut said = messages::vendors_of(&provider, &kind).into_owned();
+        let answered = &self.answered;
+        said = match (answered.status(), answered.code(), self.unanswered()) {
+            (Some(status), Some(code), _) => {
+                messages::vendors_answered(&said, status, code).into_owned()
+            }
+            (Some(status), None, _) => messages::more_code(&said, status).into_owned(),
+            (None, _, Some(how)) => messages::vendors_unanswered(&said, how.name()).into_owned(),
+            _ => said,
+        };
+        if let Some(wait) = answered.retry_after() {
+            let wait = wait.as_secs_f64().to_string();
+            said = messages::vendors_wait(&said, &wait).into_owned();
         }
-        if let Some(wait) = self.answered.retry_after() {
-            write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
+        match self.sizes {
+            Some((count, most)) if matches!(self.kind, Kind::TooManyRecipients) => {
+                messages::vendors_recipients(&said, count, most).into_owned()
+            }
+            Some((bytes, most)) => messages::more_sizes(&said, bytes, most).into_owned(),
+            None => said,
         }
-        if let Some((count, most)) = self.sizes {
-            let what = if matches!(self.kind, Kind::TooManyRecipients) {
-                "recipients"
-            } else {
-                "bytes"
-            };
-            write!(f, ": it is {count} {what}, and may be {most}")?;
-        }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     status,

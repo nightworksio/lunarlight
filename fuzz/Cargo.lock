@@ -1417,6 +1417,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-json",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-socket",
  "zeroize",

@@ -2,15 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that the caller's own input was refused: nothing was
-/// sent.
-const UNSENT: &str = "Nothing was sent.";
-
-/// What it means that the server refused or could not be read: the message
-/// reached no one.
-const UNDELIVERED: &str = "The message reached no one.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -38,70 +30,54 @@ impl Explain for Error {
             | Kind::LineTooLong
             | Kind::BadHello
             | Kind::BadCredentials => (
-                "An address, a name or a part of the message is not one that is written.",
-                UNSENT,
-                "Write each address as local@domain or Name <local@domain>, and name each recipient once.",
+                messages::explained_unwritten_what(),
+                messages::explained_unsent(),
+                messages::explained_unwritten_todo(),
             ),
             Kind::TooLarge => (
-                "The message is larger than it may be.",
-                UNDELIVERED,
-                "Send a smaller message, or raise the bound where it is the caller's own.",
+                messages::explained_too_large_what(),
+                messages::explained_undelivered(),
+                messages::explained_too_large_todo(),
             ),
             Kind::Transient => (
-                "The mail server asked to be tried again later.",
-                UNDELIVERED,
-                "Send the message again later.",
+                messages::explained_transient_what(),
+                messages::explained_undelivered(),
+                messages::explained_transient_todo(),
             ),
             Kind::Refused => (
-                "The mail server refused the message or the sign-in.",
-                UNDELIVERED,
-                "Check the credentials and every recipient's address, by the stage and the codes the error names.",
+                messages::explained_refused_what(),
+                messages::explained_undelivered(),
+                messages::explained_refused_todo(),
             ),
             Kind::NoStartTls | Kind::Injected | Kind::Cleartext => (
-                "The connection to the mail server could not be secured.",
-                UNDELIVERED,
-                "Reach the server on its TLS port, or check what stands between this host and it.",
+                messages::explained_unsecured_what(),
+                messages::explained_undelivered(),
+                messages::explained_unsecured_todo(),
             ),
             Kind::Unanswered if self.perhaps_delivered() => (
-                "The mail server said nothing after the whole message was written.",
-                "The message may have reached its recipients.",
-                "Check whether it arrived before sending it again, so that no one receives it twice.",
+                messages::explained_perhaps_what(),
+                messages::explained_perhaps_means(),
+                messages::explained_perhaps_todo(),
             ),
             Kind::Unanswered => (
-                "The mail server could not be reached, or stopped answering.",
-                UNDELIVERED,
-                "Check that the host and port are a mail server's and reachable from here, then try again.",
+                messages::explained_unanswered_what(),
+                messages::explained_undelivered(),
+                messages::explained_unanswered_todo(),
             ),
             Kind::NoMechanism | Kind::NoSmtpUtf8 => (
-                "The mail server does not offer what the message needs.",
-                UNDELIVERED,
-                "Sign in by a mechanism the server offers, or send through a server that offers SMTPUTF8.",
+                messages::explained_unoffered_what(),
+                messages::explained_undelivered(),
+                messages::explained_unoffered_todo(),
             ),
             _ => (
-                "The mail server answered what is no SMTP dialogue.",
-                UNDELIVERED,
-                "Check that the host and port are a mail server's, then try again.",
+                messages::explained_undialogued_what(),
+                messages::explained_undelivered(),
+                messages::explained_undialogued_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
-
-/// What it means that a provider's request was refused before it was
-/// sent: the provider was asked nothing.
-#[cfg(feature = "vendors")]
-const UNASKED: &str = "Nothing was sent to the provider.";
-
-/// What it means that the provider was asked and did not take the
-/// message: it reached no one.
-#[cfg(feature = "vendors")]
-const UNTAKEN: &str = "The provider did not take the message, which reached no one.";
-
-/// What it means that a message's `Message-ID` was not read: the message
-/// went out as it was.
-#[cfg(feature = "vendors")]
-const READ_BACK: &str =
-    "The message was sent all the same; only the Message-ID it went out with is unknown.";
 
 #[cfg(feature = "vendors")]
 impl Explain for crate::vendors::Error {
@@ -111,34 +87,34 @@ impl Explain for crate::vendors::Error {
         // what it said, and one that was never sent by why.
         let (what, means, todo) = match (self.reason(), self.status().is_some()) {
             // A credential is refused as every component refuses one.
-            (Vendor::BadCredentials, _) => lunarlight_http::Credential::EXPLAINED,
+            (Vendor::BadCredentials, _) => lunarlight_http::Credential::explained(),
             // A message sent before, whose field was asked for, went out
             // whatever the answer, so none of what follows, which is said
             // of a message to send, holds.
             (Vendor::Unsupported, _) if self.read_back() => (
-                "The provider does not say which Message-ID it wrote into a message it sent.",
-                READ_BACK,
-                "Thread the next message on the id this one was written with, or send through a provider that says it.",
+                messages::explained_vendors_unsaid_what(),
+                messages::explained_vendors_read_back(),
+                messages::explained_vendors_unsaid_todo(),
             ),
             (Vendor::BadId, _) => (
-                "The id of the message is not one the provider gives.",
-                READ_BACK,
-                "Ask with the id the provider's answer gave when it took the message.",
+                messages::explained_vendors_bad_id_what(),
+                messages::explained_vendors_read_back(),
+                messages::explained_vendors_bad_id_todo(),
             ),
             (Vendor::BadAnswer, _) => (
-                "The provider's answer names no Message-ID that can be read.",
-                READ_BACK,
-                "Thread the next message without it, or ask again later.",
+                messages::explained_vendors_bad_answer_what(),
+                messages::explained_vendors_read_back(),
+                messages::explained_vendors_bad_answer_todo(),
             ),
             _ if self.read_back() => (
-                "The provider did not say which Message-ID it wrote into a message it sent.",
-                READ_BACK,
-                "Read the provider's code for the refusal: ask again once a wait it asked for has passed, and with a key that may read what was sent where it refused the key.",
+                messages::explained_vendors_not_read_back_what(),
+                messages::explained_vendors_read_back(),
+                messages::explained_vendors_not_read_back_todo(),
             ),
             (Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser, _) => (
-                "The provider's address, its sending domain or its sending user is not one a request is sent to.",
-                UNASKED,
-                "Name the provider by its HTTPS URL, Mailgun's domain by its host name, Graph's user by its id or its user principal name, and Gmail's by its address.",
+                messages::explained_vendors_unaddressed_what(),
+                messages::explained_vendors_unasked(),
+                messages::explained_vendors_unaddressed_todo(),
             ),
             (
                 Vendor::AsciiOnly
@@ -152,47 +128,47 @@ impl Explain for crate::vendors::Error {
                 | Vendor::Unsupported,
                 false,
             ) => (
-                "The message, or what is sent beside it, is not one the provider takes.",
-                UNASKED,
-                "Send it through a provider that takes it, or keep it within what this one takes, by the kind the error names.",
+                messages::explained_vendors_beyond_what(),
+                messages::explained_vendors_unasked(),
+                messages::explained_vendors_beyond_todo(),
             ),
             (Vendor::TooLarge, _) => (
-                "The provider answered that the message is larger than it takes.",
-                UNTAKEN,
-                "Send a smaller message, with fewer or smaller attachments.",
+                messages::explained_vendors_too_large_what(),
+                messages::explained_vendors_untaken(),
+                messages::explained_vendors_too_large_todo(),
             ),
             (Vendor::RejectedRecipient, _) => (
-                "The provider refused a recipient of the message.",
-                UNTAKEN,
-                "Check the recipients' addresses, and whether the provider holds one as inactive.",
+                messages::explained_vendors_rejected_what(),
+                messages::explained_vendors_untaken(),
+                messages::explained_vendors_rejected_todo(),
             ),
             (Vendor::RateLimited | Vendor::ProviderDown | Vendor::Transient, _) => (
-                "The provider asks to be asked again later.",
-                UNTAKEN,
-                "Send the message again once the wait it asked for has passed.",
+                messages::explained_vendors_later_what(),
+                messages::explained_vendors_untaken(),
+                messages::explained_vendors_later_todo(),
             ),
             (Vendor::Unanswered, _) if self.perhaps_taken() => (
-                "The provider took the request and gave no answer.",
-                "The message may have been taken, and may reach its recipients.",
-                "Check whether it arrived before it is sent again, through this provider or another.",
+                messages::explained_vendors_perhaps_what(),
+                messages::explained_vendors_perhaps_means(),
+                messages::explained_vendors_perhaps_todo(),
             ),
             (Vendor::Unanswered, _) => (
-                "The provider could not be reached.",
-                UNASKED,
-                "Send it again once the provider can be reached, or through another provider.",
+                messages::explained_vendors_unreached_what(),
+                messages::explained_vendors_unasked(),
+                messages::explained_vendors_unreached_todo(),
             ),
             (Vendor::AuthFailed, _) => (
-                "The provider did not take the credential, or it may not send.",
-                UNTAKEN,
-                "Give a credential the provider issued, allowed to send from this address.",
+                messages::explained_vendors_auth_failed_what(),
+                messages::explained_vendors_untaken(),
+                messages::explained_vendors_auth_failed_todo(),
             ),
             _ => (
-                "The provider refused the request.",
-                UNTAKEN,
-                "Read the provider's code for the refusal, such as an unverified sender, and change the request.",
+                messages::explained_vendors_refused_what(),
+                messages::explained_vendors_untaken(),
+                messages::explained_vendors_refused_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -200,6 +176,10 @@ impl Explain for crate::vendors::Error {
 mod tests {
     use super::*;
     use crate::Stage;
+
+    const UNDELIVERED: &str = "The message reached no one.";
+    const READ_BACK: &str =
+        "The message was sent all the same; only the Message-ID it went out with is unknown.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
