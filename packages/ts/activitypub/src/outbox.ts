@@ -19,7 +19,7 @@ import {
     retryAfterOf,
     succeeded,
 } from '@nightworksio/lunarlight-http';
-import { SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Named, type Target, header, signed, signingString } from './cavage.ts';
 import { written } from './date.ts';
@@ -96,7 +96,7 @@ export async function sign(
     // A header that cannot be written is found before anything is signed.
     const begun = header(keyId, name, covered);
     const signature = await signedBy(key, signingString(covered, name, target));
-    return replacing(dated, 'Signature', SecretText.of(signed(begun, signature)));
+    return replacing(dated, 'Signature', SecretText.of(Secret.of(signed(begun, signature))));
 }
 
 /** What an inbox's answer to a delivery means. */

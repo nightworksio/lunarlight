@@ -357,5 +357,8 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
         method: signed.method,
         url: signed.url.expose(),
         headers: signed.headers.map(([name, value]) => [name, value.expose()]),
+        held: signed.headers
+            .filter(([, value]) => value.redacted() !== value.expose())
+            .map(([name]) => name),
     };
 }
