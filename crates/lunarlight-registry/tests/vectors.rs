@@ -246,14 +246,6 @@ mod runner {
         }
     }
 
-    fn release(release: &Release) -> Json {
-        json!({
-            "version": release.version(),
-            "published": release.published().map(|at| at.to_string()),
-            "pre_release": release.is_pre_release(),
-        })
-    }
-
     fn version(release: Option<&Release>) -> Option<&str> {
         release.map(Release::version)
     }
@@ -269,7 +261,7 @@ mod runner {
 
     fn releases(read: &Releases) -> Json {
         let found = json!({
-            "releases": read.releases().iter().map(release).collect::<Vec<_>>(),
+            "releases": read.releases(),
             "whole": read.whole(),
             "reached": read.reached(),
             "etag": read.etag(),

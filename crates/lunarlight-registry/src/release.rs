@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use jiff::Timestamp;
 use lunarlight_http::Validators;
 use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Step, Version};
+use serde::ser::SerializeStruct as _;
+use serde::{Serialize, Serializer};
 
 use crate::elsewhere::Elsewhere;
 
@@ -86,6 +88,19 @@ impl Release {
     #[must_use]
     pub fn is_pre_release(&self) -> bool {
         self.parsed.as_ref().is_some_and(Version::is_pre_release)
+    }
+}
+
+/// The version as the registry writes it, when it was `published` as RFC
+/// 3339 writes a moment, null where the registry does not say, and whether
+/// it is a `pre_release`.
+impl Serialize for Release {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut said = serializer.serialize_struct("Release", 3)?;
+        said.serialize_field("version", &self.version)?;
+        said.serialize_field("published", &self.published.map(|at| at.to_string()))?;
+        said.serialize_field("pre_release", &self.is_pre_release())?;
+        said.end()
     }
 }
 
