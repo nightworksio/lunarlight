@@ -108,6 +108,7 @@ import {
     Session,
     SessionError,
     headerIn,
+    shownHeader,
     writeHttpDate,
 } from '../src/index.ts';
 
@@ -157,10 +158,10 @@ export function answer(input: Fields): unknown {
     if ('security' in input || 'limits' in input || 'retirement' in input) {
         return written(input);
     }
-    if ('name' in input) {
+    const path = typeof input['case'] === 'string' ? input['case'] : '';
+    if ('name' in input && !path.startsWith('credential/')) {
         return host(input);
     }
-    const path = typeof input['case'] === 'string' ? input['case'] : '';
     if (/^(?:cache-control|entity-tag|conditions)\//.test(path)) {
         return kept(path, input);
     }
@@ -244,6 +245,16 @@ export function answer(input: Fields): unknown {
         return written === undefined
             ? null
             : { value: written.expose(), shown: written.redacted() };
+    }
+    if (path.startsWith('credential/header/')) {
+        const given = fields(input, ['case', 'name', 'value', 'credential', 'named']);
+        const value = SecretText.of(text(given['value']));
+        const credential = optional(given['credential']);
+        const named = optional(given['named']);
+        return shownHeader(
+            text(given['name']),
+            credential === undefined ? value : value.andSecret(new Secret(credential, named)),
+        );
     }
     if (path.startsWith('credential/')) {
         const given = fields(input, ['case', 'credential', 'scheme', 'named']);

@@ -233,3 +233,15 @@ export {
     unsent,
 } from './unanswered.ts';
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, timestamp } from './timestamp.ts';
+export {
+    ADDRESS_HEADERS,
+    CREDENTIAL_HEADERS,
+    MOST_MARKER_CHARS,
+    WITHHELD_HEADERS,
+    carriesCredential,
+    credentialsOf,
+    isMarker,
+    maskedHeader,
+    shownHeader,
+    withholdsHeader,
+} from './withheld.ts';
