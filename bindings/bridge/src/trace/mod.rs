@@ -30,7 +30,7 @@
 //! { "service": "notes",
 //!   "resource": [{ "key": "service.version", "text": "1.4.0" }],
 //!   "limits": { "records": 2048, "batch": 512, "attributes": 128, "value": 4096,
-//!               "wait_ms": 5000, "series": 2000 },
+//!               "wait_ms": 5000, "series": 2000, "bytes": 8388608 },
 //!   "scope": { "name": "notes-http", "version": "1.0.0" },
 //!   "restarting": false }
 //! ```
@@ -328,6 +328,7 @@ struct Limited {
     value: Option<usize>,
     wait_ms: Option<u64>,
     series: Option<usize>,
+    bytes: Option<usize>,
 }
 
 impl Limited {
@@ -351,6 +352,9 @@ impl Limited {
         }
         if let Some(series) = self.series {
             limits = limits.series(series);
+        }
+        if let Some(bytes) = self.bytes {
+            limits = limits.bytes(bytes);
         }
         limits
     }

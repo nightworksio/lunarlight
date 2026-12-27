@@ -85,7 +85,10 @@ fn attributes(told: &Value) -> String {
 
 fn traces(case: &str, input: &Value) -> Value {
     let redactor = Redactor::new("{}", &[]).unwrap();
-    let described = json!({ "service": input["service"], "resource": input.get("resource").cloned().unwrap_or_else(|| json!([])) });
+    let mut described = json!({ "service": input["service"], "resource": input.get("resource").cloned().unwrap_or_else(|| json!([])) });
+    if let Some(bytes) = input.get("bytes") {
+        described["limits"] = json!({ "bytes": bytes });
+    }
     let tracer = Tracer::new(&described.to_string(), &endpoint(case), &redactor).unwrap();
     let mut begun: Vec<Value> = Vec::new();
     for span in input["spans"].as_array().unwrap() {
@@ -259,5 +262,5 @@ fn every_trace_vector_is_answered_through_the_bridge() {
         (vector.expect, answer)
     })
     .unwrap();
-    assert_eq!(ran, 134, "vectors/trace holds 134 vectors");
+    assert_eq!(ran, 137, "vectors/trace holds 137 vectors");
 }

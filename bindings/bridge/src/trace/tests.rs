@@ -190,6 +190,20 @@ fn an_endpoint_over_grpc_names_its_signal_and_no_other_does() {
 }
 
 #[test]
+fn a_tracer_holds_no_more_bytes_than_it_is_told() {
+    // A span of a name of one letter counts for 257.
+    for (bytes, held) in [(257, 1), (256, 0)] {
+        let tracer = tracer(&format!(
+            r#"{{ "service": "notes", "limits": {{ "bytes": {bytes} }} }}"#
+        ));
+        let begun = r#"{ "name": "a", "kind": "internal" }"#;
+        let span = tracer.begin(begun, &[1; 24], 1000.0).unwrap().unwrap();
+        span.end(1001.0);
+        assert_eq!(tracer.pending(), held);
+    }
+}
+
+#[test]
 fn a_span_says_what_it_is_until_it_ends() {
     let described = r#"{
         "service": "notes",
