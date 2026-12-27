@@ -2,6 +2,7 @@
 
 use lunarlight_egress::held_to_addresses;
 use lunarlight_http::base::origin_of;
+use lunarlight_http::local::stays_here;
 use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 
 /// Why `request` cannot be sent with `fetch` as it is, or nothing where it can:
@@ -25,14 +26,15 @@ pub(crate) fn unsendable(request: &Request) -> Option<HttpError> {
 
 /// Why a page of `origin` does not send `request`, or nothing where it does:
 /// that it leads elsewhere than to the page's own origin, or that the browser
-/// says it is `offline`, and so sends nothing. A page that names no origin
-/// has none a request could be held to.
+/// says it is `offline`, and so has nothing to send it over. A server on this
+/// machine needs no network, and is asked all the same. A page that names no
+/// origin has none a request could be held to.
 pub(crate) fn unpaged(request: &Request, origin: Option<&str>, offline: bool) -> Option<HttpError> {
     let own = origin.and_then(origin_of);
     let (unanswered, why) = if own.is_none() || origin_of(&request.url.expose()) != own {
         let why = "it leads to another origin than the page's";
         (UnansweredKind::Refused, why)
-    } else if offline {
+    } else if offline && !stays_here(&request.url.expose()) {
         (UnansweredKind::Unconnected, "the browser is offline")
     } else {
         return None;
@@ -130,6 +132,21 @@ mod tests {
                 "the browser is offline".to_owned()
             ))
         );
+        // A server on the person's own machine is there without a network.
+        for here in [
+            "http://localhost:4100",
+            "http://127.0.0.1",
+            "http://[::1]:4100",
+        ] {
+            let asked = Request::new(Method::Get, SecretText::plain(format!("{here}/api")));
+            for offline in [false, true] {
+                assert_eq!(unpaged(&asked, Some(here), offline), None, "{here}");
+            }
+            assert!(
+                unpaged(&asked, own, true).is_some(),
+                "{here} is another origin"
+            );
+        }
         // A URL that is none leads nowhere, a page of no origin among them.
         let none = Request::new(Method::Get, SecretText::plain("/api"));
         assert!(unpaged(&none, None, false).is_some());

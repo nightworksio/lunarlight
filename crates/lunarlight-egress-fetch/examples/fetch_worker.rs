@@ -123,8 +123,8 @@ mod worker {
     }
 
     /// Each thing a page's client did otherwise than it does: it sends to the
-    /// page's own origin alone, nothing while the browser is offline, and
-    /// gives up in time.
+    /// page's own origin alone, nothing but to this machine itself while the
+    /// browser is offline, and gives up in time.
     async fn paged(service: &str) -> Vec<String> {
         let mut wrong = Vec::new();
         let mut held = |what: &str, held: bool| {
@@ -155,12 +155,23 @@ mod worker {
         let late = asked(service, "/dripping").await;
         held("it waits on", refused(&late, UnansweredKind::TimedOut));
 
-        for (online, unanswered) in [(false, true), (true, false)] {
+        // The service is on this machine, which is reached either way.
+        for online in [false, true] {
             let navigator = object(&[("onLine", online.into())]);
             let _navigator = Held::at("navigator", &navigator);
             let answer = asked(service, "/said").await;
-            let offline = refused(&answer, UnansweredKind::Unconnected);
-            held("it is offline as the browser is", offline == unanswered);
+            held("it does not reach its own machine", answer == Ok(200));
+        }
+        {
+            let away = "https://notes.example";
+            let _page = Held::at("location", &object(&[("origin", away.into())]));
+            let navigator = object(&[("onLine", false.into())]);
+            let _navigator = Held::at("navigator", &navigator);
+            let answer = asked(away, "/said").await;
+            held(
+                "it is not offline as the browser is",
+                refused(&answer, UnansweredKind::Unconnected),
+            );
         }
 
         // What a browser answers a page with where the server redirects.

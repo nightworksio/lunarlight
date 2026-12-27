@@ -43,7 +43,8 @@ asked anew or whose page is left is. `lunarlight-client` asks an
 application's API through it.
 
 - A browser that says it is offline sends nothing, and the request is
-  unconnected. One that failed on its way may have been acted on.
+  unconnected, but where the page came from this machine itself, whose
+  programs are reached without a network. One that failed on its way may have been acted on.
 - A redirect is not followed, and a page is not shown where it leads: the
   request is broken off.
 

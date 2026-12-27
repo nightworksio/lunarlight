@@ -20,7 +20,9 @@ use crate::limits::unpaged;
 /// followed, so neither a cookie nor a token of the page's is led elsewhere.
 ///
 /// A browser that says it is offline sends nothing, and the request is
-/// [`Unconnected`](UnansweredKind::Unconnected). One that was sent and failed
+/// [`Unconnected`](UnansweredKind::Unconnected), but where the page came from
+/// this machine itself: a program a person runs there is reached without a
+/// network, and is asked whatever the browser says. One that was sent and failed
 /// is [`Broken`](UnansweredKind::Broken) even where the network is what
 /// failed: `fetch` does not say how far it came, so it may have been acted
 /// on.
