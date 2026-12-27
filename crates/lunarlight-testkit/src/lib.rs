@@ -19,7 +19,8 @@
 //!   and agrees keys with no cryptography in it, for the test of what
 //!   stands around a signature, a sealed value or a push message.
 //!   [`FakeScrub`] takes a credential out of a trace's attributes as the
-//!   rules a redactor ships with do.
+//!   rules a redactor ships with do. [`FakeLinks`] makes a link to a file
+//!   that says what was asked of it.
 //!   [`ScriptedHttp`],
 //!   [`ScriptedSql`] and [`ScriptedInfer`] stand in for what cannot be done
 //!   there: each is told what it will be asked and what to answer, and its
@@ -167,6 +168,8 @@ mod key;
 mod kv;
 #[cfg(feature = "aws-lambda")]
 mod lambda;
+#[cfg(feature = "files")]
+mod links;
 pub mod live;
 mod mix;
 pub mod mutate;
@@ -233,6 +236,8 @@ pub use key::{key, named, pairs};
 pub use kv::FakeKv;
 #[cfg(feature = "aws-lambda")]
 pub use lambda::{FakeFunction, FakeServe};
+#[cfg(feature = "files")]
+pub use links::FakeLinks;
 pub use mix::Seeded;
 #[cfg(feature = "files")]
 pub use objects::FakeObjects;

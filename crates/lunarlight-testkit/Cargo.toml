@@ -63,7 +63,8 @@ described = ["dep:serde_json"]
 # need a clock. Together, on a wasm target, they bring the suite every egress
 # adapter is held to inside its host.
 egress = ["clock", "dep:lunarlight-egress"]
-files = ["dep:lunarlight-files"]
+# A link to a file is a secret.
+files = ["dep:lunarlight-files", "dep:lunarlight-secret"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
 # The suite a lease is held to over each store, on the fake clock.
 lease = ["clock", "store", "lunarlight-store/lease"]

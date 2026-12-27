@@ -21,7 +21,8 @@ What is here:
   and agrees keys with no cryptography in it, for the test of what
   stands around a signature, a sealed value or a push message.
   `FakeScrub` takes a credential out of a trace's attributes as the
-  rules a redactor ships with do.
+  rules a redactor ships with do. `FakeLinks` makes a link to a file
+  that says what was asked of it.
   `ScriptedHttp`,
   `ScriptedSql` and `ScriptedInfer` stand in for what cannot be done
   there: each is told what it will be asked and what to answer, and its
