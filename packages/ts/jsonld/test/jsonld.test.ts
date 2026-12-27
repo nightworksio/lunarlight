@@ -49,7 +49,18 @@ test('every bound and every kind is the Rust crate’s', () => {
     }).toEqual(tables('jsonld'));
     // A stop says what its kind says, of the limit it passed.
     for (const kind of STOP_KINDS) {
-        expect(new PageStop(kind, 0, 0).message).toBe(`${stopSays(kind)}, at byte 0`);
+        const stop = new PageStop(kind, 7, 3);
+        expect(stop.message).toBe(`${stopSays(kind, 3)}, at byte 7`);
+        expect(JSON.parse(JSON.stringify(stop.said))).toEqual({
+            id: 'jsonld.at.byte',
+            arguments: {
+                what: {
+                    id: `jsonld.stop.${kind}`,
+                    arguments: kind === 'syntax' ? {} : { limit: 3 },
+                },
+                byte: 7,
+            },
+        });
     }
 });
 
@@ -464,6 +475,7 @@ test('durations are read exactly, and refused for each of their faults', () => {
         } catch (error) {
             expect((error as DurationError).kind, text).toBe(kind);
             expect((error as DurationError).message).toBe(durationSays(kind));
+            expect((error as DurationError).said.id).toBe(`jsonld.duration.${kind}`);
         }
     }
 });

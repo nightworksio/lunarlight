@@ -10,3 +10,8 @@ explained = ["problem"]
 language = "rust"
 file = "src/messages.rs"
 groups = ["duration", "explained", "stop"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/jsonld/src/messages.ts"
+groups = ["at", "duration", "stop"]

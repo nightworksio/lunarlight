@@ -1,6 +1,9 @@
 // Where reading a page stopped, and why.
 
-import { RefusedAt, numbered } from '@nightworksio/lunarlight-bytes';
+import { RefusedAt } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * Why a page was read no further, by the name it has in every language: `too_large` where it has
@@ -14,15 +17,15 @@ export type StopKind = 'too_large' | 'too_deep' | 'syntax';
 export const STOP_KINDS: readonly StopKind[] = ['too_large', 'too_deep', 'syntax'];
 
 /** What each kind says of the limit it passed, as the Rust crate says it. */
-const SAYS: Readonly<Record<StopKind, (limit: number) => string>> = {
-    too_large: (limit) => `the page is larger than ${numbered(limit, 'byte', 'bytes')}`,
-    too_deep: (limit) => `the page nests its elements deeper than ${String(limit)}`,
-    syntax: () => 'the page ends inside a tag',
+const SAID: Readonly<Record<StopKind, (limit: number) => Message>> = {
+    too_large: messages.stopTooLarge,
+    too_deep: messages.stopTooDeep,
+    syntax: () => messages.stopSyntax(),
 };
 
 /** What `kind` says of `limit`. */
 export function stopSays(kind: StopKind, limit = 0): string {
-    return SAYS[kind](limit);
+    return SAID[kind](limit).english;
 }
 
 /**
@@ -30,11 +33,15 @@ export function stopSays(kind: StopKind, limit = 0): string {
  * stopped it starts, or, for a page too large, the first byte past the limit. The blocks before it
  * are kept. It never quotes the page.
  */
-export class PageStop extends RefusedAt<StopKind> {
+export class PageStop extends RefusedAt<StopKind> implements Says {
     override readonly name = 'PageStop';
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: StopKind, at: number, limit = 0) {
-        super(kind, SAYS[kind](limit), at);
+        const fault = SAID[kind](limit);
+        super(kind, fault.english, at);
+        this.said = messages.atByte(fault, at).said;
     }
 }

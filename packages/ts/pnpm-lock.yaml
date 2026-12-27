@@ -743,6 +743,9 @@ importers:
       '@nightworksio/lunarlight-lines':
         specifier: workspace:^
         version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

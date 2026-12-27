@@ -7,7 +7,10 @@
 // length of time that is not placed on a calendar has them.
 
 import { MOST_I64, trimmedEnd, upper } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { type TimeUnit, readDecimalDuration } from '@nightworksio/lunarlight-units';
+
+import * as messages from './messages.ts';
 
 /**
  * The longest duration read, in seconds: 2^63 − 1, the most a signed 64-bit integer holds, so that
@@ -35,27 +38,31 @@ export type DurationKind = 'syntax' | 'calendar' | 'too_long';
 export const DURATION_KINDS: readonly DurationKind[] = ['syntax', 'calendar', 'too_long'];
 
 /** What each kind says, as the Rust crate says it. */
-const SAYS: Readonly<Record<DurationKind, string>> = {
-    syntax: 'the text is not written as ISO 8601 writes a duration',
-    calendar: 'the duration counts years or months, which have no one length',
-    too_long: 'the duration is longer than is read',
+const SAID: Readonly<Record<DurationKind, () => Message>> = {
+    syntax: () => messages.durationSyntax(),
+    calendar: () => messages.durationCalendar(),
+    too_long: () => messages.durationTooLong(),
 };
 
 /** What `kind` says. */
 export function durationSays(kind: DurationKind): string {
-    return SAYS[kind];
+    return SAID[kind]().english;
 }
 
 /** Why a text is not read as a duration. It never quotes the text. */
-export class DurationError extends Error {
+export class DurationError extends Error implements Says {
     override readonly name = 'DurationError';
     /** The kind's name, the same in every language. */
     readonly kind: DurationKind;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: DurationKind) {
-        super(SAYS[kind]);
+        const message = SAID[kind]();
+        super(message.english);
         this.kind = kind;
+        this.said = message.said;
     }
 }
 
