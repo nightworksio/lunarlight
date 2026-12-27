@@ -3445,6 +3445,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-reqwest",
  "lunarlight-egress-tokio",
+ "lunarlight-encoding",
  "lunarlight-files",
  "lunarlight-files-std",
  "lunarlight-http",
@@ -3459,6 +3460,7 @@ dependencies = [
  "lunarlight-moth-otel",
  "lunarlight-moth-queue",
  "lunarlight-moth-sql",
+ "lunarlight-native",
  "lunarlight-oauth",
  "lunarlight-port",
  "lunarlight-queue",
@@ -3478,10 +3480,12 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-webhook-sender",
+ "rcgen",
  "serde",
  "serde_json",
  "signal-hook",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]

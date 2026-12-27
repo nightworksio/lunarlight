@@ -203,14 +203,26 @@ over `hyper` on `tokio`.
   places of the process's connections. The last has sixteen of its own, so
   that a probe is answered in a full process. One that cannot be listened on
   ends the start.
+- **TLS of its own.** Behind the `tls` feature, off by default, for a process
+  with no proxy in front: `Tls`, over `native`'s server and its aws-lc. The
+  certificate and its key are read from two files, again each minute, or
+  handed over, and another is shown from the next handshake on. Files that
+  changed are shown once two readings a second apart agree. One that cannot
+  be read leaves the one there is, and a warning says so.
+- **A handshake is bounded as a head is.** It has the time of `head`, in its
+  connection's place, and a stop does not wait for it. A client is offered
+  HTTP/1.1, and HTTP/2 only where `Protocols` names it.
+- **A client's certificate.** `Tls::clients` asks for one, needed or not, by
+  the application's own authorities alone. A handler takes it as a
+  `ClientCertificate`, and a client that showed none is answered `403`.
 - **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
   over it, `egress-reqwest`'s client for requests and `egress-tokio`'s
   for connections, both held to one egress policy, the files below a
   directory through `files-std`, each call done on `tokio`'s threads for
   blocking work, the system's clock and its random bytes, which each
   request's id is drawn from, and a timer on `tokio`'s.
-- **Its connections.** Each is served in HTTP/1.1, in plain text; TLS is
-  a proxy's in front of the process. HTTP/2 is spoken on the same port
+- **Its connections.** Each is served in HTTP/1.1, in plain text where a
+  proxy in front of the process ends TLS. HTTP/2 is spoken on the same port
   where `Protocols` names it, with how many requests one connection may
   have under way. A connection may be let go of after one request.
 - **The body.** As `App::taken` reads one: none where its

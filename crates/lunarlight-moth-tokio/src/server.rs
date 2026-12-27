@@ -16,6 +16,8 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::connections::{Connections, GRACE, Terms};
+#[cfg(feature = "tls")]
+use crate::doors::Serves;
 use crate::doors::{Beside, Opening};
 use crate::error::HostError;
 use crate::jobs;
@@ -24,6 +26,8 @@ use crate::polling;
 use crate::serve::{self, Background};
 use crate::task::stopped;
 use crate::timer::TokioTimer;
+#[cfg(feature = "tls")]
+use crate::tls::Tls;
 
 /// The line a server writes as it starts over queues a stop empties.
 const FORGETS: &str = "the queues are kept in memory: a stop loses every message they hold, those set aside among them";
@@ -98,6 +102,16 @@ impl Server {
     #[must_use]
     pub fn connections(mut self, connections: Connections) -> Self {
         self.terms.connections = connections;
+        self
+    }
+
+    /// The same, serving the application over `tls` on the address it is told,
+    /// for a process clients reach with no proxy in front. A listener
+    /// [beside it](Self::beside) says for itself how it is served.
+    #[cfg(feature = "tls")]
+    #[must_use]
+    pub fn tls(mut self, tls: Tls) -> Self {
+        self.opening.first = Serves::Tls(tls);
         self
     }
 
@@ -219,7 +233,9 @@ impl Server {
             opening,
             notes,
         } = self;
-        let doors = opening.opened(listener).await?;
+        let doors = opening
+            .opened(listener, terms.connections.protocols)
+            .await?;
         let app = app.random(SystemRandom).clock(SystemClock);
         let mut runs = Runs::nothing().jobs().afterwards().streams();
         if let Some((queue, _)) = &queue {

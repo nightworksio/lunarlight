@@ -19,10 +19,14 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
-use lunarlight_moth::{App, Hold, Level, Peer, Unserved};
+use lunarlight_moth::{App, Encrypted, Hold, Level, Peer, Unserved};
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
+#[cfg(feature = "tls")]
+use tokio_rustls::TlsAcceptor;
+#[cfg(feature = "tls")]
+use tokio_rustls::server::TlsStream;
 
 use crate::body::{Carrying, Sent, respond};
 use crate::clients::{Clients, Crowding, Seat};
@@ -33,11 +37,52 @@ use crate::open::Holding;
 use crate::places::{Place, Places};
 use crate::stalled::Stalling;
 use crate::task::stopped;
+#[cfg(feature = "tls")]
+use crate::tls::ClientCertificate;
 
 /// The longest a client is given for a request's head, ten years: `hyper`
 /// adds the time it is told to an instant, and one the instant cannot hold
 /// would end the connection in a panic.
 const LONGEST: Duration = Duration::from_hours(87_600);
+
+/// What each request of a connection is handed with.
+#[derive(Clone)]
+struct Arrived {
+    /// Whoever made it, where the listener knows.
+    peer: Option<Peer>,
+    /// Whether it is over TLS this process ended.
+    encrypted: bool,
+    /// The certificate its client showed, where it was asked for one.
+    #[cfg(feature = "tls")]
+    certificate: Option<ClientCertificate>,
+}
+
+impl Arrived {
+    /// A connection in plain text that `client` made.
+    fn plain(client: Option<IpAddr>) -> Self {
+        Self {
+            peer: client.map(Peer::new),
+            encrypted: false,
+            #[cfg(feature = "tls")]
+            certificate: None,
+        }
+    }
+
+    /// Puts what it says beside `request`.
+    fn beside<B>(self, request: &mut Request<B>) {
+        let extensions = request.extensions_mut();
+        if let Some(peer) = self.peer {
+            extensions.insert(peer);
+        }
+        if self.encrypted {
+            extensions.insert(Encrypted);
+        }
+        #[cfg(feature = "tls")]
+        if let Some(certificate) = self.certificate {
+            extensions.insert(certificate);
+        }
+    }
+}
 
 /// What serves each connection of a process.
 pub(crate) struct Serving<C, K: Hold> {
@@ -128,24 +173,24 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             .is_some_and(|proxies| proxies.hold(address))
     }
 
-    /// The answer to `request`, which `peer` sent, over the connection
+    /// The answer to `request`, which `arrived` so, over the connection
     /// `carrying` is of, by what is served `through` its door: the
     /// application's, unless its client holds as many places as it may.
     async fn answered(
         &self,
-        peer: Option<Peer>,
+        arrived: Arrived,
         through: Through,
         mut request: Request<Incoming>,
         mut carrying: Carrying,
     ) -> Response<Sent> {
+        let peer = arrived.peer;
         hosted(&mut request);
-        if let Some(peer) = peer {
-            request.extensions_mut().insert(peer);
+        arrived.beside(&mut request);
+        if let Through::Redirect(to) = &through {
+            return to.answer(&request);
         }
-        match through {
-            Through::App => {}
-            Through::Redirect(to) => return to.answer(&request),
-            Through::Aside(app) => return app.asked(request, carrying).await,
+        if let Through::Aside(app) = through {
+            return app.asked(request, carrying).await;
         }
         let Ok(seat) = self.asked(peer, request.headers()) else {
             return Unserved::Crowding.response().map(Sent::whole);
@@ -172,6 +217,60 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     ) where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        let arrived = Arrived::plain(client);
+        // Beneath any TLS, which takes a write long before its client reads it.
+        let stream = Stalling::new(stream, self.terms.connections.stalled);
+        #[cfg(feature = "tls")]
+        if let Through::Tls(secured) = &through {
+            // Each on the heap, so that a connection in plain text is no larger
+            // for what TLS holds.
+            let stream = Box::pin(self.secured(stream, &secured.acceptor)).await;
+            if let Some(stream) = stream {
+                let arrived = Arrived {
+                    encrypted: true,
+                    certificate: ClientCertificate::shown(&stream),
+                    ..arrived
+                };
+                Box::pin(self.over(stream, arrived, through)).await;
+            }
+            return;
+        }
+        self.over(stream, arrived, through).await;
+        drop(place);
+    }
+
+    /// `stream` over TLS, once its client finished the handshake; or none where
+    /// that failed, was not done in the time a head has, or the process stops
+    /// first, as nothing was asked yet.
+    #[cfg(feature = "tls")]
+    async fn secured<S>(&self, stream: S, acceptor: &TlsAcceptor) -> Option<TlsStream<S>>
+    where
+        S: AsyncRead + AsyncWrite + Unpin,
+    {
+        let late = tokio::time::sleep(self.terms.connections.head);
+        let over = first(stopped(self.told.clone()), late);
+        match first(acceptor.accept(stream), over).await {
+            Raced::One(Ok(stream)) => Some(stream),
+            Raced::One(Err(error)) => {
+                let said = format!("a TLS handshake failed: {error}");
+                self.notes.write(Level::Debug, &said);
+                None
+            }
+            Raced::Other(Raced::One(())) => None,
+            Raced::Other(Raced::Other(())) => {
+                let said = "a TLS handshake was not done in time";
+                self.notes.write(Level::Debug, said);
+                None
+            }
+        }
+    }
+
+    /// Serves the connection `stream`, which `arrived` so, until it ends, by
+    /// what is served `through` its door.
+    async fn over<S>(self: Arc<Self>, stream: S, arrived: Arrived, through: Through)
+    where
+        S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
         let carrying = Carrying::new(
             self.told.clone(),
             self.terms.connections.body,
@@ -179,16 +278,16 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             self.notes.clone(),
         );
         let carried = carrying.clone();
-        let (serving, peer) = (Arc::clone(&self), client.map(Peer::new));
+        let serving = Arc::clone(&self);
         let service = service_fn(move |request: Request<Incoming>| {
             let (serving, carrying) = (Arc::clone(&serving), carrying.clone());
-            let through = through.clone();
+            let (arrived, through) = (arrived.clone(), through.clone());
             async move {
-                let answer = serving.answered(peer, through, request, carrying);
+                let answer = serving.answered(arrived, through, request, carrying);
                 Ok::<_, Infallible>(answer.await)
             }
         });
-        let io = TokioIo::new(Stalling::new(stream, self.terms.connections.stalled));
+        let io = TokioIo::new(stream);
         match self.terms.connections.protocols {
             Protocols::One => {
                 let connection = one(&self.terms.connections)
@@ -208,7 +307,6 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         if let Some(socket) = carried.socket() {
             socket.await;
         }
-        drop(place);
     }
 
     /// Runs `connection` until it ends, `finish` asking it to begin no

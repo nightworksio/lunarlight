@@ -23,6 +23,8 @@ use tokio::sync::watch;
 
 use crate::config::Config;
 use crate::connections::Terms;
+#[cfg(feature = "tls")]
+use crate::doors::Serves;
 use crate::doors::{Beside, Opening};
 use crate::error::HostError;
 use crate::files::TokioFiles;
@@ -33,6 +35,8 @@ use crate::serve::{self, Background};
 use crate::store::Store;
 use crate::task::stopped;
 use crate::timer::TokioTimer;
+#[cfg(feature = "tls")]
+use crate::tls::Tls;
 
 /// The requests an application sends, through `lunarlight-egress-reqwest`,
 /// each held to the configuration's egress policy.
@@ -201,6 +205,16 @@ impl Host {
         TokioTimer
     }
 
+    /// The same, serving the application over `tls` on the address it is told,
+    /// for a process clients reach with no proxy in front. A listener
+    /// [beside it](Self::beside) says for itself how it is served.
+    #[cfg(feature = "tls")]
+    #[must_use]
+    pub fn tls(mut self, tls: Tls) -> Self {
+        self.opening.first = Serves::Tls(tls);
+        self
+    }
+
     /// The same, serving what `beside` says on a listener of its own as well:
     /// the application in plain text, a redirect to TLS, or the health routes
     /// alone. It is called once for each.
@@ -259,7 +273,7 @@ impl Host {
     /// scheduled jobs is fired at the instants its schedule fires, its
     /// queues are polled and each message handed to its consumer, and each
     /// connection is served as the configuration's `connections` say, in
-    /// plain text: TLS is the proxy's in front of the process. Each
+    /// plain text unless the host was given its TLS. Each
     /// request's body is read within the application's limit and the
     /// request handed to `App::answer`. A stream of events is written as
     /// its publishers hand it events, and a request upgraded to a
@@ -296,7 +310,9 @@ impl Host {
             notes,
             ..
         } = self;
-        let doors = opening.opened(listener).await?;
+        let doors = opening
+            .opened(listener, config.connections.protocols)
+            .await?;
         let mut app = app.random(SystemRandom).clock(SystemClock);
         if let Some(proxies) = config.proxies {
             app = app.trusting(proxies);

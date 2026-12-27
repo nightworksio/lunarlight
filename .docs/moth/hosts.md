@@ -165,6 +165,32 @@ and routes. It has places of its own, so a probe is answered while clients
 hold every other one. `Beside::app` serves your application on a second
 address.
 
+### TLS without a proxy
+
+Let the proxy in front end TLS where there is one. A process with none
+ends it itself, with the crate's `tls` feature:
+
+<!-- from: crates/lunarlight-moth-tokio/src/tls.rs -->
+
+```rust
+let tls = Tls::from_files("/etc/notes/chain.pem", "/etc/notes/key.pem").await?;
+let plain: SocketAddr = "[::]:80".parse()?;
+let app = App::new(()).get("/hello", || async { "hello" })?;
+Server::new()
+    .tls(tls)
+    .beside(Beside::redirect(plain, ToTls::to("https://notes.example")?))
+    .serve(app, "[::]:443".parse()?)
+    .await?;
+```
+
+Both files are read again each minute, so whatever renews the certificate
+only writes them. `Tls::new` and `Tls::show` take one from elsewhere.
+Browsers speak HTTP/2 once `Connections::protocols` names it.
+
+`Tls::clients` asks for a client's certificate, signed by an authority you
+name, and a handler takes it as a `ClientCertificate`. Set `per_client` as
+well, as nothing in front limits a client.
+
 ### Behind a proxy
 
 Behind a proxy, every request arrives from the proxy's address, and a rate

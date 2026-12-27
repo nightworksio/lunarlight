@@ -17,10 +17,15 @@ use lunarlight_port::Boxed;
 use lunarlight_rand::SystemRandom;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
+#[cfg(feature = "tls")]
+use tokio_rustls::TlsAcceptor;
 
 use crate::body::{Carrying, Sent, respond};
+use crate::connections::Protocols;
 use crate::error::HostError;
 use crate::redirecting::ToTls;
+#[cfg(feature = "tls")]
+use crate::tls::Tls;
 
 /// What hands over the connections a process accepts.
 pub(crate) trait Listener: Send + 'static {
@@ -74,17 +79,37 @@ impl<C: Send + Sync + 'static> Aside for App<C> {
 pub(crate) enum Through {
     /// The process's application, in plain text.
     App,
+    /// The process's application, over TLS the process ends.
+    #[cfg(feature = "tls")]
+    Tls(Arc<Secured>),
     /// A redirect to where it is served over TLS.
     Redirect(Arc<ToTls>),
     /// An application of its own.
     Aside(Arc<dyn Aside>),
 }
 
+/// The TLS of a listener: what makes a connection of it, and where its
+/// certificate is from.
+#[cfg(feature = "tls")]
+pub(crate) struct Secured {
+    pub(crate) acceptor: TlsAcceptor,
+    pub(crate) tls: Tls,
+}
+
 impl Through {
+    /// The process's application over `tls`, which offers `protocols`.
+    #[cfg(feature = "tls")]
+    pub(crate) fn over(tls: Tls, protocols: Protocols) -> Self {
+        let acceptor = tls.acceptor(protocols);
+        Self::Tls(Arc::new(Secured { acceptor, tls }))
+    }
+
     /// What the host's line says it does, before the address it does it on.
     const fn said(&self) -> &'static str {
         match self {
             Self::App => "listening on",
+            #[cfg(feature = "tls")]
+            Self::Tls(_) => "listening over TLS on",
             Self::Redirect(_) => "redirecting to TLS on",
             Self::Aside(_) => "serving an application beside it on",
         }
@@ -174,8 +199,12 @@ type Starting =
     Box<dyn FnOnce() -> Boxed<'static, Result<Arc<dyn Aside>, StartError>> + Send + Sync>;
 
 /// What is to be served through a listener, before the process starts.
-enum Serves {
+pub(crate) enum Serves {
     Through(Through),
+    /// The process's application over TLS, which offers the protocols the
+    /// process is told.
+    #[cfg(feature = "tls")]
+    Tls(Tls),
     Aside(Starting),
 }
 
@@ -227,6 +256,17 @@ impl Beside {
         Self::through(at, Through::App)
     }
 
+    /// The process's application at `at` as well, over `tls`. Its connections
+    /// share the places of the others.
+    #[cfg(feature = "tls")]
+    #[must_use]
+    pub fn tls(at: impl Into<At>, tls: Tls) -> Self {
+        Self {
+            at: at.into(),
+            serves: Serves::Tls(tls),
+        }
+    }
+
     /// A redirect at `at`, in plain text: each request is answered `308`, and
     /// sent on to the place it named at one of the origins of `to`. The
     /// application is handed none of them. Its connections share the places of
@@ -271,14 +311,20 @@ impl Beside {
         }
     }
 
-    /// It, listening, and its application started where it has one.
-    async fn opened(self) -> Result<Door<TcpListener>, HostError> {
+    /// It, listening, and its application started where it has one. TLS offers
+    /// `protocols`.
+    async fn opened(self, protocols: Protocols) -> Result<Door<TcpListener>, HostError> {
+        // Nothing offers a protocol where no listener speaks TLS.
+        #[cfg(not(feature = "tls"))]
+        let _ = protocols;
         let listener = match self.at {
             At::Listener(listener) => listener,
             At::Address(address) => TcpListener::bind(address).await.map_err(HostError::Bind)?,
         };
         let through = match self.serves {
             Serves::Through(through) => through,
+            #[cfg(feature = "tls")]
+            Serves::Tls(tls) => Through::over(tls, protocols),
             Serves::Aside(starting) => Through::Aside(starting().await.map_err(HostError::Start)?),
         };
         Ok(Door { listener, through })
@@ -288,7 +334,7 @@ impl Beside {
 /// What a process serves through its listeners, before it starts.
 pub(crate) struct Opening {
     /// Through the one it is told.
-    pub(crate) first: Through,
+    pub(crate) first: Serves,
     /// Those beside it.
     pub(crate) beside: Vec<Beside>,
 }
@@ -297,12 +343,13 @@ impl Opening {
     /// The application in plain text, on one listener.
     pub(crate) const fn new() -> Self {
         Self {
-            first: Through::App,
+            first: Serves::Through(Through::App),
             beside: Vec::new(),
         }
     }
 
     /// The doors of a process told to listen on `listener`, each listening.
+    /// TLS offers `protocols`.
     ///
     /// # Errors
     ///
@@ -310,11 +357,15 @@ impl Opening {
     pub(crate) async fn opened(
         self,
         listener: TcpListener,
+        protocols: Protocols,
     ) -> Result<Vec<Door<TcpListener>>, HostError> {
-        let through = self.first;
-        let mut doors = vec![Door { listener, through }];
-        for beside in self.beside {
-            doors.push(beside.opened().await?);
+        let first = Beside {
+            at: At::Listener(listener),
+            serves: self.first,
+        };
+        let mut doors = Vec::new();
+        for beside in std::iter::once(first).chain(self.beside) {
+            doors.push(beside.opened(protocols).await?);
         }
         Ok(doors)
     }
@@ -451,7 +502,11 @@ mod tests {
     async fn a_listener_that_cannot_be_and_an_application_that_does_not_start_are_said() {
         let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = taken.local_addr().unwrap();
-        let refused = Beside::app(address).opened().await.err().unwrap();
+        let refused = Beside::app(address)
+            .opened(Protocols::One)
+            .await
+            .err()
+            .unwrap();
         assert_eq!(refused.kind(), "bind");
         let failing = App::new(()).starting("cache", async {
             Err::<(), _>(io::Error::other("the cache refused"))
@@ -462,8 +517,11 @@ mod tests {
             format!("{beside:?}"),
             "Beside { at: Address(127.0.0.1:0), .. }"
         );
-        assert_eq!(beside.opened().await.err().unwrap().kind(), "start");
-        let door = Beside::app(taken).opened().await.unwrap();
+        assert_eq!(
+            beside.opened(Protocols::One).await.err().unwrap().kind(),
+            "start"
+        );
+        let door = Beside::app(taken).opened(Protocols::One).await.unwrap();
         assert_eq!(door.said().unwrap(), format!("listening on {address}"));
     }
 }

@@ -59,8 +59,8 @@
 //!   body that cannot be read is the application's to refuse, `400`, and so
 //!   is one that has not arrived in time, `408`; neither reaches a handler.
 //! - **It speaks HTTP/1.1**, and HTTP/2 on the same port where
-//!   [`Protocols`] names it, in plain text: TLS is the proxy's in front of
-//!   the process.
+//!   [`Protocols`] names it, in plain text, unless it is given a `Tls`: a
+//!   proxy in front of the process ends TLS otherwise.
 //! - **It bounds its connections**, as [`Connections`] says, whether or not
 //!   anyone tuned it: 512 at a time, of which 256 may hold a stream or a
 //!   WebSocket. The next one waits for a place, and is accepted once one is
@@ -168,6 +168,20 @@
 //! opens nothing takes the crate without default features, and builds
 //! [`Server`] alone, with neither SQLite, Postgres nor the outgoing clients.
 //!
+//! # TLS without a proxy
+//!
+//! The `tls` feature is `Tls`, off by default: a process behind a proxy has
+//! its TLS ended there, and builds nothing of it. `Tls::from_files` shows the
+//! certificate in a file and reads it again each minute, so one that was
+//! renewed is shown with no restart. `Tls::new` takes one the application has
+//! from elsewhere, and `Tls::show` puts another in its place. `Server::tls`,
+//! `Host::tls` and `Beside::tls` serve over it.
+//!
+//! A handshake has as long as a request's head, in the place of its
+//! connection. HTTP/2 is offered only where [`Protocols`] names it.
+//! `Tls::clients` asks each client for a certificate that the application's
+//! own authorities signed, which a handler takes as a `ClientCertificate`.
+//!
 //! # Its place
 //!
 //! A host crate turns its own request into an `http` crate `Request`, and a
@@ -175,7 +189,8 @@
 //! has.
 //!
 //! It is the one kind of Moth crate that names a runtime: its row in the
-//! architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
+//! architecture table lists `http`, `hyper`, `hyper-util`, `tokio` and, for
+//! its TLS, `tokio-rustls`,
 //! `hyper-util` for the bridge from tokio's connections to `hyper`'s, and
 //! for the choice of HTTP/1.1 or HTTP/2 by a connection's first bytes.
 //!
@@ -219,6 +234,8 @@ mod task;
 #[cfg(test)]
 mod testing;
 mod timer;
+#[cfg(feature = "tls")]
+mod tls;
 
 pub use clients::PerClient;
 #[cfg(feature = "host")]
@@ -231,6 +248,8 @@ pub use files::TokioFiles;
 #[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_address};
+#[cfg(feature = "tls")]
+pub use lunarlight_native::{Clients, Identity, PIN, Roots, TlsError};
 pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, trusted_proxies};
 pub use queued::Queued;
 pub use redirecting::ToTls;
@@ -238,3 +257,5 @@ pub use server::Server;
 #[cfg(feature = "host")]
 pub use store::Store;
 pub use timer::TokioTimer;
+#[cfg(feature = "tls")]
+pub use tls::{ClientCertificate, Tls};

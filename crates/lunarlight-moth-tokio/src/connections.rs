@@ -108,6 +108,9 @@ pub struct Connections {
     /// idle for longer meets a closed one as it sends the next request:
     /// set this above the proxy's own time. A connection of HTTP/2 is held
     /// to it until its client's first bytes.
+    ///
+    /// Where the process ends TLS itself, a client has as long again to finish
+    /// the handshake before it.
     pub head: Duration,
     /// How long a client has to send a request's body, from its head to its
     /// last byte: thirty seconds unless it is set. A body that has not
@@ -178,8 +181,8 @@ impl Default for Connections {
     }
 }
 
-/// What a connection to a native process may speak, always in plain text:
-/// TLS is the proxy's in front of the process.
+/// What a connection to a native process may speak, in plain text or over the
+/// process's own TLS, which offers a client these and no other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Protocols {
@@ -188,10 +191,12 @@ pub enum Protocols {
     /// opens in HTTP/2 has its connection closed.
     ///
     /// It is what a proxy speaks to the process behind it unless it is told
-    /// otherwise. A browser speaks HTTP/2 over TLS alone, so to the proxy.
+    /// otherwise. A browser speaks HTTP/2 over TLS alone, so to whatever ends
+    /// it: the proxy, or a process that has none.
     One,
     /// HTTP/1.1 or HTTP/2, as a connection's first bytes say: for a proxy
-    /// that speaks HTTP/2 to the process.
+    /// that speaks HTTP/2 to the process, and for browsers where the process
+    /// ends TLS itself.
     OneAndTwo {
         /// How many requests one connection of HTTP/2 may have under way at
         /// a time. A bound on connections is one on this many requests

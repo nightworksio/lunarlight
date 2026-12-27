@@ -812,9 +812,10 @@ pub(super) const ROWS: &[Component] = &[
     // its host's own library. A native process is served by `hyper` over
     // `tokio`, through `hyper-util`'s bridge from tokio's connections and
     // timer to hyper's, its choice of HTTP/1.1 or HTTP/2 by a connection's
-    // first bytes, and its stop that lets each connection finish.
+    // first bytes, and its stop that lets each connection finish; and over
+    // `tokio-rustls` where the process ends TLS itself.
     Component {
-        outside: Some(&["http", "hyper", "hyper-util", "tokio"]),
+        outside: Some(&["http", "hyper", "hyper-util", "tokio", "tokio-rustls"]),
         ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
     },
     // A Worker, through `worker`, and through the crates the kit's Workers

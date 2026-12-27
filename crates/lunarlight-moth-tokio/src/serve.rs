@@ -19,11 +19,15 @@ use tokio::time::Instant;
 
 use crate::connection::Serving;
 use crate::connections::Terms;
+#[cfg(feature = "tls")]
+use crate::doors::Through;
 use crate::doors::{Door, Doors, Listener};
 use crate::error::HostError;
 use crate::notes::{Notes, Seldom};
 use crate::places::Places;
 use crate::task::{isolated, stopped};
+#[cfg(feature = "tls")]
+use crate::tls::renewing;
 
 /// How often a process asks its application for the work it does once it
 /// has answered: what is due by then, such as a batch of spans whose oldest
@@ -132,6 +136,14 @@ pub(crate) async fn serve<C, K, L>(
         background.stopping.subscribe(),
         notes.clone(),
     ));
+    #[cfg(feature = "tls")]
+    for door in &doors {
+        if let Through::Tls(secured) = &door.through {
+            let told = background.stopping.subscribe();
+            let renewing = renewing(secured.tls.clone(), told, notes.clone());
+            background.tasks.spawn(renewing);
+        }
+    }
     let (own, aside) = Doors::parted(doors);
     let mut accepting = JoinSet::new();
     for (doors, most) in [(own, terms.connections.most.get()), (aside, ASIDE)] {
