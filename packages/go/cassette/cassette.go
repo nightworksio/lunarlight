@@ -4,6 +4,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"unicode/utf8"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -240,6 +243,25 @@ type Request struct {
 	Body    []byte
 	Sealed  bool
 }
+
+// String names the request by its method and its URL without the URL's
+// credentials, as [secret.Text.WithoutCredentials] shows it: a `?token=`
+// given as plain text is not shown either.
+func (r Request) String() string {
+	return r.Method + " " + r.URL.WithoutCredentials()
+}
+
+// GoString is as String.
+func (r Request) GoString() string { return r.String() }
+
+// Format writes String, whatever the verb.
+func (r Request) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, r.String()) }
+
+// MarshalJSON writes String.
+func (r Request) MarshalJSON() ([]byte, error) { return json.Marshal(r.String()) }
+
+// LogValue is String.
+func (r Request) LogValue() slog.Value { return slog.StringValue(r.String()) }
 
 // form is a body as a cassette writes one: its text, or its bytes in
 // base64 where they are not UTF-8.
