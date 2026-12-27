@@ -1,4 +1,3 @@
-import type { Unanswered as HowFar } from '@nightworksio/lunarlight-http';
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -6,21 +5,8 @@ import { bytesOf } from './body.ts';
 import { type Answered, type Exchange, shown } from './cassette.ts';
 import type { Cassette } from './file.ts';
 import { Matching } from './matching.ts';
-import { type Sent, sent } from './sent.ts';
-
-/**
- * A request that was not answered, as `fetch` fails one: a `TypeError`, which also says how far
- * the request got, as the http package's `Unanswered` names it in every language.
- */
-export class Unanswered extends TypeError {
-    override readonly name = 'Unanswered';
-    readonly kind: HowFar;
-
-    constructor(kind: HowFar, reason: string) {
-        super(reason);
-        this.kind = kind;
-    }
-}
+import { type FetchInput, type Sent, sent } from './sent.ts';
+import { Unanswered } from './unanswered.ts';
 
 /** Where what was asked and what the cassette holds differ. */
 export class Strayed extends Error {
@@ -123,10 +109,7 @@ export class Replay {
     }
 
     /** Answers as the cassette says, in place of `fetch`. */
-    readonly fetch = async (
-        input: string | URL | Request,
-        init?: RequestInit,
-    ): Promise<Response> => {
+    readonly fetch = async (input: FetchInput, init?: RequestInit): Promise<Response> => {
         const request = await sent(input, init);
         const exchange = this.#answering(request);
         if (exchange === undefined) {

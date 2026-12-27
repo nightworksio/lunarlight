@@ -17,7 +17,7 @@ import { Cassette } from './file.ts';
 import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
 import { Refused, Scrub } from './scrub.ts';
-import { type Fetch, type Sent, sent } from './sent.ts';
+import { type Fetch, type FetchInput, type Sent, requested, sent } from './sent.ts';
 
 /** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
 const LONGEST = 0xff_ff_ff_ff;
@@ -100,16 +100,13 @@ export class Recorder {
     }
 
     /** Sends through the fetch it wraps, and records the request and what came of it. */
-    readonly fetch = async (
-        input: string | URL | Request,
-        init?: RequestInit,
-    ): Promise<Response> => {
+    readonly fetch = async (input: FetchInput, init?: RequestInit): Promise<Response> => {
         // A request is recorded where it was made, and not where it was answered.
         const index = this.#exchanges.length;
         this.#exchanges.push(undefined);
         const began = this.#clock.now();
         this.#began ??= began;
-        const request = new Request(input, init);
+        const request = requested(input, init);
         const asked = this.#asked(await sent(request.clone()));
         let response: Response;
         let answer: Answered;

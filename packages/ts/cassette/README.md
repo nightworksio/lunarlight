@@ -126,8 +126,10 @@ And `fetch` has rules of its own:
   the format names, `refused`, `unconnected`, `broken` or `timed_out`, as
   `timed_out` for a `TimeoutError`, and as `broken` otherwise. One whose
   `kind` is `unsendable`, a request no client sends, was never sent, and is
-  not recorded. A replayed failure is an `Unanswered`, which is a
-  `TypeError` as a failed `fetch` throws.
+  not recorded. One that `fetch` does not make, for its URL or a header, is an
+  `Unanswered` of the kind `unsendable`, whose words quote nothing of it. A
+  replayed failure is an `Unanswered`, which is a `TypeError` as a failed
+  `fetch` throws.
 - The recorder waits for the whole of a response's body before it hands the
   response on, and leaves no body out for its length: the scrub's `atMost`
   does that.

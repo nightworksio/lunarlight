@@ -3,9 +3,13 @@ import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Header } from './cassette.ts';
+import { Unanswered } from './unanswered.ts';
+
+/** What `fetch` is asked for: an address, or a request with one. */
+export type FetchInput = string | URL | Request;
 
 /** A request as `fetch` is handed one. */
-export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+export type Fetch = (input: FetchInput, init?: RequestInit) => Promise<Response>;
 
 /** The methods `fetch` writes in capitals however they are given. */
 const STANDARD: ReadonlySet<string> = new Set(['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']);
@@ -75,13 +79,45 @@ function listed(headers: HeadersInit | undefined): Header[] {
         : Object.entries(headers ?? {});
 }
 
+/** Whether `input` names what a request can be made to. */
+function isNamed(input: FetchInput): boolean {
+    try {
+        return input instanceof Request || Boolean(new Request(input));
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The request `fetch(input, init)` makes.
+ *
+ * The platform's own error of one it does not make quotes what it refuses: Node a header's value, a
+ * URL and its login, a browser and a Worker a URL. Each may be a credential, and an error is
+ * logged, so it is not handed on, and its place is said in words of this package's own.
+ *
+ * @throws {@link Unanswered} of the kind `unsendable`, where no request is made of them.
+ */
+export function requested(input: FetchInput, init?: RequestInit): Request {
+    try {
+        return new Request(input, init);
+    } catch {
+        const at = isNamed(input)
+            ? 'its method, a header or another of its options'
+            : 'its URL, which is none, or has a login in it';
+        throw new Unanswered('unsendable', `fetch makes no request of it, for ${at}`);
+    }
+}
+
 /**
  * What `fetch(input, init)` sends. A URL is taken as it was given, so that one with a login, which
  * `Request` refuses, is still a request a replay can refuse.
+ *
+ * @throws {@link Unanswered} as {@link requested} does, where `input` is a request and `init` holds
+ * what none is made with.
  */
-export async function sent(input: string | URL | Request, init: RequestInit = {}): Promise<Sent> {
+export async function sent(input: FetchInput, init: RequestInit = {}): Promise<Sent> {
     if (input instanceof Request) {
-        const request = new Request(input, init);
+        const request = requested(input, init);
         return new Sent(
             request.method,
             request.url,

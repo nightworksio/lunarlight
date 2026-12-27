@@ -262,6 +262,32 @@ test('a request the client says no client sends is not recorded: it was never se
     expect(recorder.cassette().exchanges).toEqual([]);
 });
 
+test('a request fetch does not make is refused in words that quote nothing of it', async () => {
+    const recorder = new Recorder(scripted(answer('')), stopped());
+    const replay = new Replay(new Cassette([]));
+    const url = 'its URL, which is none, or has a login in it';
+    const option = 'its method, a header or another of its options';
+    const cases: readonly (readonly [() => Promise<unknown>, string])[] = [
+        [() => recorder.fetch(`no url ${KEY}`), url],
+        [() => recorder.fetch(`https://user:${KEY}@api.example/`), url],
+        [() => recorder.fetch(NOTES, { headers: { authorization: `Bearer ${KEY}\nx` } }), option],
+        [() => recorder.fetch(NOTES, { method: `${KEY} x` }), option],
+        [() => replay.fetch(new Request(NOTES), { headers: { 'x-key': `${KEY}\nx` } }), option],
+    ];
+    for (const [fetching, at] of cases) {
+        const refused = await unanswered(fetching());
+        expect([refused.kind, refused.message, refused.cause]).toEqual([
+            'unsendable',
+            `fetch makes no request of it, for ${at}`,
+            undefined,
+        ]);
+        expect(refused.stack).not.toContain(KEY);
+    }
+    // None was sent, so none is an exchange, and none is one a replay was asked for.
+    expect(recorder.cassette().exchanges).toEqual([]);
+    replay.finish();
+});
+
 test('what no reader takes is refused', async () => {
     const url = 'ftp://api.example/';
     const recorder = new Recorder(scripted(answer('')), stopped()).scrubbing(new Scrub().atMost(0));
