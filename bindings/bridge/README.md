@@ -56,6 +56,9 @@ binding carries the components it chooses:
   the gate, the spellings of a value, the matching by shape, whether a
   name is one of a set of keys and whether it is one left as a reference
   beside it;
+- `fast-patterns`: `redact`, whose patterns a module for WebAssembly
+  searches some three times faster for about 130 KB more, as every other
+  build does by itself. The default leaves it out;
 - `schedule`: when a cron expression fires, and whether a quiet window
   of every day or of chosen days holds, in a zone read from its file;
   with `zones`, a zone by its name, from a time zone database a build
