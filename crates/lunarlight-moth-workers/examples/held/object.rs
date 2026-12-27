@@ -69,7 +69,9 @@ impl Message for Told {
     }
 
     fn read(node: Node<'_>) -> Result<Self, Unfit> {
-        let told = node.as_str().ok_or_else(|| Unfit::new("it is no text"))?;
+        let told = node
+            .as_str()
+            .ok_or_else(|| Unfit::new("it tells nothing of a tally"))?;
         Ok(Self(told.to_owned()))
     }
 }
