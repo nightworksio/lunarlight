@@ -1,6 +1,6 @@
 import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
-import { s } from './tried.ts';
+import * as messages from './messages.ts';
 import type { Message, Said } from '@nightworksio/lunarlight-said';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
@@ -342,7 +342,7 @@ export class Repeated {
      * and "1 time" reads as a mistake in whatever shows it.
      */
     said(): string | undefined {
-        return this.times > 1 ? `this happened ${this.times} time${s(this.times)}` : undefined;
+        return this.times > 1 ? messages.foldedTimes(this.times).english : undefined;
     }
 }
 

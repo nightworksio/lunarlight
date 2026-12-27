@@ -4,7 +4,16 @@ import { expect, test } from 'vitest';
 
 import { Message, privately, publicly, text } from '@nightworksio/lunarlight-said';
 
-import { type Explain, PROBLEM, Problem, codes, folded, respond } from '../src/index.ts';
+import * as messages from '../src/messages.ts';
+import {
+    type Explain,
+    MemberError,
+    PROBLEM,
+    Problem,
+    codes,
+    folded,
+    respond,
+} from '../src/index.ts';
 
 const { ACME_E0001, LATE } = codes('https://acme.example/errors', {
     ACME_E0001: {
@@ -215,4 +224,20 @@ test('what a problem says is in its document between its wait and its cause', ()
     expect(problem.document().endsWith('},"cut":false}')).toBe(true);
     expect(problem.toJSON().message?.means).toEqual({ id: 'acme.shipped.means', arguments: {} });
     expect(aProblem().toJSON().message).toBeUndefined();
+});
+
+// Once is never said, and is written as English has it all the same.
+test('a count is in the singular for one', () => {
+    expect([1, 2, 1000].map((times) => messages.foldedTimes(times).english)).toEqual([
+        'this happened 1 time',
+        'this happened 2 times',
+        'this happened 1000 times',
+    ]);
+});
+
+test('a refusal of a member says its message in no language too', () => {
+    const refused = () => aProblem().withMember('type', '1');
+    expect(refused).toThrow(MemberError);
+    const { said } = new MemberError('reserved');
+    expect(JSON.stringify(said)).toBe('{"id":"problem.member.reserved","arguments":{}}');
 });

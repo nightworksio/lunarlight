@@ -2,6 +2,9 @@
 // held to what the Rust crate holds them to and refused by the same reasons in the same order.
 
 import { trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /** How many extension members a problem holds at most. */
 export const MOST_MEMBERS = 16;
@@ -44,28 +47,32 @@ const NAME = /^[A-Za-z]\w*$/;
 export type MemberRefused =
     'name' | 'reserved' | 'repeated' | 'too_many' | 'too_long' | 'too_deep' | 'json';
 
-const SAID: Readonly<Record<MemberRefused, string>> = {
-    name: 'the name of an extension member is not a letter and then letters, digits and `_`',
-    reserved: 'the name of an extension member is one the document writes itself',
-    repeated: 'the problem has an extension member of the name already',
-    too_many: 'the problem has as many extension members as it holds',
-    too_long: 'the value of an extension member is longer than one holds',
-    too_deep: 'the value of an extension member nests deeper than one holds',
-    json: 'the value of an extension member is not one JSON value',
+const SAID: Readonly<Record<MemberRefused, () => Message>> = {
+    name: messages.memberName,
+    reserved: messages.memberReserved,
+    repeated: messages.memberRepeated,
+    too_many: messages.memberTooMany,
+    too_long: messages.memberTooLong,
+    too_deep: messages.memberTooDeep,
+    json: messages.memberJson,
 };
 
 /**
  * A problem did not take an extension member. It names the reason alone, and holds nothing of the
  * member's value.
  */
-export class MemberError extends Error {
+export class MemberError extends Error implements Says {
     override readonly name = 'MemberError';
     /** The reason, as one word. */
     readonly kind: MemberRefused;
+    /** What it says in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: MemberRefused) {
-        super(SAID[kind]);
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }

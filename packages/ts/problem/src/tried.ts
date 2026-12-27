@@ -12,6 +12,8 @@
 
 import { Backoff, MOST_FAILURES, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
 
+import * as messages from './messages.ts';
+
 /** How long the first retry waits by default, in milliseconds. */
 export const FIRST_RETRY = 200;
 
@@ -61,7 +63,7 @@ export class Retry {
  * overstatement in the other direction.
  */
 export function stillFailing(attempts: number): string | undefined {
-    return attempts >= 2 ? `still failing after ${attempts} attempts` : undefined;
+    return attempts >= 2 ? messages.triedStillFailing(attempts).english : undefined;
 }
 
 /**

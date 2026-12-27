@@ -337,8 +337,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // subtags, aliases, and names of languages with the table a name is folded by, and the words
     // of address. They are near 41,300 of it. The characters of a word and a capital's small
     // letter are Unicode's tables, the Unicode crate's own, near 7,000 of it; the code that reads
-    // a tag and finds a word is the rest.
-    locale: 57_000,
+    // a tag and finds a word is the rest. Raised for the id and the arguments of each refusal.
+    locale: 57_500,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 8_900,
     // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft
@@ -394,8 +394,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for a document's extension members: the names a document writes itself, a name, a count, a
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,
     // which is most of it; the trim and UTF-8 are `bytes`'. Raised for a
-    // problem made of messages, and what they say written into its document.
-    problem: 3_100,
+    // problem made of messages, and what they say written into its document, and for the id each sentence
+    // here has beside it.
+    problem: 4_000,
     // What a text is: the readers of an address, a media type, a path, a number, the patterns of
     // printf and of a date in three families of letters, a regular expression's constructs, class
     // names and an identifier's style, each over code units or characters, and the count of letters
