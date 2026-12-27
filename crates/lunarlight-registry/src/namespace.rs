@@ -10,6 +10,7 @@ use lunarlight_http::{
 
 use crate::answer::checked;
 use crate::api::Api;
+use crate::conditional::{Conditional, Held};
 use crate::elsewhere::Elsewhere;
 use crate::error::{Error, Kind};
 use crate::hub::Listing;
@@ -112,8 +113,7 @@ enum Stage {
 }
 
 /// The flow of [`Api::namespace`]: the namespace's packages, as
-/// [`Packages`], or that nothing changed, or that the registry has no such
-/// namespace.
+/// [`Packages`], or that the registry has no such namespace.
 ///
 /// npm lists the packages an organization owns, and those of its scope are
 /// taken, and others too where [`unscoped`](Self::unscoped) says. A
@@ -189,15 +189,22 @@ impl Namespace {
         self
     }
 
-    /// The same flow, asking the registry for the listing only where it
-    /// changed since `etag` and `last_modified`, where it lists the
-    /// namespace in one answer, as npm and Packagist do; it finds
-    /// [`Answered::Unchanged`] where it did not. A listing of pages is
-    /// asked for whole.
+    /// This flow, asking the registry for the listing only where it changed
+    /// since `etag` and `last_modified`, where it lists the namespace in one
+    /// answer, as npm and Packagist do; it finds
+    /// [`Revisited::Unchanged`](crate::Revisited::Unchanged) where it did
+    /// not. A listing of pages is asked for whole. Say first what else the
+    /// flow asks.
     #[must_use]
-    pub fn conditional(mut self, etag: Option<&str>, last_modified: Option<&str>) -> Self {
-        self.asked_with = Validators::given(etag, last_modified);
-        self
+    pub fn conditional(
+        mut self,
+        etag: Option<&str>,
+        last_modified: Option<&str>,
+    ) -> Conditional<Self> {
+        if matches!(self.api.registry(), Registry::Npm | Registry::Packagist) {
+            self.asked_with = Validators::given(etag, last_modified);
+        }
+        Conditional::new(self)
     }
 
     /// A request for `url`, carrying what the API carries.
@@ -233,10 +240,7 @@ impl Namespace {
         self.stage = stage;
         let request = self.get(&url);
         self.first = url;
-        match self.api.registry() {
-            Registry::Npm | Registry::Packagist => self.asked_with.asked(request),
-            _ => request,
-        }
+        self.asked_with.asked(request)
     }
 
     /// Whether `name`, which the listing names, is taken: of the namespace,
@@ -324,6 +328,13 @@ impl Namespace {
     }
 }
 
+impl Held for Namespace {
+    /// A registry whose listing is asked with validators answers it at once.
+    fn unchanged(&self, response: &Response) -> bool {
+        self.asked_with.unchanged(response)
+    }
+}
+
 impl Flow for Namespace {
     type Output = Answered<Packages>;
     type Error = Error;
@@ -357,9 +368,6 @@ impl Flow for Namespace {
             }
             Stage::Owner | Stage::First if response.status == status::NOT_FOUND => {
                 Ok(Step::Done(Answered::Missing))
-            }
-            Stage::First if response.status == status::NOT_MODIFIED => {
-                Ok(Step::Done(Answered::Unchanged))
             }
             Stage::Owner => {
                 let id = crates_io::owner_id(checked(&response)?)?;

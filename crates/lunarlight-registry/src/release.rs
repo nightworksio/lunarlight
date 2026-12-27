@@ -12,16 +12,12 @@ use serde::{Serialize, Serializer};
 
 use crate::elsewhere::Elsewhere;
 
-/// What a flow found: the thing asked for, or that the registry says it
-/// is unchanged since the validators it was asked with, or that it has no
-/// such package or namespace.
+/// What a flow found: the thing asked for, or that the registry has no such
+/// package or namespace.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answered<T> {
     /// What the registry answered.
     Found(T),
-    /// Nothing changed since the validators the request carried: the
-    /// registry answered `304 Not Modified`.
-    Unchanged,
     /// The registry has no such package or namespace: it answered `404`.
     /// A package that is still to be published is one, and so is one
     /// removed.
@@ -34,7 +30,7 @@ impl<T> Answered<T> {
     pub fn found(self) -> Option<T> {
         match self {
             Self::Found(found) => Some(found),
-            Self::Unchanged | Self::Missing => None,
+            Self::Missing => None,
         }
     }
 }

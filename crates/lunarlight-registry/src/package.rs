@@ -7,6 +7,7 @@ use lunarlight_http::{Credential, Flow, Request, Response, Step, Validators, med
 
 use crate::answer::checked;
 use crate::api::Api;
+use crate::conditional::{Conditional, Held};
 use crate::error::{Error, Kind};
 use crate::hub::TagOrder;
 use crate::registry::Registry;
@@ -100,8 +101,7 @@ enum Stage {
 }
 
 /// The flow of [`Package::versions`] and [`Package::dev_versions`]: the
-/// versions, as [`Releases`], or that nothing changed, or that the registry
-/// has no such package.
+/// versions, as [`Releases`], or that the registry has no such package.
 ///
 /// Where the API holds a Docker Hub account, its token is first exchanged
 /// for one of Docker Hub's own, which every request then carries. Its
@@ -165,14 +165,19 @@ impl Versions {
         self
     }
 
-    /// The same flow, asking the registry for the versions only where they
+    /// This flow, asking the registry for the versions only where they
     /// changed since `etag` and `last_modified`, each where an earlier
-    /// reading's [`Releases`] gave it; it finds [`Answered::Unchanged`]
-    /// where they did not.
+    /// reading's [`Releases`] gave it; it finds
+    /// [`Revisited::Unchanged`](crate::Revisited::Unchanged) where they did
+    /// not. Say first what else the flow asks.
     #[must_use]
-    pub fn conditional(mut self, etag: Option<&str>, last_modified: Option<&str>) -> Self {
+    pub fn conditional(
+        mut self,
+        etag: Option<&str>,
+        last_modified: Option<&str>,
+    ) -> Conditional<Self> {
         self.asked_with = Validators::given(etag, last_modified);
-        self
+        Conditional::new(self)
     }
 
     /// What a request accepts: a Python index's JSON or HTML, and JSON
@@ -280,6 +285,12 @@ impl Versions {
     }
 }
 
+impl Held for Versions {
+    fn unchanged(&self, response: &Response) -> bool {
+        self.stage == Stage::First && self.asked_with.unchanged(response)
+    }
+}
+
 impl Flow for Versions {
     type Output = Answered<Releases>;
     type Error = Error;
@@ -309,9 +320,6 @@ impl Flow for Versions {
                 self.exchanged = Some(self.package.api.exchanged(&response)?);
                 self.stage = Stage::First;
                 Ok(Step::Send(self.first()))
-            }
-            Stage::First if response.status == status::NOT_MODIFIED => {
-                Ok(Step::Done(Answered::Unchanged))
             }
             Stage::First if response.status == status::NOT_FOUND => {
                 Ok(Step::Done(Answered::Missing))

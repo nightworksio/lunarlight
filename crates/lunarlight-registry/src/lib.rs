@@ -34,13 +34,15 @@
 //!   [`Releases`]: each [`Release`] with when it was published and its
 //!   version read in the registry's [`Scheme`](lunarlight_version::Scheme)
 //!   by `lunarlight-version`, so that a pre-release is told and the highest
-//!   version found by the order its scheme gives. It finds them, or that
-//!   nothing changed since the validators it was asked with, or that the
+//!   version found by the order its scheme gives. It finds them, or that the
 //!   registry has no such package, as [`Answered`] says.
 //! - [`Namespace`], the flow that lists the packages of an npm scope, a
 //!   Packagist vendor, a crates.io owner or a Docker Hub namespace into
 //!   [`Packages`], or its first page alone, which on Docker Hub says how
 //!   many the namespace holds.
+//! - [`Conditional`], either of them asked with the validators of what the
+//!   caller holds, which alone finds that nothing changed, as [`Revisited`]
+//!   says.
 //!
 //! Each registry is asked as it documents:
 //!
@@ -116,6 +118,7 @@
 
 mod answer;
 mod api;
+mod conditional;
 mod crates_io;
 mod elsewhere;
 mod error;
@@ -136,6 +139,7 @@ mod testing;
 
 pub use answer::MOST_SAID;
 pub use api::{AGENT, Api};
+pub use conditional::{Conditional, Revisited};
 pub use elsewhere::Elsewhere;
 pub use error::{Error, Kind};
 pub use hub::TagOrder;

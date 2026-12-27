@@ -60,8 +60,8 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_registry::{
-        Answered, Api, Elsewhere, Error, Flow, Limits, Packages, Registry, Release, Releases, Step,
-        TagOrder, VendorListing, normalized_project,
+        Answered, Api, Conditional, Elsewhere, Error, Flow, Limits, Namespace, Packages, Registry,
+        Release, Releases, Revisited, Step, TagOrder, VendorListing, Versions, normalized_project,
     };
     use lunarlight_secret::Secret;
     use lunarlight_secret::withheld::Quoted;
@@ -238,12 +238,31 @@ mod runner {
         panic!("the flow asked for more than the case answers: {asked:?}");
     }
 
-    fn answered<T>(found: &Answered<T>) -> &'static str {
-        match found {
-            Answered::Found(_) => "found",
-            Answered::Unchanged => "unchanged",
-            Answered::Missing => "missing",
-        }
+    /// What `flow` found, which `read` writes, and what it asked: asked by
+    /// `conditional` with the validators the case names, where it names any.
+    fn revisited<T, F>(
+        flow: F,
+        conditional: fn(F, Option<&str>, Option<&str>) -> Conditional<F>,
+        input: Input,
+        read: fn(&T) -> Json,
+    ) -> Found
+    where
+        F: Flow<Output = Answered<T>, Error = Error>,
+        Conditional<F>: Flow<Output = Revisited<T>, Error = Error>,
+    {
+        let (found, asked) = if input.conditional.is_some() {
+            let (etag, last_modified) = validated(&input);
+            ran(conditional(flow, etag, last_modified), input.answers)?
+        } else {
+            let (found, asked) = ran(flow, input.answers)?;
+            (Revisited::Answered(found), asked)
+        };
+        let (answered, found) = match &found {
+            Revisited::Unchanged => ("unchanged", Json::Null),
+            Revisited::Answered(Answered::Missing) => ("missing", Json::Null),
+            Revisited::Answered(Answered::Found(found)) => ("found", read(found)),
+        };
+        Ok(json!({ "answered": answered, "found": found, "asked": asked }))
     }
 
     fn version(release: Option<&Release>) -> Option<&str> {
@@ -306,15 +325,13 @@ mod runner {
         })
     }
 
-    fn versions_flow(input: &Input) -> Result<lunarlight_registry::Versions, Error> {
+    fn versions_flow(input: &Input) -> Result<Versions, Error> {
         let package = api(input)?.package(input.name.as_deref().unwrap_or_default())?;
-        let flow = if input.dev {
+        let mut flow = if input.dev {
             package.dev_versions()?
         } else {
             package.versions()
         };
-        let (etag, last_modified) = validated(input);
-        let mut flow = flow.conditional(etag, last_modified);
         if let Some(order) = &input.tags_by {
             flow = flow.tags_by(TagOrder::named(order).expect("an order the vectors name"));
         }
@@ -324,10 +341,8 @@ mod runner {
         })
     }
 
-    fn namespace_flow(input: &Input) -> Result<lunarlight_registry::Namespace, Error> {
-        let namespace = api(input)?.namespace(input.namespace.as_deref().unwrap_or_default())?;
-        let (etag, last_modified) = validated(input);
-        let mut flow = namespace.conditional(etag, last_modified);
+    fn namespace_flow(input: &Input) -> Result<Namespace, Error> {
+        let mut flow = api(input)?.namespace(input.namespace.as_deref().unwrap_or_default())?;
         if input.first_page == Some(true) {
             flow = flow.first_page();
         }
@@ -339,36 +354,39 @@ mod runner {
     }
 
     fn request(input: &Input) -> Found {
+        let (etag, last_modified) = validated(input);
         let first = match input.call.as_deref() {
-            Some("versions") => versions_flow(input)?.start(),
+            Some("versions") => versions_flow(input)?
+                .conditional(etag, last_modified)
+                .start(),
             Some("dev_versions") => {
                 let package = api(input)?.package(input.name.as_deref().unwrap_or_default())?;
                 package.dev_versions()?.start()
             }
-            Some("namespace") => namespace_flow(input)?.start(),
+            Some("namespace") => namespace_flow(input)?
+                .conditional(etag, last_modified)
+                .start(),
             other => panic!("no such call: {other:?}"),
         };
         Ok(written(&first))
     }
 
     fn versions(input: Input) -> Found {
-        let flow = versions_flow(&input)?;
-        let (found, asked) = ran(flow, input.answers)?;
-        let read = match &found {
-            Answered::Found(read) => releases(read),
-            Answered::Unchanged | Answered::Missing => Json::Null,
-        };
-        Ok(json!({ "answered": answered(&found), "found": read, "asked": asked }))
+        revisited(
+            versions_flow(&input)?,
+            Versions::conditional,
+            input,
+            releases,
+        )
     }
 
     fn namespace(input: Input) -> Found {
-        let flow = namespace_flow(&input)?;
-        let (found, asked) = ran(flow, input.answers)?;
-        let read = match &found {
-            Answered::Found(read) => packages(read),
-            Answered::Unchanged | Answered::Missing => Json::Null,
-        };
-        Ok(json!({ "answered": answered(&found), "found": read, "asked": asked }))
+        revisited(
+            namespace_flow(&input)?,
+            Namespace::conditional,
+            input,
+            packages,
+        )
     }
 
     fn answer(case: &str, input: Json) -> Json {

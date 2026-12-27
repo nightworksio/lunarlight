@@ -4,6 +4,7 @@ use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 
 use super::*;
+use crate::conditional::Revisited;
 use crate::limits::Limits;
 use crate::registry::PACKAGIST_LISTING_API;
 
@@ -47,7 +48,9 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
     assert_eq!(header(&first, "Authorization").as_deref(), Some("Bearer t"));
     assert_eq!(header(&first, "If-None-Match").as_deref(), Some("\"e\""));
     let answer = response(200, &[("ETag", "\"f\"")], org());
-    let found = done(flow.answer(answer).unwrap()).unwrap();
+    let Some(Revisited::Answered(found)) = done(flow.answer(answer).unwrap()) else {
+        panic!("the listing changed");
+    };
     let packages = found.clone().found().unwrap();
     assert_eq!(packages.etag(), Some("\"f\""));
     assert_eq!(packages.last_modified(), None);
@@ -65,12 +68,12 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
     flow.start();
     assert_eq!(
         done(flow.answer(response(304, &[], "")).unwrap()),
-        Some(Answered::Unchanged)
+        Some(Revisited::Unchanged)
     );
     flow.start();
     assert_eq!(
         done(flow.answer(response(404, &[], "{}")).unwrap()),
-        Some(Answered::Missing)
+        Some(Revisited::Answered(Answered::Missing))
     );
     for (status, kind) in [(401, Kind::Unauthorized), (403, Kind::Forbidden)] {
         flow.start();
@@ -81,6 +84,24 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
             kind
         );
     }
+}
+
+#[test]
+fn a_304_that_answers_no_validator_is_refused() {
+    let refused = |error: Error| {
+        assert_eq!(error.reason(), Kind::Answered);
+        assert_eq!(error.status(), Some(304));
+    };
+    let mut plain = api(Registry::Npm).namespace("@acme").unwrap();
+    plain.start();
+    refused(plain.answer(response(304, &[], "")).unwrap_err());
+    // A listing of pages is asked for whole, whatever the caller holds.
+    let mut paged = api(Registry::DockerHub)
+        .namespace("acme")
+        .unwrap()
+        .conditional(Some("\"e\""), None);
+    assert_eq!(header(&paged.start(), "If-None-Match"), None);
+    refused(paged.answer(response(304, &[], "")).unwrap_err());
 }
 
 #[test]

@@ -4,6 +4,7 @@ use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 
 use super::*;
+use crate::conditional::Revisited;
 use crate::elsewhere::Elsewhere;
 use crate::limits::Limits;
 
@@ -86,12 +87,46 @@ fn each_registry_is_asked_for_its_newest_versions_conditionally() {
 }
 
 #[test]
+fn a_304_that_answers_no_validator_is_refused() {
+    let refused = |error: Error| {
+        assert_eq!(
+            (error.reason(), error.status()),
+            (Kind::Answered, Some(304))
+        );
+    };
+    let mut plain = package(Registry::Npm, "left-pad").versions();
+    plain.start();
+    refused(plain.answer(response(304, &[], "")).unwrap_err());
+    // One that no header can carry is none.
+    let mut uncarried = package(Registry::Npm, "left-pad")
+        .versions()
+        .conditional(Some("\"é\""), None);
+    uncarried.start();
+    refused(uncarried.answer(response(304, &[], "")).unwrap_err());
+    // A later page carries none.
+    let mut paged = package(Registry::DockerHub, "caddy")
+        .versions()
+        .since("2020-01-01T00:00:00Z".parse().unwrap())
+        .conditional(Some("\"a\""), None);
+    paged.start();
+    let next = "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page=2";
+    let first = tags(&[("2", "2026-10-01T00:00:00Z")], Some(next));
+    assert!(matches!(
+        paged.answer(response(200, &[], first)).unwrap(),
+        Step::Send(_)
+    ));
+    refused(paged.answer(response(304, &[], "")).unwrap_err());
+}
+
+#[test]
 fn an_unchanged_or_missing_package_is_said_so() {
-    let mut flow = package(Registry::Npm, "left-pad").versions();
+    let mut flow = package(Registry::Npm, "left-pad")
+        .versions()
+        .conditional(Some("\"a\""), None);
     flow.start();
     assert_eq!(
         done(flow.answer(response(304, &[], "")).unwrap()),
-        Some(Answered::Unchanged)
+        Some(Revisited::Unchanged)
     );
     flow.start();
     assert_eq!(
@@ -99,7 +134,7 @@ fn an_unchanged_or_missing_package_is_said_so() {
             flow.answer(response(404, &[], r#"{"error":"Not found"}"#))
                 .unwrap()
         ),
-        Some(Answered::Missing)
+        Some(Revisited::Answered(Answered::Missing))
     );
     flow.start();
     let refused = flow.answer(response(500, &[], "")).unwrap_err();

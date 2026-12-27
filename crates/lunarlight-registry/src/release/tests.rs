@@ -127,7 +127,6 @@ fn a_version_no_order_reaches_is_passed_over() {
 #[test]
 fn what_was_found_is_given_only_where_something_was() {
     assert_eq!(Answered::Found(3).found(), Some(3));
-    assert_eq!(Answered::<u8>::Unchanged.found(), None);
     assert_eq!(Answered::<u8>::Missing.found(), None);
 }
 
