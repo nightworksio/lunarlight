@@ -13,6 +13,9 @@ publish.workspace = true
 # `TagError` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# `Tag` is written and read through serde, as its text. Off by default, so
+# that taking this crate never brings in serde.
+serde = ["dep:serde"]
 
 [dependencies]
 lunarlight-named.workspace = true
@@ -20,6 +23,7 @@ lunarlight-problem = { workspace = true, optional = true }
 # What a word is made of, and a capital's small letter, at the one version
 # of Unicode every component reads a character by.
 lunarlight-unicode.workspace = true
+serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The bytes of a vector that are not text, written in base64.

@@ -36,7 +36,9 @@
 //! of a capital, are `lunarlight-unicode`'s to say.
 //!
 //! With the `problem` feature, which is off by default, a [`TagError`]
-//! explains itself as a `lunarlight_problem::Problem`.
+//! explains itself as a `lunarlight_problem::Problem`. With the `serde`
+//! feature, off by default too, a [`Tag`] is written and read through serde
+//! as its text, a map's key among them.
 //!
 //! The PHP extension and the TypeScript package answer the same cases,
 //! in `vectors/locale/`.
@@ -61,6 +63,8 @@ mod names;
 mod problem;
 mod range;
 mod registry;
+#[cfg(feature = "serde")]
+mod serial;
 mod spelling;
 mod tag;
 mod validate;

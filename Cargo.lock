@@ -2935,6 +2935,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-unicode",
+ "serde",
  "serde_json",
 ]
 
