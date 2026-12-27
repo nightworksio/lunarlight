@@ -60,6 +60,10 @@
 //!   such as a request's target. `expect` is `{ "ok": <text> }`, what
 //!   `path_without_credentials` shows of it: what `address/` shows of that
 //!   path in a whole URL.
+//! - `drawn/…`: `input` is `{ "texts" }`, texts put together from a fixed
+//!   seed by `tests/drawn.rs`. `expect` is `{ "ok": [ … ] }`, for each in its
+//!   order `{ "address", "path" }`: what is shown of it as the plain text of
+//!   a URL, as `address/` has it, and as a path.
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or
@@ -106,6 +110,23 @@ mod runner {
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Drawn {
+        texts: Vec<String>,
+    }
+
+    fn drawn(input: Json) -> Json {
+        let input: Drawn = serde_json::from_value(input).unwrap();
+        let shown = |text: &String| {
+            json!({
+                "address": SecretText::plain(text).without_credentials(),
+                "path": path_without_credentials(text),
+            })
+        };
+        json!({ "ok": input.texts.iter().map(shown).collect::<Vec<_>>() })
+    }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -399,6 +420,7 @@ mod runner {
             Some("whole") => whole(input),
             Some("address") => address(input),
             Some("path") => path(input),
+            Some("drawn") => drawn(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
             _ => panic!("{case}: no such kind of case"),

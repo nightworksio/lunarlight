@@ -796,6 +796,12 @@
     "-"
   ],
   "KEY_LENGTH": 20,
+  "KEY_PIECES": {
+    "COMMIT": 40,
+    "JOINTS": "_:.=+-",
+    "MOST_NUMBER": 4,
+    "SHORT": 3
+  },
   "LOWERCASE": [
     "0061..007A",
     "00AA..00AA",

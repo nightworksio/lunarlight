@@ -13,7 +13,7 @@ use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::key::KEY_LENGTH;
+use crate::withheld::key::{COMMIT, JOINTS, KEY_LENGTH, MOST_NUMBER, SHORT};
 use crate::withheld::names::{SECRET_HEADERS, SEGMENT_WORDS};
 use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
 
@@ -44,6 +44,12 @@ fn the_tables_are_the_constants() {
             "JWT": JWT,
             "JWT_PIECES": JWT_PIECES,
             "KEY_LENGTH": KEY_LENGTH,
+            "KEY_PIECES": {
+                "COMMIT": COMMIT,
+                "JOINTS": JOINTS,
+                "MOST_NUMBER": MOST_NUMBER,
+                "SHORT": SHORT,
+            },
             "LOWERCASE": ranges(lunarlight_unicode::is_lowercase),
             "NAMED": NAMED,
             "NUMERIC": ranges(lunarlight_unicode::is_numeric),

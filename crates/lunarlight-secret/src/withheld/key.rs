@@ -15,13 +15,16 @@ pub(crate) const KEY_LENGTH: usize = 20;
 /// The most characters of a piece that says nothing of what it stands in: `Q4`, `v2`
 /// and `3D` are in titles, and a key is cut as short. The words of a name are as long
 /// on the average at the least.
-const SHORT: usize = 3;
+pub(crate) const SHORT: usize = 3;
 
 /// The most digits of a number that ends words written together, `getUserById2`.
-const MOST_NUMBER: usize = 4;
+pub(crate) const MOST_NUMBER: usize = 4;
 
 /// The length of a commit's hash.
-const COMMIT: usize = 40;
+pub(crate) const COMMIT: usize = 40;
+
+/// What parts the pieces of a name or of a key.
+pub(crate) const JOINTS: &str = "_:.=+-";
 
 /// The kinds of characters a text holds.
 #[derive(Clone, Copy, Default)]
@@ -53,7 +56,7 @@ impl Kinds {
 
 /// Whether `character` parts the pieces of a name or of a key.
 fn joins(character: char) -> bool {
-    matches!(character, '_' | ':' | '.' | '=' | '+' | '-')
+    JOINTS.contains(character)
 }
 
 /// Whether `text` reads as a key rather than as a name: long, of ASCII letters and
@@ -101,7 +104,7 @@ fn names_a_hash(piece: &str) -> bool {
     name == "md5"
         || name
             .strip_prefix("sha")
-            .is_some_and(|bits| !bits.is_empty() && is_number(bits))
+            .is_some_and(|bits| !bits.is_empty() && bits.bytes().all(|bit| bit.is_ascii_digit()))
 }
 
 /// Whether `piece` is written as a digest is, in small hexadecimal digits.
@@ -109,11 +112,6 @@ fn is_hexadecimal(piece: &str) -> bool {
     piece
         .bytes()
         .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// Whether `text` is digits alone.
-fn is_number(text: &str) -> bool {
-    text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Whether `piece` is a number, a word in one case or with a capital first, or words
