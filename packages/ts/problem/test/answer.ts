@@ -1,7 +1,16 @@
 // What this package answers, here and inside workerd, for a vector of `vectors/problem/`.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
-import { Sentence, publicly, text as said } from '@nightworksio/lunarlight-said';
+import {
+    type Argument,
+    type Given,
+    Said,
+    Sentence,
+    list as texts,
+    nested,
+    publicly,
+    text as said,
+} from '@nightworksio/lunarlight-said';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 
@@ -217,8 +226,44 @@ function told(input: Fields): unknown {
         }),
     );
     const held = new Map(Object.entries(words as Record<string, string>));
-    const other = made.translated(({ id }) => held.get(id));
+    const other = made.translated((one) => filled(held, one.toJSON()));
     return { text: made.document(), told: other?.document() ?? null, whole: made.isToldWhole };
+}
+
+/** `words` for what `one` says, each argument in the place of its name. */
+function filled(
+    words: ReadonlyMap<string, string>,
+    one: ReturnType<Said['toJSON']>,
+): string | undefined {
+    return Object.entries(one.arguments).reduce<string | undefined>((held, [name, value]) => {
+        const shown = shownIn(words, value);
+        return shown === undefined ? undefined : held?.replaceAll(`{${name}}`, () => shown);
+    }, words.get(one.id));
+}
+
+/** An argument as `words` hold it: a text, a list of them, a message, or one that is withheld. */
+function shownIn(words: ReadonlyMap<string, string>, value: unknown): string | undefined {
+    if (value instanceof Said) {
+        return filled(words, value.toJSON());
+    }
+    return Array.isArray(value) ? value.join(', ') : text(value ?? 'withheld');
+}
+
+/** An argument as a vector writes one: a text, a list of them, or a message. */
+function argument(value: unknown): Argument {
+    if (typeof value === 'string') {
+        return said(value);
+    }
+    if (Array.isArray(value)) {
+        return texts(value.map(text));
+    }
+    const { id, arguments: given } = fields(value, ['id', 'arguments']);
+    return nested(new Said(text(id), givenOf(given)));
+}
+
+function givenOf(value: unknown): Given[] {
+    const held = Object.entries((value ?? {}) as Record<string, unknown>);
+    return held.map(([name, one]) => publicly(name, argument(one)));
 }
 
 /** A text a vector writes as one, or as the sentence it is. */
@@ -228,10 +273,5 @@ function wording(value: unknown): string | Sentence {
 
 function sentence(value: unknown): Sentence {
     const { id, english, arguments: given } = fields(value, ['id', 'english', 'arguments']);
-    const held = Object.entries((given ?? {}) as Record<string, string>);
-    return new Sentence(
-        text(id),
-        text(english),
-        held.map(([name, one]) => publicly(name, said(one))),
-    );
+    return new Sentence(text(id), text(english), givenOf(given));
 }

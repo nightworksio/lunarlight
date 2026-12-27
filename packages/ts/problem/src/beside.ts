@@ -1,5 +1,5 @@
 import type { Said, Sentence } from '@nightworksio/lunarlight-said';
-import { withheldText } from '@nightworksio/lunarlight-secret';
+import { withheldSaid, withheldText, withheldTold } from '@nightworksio/lunarlight-secret';
 
 /**
  * Where a problem stands with respect to being put right. It is of the one problem and not of its
@@ -46,7 +46,8 @@ export class Remedy {
 
     /**
      * The remedy `action`, phrased as something to do rather than something to know: a text, or a
-     * sentence, whose id and arguments are kept for whoever shows it in another language.
+     * sentence, whose id and arguments are kept for whoever shows it in another language, any
+     * credential in an argument withheld.
      *
      * `place` is where it is done: a command to run, a page or a setting. It is the same in every
      * language, and is in the document, so it is for the problem's reader to see. An empty place is
@@ -56,8 +57,10 @@ export class Remedy {
      * may hand over
      */
     constructor(action: string | Sentence, place?: string) {
-        this.action = typeof action === 'string' ? action : action.english;
-        this.said = typeof action === 'string' ? undefined : action.open();
+        const kept =
+            typeof action === 'string' ? { english: action, said: undefined } : keptOf(action);
+        this.action = kept.english;
+        this.said = kept.said;
         this.place = quoted(place);
     }
 
@@ -67,7 +70,7 @@ export class Remedy {
      */
     translated(say: Say): Remedy | undefined {
         const { place, said } = this;
-        const action = said === undefined ? undefined : say(said);
+        const action = said === undefined ? undefined : withheldTold(said, say);
         return action === undefined
             ? undefined
             : Object.assign(new Remedy(action), { place, said });
@@ -90,6 +93,15 @@ export class Remedy {
  */
 export function quoted(text: string | undefined): string | undefined {
     return text === undefined || text === '' ? undefined : withheldText(text);
+}
+
+/**
+ * `sentence` in English and in no language, any credential withheld from both.
+ *
+ * @throws TypeError where it is a message and no sentence, as a caller no checker reads may hand over
+ */
+export function keptOf(sentence: Sentence): Pick<Sentence, 'english' | 'said'> {
+    return withheldSaid({ english: sentence.english, said: sentence.open() });
 }
 
 /** `word` where it is one of `every`, for a caller no checker reads. */
@@ -148,8 +160,9 @@ export class Step {
      * step came to, as a caller no checker reads may hand over
      */
     constructor(name: string | Sentence, came: Came, { because, lasting = false }: Stepped = {}) {
-        this.name = withheldText(typeof name === 'string' ? name : name.english);
-        this.said = typeof name === 'string' ? undefined : name.open();
+        const kept = typeof name === 'string' ? { english: name, said: undefined } : keptOf(name);
+        this.name = withheldText(kept.english);
+        this.said = kept.said;
         this.came = oneOf(came, CAME, 'word for what a step came to');
         this.because = quoted(because);
         this.lasting = lasting;
@@ -161,7 +174,7 @@ export class Step {
      */
     translated(say: Say): Step | undefined {
         const { came, said } = this;
-        const name = said === undefined ? this.name : say(said);
+        const name = said === undefined ? this.name : withheldTold(said, say);
         return name === undefined ? undefined : Object.assign(new Step(name, came, this), { said });
     }
 

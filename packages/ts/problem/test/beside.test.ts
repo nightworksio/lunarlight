@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest';
 
-import { Message, type Said, Sentence } from '@nightworksio/lunarlight-said';
+import {
+    Message,
+    Said,
+    Sentence,
+    list,
+    listed,
+    nested,
+    publicly,
+    text,
+} from '@nightworksio/lunarlight-said';
 
 import {
     type Came,
@@ -172,4 +181,35 @@ test('a state and what a step came to are words there are, whoever hands them ov
             'there is no such word for what a step came to: it is one of done, skipped, failed, not_reached',
         ),
     );
+});
+
+test('a credential in a message is in no language', () => {
+    const value = ['abcdef', '1234', '567890'].join('');
+    const address = `https://ana:${value}@indexer.example/api`;
+    const within = new Said('acme.inner', [publicly('address', text(address))]);
+    const tried = ['https://one.example/a', address];
+    for (const refused of [
+        new Sentence('acme.text', `${address} refused`, [publicly('address', text(address))]),
+        new Sentence('acme.list', `tried ${listed(tried)}`, [publicly('tried', list(tried))]),
+        new Sentence('acme.nested', `not sent: ${address} refused`, [
+            publicly('because', nested(within)),
+        ]),
+        new Sentence('acme.two', `worker refused: api_key=${value}`, [
+            publicly('name', text('api_key')),
+            publicly('value', text(value)),
+        ]),
+    ]) {
+        const problem = Problem.saying(ACME_E0001, refused, refused, refused)
+            .orTry(new Remedy(refused))
+            .withSteps([new Step(refused, 'failed')])
+            .withDetail(refused)
+            .causedBy(Problem.saying(ACME_E0001, refused, refused, refused));
+        const dutch = problem.translated((said) => `in het Nederlands: ${JSON.stringify(said)}`);
+        expect(dutch?.what).toMatch(/^in het Nederlands: /);
+        for (const told of [problem, dutch]) {
+            const shown = [told?.document(), told?.detail, JSON.stringify(told?.detailSaid)];
+            expect(shown.join(' ')).not.toContain(value);
+            expect(shown.join(' ')).toContain(refused.said.id);
+        }
+    }
 });

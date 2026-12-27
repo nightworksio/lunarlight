@@ -8,6 +8,7 @@ import {
     type Step,
     type StepDocument,
     beyondTranslated,
+    keptOf,
     quoted,
     stateOf,
 } from './beside.ts';
@@ -15,6 +16,7 @@ import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
 import * as messages from './messages.ts';
 import { Said, type Message, type Sentence } from '@nightworksio/lunarlight-said';
+import { withheldSaid, withheldTold } from '@nightworksio/lunarlight-secret';
 
 /** The media type of a problem document (RFC 9457). */
 export const PROBLEM = 'application/problem+json';
@@ -153,7 +155,7 @@ export class Problem extends Error {
      * The problem `code` whose three texts are sentences: what happened, what it means and what
      * to do, each in English as the constructor takes it, with its id and its arguments kept beside
      * it. The document holds those in its member `message`, for whoever shows it in another
-     * language.
+     * language. What reads as a credential in an argument is withheld from both.
      *
      * The document writes the English whole, so each is a sentence, which has no private argument. A
      * path, or a text a stranger sent, belongs in the detail, which no document holds.
@@ -162,9 +164,9 @@ export class Problem extends Error {
      * hand over
      */
     static saying(code: Code, what: Sentence, means: Sentence, todo: Sentence): Problem {
-        const said = { what: what.open(), means: means.open(), todo: todo.open() };
-        const made = new Problem(code, what.english, means.english, todo.english);
-        made.#said = said;
+        const kept = { what: keptOf(what), means: keptOf(means), todo: keptOf(todo) };
+        const made = new Problem(code, kept.what.english, kept.means.english, kept.todo.english);
+        made.#said = { what: kept.what.said, means: kept.means.said, todo: kept.todo.said };
         return made;
     }
 
@@ -190,7 +192,9 @@ export class Problem extends Error {
         if (said === undefined) {
             return undefined;
         }
-        const [what, means, todo] = [said.what, said.means, said.todo].map((one) => say(one));
+        const [what, means, todo] = [said.what, said.means, said.todo].map((one) =>
+            withheldTold(one, say),
+        );
         const beyond = beyondTranslated(this.#beyond, say);
         if (
             what === undefined ||
@@ -257,19 +261,23 @@ export class Problem extends Error {
      * terminal in another language.
      */
     withDetail(detail: string | Message): Problem {
+        const kept =
+            typeof detail === 'string'
+                ? { english: detail, said: undefined }
+                : withheldSaid(detail);
         const made = new Problem(
             this.code,
             this.what,
             this.means,
             this.todo,
-            String(detail),
+            kept.english,
             this.#beside(),
         );
         made.#members = this.#members;
         made.#said = this.#said;
         made.#beyond = this.#beyond;
         made.#title = this.#title;
-        made.#detailSaid = typeof detail === 'string' ? undefined : detail.said;
+        made.#detailSaid = kept.said;
         return made;
     }
 
