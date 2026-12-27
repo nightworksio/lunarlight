@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from lunarlight.redact import Redactor
-from lunarlight.secret import Secret
+from lunarlight.secret import Bound, Secret
 from lunarlight.trace import Endpoint, Logger, Meter, Sent, Tracer
 from lunarlight_testing import raising
 
@@ -54,6 +54,26 @@ def test_an_endpoint_and_its_export_show_the_host_alone() -> None:
         with pytest.raises(TypeError):
             pickle.dumps(held)
     assert tracer.settle(export, Sent(200, body=b"{}")) == 1
+
+
+def test_an_export_hands_its_secrets_over_as_they_were_bound() -> None:
+    url = Secret(URL, "COLLECTOR_URL").only_to(["collector.example"])
+    hosts = Bound(["collector.example", "cdn.example"]).over_plain()
+    key = Secret(f"Bearer {TOKEN}", "COLLECTOR_KEY").bound_to(hosts)
+    endpoint = Endpoint.json(url).header("authorization", key)
+    tracer = Tracer("notes", endpoint, Redactor(), clock=lambda: 1000.0)
+    span = tracer.begin("work")
+    assert span is not None
+    span.end()
+    export = tracer.take()
+    assert export is not None
+    sent = dict(export.headers)["authorization"]
+    assert isinstance(sent, Secret)
+    for given, handed in ((url, export.url), (key, sent)):
+        assert handed.expose() == given.expose()
+        assert handed.name == given.name
+        assert handed.bound == given.bound
+        assert handed.misdirected("evil.example", True) is not None
 
 
 def test_a_collector_s_header_is_a_secret() -> None:

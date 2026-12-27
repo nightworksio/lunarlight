@@ -33,11 +33,12 @@ import os
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, ClassVar, Final, Literal, NamedTuple, final
+from itertools import starmap
+from typing import Any, ClassVar, Final, Literal, NamedTuple, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.redact import Redactor
-from lunarlight.secret import Secret
+from lunarlight.secret import Bound, Secret
 from lunarlight_native import _native as native
 from lunarlight_native import whole
 
@@ -405,7 +406,10 @@ class Endpoint:
     """A collector's address for one signal, how what is sent to it is
     written, and the headers each request to it carries. The whole address
     and every header's value are secrets: it shows its encoding and its host
-    alone."""
+    alone.
+
+    One bound to other hosts than the collector's is refused as it is made,
+    with a ``ValueError`` that names the secret and the host."""
 
     __slots__ = ("_encoding", "_headers", "_native", "_signal", "_url")
 
@@ -423,13 +427,16 @@ class Endpoint:
         }
         if signal is not None:
             given["signal"] = signal
-        self._native = called(lambda: native.TraceEndpoint(json.dumps(given), self._exposed()))
+        secrets = [self._url, *(value for _, value in self._headers)]
+        names = [secret.name for secret in secrets]
+        bounds = [(list(held.bound.hosts), held.bound.takes_plain) if held.bound else None for held in secrets]
 
-    def _exposed(self) -> list[str]:
-        """The address and the value of each header, for the engine and
-        nothing else: no frame that an error passes through holds them, as a
-        traceback may show its locals."""
-        return [self._url.expose(), *(value.expose() for _, value in self._headers)]
+        def exposed() -> list[str]:
+            # For the engine alone: no frame holds them, as a traceback may
+            # show its locals.
+            return [secret.expose() for secret in secrets]
+
+        self._native = called(lambda: native.TraceEndpoint(json.dumps(given), exposed(), names, bounds))
 
     @staticmethod
     def json(url: Secret | str) -> Endpoint:
@@ -475,12 +482,33 @@ class Endpoint:
         raise TypeError("an Endpoint holds secrets, and is not pickled")
 
 
+_Hosts: TypeAlias = tuple[list[str], bool] | None
+"""What the engine says a secret is bound to: its hosts and whether it goes
+to them over plain ``http`` too, or nothing."""
+
+
+def _secret(value: str, name: str | None, bound: _Hosts) -> tuple[Secret, _Hosts]:
+    """The secret the engine handed back, and what it was bound to. Its plain
+    text is a local of this frame alone, in which nothing fails."""
+    return Secret(value, name), bound
+
+
+def _bound(held: Secret, bound: _Hosts) -> Secret:
+    """``held``, bound to the hosts it was: whoever sends the export may be
+    led elsewhere by its answer."""
+    if bound is None:
+        return held
+    hosts, plain = bound
+    return held.bound_to(Bound(hosts).over_plain() if plain else Bound(hosts))
+
+
 @final
 class Export:
     """Records taken from a tracer, a meter or a logger, written as the
     request that sends them: its address and each header that holds a
     secret as a :class:`~lunarlight.secret.Secret`. It shows what and how
-    many it sends, and its host."""
+    many it sends, and its host. Each secret has its name and the hosts it was
+    bound to, so a client that is led elsewhere refuses to take it there."""
 
     __slots__ = ("body", "headers", "host", "method", "most", "records", "signal", "url")
 
@@ -495,7 +523,7 @@ class Export:
 
     def __init__(self, held: native.Export) -> None:
         request = json.loads(held.request())
-        secrets = list(map(Secret, held.expose_secrets()))
+        secrets = [_bound(*handed) for handed in starmap(_secret, held.expose_secrets())]
 
         def text(written: Any) -> Secret | str:
             if isinstance(written, str):

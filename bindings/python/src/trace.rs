@@ -2,8 +2,9 @@
 //! meter and logger, each a class holding the bridge's own, with its
 //! functions as `trace_<function>`. A configuration, a context and an
 //! attribute are JSON, as the bridge's module writes them; the collector's
-//! address and each of its headers are handed beside them as text, and
-//! held as the bridge's secret handles from there.
+//! address and each of its headers are handed beside them as text, with
+//! their names and the hosts each is bound to, and held as the bridge's
+//! secret handles from there.
 
 use lunarlight_bridge::trace as bridge;
 use pyo3::prelude::*;
@@ -11,7 +12,11 @@ use pyo3::types::PyBytes;
 
 use crate::failure::{answered, guarded};
 use crate::redact::Redactor;
-use crate::secrets::{held, lent};
+use crate::secrets::{Bounds, bound, lent};
+
+/// A secret of an export as it is handed over: its value, its name, and the
+/// hosts it is bound to with whether over plain `http` too.
+type Exposed = (String, Option<String>, Option<(Vec<String>, bool)>);
 
 /// Adds the classes and functions of `trace` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -63,11 +68,21 @@ pub(crate) struct TraceEndpoint(bridge::Endpoint);
 #[pymethods]
 impl TraceEndpoint {
     /// The endpoint the JSON `given` writes, each secret it names the text
-    /// at its place in `values`.
+    /// at its place in `values`, under the name at the same place in `names`
+    /// and bound as `bounds` says there: to the hosts it lists, over plain
+    /// `http` too where the flag beside them is set, or to nothing where it
+    /// is `None`.
     #[new]
-    fn new(given: &str, values: Vec<String>) -> PyResult<Self> {
-        let secrets = held(values, &[]);
-        guarded(|| bridge::Endpoint::new(given, &lent(&secrets)).map(Self))
+    fn new(
+        given: &str,
+        values: Vec<String>,
+        names: Vec<Option<String>>,
+        bounds: Bounds,
+    ) -> PyResult<Self> {
+        guarded(|| {
+            let secrets = bound(values, names, bounds)?;
+            bridge::Endpoint::new(given, &lent(&secrets)).map(Self)
+        })
     }
 
     /// The host its address names.
@@ -107,15 +122,17 @@ impl Export {
         answered(|| self.0.request())
     }
 
-    /// The value of each secret the request names, in order, for the
-    /// package that holds each as its own secret at once.
-    fn expose_secrets(&self) -> PyResult<Vec<String>> {
+    /// Each secret the request names, in order, its value, its name and the
+    /// hosts it is bound to, as an endpoint is handed them, for the package
+    /// that holds each as its own secret at once.
+    fn expose_secrets(&self) -> PyResult<Vec<Exposed>> {
         answered(|| {
-            self.0
-                .secrets()
-                .iter()
-                .map(|secret| String::from_utf8_lossy(secret.expose()).into_owned())
-                .collect()
+            let secrets = self.0.secrets().iter();
+            let exposed = secrets.map(|secret| {
+                let value = String::from_utf8_lossy(secret.expose()).into_owned();
+                (value, secret.name().map(str::to_owned), secret.bound())
+            });
+            exposed.collect()
         })
     }
 

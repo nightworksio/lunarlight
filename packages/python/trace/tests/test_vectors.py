@@ -8,6 +8,7 @@ import json
 from typing import Any
 
 from lunarlight.redact import Redactor
+from lunarlight.secret import Bound, Secret
 from lunarlight.trace import (
     DEFAULT_BOUNDS,
     Endpoint,
@@ -205,6 +206,31 @@ def answers(asked: dict[str, Any]) -> Any:
     return logger.settle(export, answer)
 
 
+def held(value: str, bound: dict[str, Any] | None) -> Secret:
+    """The secret ``value``, under the name and bound to the hosts ``bound``
+    says, or under none and to nothing where it is ``None``."""
+    if bound is None:
+        return Secret(value)
+    hosts = Bound(bound["hosts"])
+    return Secret(value, bound["name"]).bound_to(hosts.over_plain() if bound["plain"] else hosts)
+
+
+def collector(asked: dict[str, Any]) -> Any:
+    """The host of a collector, or that a secret of it is bound elsewhere,
+    which a ``ValueError`` says in the engine's words."""
+    url = held(asked["url"], asked["url_bound"])
+    key = held("Bearer tok-4f9a", asked["key_bound"])
+    try:
+        made = Endpoint(asked["encoding"], url, asked["signal"], [("authorization", key)])
+    except ValueError as refused:
+        said = str(refused)
+    else:
+        return {"ok": {"host": made.host}}
+    assert said.startswith("a secret bound to hosts")
+    assert "tok-4f9a" not in said
+    return {"error": "misdirected"}
+
+
 def answer(case: str, asked: dict[str, Any]) -> Any:
     kind = case.split("/")[0]
     try:
@@ -234,6 +260,8 @@ def answer(case: str, asked: dict[str, Any]) -> Any:
         return {"ok": logs(case, asked)}
     if kind == "answers":
         return {"ok": answers(asked)}
+    if kind == "endpoint":
+        return collector(asked)
     raise AssertionError(f"{case} is no kind of case trace answers")
 
 
@@ -243,4 +271,4 @@ def test_every_vector_is_answered() -> None:
         asked, expect = vector(text, "trace", name)
         return expect, answer(name, asked)
 
-    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 137
+    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 144

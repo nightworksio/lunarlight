@@ -9,6 +9,8 @@
 //! it is dropped: a credential is left in no memory the allocator hands
 //! out again.
 
+#[cfg(feature = "trace")]
+pub(crate) use bounds::{Bounds, bound};
 pub(crate) use lunarlight_bridge::secret::{held, lent};
 #[cfg(feature = "redact")]
 pub(crate) use names::named;
@@ -37,5 +39,45 @@ mod names {
             None => Vec::new(),
         };
         Ok(held(values, &names))
+    }
+}
+
+/// The secrets a package hands with the hosts each is bound to, for the calls
+/// that say whether a connection may take a secret where it leads: a handle
+/// made without them goes anywhere.
+#[cfg(feature = "trace")]
+mod bounds {
+    use lunarlight_bridge::Failure;
+    use lunarlight_bridge::secret::Secret;
+
+    /// What each secret is bound to: its hosts and whether it goes to them
+    /// over plain `http` too, or `None` where it is bound to none.
+    pub(crate) type Bounds = Vec<Option<(Vec<String>, bool)>>;
+
+    /// The secrets `values`, each under the name at its place in `names` and
+    /// bound as `bounds` says there. One that either has no place for is left
+    /// out, so a request that names it is refused, and never sent as one that
+    /// is bound to nothing.
+    ///
+    /// # Errors
+    ///
+    /// As `Secret::bound_to`'s, where what a secret is bound to is no host.
+    pub(crate) fn bound(
+        values: Vec<String>,
+        names: Vec<Option<String>>,
+        bounds: Bounds,
+    ) -> Result<Vec<Secret>, Failure> {
+        values
+            .into_iter()
+            .zip(names)
+            .zip(bounds)
+            .map(|((value, name), bound)| {
+                let secret = Secret::of_text(value, name.as_deref());
+                match bound {
+                    Some((hosts, plain)) => secret.bound_to(&hosts, plain),
+                    None => Ok(secret),
+                }
+            })
+            .collect()
     }
 }

@@ -253,6 +253,7 @@ _MAKERS = frozenset(
         "lunarlight.secret._secret.Secret.of",
         "lunarlight.secret._secret.Secret.named",
         "lunarlight.secret._secret.Secret.derived",
+        "lunarlight.trace._secret",
     }
 )
 """Where a secret is made of plain text and handed out as it: none of them
