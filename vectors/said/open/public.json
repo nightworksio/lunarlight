@@ -1,0 +1,26 @@
+{
+  "component": "said",
+  "case": "open/public",
+  "input": {
+    "said": {
+      "id": "acme.sent",
+      "arguments": [
+        {
+          "name": "order",
+          "marking": "public",
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "name": "count",
+          "marking": "public",
+          "kind": "whole",
+          "value": "2"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "said",
+  "case": "open/private-beside-public",
+  "input": {
+    "said": {
+      "id": "acme.sent",
+      "arguments": [
+        {
+          "name": "order",
+          "marking": "public",
+          "kind": "text",
+          "value": "7"
+        },
+        {
+          "name": "path",
+          "marking": "private",
+          "kind": "text",
+          "value": "/home/robert"
+        },
+        {
+          "name": "count",
+          "marking": "public",
+          "kind": "whole",
+          "value": "2"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": false
+  }
+}

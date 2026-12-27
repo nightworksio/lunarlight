@@ -1,0 +1,13 @@
+{
+  "component": "said",
+  "case": "open/no-argument",
+  "input": {
+    "said": {
+      "id": "acme.closed",
+      "arguments": []
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

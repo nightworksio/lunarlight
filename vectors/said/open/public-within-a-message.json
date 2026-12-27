@@ -1,0 +1,36 @@
+{
+  "component": "said",
+  "case": "open/public-within-a-message",
+  "input": {
+    "said": {
+      "id": "acme.refused",
+      "arguments": [
+        {
+          "name": "because",
+          "marking": "public",
+          "kind": "said",
+          "value": {
+            "id": "acme.inner",
+            "arguments": [
+              {
+                "name": "kind",
+                "marking": "public",
+                "kind": "name",
+                "value": "missing"
+              },
+              {
+                "name": "path",
+                "marking": "public",
+                "kind": "text",
+                "value": "/home/robert"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}
