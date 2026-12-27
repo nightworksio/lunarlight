@@ -5,7 +5,7 @@
 //! principle 5).
 
 use lunarlight_glob::Error;
-use lunarlight_said::Message;
+use lunarlight_said::Sentence;
 
 use crate::code::Code;
 use crate::messages;
@@ -29,7 +29,7 @@ impl Explain for Error {
 }
 
 /// What to do about a glob or a path that matches nothing.
-const fn matched(error: Error) -> Message<'static> {
+const fn matched(error: Error) -> Sentence<'static> {
     match error {
         Error::TooLong { .. } => messages::glob_todo_too_long(),
         Error::Unclosed => messages::glob_todo_unclosed(),

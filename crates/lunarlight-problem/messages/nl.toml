@@ -3,37 +3,37 @@
 # "reviewed".
 
 [member.name]
-message = "de naam van een extra veld is niet een letter gevolgd door letters, cijfers en `_`"
+message = "de naam van een extensielid is niet een letter gevolgd door letters, cijfers en `_`"
 state = "draft"
 source = "7187bfc654869532"
 
 [member.reserved]
-message = "de naam van een extra veld is er een die het document zelf schrijft"
+message = "de naam van een extensielid is er een die het document zelf schrijft"
 state = "draft"
 source = "eab1381387e3f455"
 
 [member.repeated]
-message = "het probleem heeft al een extra veld met die naam"
+message = "het probleem heeft al een extensielid met die naam"
 state = "draft"
 source = "d7bb72501c2a4121"
 
 [member.too_many]
-message = "het probleem heeft al zoveel extra velden als erin passen"
+message = "het probleem heeft al zoveel extensieleden als erin passen"
 state = "draft"
 source = "5b178c52feb73d62"
 
 [member.too_long]
-message = "de waarde van een extra veld is langer dan is toegestaan"
+message = "de waarde van een extensielid is langer dan is toegestaan"
 state = "draft"
 source = "9bcbed2b203590b8"
 
 [member.too_deep]
-message = "de waarde van een extra veld is dieper genest dan is toegestaan"
+message = "de waarde van een extensielid is dieper genest dan is toegestaan"
 state = "draft"
 source = "571d1dc23fc8d186"
 
 [member.json]
-message = "de waarde van een extra veld is niet één JSON-waarde"
+message = "de waarde van een extensielid is niet één JSON-waarde"
 state = "draft"
 source = "51b02f0870c29fc9"
 
@@ -148,9 +148,9 @@ state = "draft"
 source = "c95d5243b585209c"
 
 [secret.unreadable.todo]
-message = "Controleer of {$path} bestaat en of dit proces het mag lezen."
+message = "Controleer of het bestand uit het detail bestaat en of dit proces het mag lezen."
 state = "draft"
-source = "cc276b7989fa993a"
+source = "fda0ee3ce158168e"
 
 [secret.unavailable.what]
 message = "Het geheim {$name} kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."

@@ -1,5 +1,19 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "problem"
+# What a problem says to whoever called, in English.
+sentences = [
+    "bytes",
+    "cbor",
+    "clock",
+    "glob",
+    "idna",
+    "ip",
+    "lines",
+    "lock",
+    "rand",
+    "secret",
+    "units",
+]
 
 [features]
 bytes = ["bytes"]

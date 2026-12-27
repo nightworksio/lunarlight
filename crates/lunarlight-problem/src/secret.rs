@@ -25,10 +25,10 @@ impl Explain for SecretError {
                 &messages::secret_clashing_means(),
                 &messages::secret_clashing_todo(name),
             ),
-            Self::Unreadable { name, path, reason } => {
+            Self::Unreadable { name, .. } => {
                 let what = messages::secret_unreadable_what(name);
-                let todo = messages::secret_unreadable_todo(path);
-                Problem::saying(code, &what, &needed, &todo).with_detail(reason)
+                let todo = messages::secret_unreadable_todo();
+                Problem::saying(code, &what, &needed, &todo).detailed(self)
             }
             Self::Unavailable { name, reason } => Problem::saying(
                 code,
@@ -113,7 +113,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_secret_says_which_file_and_keeps_the_reason_as_detail() {
+    fn an_unreadable_secret_keeps_its_file_and_the_reason_as_detail() {
         let problem = SecretError::Unreadable {
             name: name(),
             path: "/run/secrets/smtp".to_owned(),
@@ -127,9 +127,16 @@ mod tests {
         assert_eq!(problem.means(), "What needs it cannot be done without it.");
         assert_eq!(
             problem.todo(),
-            "Check that /run/secrets/smtp exists and that this process may read it."
+            "Check that the file the detail names exists and that this process may read it."
         );
-        assert_eq!(problem.detail(), Some("Permission denied (os error 13)"));
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "SMTP_LOGIN is named in /run/secrets/smtp, which could not be read: \
+                 Permission denied (os error 13)"
+            )
+        );
+        assert!(!problem.document().contains("/run"));
     }
 
     #[test]

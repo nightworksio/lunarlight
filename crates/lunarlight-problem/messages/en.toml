@@ -146,9 +146,8 @@ message = "The file that holds the secret {$name} could not be read."
 arguments.name = { kind = "text", shown = "public" }
 
 [secret.unreadable.todo]
-note = "The path is of the file that holds the secret; the process is the program that reads it."
-message = "Check that {$path} exists and that this process may read it."
-arguments.path = { kind = "text", shown = "private" }
+note = "The file holds the secret, and the detail is the technical detail beside this text; the process is the program that reads the file."
+message = "Check that the file the detail names exists and that this process may read it."
 
 [secret.unavailable.what]
 note = "The secret store of the platform gave an error."
