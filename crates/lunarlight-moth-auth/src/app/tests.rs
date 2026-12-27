@@ -8,6 +8,8 @@ use crate::testing::{Ports, bearers, bearing, browser, crypto, get, run};
 use crate::{Bearer, MaybeSession, Session};
 
 mod second_factor;
+#[cfg(feature = "schedule")]
+mod sweeping;
 
 #[test]
 fn an_application_admits_bearer_tokens_and_sessions_side_by_side() {

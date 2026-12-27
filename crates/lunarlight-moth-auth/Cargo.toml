@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["access-key", "oauth", "problem"]
+default = ["access-key", "oauth", "problem", "schedule"]
 # The access keys people make, and the scopes a route needs of one. On by
 # default, as every part of an application is.
 access-key = ["lunarlight-signin/access-key"]
@@ -23,6 +23,10 @@ oauth = ["dep:lunarlight-http", "dep:lunarlight-oauth", "lunarlight-signin/oauth
 # answers each error as a problem; the crate of problems stays an optional
 # dependency, for an application that answers otherwise.
 problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-signin/problem"]
+# The job that sweeps what a sign-in keeps once its time is up. On by default,
+# as every part of an application is; one that sweeps from elsewhere leaves
+# out the schedule.
+schedule = ["dep:lunarlight-schedule", "lunarlight-moth/schedule"]
 # A session begun for a test, which a request of the core's test host is
 # made with, for a crate whose tests act as whoever is signed in. Off by
 # default, as no build that ships takes it; it brings in no crate.
@@ -49,6 +53,9 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The random bytes a test's session is drawn from.
 lunarlight-rand.workspace = true
+# When the job that sweeps what a sign-in keeps is due, with the `schedule`
+# feature.
+lunarlight-schedule = { workspace = true, optional = true }
 # The engine: sessions, bearer tokens, every way of signing in, policies
 # and refusals.
 lunarlight-signin.workspace = true
@@ -77,9 +84,9 @@ lunarlight-sql.workspace = true
 lunarlight-store-sqlite.workspace = true
 # The store in memory whose next answer can fail, the clock a test moves,
 # random bytes drawn in order, the scripted answers of an authorization
-# server, where a person is reached and what they are sent, and the check
-# that a future may move to another thread.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "signin", "store"] }
+# server, where a person is reached and what they are sent, a schedule on
+# UTC's wall clock, and the check that a future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "schedule", "signin", "store"] }
 # The tokens made in the tests.
 lunarlight-token.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

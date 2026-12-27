@@ -766,6 +766,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
+ "lunarlight-schedule",
  "lunarlight-signin",
  "lunarlight-store",
 ]

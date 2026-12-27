@@ -84,8 +84,8 @@ runtime. The one outside crate its row in the architecture table lists
 is `http`, whose request it reads.
 
 The arguments of a sign-in at a provider, and access tokens, come with
-the `oauth` feature, and access keys with `access-key`, each on by default.
-With the `problem` feature, on by
+the `oauth` feature, access keys with `access-key`, and the job that sweeps
+what a sign-in keeps with `schedule`, each on by default. With the `problem` feature, on by
 default as Moth's core has it, each refusal explains itself as a
 `lunarlight_problem::Problem` under the application's code.
 

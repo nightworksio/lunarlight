@@ -669,6 +669,27 @@ As a passkey signs in, find its record by the answer's `id`, call
 `finish_authentication`. Where a reset takes passkeys away too, read the
 record again after `proving`.
 
+## What is kept, swept
+
+Whoever asks for a reset, or begins a sign-in at a provider and walks away,
+has a record kept that nobody comes back for. Your store keeps it until it is
+removed. So sweep each hour, or each day at the least:
+
+<!-- from: crates/lunarlight-moth-auth/src/app.rs -->
+
+```rust
+let (hourly, size) = (utc("7 * * * *")?, PageSize::new(200)?);
+let app = App::new(()).sweep_sign_ins(Sessions::new(), kv, clock, (hourly, size))?;
+```
+
+Hand it the `Sessions` you admit requests by, as their lifetimes say when one
+is over. What a sweep removes is past its time by an hour, and an access key
+by thirty days.
+
+Never clear the `auth` prefix by hand. A second factor is kept there, and
+without it a password alone signs in. So is the number that ends an account's
+sessions, and without it those a reset ended are sessions again.
+
 The components underneath are on [tokens, passkeys and push](../components/crypto.md)
 and [services](../components/services.md#oauth). The specification is
 [l3-signin.md](../spec/l3-signin.md).

@@ -82,8 +82,8 @@
 //! is `http`, whose request it reads.
 //!
 //! The arguments of a sign-in at a provider, and access tokens, come with
-//! the `oauth` feature, and access keys with `access-key`, each on by default.
-//! With the `problem` feature, on by
+//! the `oauth` feature, access keys with `access-key`, and the job that sweeps
+//! what a sign-in keeps with `schedule`, each on by default. With the `problem` feature, on by
 //! default as Moth's core has it, each refusal explains itself as a
 //! `lunarlight_problem::Problem` under the application's code.
 
@@ -118,6 +118,8 @@ pub use access::{AccessRefused, AccessToken, ApiAccess};
 #[cfg(feature = "access-key")]
 pub use access_key::AccessKey;
 pub use app::AppAuth;
+#[cfg(feature = "schedule")]
+pub use app::SWEEP_JOB;
 pub use bearer::Bearer;
 pub use csrf::{SameOrigin, SameOriginHeader};
 pub use magic::Followed;

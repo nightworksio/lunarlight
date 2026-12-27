@@ -7,15 +7,24 @@
 //! the application takes through the core's `App::admitting`. Each host
 //! hands every request to the application, so each admits alike.
 
+#[cfg(feature = "schedule")]
+use std::sync::Arc;
+
 use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
+#[cfg(feature = "schedule")]
+use lunarlight_moth::JobError;
 #[cfg(feature = "oauth")]
 use lunarlight_moth::RouteError;
 use lunarlight_moth::{Admission, App, Hold, mark_admitted};
+#[cfg(feature = "schedule")]
+use lunarlight_schedule::Schedule;
 #[cfg(feature = "access-key")]
 use lunarlight_signin::AccessKeys;
 use lunarlight_signin::{Bearers, Outbox, Sessions, SignInRefusal};
+#[cfg(feature = "schedule")]
+use lunarlight_store::PageSize;
 use lunarlight_store::{DynKv, Kv};
 
 #[cfg(feature = "oauth")]
@@ -25,6 +34,10 @@ use crate::access_key::KeyAdmission;
 use crate::bearer::Carried;
 use crate::outbox::Posting;
 use crate::session::Admitted;
+
+/// The name of the job [`AppAuth::sweep_sign_ins`] adds.
+#[cfg(feature = "schedule")]
+pub const SWEEP_JOB: &str = "sign-in-sweep";
 
 /// What an application gains with this crate: the bearer token and the
 /// session each request it routes carries, checked before its handler
@@ -230,6 +243,53 @@ pub trait AppAuth: Sized {
     /// works no longer than its answer.
     #[must_use]
     fn outbox(self, outbox: Outbox) -> Self;
+
+    /// The application, removing what is past its time of all `sessions` keep
+    /// in `kv`, as `Sessions::sweep` says, from the job [`SWEEP_JOB`] each
+    /// time `schedule` fires, `size` records at a time until all were seen.
+    ///
+    /// Each hour is often enough for any application, and each day the least:
+    /// anybody who asks for a sign-in or a reset has a record kept, and
+    /// nothing else removes one that nobody comes back for. A run that a
+    /// store cut short fails, and the next begins again. Where a host lets a
+    /// job ask the store no more than so often, call `Sessions::sweep` from a
+    /// job of your own and keep where it was.
+    ///
+    /// `sessions` are the application's, set as they are where a request's is
+    /// found.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    ///
+    /// use lunarlight_moth::App;
+    /// use lunarlight_moth_auth::{AppAuth, SWEEP_JOB};
+    /// use lunarlight_signin::Sessions;
+    /// use lunarlight_store::PageSize;
+    /// use lunarlight_testkit::schedule::utc;
+    /// use lunarlight_testkit::{FakeClock, FakeKv};
+    ///
+    /// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+    /// let (hourly, size) = (utc("7 * * * *")?, PageSize::new(200)?);
+    /// let app = App::new(()).sweep_sign_ins(Sessions::new(), kv, clock, (hourly, size))?;
+    /// assert_eq!(app.jobs().next().map(|(name, _)| name), Some(SWEEP_JOB));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`JobError::Repeated`] where the application has a job named
+    /// [`SWEEP_JOB`] already.
+    #[cfg(feature = "schedule")]
+    fn sweep_sign_ins<K, T>(
+        self,
+        sessions: Sessions,
+        kv: K,
+        clock: T,
+        every: (Schedule, PageSize),
+    ) -> Result<Self, JobError>
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static;
 }
 
 impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
@@ -284,6 +344,34 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
     fn outbox(self, outbox: Outbox) -> Self {
         self.admitting(Posting(outbox.clone()))
             .after(Posting(outbox))
+    }
+
+    #[cfg(feature = "schedule")]
+    fn sweep_sign_ins<K, T>(
+        self,
+        sessions: Sessions,
+        kv: K,
+        clock: T,
+        (schedule, size): (Schedule, PageSize),
+    ) -> Result<Self, JobError>
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        let held = Arc::new((sessions, kv, clock));
+        self.schedule(SWEEP_JOB, schedule, move |_, _| {
+            let held = Arc::clone(&held);
+            async move {
+                let (sessions, kv, clock) = &*held;
+                let mut after = None;
+                loop {
+                    after = sessions.sweep(kv, clock, after, size).await?.next;
+                    if after.is_none() {
+                        return Ok::<(), SignInRefusal>(());
+                    }
+                }
+            }
+        })
     }
 }
 

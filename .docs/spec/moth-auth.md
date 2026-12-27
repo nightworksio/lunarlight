@@ -54,6 +54,8 @@ of a handler.
 - **A second factor.** A half sign-in is no session, so a route that takes
   a `Session` refuses it with `no_session`. Its step is a handler's, which
   awaits `SecondFactor` with the ports of the context.
+- **A sweep.** `AppAuth::sweep_sign_ins` adds the job `sign-in-sweep`, which
+  asks `Sessions::sweep` for page after page each time its schedule fires.
 - **Policies.** A handler takes an `Allowed` as an argument, which reads
   who asks from the session, the bearer token, the access key or the access
   token admitted beside the request, and is refused as that is where there
