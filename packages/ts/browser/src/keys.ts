@@ -4,7 +4,7 @@
 // was itself told of, by `Input.dispatchKeyEvent`, and has the page told of a composition by
 // `Input.imeSetComposition`, so a page is tried by these as by a hand.
 
-import { holdsControl } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, upper } from '@nightworksio/lunarlight-bytes';
 
 import { command } from './cdp.ts';
 import { string } from './frame.ts';
@@ -71,7 +71,7 @@ function character(one: string, shifted: boolean): Omit<Keystroke, 'held'> | und
         return undefined;
     }
     const letter = /[A-Za-z]/.test(one);
-    const capital = letter ? one.toUpperCase() : one;
+    const capital = letter ? upper(one) : one;
     const key = shifted ? capital : one;
     const place = letter ? 'Key' : 'Digit';
     return letter || /\d/.test(one)
