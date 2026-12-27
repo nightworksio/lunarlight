@@ -100,9 +100,11 @@ pull request of its own or a stack of them.
       one whose process is gone, waits for a turn within a bound, and gives
       each holder a fencing number. `claim-std` tells whether a holder
       lives by a lock the system lets go of as its process ends.
-- [ ] **P9.137 A service installed.** (agent: `lunarlight-extractor`, L)
-      A unit of systemd, an agent of launchd and a task of Windows' Task
-      Scheduler, written, installed, asked after and taken away.
+- [x] **P9.137 A service installed.** (agent: `lunarlight-extractor`, L)
+      `daemon` writes a unit of systemd, an agent or a daemon of launchd
+      and a task of Windows' Task Scheduler, installs, asks after and
+      removes each, and touches nothing without its owner's mark.
+      `daemon-std` runs the managers' programs.
 
 ## Moth
 
