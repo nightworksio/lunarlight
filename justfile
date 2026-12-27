@@ -185,6 +185,13 @@ ext FEATURES='default':
 c *STEPS:
     .github/scripts/c.sh {{STEPS}}
 
+# It needs node, wac, wasmtime and Python 3.10 or later. wit.sh names the
+# steps, `vectors` and `example`.
+
+# The WIT component: its vectors under wasmtime, and its example in Python.
+wit *STEPS:
+    .github/scripts/wit.sh {{STEPS}}
+
 # Not part of `ci`, and part of CI: it needs cargo-hack, which takes the
 # dev-dependencies out of every Cargo.toml while it runs and puts them back
 # when it ends, so nothing else may build or commit meanwhile. `just alone
@@ -341,10 +348,10 @@ workerd *ARGS:
 dynamodb ADDRESS='localhost:8000':
     LUNARLIGHT_TEST_DYNAMODB='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
 
-# It needs node and wasmtime. wasmtime.sh finds the crates, and what
+# It needs node, wac and wasmtime. wasmtime.sh finds the crates, and what
 # follows goes to nextest.
 
-# The Spin adapters' suites as components, served by wasmtime.
+# The Spin adapters' suites and the WIT component's, under wasmtime.
 wasmtime *ARGS:
     .github/scripts/wasmtime.sh {{ARGS}}
 

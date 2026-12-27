@@ -95,7 +95,7 @@ LANGUAGES = {
 }
 
 # The crates of the workspace that are no directory of crates/.
-BINDINGS = {"bridge", "c", "wasm"}
+BINDINGS = {"bridge", "c", "wasm", "wit"}
 # What the workspace's crates neither build from nor carry: the workspaces
 # of their own and the packages of the other languages. Their own suites
 # read them, and so do the architecture rules, the tests of RULES.
@@ -280,6 +280,8 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         return SUITES
     php, python = ("bindings/php/", "packages/php/"), ("bindings/python/", "packages/python/")
     wasmtime = {script.parts[-3] for script in root.glob("crates/*/tests/wasmtime.mjs")}
+    # The WIT component answers every vector, as the extension does.
+    wasmtime |= {f"lunarlight-{script.parts[-3]}" for script in root.glob("bindings/*/tests/wasmtime.mjs")}
     holds = {
         # A link may be in any file, so any change is asked, and a push that
         # lands a checked commit changes none.
@@ -291,7 +293,7 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         "vectors": reach.vectors or reach.all("vectors"),
         "ts": reach.ts or reach.all("ts") or under(reach, "packages/ts/"),
         "auth": reach.all("ts") or "auth" in reach.ts,
-        "wasmtime": wasmtime & reach.crates,
+        "wasmtime": wasmtime & reach.crates or under(reach, "vectors/"),
         "moth-hosts": hosts & reach.crates or under(reach, STANDALONE),
         # What main runs of a binding on every push, a pull request runs of
         # each change to what it is built from, so none lands unread.

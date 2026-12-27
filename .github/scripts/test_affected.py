@@ -191,6 +191,8 @@ class Suites(unittest.TestCase):
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
         self.assertIn("wasmtime", suites([], f"crate {script.parts[-3]}\n"))
+        self.assertIn("wasmtime", suites([], "crate lunarlight-wit\n"))
+        self.assertIn("wasmtime", suites(["vectors/locale/a.json"], "vectors locale\n"))
 
     def test_a_binding_and_a_component_behind_it_reach_the_binding_s_every_suite(self):
         self.assertLessEqual({"miri", "c", "go", "vectors", "ts"}, suites(["bindings/c/src/lib.rs"]))

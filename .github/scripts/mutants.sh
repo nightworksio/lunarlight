@@ -214,7 +214,7 @@ if [[ "$side" != host ]]; then
         "${here}/wasm-bindgen.sh" --install
         needs deno
         ;;
-      wasmtime) needs wasmtime ;;
+      wasmtime) needs wasmtime wac ;;
       # Spin's pooling allocator maps a pool of a thousand writable stacks,
       # 2 GiB, as it starts. The Spin a test starts holds the test's bound
       # of memory (bounded.sh), which that pool alone exceeds, so it would

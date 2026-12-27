@@ -388,7 +388,7 @@ class MutantsShHosts(Fakes):
             + '[[crate]]\npackage = "d-js"\ntests = "workerd"\ntest-packages = ["e", "f"]\n'
               'files = ["crates/d-js/src/x.rs"]\n')
         self.tools = self.root / "tools.log"
-        for tool in ["deno", "wasmtime", "pnpm", "wasm-opt", "docker"]:
+        for tool in ["deno", "wasmtime", "wac", "pnpm", "wasm-opt", "docker"]:
             self.tool(tool, f'echo "{tool} $*" >> "{self.tools}"\n' + {
                 "docker": 'case "$1" in run) echo server ;; port) echo 127.0.0.1:54321 ;; esac'}.get(tool, ""))
         self.tool("spin", f'echo "spin $*" >> "{self.tools}"\n'

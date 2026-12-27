@@ -47,9 +47,10 @@ class Jobs(unittest.TestCase):
                 self.assertNotRegex(text, rf"-p {package}(?![\w-])")
 
     def test_the_scripts_that_find_their_crates_themselves_find_the_listed_ones(self):
-        # wasmtime.sh runs each crate that holds a tests/wasmtime.mjs, and
+        # wasmtime.sh runs each crate and binding that holds a tests/wasmtime.mjs, and
         # vectors/run.sh the module of bindings/wasm.
         found = {path.parts[-3] for path in ROOT.glob("crates/*/tests/wasmtime.mjs")}
+        found |= {f"lunarlight-{path.parts[-3]}" for path in ROOT.glob("bindings/*/tests/wasmtime.mjs")}
         self.assertEqual(found, set(wasm.tested("wasmtime", wasm.crates())))
         self.assertIn('run "${binding}" "${binding}/vectors.sh"', (ROOT / "vectors/run.sh").read_text())
         self.assertEqual(wasm.tested("vectors", wasm.crates()), ["lunarlight-wasm"])

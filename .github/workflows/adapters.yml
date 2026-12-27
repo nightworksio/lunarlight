@@ -127,12 +127,13 @@ jobs:
       - run: cargo nextest run --locked -p lunarlight-store-dynamodb -p lunarlight-moth-lambda --run-ignored only
 
   # The suite of each adapter for Spin built into a component, served by
-  # wasmtime through the interfaces that Spin hosts too. wasmtime.sh finds
-  # the crates by their tests/wasmtime.mjs.
+  # wasmtime through the interfaces that Spin hosts too, and the WIT
+  # component asked every vector. wasmtime.sh finds the crates by their
+  # tests/wasmtime.mjs. The WIT component is called from Python besides.
   wasmtime:
     if: ${{ contains(fromJSON(inputs.suites), 'wasmtime') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,7 +148,9 @@ jobs:
           kind: wasm
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh wasmtime
+      - run: .github/scripts/install-tool.sh wac
       - run: .github/scripts/wasmtime.sh
+      - run: .github/scripts/wit.sh example
 
   # lunarlight-store-spin's suite built into a component and served by Spin
   # itself (its tests/spin.mjs): wasmtime hosts a key-value store without
