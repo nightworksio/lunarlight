@@ -37,6 +37,9 @@ import {
 test('every kind has a sentence of its own', () => {
     const sentences = KINDS.map((kind) => new MailError(kind).message);
     expect(new Set(sentences).size).toBe(35);
+    expect(KINDS.map((kind) => new MailError(kind).said.id)).toEqual(
+        KINDS.map((kind) => `mail.kind.${kind}`),
+    );
 });
 
 test('every bound, every word and every sentence is the Rust crate’s', () => {
@@ -71,6 +74,16 @@ test('an error says its stage, its recipient, its codes and its sizes, and no wo
         'the SMTP server asked to be tried again later (421)',
     );
     expect(new MailError('transient').transient).toBe(true);
+    const kind = { id: 'mail.kind.refused', arguments: {} };
+    const during = { id: 'mail.during.recipient', arguments: { fault: kind } };
+    const { said } = new MailError('refused', { stage: 'recipient', recipient: 1, code: 550 });
+    expect(JSON.parse(JSON.stringify(said))).toEqual({
+        id: 'mail.more.code',
+        arguments: {
+            fault: { id: 'mail.more.recipient', arguments: { fault: during, at: 1 } },
+            code: 550,
+        },
+    });
     expect(new MailError('too_large', { sizes: [10, 5] }).message).toBe(
         'the message is larger than it may be: it is 10 bytes, and may be 5',
     );

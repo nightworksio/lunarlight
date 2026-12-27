@@ -1,5 +1,9 @@
 // Why an address, a message or an SMTP dialogue was refused, the same kinds in every language.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
+
 /** The most bytes of a local part (RFC 5321 §4.5.3.1.1). */
 export const MOST_LOCAL = 64;
 /** The most bytes of a domain's label (RFC 1035 §2.3.4). */
@@ -68,65 +72,62 @@ export type Kind =
     | 'no_smtputf8'
     | 'unasked';
 
-const SENTENCES: Readonly<Record<Kind, string>> = {
-    empty: 'it is empty',
-    control: 'it holds a control character, such as a line break',
-    unaddressed: 'it is no address: write it as local@domain or as Name <local@domain>',
-    bad_local: `its local part is not letters, digits and !#$%&'*+-/=?^_\`{|}~ in runs joined by single dots, at most ${MOST_LOCAL} bytes`,
-    bad_domain: `its domain is not labels of ASCII letters, digits and hyphens joined by single dots, each at most ${MOST_LABEL} bytes and starting and ending with a letter or digit, the last no number; write an international domain in its xn-- form and an address in brackets`,
-    too_long: `it is longer than the ${MOST_ADDRESS} bytes an address holds`,
-    bad_name: `its display name is longer than ${MOST_NAME} bytes, or holds a control character, a line separator, a quote, a backslash, < or >`,
-    bad_message_id: 'the message id is not a dot-atom, @ and a domain',
-    no_recipient: 'the message names no recipient',
-    too_many_recipients: `the message names more than the ${MOST_RECIPIENTS} recipients every mail server takes in one message`,
-    repeated_recipient: 'the message names one address twice',
-    bad_field_name:
-        "the header field's name is not printable ASCII without a colon, of a length a line holds",
-    reserved_field: 'the header field is one the message writes itself from its own parts',
-    bad_filename: `the attachment's name is empty, . or .., longer than ${MOST_FILENAME} bytes, or holds a control character, a line separator, a quote, a slash, a backslash or a character that hides or reorders text`,
-    bad_media_type: `the attachment's media type is not a type and a subtype of letters, digits and !#$&-^_.+ of at most ${MOST_MEDIA_TYPE} bytes, or is a multipart or message type`,
-    too_many_attachments: `the message carries more than the ${MOST_ATTACHMENTS} attachments it may`,
-    bad_content_id: `the inline part's content id is not a dot-atom, @ and a domain of at most ${MOST_MESSAGE_ID} bytes`,
-    repeated_content_id: 'the message carries two inline parts of one content id',
-    inline_without_html: 'the message carries an inline part and no HTML to show it',
-    too_large: 'the message is larger than it may be',
-    bare_line_end: 'the message holds a carriage return or a line feed outside a CRLF pair',
-    line_too_long: 'the message holds a line longer than the 998 bytes a line holds',
-    unreadable_reply: 'the SMTP server answered with something that is no SMTP reply',
-    reply_too_long: 'the SMTP server answered with a reply longer than is read',
-    bad_hello: 'the name the client greets with is neither a host name nor an address literal',
-    bad_credentials: 'the user name or the password holds a character its mechanism cannot carry',
-    refused: 'the SMTP server refused',
-    transient: 'the SMTP server asked to be tried again later',
-    no_starttls:
-        'the SMTP server does not offer STARTTLS, which the dialogue requires; someone between may have removed it, or the server takes TLS on another port',
-    injected:
-        'the SMTP server sent more after its answer to STARTTLS, before TLS began, which someone between may have added',
-    out_of_turn: 'the SMTP server sent a reply nothing asked for',
-    no_mechanism: 'the SMTP server does not offer the mechanism the dialogue signs in by',
-    cleartext: 'the connection is not secured, and a credential is not sent over it',
-    no_smtputf8:
-        'the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs (RFC 6531)',
-    unasked: 'the dialogue was handed what it did not ask for',
+/** What each kind says. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    empty: messages.kindEmpty,
+    control: messages.kindControl,
+    unaddressed: messages.kindUnaddressed,
+    bad_local: () => messages.kindBadLocal(MOST_LOCAL),
+    bad_domain: () => messages.kindBadDomain(MOST_LABEL),
+    too_long: () => messages.kindTooLong(MOST_ADDRESS),
+    bad_name: () => messages.kindBadName(MOST_NAME),
+    bad_message_id: messages.kindBadMessageId,
+    no_recipient: messages.kindNoRecipient,
+    too_many_recipients: () => messages.kindTooManyRecipients(MOST_RECIPIENTS),
+    repeated_recipient: messages.kindRepeatedRecipient,
+    bad_field_name: messages.kindBadFieldName,
+    reserved_field: messages.kindReservedField,
+    bad_filename: () => messages.kindBadFilename(MOST_FILENAME),
+    bad_media_type: () => messages.kindBadMediaType(MOST_MEDIA_TYPE),
+    too_many_attachments: () => messages.kindTooManyAttachments(MOST_ATTACHMENTS),
+    bad_content_id: () => messages.kindBadContentId(MOST_MESSAGE_ID),
+    repeated_content_id: messages.kindRepeatedContentId,
+    inline_without_html: messages.kindInlineWithoutHtml,
+    too_large: messages.kindTooLarge,
+    bare_line_end: messages.kindBareLineEnd,
+    line_too_long: messages.kindLineTooLong,
+    unreadable_reply: messages.kindUnreadableReply,
+    reply_too_long: messages.kindReplyTooLong,
+    bad_hello: messages.kindBadHello,
+    bad_credentials: messages.kindBadCredentials,
+    refused: messages.kindRefused,
+    transient: messages.kindTransient,
+    no_starttls: messages.kindNoStarttls,
+    injected: messages.kindInjected,
+    out_of_turn: messages.kindOutOfTurn,
+    no_mechanism: messages.kindNoMechanism,
+    cleartext: messages.kindCleartext,
+    no_smtputf8: messages.kindNoSmtputf8,
+    unasked: messages.kindUnasked,
 };
 
 /** Every kind of error. */
-export const KINDS: readonly Kind[] = Object.keys(SENTENCES) as Kind[];
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
 /** Where in a dialogue a server answered, as an error names it. */
 export type Stage =
     'greeting' | 'hello' | 'starttls' | 'auth' | 'mail' | 'recipient' | 'data' | 'message';
 
-/** What each stage says it was, as a sentence names it. */
-const STAGES: Readonly<Record<Stage, string>> = {
-    greeting: 'in its greeting',
-    hello: 'in its answer to EHLO',
-    starttls: 'in its answer to STARTTLS',
-    auth: 'in its answer to AUTH',
-    mail: 'in its answer to MAIL FROM',
-    recipient: 'in its answer to RCPT TO',
-    data: 'in its answer to DATA',
-    message: 'in its answer to the message',
+/** What was refused, said to be in what the server answered at each stage. */
+const DURING: Readonly<Record<Stage, (fault: Message) => Message>> = {
+    greeting: messages.duringGreeting,
+    hello: messages.duringHello,
+    starttls: messages.duringStarttls,
+    auth: messages.duringAuth,
+    mail: messages.duringMail,
+    recipient: messages.duringRecipient,
+    data: messages.duringData,
+    message: messages.duringContent,
 };
 
 /** What of a dialogue is part of an error's reason. */
@@ -148,15 +149,19 @@ export interface Context {
  * the recipient's place and the lengths that did not fit where they are part of the reason; never
  * the server's words, which may repeat what the client said.
  */
-export class MailError extends Error {
+export class MailError extends Error implements Says {
     override readonly name = 'MailError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What went wrong, by the name it has in every language. */
     readonly kind: Kind;
     /** What of the dialogue is part of the reason. */
     readonly context: Context;
 
     constructor(kind: Kind, context: Context = {}) {
-        super(sentence(kind, context));
+        const message = saying(kind, context);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.context = context;
     }
@@ -173,19 +178,19 @@ export class MailError extends Error {
 }
 
 /** The reason, then the stage, the recipient's place, the server's codes and the sizes, where there are any. */
-function sentence(kind: Kind, { stage, code, enhanced, recipient, sizes }: Context): string {
-    let said: string = SENTENCES[kind];
+function saying(kind: Kind, { stage, code, enhanced, recipient, sizes }: Context): Message {
+    let said = SAID[kind]();
     if (stage !== undefined) {
-        said += ` ${STAGES[stage]}`;
+        said = DURING[stage](said);
     }
     if (recipient !== undefined) {
-        said += `, for the envelope's recipient ${recipient} counted from 0, so the message went to no one`;
+        said = messages.moreRecipient(said, recipient);
     }
     if (code !== undefined) {
-        said += enhanced === undefined ? ` (${code})` : ` (${code} ${enhanced})`;
+        said =
+            enhanced === undefined
+                ? messages.moreCode(said, code)
+                : messages.moreCodes(said, code, enhanced);
     }
-    if (sizes !== undefined) {
-        said += `: it is ${sizes[0]} bytes, and may be ${sizes[1]}`;
-    }
-    return said;
+    return sizes === undefined ? said : messages.moreSizes(said, ...sizes);
 }

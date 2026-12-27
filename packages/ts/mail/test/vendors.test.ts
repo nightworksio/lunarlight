@@ -93,6 +93,24 @@ test('an error says its provider, its status, its code, its wait and its sizes, 
     expect(new VendorError('too_many_recipients', 'resend', { sizes: [51, 50] }).message).toBe(
         'Resend: the message names more recipients than the provider takes: it is 51 recipients, and may be 50',
     );
+    const fault = { id: 'mail.vendors.kind.rate_limited', arguments: {} };
+    const of = { id: 'mail.vendors.of', arguments: { provider: 'Postmark', fault } };
+    expect(JSON.parse(JSON.stringify(short.said))).toEqual({
+        id: 'mail.vendors.wait',
+        arguments: {
+            fault: { id: 'mail.more.code', arguments: { fault: of, code: 429 } },
+            wait: '0.0000001',
+        },
+    });
+    const own: Readonly<Partial<Record<vendors.VendorKind, string>>> = {
+        bad_credentials: 'http.credential.refused',
+        inline_without_html: 'mail.kind.inline_without_html',
+    };
+    for (const kind of VENDOR_KINDS) {
+        expect(JSON.stringify(new VendorError(kind, 'resend').said)).toContain(
+            `"id":"${own[kind] ?? `mail.vendors.kind.${kind}`}"`,
+        );
+    }
     const transient = VENDOR_KINDS.filter((kind) => new VendorError(kind, 'resend').transient);
     expect(transient).toEqual(['rate_limited', 'provider_down', 'transient']);
 });

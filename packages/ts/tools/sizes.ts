@@ -345,11 +345,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a tag and finds a word is the rest. Raised for the id and the arguments of each refusal.
     locale: 57_500,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
-    mail: 8_900,
+    // Raised for the id and the arguments of what each refusal says.
+    mail: 9_600,
     // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft
     // Graph, Gmail and Amazon SES, their refusals' kinds, a message sent through APIs in turn, and
     // the Message-ID Resend is asked for; the message is the package's own entry's.
-    'mail/vendors': 11_000,
+    'mail/vendors': 12_500,
     // A session with its lists, its calls and what it writes of a tool's result, the lines of
     // stdio, and streamable HTTP's gate, ids and stream; JSON-RPC is `json`'s, a schema's check
     // `schema`'s, a media type `http`'s and an event's frame `sse`'s.

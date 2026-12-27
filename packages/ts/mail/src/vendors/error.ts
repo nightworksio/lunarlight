@@ -8,7 +8,10 @@ import {
     connected,
     refusedBeforeSending,
 } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { writeSeconds } from '@nightworksio/lunarlight-units';
+
+import * as messages from '../messages.ts';
 
 /** A mail provider whose HTTP API a message is sent through, by the name a vector writes it with. */
 export type Provider = 'postmark' | 'resend' | 'mailgun' | 'graph' | 'gmail' | 'ses';
@@ -52,36 +55,33 @@ export type VendorKind =
  * What each kind says, by the name it has in every language. None of them holds what was refused:
  * an address, a tag and a provider's words are the caller's or the provider's.
  */
-const SENTENCES: Readonly<Record<VendorKind, string>> = {
-    bad_url: 'the base URL is not https, or plain http to this machine',
-    bad_domain:
-        'the sending domain is not labels of ASCII letters, digits and hyphens joined by single dots',
-    bad_user: 'the sending user is empty, . or ..',
-    bad_credentials: Credential.REFUSED,
-    ascii_only: 'the provider takes addresses of ASCII alone',
-    blind_unwritten:
-        "the provider reads the recipients from the message's fields alone, and the message has blind copies and no Bcc field: write it with its Bcc field, or send each blind copy a message of its own",
-    too_many_recipients: 'the message names more recipients than the provider takes',
-    too_large: 'the message is larger than the provider takes',
-    inline_without_html: 'the message carries an inline part and no HTML to show it',
-    bad_tag:
-        'a tag or a metadata entry holds characters the provider does not take, is longer than it takes or names a key twice, or there are more of them than it takes',
-    bad_thread: 'the thread is not an id the provider gives',
-    bad_id: "the message's id is not one the provider gives",
-    holds_boundary: 'the message holds the boundary of the form it is sent in',
-    unsupported: 'the provider takes nothing of what is asked',
-    rejected_recipient: 'the provider refused a recipient',
-    rate_limited: 'the provider refused for its rate limit or its quota',
-    auth_failed: 'the provider did not take the credential, or it may not send',
-    provider_down: 'the provider failed on its side',
-    transient: 'the provider asked to be asked again later',
-    refused: 'the provider refused the request',
-    bad_answer: 'the provider answered with what its reference does not write',
-    unanswered: 'the request got no answer',
+const SAID: Readonly<Record<VendorKind, () => Message>> = {
+    bad_url: messages.vendorsKindBadUrl,
+    bad_domain: messages.vendorsKindBadDomain,
+    bad_user: messages.vendorsKindBadUser,
+    bad_credentials: () => Credential.refused(),
+    ascii_only: messages.vendorsKindAsciiOnly,
+    blind_unwritten: messages.vendorsKindBlindUnwritten,
+    too_many_recipients: messages.vendorsKindTooManyRecipients,
+    too_large: messages.vendorsKindTooLarge,
+    inline_without_html: messages.kindInlineWithoutHtml,
+    bad_tag: messages.vendorsKindBadTag,
+    bad_thread: messages.vendorsKindBadThread,
+    bad_id: messages.vendorsKindBadId,
+    holds_boundary: messages.vendorsKindHoldsBoundary,
+    unsupported: messages.vendorsKindUnsupported,
+    rejected_recipient: messages.vendorsKindRejectedRecipient,
+    rate_limited: messages.vendorsKindRateLimited,
+    auth_failed: messages.vendorsKindAuthFailed,
+    provider_down: messages.vendorsKindProviderDown,
+    transient: messages.vendorsKindTransient,
+    refused: messages.vendorsKindRefused,
+    bad_answer: messages.vendorsKindBadAnswer,
+    unanswered: messages.vendorsKindUnanswered,
 };
 
 /** Every kind of a provider's error. */
-export const VENDOR_KINDS: readonly VendorKind[] = Object.keys(SENTENCES) as VendorKind[];
+export const VENDOR_KINDS: readonly VendorKind[] = Object.keys(SAID) as VendorKind[];
 
 /** What of a provider's answer, or of the message, is part of an error's reason. */
 export interface Answered {
@@ -116,8 +116,10 @@ export interface Answered {
  * provider, the status, the provider's own code, the wait it asked for and the sizes that did not
  * fit; and what it said as an excerpt with every credential withheld, which the message leaves out.
  */
-export class VendorError extends Error {
+export class VendorError extends Error implements Says {
     override readonly name = 'VendorError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What went wrong, by the name it has in every language. */
     readonly kind: VendorKind;
     /** The provider it was written for, or that answered. */
@@ -126,7 +128,9 @@ export class VendorError extends Error {
     readonly answered: Answered;
 
     constructor(kind: VendorKind, provider: Provider, answered: Answered = {}) {
-        super(sentence(kind, provider, answered));
+        const message = saying(kind, provider, answered);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.provider = provider;
         this.answered = answered;
@@ -185,24 +189,28 @@ export class VendorError extends Error {
 }
 
 /** The provider, the reason, then the status and the code, the wait and the sizes, where there are any. */
-function sentence(
+function saying(
     kind: VendorKind,
     provider: Provider,
     { status, code, retryAfter, sizes, unansweredBy }: Answered,
-): string {
-    let said = `${PROVIDERS[provider]}: ${SENTENCES[kind]}`;
+): Message {
+    let said = messages.vendorsOf(PROVIDERS[provider], SAID[kind]());
     if (status !== undefined) {
-        said += code === undefined ? ` (${status})` : ` (${status} ${code})`;
+        said =
+            code === undefined
+                ? messages.moreCode(said, status)
+                : messages.vendorsAnswered(said, status, code);
     } else if (unansweredBy !== undefined) {
-        said += ` (${unansweredBy.kind})`;
+        said = messages.vendorsUnanswered(said, unansweredBy.kind);
     }
     if (retryAfter !== undefined) {
         // In seconds, as Rust's `as_secs_f64` makes them and Rust writes them.
-        said += `, and asked to wait ${writeSeconds(retryAfter)} s`;
+        said = messages.vendorsWait(said, writeSeconds(retryAfter));
     }
-    if (sizes !== undefined) {
-        const what = kind === 'too_many_recipients' ? 'recipients' : 'bytes';
-        said += `: it is ${sizes[0]} ${what}, and may be ${sizes[1]}`;
+    if (sizes === undefined) {
+        return said;
     }
-    return said;
+    return kind === 'too_many_recipients'
+        ? messages.vendorsRecipients(said, ...sizes)
+        : messages.moreSizes(said, ...sizes);
 }
