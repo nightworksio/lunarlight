@@ -400,6 +400,11 @@ impl Presented {
     }
 
     /// Its bytes, as the header carries them: an ECDSA signature as DER.
+    ///
+    /// They are no name of the request: a second ECDSA signature that holds
+    /// is made of the first by whoever sees it. Nor is the key's id, which
+    /// nothing signs. A receiver that knows a request it has seen goes by
+    /// the [`signing_string`](Self::signing_string), once it is verified.
     #[must_use]
     pub fn signature(&self) -> &[u8] {
         &self.signature

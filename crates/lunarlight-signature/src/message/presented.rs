@@ -91,6 +91,11 @@ impl Presented {
     }
 
     /// Its bytes, to be checked over [`base`](Self::base).
+    ///
+    /// They are no name of the message: a second ECDSA signature that holds
+    /// is made of the first by whoever sees it. Nor is the label, which
+    /// nothing signs. A receiver that knows a message it has seen goes by
+    /// the nonce it demanded of it, or by the base, once it is verified.
     #[must_use]
     pub fn signature(&self) -> &[u8] {
         &self.signature
