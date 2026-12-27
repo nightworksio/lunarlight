@@ -3,6 +3,7 @@ use std::error::Error as _;
 
 use lunarlight_crypto::{Algorithm, CryptoError};
 use lunarlight_rand::RandomError;
+use lunarlight_said::Says as _;
 
 use super::*;
 use crate::testing::KINDS;
@@ -76,4 +77,45 @@ fn an_error_is_its_kind_and_says_what_a_port_said() {
         format!("no random bytes could be drawn: {unavailable}")
     );
     assert_eq!(error.source().unwrap().to_string(), unavailable.to_string());
+}
+
+/// What a port said is for the log, and in nothing that leaves for whoever
+/// reads the error in another language.
+#[test]
+fn what_an_error_says_is_an_id_and_a_ports_words_are_private() {
+    for (error, id) in [
+        (
+            Error::crypto(CryptoError::Unsupported {
+                algorithm: Algorithm::Ed25519,
+            }),
+            "crypto_because",
+        ),
+        (
+            Error::random(RandomError::Unavailable {
+                detail: "no entropy".to_owned(),
+            }),
+            "unrandom_because",
+        ),
+    ] {
+        let said = format!(r#"{{"id":"token.unmade.{id}","arguments":{{"reason":null}}}}"#);
+        assert_eq!(error.said().json(), said);
+    }
+    for kind in KINDS {
+        let group = if kind.refused() { "refused" } else { "unmade" };
+        let id = format!("token.{group}.{}", kind.name());
+        assert_eq!(kind.said().id(), id);
+        assert_eq!(Error::new(kind).said().id(), id);
+    }
+    assert_eq!(
+        Kind::BadDigits.to_string(),
+        "a code has 6 to 10 digits, and a TOTP code 6 to 8"
+    );
+    assert_eq!(
+        Kind::BadSecret.to_string(),
+        "a TOTP secret is not base32 of 16 to 64 bytes"
+    );
+    assert_eq!(
+        Kind::BadStep.to_string(),
+        "a TOTP step is not a whole number from 0 to 9007199254740991"
+    );
 }

@@ -290,6 +290,9 @@ mod error;
 mod format;
 mod hash;
 mod keys;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod mint;
 #[cfg(feature = "problem")]
 mod problem;
@@ -319,3 +322,12 @@ pub use totp::{
     TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES,
     TOTP_MOST_STEP, TOTP_SECRET_BYTES, TOTP_STEP, TOTP_WINDOW, Totp,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused token into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

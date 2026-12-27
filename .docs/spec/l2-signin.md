@@ -55,7 +55,9 @@ The others are in [L2 engines](l2.md),
   owner keeps it as `Hash`, `sha256:` and the 64 lowercase hex digits of
   its SHA-256, compared in constant time. `Token::random` makes a token
   of 32 random bytes alone. Errors explain themselves through `problem` behind a
-  feature. Vectors under `vectors/token/`.
+  feature. What each says is a message of the crate's catalog, and `said()` its
+  id with its arguments, the words of a signer, a verifier or a source of random
+  bytes private. Vectors under `vectors/token/`.
 - `Totp` is TOTP (RFC 6238), the code an authenticator app shows: a
   secret of 16 to 64 bytes, drawn as 20 and read and written in base32,
   and the HMAC-SHA-1 of the 30-second step under it, truncated to 6

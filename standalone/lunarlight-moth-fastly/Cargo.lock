@@ -1104,6 +1104,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-encoding",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "serde_json",
 ]

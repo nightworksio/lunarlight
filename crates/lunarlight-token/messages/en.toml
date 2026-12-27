@@ -1,0 +1,242 @@
+# Why a token is refused, or could not be made. A token is a signed text that
+# opens one thing once, such as a link to sign in or an invite, and a one-time
+# code is the few digits a person types.
+
+# Why a token somebody presented is refused, in one sentence, for the log.
+
+[refused.malformed]
+note = "The token is a text of three parts, and this one is not."
+message = "the token is not written as a token is"
+
+[refused.unknown_key]
+note = "A token names the key it was signed with, and the program holds no key of that name."
+message = "the token names a key that is not held"
+
+[refused.wrong_algorithm]
+note = "An algorithm is how a key signs. The token names another than its key has."
+message = "the token asks to be checked otherwise than its key is"
+
+[refused.bad_signature]
+note = "A key checks the signature a token carries."
+message = "the token's signature does not hold"
+
+[refused.wrong_purpose]
+note = "A purpose is what a token is for, such as an invite."
+message = "the token was made for another purpose"
+
+[refused.wrong_issuer]
+note = "The issuer is the application that made the token."
+message = "the token was made by another issuer"
+
+[refused.wrong_audience]
+note = "The audience is the application the token is meant for."
+message = "the token is for another audience"
+
+[refused.not_yet_valid]
+note = "A token can name the time from which it is good."
+message = "the token is not valid yet"
+
+[refused.expired]
+note = "A token names the time until which it is good."
+message = "the token has expired"
+
+[refused.already_used]
+note = "A token is good for one use."
+message = "the token was used before"
+
+# Why a token or a code could not be made or read, for whoever builds the application.
+
+[unmade.bad_key_id]
+note = "A key id is the name of a key. What is in backquotes is written so and stays as it is."
+message = "a key id is not 1 to {$most :integer useGrouping=never} ASCII letters, digits, `-` and `_`, or names two keys"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.weak_key]
+note = "A shared key is a secret two programs both know."
+message = "a shared key is shorter than the {$fewest :integer useGrouping=never} bytes a token is signed with"
+arguments.fewest = { kind = "whole", shown = "public" }
+
+[unmade.wrong_key]
+note = "Ed25519 is the name of a way to sign."
+message = "the key is not an Ed25519 key"
+
+[unmade.bad_purpose]
+note = "A purpose is the name of what a token is for; JWT is the name of the form it is written in. What is in backquotes is written so and stays as it is."
+message = "the purpose is not 1 to {$most :integer useGrouping=never} ASCII letters, digits, `-` and `_`, or is a standard type of JWT"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_lasts]
+note = "How long a token was asked to be good for is outside these bounds."
+message = "a token lasts from a second to {$most :integer useGrouping=never} seconds"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_subject]
+note = "The subject is whom or what a token is about."
+message = "the subject is empty, or longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_issuer]
+note = "The issuer is the application that makes the token."
+message = "the issuer is empty, or longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_audience]
+note = "The audience is the application the token is meant for."
+message = "the audience is empty, or longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_time]
+note = "The clock is that of the machine the application runs on."
+message = "the clock reads a time no token is written at"
+
+[unmade.bad_hash]
+note = "A store keeps the hash of a token in its place. What is in backquotes is written so and stays as it is."
+message = "a kept hash is not `sha256:` and 64 lowercase hex digits"
+
+[unmade.bad_digits]
+note = "A code is the digits a person types; TOTP is the name of the codes an authenticator app shows."
+message = "a code has {$fewest :integer useGrouping=never} to {$most :integer useGrouping=never} digits, and a TOTP code {$totp_fewest :integer useGrouping=never} to {$totp_most :integer useGrouping=never}"
+arguments.fewest = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+arguments.totp_fewest = { kind = "whole", shown = "public" }
+arguments.totp_most = { kind = "whole", shown = "public" }
+
+[unmade.bad_code]
+note = "The code is the digits a person types."
+message = "the code is not as many ASCII digits as the codes have"
+
+[unmade.bad_kept]
+note = "A store keeps a hash of a code in its place. What is in backquotes is written so and stays as it is."
+message = "a kept code is not `hmac-sha256:` and 64 lowercase hex digits"
+
+[unmade.bad_secret]
+note = "The secret is what an authenticator app makes its codes from; base32 is the way it is written."
+message = "a TOTP secret is not base32 of {$fewest :integer useGrouping=never} to {$most :integer useGrouping=never} bytes"
+arguments.fewest = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_step]
+note = "A step is the number of the half minute a code is shown in."
+message = "a TOTP step is not a whole number from 0 to {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.bad_label]
+note = "An authenticator app lists a code under the name of an application, its issuer, and of an account. What is in backquotes is written so and stays as it is."
+message = "an authenticator app's issuer or account is empty, longer than {$most :integer useGrouping=never} bytes, or holds a `:`"
+arguments.most = { kind = "whole", shown = "public" }
+
+[unmade.crypto]
+note = "It is said where a token is made as well as where one is read."
+message = "the key could not sign or check the token"
+
+[unmade.crypto_because]
+note = "The reason is what the means to sign and check said, in English."
+message = "the key could not sign or check the token: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unmade.unrandom]
+note = "A token is made of random bytes, so that nobody can guess it."
+message = "no random bytes could be drawn"
+
+[unmade.unrandom_because]
+note = "The reason is what the source of the random bytes said, in English."
+message = "no random bytes could be drawn: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# token is refused in the same three whatever was wrong with it.
+
+[explained.refused.what]
+note = "It is all whoever presented the token is told, whatever was wrong with it."
+message = "The token is not accepted."
+
+[explained.refused.means]
+note = "It is the token that is presented, by whoever followed a link or typed it."
+message = "Whoever presented it is not let in, and nothing it opens was done."
+
+[explained.refused.todo]
+note = "It is said to the person who followed a link or typed the token."
+message = "Ask for a new link or token, and use it once, as it was sent and before it expires."
+
+[explained.unmade]
+note = "It follows what was wrong with what the application itself gave."
+message = "No token was made or read."
+
+[explained.key.what]
+note = "A key signs a token, or checks the signature of one."
+message = "A key is not one tokens are signed or read with."
+
+[explained.key.todo]
+note = "A shared key is a secret two programs both know; Ed25519 is the name of a way to sign. What is in backquotes is written so and stays as it is."
+message = "Name each key by 1 to 64 letters, digits, `-` and `_`, once, and give a shared key of 32 random bytes or more, or an Ed25519 key."
+
+[explained.carried.what]
+note = "A token carries its purpose, how long it is good, and whom it is about, by and for."
+message = "What a token was asked to carry is outside what a token carries."
+
+[explained.carried.todo]
+note = "The subject is whom the token is about, the issuer who makes it and the audience whom it is for; JWT is the name of the form it is written in. What is in backquotes is written so and stays as it is."
+message = "Name the purpose by 1 to 64 letters, digits, `-` and `_`, and not as a standard type of JWT such as `at`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes."
+
+[explained.time.what]
+note = "The clock is that of the machine the application runs on."
+message = "The clock reads a time no token is written at."
+
+[explained.time.todo]
+note = "The host is the machine or the platform the application runs on."
+message = "Check the host's clock."
+
+[explained.hash.what]
+note = "A store keeps the hash of a token in its place."
+message = "A kept hash of a token is not written as one."
+
+[explained.hash.todo]
+note = "SHA-256 is the name of a hash. What is in backquotes is written so and stays as it is."
+message = "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256."
+
+[explained.code.what]
+note = "A one-time code is the digits a person types."
+message = "A one-time code is not written as one."
+
+[explained.code.todo]
+note = "TOTP is the name of the codes an authenticator app shows; a code is kept as a hash of it. What is in backquotes is written so and stays as it is."
+message = "Give codes 6 to 10 digits, and TOTP codes 6 to 8, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote."
+
+[explained.secret.what]
+note = "TOTP is the name of the codes an authenticator app shows; it makes them from the secret."
+message = "A TOTP secret is not written as one."
+
+[explained.secret.todo]
+note = "The base32 is the way the secret is written."
+message = "Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes."
+
+[explained.step.what]
+note = "TOTP is the name of the codes an authenticator app shows; a step is the number of the half minute a code is shown in."
+message = "A TOTP step is not one a code is worked out at."
+
+[explained.step.todo]
+note = "The check is that of a code before this one; it answers the step the code was of."
+message = "Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered."
+
+[explained.label.what]
+note = "An authenticator app shows the codes a person signs in with."
+message = "An authenticator app cannot list a code under the name it was given."
+
+[explained.label.todo]
+note = "What is in backquotes is written so and stays as it is."
+message = "Name the application and the account by 1 to 128 bytes each, with no `:` in either."
+
+[explained.crypto.what]
+note = "A key signs a token, or checks the signature of one."
+message = "The key could not sign or check a token here."
+
+[explained.crypto.todo]
+note = "A signer and a verifier are the parts of the program that sign and check; the two names are of ways to do so."
+message = "Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take."
+
+[explained.unrandom.what]
+note = "A token is made of random bytes, so that nobody can guess it."
+message = "No random bytes could be drawn."
+
+[explained.unrandom.todo]
+note = "The host is the machine or the platform the application runs on."
+message = "Check that the host has a source of random bytes; no token is made from a weaker one."

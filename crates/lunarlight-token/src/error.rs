@@ -1,13 +1,13 @@
 //! Why a token is refused, or could not be made.
 
-use std::fmt;
-
 use lunarlight_crypto::CryptoError;
 use lunarlight_rand::RandomError;
+use lunarlight_said::Message;
 
 use crate::code::{FEWEST_DIGITS, MOST_DIGITS};
 use crate::format::{MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES};
 use crate::keys::FEWEST_KEY_BYTES;
+use crate::messages;
 use crate::totp::{
     TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES, TOTP_MOST_STEP,
 };
@@ -168,80 +168,49 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Malformed => f.write_str("the token is not written as a token is"),
-            Self::UnknownKey => f.write_str("the token names a key that is not held"),
-            Self::WrongAlgorithm => {
-                f.write_str("the token asks to be checked otherwise than its key is")
+            Self::Malformed => messages::refused_malformed(),
+            Self::UnknownKey => messages::refused_unknown_key(),
+            Self::WrongAlgorithm => messages::refused_wrong_algorithm(),
+            Self::BadSignature => messages::refused_bad_signature(),
+            Self::WrongPurpose => messages::refused_wrong_purpose(),
+            Self::WrongIssuer => messages::refused_wrong_issuer(),
+            Self::WrongAudience => messages::refused_wrong_audience(),
+            Self::NotYetValid => messages::refused_not_yet_valid(),
+            Self::Expired => messages::refused_expired(),
+            Self::AlreadyUsed => messages::refused_already_used(),
+            Self::BadKeyId => messages::unmade_bad_key_id(MOST_NAME_BYTES),
+            Self::WeakKey => messages::unmade_weak_key(FEWEST_KEY_BYTES),
+            Self::WrongKey => messages::unmade_wrong_key(),
+            Self::BadPurpose => messages::unmade_bad_purpose(MOST_NAME_BYTES),
+            Self::BadLasts => messages::unmade_bad_lasts(MOST_LIFE.as_secs()),
+            Self::BadSubject => messages::unmade_bad_subject(MOST_SUBJECT_BYTES),
+            Self::BadIssuer => messages::unmade_bad_issuer(MOST_SUBJECT_BYTES),
+            Self::BadAudience => messages::unmade_bad_audience(MOST_SUBJECT_BYTES),
+            Self::BadTime => messages::unmade_bad_time(),
+            Self::BadHash => messages::unmade_bad_hash(),
+            Self::BadDigits => messages::unmade_bad_digits(
+                FEWEST_DIGITS,
+                MOST_DIGITS,
+                TOTP_DIGITS,
+                TOTP_MOST_DIGITS,
+            ),
+            Self::BadCode => messages::unmade_bad_code(),
+            Self::BadKept => messages::unmade_bad_kept(),
+            Self::BadSecret => {
+                messages::unmade_bad_secret(TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_SECRET_BYTES)
             }
-            Self::BadSignature => f.write_str("the token's signature does not hold"),
-            Self::WrongPurpose => f.write_str("the token was made for another purpose"),
-            Self::WrongIssuer => f.write_str("the token was made by another issuer"),
-            Self::WrongAudience => f.write_str("the token is for another audience"),
-            Self::NotYetValid => f.write_str("the token is not valid yet"),
-            Self::Expired => f.write_str("the token has expired"),
-            Self::AlreadyUsed => f.write_str("the token was used before"),
-            Self::BadKeyId => write!(
-                f,
-                "a key id is not 1 to {MOST_NAME_BYTES} ASCII letters, digits, `-` and `_`, or names two keys"
-            ),
-            Self::WeakKey => write!(
-                f,
-                "a shared key is shorter than the {FEWEST_KEY_BYTES} bytes a token is signed with"
-            ),
-            Self::WrongKey => f.write_str("the key is not an Ed25519 key"),
-            Self::BadPurpose => write!(
-                f,
-                "the purpose is not 1 to {MOST_NAME_BYTES} ASCII letters, digits, `-` and `_`, or is a standard type of JWT"
-            ),
-            Self::BadLasts => write!(
-                f,
-                "a token lasts from a second to {} seconds",
-                MOST_LIFE.as_secs()
-            ),
-            Self::BadSubject => write!(
-                f,
-                "the subject is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
-            ),
-            Self::BadIssuer => write!(
-                f,
-                "the issuer is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
-            ),
-            Self::BadAudience => write!(
-                f,
-                "the audience is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
-            ),
-            Self::BadTime => f.write_str("the clock reads a time no token is written at"),
-            Self::BadHash => {
-                f.write_str("a kept hash is not `sha256:` and 64 lowercase hex digits")
-            }
-            Self::BadDigits => write!(
-                f,
-                "a code has {FEWEST_DIGITS} to {MOST_DIGITS} digits, and a TOTP code {TOTP_DIGITS} to {TOTP_MOST_DIGITS}"
-            ),
-            Self::BadCode => f.write_str("the code is not as many ASCII digits as the codes have"),
-            Self::BadKept => {
-                f.write_str("a kept code is not `hmac-sha256:` and 64 lowercase hex digits")
-            }
-            Self::BadSecret => write!(
-                f,
-                "a TOTP secret is not base32 of {TOTP_FEWEST_SECRET_BYTES} to {TOTP_MOST_SECRET_BYTES} bytes"
-            ),
-            Self::BadStep => write!(
-                f,
-                "a TOTP step is not a whole number from 0 to {TOTP_MOST_STEP}"
-            ),
-            Self::BadLabel => write!(
-                f,
-                "an authenticator app's issuer or account is empty, longer than {MOST_SUBJECT_BYTES} bytes, or holds a `:`"
-            ),
-            Self::Crypto => f.write_str("the key could not sign or check the token"),
-            Self::Unrandom => f.write_str("no random bytes could be drawn"),
+            Self::BadStep => messages::unmade_bad_step(TOTP_MOST_STEP),
+            Self::BadLabel => messages::unmade_bad_label(MOST_SUBJECT_BYTES),
+            Self::Crypto => messages::unmade_crypto(),
+            Self::Unrandom => messages::unmade_unrandom(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a token is refused, or could not be made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -312,15 +281,21 @@ impl From<Kind> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'_> {
         match &self.cause {
-            Some(Cause::Crypto(error)) => write!(f, "{}: {error}", self.reason),
-            Some(Cause::Random(error)) => write!(f, "{}: {error}", self.reason),
-            None => fmt::Display::fmt(&self.reason, f),
+            Some(Cause::Crypto(error)) => {
+                messages::unmade_crypto_because(&error.to_string()).into_owned()
+            }
+            Some(Cause::Random(error)) => {
+                messages::unmade_unrandom_because(&error.to_string()).into_owned()
+            }
+            None => self.reason.message(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

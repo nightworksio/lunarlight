@@ -27,6 +27,8 @@ lunarlight-crypto.workspace = true
 lunarlight-encoding.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The token is a secret, and the one comparison in constant time is a
 # secret's equality.
 lunarlight-secret.workspace = true
