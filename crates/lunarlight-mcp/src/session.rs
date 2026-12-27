@@ -150,8 +150,10 @@ impl Asked {
 }
 
 /// What a session answers a message with, to be carried out in order.
+///
+/// A host carries out every one, so it names every one: one it had no arm
+/// for would leave a client without its answer.
 #[derive(Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum Step {
     /// A message to write to the client, as compact JSON on one line.
     Reply(String),

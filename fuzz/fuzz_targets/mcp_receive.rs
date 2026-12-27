@@ -93,7 +93,6 @@ fuzz_target!(|data: &[u8]| {
                     let again = session.answer(&server, ticket, &Outcome::Failed);
                     assert_eq!(again.map_err(|error| error.kind()), Err("unasked"));
                 }
-                _ => {}
             }
         }
         assert!(

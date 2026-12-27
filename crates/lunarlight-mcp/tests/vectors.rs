@@ -131,7 +131,6 @@ mod runner {
                 ask["ticket"] = json!(asked.ticket().number());
                 json!({ "ask": ask })
             }
-            _ => panic!("a step this runner does not know"),
         }
     }
 
