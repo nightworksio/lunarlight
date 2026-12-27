@@ -238,7 +238,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // each place's trail of what its wildcards took; UTF-8's lengths are `bytes`'. Raised for the
     // path written back from what the wildcards took, each text held to what its wildcard takes,
     // and for a word, which the walk keeps two places for, and white space is `bytes`'.
-    glob: 5_500,
+    glob: 5_700,
     // The module a package was given, and why it has none; raised for a module that is required,
     // and the refusal of the package's own code in its place.
     handoff: 900,

@@ -44,7 +44,14 @@ test("the bounds and each kind's words are the Rust crate's", () => {
         return kind === 'slot_too_long' ? new GlobError(kind, 300, 255) : new GlobError(kind);
     };
     expect((kinds as [Kind, string][]).map(([kind]) => [kind, made(kind).message])).toEqual(kinds);
+    for (const [kind] of kinds as [Kind, string][]) {
+        expect(made(kind).said.id).toBe(`glob.kind.${kind}`);
+    }
     const long = new GlobError('too_long', 5000, 4096);
+    expect(JSON.parse(JSON.stringify(long.said))).toEqual({
+        id: 'glob.kind.too_long',
+        arguments: { length: 5000, most: 4096 },
+    });
     expect([long.name, long.kind, long.length, long.most]).toEqual([
         'GlobError',
         'too_long',

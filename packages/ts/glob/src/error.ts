@@ -1,7 +1,9 @@
 // Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
 // back, by the name each kind has in every language, and the words the Rust crate says it in.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
@@ -23,34 +25,29 @@ export type Kind =
 /** The kinds said with a length and a bound. */
 type Measured = 'too_long' | 'slot_too_long';
 
-/** What each kind not said with a number says, in the order the Rust crate declares them. */
-const WORDS: Readonly<Record<Exclude<Kind, Measured | 'unknown_form'>, string>> = {
-    absolute: 'it starts at the root of a file system, not below it',
-    parent: 'a segment of it is `..`, which climbs out of its root',
-    backslash: 'it holds a `\\`, which one file system reads as a separator and another does not',
-    unclosed: 'a class of it opens with `[` and never closes',
-    backward: 'a range of a class of it ends below where it starts, and holds nothing',
-    unfilled: 'a `?`, a class or a word of the glob has no text to be written back with',
-    slash: 'a text given a wildcard within a segment holds a `/`',
-    untaken: 'a text given a wildcard of the glob is not one it takes',
-};
-
 /**
- * What a kind said with a length says, of `length` and `most`, each with the words that agree with
- * it: `1 byte`, `2 bytes`, and `at most 1 is read`.
+ * What each kind says, in the order the Rust crate declares them, of the numbers it is said with: a
+ * length and the most taken, or where a slot is.
  */
-function measured(kind: Measured, length: number, most: number): string {
-    const are = most === 1 ? 'is' : 'are';
-    return kind === 'too_long'
-        ? `the glob is ${numbered(length, 'byte', 'bytes')} long, and at most ${String(most)} ${are} read`
-        : `a text given a slot is ${numbered(length, 'byte', 'bytes')} long, and a slot takes at most ${String(most)}`;
-}
+const SAID: Readonly<Record<Kind, (first: number, most: number) => Message>> = {
+    too_long: messages.kindTooLong,
+    absolute: messages.kindAbsolute,
+    parent: messages.kindParent,
+    backslash: messages.kindBackslash,
+    unclosed: messages.kindUnclosed,
+    backward: messages.kindBackward,
+    unknown_form: messages.kindUnknownForm,
+    unfilled: messages.kindUnfilled,
+    slash: messages.kindSlash,
+    slot_too_long: messages.kindSlotTooLong,
+    untaken: messages.kindUntaken,
+};
 
 /**
  * Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a path
  * back. It holds a number at most and nothing of the text, so it may be printed anywhere.
  */
-export class GlobError extends Error {
+export class GlobError extends Error implements Says {
     override readonly name = 'GlobError';
     /** The kind, the same in every language: what a caller matches on, and a vector expects. */
     readonly kind: Kind;
@@ -63,6 +60,8 @@ export class GlobError extends Error {
     readonly most: number | undefined;
     /** Of `unknown_form`, where the slot's `{` is in the glob, in bytes; otherwise `undefined`. */
     readonly at: number | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: Exclude<Kind, Measured | 'unknown_form'>);
@@ -71,16 +70,9 @@ export class GlobError extends Error {
     /** @internal */
     constructor(kind: Measured, length: number, most: number);
     constructor(kind: Kind, first?: number, most?: number) {
-        let said: string;
-        if (kind === 'too_long' || kind === 'slot_too_long') {
-            said = measured(kind, Number(first), Number(most));
-        } else if (kind === 'unknown_form') {
-            const at = String(first);
-            said = `a slot of it at byte ${at} is written with a form other than \`word\``;
-        } else {
-            said = WORDS[kind];
-        }
-        super(said);
+        const message = SAID[kind](first ?? 0, most ?? 0);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.length = kind === 'unknown_form' ? undefined : first;
         this.most = most;
