@@ -54,7 +54,7 @@ mod crypto;
 #[cfg(feature = "files")]
 mod files;
 /// The stores written wrong that the suites standing on `Kv` must fail.
-#[cfg(all(test, any(feature = "lease", feature = "limit")))]
+#[cfg(all(test, any(feature = "lease", feature = "limit", feature = "queue")))]
 mod flawed;
 #[cfg(feature = "store")]
 mod kv;
@@ -64,6 +64,8 @@ mod lease;
 mod limit;
 #[cfg(feature = "files")]
 mod opened;
+#[cfg(feature = "queue")]
+mod queue;
 #[cfg(feature = "socket")]
 mod socket;
 #[cfg(feature = "store")]
@@ -92,6 +94,8 @@ pub use lease::lease_conformance;
 pub use limit::limit_conformance;
 #[cfg(feature = "files")]
 pub use opened::opened_conformance;
+#[cfg(feature = "queue")]
+pub use queue::{Timed, TimedBacklog, queue_conformance};
 #[cfg(feature = "socket")]
 pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]

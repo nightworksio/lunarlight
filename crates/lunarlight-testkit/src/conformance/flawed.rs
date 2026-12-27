@@ -16,7 +16,9 @@ pub(crate) enum Flaw {
     NeverReplaces,
     /// It deletes nothing at all.
     NeverDeletes,
-    /// It deletes a key whatever its versionstamp.
+    /// It deletes a key whatever its versionstamp. A queue deletes only what it
+    /// read last, so no case of its suite tells.
+    #[cfg(any(feature = "lease", feature = "limit"))]
     DeletesBlindly,
     /// It deletes a key by leaving it empty.
     LeavesItEmpty,
@@ -85,6 +87,7 @@ impl Kv for Store {
                 let emptied = self.kv.set_if(key, vec![], Some(expected)).await?;
                 Ok(emptied.is_some())
             }
+            #[cfg(any(feature = "lease", feature = "limit"))]
             Some(Flaw::DeletesBlindly) => match self.current(key).await? {
                 Some(current) => self.kv.delete_if(key, current).await,
                 None => Ok(false),

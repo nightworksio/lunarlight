@@ -16,7 +16,8 @@
 //!   be told to fail or to lose its writes to another process.
 //!   [`FakePresence`] says whether the holder of a claim lives, and
 //!   [`FakeCommands`] answers for a manager of programs.
-//!   [`FakeSender`] keeps each message a queue is sent, [`FakeInstances`]
+//!   [`FakeSender`] keeps each message a queue is sent, [`FakeBacklog`] is a
+//!   queue a program keeps itself, [`FakeInstances`]
 //!   each instance of a workflow it is asked to start, and [`FakeJournal`]
 //!   the record of each step. [`FakeAccounts`] and [`FakeAddresses`] hold
 //!   who signs in, [`FakeContacts`] where a person is reached,
@@ -292,7 +293,7 @@ pub use polled::{Counted, StillWaiting, a_turn, answered, poll_once, poll_with};
 #[cfg(feature = "claim")]
 pub use presence::FakePresence;
 #[cfg(feature = "queue")]
-pub use queue::FakeSender;
+pub use queue::{FakeBacklog, FakeSender};
 #[cfg(feature = "rand")]
 pub use random::FakeRandom;
 #[cfg(feature = "egress")]
