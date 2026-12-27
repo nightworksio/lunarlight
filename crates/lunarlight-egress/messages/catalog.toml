@@ -1,0 +1,17 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "egress"
+# What a problem says to whoever called, in English.
+sentences = ["explained", "pins", "proxy", "tunnel.unresolved", "unkept"]
+
+[features]
+explained = ["problem"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+groups = ["entry", "inward", "listed", "pins", "proxy", "tunnel", "unkept"]
+
+[[written]]
+language = "rust"
+file = "src/explained.rs"
+groups = ["explained"]

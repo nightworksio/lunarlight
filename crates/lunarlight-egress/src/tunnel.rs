@@ -25,13 +25,14 @@
 //! listens. HTTPS's port is the one allowed unless the caller says others.
 
 use std::collections::BTreeSet;
-use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, has_login, host_and_port};
 use lunarlight_http::{Headers, HostNameError, HttpError, UnansweredKind, is_token};
+use lunarlight_said::{Message, Sentence};
 use lunarlight_socket::{Dial, NotADial};
 
 use crate::egress::Egress;
+use crate::messages;
 use crate::outward::Inward;
 use crate::resolver::Resolver;
 
@@ -536,36 +537,45 @@ const fn reason(status: u16) -> &'static str {
     }
 }
 
-/// What is wrong, never what the head says: a target may carry a login.
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Head => f.write_str("the request's head is not one of HTTP/1"),
-            Self::Cut => f.write_str("the connection ended before the request's head did"),
-            Self::Late => f.write_str("the request's head did not arrive in time"),
-            Self::TooLong => f.write_str("the request's head is too long"),
-            Self::Version => f.write_str("only HTTP/1 asks for a tunnel here"),
-            Self::Method => f.write_str("only CONNECT is answered here"),
-            Self::Target => f.write_str("the target is not a host and a port alone"),
-            Self::Port => f.write_str("the target names no port a connection is made to"),
-            Self::Host(why) => write!(
-                f,
-                "the target's host is neither an address nor a host name: {why}"
-            ),
-            Self::HostHeader => f.write_str("the request has no one Host that names a host"),
-            Self::Content => f.write_str("a CONNECT carries no content"),
-            Self::UnlistedPort { .. } => f.write_str("no tunnel is opened to that port"),
-            // A resolver's own words may name the network's nameservers or
-            // its search domains, which the client is not to learn.
-            Self::Inward(Inward::Unresolved(_)) => {
-                f.write_str("the tunnel's host could not be looked up")
-            }
-            Self::Inward(why) => write!(f, "the tunnel may not be opened: {why}"),
-            Self::Unreached => f.write_str("the tunnel's host could not be reached"),
-            Self::TimedOut => f.write_str("the tunnel's host did not answer in time"),
+impl Refused {
+    /// What it says to the client, who may read all of it: a resolver's own
+    /// words may name the network's nameservers or its search domains, which
+    /// the client is not to learn, so a refusal that holds them says that
+    /// the host could not be looked up.
+    pub(crate) fn sentence(&self) -> Sentence<'_> {
+        match Sentence::of(self.whole()) {
+            Some(said) => said,
+            None => messages::tunnel_unresolved(),
         }
     }
+
+    /// What it says, with the words of the resolver where there are any.
+    fn whole(&self) -> Message<'_> {
+        match self {
+            Self::Head => messages::tunnel_head(),
+            Self::Cut => messages::tunnel_cut(),
+            Self::Late => messages::tunnel_late(),
+            Self::TooLong => messages::tunnel_too_long(),
+            Self::Version => messages::tunnel_version(),
+            Self::Method => messages::tunnel_method(),
+            Self::Target => messages::tunnel_target(),
+            Self::Port => messages::tunnel_port(),
+            Self::Host(why) => messages::tunnel_host(why),
+            Self::HostHeader => messages::tunnel_host_header(),
+            Self::Content => messages::tunnel_content(),
+            Self::UnlistedPort { .. } => messages::tunnel_unlisted_port(),
+            Self::Inward(why) => messages::tunnel_inward(why),
+            Self::Unreached => messages::tunnel_unreached(),
+            Self::TimedOut => messages::tunnel_timed_out(),
+        }
+    }
+
+    fn message(&self) -> Message<'_> {
+        self.sentence().into()
+    }
 }
+
+lunarlight_said::says!(Refused);
 
 impl std::error::Error for Refused {}
 

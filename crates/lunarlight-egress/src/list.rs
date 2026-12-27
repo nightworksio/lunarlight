@@ -27,12 +27,14 @@
 //! about every spelling the URL parser settles.
 
 use std::collections::BTreeSet;
-use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
 use lunarlight_http::host::Fault;
+use lunarlight_said::Message;
 use lunarlight_secret::{Host as Listed, HostFault};
 use lunarlight_url::Host;
+
+use crate::messages;
 
 /// What is wrong with an entry of a list of hosts or of origins.
 ///
@@ -79,27 +81,27 @@ impl EntryFault {
     }
 }
 
-/// What is wrong, as a sentence without its full stop and without the byte
-/// it is at. A name's fault is said in the host name's own words.
-impl fmt::Display for EntryFault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl EntryFault {
+    /// What is wrong, as a sentence without its full stop and without the
+    /// byte it is at. A name's fault is said in the host name's own words.
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Name(fault) => fmt::Display::fmt(fault, f),
-            Self::Address => f.write_str("the host is not written as an address is"),
-            Self::Unreached => f.write_str("the host has an A-label no client reaches"),
-            Self::Labels => f.write_str("the host is not a name of one label"),
-            Self::Origin => {
-                f.write_str("the entry is not a scheme and a host, with any port, on their own")
-            }
+            Self::Name(fault) => messages::entry_name(fault),
+            Self::Address => messages::entry_address(),
+            Self::Unreached => messages::entry_unreached(),
+            Self::Labels => messages::entry_labels(),
+            Self::Origin => messages::entry_origin(),
         }
     }
 }
 
+lunarlight_said::says!(EntryFault);
+
 /// What is wrong with an entry and the byte it is at, where that says more
 /// than the error's own sentence: an entry that is no origin on its own is
 /// all an error about an origin already says.
-pub(crate) fn detail(fault: EntryFault, at: usize) -> Option<String> {
-    (fault != EntryFault::Origin).then(|| format!("{fault}, at byte {at}"))
+pub(crate) fn detail(fault: EntryFault, at: usize) -> Option<Message<'static>> {
+    (fault != EntryFault::Origin).then(|| messages::entry_at_byte(&fault, at).into_owned())
 }
 
 /// An entry of a list that is refused: where it stands, what is wrong with
@@ -337,9 +339,34 @@ mod tests {
     }
 
     #[test]
+    fn what_is_wrong_with_an_entry_is_a_message_with_its_byte() {
+        for (fault, id) in [
+            (EntryFault::Address, "egress.entry.address"),
+            (EntryFault::Unreached, "egress.entry.unreached"),
+            (EntryFault::Labels, "egress.entry.labels"),
+        ] {
+            let detail = detail(fault, 4).unwrap();
+            assert_eq!(
+                lunarlight_said::Says::said(&detail).json(),
+                format!(
+                    r#"{{"id":"egress.entry.at_byte","arguments":{{"fault":{{"id":"{id}","arguments":{{}}}},"at":4}}}}"#
+                )
+            );
+        }
+        assert!(detail(EntryFault::Origin, 0).is_none());
+        let named = EntryFault::Name(Fault::Hyphen);
+        assert_eq!(
+            lunarlight_said::Says::said(&named).json(),
+            r#"{"id":"egress.entry.name","arguments":{"fault":{"id":"idna.host.hyphen","arguments":{}}}}"#
+        );
+    }
+
+    #[test]
     fn the_detail_is_the_fault_and_its_byte_unless_the_entry_is_no_origin() {
         assert_eq!(
-            detail(EntryFault::Address, 3).as_deref(),
+            detail(EntryFault::Address, 3)
+                .map(|detail| detail.to_string())
+                .as_deref(),
             Some("the host is not written as an address is, at byte 3")
         );
         assert_eq!(detail(EntryFault::Origin, 0), None);

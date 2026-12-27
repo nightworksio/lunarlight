@@ -219,6 +219,10 @@ fn an_address_is_listed_only_as_an_address_is_written() {
         "host number 1 on the list is not a name or an address on its own: \
          the host is not written as an address is, at byte 0"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"egress.listed.host","arguments":{"place":1,"fault":{"id":"egress.entry.at_byte","arguments":{"fault":{"id":"egress.entry.address","arguments":{}},"at":0}}}}"#
+    );
 }
 
 /// The list holds `127.0.0.1`; a request to `127.1` goes there, and is
@@ -270,5 +274,9 @@ fn a_host_with_more_labels_than_its_list_takes_says_so() {
     assert_eq!(
         refused.to_string(),
         "host number 2 on the list: the host is not a name of one label, at byte 3"
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"egress.listed.labels","arguments":{"place":2,"fault":{"id":"egress.entry.at_byte","arguments":{"fault":{"id":"egress.entry.labels","arguments":{}},"at":3}}}}"#
     );
 }

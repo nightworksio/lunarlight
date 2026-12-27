@@ -7,13 +7,13 @@
 //! the clear. The rule is read here, so every adapter that reaches a proxy
 //! keeps it alike.
 
-use std::fmt;
-
 use lunarlight_http::base::unbracketed;
 use lunarlight_http::{Authorization, percent};
+use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_url::Url;
 
+use crate::messages;
 use crate::policy::{Policy, ProxyCredentials};
 
 /// A proxy a policy reaches: where it is, how, and who asks.
@@ -87,19 +87,26 @@ impl ProxyFault {
     }
 }
 
-/// What is wrong, as a sentence without its full stop.
-impl fmt::Display for ProxyFault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unreadable => "its URL cannot be read",
-            Self::Scheme => "a tunnel is asked of an http or https proxy alone",
-            Self::InTheClear => {
-                "its user would be sent in the clear, so it is reached over https or told no user"
-            }
-            Self::User => "its user cannot be sent",
-        })
+impl ProxyFault {
+    /// What is wrong, as a sentence without its full stop, all of which a
+    /// stranger may read.
+    pub(crate) const fn sentence(self) -> Sentence<'static> {
+        match self {
+            Self::Unreadable => messages::proxy_unreadable(),
+            Self::Scheme => messages::proxy_scheme(),
+            Self::InTheClear => messages::proxy_in_the_clear(),
+            Self::User => messages::proxy_user(),
+        }
     }
 }
+
+impl ProxyFault {
+    fn message(self) -> Message<'static> {
+        self.sentence().into()
+    }
+}
+
+lunarlight_said::says!(ProxyFault);
 
 /// A proxy's URL a policy does not reach.
 ///
@@ -126,11 +133,13 @@ impl NotAProxy {
     }
 }
 
-impl fmt::Display for NotAProxy {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.fault, f)
+impl NotAProxy {
+    fn message(self) -> Message<'static> {
+        self.fault.message()
     }
 }
+
+lunarlight_said::says!(NotAProxy);
 
 impl std::error::Error for NotAProxy {}
 

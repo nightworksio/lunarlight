@@ -1,9 +1,14 @@
 //! A host that is not one to reach, a policy that cannot be kept, a proxy
-//! that is not reached and a tunnel that is not opened, explained. A timeout of no time is `lunarlight-clock`'s, explained by
-//! `lunarlight-problem`'s own `clock` feature.
+//! that is not reached and a tunnel that is not opened, explained. A timeout
+//! of no time is `lunarlight-clock`'s, explained by `lunarlight-problem`'s own
+//! `clock` feature.
+
+use std::fmt::{self, Write as _};
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::{Message, Said, Says, Sentence};
 
+use crate::explained;
 use crate::hosted::Unkept;
 use crate::hosts::NotAHost;
 use crate::list::{self, EntryFault};
@@ -14,76 +19,62 @@ use crate::proxy::{NotAProxy, ProxyFault};
 use crate::resolver::Unresolved;
 use crate::tunnel::Refused;
 
-/// What it means that a request was stopped here.
-const MEANS: &str = "Nothing was sent, so nothing was changed there.";
+/// What to do about a refusal of the policy.
+fn instead(why: &Inward) -> Sentence<'static> {
+    match why {
+        Inward::Nameless => explained::explained_inward_nameless(),
+        Inward::Addressed => explained::explained_inward_addressed(),
+        Inward::Unresolved(_) => explained::explained_inward_unresolved(),
+        Inward::Nowhere => explained::explained_inward_nowhere(),
+        Inward::Internal(_) => explained::explained_inward_internal(),
+        Inward::SpecialUse(_) => explained::explained_inward_special_use(),
+        Inward::OneLabel => explained::explained_inward_one_label(),
+        Inward::Unlisted(_) => explained::explained_inward_unlisted(),
+        Inward::Cleartext => explained::explained_inward_cleartext(),
+        Inward::Own(_) => explained::explained_inward_own(),
+        // As the secret's own problem says it.
+        Inward::Misdirected(_) => explained::explained_tunnel_misdirected(),
+    }
+}
 
 /// The same sentence as the error, with what to do about it. The internal
 /// address is left out here as it is there.
 impl Explain for Inward {
     fn explain(&self, code: Code) -> Problem {
-        let todo = match self {
-            Self::Nameless => "Give an address that starts with https:// and names a host.",
-            Self::Addressed => "Take the user out of the address, and send it in a header.",
-            Self::Unresolved(_) => "Check the name, and that names can be looked up from here.",
-            Self::Nowhere => "Check the name, and where it is meant to lead.",
-            Self::Internal(_) => {
-                "Give an address on the internet, or allow internal ones if this is your own service."
-            }
-            Self::SpecialUse(_) => {
-                "Give an address on the internet, or allow internal ones if this name is your own service's."
-            }
-            Self::OneLabel => {
-                "Give an address on the internet, or name this host in the policy if it is your own service."
-            }
-            Self::Unlisted(_) => {
-                "Give an address on a host the policy lists, or list the host if it is meant to be reached."
-            }
-            Self::Cleartext => {
-                "Give a wss:// address, or allow cleartext if nobody else is on the network."
-            }
-            Self::Own(_) => {
-                "Give the address of another host: what is sent to this one's own comes back to it."
-            }
-            // The secret's own problem says which it is and what binds it.
-            Self::Misdirected(refused) => return refused.explain(code),
+        // The secret's own problem says which it is and what binds it.
+        if let Self::Misdirected(refused) = self {
+            return refused.explain(code);
+        }
+        let means = explained::explained_inward_means();
+        let todo = instead(self);
+        // A resolver's words are private in the refusal, which is then no
+        // sentence, and whoever is told this one asked for the request.
+        let why = match Sentence::of(self.message()) {
+            Some(why) => why,
+            None => explained::explained_unresolved_what(),
         };
-        Problem::new(
-            code,
-            format!("The address may not be reached: {self}."),
-            MEANS,
-            todo,
-        )
+        let what = match self {
+            Self::Unresolved(names) => explained::explained_inward_unresolved_what(names.reason()),
+            _ => explained::explained_inward_what(&why),
+        };
+        Problem::saying(code, &what, &means, &todo)
     }
 }
-
-/// What it means that a policy is not taken.
-const UNKEPT: &str = "Nothing can be sent until the policy is changed.";
 
 impl Explain for Unkept {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Names => {
-                "Leave names unchecked if the network itself refuses internal addresses, or allow them if this calls only your own services."
-            }
-            Self::SpecialUse => {
-                "Have special-use names refused, or allow internal addresses if this calls only your own services."
-            }
-            Self::Pins => "Take the pins out, or send this from a host that can keep them.",
-            Self::Roots => "Take the authorities out, or send this from a host that can add them.",
-            Self::Identity => {
-                "Take the client's certificate out, or send this from a host that can show it."
-            }
-            Self::Proxy => "Take the proxy out, or send this from a host that can use one.",
-            Self::Deadline => {
-                "Take the deadline out and keep a total for each request, or send this from a host that has a timer."
-            }
+            Self::Names => explained::explained_unkept_names(),
+            Self::SpecialUse => explained::explained_unkept_special_use(),
+            Self::Pins => explained::explained_unkept_pins(),
+            Self::Roots => explained::explained_unkept_roots(),
+            Self::Identity => explained::explained_unkept_identity(),
+            Self::Proxy => explained::explained_unkept_proxy(),
+            Self::Deadline => explained::explained_unkept_deadline(),
         };
-        Problem::new(
-            code,
-            format!("The policy cannot be kept: {self}."),
-            UNKEPT,
-            todo,
-        )
+        let why = self.sentence();
+        let what = explained::explained_unkept_what(&why);
+        Problem::saying(code, &what, &explained::explained_unkept_means(), &todo)
     }
 }
 
@@ -91,42 +82,33 @@ impl Explain for Unkept {
 /// nothing: nobody could say where it leads, so the request stayed here.
 impl Explain for Unresolved {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The name of the host could not be looked up.",
-            MEANS,
-            "Check the name, and that names can be looked up from here, then try again.",
+            &explained::explained_unresolved_what(),
+            &explained::explained_inward_means(),
+            &explained::explained_unresolved_todo(),
         )
         .with_detail(self.reason())
     }
 }
-
-/// What it means that a list was not taken.
-const UNLISTED: &str = "The list was not taken, so nothing is allowed by it.";
 
 /// The place of the entry and never the entry, as the error has it, and
 /// what is wrong with it as the detail where the error says more.
 impl Explain for NotAHost {
     fn explain(&self, code: Code) -> Problem {
         if self.reason() == EntryFault::Labels {
-            return Problem::new(
+            return Problem::saying(
                 code,
-                format!(
-                    "Host number {} on the list is not a name of one label.",
-                    self.place()
-                ),
-                UNLISTED,
-                "Write it as one label, such as db, and leave out a longer name or an address, which is judged by where it leads.",
+                &explained::explained_listed_labels_what(self.place()),
+                &explained::explained_listed_means(),
+                &explained::explained_listed_labels_todo(),
             );
         }
-        let problem = Problem::new(
+        let problem = Problem::saying(
             code,
-            format!(
-                "Host number {} on the list is not a name or an address on its own.",
-                self.place()
-            ),
-            UNLISTED,
-            "Write it as a host name of letters, digits and hyphens, such as api.example, or as an address, without a scheme, a port, a path or a wildcard; a name in another script in its ASCII form (xn--).",
+            &explained::explained_listed_host_what(self.place()),
+            &explained::explained_listed_means(),
+            &explained::explained_listed_host_todo(),
         );
         detailed(problem, self.reason(), self.at())
     }
@@ -136,95 +118,59 @@ impl Explain for NotAHost {
 /// what is wrong with it as the detail where the error says more.
 impl Explain for NotAnOrigin {
     fn explain(&self, code: Code) -> Problem {
-        let problem = Problem::new(
+        let problem = Problem::saying(
             code,
-            format!(
-                "Origin number {} on the list is not a scheme and a host on their own.",
-                self.place()
-            ),
-            UNLISTED,
-            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard; a name in another script in its ASCII form (xn--).",
+            &explained::explained_listed_origin_what(self.place()),
+            &explained::explained_listed_means(),
+            &explained::explained_listed_origin_todo(),
         );
         detailed(problem, self.reason(), self.at())
     }
 }
-
-/// What it means that a proxy was not reached.
-const UNPROXIED: &str =
-    "No connection goes through the proxy, so nothing was sent through it or told to it.";
 
 /// The same sentence as the error, which never names the URL nor anything
 /// it holds, with what to do about it.
 impl Explain for NotAProxy {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            ProxyFault::Unreadable => {
-                "Write the proxy as a URL, such as https://proxy.example:3128."
-            }
-            ProxyFault::Scheme => "Give a proxy at an http or an https URL.",
-            ProxyFault::InTheClear => {
-                "Reach the proxy at an https URL, take the user out of its URL, or let the policy send it in the clear if whoever reads the network to the proxy may read it."
-            }
-            ProxyFault::User => {
-                "Write the user without a colon, and the user and the password without control characters."
-            }
+            ProxyFault::Unreadable => explained::explained_proxy_unreadable(),
+            ProxyFault::Scheme => explained::explained_proxy_scheme(),
+            ProxyFault::InTheClear => explained::explained_proxy_in_the_clear(),
+            ProxyFault::User => explained::explained_proxy_user(),
         };
-        Problem::new(
-            code,
-            format!("The proxy is not reached: {self}."),
-            UNPROXIED,
-            todo,
-        )
+        let why = self.reason().sentence();
+        let what = explained::explained_proxy_what(&why);
+        Problem::saying(code, &what, &explained::explained_proxy_means(), &todo)
     }
 }
-
-/// What it means that a tunnel was not opened.
-const UNOPENED: &str = "No tunnel was opened, so nothing passed through it.";
 
 /// The same sentence as the answer's body, which never names an internal
 /// address nor what a resolver said, with what to do about it. A refusal of
 /// the policy is told what to do as the policy's own refusal is.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
-        let asked = "Ask with a CONNECT request of HTTP/1 whose target is a host and a port alone, such as api.example:443.";
-        let inward;
         let todo = match self {
             Self::Head
             | Self::Version
             | Self::Method
             | Self::Target
             | Self::Port
-            | Self::Host(_) => asked,
-            Self::Cut => "Send the whole head of the request before closing the connection.",
-            Self::Late => "Send the head of the request as soon as the connection is made.",
-            Self::TooLong => "Send a shorter head, with fewer or shorter fields.",
-            Self::HostHeader => "Send one Host field, which names the host the tunnel goes to.",
-            Self::Content => {
-                "Send the CONNECT without content, and without a Content-Length or a Transfer-Encoding."
-            }
-            Self::UnlistedPort { .. } => {
-                "Ask for a port the policy lists, or list the port if it is meant to be reached."
-            }
-            Self::Inward(why) => {
-                inward = why.explain(code);
-                inward.todo()
-            }
-            Self::Unreached => {
-                "Check that the host is up and takes connections on that port, then try again."
-            }
-            Self::TimedOut => "Try again later, and check that the host is up.",
+            | Self::Host(_) => explained::explained_tunnel_ask(),
+            Self::Cut => explained::explained_tunnel_cut(),
+            Self::Late => explained::explained_tunnel_late(),
+            Self::TooLong => explained::explained_tunnel_too_long(),
+            Self::HostHeader => explained::explained_tunnel_host_header(),
+            Self::Content => explained::explained_tunnel_content(),
+            Self::UnlistedPort { .. } => explained::explained_tunnel_unlisted_port(),
+            Self::Inward(why) => instead(why),
+            Self::Unreached => explained::explained_tunnel_unreached(),
+            Self::TimedOut => explained::explained_tunnel_timed_out(),
         };
-        Problem::new(
-            code,
-            format!("The tunnel was not opened: {self}."),
-            UNOPENED,
-            todo,
-        )
+        let why = self.sentence();
+        let what = explained::explained_tunnel_what(&why);
+        Problem::saying(code, &what, &explained::explained_tunnel_means(), &todo)
     }
 }
-
-/// What it means that a list of pins is not read.
-const UNPINNED: &str = "No pin of the list is taken, so nothing is sent until it is read.";
 
 /// What is wrong with the list, which a refusal adds its line to as the
 /// detail, and never a part of it: a line that is no pin may be a key
@@ -232,38 +178,43 @@ const UNPINNED: &str = "No pin of the list is taken, so nothing is sent until it
 impl Explain for PinListFault {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLarge { .. } | Self::TooMany { .. } => {
-                "List the pins in use and the next, and take out those of certificates no service shows any more."
-            }
-            Self::NotAPin => {
-                "Write each pin as the SHA-256 of a certificate's DER in 64 lower-case hexadecimal digits, one on each line, and start a comment with #."
-            }
-            Self::Duplicate => {
-                "Take out the pin listed twice, or write the one it was meant to be."
-            }
-            Self::Empty => {
-                "List the pin of the certificate the service shows, or take the pins out of the policy to trust the authorities."
-            }
+            Self::TooLarge { .. } | Self::TooMany { .. } => explained::explained_pins_larger(),
+            Self::NotAPin => explained::explained_pins_not_a_pin(),
+            Self::Duplicate => explained::explained_pins_duplicate(),
+            Self::Empty => explained::explained_pins_empty(),
         };
-        Problem::new(
-            code,
-            format!("The pins are not read: {self}."),
-            UNPINNED,
-            todo,
-        )
+        let why = self.sentence();
+        let what = explained::explained_pins_what(&why);
+        Problem::saying(code, &what, &explained::explained_pins_means(), &todo)
     }
 }
 
-/// `problem` with what is wrong with an entry as its detail, a sentence of
-/// its own, where the fault says more than that the entry is refused.
+/// What is wrong with an entry, which English writes as a sentence of its own,
+/// with a capital and a full stop.
+struct Detail(Message<'static>);
+
+impl fmt::Display for Detail {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let detail = self.0.to_string();
+        let mut letters = detail.chars();
+        for first in letters.next().into_iter().flat_map(char::to_uppercase) {
+            f.write_char(first)?;
+        }
+        write!(f, "{}.", letters.as_str())
+    }
+}
+
+impl Says for Detail {
+    fn said(&self) -> Said<'_> {
+        self.0.said()
+    }
+}
+
+/// `problem` with what is wrong with an entry as its detail, where the fault
+/// says more than that the entry is refused.
 fn detailed(problem: Problem, fault: EntryFault, at: usize) -> Problem {
     match list::detail(fault, at) {
-        Some(detail) => {
-            let mut letters = detail.chars();
-            let first = letters.next().map(|first| first.to_uppercase().to_string());
-            let sentence = format!("{}{}.", first.unwrap_or_default(), letters.as_str());
-            problem.with_detail(&sentence)
-        }
+        Some(detail) => problem.detailed(&Detail(detail)),
         None => problem,
     }
 }
@@ -275,6 +226,8 @@ mod tests {
     use super::*;
     use crate::{Hosts, OneLabel, Origins};
     use lunarlight_http::HostName;
+
+    const UNPINNED: &str = "No pin of the list is taken, so nothing is sent until it is read.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -492,6 +445,10 @@ mod tests {
             "Write it as one label, such as db, and leave out a longer name or an address, which is judged by where it leads."
         );
         assert_eq!(longer.detail(), None);
+        assert_eq!(
+            host.detail_said().map(|said| said.id().to_owned()),
+            Some("egress.entry.at_byte".to_owned())
+        );
 
         let listed = std::iter::repeat_n("https://cdn.example", 11).chain(["cdn.example"]);
         let origin = Origins::new(listed).unwrap_err().explain(INWARD);
@@ -593,6 +550,10 @@ mod tests {
             "The tunnel was not opened: the tunnel's host could not be looked up."
         );
         assert_eq!(problem.detail(), None);
+        assert_eq!(
+            problem.todo(),
+            "Check the name, and that names can be looked up from here."
+        );
         assert!(!format!("{problem:?}").contains("ns1.corp"));
     }
 
@@ -605,6 +566,8 @@ mod tests {
         let why = Inward::Misdirected(refused.clone());
         assert_eq!(why.to_string(), refused.to_string());
         let (problem, own) = (why.explain(INWARD), refused.explain(INWARD));
+        let tunnel = Refused::Inward(why).explain(INWARD);
+        assert_eq!(tunnel.todo(), own.todo());
         assert_eq!(problem.what(), own.what());
         assert_eq!(problem.todo(), own.todo());
         assert_eq!(problem.detail(), own.detail());

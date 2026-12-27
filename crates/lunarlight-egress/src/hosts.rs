@@ -29,12 +29,13 @@
 //! is still refused where it leads inward and the policy does not allow that.
 
 use std::collections::BTreeSet;
-use std::fmt;
 
 use lunarlight_http::host::unrooted;
+use lunarlight_said::Message;
 
 use crate::destination::Destination;
 use crate::list::{self, EntryFault, Refused};
+use crate::messages;
 use crate::outward::Inward;
 
 /// The only hosts a request may lead to, on its first request and on every
@@ -160,24 +161,20 @@ impl NotAHost {
     }
 }
 
-impl fmt::Display for NotAHost {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl NotAHost {
+    fn message(&self) -> Message<'static> {
+        let (place, fault) = (self.place(), self.reason());
+        let detail = messages::entry_at_byte(&fault, self.at());
         // A host with more labels than its list takes is a host on its own.
-        if self.reason() == EntryFault::Labels {
-            let (place, fault, at) = (self.place(), self.reason(), self.at());
-            return write!(f, "host number {place} on the list: {fault}, at byte {at}");
+        if fault == EntryFault::Labels {
+            messages::listed_labels(place, &detail).into_owned()
+        } else {
+            messages::listed_host(place, &detail).into_owned()
         }
-        // Every fault of a host has a detail: only an origin's has none.
-        let detail = list::detail(self.reason(), self.at())
-            .map(|detail| format!(": {detail}"))
-            .unwrap_or_default();
-        write!(
-            f,
-            "host number {} on the list is not a name or an address on its own{detail}",
-            self.place()
-        )
     }
 }
+
+lunarlight_said::says!(NotAHost);
 
 impl std::error::Error for NotAHost {}
 

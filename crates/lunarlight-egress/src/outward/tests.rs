@@ -16,6 +16,10 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
         failed.to_string(),
         "its name could not be looked up: no answer"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&failed).json(),
+        r#"{"id":"egress.inward.unresolved","arguments":{"reason":null}}"#
+    );
     for (why, kind, said) in [
         (
             Inward::Nameless,
@@ -61,7 +65,26 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
         assert_eq!(why.unanswered(), UnansweredKind::Refused);
         assert_eq!(why.to_string(), said);
         assert_eq!(why.kind(), kind);
+        assert_eq!(
+            lunarlight_said::Says::said(&why).id(),
+            format!("egress.inward.{kind}")
+        );
     }
+}
+
+#[test]
+fn a_misdirected_secret_is_said_in_the_secret_s_own_message() {
+    let key: lunarlight_secret::Secret<String> =
+        lunarlight_secret::Secret::named("API_KEY", "tok-4f9a");
+    let key = key.only_to(["api.example"]).unwrap();
+    let refused = key.misdirected(Some("evil.example"), true).unwrap();
+    let why = Inward::Misdirected(refused.clone());
+    let own = lunarlight_said::Says::said(&refused).json();
+    assert_eq!(why.to_string(), refused.to_string());
+    assert_eq!(
+        lunarlight_said::Says::said(&why).json(),
+        format!(r#"{{"id":"egress.inward.misdirected","arguments":{{"refusal":{own}}}}}"#)
+    );
 }
 
 /// Nobody is asked what a name stands for, so the URL is all that is judged.

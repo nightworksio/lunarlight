@@ -25,12 +25,13 @@
 //! another origin, as it is to a browser.
 
 use std::collections::BTreeSet;
-use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
 use lunarlight_url::Url;
 
 use crate::list::{self, EntryFault, Misread, Refused};
+use crate::messages;
 
 /// The origins, beside its own, that a request sent with them may be
 /// redirected to, and the most redirects it follows.
@@ -215,19 +216,16 @@ impl NotAnOrigin {
     }
 }
 
-impl fmt::Display for NotAnOrigin {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "origin number {} on the list is not a scheme and a host, with any port, on their own",
-            self.place()
-        )?;
+impl NotAnOrigin {
+    fn message(&self) -> Message<'static> {
         match list::detail(self.reason(), self.at()) {
-            Some(detail) => write!(f, ": {detail}"),
-            None => Ok(()),
+            Some(detail) => messages::listed_origin_host(self.place(), &detail).into_owned(),
+            None => messages::listed_origin(self.place()),
         }
     }
 }
+
+lunarlight_said::says!(NotAnOrigin);
 
 impl std::error::Error for NotAnOrigin {}
 

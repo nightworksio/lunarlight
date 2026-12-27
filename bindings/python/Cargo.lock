@@ -833,6 +833,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-url",

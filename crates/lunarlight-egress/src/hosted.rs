@@ -6,13 +6,14 @@
 //! here, and a policy that says it is refused: one that was passed over would
 //! read as a guarantee.
 
-use std::fmt;
 use std::future::{Future, pending, ready};
 use std::net::IpAddr;
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timeout, Timer, Timestamp};
+use lunarlight_said::{Message, Sentence};
 
+use crate::messages;
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
 
@@ -156,27 +157,28 @@ impl Unkept {
     }
 }
 
-impl fmt::Display for Unkept {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Names => {
-                "this host looks names up itself, so a policy has to leave them unchecked or allow internal addresses"
-            }
-            Self::SpecialUse => {
-                "names go unchecked here, so a special-use name cannot be looked up and judged by where it leads"
-            }
-            Self::Pins => "this host chooses the certificates it accepts, so none can be pinned",
-            Self::Roots => "this host chooses the authorities it trusts, so none can be added",
-            Self::Identity => {
-                "this host makes the connection itself, so it shows no certificate of the client's"
-            }
-            Self::Proxy => "this host connects by itself, so it goes through no proxy",
-            Self::Deadline => {
-                "this host gives no way to give a request up, so none can be held to a deadline"
-            }
-        })
+impl Unkept {
+    /// What it says, all of which a stranger may read.
+    pub(crate) const fn sentence(self) -> Sentence<'static> {
+        match self {
+            Self::Names => messages::unkept_names(),
+            Self::SpecialUse => messages::unkept_special_use(),
+            Self::Pins => messages::unkept_pins(),
+            Self::Roots => messages::unkept_roots(),
+            Self::Identity => messages::unkept_identity(),
+            Self::Proxy => messages::unkept_proxy(),
+            Self::Deadline => messages::unkept_deadline(),
+        }
     }
 }
+
+impl Unkept {
+    fn message(self) -> Message<'static> {
+        self.sentence().into()
+    }
+}
+
+lunarlight_said::says!(Unkept);
 
 impl std::error::Error for Unkept {}
 
@@ -406,6 +408,10 @@ mod tests {
         ] {
             assert_eq!(unkept.to_string(), said);
             assert_eq!(unkept.kind(), kind);
+            assert_eq!(
+                lunarlight_said::Says::said(&unkept).id(),
+                format!("egress.unkept.{kind}")
+            );
         }
     }
 }

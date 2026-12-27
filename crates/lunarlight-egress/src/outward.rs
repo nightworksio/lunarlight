@@ -33,14 +33,15 @@
 //! wherever a special-use name is looked up, so no resolver is asked for one
 //! and none can say it stands for anywhere else.
 
-use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
+use lunarlight_said::Message;
 use lunarlight_secret::Misdirected;
 
 use crate::destination::{Destination, has_empty_label};
+use crate::messages;
 use crate::one_label::{OneLabel, one_label};
 use crate::policy::{Policy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
@@ -136,39 +137,33 @@ impl Inward {
     }
 }
 
-/// The reason, and never the internal address or the host's own: whoever
-/// chose the URL may be shown the message, and would learn the network's
-/// layout from it one name at a time. Nor the special-use name a host is
-/// under, nor the host that is not listed: the URL the message is shown
-/// beside names it wherever it may be shown, and a caller who held all of a
-/// URL as a secret held its host as one too. A misdirected secret's refusal
-/// names both, in the words of `lunarlight_secret`, since where the secret
-/// would have gone is what its owner has to mend.
-impl fmt::Display for Inward {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Inward {
+    /// The reason, and never the internal address or the host's own: whoever
+    /// chose the URL may be shown the message, and would learn the network's
+    /// layout from it one name at a time. Nor the special-use name a host is
+    /// under, nor the host that is not listed: the URL the message is shown
+    /// beside names it wherever it may be shown, and a caller who held all of a
+    /// URL as a secret held its host as one too. A misdirected secret's refusal
+    /// names both, in the words of `lunarlight_secret`, since where the secret
+    /// would have gone is what its owner has to mend.
+    pub(crate) fn message(&self) -> Message<'_> {
         match self {
-            Self::Nameless => f.write_str("it is not a web address with a host"),
-            Self::Addressed => f.write_str("it names a user, and a credential goes in a header"),
-            Self::Unresolved(why) => why.fmt(f),
-            Self::Nowhere => f.write_str("its host stands for no address that may be reached"),
-            Self::Internal(_) => {
-                f.write_str("its host stands for an address that is not on the internet")
-            }
-            Self::SpecialUse(_) => {
-                f.write_str("its host is a special-use name, which leads nowhere on the internet")
-            }
-            Self::OneLabel => {
-                f.write_str("its host is a name of one label, which no host on the internet has")
-            }
-            Self::Unlisted(_) => f.write_str("its host is not one the policy lists"),
-            Self::Cleartext => {
-                f.write_str("it is not secured, so no secret is sent in its handshake")
-            }
-            Self::Own(_) => f.write_str("its host stands for an address of this host's own"),
-            Self::Misdirected(refused) => refused.fmt(f),
+            Self::Nameless => messages::inward_nameless(),
+            Self::Addressed => messages::inward_addressed(),
+            Self::Unresolved(why) => messages::inward_unresolved(why.reason()),
+            Self::Nowhere => messages::inward_nowhere(),
+            Self::Internal(_) => messages::inward_internal(),
+            Self::SpecialUse(_) => messages::inward_special_use(),
+            Self::OneLabel => messages::inward_one_label(),
+            Self::Unlisted(_) => messages::inward_unlisted(),
+            Self::Cleartext => messages::inward_cleartext(),
+            Self::Own(_) => messages::inward_own(),
+            Self::Misdirected(refused) => messages::inward_misdirected(refused),
         }
     }
 }
+
+lunarlight_said::says!(Inward);
 
 impl std::error::Error for Inward {}
 

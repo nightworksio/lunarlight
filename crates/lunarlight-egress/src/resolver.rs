@@ -3,7 +3,10 @@
 use std::fmt;
 use std::net::IpAddr;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 lunarlight_port::port! {
     /// What says which addresses a name stands for.
@@ -72,11 +75,13 @@ impl Unresolved {
     }
 }
 
-impl fmt::Display for Unresolved {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "its name could not be looked up: {}", self.0)
+impl Unresolved {
+    fn message(&self) -> Message<'_> {
+        messages::inward_unresolved(self.reason())
     }
 }
+
+lunarlight_said::says!(Unresolved);
 
 impl std::error::Error for Unresolved {}
 
@@ -92,6 +97,10 @@ mod tests {
         assert_eq!(
             unresolved.to_string(),
             "its name could not be looked up: no answer in 5s"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&unresolved).json(),
+            r#"{"id":"egress.inward.unresolved","arguments":{"reason":null}}"#
         );
     }
 

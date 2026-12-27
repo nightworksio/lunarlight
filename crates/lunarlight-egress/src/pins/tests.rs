@@ -112,5 +112,9 @@ fn each_fault_has_its_name_and_sentence() {
         assert_eq!(fault.name(), name);
         assert_eq!(Reason::name(fault), name);
         assert_eq!(fault.to_string(), said);
+        assert_eq!(
+            lunarlight_said::Says::said(&fault).id(),
+            format!("egress.pins.{name}")
+        );
     }
 }

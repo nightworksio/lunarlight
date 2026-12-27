@@ -32,6 +32,8 @@ lunarlight-lines.workspace = true
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The ports a connection is made through, which a policy holds as it holds
 # a request.

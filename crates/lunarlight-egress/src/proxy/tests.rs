@@ -84,8 +84,20 @@ fn each_fault_is_named_and_said() {
         assert_eq!(fault.name(), name);
         assert_eq!(refused.to_string(), said);
         assert_eq!(refused.kind(), "not_a_proxy");
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).id(),
+            format!("egress.proxy.{name}")
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&fault).id(),
+            format!("egress.proxy.{name}")
+        );
     }
     assert_eq!(ProxyFault::InTheClear.name(), "in_the_clear");
+    assert_eq!(
+        lunarlight_said::Says::said(&ProxyFault::InTheClear).json(),
+        r#"{"id":"egress.proxy.in_the_clear","arguments":{}}"#
+    );
     assert_eq!(
         ProxyFault::InTheClear.to_string(),
         "its user would be sent in the clear, so it is reached over https or told no user"

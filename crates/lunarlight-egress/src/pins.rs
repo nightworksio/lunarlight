@@ -13,10 +13,11 @@
 //! is, and a pin read wrong is a service that cannot be reached.
 
 use std::collections::BTreeSet;
-use std::fmt;
 
 use lunarlight_lines::{Ends, Reason, Refusal, split};
+use lunarlight_said::{Message, Sentence};
 
+use crate::messages;
 use crate::pin::Pin;
 
 /// What is wrong with a list of pins. None of them holds a part of it, as
@@ -61,18 +62,26 @@ impl PinListFault {
     }
 }
 
-/// What is wrong, without the line it is on, which the refusal adds.
-impl fmt::Display for PinListFault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl PinListFault {
+    /// What is wrong, without the line it is on, which the refusal adds.
+    pub(crate) fn sentence(self) -> Sentence<'static> {
         match self {
-            Self::TooLarge { limit } => write!(f, "the list of pins is longer than {limit} bytes"),
-            Self::NotAPin => f.write_str("the line is not 64 lower-case hexadecimal digits"),
-            Self::Duplicate => f.write_str("the pin is listed on an earlier line already"),
-            Self::TooMany { limit } => write!(f, "the list holds more than {limit} pins"),
-            Self::Empty => f.write_str("the list holds no pin"),
+            Self::TooLarge { limit } => messages::pins_too_large(limit),
+            Self::NotAPin => messages::pins_not_a_pin(),
+            Self::Duplicate => messages::pins_duplicate(),
+            Self::TooMany { limit } => messages::pins_too_many(limit),
+            Self::Empty => messages::pins_empty(),
         }
     }
 }
+
+impl PinListFault {
+    fn message(self) -> Message<'static> {
+        self.sentence().into()
+    }
+}
+
+lunarlight_said::says!(PinListFault);
 
 /// A line ends at `\n` or `\r\n`, as a configuration file's does.
 impl Reason for PinListFault {

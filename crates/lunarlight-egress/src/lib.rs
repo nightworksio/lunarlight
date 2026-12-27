@@ -139,10 +139,17 @@
 
 mod destination;
 mod egress;
+// Written by the generator, and laid out as it lays a file out.
+#[cfg(feature = "problem")]
+#[rustfmt::skip]
+mod explained;
 mod hosted;
 mod hosts;
 mod identity;
 mod list;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod misread;
 mod one_label;
 mod origins;
@@ -174,3 +181,13 @@ pub use policy::{Outward, Policy, Proxy, ProxyCredentials, Roots, SpecialUse};
 pub use proxy::{NotAProxy, ProxyAt, ProxyFault};
 pub use resolver::{DynResolver, Resolver, Unresolved};
 pub use tunnel::{OPENED, Refused, Tunnel, Tunnels};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says
+/// why an address may not be reached, or a policy, a list, a proxy or a
+/// tunnel was refused, in its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

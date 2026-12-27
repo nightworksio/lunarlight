@@ -377,6 +377,10 @@ fn an_answer_never_names_the_internal_address_a_host_stands_for() {
     assert!(answer.ends_with(
         "the tunnel may not be opened: its host stands for an address that is not on the internet"
     ));
+    assert_eq!(
+        lunarlight_said::Says::said(&inside).json(),
+        r#"{"id":"egress.tunnel.inward","arguments":{"reason":{"id":"egress.inward.internal","arguments":{}}}}"#
+    );
 }
 
 #[test]
@@ -392,6 +396,10 @@ fn an_answer_never_says_what_the_resolver_said() {
     );
     assert!(answer.ends_with("\r\n\r\nthe tunnel's host could not be looked up"));
     assert_eq!(refused.kind(), "unresolved");
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"egress.tunnel.unresolved","arguments":{}}"#
+    );
 }
 
 #[test]
@@ -422,6 +430,8 @@ fn each_refusal_says_what_is_wrong_and_never_what_the_head_says() {
         ),
     ] {
         assert_eq!(refusal.to_string(), said);
+        let id = lunarlight_said::Says::said(&refusal).id().to_owned();
+        assert_eq!(id, format!("egress.tunnel.{}", refusal.kind()));
     }
     let host = refused("CONNECT a_secret.out-there:443 HTTP/1.0\r\n\r\n");
     assert_eq!(host, "host");
@@ -434,6 +444,7 @@ fn each_refusal_says_what_is_wrong_and_never_what_the_head_says() {
         "{said}"
     );
     assert!(!said.contains("secret"), "{said}");
+    assert_eq!(lunarlight_said::Says::said(&why).id(), "egress.tunnel.host");
 }
 
 #[test]

@@ -175,6 +175,10 @@ fn a_refused_entry_is_named_by_its_place_and_never_shown() {
         "origin number 1 on the list is not a scheme and a host, \
          with any port, on their own"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"egress.listed.origin","arguments":{"place":1}}"#
+    );
     assert!(write!(Refusing, "{refused}").is_err());
     let named = Origins::new(["https://a_b.example"]).unwrap_err();
     assert_eq!(
@@ -182,6 +186,10 @@ fn a_refused_entry_is_named_by_its_place_and_never_shown() {
         "origin number 1 on the list is not a scheme and a host, \
          with any port, on their own: the host name holds a character \
          other than a letter, digit, hyphen or dot, at byte 9"
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&named).id(),
+        "egress.listed.origin_host"
     );
 }
 
