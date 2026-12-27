@@ -41,12 +41,16 @@
 //    name is not held to them unless it is the key's own (RFC 5280, section 6.1.4). Names are asked
 //    last, so only what a root vouches for costs a comparison, and where several roots signed the
 //    last certificate, one whose constraints are met is enough.
+// 7. Where the caller hands over revocation lists (`Check.against`), a list of its issuer's answers
+//    for each certificate and takes none back, as `RevocationList` says. A certificate nobody
+//    answers for is refused.
 //
 // The roots are held to no dates. A root is a trust anchor the caller chose, a name and a key, and
 // not a certificate the chain relies on for its validity (RFC 5280, section 6.1.1, takes the
 // anchor's name and key alone), so one past its own dates still anchors a chain.
 //
-// Nothing here asks anybody anything: no revocation list is fetched, and the roots are the caller's.
+// Nothing here asks anybody anything: the caller fetches each revocation list from where
+// `Certificate.revocationPoints` says it is, and the roots are the caller's.
 //
 // A certificate is made here too, signed by its own key for the names and the addresses a server is
 // reached by (`SelfSigned`), for a party that pins it, by the SHA-256 of its DER, rather than
@@ -54,14 +58,12 @@
 
 import { type Bytes, same, secondsOf, textOf } from '@nightworksio/lunarlight-bytes';
 
-import { type Algorithm, type KeyKind, curveOf } from './algorithm.ts';
+import type { Algorithm } from './algorithm.ts';
 import {
     BIT_STRING,
     BOOLEAN,
     IA5_STRING,
     INTEGER,
-    NULL,
-    OCTET_STRING,
     OID,
     PRINTABLE_STRING,
     Reader,
@@ -75,15 +77,24 @@ import {
     whole,
     write,
 } from './der.ts';
-import { signatureFromDer } from './ecdsa.ts';
-import type { Verify } from './jws.ts';
 import { PublicKey } from './public.ts';
-import { NameConstraints, constrained } from './x509/constraints.ts';
-import { ChainError, X509Error } from './x509/errors.ts';
+import { NameConstraints } from './x509/constraints.ts';
+import { X509Error } from './x509/errors.ts';
 import { boolean, dotted, keyUsage, validity } from './x509/fields.ts';
 import { type AlternativeName, alternativeNames } from './x509/names.ts';
+import {
+    type Sealed,
+    extensionsOf,
+    malformed,
+    name,
+    serialOf,
+    signedAs,
+    signedOf,
+} from './x509/parts.ts';
+import { points } from './x509/revocation.ts';
 
 export { Authority } from './x509/authority.ts';
+export { ACCEPTED, Check } from './x509/chain.ts';
 export { NameConstraints } from './x509/constraints.ts';
 export { ChainError, type ChainReason, X509Error, type X509Reason } from './x509/errors.ts';
 export { type AlternativeName, MOST_NAMES, alternativeNames } from './x509/names.ts';
@@ -98,6 +109,7 @@ export {
     type PublicOf,
     SelfSigned,
 } from './x509/made.ts';
+export { MOST_LIST_BYTES, RevocationList } from './x509/revocation.ts';
 
 /**
  * The most bytes a certificate is read from: room for one that carries the longest ML-DSA key and
@@ -111,15 +123,13 @@ export const MOST_CHAIN = 10;
 /** The most extensions a certificate carries, and the most attributes a name holds. */
 export const MOST_PARTS = 64;
 
-/** The most bytes of a serial number (RFC 5280, section 4.1.2.2). */
-const MOST_SERIAL_BYTES = 20;
-
 /** The extensions read here, by their object identifiers. */
 const BASIC_CONSTRAINTS = '2.5.29.19';
 const KEY_USAGE = '2.5.29.15';
 const EXTENDED_KEY_USAGE = '2.5.29.37';
 const SUBJECT_ALT_NAME = '2.5.29.17';
 const NAME_CONSTRAINTS = '2.5.29.30';
+const DISTRIBUTION_POINTS = '2.5.29.31';
 
 /**
  * The extensions a certificate may mark critical: those read here, the policies, which nothing is
@@ -142,6 +152,9 @@ const VERSION_3 = write(INTEGER, Uint8Array.of(2));
 /** The bit of a key usage that lets a key sign certificates. */
 const KEY_CERT_SIGN = 0x04;
 
+/** The bit of a key usage that lets a key sign revocation lists. */
+const LIST_SIGN = 0x02;
+
 /** The tags a name's value is text under. */
 const TEXT: ReadonlySet<number> = new Set([UTF8_STRING, PRINTABLE_STRING, IA5_STRING]);
 
@@ -152,117 +165,6 @@ const TEXT: ReadonlySet<number> = new Set([UTF8_STRING, PRINTABLE_STRING, IA5_ST
  * `negative_serial` and the second as `null_parameters`.
  */
 export type Reading = 'lenient' | 'strict';
-
-/**
- * What a certificate's signature algorithm names: the scheme and its hash, which with the issuer's
- * key is an algorithm; `other` for one not read here, such as RSASSA-PSS, whose parameters say
- * which hash.
- */
-type Signed =
-    | 'rsa-sha1'
-    | 'rsa-sha256'
-    | 'rsa-sha384'
-    | 'rsa-sha512'
-    | 'ecdsa-sha256'
-    | 'ecdsa-sha384'
-    | 'ed25519'
-    | 'ml-dsa-44'
-    | 'ml-dsa-65'
-    | 'ml-dsa-87'
-    | 'other';
-
-/** The algorithms by their object identifiers. */
-const SIGNED: Readonly<Record<string, Signed>> = {
-    '1.2.840.113549.1.1.5': 'rsa-sha1',
-    '1.2.840.113549.1.1.11': 'rsa-sha256',
-    '1.2.840.113549.1.1.12': 'rsa-sha384',
-    '1.2.840.113549.1.1.13': 'rsa-sha512',
-    '1.2.840.10045.4.3.2': 'ecdsa-sha256',
-    '1.2.840.10045.4.3.3': 'ecdsa-sha384',
-    '1.3.101.112': 'ed25519',
-    '2.16.840.1.101.3.4.3.17': 'ml-dsa-44',
-    '2.16.840.1.101.3.4.3.18': 'ml-dsa-65',
-    '2.16.840.1.101.3.4.3.19': 'ml-dsa-87',
-};
-
-/**
- * The algorithm a key of each kind signs under each name, where it is one: ECDSA is named by its
- * hash alone, and the curve is the key's.
- */
-const SIGNS: Readonly<Partial<Record<Signed, Partial<Record<KeyKind, Algorithm>>>>> = {
-    'rsa-sha1': { rsa: 'RsaPkcs1Sha1' },
-    'rsa-sha256': { rsa: 'RsaPkcs1Sha256' },
-    'rsa-sha384': { rsa: 'RsaPkcs1Sha384' },
-    'rsa-sha512': { rsa: 'RsaPkcs1Sha512' },
-    'ecdsa-sha256': { ec_p256: 'EcdsaP256Sha256', ec_p384: 'EcdsaP384Sha256' },
-    'ecdsa-sha384': { ec_p256: 'EcdsaP256Sha384', ec_p384: 'EcdsaP384Sha384' },
-    ed25519: { ed25519: 'Ed25519' },
-    'ml-dsa-44': { ml_dsa_44: 'MlDsa44' },
-    'ml-dsa-65': { ml_dsa_65: 'MlDsa65' },
-    'ml-dsa-87': { ml_dsa_87: 'MlDsa87' },
-};
-
-/**
- * The algorithm an `AlgorithmIdentifier` whose content is `content` names, read as `reading` says.
- * An RSA algorithm takes a `NULL` or no parameters, as RFC 4055 lets a writer write either; ECDSA
- * takes none and, read leniently, a `NULL`, which RFC 5758 has a writer leave out and some
- * authenticators write; every other takes none.
- */
-function signedOf(content: Bytes, reading: Reading): Signed {
-    const reader = new Reader(content);
-    const named = dotted(reader.element(OID)) ?? malformed();
-    const signed = Object.hasOwn(SIGNED, named) ? SIGNED[named] : undefined;
-    if (signed === undefined) {
-        return 'other';
-    }
-    const ecdsa = signed.startsWith('ecdsa-');
-    const nulls = ecdsa || signed.startsWith('rsa-') ? reader.optional(NULL) : undefined;
-    if ((nulls?.length ?? 0) > 0 || !reader.empty()) {
-        return malformed();
-    }
-    // The shape is asked first, so that a parameter that is no `NULL` is malformed however a
-    // certificate is read.
-    if (ecdsa && nulls !== undefined && reading === 'strict') {
-        throw new X509Error('null_parameters');
-    }
-    return signed;
-}
-
-/**
- * The magnitude of the serial number whose `INTEGER` has the content `content`, in its fewest
- * bytes, and whether it is negative: written in its fewest bytes, neither zero nor of more than
- * {@link MOST_SERIAL_BYTES} bytes of magnitude.
- */
-function serialOf(content: Bytes): [Bytes, boolean] {
-    const [first = 0, second = 0] = content;
-    const negative = first >= 0x80;
-    let magnitude: Bytes | undefined;
-    if (negative) {
-        // DER writes a negative number in its fewest bytes: a leading `ff` only where the next
-        // byte would read as positive.
-        if (first === 0xff && second >= 0x80) {
-            return malformed();
-        }
-        // Its magnitude is its two's complement, taken from the last byte up; its first byte is
-        // at least `80`, so nothing carries past it.
-        const complement = content.map((byte) => ~byte & 0xff);
-        for (let at = complement.length - 1; at >= 0; at -= 1) {
-            complement[at] = (Number(complement[at]) + 1) & 0xff;
-            if (complement[at] !== 0) {
-                break;
-            }
-        }
-        const start = complement.findIndex((byte) => byte !== 0);
-        magnitude = complement.subarray(start);
-    } else {
-        magnitude = unsigned(content);
-    }
-    // Zero is written as the one byte `00`, whose magnitude is no bytes.
-    if (magnitude === undefined || magnitude.length > MOST_SERIAL_BYTES || magnitude.length === 0) {
-        return malformed();
-    }
-    return [magnitude, negative];
-}
 
 /** One attribute of a name: its type and its value. */
 export class Attribute {
@@ -418,11 +320,10 @@ export class BasicConstraints {
 
 /** What a certificate is read into, but for its bytes. */
 interface Parts {
-    readonly signed: Bytes;
+    readonly sealed: Sealed;
     readonly version: number;
     readonly serial: Bytes;
     readonly negativeSerial: boolean;
-    readonly signedWith: Signed;
     readonly issuer: Name;
     readonly subject: Name;
     readonly notBefore: number;
@@ -432,11 +333,7 @@ interface Parts {
     readonly constraints: BasicConstraints | undefined;
     readonly usage: number | undefined;
     readonly purposes: readonly string[] | undefined;
-    readonly signature: Bytes;
 }
-
-/** What a certificate is read into, which the chain's check reads too. */
-let partsOf: (certificate: Certificate) => Parts;
 
 /** A certificate, read. */
 export class Certificate {
@@ -446,10 +343,6 @@ export class Certificate {
     private constructor(der: Bytes, parts: Parts) {
         this.#der = der;
         this.#parts = parts;
-    }
-
-    static {
-        partsOf = (certificate) => certificate.#parts;
     }
 
     /**
@@ -524,11 +417,10 @@ export class Certificate {
             return malformed();
         }
         return new Certificate(copy, {
-            signed: signed.encoded,
+            sealed: { with: signedWith, bytes: signed.encoded, signature },
             version,
             serial,
             negativeSerial,
-            signedWith,
             issuer,
             subject,
             notBefore,
@@ -538,8 +430,12 @@ export class Certificate {
             constraints: parsed(extensions, BASIC_CONSTRAINTS, basicConstraints),
             usage: parsed(extensions, KEY_USAGE, keyUsage),
             purposes: parsed(extensions, EXTENDED_KEY_USAGE, purposesOf),
-            signature,
         });
+    }
+
+    /** What of it its issuer signed, for the key of an authority to be held to. @internal */
+    sealed(): Sealed {
+        return this.#parts.sealed;
     }
 
     /** The certificate as it was read, a copy. */
@@ -624,6 +520,12 @@ export class Certificate {
         return usage === undefined || (usage & KEY_CERT_SIGN) !== 0;
     }
 
+    /** Whether its key may sign revocation lists: where it says what its key may do, it says this. */
+    maySignLists(): boolean {
+        const usage = this.#parts.usage;
+        return usage === undefined || (usage & LIST_SIGN) !== 0;
+    }
+
     /** The purposes its extended key usage names, as dotted decimal, where it carries one. */
     purposes(): readonly string[] | undefined {
         return this.#parts.purposes;
@@ -649,9 +551,21 @@ export class Certificate {
         return held === undefined ? undefined : NameConstraints.read(held.value());
     }
 
+    /**
+     * The URIs its issuer publishes its whole revocation list at, in the order the certificate
+     * names them. A point that holds the list for some reasons alone, or another authority's list,
+     * is passed over, and so is one named by anything but a URI. An extension that is not written as
+     * RFC 5280 writes it names none, so a chain checked against lists is refused for the one that
+     * was never found, rather than taken.
+     */
+    revocationPoints(): string[] {
+        const held = this.extension(DISTRIBUTION_POINTS);
+        return held === undefined ? [] : points(held.value());
+    }
+
     /** The algorithm a certificate signed by `key` is signed under, where its name and that key make one. */
     signedWith(key: PublicKey): Algorithm | undefined {
-        return SIGNS[this.#parts.signedWith]?.[key.kind()];
+        return signedAs(this.#parts.sealed, key);
     }
 
     /** Whether every extension it marks critical is one understood here. */
@@ -669,172 +583,6 @@ export class Certificate {
 }
 
 /**
- * The algorithms a chain is checked under unless the caller says otherwise: every one a certificate
- * is signed under, but RSA over SHA-1, whose collisions are made to order.
- */
-export const ACCEPTED: readonly Algorithm[] = [
-    'RsaPkcs1Sha256',
-    'RsaPkcs1Sha384',
-    'RsaPkcs1Sha512',
-    'EcdsaP256Sha256',
-    'EcdsaP256Sha384',
-    'EcdsaP384Sha256',
-    'EcdsaP384Sha384',
-    'Ed25519',
-    'MlDsa44',
-    'MlDsa65',
-    'MlDsa87',
-];
-
-/** How a chain is checked: to which roots, at what moment, under which algorithms, and whether the key's own certificate is held to its dates. */
-export class Check {
-    readonly #roots: readonly Certificate[];
-    readonly #now: Date;
-    readonly #accepted: readonly Algorithm[];
-    readonly #keysDates: boolean;
-
-    /** A check to `roots` at `now`, under {@link ACCEPTED}, with every certificate held to its dates. */
-    constructor(
-        roots: readonly Certificate[],
-        now: Date,
-        accepted: readonly Algorithm[] = ACCEPTED,
-        keysDates = true,
-    ) {
-        this.#roots = roots;
-        this.#now = now;
-        this.#accepted = accepted;
-        this.#keysDates = keysDates;
-    }
-
-    /** The same check under the algorithms `accepted` alone: RSA over SHA-1 among them, for a chain an old authenticator carries. */
-    accepting(accepted: readonly Algorithm[]): Check {
-        return new Check(this.#roots, this.#now, accepted, this.#keysDates);
-    }
-
-    /** The same check, with the dates of the key's own certificate set aside, which the device that made the key wrote. */
-    ignoringTheKeysDates(): Check {
-        return new Check(this.#roots, this.#now, this.#accepted, false);
-    }
-
-    /**
-     * That `chain`, the key's own certificate first, vouches for its key, as `verify` checks its
-     * signatures. It throws the {@link ChainError} of the first rule of the module it breaks.
-     */
-    async verify(verify: Verify, chain: readonly Certificate[]): Promise<void> {
-        const last = chain.at(-1);
-        if (last === undefined) {
-            throw new ChainError('empty');
-        }
-        if (chain.length > MOST_CHAIN) {
-            throw new ChainError('too_long');
-        }
-        if (!chain.every((certificate) => certificate.understood())) {
-            throw new ChainError('critical_extension');
-        }
-        const dated = chain.filter((_, at) => this.#keysDates || at > 0);
-        if (!dated.every((certificate) => certificate.holdsAt(this.#now))) {
-            throw new ChainError('out_of_date');
-        }
-        await this.#linked(verify, chain);
-        await this.#rooted(verify, last, chain);
-    }
-
-    /**
-     * That each certificate of `chain` after the first is an authority that signed the one before
-     * it, checked from the key's own up, one at a time, so the error is the first link's that
-     * breaks a rule.
-     */
-    async #linked(verify: Verify, chain: readonly Certificate[]): Promise<void> {
-        for (const [at, upper] of chain.entries()) {
-            const lower = chain[at - 1];
-            if (lower === undefined) {
-                continue;
-            }
-            if (!lower.issuer().is(upper.subject())) {
-                throw new ChainError('unlinked');
-            }
-            const constraints = upper.basicConstraints();
-            if (constraints?.authority() !== true || !upper.maySignCertificates()) {
-                throw new ChainError('not_an_authority');
-            }
-            // `at - 1` authorities stand between this one and the key's own certificate.
-            if (at - 1 > (constraints.longestPath() ?? Infinity)) {
-                throw new ChainError('path_too_long');
-            }
-            await signedBy(lower, upper.key(), verify, this.#accepted);
-        }
-    }
-
-    /**
-     * That a root of the check signed `last`, the last certificate of `chain`, and that every
-     * certificate of the chain bears only names it and the authorities below it may vouch for: a
-     * {@link ChainError} of `no_root` where none signed it, and of the names where one did.
-     */
-    async #rooted(verify: Verify, last: Certificate, chain: readonly Certificate[]): Promise<void> {
-        let refused = new ChainError('no_root');
-        for (const root of this.#roots) {
-            const itself =
-                chain.length === 1 &&
-                last.subject().is(root.subject()) &&
-                last.key().equals(root.key());
-            // A root of the issuer's name that did not sign it is no root of it.
-            if (last.issuer().is(root.subject()) && !itself) {
-                try {
-                    await signedBy(last, root.key(), verify, this.#accepted);
-                } catch {
-                    // Another root of the name may have signed it.
-                    continue;
-                }
-                const outside = constrained(chain, root);
-                if (outside === undefined) {
-                    return;
-                }
-                // Another issue of the root may constrain nothing.
-                refused = new ChainError(outside);
-            }
-        }
-        throw refused;
-    }
-}
-
-/**
- * That `key` signed `certificate`, as `verify` checks it, under an algorithm among `accepted`: a
- * {@link ChainError} of `unaccepted_algorithm` where it is signed under another, and of `unsigned`
- * where the signature is not the key's or `verify` refuses the key.
- */
-async function signedBy(
-    certificate: Certificate,
-    key: PublicKey,
-    verify: Verify,
-    accepted: readonly Algorithm[],
-): Promise<void> {
-    const algorithm = certificate.signedWith(key);
-    if (algorithm === undefined || !accepted.includes(algorithm)) {
-        throw new ChainError('unaccepted_algorithm');
-    }
-    const { signed, signature } = partsOf(certificate);
-    // X.509 writes an ECDSA signature as DER, and the ports take `r` and `s` at the length of the
-    // curve.
-    const curve = curveOf(key.kind());
-    const fixed = curve === undefined ? signature : signatureFromDer(curve, signature);
-    let holds = false;
-    try {
-        holds =
-            fixed !== undefined &&
-            (await verify(algorithm, key, new Uint8Array(signed), new Uint8Array(fixed)));
-    } catch {
-        // A key the implementation refuses signed nothing.
-    }
-    if (!holds) {
-        throw new ChainError('unsigned');
-    }
-}
-
-function malformed(): never {
-    throw new X509Error('malformed');
-}
-
-/**
  * What `parse` reads of the extension of the type `oid` among `extensions`, where there is one: an
  * {@link X509Error} of `malformed` where it is not written as it is read.
  */
@@ -845,53 +593,6 @@ function parsed<T>(
 ): T | undefined {
     const found = extensions.find((extension) => extension.oid() === oid);
     return found === undefined ? undefined : (parse(found.value()) ?? malformed());
-}
-
-/** The name the next element of `reader` is. */
-function name(reader: Reader): Name {
-    const element = reader.any();
-    const read =
-        element?.tag === SEQUENCE ? Name.read(element.encoded, element.content) : undefined;
-    if (read === undefined) {
-        return malformed();
-    }
-    if (read.attributes().length > MOST_PARTS) {
-        throw new X509Error('too_large');
-    }
-    return read;
-}
-
-/** The extensions `written`, the content of `[3]`, holds: at least one, at most {@link MOST_PARTS}, and no type twice. */
-function extensionsOf(written: Bytes): Extension[] {
-    const list = new Reader(whole(written, SEQUENCE) ?? malformed());
-    const read: Extension[] = [];
-    while (!list.empty()) {
-        if (read.length === MOST_PARTS) {
-            throw new X509Error('too_large');
-        }
-        const extension = extensionOf(list.element(SEQUENCE)) ?? malformed();
-        if (read.some((other) => other.oid() === extension.oid())) {
-            return malformed();
-        }
-        read.push(extension);
-    }
-    return read.length === 0 ? malformed() : read;
-}
-
-/**
- * The extension whose `SEQUENCE` has the content `content`. A `critical` of `FALSE`, which DER
- * leaves out as the default, is read as it is written, as every reader of certificates reads it.
- */
-function extensionOf(content: Bytes | undefined): Extension | undefined {
-    // Nothing, where the element is no `SEQUENCE`, is read as no type.
-    const reader = new Reader(content);
-    const oid = dotted(reader.element(OID));
-    const flag = reader.optional(BOOLEAN);
-    const critical = flag === undefined ? false : boolean(flag);
-    const value = reader.element(OCTET_STRING);
-    return oid === undefined || critical === undefined || value === undefined || !reader.empty()
-        ? undefined
-        : new Extension(oid, critical, value);
 }
 
 /** The basic constraints `value` writes: whether it is an authority, and the length of path it allows, which only an authority's may say. */

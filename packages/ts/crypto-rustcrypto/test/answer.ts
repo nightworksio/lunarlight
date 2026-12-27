@@ -107,7 +107,9 @@ export async function answer(input: Fields): Promise<unknown> {
         return verified(input);
     }
     if (path.startsWith('x509/chain/')) {
-        return chained(fields(input, ['case', 'chain', 'roots', 'now', 'accepted', 'keys_dates']));
+        return chained(
+            fields(input, ['case', 'chain', 'roots', 'now', 'accepted', 'keys_dates', 'lists']),
+        );
     }
     if (path.startsWith('x5c/')) {
         fields(input, ['case', 'token', 'algorithm', 'roots', 'now']);
@@ -329,6 +331,10 @@ async function chained(input: Fields): Promise<unknown> {
     }
     if (input['keys_dates'] === false) {
         check = check.ignoringTheKeysDates();
+    }
+    if ('lists' in input) {
+        const lists = list(input['lists']);
+        check = check.against(lists.map((one) => x509.RevocationList.read(bytes(one))));
     }
     await check.verify(verify, certificates(input['chain']));
     return true;

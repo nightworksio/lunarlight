@@ -70,7 +70,7 @@ export function alternativeNames(value: Bytes): AlternativeName[] {
  * The name of the tag `tag` around `content`. RFC 5280 tags each kind in place of its type's own
  * tag, but a `directoryName`, whose type is a `CHOICE` and which is tagged around.
  */
-function generalName(tag: number, content: Bytes): AlternativeName | undefined {
+export function generalName(tag: number, content: Bytes): AlternativeName | undefined {
     switch (tag) {
         case explicit(0):
             return other(content);

@@ -154,6 +154,10 @@ test('every refusal has a name and says what it is', () => {
             'unreadable_constraints',
             "the certificate's name constraints are not written as RFC 5280 writes them",
         ],
+        [
+            'unreadable_list',
+            'the bytes are not one certificate revocation list in DER that is read here',
+        ],
     ];
     for (const [kind, message] of certificates) {
         const error = new X509Error(kind);
@@ -190,6 +194,11 @@ test('every refusal has a name and says what it is', () => {
         [
             'outside_constraints',
             'a certificate of the chain bears a name its authority may not vouch for',
+        ],
+        ['revoked', 'a certificate of the chain is one its issuer has taken back'],
+        [
+            'revocation_unknown',
+            'no revocation list answers for a certificate of the chain at this moment',
         ],
     ];
     for (const [kind, message] of chains) {

@@ -106,6 +106,12 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   every authority in it and of its root: a name outside them is refused as
   `outside_constraints`, and one that cannot be compared as
   `uncompared_name`.
+- `x509.RevocationList.read` reads a certificate revocation list within
+  1 MiB, or refuses it as `unreadable_list`. `Check.against` holds each
+  certificate of a chain to its issuer's list: one a list names is
+  `revoked`, and one no list answers for is `revocation_unknown`.
+  `revocationPoints` of a certificate says where its issuer publishes one,
+  for the caller to fetch.
 - `x509.Authority.of` is an authority the caller holds, its certificate and
   its key, and `issue` the certificate an `x509.SelfSigned` asks for, signed
   by that key for another's public key. A name outside the authority's
@@ -250,7 +256,7 @@ a certificate from at most 16 KiB with 64 extensions, and a chain of at
 most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/`, `jws/`, `x509/read/`, `x509/names/`, `vapid/key/`, `vapid/subject/`, `parts/`,
+`jwk-set/`, `jws/`, `x509/read/`, `x509/list/`, `x509/points/`, `x509/names/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 `digest/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`,
 `jwk-write/` and `password/`.
 

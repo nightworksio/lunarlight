@@ -22,7 +22,7 @@ export function validity(reader: Reader): [number, number] | undefined {
  * RFC 5280 has a certificate write them; in seconds since the Unix epoch. The days are counted by
  * `calendar` rather than by `Date`, which reads the years 0 to 99 as of the 1900s.
  */
-function moment(reader: Reader): number | undefined {
+export function moment(reader: Reader): number | undefined {
     const tag = reader.peek();
     const century = tag === UTC_TIME;
     const written = century || tag === GENERALIZED_TIME ? reader.element(tag) : undefined;

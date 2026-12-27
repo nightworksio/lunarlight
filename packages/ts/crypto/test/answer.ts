@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/` (a key read raw by its kind or from a secret's text by its algorithm among them),
-// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `x509/names/`, `vapid/key/`, `vapid/subject/`, `parts/`,
+// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `x509/list/`, `x509/points/`, `x509/names/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 // `digest/`, `hash/`, `bucket/`, `rollout/`, `jwk-write/`, `password/` and `coded-read/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
@@ -158,6 +158,14 @@ export async function answer(input: Fields): Promise<unknown> {
             .alternativeNames()
             .map((name) => [name.kind, borne(name)]);
     }
+    if (path.startsWith('x509/list/')) {
+        fields(input, ['case', 'der']);
+        return revocationList(bytes(input['der']));
+    }
+    if (path.startsWith('x509/points/')) {
+        fields(input, ['case', 'der']);
+        return x509.Certificate.read(bytes(input['der'])).revocationPoints();
+    }
     if (path.startsWith('algorithm/')) {
         fields(input, ['case', 'jws', 'http', 'cose']);
         const found =
@@ -293,6 +301,18 @@ function certificate(der: Bytes, reading: x509.Reading | undefined): unknown {
                   },
         may_sign_certificates: read.maySignCertificates(),
         purposes: read.purposes() ?? null,
+    };
+}
+
+/** What `x509/list/` answers: the revocation list `der` is, as the vector writes one. */
+function revocationList(der: Bytes): unknown {
+    const read = x509.RevocationList.read(der);
+    return {
+        issuer: attributes(read.issuer()),
+        this_update: read.thisUpdate(),
+        next_update: read.nextUpdate(),
+        understood: read.understood(),
+        revoked: read.size,
     };
 }
 

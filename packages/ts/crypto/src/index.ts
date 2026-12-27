@@ -67,7 +67,8 @@
  *   that pins it rather than trusting a root, or issued by an authority the caller holds
  *   (`x509.Authority`), which refuses a name outside its name constraints, as a chain's check does
  *   (`x509.NameConstraints`); and the names a certificate bears are read each by its kind
- *   (`x509.AlternativeName`).
+ *   (`x509.AlternativeName`). A chain is held to its issuers' revocation lists where the caller
+ *   hands them over (`x509.RevocationList`), and refused where none answers for a certificate.
  */
 
 export {

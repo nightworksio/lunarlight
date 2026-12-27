@@ -107,7 +107,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // BLAKE2b beneath it and bcrypt's Blowfish, whose tables are worked out from π, near 5,000 of
     // it; SHA-256 is `bytes`'. Raised for a certificate's names read by their kinds, a chain held
     // to its authorities' name constraints, and a certificate an authority issues, near 2,400 of it.
-    crypto: 25_400,
+    // Raised near 800 for a revocation list read and a chain held to its issuers' lists.
+    crypto: 26_200,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a

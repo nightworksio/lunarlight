@@ -65,6 +65,10 @@ test('as many names are read of a certificate as the Rust crate reads', () => {
     expect(tables('crypto')['X509_MOST_NAMES']).toBe(x509.MOST_NAMES);
 });
 
+test('as many bytes are read of a revocation list as the Rust crate reads', () => {
+    expect(tables('crypto')['X509_MOST_LIST_BYTES']).toBe(x509.MOST_LIST_BYTES);
+});
+
 test('a certificate is made within the dates and the common name the Rust crate makes it with', () => {
     expect(tables('crypto')['X509_MADE']).toEqual({
         first_second: x509.FIRST_SECOND,

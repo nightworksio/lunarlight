@@ -9,7 +9,8 @@ export type X509Reason =
     | 'negative_serial'
     | 'null_parameters'
     | 'unreadable_name'
-    | 'unreadable_constraints';
+    | 'unreadable_constraints'
+    | 'unreadable_list';
 
 const X509_SAYS: Readonly<Record<X509Reason, string>> = {
     too_large: 'the certificate is larger than a certificate is read from',
@@ -21,6 +22,7 @@ const X509_SAYS: Readonly<Record<X509Reason, string>> = {
     unreadable_name: "one of the certificate's alternative names is not written as its kind is",
     unreadable_constraints:
         "the certificate's name constraints are not written as RFC 5280 writes them",
+    unreadable_list: 'the bytes are not one certificate revocation list in DER that is read here',
 };
 
 /**
@@ -29,7 +31,7 @@ const X509_SAYS: Readonly<Record<X509Reason, string>> = {
  * certificate as the module says; read strictly, `negative_serial` and `null_parameters`; and,
  * asked for its names or its name constraints, `unreadable_name` where one of the names is not
  * written as its kind is, and `unreadable_constraints` where the constraints are not written as RFC
- * 5280 writes them.
+ * 5280 writes them. A revocation list that is not read is `unreadable_list`.
  */
 export class X509Error extends Error {
     override readonly name = 'X509Error';
@@ -56,7 +58,9 @@ export type ChainReason =
     | 'no_root'
     | 'unreadable_constraints'
     | 'uncompared_name'
-    | 'outside_constraints';
+    | 'outside_constraints'
+    | 'revoked'
+    | 'revocation_unknown';
 
 const CHAIN_SAYS: Readonly<Record<ChainReason, string>> = {
     empty: 'the chain holds no certificate',
@@ -77,6 +81,8 @@ const CHAIN_SAYS: Readonly<Record<ChainReason, string>> = {
     uncompared_name:
         "a certificate of the chain bears a name that cannot be held to its authority's name constraints",
     outside_constraints: 'a certificate of the chain bears a name its authority may not vouch for',
+    revoked: 'a certificate of the chain is one its issuer has taken back',
+    revocation_unknown: 'no revocation list answers for a certificate of the chain at this moment',
 };
 
 /** Why a chain does not vouch for its key, by the first rule it breaks. */
