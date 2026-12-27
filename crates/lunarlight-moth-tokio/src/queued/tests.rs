@@ -33,6 +33,11 @@ struct Held {
 }
 
 fn held(form: LogForm, ending: Duration) -> Held {
+    holding(form, (2, MOST_BYTES), ending)
+}
+
+/// The same, of a sink that holds as many lines and bytes as `most` says.
+fn holding(form: LogForm, most: (usize, usize), ending: Duration) -> Held {
     let ((asking, asked), (letting, let_go)) = (channel(), channel());
     let written = Arc::new(Mutex::new(Vec::new()));
     let out = Slow {
@@ -40,7 +45,7 @@ fn held(form: LogForm, ending: Duration) -> Held {
         let_go,
         written: Arc::clone(&written),
     };
-    let sink = Queued::holding(form, out, 2, ending).unwrap();
+    let sink = Queued::holding(form, out, most, ending).unwrap();
     Held {
         sink,
         asked,
@@ -90,6 +95,56 @@ fn a_line_that_comes_while_the_queue_is_full_is_lost_and_said_to_be() {
 }
 
 #[test]
+fn a_line_that_does_not_fit_the_bytes_left_is_lost_alone_until_one_is_written() {
+    // Each line is `info `, its text and a line end.
+    let Held {
+        sink,
+        asked,
+        letting,
+        written,
+    } = holding(LogForm::Text, (9, 14), LONG);
+    sink.write(&line("a"));
+    asked.recv_timeout(LONG).unwrap();
+    // Seven bytes are left: eight do not fit, seven do, and then none.
+    for text in ["bc", "d", "e"] {
+        sink.write(&line(text));
+    }
+    assert_eq!(format!("{sink:?}"), "Queued { form: Text, lost: 2, .. }");
+    // The first is written, and what was lost is said: three times asked.
+    letting.send(()).unwrap();
+    asked.recv_timeout(LONG).unwrap();
+    // It gave its seven bytes back, and no more.
+    for text in ["fg", "h"] {
+        sink.write(&line(text));
+    }
+    assert_eq!(format!("{sink:?}"), "Queued { form: Text, lost: 1, .. }");
+    drop(letting);
+    drop(sink);
+    let written = String::from_utf8(written.lock().unwrap().clone()).unwrap();
+    let said: Vec<&str> = written
+        .lines()
+        .filter(|line| line.starts_with("info"))
+        .collect();
+    assert_eq!(said, ["info a", "info d", "info h"]);
+}
+
+#[test]
+fn a_line_there_is_no_place_for_takes_none_of_the_bytes() {
+    let Held {
+        sink,
+        asked,
+        letting,
+        ..
+    } = holding(LogForm::Text, (1, 21), LONG);
+    sink.write(&line("a"));
+    asked.recv_timeout(LONG).unwrap();
+    sink.write(&line("b"));
+    sink.write(&line("c"));
+    assert_eq!(sink.waiting.load(Ordering::Relaxed), 14);
+    drop(letting);
+}
+
+#[test]
 fn an_output_that_never_takes_a_line_is_waited_for_no_longer_than_told() {
     let Held {
         sink,
@@ -126,5 +181,6 @@ fn a_sink_over_the_standard_error_loses_no_line_it_has_room_for() {
     let sink = Queued::stderr(LogForm::Text).unwrap();
     sink.write(&line("a line of the sink's own tests"));
     assert_eq!(format!("{sink:?}"), "Queued { form: Text, lost: 0, .. }");
-    assert_eq!((MOST, ENDING), (4096, Duration::from_secs(1)));
+    assert_eq!((MOST, MOST_BYTES), (4096, 8_388_608));
+    assert_eq!(ENDING, Duration::from_secs(1));
 }
