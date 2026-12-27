@@ -1,0 +1,139 @@
+{
+  "component": "mcp",
+  "case": "session/lines/a-client-of-2026-07-28-alone",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "pending": 2
+      },
+      "tools": [
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    },
+    "lines": true,
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":\"d\",\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"progressToken\":\"t\",\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "progress": {
+          "ticket": 1,
+          "progress": 1,
+          "total": 2
+        }
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":3}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"ping\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"supportedVersions\":[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"],\"capabilities\":{\"tools\":{}},\"ttlMs\":0,\"cacheScope\":\"private\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}}},\"id\":\"d\"}"
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"tools\":[{\"name\":\"echo\",\"inputSchema\":{\"type\":\"object\"}}],\"ttlMs\":0,\"cacheScope\":\"private\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}}},\"id\":1}"
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 1,
+              "progress": true,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "new",
+        "pending": 1
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"t\",\"progress\":1,\"total\":2}}"
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"a\"}],\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}}},\"id\":2}"
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 2,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "new",
+        "pending": 1
+      },
+      {
+        "steps": [
+          {
+            "cancelled": 2
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":4}"
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      }
+    ]
+  }
+}

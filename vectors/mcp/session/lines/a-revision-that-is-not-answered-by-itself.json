@@ -1,0 +1,50 @@
+{
+  "component": "mcp",
+  "case": "session/lines/a-revision-that-is-not-answered-by-itself",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "pending": 2
+      },
+      "tools": [
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    },
+    "lines": true,
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1900-01-01\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2025-11-25\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32022,\"message\":\"Unsupported protocol version\",\"data\":{\"supported\":[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"],\"requested\":\"1900-01-01\"}},\"id\":1}"
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32022,\"message\":\"Unsupported protocol version\",\"data\":{\"supported\":[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"],\"requested\":\"2025-11-25\"}},\"id\":2}"
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "component": "mcp",
+  "case": "session/lines/none-of-a-batch",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "pending": 2
+      },
+      "tools": [
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    },
+    "lines": true,
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}}"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}},\"id\":0}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "[{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":1},{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":2}]"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "component": "mcp",
+  "case": "session/lines/a-client-of-an-older-revision",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "pending": 2
+      },
+      "tools": [
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    },
+    "lines": true,
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":\"p\",\"method\":\"ping\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"nope\",\"params\":{}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":\"p\"}"
+          }
+        ],
+        "phase": "new",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}},\"id\":0}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":1}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":2}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      }
+    ]
+  }
+}

@@ -20,6 +20,7 @@ prints them.
 | [`basic`](https://modelcontextprotocol.io/specification/2026-07-28/basic) | the `_meta` a request states its revision and its client's capabilities in, `resultType`, a result's `serverInfo`, and the codes `-32020` and `-32022` |
 | [`basic/versioning`](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) | the refusal of a revision that is not spoken, with those that are, and one server for clients of both kinds |
 | [`basic/transports/streamable-http`](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) | the headers that say what the body says, a name in base64, and the statuses `400`, `404` and `202` |
+| [`basic/transports/stdio`](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) | a request with no headers and no `initialize`, the probe with `server/discover`, and a cancellation by the request's id |
 | [`basic/patterns/progress`](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/progress) | progress told by the token of a request, each above the last |
 | [`server/discover`](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) | `server/discover` and what it answers |
 | [`server/utilities/caching`](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching) | `ttlMs` and `cacheScope`, and which results have them |

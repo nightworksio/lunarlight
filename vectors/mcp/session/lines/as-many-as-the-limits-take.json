@@ -1,0 +1,112 @@
+{
+  "component": "mcp",
+  "case": "session/lines/as-many-as-the-limits-take",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "pending": 2
+      },
+      "tools": [
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    },
+    "lines": true,
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 1,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "new",
+        "pending": 1
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 2,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "new",
+        "pending": 2
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Too many requests in flight\"},\"id\":3}"
+          }
+        ],
+        "phase": "new",
+        "pending": 2
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":2}"
+          }
+        ],
+        "phase": "new",
+        "pending": 2
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}},\"id\":0}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 2
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Too many requests in flight\"},\"id\":4}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 2
+      }
+    ]
+  }
+}
