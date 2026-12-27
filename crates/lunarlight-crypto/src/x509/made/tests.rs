@@ -131,8 +131,8 @@ fn a_certificate_made_is_read_back_as_it_was_asked_for() {
     // What the signer signed is the signed part, and what it answered is
     // the signature.
     assert_eq!(
-        certificate.signature,
-        Hash::Sha512.digest(&certificate.signed)
+        certificate.sealed.signature,
+        Hash::Sha512.digest(&certificate.sealed.bytes)
     );
     assert!(certificate.understood());
     assert!(!certificate.may_sign_certificates());
@@ -425,9 +425,9 @@ fn each_kind_of_key_signs_under_its_own_algorithm_by_default() {
         Some(Algorithm::EcdsaP256Sha256)
     );
     // An ECDSA signature is written as X.509 writes it, in DER.
-    let fixed = drawn_out(&certificate.signed, 64);
+    let fixed = drawn_out(&certificate.sealed.bytes, 64);
     assert_eq!(
-        Curve::P256.signature_from_der(&certificate.signature),
+        Curve::P256.signature_from_der(&certificate.sealed.signature),
         Some(fixed)
     );
 
@@ -437,7 +437,10 @@ fn each_kind_of_key_signs_under_its_own_algorithm_by_default() {
         certificate.signed_with(&pair.1.public),
         Some(Algorithm::RsaPkcs1Sha256)
     );
-    assert_eq!(certificate.signature, drawn_out(&certificate.signed, 256));
+    assert_eq!(
+        certificate.sealed.signature,
+        drawn_out(&certificate.sealed.bytes, 256)
+    );
     // An RSA key enciphers a key too, as TLS 1.2 exchanges one with it.
     assert_eq!(
         certificate.extension("2.5.29.15").unwrap().value(),
@@ -455,9 +458,9 @@ fn a_p384_key_signs_under_ecdsa_on_p384_with_sha_384_by_default() {
         certificate.signed_with(&pair.1.public),
         Some(Algorithm::EcdsaP384Sha384)
     );
-    let fixed = drawn_out(&certificate.signed, 96);
+    let fixed = drawn_out(&certificate.sealed.bytes, 96);
     assert_eq!(
-        Curve::P384.signature_from_der(&certificate.signature),
+        Curve::P384.signature_from_der(&certificate.sealed.signature),
         Some(fixed)
     );
 }

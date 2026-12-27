@@ -231,16 +231,29 @@
 //!   certificates, the key's own first, the roots, and the moment of the
 //!   check in seconds since the Unix epoch; `accepted`, the algorithms a
 //!   certificate may be signed under, by their names in the crate, where
-//!   they are not every one but RSA over SHA-1; and `keys_dates`, `false`
-//!   where the dates of the key's own certificate are set aside. Every
-//!   certificate is one `x509/read/` reads. `expect` is `{ "ok": true }`, or
+//!   they are not every one but RSA over SHA-1; `keys_dates`, `false`
+//!   where the dates of the key's own certificate are set aside; and
+//!   `lists`, the revocation lists each certificate is held to, where it is
+//!   held to any. Every certificate is one `x509/read/` reads, and every
+//!   list one `x509/list/` does. `expect` is `{ "ok": true }`, or
 //!   the first rule the chain breaks, in the order `empty`, `too_long`,
 //!   `critical_extension`, `out_of_date`, then, link by link from the key's
 //!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
 //!   `unaccepted_algorithm` and `unsigned`, then `no_root`, and last, each
 //!   authority's name constraints asked of what is below it, the lowest
 //!   first, `unreadable_constraints`, `uncompared_name` and
-//!   `outside_constraints`.
+//!   `outside_constraints`, and, certificate by certificate from the key's
+//!   own up, `revoked` and `revocation_unknown`.
+//! - `x509/list/…`: `input` is `{ "der" }`, one certificate revocation
+//!   list. `expect` is `{ "ok": { "issuer", "this_update", "next_update",
+//!   "understood", "revoked" } }`: the name of the authority that wrote it
+//!   as `x509/read/` writes one, the seconds since the Unix epoch it was
+//!   written at and the next comes by, whether nothing it marks critical is
+//!   left unread, and how many certificates it takes back. The error is
+//!   `unreadable_list`.
+//! - `x509/points/…`: `input` is `{ "der" }`, one certificate. `expect` is
+//!   `{ "ok": ["<uri>", …] }`, where its issuer publishes its whole
+//!   revocation list.
 //! - `x509/names/…`: `input` is `{ "der" }`, one certificate. `expect` is
 //!   `{ "ok": [[kind, value], …] }`, its subject alternative names in their
 //!   order: `email`, `dns`, `uri` and `registered` with their text,
@@ -457,7 +470,12 @@
 //! than 2048 bits, which sign nothing here; a key's certificate that is a
 //! root alone; the algorithms the caller accepts; and of name constraints,
 //! ones RFC 5280 has no authority write, a wildcard over an excluded host
-//! and a name two readers take two ways, which OpenSSL lets through. The
+//! and a name two readers take two ways, which OpenSSL lets through. Of
+//! the chains held to revocation lists, OpenSSL takes one of the first two
+//! lists of an issuer and does not ask the other, and takes a list that
+//! says it holds a part of the certificates for the part it names. The
+//! lists of `x509/list/` were written byte by byte by Python too, but for
+//! the one GlobalSign publishes for its root R46. The
 //! certificates of `x509/make/` and `x509/issue/`
 //! were written byte by byte by Python from the rules above, and signed by
 //! OpenSSL with RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC
@@ -920,6 +938,8 @@ mod runner {
         ("jwt/", |_, input, _| Ok(jose::jwt(input))),
         ("x509/read/", |_, input, _| x509::read(input)),
         ("x509/chain/", |_, input, _| x509::chain(input)),
+        ("x509/list/", |_, input, _| x509::list(input)),
+        ("x509/points/", |_, input, _| Ok(x509::points(input))),
         ("x509/make/", |_, input, expected| {
             x509::make(input, expected)
         }),

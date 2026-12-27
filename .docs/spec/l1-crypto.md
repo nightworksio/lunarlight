@@ -124,6 +124,20 @@ and its implementations; the other values are in [L1 values](l1.md) and
   for is. A common name is no host's name (RFC 9525), so a constraint in
   DNS does not hold it. Where several roots signed the last certificate,
   one whose constraints are met is enough.
+- `x509::RevocationList` reads a certificate revocation list (RFC 5280,
+  section 5) whole, within 1 MiB, or refuses it as `unreadable_list`: the
+  name of the authority that wrote it, when it was written and when the
+  next one comes, which it must say, and the serial number of each
+  certificate it takes back, whatever the reason. `x509/list/` vectors.
+- `Check::against` holds each certificate of a chain but the root to its
+  issuer's list, once the rest holds: `revoked` where a list names it, and
+  `revocation_unknown` where none answers for it. A list answers where its
+  issuer signed it, may sign lists, and wrote it for this moment; one that
+  marks anything critical answers for nothing, nor does one of changes, of a
+  part of the certificates or of another authority's, marked or not.
+- `Certificate::revocation_points` names the URIs a certificate's issuer
+  publishes its whole list at, for the caller to fetch; one point it cannot
+  read names none, so the chain is refused. `x509/points/` vectors.
 - `x509::SelfSigned` makes a certificate signed by its own key, through
   `Signer`, for the DNS names and the addresses a server is reached by,
   for a party that pins it by the SHA-256 of its DER rather than trusting

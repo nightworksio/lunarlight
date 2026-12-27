@@ -91,7 +91,7 @@ impl AlternativeName {
     /// The name `element` writes, by its tag. RFC 5280 tags each kind in
     /// place of its type's own tag, but a `directoryName`, whose type is a
     /// `CHOICE` and which is tagged around.
-    fn of(element: &Element<'_>) -> Option<Self> {
+    pub(super) fn of(element: &Element<'_>) -> Option<Self> {
         let content = element.content();
         let tag = element.tag();
         Some(match (tag.number(), tag.constructed()) {

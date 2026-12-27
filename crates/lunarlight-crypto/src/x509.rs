@@ -52,14 +52,19 @@
 //!    own (RFC 5280, section 6.1.4). Names are asked last, so only what a
 //!    root vouches for costs a comparison, and where several roots signed
 //!    the last certificate, one whose constraints are met is enough.
+//! 7. Where the caller hands over revocation lists ([`Check::against`]),
+//!    a list of its issuer's answers for each certificate and takes none
+//!    back, as [`RevocationList`] says. A certificate nobody answers for is
+//!    refused.
 //!
 //! The roots are held to no dates. A root is a trust anchor the caller
 //! chose, a name and a key, and not a certificate the chain relies on for
 //! its validity (RFC 5280, section 6.1.1, takes the anchor's name and key
 //! alone), so one past its own dates still anchors a chain.
 //!
-//! Nothing here asks anybody anything: no revocation list is fetched, and
-//! the roots are the caller's.
+//! Nothing here asks anybody anything: the caller fetches each revocation
+//! list from where [`Certificate::revocation_points`] says it is, and the
+//! roots are the caller's.
 //!
 //! The names a certificate is made out to beside its subject are read by
 //! [`Certificate::alternative_names`], each by its kind, and one that is
@@ -95,8 +100,10 @@ mod constraints;
 mod error;
 mod made;
 mod names;
+mod revocation;
 
 pub use authority::Authority;
+use chain::Sealed;
 pub use chain::{ACCEPTED, Check};
 pub use constraints::NameConstraints;
 pub use error::{ChainError, X509Error};
@@ -104,6 +111,7 @@ pub use made::{
     FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MadeError, Named, Purpose, SelfSigned,
 };
 pub use names::{AlternativeName, MOST_NAMES};
+pub use revocation::{MOST_LIST_BYTES, RevocationList};
 
 /// The most bytes a certificate is read from: room for one that carries
 /// the longest ML-DSA key and is signed by another, near 7.5 KiB, twice.
@@ -436,11 +444,9 @@ impl BasicConstraints {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Certificate {
     der: Vec<u8>,
-    signed: Vec<u8>,
     version: u8,
     serial: Vec<u8>,
     negative_serial: bool,
-    signed_with: Signed,
     issuer: Name,
     subject: Name,
     not_before: i64,
@@ -450,7 +456,8 @@ pub struct Certificate {
     constraints: Option<BasicConstraints>,
     usage: Option<Vec<u8>>,
     purposes: Option<Vec<String>>,
-    signature: Vec<u8>,
+    /// What of it its issuer signed.
+    sealed: Sealed,
 }
 
 impl Certificate {
@@ -506,7 +513,11 @@ impl Certificate {
         if inner.encoded() != algorithm.encoded() {
             return Err(X509Error::Malformed);
         }
-        let signed_with = Signed::of(algorithm.content(), reading)?;
+        let sealed = Sealed {
+            with: Signed::of(algorithm.content(), reading)?,
+            bytes: signed.encoded().to_vec(),
+            signature,
+        };
         let issuer = name(&mut tbs)?;
         let (not_before, not_after) = validity(&mut tbs).ok_or(X509Error::Malformed)?;
         let subject = name(&mut tbs)?;
@@ -530,11 +541,9 @@ impl Certificate {
         let purposes = parsed(&extensions, EXTENDED_KEY_USAGE, purposes)?;
         Ok(Self {
             der: der.to_vec(),
-            signed: signed.encoded().to_vec(),
             version,
             serial,
             negative_serial,
-            signed_with,
             issuer,
             subject,
             not_before,
@@ -544,7 +553,7 @@ impl Certificate {
             usage,
             purposes,
             extensions,
-            signature,
+            sealed,
         })
     }
 
@@ -684,7 +693,7 @@ impl Certificate {
     /// its name and that key make one.
     #[must_use]
     pub fn signed_with(&self, key: &PublicKey) -> Option<Algorithm> {
-        self.signed_with.algorithm(key.kind())
+        self.sealed.with.algorithm(key.kind())
     }
 
     /// Whether every extension it marks critical is one understood here.

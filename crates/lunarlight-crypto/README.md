@@ -106,7 +106,10 @@ What is here:
   A leaf is issued under an authority the caller holds
   (`x509::Authority`), refused where a name is outside its constraints.
   A certificate's own names are read each by its kind
-  (`x509::AlternativeName`), and one not read refuses them all.
+  (`x509::AlternativeName`), and one not read refuses them all. A
+  chain is held to its issuers' revocation lists where the caller hands
+  them over (`x509::RevocationList`), and refused where none answers
+  for a certificate of it.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked. A key error is a crypto error
   too, so that a key read and used in one step answers one error.

@@ -240,14 +240,16 @@ impl Explain for X509Error {
             Self::UnreadableName | Self::UnreadableConstraints => {
                 "Have the certificate issued again by an authority that writes its names and its name constraints as RFC 5280 has them."
             }
+            Self::UnreadableList => {
+                "Give the whole list as its authority publishes it, as DER, with the time the next one comes."
+            }
         };
-        Problem::new(
-            code,
-            "The certificate cannot be read.",
-            "Nothing it says was believed.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        let what = match self {
+            Self::UnreadableList => "The revocation list cannot be read.",
+            _ => "The certificate cannot be read.",
+        };
+        Problem::new(code, what, "Nothing it says was believed.", todo)
+            .with_detail(&self.to_string())
     }
 }
 
@@ -262,6 +264,12 @@ impl Explain for ChainError {
             }
             Self::NoRoot => {
                 "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
+            }
+            Self::Revoked => {
+                "Have the key certified again, and find out why its certificate or its authority's was taken back."
+            }
+            Self::RevocationUnknown => {
+                "Fetch the revocation list of each certificate's issuer again, from where the certificate says it is, and hand over every one."
             }
             Self::UncomparedName | Self::OutsideConstraints => {
                 "Have the key certified for names its authorities may vouch for, or by an authority whose name constraints permit them."
@@ -496,6 +504,9 @@ mod tests {
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
+        let list = X509Error::UnreadableList.explain(NO_KEY);
+        assert_eq!(list.what(), "The revocation list cannot be read.");
+        assert!(list.todo().contains("the whole list"), "{list:?}");
         let chains = [
             (ChainError::Empty, "and no more"),
             (ChainError::TooLong, "and no more"),
@@ -506,6 +517,8 @@ mod tests {
             (ChainError::UnreadableConstraints, "RFC 5280"),
             (ChainError::UncomparedName, "may vouch for"),
             (ChainError::OutsideConstraints, "may vouch for"),
+            (ChainError::Revoked, "taken back"),
+            (ChainError::RevocationUnknown, "revocation list"),
         ];
         for (error, todo) in chains {
             let problem = error.explain(NO_KEY);

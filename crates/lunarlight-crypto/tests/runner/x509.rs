@@ -1,6 +1,6 @@
-//! What `x509/read/`, `x509/chain/`, `x509/names/`, `x509/make/`,
-//! `x509/issue/`, `pkcs12/`, `pkcs12-read/` and `x5c/` answer, as the head
-//! of the runner writes each.
+//! What `x509/read/`, `x509/chain/`, `x509/list/`, `x509/points/`,
+//! `x509/names/`, `x509/make/`, `x509/issue/`, `pkcs12/`, `pkcs12-read/`
+//! and `x5c/` answer, as the head of the runner writes each.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -8,7 +8,7 @@ use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
     AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Purpose,
-    Reading, SelfSigned, X509Error,
+    Reading, RevocationList, SelfSigned, X509Error,
 };
 use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey, encode_base64};
 use lunarlight_crypto_rustcrypto::{Bundling, OldAlgorithm, RustCrypto, Unbundling};
@@ -125,6 +125,15 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
     if input.get("keys_dates") == Some(&Value::Bool(false)) {
         check = check.ignoring_the_keys_dates();
     }
+    let lists: Option<Vec<RevocationList>> = input.get("lists").map(|lists| {
+        let lists = lists.as_array().unwrap().iter();
+        lists
+            .map(|list| RevocationList::read(&bytes(list)).unwrap())
+            .collect()
+    });
+    if let Some(lists) = &lists {
+        check = check.against(lists);
+    }
     let verifier = RustCrypto::verifying();
     match lunarlight_testkit::poll_once(check.verify(&verifier, &chain)) {
         std::task::Poll::Ready(answer) => {
@@ -132,6 +141,24 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
         }
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     }
+}
+
+/// What `x509/list/` answers.
+pub(super) fn list(input: &Value) -> Result<Value, &'static str> {
+    let read = RevocationList::read(&bytes(&input["der"])).map_err(X509Error::kind)?;
+    Ok(json!({
+        "issuer": attributes(read.issuer()),
+        "this_update": read.this_update(),
+        "next_update": read.next_update(),
+        "understood": read.understood(),
+        "revoked": read.len(),
+    }))
+}
+
+/// What `x509/points/` answers.
+pub(super) fn points(input: &Value) -> Value {
+    let read = Certificate::read(&bytes(&input["der"])).unwrap();
+    json!(read.revocation_points())
 }
 
 /// What `x5c/` answers.

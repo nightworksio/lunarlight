@@ -4,25 +4,38 @@
 use jiff::Timestamp;
 
 use super::constraints::constrained;
-use super::{Certificate, ChainError, MOST_CHAIN};
+use super::{Certificate, ChainError, MOST_CHAIN, RevocationList, Signed};
 use crate::algorithm::{Algorithm, KeyKind};
 use crate::port::Verifier;
 use crate::public::PublicKey;
 
-impl Certificate {
-    /// Whether `above` signed it, as `verifier` checks it, under an
+/// What an authority's key signs: a certificate's or a revocation list's
+/// signed part, and the signature over it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Sealed {
+    /// What the signature's algorithm is named.
+    pub(super) with: Signed,
+    /// The signed part, as it is written.
+    pub(super) bytes: Vec<u8>,
+    /// The signature, as it is written.
+    pub(super) signature: Vec<u8>,
+}
+
+impl Sealed {
+    /// Whether `key` signed it, as `verifier` checks it, under an
     /// algorithm among `accepted`: [`ChainError::UnacceptedAlgorithm`]
     /// where it is signed under another, and [`ChainError::Unsigned`]
-    /// where the signature is not `above`'s key's or the verifier refuses
-    /// the key.
-    async fn signed_by(
+    /// where the signature is not the key's or the verifier refuses the
+    /// key.
+    async fn by(
         &self,
         key: &PublicKey,
         verifier: &impl Verifier,
         accepted: &[Algorithm],
     ) -> Result<(), ChainError> {
         let algorithm = self
-            .signed_with(key)
+            .with
+            .algorithm(key.kind())
             .filter(|algorithm| accepted.contains(algorithm))
             .ok_or(ChainError::UnacceptedAlgorithm)?;
         // X.509 writes an ECDSA signature as DER, and the ports take `r`
@@ -33,7 +46,7 @@ impl Certificate {
         };
         let signature = signature.ok_or(ChainError::Unsigned)?;
         match verifier
-            .verify(algorithm, key.into(), &self.signed, &signature)
+            .verify(algorithm, key.into(), &self.bytes, &signature)
             .await
         {
             Ok(true) => Ok(()),
@@ -50,13 +63,15 @@ enum Dated {
 }
 
 /// How a chain is checked: to which roots, at what moment, under which
-/// algorithms, and whether the key's own certificate is held to its dates.
+/// algorithms, whether the key's own certificate is held to its dates, and
+/// against which revocation lists.
 #[derive(Debug, Clone, Copy)]
 pub struct Check<'a> {
     roots: &'a [Certificate],
     now: Timestamp,
     accepted: &'a [Algorithm],
     dated: Dated,
+    lists: Option<&'a [RevocationList]>,
 }
 
 /// The algorithms a chain is checked under unless the caller says
@@ -86,6 +101,7 @@ impl<'a> Check<'a> {
             now,
             accepted: &ACCEPTED,
             dated: Dated::Every,
+            lists: None,
         }
     }
 
@@ -102,6 +118,24 @@ impl<'a> Check<'a> {
     pub const fn ignoring_the_keys_dates(self) -> Self {
         Self {
             dated: Dated::ButTheKeys,
+            ..self
+        }
+    }
+
+    /// The same check, with each certificate of the chain held to its
+    /// issuer's revocation list among `lists` (RFC 5280, section 6.3): one
+    /// the issuer signed, that answers at the moment of checking and marks
+    /// critical nothing that is not read here.
+    ///
+    /// A certificate a list of its issuer's names is
+    /// [`ChainError::Revoked`], and one no list answers for is
+    /// [`ChainError::RevocationUnknown`], so a list that could not be
+    /// fetched is never taken for one that names nothing. The root is asked
+    /// about nowhere: it is trusted because the caller chose it.
+    #[must_use]
+    pub const fn against(self, lists: &'a [RevocationList]) -> Self {
+        Self {
+            lists: Some(lists),
             ..self
         }
     }
@@ -158,7 +192,7 @@ impl<'a> Check<'a> {
             if constraints.longest.is_some_and(exceeded) {
                 return Err(ChainError::PathTooLong);
             }
-            lower.signed_by(&upper.key, verifier, self.accepted).await?;
+            lower.sealed.by(&upper.key, verifier, self.accepted).await?;
         }
         let own = chain.len() == 1;
         let mut refused = ChainError::NoRoot;
@@ -168,17 +202,66 @@ impl<'a> Check<'a> {
             // A root of the issuer's name that did not sign it is no root of it.
             if named
                 && last
-                    .signed_by(&root.key, verifier, self.accepted)
+                    .sealed
+                    .by(&root.key, verifier, self.accepted)
                     .await
                     .is_ok()
             {
-                match constrained(chain, root) {
+                // Another issue of the root may constrain nothing.
+                if let Err(outside) = constrained(chain, root) {
+                    refused = outside;
+                    continue;
+                }
+                match self.unrevoked(verifier, chain, root).await {
                     Ok(()) => return Ok(()),
-                    // Another issue of the root may constrain nothing.
-                    Err(outside) => refused = outside,
+                    Err(revoked) => refused = revoked,
                 }
             }
         }
         Err(refused)
+    }
+
+    /// Whether no certificate of `chain`, which `root` anchors, is taken
+    /// back, as a list of its issuer's says of each: everything holds where
+    /// the check is given no lists.
+    async fn unrevoked(
+        &self,
+        verifier: &impl Verifier,
+        chain: &[Certificate],
+        root: &Certificate,
+    ) -> Result<(), ChainError> {
+        let Some(lists) = self.lists else {
+            return Ok(());
+        };
+        let issuers = chain.iter().skip(1).chain(std::iter::once(root));
+        for (held, issuer) in chain.iter().zip(issuers) {
+            // An issue of the root itself is the root, which no list
+            // answers for.
+            if held.subject.der == root.subject.der && held.key == root.key {
+                continue;
+            }
+            let mut answered = false;
+            for list in lists {
+                if !list.answers_for(issuer, self.now) {
+                    continue;
+                }
+                if list
+                    .sealed
+                    .by(&issuer.key, verifier, self.accepted)
+                    .await
+                    .is_err()
+                {
+                    continue;
+                }
+                if list.names(held) {
+                    return Err(ChainError::Revoked);
+                }
+                answered = true;
+            }
+            if !answered {
+                return Err(ChainError::RevocationUnknown);
+            }
+        }
+        Ok(())
     }
 }

@@ -9,7 +9,8 @@
 //! implementation makes and reads the same hashes; the dates and the
 //! common name a certificate is made with, so
 //! that every implementation makes the same certificates, and the most
-//! names one is read with; and the PKCS#8 a
+//! names one is read with; the most bytes of a revocation list, so that no
+//! implementation reads one another refuses; and the PKCS#8 a
 //! key's seed or scalar is written into for a host to import, in hex, so
 //! that every implementation hands a host the same bytes.
 
@@ -23,7 +24,7 @@ use crate::password::{
     MOST_PASSWORD_BYTES, MOST_SALT_BYTES, MOST_WRITTEN_BYTES,
 };
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
-use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MOST_NAMES};
+use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MOST_LIST_BYTES, MOST_NAMES};
 use crate::{
     AUTH_LENGTH, ED25519_PKCS8_PREFIX, FEWEST_RECORD_BYTES, Limits, ML_DSA_44_LENGTH,
     ML_DSA_65_LENGTH, ML_DSA_87_LENGTH, MOST_PUSH_BYTES, P256_UNPAIRED_PKCS8_PREFIX,
@@ -104,6 +105,7 @@ fn the_tables_are_the_constants() {
                 "last_second": LAST_SECOND,
                 "most_common_name": MOST_COMMON_NAME,
             },
+            "X509_MOST_LIST_BYTES": MOST_LIST_BYTES,
             "X509_MOST_NAMES": MOST_NAMES,
         }))
         .unwrap();

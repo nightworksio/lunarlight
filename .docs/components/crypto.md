@@ -73,6 +73,9 @@ What is here:
 - X.509: a certificate and its names read, a chain checked to your roots
   and held to the name constraints of its authorities, and a certificate
   signed by its own key or by an authority you hold (`x509::Authority`).
+  Hand over the issuers' revocation lists (`x509::RevocationList`,
+  `Check::against`), and a certificate taken back, or one no list answers
+  for, is refused.
 
 An RSA key is taken from `FEWEST_RSA_BITS` to `MOST_RSA_BITS`. Each
 refusal is a kind, such as `KeyError` or `JwsError`, that names the

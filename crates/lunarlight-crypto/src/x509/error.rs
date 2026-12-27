@@ -33,6 +33,9 @@ pub enum X509Error {
     /// Its name constraints are not written as RFC 5280 writes them, asked
     /// by [`NameConstraints::read`](super::NameConstraints::read).
     UnreadableConstraints,
+    /// The bytes handed over as a revocation list are not one that is read
+    /// here, as [`RevocationList::read`](super::RevocationList::read) says.
+    UnreadableList,
 }
 
 impl X509Error {
@@ -48,6 +51,7 @@ impl X509Error {
             Self::NullParameters => "null_parameters",
             Self::UnreadableName => "unreadable_name",
             Self::UnreadableConstraints => "unreadable_constraints",
+            Self::UnreadableList => "unreadable_list",
         }
     }
 }
@@ -69,6 +73,9 @@ impl fmt::Display for X509Error {
             }
             Self::UnreadableConstraints => {
                 "the certificate's name constraints are not written as RFC 5280 writes them"
+            }
+            Self::UnreadableList => {
+                "the bytes are not one certificate revocation list in DER that is read here"
             }
         })
     }
@@ -110,6 +117,12 @@ pub enum ChainError {
     UncomparedName,
     /// A certificate bears a name its authority may not vouch for.
     OutsideConstraints,
+    /// A certificate is one its issuer's revocation list takes back.
+    Revoked,
+    /// No revocation list that was handed over answers for a certificate:
+    /// none is its issuer's, signed by it, good at the moment of checking
+    /// and read whole here.
+    RevocationUnknown,
 }
 
 impl ChainError {
@@ -131,6 +144,8 @@ impl ChainError {
             Self::UnreadableConstraints => "unreadable_constraints",
             Self::UncomparedName => "uncompared_name",
             Self::OutsideConstraints => "outside_constraints",
+            Self::Revoked => "revoked",
+            Self::RevocationUnknown => "revocation_unknown",
         }
     }
 }
@@ -164,6 +179,10 @@ impl fmt::Display for ChainError {
             }
             Self::OutsideConstraints => {
                 "a certificate of the chain bears a name its authority may not vouch for"
+            }
+            Self::Revoked => "a certificate of the chain is one its issuer has taken back",
+            Self::RevocationUnknown => {
+                "no revocation list answers for a certificate of the chain at this moment"
             }
         })
     }

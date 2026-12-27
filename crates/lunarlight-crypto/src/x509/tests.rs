@@ -8,6 +8,7 @@ mod authority;
 mod chain;
 mod constraints;
 mod names;
+mod revocation;
 
 /// A verifier for which a key's signature of a message is the key's
 /// `SubjectPublicKeyInfo` and then the message: what each certificate here
@@ -755,6 +756,7 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
         X509Error::UnreadableKey,
         X509Error::UnreadableName,
         X509Error::UnreadableConstraints,
+        X509Error::UnreadableList,
     ];
     let kinds: Vec<&str> = errors.iter().map(|error| error.kind()).collect();
     assert_eq!(
@@ -764,7 +766,8 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
             "malformed",
             "unreadable_key",
             "unreadable_name",
-            "unreadable_constraints"
+            "unreadable_constraints",
+            "unreadable_list"
         ]
     );
     assert!(errors.iter().all(|error| !error.to_string().is_empty()));
@@ -782,6 +785,8 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
         ChainError::UnreadableConstraints,
         ChainError::UncomparedName,
         ChainError::OutsideConstraints,
+        ChainError::Revoked,
+        ChainError::RevocationUnknown,
     ];
     let kinds: Vec<&str> = chains.iter().map(|error| error.kind()).collect();
     assert_eq!(
@@ -799,7 +804,9 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
             "no_root",
             "unreadable_constraints",
             "uncompared_name",
-            "outside_constraints"
+            "outside_constraints",
+            "revoked",
+            "revocation_unknown"
         ]
     );
     let said: std::collections::HashSet<String> = chains.iter().map(ToString::to_string).collect();
