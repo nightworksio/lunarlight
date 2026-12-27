@@ -61,7 +61,8 @@ func TestTheNamesTheBoundsAndTheLimitsAreTheCrates(t *testing.T) {
 	defaults := trace.DefaultLimits()
 	if whole(t, limits["records"]) != defaults.Records || whole(t, limits["batch"]) != defaults.Batch ||
 		whole(t, limits["attributes"]) != defaults.Attributes || whole(t, limits["value"]) != defaults.Value ||
-		int64(whole(t, limits["wait_ms"])) != defaults.Wait.Milliseconds() || whole(t, limits["series"]) != defaults.Series {
+		int64(whole(t, limits["wait_ms"])) != defaults.Wait.Milliseconds() || whole(t, limits["series"]) != defaults.Series ||
+		whole(t, limits["bytes"]) != defaults.Bytes {
 		t.Errorf("the default limits are %+v, and the crate's %v", defaults, limits)
 	}
 }

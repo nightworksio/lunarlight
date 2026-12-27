@@ -300,6 +300,9 @@ func traces(name string, given map[string]any) (any, error) {
 	at := &clock{}
 	service, _ := given["service"].(string)
 	options := trace.Options{Resource: resource, Clock: at.now, Random: bytes.NewReader(random)}
+	if most, ok := vectors.Int(given["bytes"]); ok {
+		options.Limits.Bytes = int(most)
+	}
 	tracer, err := trace.NewTracer(service, sending, redactor(), options)
 	if err != nil {
 		return nil, err
@@ -667,7 +670,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		answered, err := answer(one.Name, given)
 		return expected, answered, err
 	})
-	if ran != 134 {
-		t.Fatalf("vectors/trace holds 134 vectors, and %d were read", ran)
+	if ran != 137 {
+		t.Fatalf("vectors/trace holds 137 vectors, and %d were read", ran)
 	}
 }

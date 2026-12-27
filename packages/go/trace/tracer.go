@@ -12,9 +12,9 @@ import (
 
 // Limits is how much is kept: how many records are held, how many go in
 // one export, how many attributes each keeps, how long a text is kept, in
-// bytes, how long a record waits before it is due to be sent, and how many
-// sets of attributes a metric keeps. A field left zero is the default,
-// which [DefaultLimits] gives.
+// bytes, how long a record waits before it is due to be sent, how many sets
+// of attributes a metric keeps, and how many bytes the records held take
+// together. A field left zero is the default, which [DefaultLimits] gives.
 type Limits struct {
 	Records    int
 	Batch      int
@@ -22,11 +22,12 @@ type Limits struct {
 	Value      int
 	Wait       time.Duration
 	Series     int
+	Bytes      int
 }
 
 // DefaultLimits is the limits where none are given.
 func DefaultLimits() Limits {
-	return Limits{Records: 2048, Batch: 512, Attributes: 128, Value: 4096, Wait: 5 * time.Second, Series: 2000}
+	return Limits{Records: 2048, Batch: 512, Attributes: 128, Value: 4096, Wait: 5 * time.Second, Series: 2000, Bytes: 8 << 20}
 }
 
 // written is the limits as the engine reads them, each left zero left out,
@@ -35,6 +36,7 @@ func (l Limits) written() map[string]any {
 	written := map[string]any{}
 	for name, value := range map[string]int{
 		"records": l.Records, "batch": l.Batch, "attributes": l.Attributes, "value": l.Value, "series": l.Series,
+		"bytes": l.Bytes,
 	} {
 		if value != 0 {
 			written[name] = value
@@ -320,8 +322,9 @@ func (t *Tracer) Pending() (int, error) {
 	return pending("lunarlight_trace_tracer_pending", t.handle)
 }
 
-// Due is whether what is held is due to be sent: a whole batch, or a span
-// that has waited as long as the limits let it.
+// Due is whether what is held is due to be sent: a whole batch, half
+// of the bytes that may be held, or a span that has waited as long as the
+// limits let it.
 func (t *Tracer) Due() (bool, error) {
 	return due("lunarlight_trace_tracer_due", t.handle, t.clock())
 }
