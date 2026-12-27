@@ -9,12 +9,15 @@ use lunarlight_clock::SystemClock;
 use lunarlight_moth::{
     App, Connection, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line,
 };
+use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_port::{Boxed, poll_once};
+use lunarlight_queue::Queues;
 use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
 
 use crate::body;
 use crate::received::Received;
+use crate::service::{Kept, Service, polled};
 use crate::unserved::Unserved;
 
 /// Why the host answered in the application's place, and the line it
@@ -57,6 +60,9 @@ pub(crate) struct Answered<C> {
     pub(crate) pieces: Option<Pieces>,
     /// The application, which is asked for its work once the answer is sent.
     app: App<C>,
+    /// The queue the service keeps and its consumers, where it keeps one and
+    /// the application consumes any.
+    pub(crate) queue: Option<(Kept, Queues)>,
     /// The line the host writes on the standard error, where the request's
     /// body broke off and the answer is the application's refusal of it.
     pub(crate) line: Option<Line>,
@@ -69,14 +75,23 @@ impl<C: Send + Sync + 'static> Answered<C> {
     pub(crate) fn after(&self) -> Option<Boxed<'static, ()>> {
         self.app.afterwards(Then::Stops)
     }
+
+    /// Hands over a batch of the queue the service keeps, once the answer is
+    /// sent, and answers the line to write of it.
+    pub(crate) fn polled(&self) -> Option<Line> {
+        let (queue, queues) = self.queue.as_ref()?;
+        polled(&self.app, queue, queues)
+    }
 }
 
-/// The answer, whether more of it is written, and the host's line.
+/// The answer, whether more of it is written, whether there is a queue to poll,
+/// and the host's line.
 impl<C> fmt::Debug for Answered<C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Answered")
             .field("response", &self.response)
             .field("pieces", &self.pieces)
+            .field("queue", &self.queue.is_some())
             .field("line", &self.line)
             .finish_non_exhaustive()
     }
@@ -85,6 +100,17 @@ impl<C> fmt::Debug for Answered<C> {
 /// The text of the host's line that says `why`, named as this host's.
 fn said(why: impl fmt::Display) -> String {
     format!("lunarlight-moth-fastly: {why}")
+}
+
+/// What this host does beside answering: the work after an answer, streams,
+/// and a queue's consumers where the service keeps a `queue`.
+fn runs(queue: Option<&Kept>) -> Runs {
+    let runs = Runs::nothing().afterwards().streams();
+    if queue.is_some() {
+        runs.feature::<Consumers>()
+    } else {
+        runs
+    }
 }
 
 /// What the application `built` answers `received` with, drawing each
@@ -105,24 +131,25 @@ fn said(why: impl fmt::Display) -> String {
 /// [`Unserved::Unbuilt`] where `built` is an error, which is not looked at:
 /// its words may quote whatever a port connected to.
 /// [`Unserved::Unstarted`] where a start step failed, or the application
-/// keeps work of its own, as nothing here runs a job or a queue's consumer;
+/// keeps work of its own, as nothing here runs a job, nor a queue's consumer
+/// where the service keeps no queue;
 /// [`Unserved::StartWaiting`] where the start was not done when polled;
 /// [`Unserved::Target`] where the request could not be read; and
 /// [`Unserved::AnswerWaiting`] where the answer was not done when polled.
-pub(crate) fn respond<'h, C, E, H>(
-    built: Result<App<C>, E>,
+pub(crate) fn respond<'h, S, C, E, H>(
+    built: Result<S, E>,
     random: impl Random + Send + 'static,
     received: Received<'h, H>,
 ) -> Result<Answered<C>, Unanswered>
 where
+    S: Into<Service<C>>,
     C: Send + Sync + 'static,
     H: IntoIterator<Item = (&'h HeaderName, &'h HeaderValue)>,
 {
-    let app = built
-        .map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?
-        .random(random)
-        .clock(SystemClock);
-    let app = match poll_once(app.start(Runs::nothing().afterwards().streams())) {
+    let built = built.map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?;
+    let Service { app, queue } = built.into();
+    let app = app.random(random).clock(SystemClock);
+    let mut app = match poll_once(app.start(runs(queue.as_ref()))) {
         Poll::Ready(Ok(app)) => app,
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
         Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),
@@ -149,10 +176,12 @@ where
                 Some(Connection::Body(pieces)) => Some(pieces),
                 _ => None,
             };
+            let queue = queue.zip(app.take_queues());
             Ok(Answered {
                 response,
                 pieces,
                 app,
+                queue,
                 line,
             })
         }

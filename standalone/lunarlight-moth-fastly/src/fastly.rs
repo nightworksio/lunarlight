@@ -4,13 +4,14 @@
 
 use fastly::http::FramingHeadersMode;
 use http::header::CONTENT_LENGTH;
-use lunarlight_moth::{App, note_panics};
+use lunarlight_moth::note_panics;
 use lunarlight_port::poll_once;
 use lunarlight_rand::SystemRandom;
 
 use crate::body::wrote;
 use crate::received::Received;
 use crate::served::respond;
+use crate::service::Service;
 
 /// Answers the request this run of the service was started for with the
 /// application `build` makes, and sends the answer to the client.
@@ -30,12 +31,14 @@ use crate::served::respond;
 ///
 /// Once the answer is sent, the work the application does once it has
 /// answered is done, through `lunarlight_moth::App::afterwards`, as all
-/// that is held.
+/// that is held, and then a batch of the queue the service keeps itself is
+/// handed to its consumers, where `build` made a [`Service`] that has one.
 ///
 /// It is called once in a run, as Fastly's library hands a run's request
 /// over once.
-pub fn serve<C, E>(build: impl FnOnce() -> Result<App<C>, E>)
+pub fn serve<S, C, E>(build: impl FnOnce() -> Result<S, E>)
 where
+    S: Into<Service<C>>,
     C: Send + Sync + 'static,
 {
     fastly::init();
@@ -88,5 +91,8 @@ where
     // spans of a send it cut as failed.
     if let Some(work) = answered.after() {
         let _ = poll_once(work);
+    }
+    if let Some(line) = answered.polled() {
+        line.write_to(std::io::stderr());
     }
 }

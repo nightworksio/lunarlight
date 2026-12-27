@@ -293,7 +293,7 @@ fn an_answer_shows_its_response_and_whether_more_of_it_is_written() {
     let response = format!("{:?}", answered.response);
     assert_eq!(
         format!("{answered:?}"),
-        format!("Answered {{ response: {response}, pieces: None, line: None, .. }}")
+        format!("Answered {{ response: {response}, pieces: None, queue: false, line: None, .. }}")
     );
 }
 

@@ -7,6 +7,7 @@
 // with no body, that each request's id is drawn from the host's random bytes or kept
 // where the client sent one, that a body is read as far as the application reads one
 // whether its length is announced or not, that the KV store keeps what it is given,
+// that a message a request sends is consumed once an answer was sent,
 // that its liveness and its readiness answer as health checks, and that doctor's
 // report is answered to the operator alone.
 import { execFileSync, spawn } from "node:child_process";
@@ -136,6 +137,15 @@ try {
   checkEqual("PUT /notes/greeting, again", (await ask("/notes/greeting", { method: "PUT", body: "hi" })).status, 204);
   const replaced = await ask("/notes/greeting");
   checkEqual("GET /notes/greeting, replaced", `${replaced.status} ${replaced.body}`, "200 hi");
+
+  // A message sent is handed over once an answer was sent, its own among them.
+  checkEqual("POST /queue/later", (await ask("/queue/later", { method: "POST" })).status, 202);
+  let later = await ask("/notes/later");
+  for (let tries = 0; tries < 40 && later.status === 404; tries += 1) {
+    await new Promise((done) => setTimeout(done, 100));
+    later = await ask("/notes/later");
+  }
+  checkEqual("GET /notes/later, once it was consumed", `${later.status} ${later.body}`, "200 written later");
 } catch (error) {
   failures.push(String(error));
 } finally {

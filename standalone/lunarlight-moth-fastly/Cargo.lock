@@ -559,6 +559,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-cloudevents"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-schema",
+ "lunarlight-trace",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
@@ -791,10 +804,13 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-fastly",
  "lunarlight-files-s3",
+ "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-auth",
  "lunarlight-moth-files",
+ "lunarlight-moth-queue",
  "lunarlight-port",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
@@ -819,6 +835,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-queue"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-moth",
+ "lunarlight-queue",
+ "lunarlight-rand",
+]
+
+[[package]]
 name = "lunarlight-named"
 version = "0.0.0"
 
@@ -839,6 +864,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-pace"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-lock",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-port"
 version = "0.0.0"
 
@@ -851,6 +893,27 @@ dependencies = [
  "lunarlight-secret",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-queue"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-cloudevents",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-pace",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-trace",
 ]
 
 [[package]]
@@ -889,6 +952,17 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+]
+
+[[package]]
+name = "lunarlight-schema"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-http",
+ "lunarlight-idna",
+ "lunarlight-ip",
+ "lunarlight-json",
 ]
 
 [[package]]

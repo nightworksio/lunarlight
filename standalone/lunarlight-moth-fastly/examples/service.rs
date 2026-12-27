@@ -4,7 +4,9 @@
 //! It answers whether its start ran before it was asked (`GET /started`),
 //! echoes a body of at most 16 bytes (`POST /echo`), and keeps notes in the
 //! KV store `moth-test`, which `tests/viceroy.toml` links it to
-//! (`GET /notes/{key}` and `PUT /notes/{key}`). Its health: liveness
+//! (`GET /notes/{key}` and `PUT /notes/{key}`). A queue kept in the same
+//! store, sent to by a request (`POST /queue/{key}`), whose consumer writes
+//! the note of the key once an answer was sent. Its health: liveness
 //! (`GET /livez`), readiness over the KV store (`GET /readyz`), and
 //! doctor's report to a bearer token of an operator's alone
 //! (`GET /doctor`).
@@ -15,16 +17,22 @@ mod service {
     use std::error::Error;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
 
     use http::StatusCode;
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-    use lunarlight_moth_fastly::{SystemRandom, serve};
+    use lunarlight_moth_fastly::{Service as Served, SystemRandom, serve};
+    use lunarlight_moth_queue::AppQueues as _;
+    use lunarlight_queue::{
+        Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
+    };
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::Secret;
     use lunarlight_signin::Bearers;
@@ -39,14 +47,18 @@ mod service {
     /// key from its secret store.
     const TOKEN_KEY: &str = "the operator's key of the tests, 32 bytes or more";
 
+    /// The service's KV store, as the kit's key-value port.
+    type Notes = FastlyKv<Fastly, SystemRandom>;
+
     /// What its handlers use.
     struct Service {
-        notes: FastlyKv<Fastly, SystemRandom>,
+        notes: Notes,
+        queue: Arc<KvQueue<Notes, SystemClock>>,
         started: Arc<AtomicBool>,
     }
 
     /// Whether the KV store answers: what the service cannot serve without.
-    struct Store(FastlyKv<Fastly, SystemRandom>);
+    struct Store(Notes);
 
     impl Check for Store {
         fn id(&self) -> &'static str {
@@ -121,11 +133,56 @@ mod service {
         }
     }
 
-    /// The application: its store opened, and its routes.
-    fn application() -> Result<App<Service>, Box<dyn Error>> {
+    /// A message of the queue `written`: the key of the note to write.
+    struct Later(String);
+
+    impl Message for Later {
+        fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+            write(&New::String(&self.0))
+        }
+
+        fn read(node: Node<'_>) -> Result<Self, Unfit> {
+            let key = node.as_str().ok_or_else(|| Unfit::new("it is no key"))?;
+            Ok(Self(key.to_owned()))
+        }
+    }
+
+    fn written() -> Result<Queue<Later>, Box<dyn Error>> {
+        let envelope = Envelope::new("https://notes.example", "example.note.asked")?;
+        Ok(Queue::new(QueueName::new("written")?, envelope))
+    }
+
+    /// Asks for the note at the key to be written once this is answered.
+    async fn later(Param(key): Param<NoteKey>, service: Arc<Service>) -> StatusCode {
+        let (Ok(queue), Ok(id)) = (written(), MessageId::new(&key)) else {
+            return StatusCode::BAD_REQUEST;
+        };
+        match queue.send(&*service.queue, id, &Later(key)).await {
+            Ok(()) => StatusCode::ACCEPTED,
+            Err(_) => StatusCode::SERVICE_UNAVAILABLE,
+        }
+    }
+
+    /// The service's KV store, opened.
+    fn opened() -> Result<Notes, Box<dyn Error>> {
         let store = Fastly::open(STORE)?;
-        let notes = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
-        let asked = FastlyKv::overwrite_protection_unproven(Fastly::open(STORE)?, SystemRandom);
+        Ok(FastlyKv::overwrite_protection_unproven(store, SystemRandom))
+    }
+
+    /// The application: its store opened, and its routes; and its queue.
+    fn application() -> Result<Served<Service>, Box<dyn Error>> {
+        let (notes, asked, kept) = (opened()?, opened()?, Arc::new(opened()?));
+        // A note written twice reads as one written once, so two requests may
+        // be handed one message.
+        let queue = KvQueue::shared(opened()?, SystemClock, Duration::from_secs(60))?;
+        let queue = Arc::new(queue);
+        let consumer = move |received: Received<Later>| {
+            let (notes, key) = (Arc::clone(&kept), [received.into_message().0]);
+            async move {
+                let written = notes.set_if(&key, b"written later".to_vec(), None).await;
+                written.map(drop).map_err(Failure::again)
+            }
+        };
         let health = Health::new("moth fastly doctor").ready(Store(asked));
         let started = Arc::new(AtomicBool::new(false));
         let marked = Arc::clone(&started);
@@ -135,7 +192,12 @@ mod service {
         };
         let key = SharedKey::from_text(&Secret::named("TOKEN_KEY", TOKEN_KEY.to_owned()))?;
         let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
-        let app = App::new(Service { notes, started })
+        let service = Service {
+            notes,
+            queue: Arc::clone(&queue),
+            started,
+        };
+        let app = App::new(service)
             .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)
             .limits(Limits::new().body(16))
             .starting("mark", mark)
@@ -143,10 +205,12 @@ mod service {
             .post("/echo", echo)?
             .get("/notes/{key}", read)?
             .put("/notes/{key}", write)?
+            .post("/queue/{key}", later)?
+            .queue(Consumer::new(written()?, consumer, Undrawn))?
             .liveness("/livez")?
             .readiness("/readyz", &health)?
             .doctor::<Bearer>("/doctor", &health)?;
-        Ok(app)
+        Ok(Served::polling(app, queue))
     }
 
     /// Answers the request this run was started for.

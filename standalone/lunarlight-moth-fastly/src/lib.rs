@@ -73,9 +73,18 @@
 //!   has no store of files a service keeps.
 //! - **The time**, [`SystemClock`], and **random bytes**, [`SystemRandom`],
 //!   which `serve` also draws each request's id from.
-//! - **No SQL database, no queue and no scheduled job.** Fastly Compute has
-//!   none, so an application that asks for one fails to build here, by a
-//!   port this host does not give, and not at its first message.
+//! - **No SQL database and no scheduled job.** Fastly Compute has none, so
+//!   an application that asks for a database fails to build here, by a port
+//!   this host does not give, and one with a job does not start.
+//! - **A queue only beside its requests.** Compute has none and no timer. A
+//!   `Service` made with `Service::polling` keeps one in a KV store, and
+//!   hands a batch of it over once an answer is sent, so a message waits for
+//!   the next request. Two requests at once may be handed one message, which
+//!   `lunarlight_queue`'s `KvQueue::shared` has the application say it can
+//!   take. An application that consumes a queue without one does not start.
+//!   Fastly takes one write a second to a key, so a service that does more than
+//!   some twenty messages a second lets go of what is done slower than it does
+//!   it: it calls `Backlog::forget` at times.
 //!
 //! The application's lines are written where it names a sink with
 //! [`App::log`](lunarlight_moth::App::log): what a Compute program writes
@@ -159,6 +168,8 @@ mod fastly;
 mod received;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod served;
+#[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
+mod service;
 #[cfg(test)]
 mod testing;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
@@ -166,6 +177,8 @@ mod unserved;
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use crate::fastly::serve;
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+pub use crate::service::Service;
 pub use lunarlight_clock::SystemClock;
 pub use lunarlight_egress_fastly as egress;
 pub use lunarlight_files_s3 as files;

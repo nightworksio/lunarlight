@@ -60,6 +60,10 @@ lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"]
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv" }
 # A future polled once, by a host with no executor.
 lunarlight-port = { path = "../../crates/lunarlight-port" }
+# The queue a service keeps in its KV store, and the consumers of the
+# application that its messages are handed to.
+lunarlight-moth-queue = { path = "../../crates/lunarlight-moth-queue" }
+lunarlight-queue = { path = "../../crates/lunarlight-queue" }
 # The rules that ship, which the host's own line passes through where no
 # application was started whose redactor it would.
 lunarlight-redact = { path = "../../crates/lunarlight-redact" }
@@ -72,6 +76,8 @@ fastly = { version = "=0.13.3", default-features = false }
 # the limiter and the keys of requests that the application every host is
 # held to keeps there.
 [dev-dependencies]
+# The messages the tests send.
+lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-store = { path = "../../crates/lunarlight-store", features = ["limit", "once"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
