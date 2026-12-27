@@ -3,6 +3,7 @@
 use std::fmt;
 use std::net::IpAddr;
 
+use lunarlight_http::withheld::shown_protocols;
 use lunarlight_http::{Headers, Method, Request, is_token};
 use lunarlight_secret::{Misdirected, SecretText};
 
@@ -60,7 +61,7 @@ impl fmt::Debug for Handshake {
         f.debug_struct("Handshake")
             .field("url", &self.url.without_credentials())
             .field("headers", &self.headers)
-            .field("protocols", &self.protocols)
+            .field("protocols", &shown_protocols(&self.protocols))
             .field("most", &self.most)
             .field("cleartext", &self.cleartext)
             .field("addresses", &self.addresses)

@@ -43,6 +43,17 @@ fn a_debugged_handshake_shows_no_ticket_given_as_plain_text() {
 }
 
 #[test]
+fn a_debugged_handshake_shows_no_key_given_as_a_sub_protocol() {
+    let handshake = Handshake::new("wss://gateway.example/live")
+        .protocol("realtime")
+        .protocol("openai-insecure-api-key.given");
+    assert!(
+        format!("{handshake:?}")
+            .contains("protocols: [\"realtime\", \"openai-insecure-api-key.[REDACTED]\"]")
+    );
+}
+
+#[test]
 fn a_handshake_reads_16_mib_by_default_and_allows_no_cleartext() {
     let handshake = Handshake::new("ws://localhost:8080/");
     assert_eq!(handshake.most, 16_777_216);
