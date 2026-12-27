@@ -147,9 +147,13 @@ pull request of its own or a stack of them.
       its authorities, `x509::Authority` issues a certificate within its
       own, and `RustCrypto::unbundled` reads a bundle by its password, in
       Rust, TypeScript and PHP, with vectors.
-- [ ] **P9.148 Sigstore, keyless.** (agent: `lunarlight-extractor`, L) A
+- [x] **P9.148 Sigstore, keyless.** (agent: `lunarlight-extractor`, L) A
       signature of cosign's and a DSSE bundle checked by Fulcio's identity
-      and Rekor's signed entry timestamp.
+      and Rekor's signed entry timestamp. `lunarlight-sigstore` holds a
+      bundle to the identity a caller expects, on the word of a trusted
+      root handed in: a log's promise and proof, or a timestamp where the
+      log is Rekor v2's, and the certificate's transparency. `oci`'s
+      `Session::signatures` finds what a registry keeps beside an image.
 
 ## Watching and telling
 
