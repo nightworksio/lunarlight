@@ -1,0 +1,99 @@
+# lunarlight-moth-locale
+
+Moth, a feature crate: the language of whoever sends an application a
+request, found once and handed to a handler, with each refusal and each
+problem told in it.
+
+The languages are `lunarlight-locale`'s, which reads their tags and
+chooses one by RFC 4647, and the messages `lunarlight-catalog`'s, whose
+`Catalogs` puts one into a language. This crate joins the two to an
+application: `Languages` is handed to `App::readers`, and a handler
+takes a `Language`.
+
+```rust
+use lunarlight_catalog::{Catalog, Catalogs, Limits};
+use lunarlight_moth::{App, TestHost};
+use lunarlight_moth_locale::{Language, Languages, Source};
+use lunarlight_said::Sentence;
+use lunarlight_testkit::answered;
+
+// An application's own catalog, which it keeps beside its code.
+let english = "[hello]\nnote = \"On the first page.\"\nmessage = \"Hello\"";
+let dutch = "[hello]\nmessage = \"Hallo\"\nstate = \"reviewed\"\nsource = \"185f8db32271fe25\"";
+let own = [("catalog.toml", "prefix = \"acme\""), ("en.toml", english), ("nl.toml", dutch)];
+// A machine wrote the core's Dutch, so it is shown where drafts are.
+let faults = |found: Vec<lunarlight_catalog::Finding>| found[0].to_string();
+let catalogs = Catalogs::new()
+    .drafts()
+    .with(&Catalog::read(lunarlight_moth::MESSAGES, Limits::new())?)
+    .map_err(faults)?
+    .with(&Catalog::read(own, Limits::new())?)
+    .map_err(faults)?;
+
+// Its languages, the first for whoever asks for none of them.
+let languages = Languages::new("en".parse()?, catalogs)
+    .and("nl".parse()?)
+    .by(Source::Choice("language".to_owned()))
+    .by(Source::Header);
+
+async fn hello(language: Language) -> String {
+    language.say(&Sentence::plain("acme.hello", "Hello"))
+}
+let app = App::new(()).readers(languages).get("/", hello)?;
+
+let host = answered(TestHost::start(app))??;
+host.get("/").header("accept-language", "nl-BE, en;q=0.5").answer()?.text("Hallo")?;
+host.get("/").answer()?.text("Hello")?;
+host.get("/none")
+    .header("accept-language", "nl")
+    .answer()?
+    .problem("not_found")?
+    .header("content-language", "nl")?;
+```
+
+## Where the language is found
+
+The application says which languages it has, and names each `Source` in
+the order it is asked: the first part of the path, a cookie, and
+`Accept-Language`. The first that names one of the application's languages
+settles it, and with none the first language stands. There is no source an
+application did not name.
+
+A language is offered because the application says so, and not because a
+catalog has it, so a page and the refusal beside it are in one language.
+A message that is not in that language is told in English.
+
+## A page, a mail and a problem
+
+- A handler takes a `Language`, and says each of its sentences with
+  `Language::say`, from the functions `lunarlight-check messages
+  --write` writes of the application's own catalog. `Language::tag` and
+  `Language::direction` are a page's `lang` and `dir`.
+- A mail's subject and text are sentences said the same way, before they
+  are handed to a mailer.
+- A refusal and a problem made of messages are told by the application's
+  pipeline, with `Content-Language`. The log stays in English.
+
+## Caches
+
+An answer whose text was chosen by a header says so in its `Vary`, so a
+cache hands nobody a page in another's language. It names the headers that
+were asked, and none where the path settled the language: an address of
+its own for each language is what a cache and a search engine read best.
+
+## Its place
+
+A feature crate is a part an application may leave out, builds for both
+wasm32 targets, and reaches no runtime. This one names Moth's core and the
+components. It has no error: a catalog with a fault is refused as it is
+added to `Catalogs`, before there is an application.
+
+How a language writes a number, a list or a date is large data, so each
+is a feature, `numbers`, `lists` and `dates`, off by default.
+
+## Moth
+
+A crate of [Moth](../../.docs/spec/moth.md), the framework built over
+[Lunarlight](../../README.md)'s components, none of which names it. It is
+open source under the [MIT licence](../../LICENSE-MIT) or the
+[Apache License 2.0](../../LICENSE-APACHE), as you choose.

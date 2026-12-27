@@ -813,6 +813,12 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-spa", Layer::MothFeatures)
     },
+    // The language of a request's reader, found in its headers, and the
+    // messages of `catalog` told in it.
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-locale", Layer::MothFeatures)
+    },
     // Tools for assistants read a tool's arguments and write what it gives
     // by the schemas of the contract's `Typed`, so they stand a rank above
     // the contract.

@@ -3371,6 +3371,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-locale"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "lunarlight-catalog",
+ "lunarlight-http",
+ "lunarlight-locale",
+ "lunarlight-moth",
+ "lunarlight-said",
+ "lunarlight-testkit",
+]
+
+[[package]]
 name = "lunarlight-moth-mcp"
 version = "0.0.0"
 dependencies = [

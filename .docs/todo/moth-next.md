@@ -160,10 +160,15 @@ write. What is missing is refused as the application starts.
       `R2Links`, the `Grants` a signed route checks, and `StagedFiles`, a file
       written in pieces. Moth's is `moth-files`, the route that serves a
       directory by its grants.
-- [ ] **P10.68 The reader's language.** (M) After the pilot of `translate`: a
-      request's language is found by RFC 4647 among those an application has,
-      handed to the handler as a value, and pages, mails and problems are
-      written in it by `messageformat`.
+- [ ] **P10.68 The reader's language.** (M) `moth-locale` finds a request's
+      language in its path, a cookie or `Accept-Language`, by RFC 4647 among
+      those an application has, and hands it to a handler as a value. Pages,
+      mails and each refusal and problem are told in it, by `catalog`'s
+      `Catalogs` over `messageformat`.
+- [ ] **P10.95 The reader's language where no request is.** (M) A notice of
+      sign-in is sent once its request was answered, and names an address and
+      no language. A job has no reader. The language is kept with the account
+      and carried by the notice, and `signin-mailer` has a wording for each.
 
 ## An app in the browser
 

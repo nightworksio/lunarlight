@@ -140,7 +140,7 @@ of a code has all three of its sentences there.
 
 `App::readers` takes a `Readers`, which finds who reads the answer to each
 request. The core knows English alone, and names no feature crate:
-a feature crate gives one.
+[`moth-locale`](moth-locale.md) gives one.
 
 - It is asked once, before the request is routed or held to a guard, so a
   misdirected request's refusal is told in its reader's language too.

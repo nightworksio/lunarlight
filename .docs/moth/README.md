@@ -104,6 +104,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-files`](../../crates/lunarlight-moth-files/README.md) | a directory served by its grants, over [`lunarlight-files`](../../crates/lunarlight-files/README.md) |
 | [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
 | [`lunarlight-moth-spa`](../../crates/lunarlight-moth-spa/README.md) | a built single-page app served beside the application's routes, over [`lunarlight-spa`](../../crates/lunarlight-spa/README.md) |
+| [`lunarlight-moth-locale`](../../crates/lunarlight-moth-locale/README.md) | the language of whoever sends a request, for handlers, refusals and problems |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 | [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 
@@ -134,6 +135,8 @@ assert_eq!(response.body(), b"Buy milk");
   Model Context Protocol, and who may call them.
 - [An app in the browser](app.md): a built single-page app beside your
   routes, and the policy of its page.
+- [The reader's language](languages.md): pages, mails, refusals and problems
+  in the language a request asks for.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
 - [Webhooks that go out](webhooks.md): events sent to your subscribers,
   signed and tried again.

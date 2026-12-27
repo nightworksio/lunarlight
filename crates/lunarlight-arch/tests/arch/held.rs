@@ -146,6 +146,7 @@ fn of_moth_s_feature_crates_the_tools_alone_name_another_which_is_the_contract()
 fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
     let joined = [
         ("lunarlight-moth-auth", "lunarlight-signin"),
+        ("lunarlight-moth-locale", "lunarlight-catalog"),
         ("lunarlight-moth-queue", "lunarlight-queue"),
         ("lunarlight-moth-spa", "lunarlight-spa"),
         ("lunarlight-moth-sql", "lunarlight-sql"),

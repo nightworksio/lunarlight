@@ -1,0 +1,38 @@
+[package]
+name = "lunarlight-moth-locale"
+description = "The language of whoever sends a Moth application a request: found by a path, a cookie or Accept-Language, handed to a handler, and what each refusal and problem is told in"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# How a language writes a number, a list and a date, each a feature of its own
+# because its data is large.
+dates = ["lunarlight-catalog/dates"]
+lists = ["lunarlight-catalog/lists"]
+numbers = ["lunarlight-catalog/numbers"]
+
+[dependencies]
+# A request's path and headers, and a response's.
+http.workspace = true
+# The messages of the application and of what it is built with, and the
+# renderer that puts one into a language.
+lunarlight-catalog.workspace = true
+# The cookies a request carries.
+lunarlight-http = { workspace = true, features = ["http"] }
+# Language tags, `Accept-Language` and RFC 4647's lookup.
+lunarlight-locale.workspace = true
+# The application, and what tells its reader's language to the core.
+lunarlight-moth.workspace = true
+lunarlight-said.workspace = true
+
+[dev-dependencies]
+# A future that answers at once, polled with no runtime.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

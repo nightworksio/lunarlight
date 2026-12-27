@@ -699,7 +699,7 @@ the owner's choices, is in a file of its own part:
 ## P10 — Moth, the framework above the kit (agent: per item)
 
 - [P10.1 to P10.40](.docs/todo/moth.md): Moth's crates, hosts and parts.
-- [P10.41 to P10.74 and P10.80 to P10.94](.docs/todo/moth-next.md): what
+- [P10.41 to P10.74 and P10.80 to P10.95](.docs/todo/moth-next.md): what
   Moth gains next, and what a web application's page needs.
 
 ---
