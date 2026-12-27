@@ -169,7 +169,7 @@ def data(root: pathlib.Path) -> list[Data]:
     told. The
     scripts that write the files, and the words beside them, hold no data."""
     return [item
-            for path in sorted(root.glob("crates/*/data/*.txt")) if path.name != "LICENSE.txt"
+            for path in sorted(root.glob("crates/*/data/*.txt")) if not path.name.startswith("LICENSE")
             for item in made_from(path, path.relative_to(root).as_posix())]
 
 

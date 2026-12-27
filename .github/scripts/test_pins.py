@@ -343,6 +343,7 @@ class DataFiles(unittest.TestCase):
             "crates/a/data/likely.txt": "cldr 49\nlanguages-3 ff\n",
             "crates/b/data/locales.txt": "cldr;49.1\ncardinal;af\n",
             "crates/b/data/LICENSE.txt": "UNICODE LICENSE V3\n",
+            "crates/b/data/LICENSE-other.txt": "The MIT License (MIT)\n",
             "crates/b/data/regenerate.py": "#!/usr/bin/env python3\n",
             "crates/c/data/special.txt": "iana-ipv4-special-registry 2026-12-08\n"
                                          "iana-ipv6-special-registry 2025-10-09\n0.0.0.0/8 tffft x\n",
