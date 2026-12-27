@@ -29,6 +29,9 @@ final class ProblemVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'problem';
 
+    /** The extension's problem takes texts, and says no message. */
+    protected const array PASSED_OVER = ['told/'];
+
     protected function answer(Input $input): array
     {
         $case = (string) $this->dataName();
@@ -168,6 +171,8 @@ final class ProblemVectorsTest extends VectorsTestCase
             $severity === null ? null : Severity::from($severity),
             $declared->has('exit') ? $declared->number('exit') : Code::FAILURE,
         );
+        $means = $declared->maybe('means');
+        $code = $means === null ? $code : $code->meaning($means);
         $problem = new Problem($code, $written->text('what'), $written->text('means'), $written->text('todo'));
         $detail = $written->maybe('detail');
         $problem = $detail === null ? $problem : $problem->withDetail($detail);
