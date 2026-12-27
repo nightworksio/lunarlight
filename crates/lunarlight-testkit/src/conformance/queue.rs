@@ -66,9 +66,10 @@ crate::suite! {
     /// What a queue does that a program keeps itself, a [`Backlog`] that sends
     /// too, in a table, in a key-value store or in memory: a message is one
     /// consumer's until its claim is over, a claim that is over writes nothing,
-    /// one done is not done again until it is forgotten, one that failed comes
-    /// back after its wait, one set aside is kept with its reason until it is
-    /// taken up or let go of, and the first due is handed over first.
+    /// one done is not done again until it is forgotten, what is done does not
+    /// pile up though nobody forgets it, one that failed comes back after its
+    /// wait, one set aside is kept with its reason until it is taken up or let
+    /// go of, and the first due is handed over first.
     ///
     /// The time is a fake clock's, moved by the cases, so nothing waits. Each
     /// case keeps to a queue of its own, whose name starts with `conformance`,
@@ -85,6 +86,7 @@ crate::suite! {
         every_message_set_aside_is_taken_up_again_at_once,
         the_first_due_are_handed_over_first_and_in_the_order_they_were_sent,
         a_message_forgotten_is_a_new_one,
+        what_is_done_does_not_pile_up,
         a_poll_hands_each_message_to_its_consumer_and_counts_what_came_of_it,
 }
 
@@ -417,6 +419,23 @@ async fn a_message_forgotten_is_a_new_one<Q: TimedBacklog>(held: &Q) -> Result<(
     ensure(
         ids(std::slice::from_ref(&new)) == [("a", 1)],
         "the one forgotten was not the new one",
+    )
+}
+
+/// Four messages a day for ten days: a queue that remembers them for a day, or
+/// for less, keeps no more than twice a day's.
+async fn what_is_done_does_not_pile_up<Q: TimedBacklog>(held: &Q) -> Result<(), Failure> {
+    let queue = named("piled")?;
+    for sent in 0..40 {
+        send(held, &queue, &[&format!("m{sent}")]).await?;
+        let claim = one(held, &queue, LATE).await?.claim();
+        settled(held, &queue, &claim, Verdict::Done, true).await?;
+        held.clock().advance(Duration::from_hours(6));
+    }
+    let kept = held.queue().forget(queue.name(), Duration::ZERO).await?;
+    ensure(
+        (1..=8).contains(&kept),
+        "what was done long ago was not let go of",
     )
 }
 

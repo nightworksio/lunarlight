@@ -100,6 +100,8 @@ enum Slip {
     LeavesThemAside,
     /// It hands a batch over from the last.
     HandsOverBackwards,
+    /// It lets go of nothing that is done.
+    PilesUp,
 }
 
 /// A queue that slips up as told.
@@ -185,7 +187,9 @@ impl Backlog for Slipping {
     }
 
     async fn forget(&self, queue: &QueueName, older_than: Duration) -> Result<u64, StoreError> {
-        self.fake.forget(queue, older_than).await
+        let forgotten = self.fake.forget(queue, older_than).await?;
+        let piled = if self.slip == Slip::PilesUp { 40 } else { 0 };
+        Ok(forgotten.max(piled))
     }
 }
 
@@ -206,7 +210,7 @@ impl Sender for Slipping {
 }
 
 /// Each slip, a case it breaks, and what that case says of it.
-const SLIPS: [(Slip, &str, &str); 17] = [
+const SLIPS: [(Slip, &str, &str); 19] = [
     (
         Slip::KeepsAnother,
         "a message is handed over once until its claim is over",
@@ -291,6 +295,16 @@ const SLIPS: [(Slip, &str, &str); 17] = [
         Slip::HandsOverBackwards,
         "the first due are handed over first and in the order they were sent",
         "other than the first two due were handed over",
+    ),
+    (
+        Slip::PilesUp,
+        "a message forgotten is a new one",
+        "other than the one done before was forgotten",
+    ),
+    (
+        Slip::PilesUp,
+        "what is done does not pile up",
+        "what was done long ago was not let go of",
     ),
 ];
 
