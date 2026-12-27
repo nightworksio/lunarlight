@@ -108,10 +108,10 @@ arguments.what = { kind = "message", shown = "public" }
 arguments.seconds = { kind = "whole", shown = "public" }
 
 [part.signer]
-note = "It follows one of the messages under `reason`, or that with another part after it. The reason is what the means to sign said, in English."
+note = "It follows one of the messages under `reason`, or that with another part after it. The reason is a message of its own, which says why nothing was signed."
 message = "{$what}: {$reason}"
 arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "text", shown = "private", holds = "words" }
+arguments.reason = { kind = "message", shown = "private" }
 
 [part.endpoint]
 note = "It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`."

@@ -271,7 +271,7 @@ impl Error {
             said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }
         if let Some(crypto) = &self.crypto {
-            said = messages::part_signer(&said, &crypto.to_string()).into_owned();
+            said = messages::part_signer(&said, &**crypto).into_owned();
         }
         if let Some(endpoint) = &self.endpoint {
             said = messages::part_endpoint(&said, endpoint).into_owned();

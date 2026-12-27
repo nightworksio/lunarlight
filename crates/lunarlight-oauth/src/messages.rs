@@ -182,14 +182,14 @@ pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'
         .public("seconds", seconds)
 }
 
-/// It follows one of the messages under `reason`, or that with another part after it. The reason is what the means to sign said, in English.
+/// It follows one of the messages under `reason`, or that with another part after it. The reason is a message of its own, which says why nothing was signed.
 ///
 /// `oauth.part.signer`
-pub(crate) fn part_signer<'m>(what: &'m dyn Says, reason: &'m str) -> Message<'m> {
+pub(crate) fn part_signer<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
     let english = format!("{what}: {reason}");
     Message::new("oauth.part.signer", english)
         .public("what", what.said())
-        .private("reason", reason)
+        .private("reason", reason.said())
 }
 
 /// It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`.

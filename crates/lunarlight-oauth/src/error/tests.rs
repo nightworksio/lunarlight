@@ -208,6 +208,11 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
             &format!(r#"{},"reason":null"#, reason("unsigned"))
         )
     );
+    let unsigned = Error::unsigned(CryptoError::Refused { name: None });
+    assert!(matches!(
+        unsigned.said().arguments()[1].argument(),
+        lunarlight_said::Argument::Said(within) if within.id() == "crypto.failure.refused"
+    ));
     let endpoint = part(
         "endpoint",
         &format!(r#"{},"endpoint":"jwks_uri""#, reason("bad_url")),
