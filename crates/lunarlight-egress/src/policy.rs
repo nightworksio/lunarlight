@@ -1,5 +1,6 @@
 //! What a request may do, and how it reaches what it may reach.
 
+use std::fmt;
 use std::net::IpAddr;
 
 use lunarlight_clock::Timeout;
@@ -515,7 +516,7 @@ lunarlight_named::named!(SpecialUse);
 /// whether the policy or the environment names it, unless the policy sends
 /// them in the clear, as [`ProxyCredentials`] says. An adapter that cannot
 /// give a proxy at all refuses every one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Proxy {
     /// None, whatever the environment says.
     Direct,
@@ -523,6 +524,21 @@ pub enum Proxy {
     Environment,
     /// The one at this http or https URL.
     At(SecretText),
+}
+
+/// The proxy's URL without its credentials: a user and a password are written
+/// into one, and may be given as plain text.
+impl fmt::Debug for Proxy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Direct => f.write_str("Direct"),
+            Self::Environment => f.write_str("Environment"),
+            Self::At(url) => f
+                .debug_tuple("At")
+                .field(&url.without_credentials())
+                .finish(),
+        }
+    }
 }
 
 /// Where the user and the password in a proxy's URL may be sent, which
@@ -839,5 +855,26 @@ mod tests {
             ..pinned
         };
         assert_eq!(pinned.through(), &named);
+    }
+
+    #[test]
+    fn a_proxy_is_shown_without_a_login_given_as_plain_text() {
+        let shown = |proxy| {
+            let policy = Policy {
+                proxy,
+                ..Policy::STANDARD
+            };
+            format!("{policy:?}")
+        };
+        let login = ["ana:hunter", "2"].concat();
+        let at = shown(Proxy::At(
+            format!("http://{login}@proxy.example:3128").into(),
+        ));
+        assert!(
+            at.contains(r#"proxy: At("http://[REDACTED]@proxy.example:3128")"#),
+            "{at}"
+        );
+        assert!(shown(Proxy::Direct).contains("proxy: Direct"));
+        assert!(shown(Proxy::Environment).contains("proxy: Environment"));
     }
 }
