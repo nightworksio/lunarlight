@@ -29,6 +29,7 @@
 use std::fmt;
 
 use lunarlight_http::Headers;
+use lunarlight_secret::withheld::without_credentials;
 
 mod component;
 mod input;
@@ -50,7 +51,9 @@ pub const SIGNATURE: &str = "signature";
 pub const MOST_FIELD_BYTES: usize = 8192;
 
 /// The request a signature is made over, or that a response answers.
-#[derive(Debug, Clone, Copy)]
+///
+/// Its `Debug` shows its target without its credentials.
+#[derive(Clone, Copy)]
 pub struct Request<'a> {
     /// Its method, as it was sent.
     pub method: &'a str,
@@ -60,6 +63,16 @@ pub struct Request<'a> {
     pub target: &'a str,
     /// Its fields.
     pub headers: &'a Headers,
+}
+
+impl fmt::Debug for Request<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("target", &without_credentials(self.target))
+            .field("headers", &self.headers)
+            .finish()
+    }
 }
 
 /// The message a signature is made or checked over.

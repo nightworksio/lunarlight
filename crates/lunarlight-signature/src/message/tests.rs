@@ -343,3 +343,16 @@ fn every_base_error_has_a_name_and_a_sentence() {
         assert_eq!(error.to_string(), sentence);
     }
 }
+
+#[test]
+fn a_request_is_shown_without_the_query_of_its_target() {
+    let request = Request {
+        method: "GET",
+        target: "https://a.example/in?token=given",
+        headers: &Headers::new(),
+    };
+    assert_eq!(
+        format!("{:?}", Message::Request(request)),
+        r#"Request(Request { method: "GET", target: "https://a.example/in?[REDACTED]", headers: {} })"#
+    );
+}
