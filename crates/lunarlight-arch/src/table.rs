@@ -396,9 +396,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             // `password` feature, as it computes a hash: Argon2id, bcrypt's
             // Blowfish and PBKDF2.
             "argon2",
-            // bcrypt's own alphabet of base64, which `crypto` reads and
-            // writes a bcrypt hash in.
-            "base64",
             "blowfish",
             // HMAC over SHA-1 and SHA-2, which `crypto` computes in place
             // for a caller with no runtime to sign through.
