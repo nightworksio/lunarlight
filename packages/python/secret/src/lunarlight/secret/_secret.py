@@ -349,6 +349,25 @@ class SecretText(_Redacted):
         """The text with every secret redacted."""
         return self.redacted_with(Secret.redacted)
 
+    def without_credentials(self) -> str:
+        """The text of a URL as a log or an error shows it: each secret as
+        the bare marker, and then every place a URL can carry a credential
+        in withheld, as the module's ``without_credentials`` withholds them:
+        the whole query, the login in front of the host, a fragment of
+        parameters and a path segment that is a key.
+
+        A piece is plain because the caller called it so, and a URL is where
+        a credential is called so by mistake. So a type that holds a URL
+        shows it by this, and ``redacted``, which writes every plain piece as
+        it is, is for a text that is no URL. No secret is written by its
+        name: ``API_TOKEN`` in a path would read as announcing the segment
+        after it."""
+        # The withholder is written over this module's types, so it is read
+        # when it is asked and not as this module is.
+        from ._withheld import without_credentials
+
+        return without_credentials(self.redacted_with(lambda _: REDACTED))
+
     def redacted_with(self, stand_in: Callable[[Secret], str]) -> str:
         """The text with what ``stand_in`` answers for each secret written in
         its place, and every plain piece as it is."""

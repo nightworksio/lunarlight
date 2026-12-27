@@ -107,7 +107,7 @@ def bound_in_turn(held: Secret, bindings: list[dict[str, Any]]) -> Secret:
 
 
 def piece(given: dict[str, Any]) -> str | Secret:
-    """One piece of the text of a vector of ``whole/``."""
+    """One piece of the text of a vector of ``whole/`` or ``address/``."""
     if "plain" in given:
         (plain,) = fields(given, "plain")
         assert isinstance(plain, str)
@@ -176,6 +176,9 @@ def answer(case: str, given: dict[str, Any]) -> Any:
         return {"ok": taken_out(given)}
     if kind == "whole":
         return {"ok": whole(given)}
+    if kind == "address":
+        (pieces,) = fields(given, "address")
+        return {"ok": SecretText([piece(one) for one in pieces]).without_credentials()}
     if kind == "redaction":
         (name,) = fields(given, "redaction")
         return {"ok": redaction(name)}

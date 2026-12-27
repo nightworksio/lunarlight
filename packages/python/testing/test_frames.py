@@ -197,6 +197,7 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.SecretText.redacted_with": lambda: TEXT.redacted_with(Secret.redacted),
     "secret.SecretText.secrets": lambda: TEXT.secrets(),
     "secret.SecretText.whole": lambda: TEXT.whole(),
+    "secret.SecretText.without_credentials": lambda: TEXT.without_credentials(),
     "secret.without_secrets": lambda: without_secrets("a line", [HELD, Secret(VALUE)], Secret.redacted),
     "trace.Endpoint.__init__": lambda: Endpoint("json", Secret(f"{COLLECTOR}/{VALUE}"), None, [("a", HELD)]),
     "trace.Endpoint.grpc": lambda: Endpoint.grpc(Secret(f"https://collector.example/{VALUE}"), "traces"),
