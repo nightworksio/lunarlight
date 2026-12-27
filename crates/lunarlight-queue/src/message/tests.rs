@@ -29,6 +29,10 @@ fn what_is_no_json_or_no_such_message_is_unreadable_and_says_why() {
         unfit.to_string(),
         "the value is not a message its queue takes: it has no text"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&unfit).json(),
+        r#"{"id":"queue.unreadable","arguments":{"reason":null}}"#
+    );
     assert_eq!(unfit.reason(), unfit.to_string());
     let counted = read::<Note>(r#"{"text":"a","count":"1"}"#).unwrap_err();
     assert!(counted.reason().ends_with("it has no count"));
@@ -38,6 +42,10 @@ fn what_is_no_json_or_no_such_message_is_unreadable_and_says_why() {
 fn an_unfit_value_keeps_its_reason_without_a_credential() {
     let unfit = Unfit::new("postgres://app:hunter2@db/app password=hunter2 is not a note");
     assert_eq!(unfit.kind(), "unfit");
+    assert_eq!(
+        lunarlight_said::Says::said(&unfit).json(),
+        r#"{"id":"queue.unfit","arguments":{"reason":null}}"#
+    );
     assert_eq!(
         unfit.reason(),
         "postgres://[REDACTED]@db/app password=[REDACTED] is not a note"

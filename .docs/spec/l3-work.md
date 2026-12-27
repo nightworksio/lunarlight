@@ -161,6 +161,8 @@ an application, and a program takes each with no crate of Moth, as
 - `vectors/queue/` holds the event a message is sent as, what is read of
   another system's, and the letter one is set aside as, byte for byte: a
   program of another language may stand at either end.
+- What each refusal says is a message of the crate's catalog. The reason a
+  queue or a message gives is private in it.
 
 ## L3 `lunarlight-sql` (Rust only)
 

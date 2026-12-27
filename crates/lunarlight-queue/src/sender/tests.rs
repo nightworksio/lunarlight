@@ -110,6 +110,10 @@ fn a_refusal_is_the_senders() {
         refused.to_string(),
         "the messages were not sent: the message is too large"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"queue.unsent","arguments":{"reason":null}}"#
+    );
 }
 
 #[test]

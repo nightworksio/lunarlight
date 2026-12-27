@@ -11,6 +11,7 @@ use lunarlight_trace::{SpanContext, TraceState};
 
 use crate::event::Envelope;
 use crate::message::{Message, written};
+use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::tries::{Tries, kept};
 
@@ -312,11 +313,13 @@ impl SenderError {
     }
 }
 
-impl fmt::Display for SenderError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the messages were not sent: {}", self.said)
+impl SenderError {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::unsent(self.said())
     }
 }
+
+lunarlight_said::says!(SenderError);
 
 impl std::error::Error for SenderError {}
 

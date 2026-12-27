@@ -5,6 +5,9 @@ use std::fmt;
 
 use lunarlight_http::IdempotencyKey;
 use lunarlight_rand::{Random, RandomError};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// The most bytes of a queue's name: Workers Queues take 63, and SQS 80.
 pub const MOST_NAME_BYTES: usize = 63;
@@ -34,7 +37,7 @@ impl QueueName {
         };
         match refused(name, MOST_NAME_BYTES, takes) {
             Some((kind, at)) => Err(Misnamed {
-                of: "a queue's name",
+                of: Named::Queue,
                 kind,
                 at,
             }),
@@ -80,7 +83,7 @@ impl MessageId {
     pub fn new(id: &str) -> Result<Self, Misnamed> {
         match refused(id, MOST_ID_BYTES, |_, byte| byte.is_ascii_graphic()) {
             Some((kind, at)) => Err(Misnamed {
-                of: "a message's id",
+                of: Named::Message,
                 kind,
                 at,
             }),
@@ -166,13 +169,20 @@ impl MisnamedKind {
     }
 }
 
+/// What was to be named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Named {
+    Queue,
+    Message,
+}
+
 /// A queue's name or a message's id that was refused: why, and where.
 ///
 /// It never quotes what was refused, which may have been meant as
 /// something else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Misnamed {
-    of: &'static str,
+    of: Named,
     kind: MisnamedKind,
     at: usize,
 }
@@ -199,16 +209,21 @@ impl Misnamed {
     }
 }
 
-impl fmt::Display for Misnamed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { of, kind, at } = self;
-        match kind {
-            MisnamedKind::Empty => write!(f, "{of} is empty"),
-            MisnamedKind::TooLong => write!(f, "{of} is longer than {at} bytes"),
-            MisnamedKind::Character => write!(f, "{of} may not hold the byte at {at}"),
+impl Misnamed {
+    fn message(&self) -> Message<'static> {
+        let name = match self.of {
+            Named::Queue => messages::named_queue(),
+            Named::Message => messages::named_id(),
+        };
+        match self.kind {
+            MisnamedKind::Empty => messages::misnamed_empty(&name).into_owned(),
+            MisnamedKind::TooLong => messages::misnamed_too_long(&name, self.at).into_owned(),
+            MisnamedKind::Character => messages::misnamed_character(&name, self.at).into_owned(),
         }
     }
 }
+
+lunarlight_said::says!(Misnamed);
 
 impl std::error::Error for Misnamed {}
 

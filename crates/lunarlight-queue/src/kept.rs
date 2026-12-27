@@ -39,6 +39,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
+use lunarlight_said::Message;
 use lunarlight_store::{
     Current, Cursor, Kv, MemoryKv, PageSize, Stamped, StoreError, Versionstamp,
 };
@@ -46,6 +47,7 @@ use lunarlight_store::{
 use crate::backlog::{Backlog, Claim};
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
+use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
 use crate::table::{NoVisibility, later, millis};
@@ -180,16 +182,16 @@ impl Unkept {
     }
 }
 
-impl fmt::Display for Unkept {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Unkept {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::NoVisibility => NoVisibility.fmt(f),
-            Self::Unproven => f.write_str(
-                "the store does not promise that one of several writers wins, so two consumers could claim one message",
-            ),
+            Self::NoVisibility => messages::no_visibility(),
+            Self::Unproven => messages::unproven(),
         }
     }
 }
+
+lunarlight_said::says!(Unkept);
 
 impl std::error::Error for Unkept {}
 

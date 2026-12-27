@@ -8,6 +8,7 @@ use lunarlight_json::{New, Node, Options, parse_unique};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::event::opened;
+use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::tries::Aside;
 
@@ -100,11 +101,13 @@ impl Unfit {
     }
 }
 
-impl fmt::Display for Unfit {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the value is not a message its queue takes: {}", self.0)
+impl Unfit {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::unfit(self.reason())
     }
 }
+
+lunarlight_said::says!(Unfit);
 
 impl std::error::Error for Unfit {}
 
@@ -131,11 +134,13 @@ impl Unreadable {
     }
 }
 
-impl fmt::Display for Unreadable {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+impl Unreadable {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::unreadable(self.reason())
     }
 }
+
+lunarlight_said::says!(Unreadable);
 
 impl std::error::Error for Unreadable {}
 

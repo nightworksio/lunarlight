@@ -47,6 +47,18 @@ fn a_refusal_says_what_it_refused_and_quotes_none_of_it() {
         spaced.to_string(),
         "a message's id may not hold the byte at 3"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&empty).json(),
+        r#"{"id":"queue.misnamed.empty","arguments":{"name":{"id":"queue.named.queue","arguments":{}}}}"#
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&long).json(),
+        r#"{"id":"queue.misnamed.too_long","arguments":{"name":{"id":"queue.named.id","arguments":{}},"most":128}}"#
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&spaced).json(),
+        r#"{"id":"queue.misnamed.character","arguments":{"name":{"id":"queue.named.id","arguments":{}},"at":3}}"#
+    );
     assert!(!format!("{spaced:?}").contains("4f9a"));
 }
 

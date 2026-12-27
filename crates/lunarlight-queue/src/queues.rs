@@ -9,6 +9,7 @@ use lunarlight_rand::Random;
 use crate::consumer::{Consumer, Delivery, Handler};
 use crate::event::{Envelope, opened};
 use crate::message::Message;
+use crate::messages;
 use crate::name::QueueName;
 use crate::tries::{Aside, AsideKind, Tries, Verdict};
 
@@ -187,11 +188,13 @@ impl Doubled {
     }
 }
 
-impl fmt::Display for Doubled {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the queue {} has a consumer already", self.0)
+impl Doubled {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::doubled(self.0.as_str())
     }
 }
+
+lunarlight_said::says!(Doubled);
 
 impl std::error::Error for Doubled {}
 
@@ -218,11 +221,13 @@ impl Unconsumed {
     }
 }
 
-impl fmt::Display for Unconsumed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the queue {} has no consumer here", self.0)
+impl Unconsumed {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::unconsumed(self.0.as_str())
     }
 }
+
+lunarlight_said::says!(Unconsumed);
 
 impl std::error::Error for Unconsumed {}
 

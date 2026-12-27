@@ -237,6 +237,9 @@ mod event;
 mod kept;
 mod letters;
 mod message;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod name;
 mod once;
 #[cfg(feature = "problem")]
@@ -268,3 +271,12 @@ pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKin
 pub use table::{NoVisibility, Outbox, Relayed, SqlQueue};
 pub use topic::{Receivers, Topic};
 pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, Tries, Verdict};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a message is not sent, read or done into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -98,6 +98,14 @@ fn a_queue_is_made_only_where_a_claim_lasts_and_one_consumer_wins() {
     let unproven = KvQueue::new(FakeKv::unproven(), clock.clone(), HELD_FOR).unwrap_err();
     assert_eq!((unproven, unproven.kind()), (Unkept::Unproven, "unproven"));
     assert!(unproven.to_string().contains("one of several writers"));
+    assert_eq!(
+        lunarlight_said::Says::said(&none).json(),
+        r#"{"id":"queue.no_visibility","arguments":{}}"#
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&unproven).json(),
+        r#"{"id":"queue.unproven","arguments":{}}"#
+    );
     let shared = KvQueue::shared(FakeKv::unproven(), clock.clone(), HELD_FOR).unwrap();
     assert!(!shared.is_one_consumer_s());
     assert!(KvQueue::shared(FakeKv::default(), clock.clone(), short).is_err());

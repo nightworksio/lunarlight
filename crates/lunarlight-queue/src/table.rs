@@ -56,6 +56,7 @@ use lunarlight_store::{
 use crate::backlog::{Backlog, Claim, Polled};
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
+use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::queues::Queues;
 use crate::sender::{Outgoing, Sender, SenderError};
@@ -216,11 +217,7 @@ impl NoVisibility {
     }
 }
 
-impl fmt::Display for NoVisibility {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a message is claimed for at least a millisecond")
-    }
-}
+lunarlight_said::says!(NoVisibility => messages::no_visibility());
 
 impl std::error::Error for NoVisibility {}
 

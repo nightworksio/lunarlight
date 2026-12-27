@@ -62,6 +62,10 @@ fn a_queue_with_no_consumer_is_the_hosts_to_hand_back() {
         unconsumed.to_string(),
         "the queue none has no consumer here"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&unconsumed).json(),
+        r#"{"id":"queue.unconsumed","arguments":{"queue":"none"}}"#
+    );
     for body in [event("n-1", HI).as_str(), "no event"] {
         assert_eq!(queues.open(&none, body, 1), Err(Unconsumed::of(&none)));
     }
@@ -77,6 +81,10 @@ fn a_second_consumer_of_a_queue_is_refused() {
     assert_eq!(doubled.queue(), &mail());
     assert_eq!(doubled.kind(), "doubled");
     assert_eq!(doubled.to_string(), "the queue mail has a consumer already");
+    assert_eq!(
+        lunarlight_said::Says::said(&doubled).json(),
+        r#"{"id":"queue.doubled","arguments":{"queue":"mail"}}"#
+    );
 }
 
 #[test]

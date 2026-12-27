@@ -404,6 +404,10 @@ fn a_message_is_claimed_for_a_while_that_is_more_than_none() {
         refused.to_string(),
         "a message is claimed for at least a millisecond"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"queue.no_visibility","arguments":{}}"#
+    );
     let least = SqlQueue::new(&sql, clock(), Duration::from_millis(1)).unwrap();
     assert_eq!(
         format!("{least:?}"),

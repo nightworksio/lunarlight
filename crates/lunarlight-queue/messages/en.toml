@@ -1,0 +1,160 @@
+# Why a message is not sent, read or done, or a queue is not set up. A queue holds
+# messages, each a piece of work the application does later.
+
+# Why a message is not sent or read.
+
+[unfit]
+note = "A queue holds messages, each a piece of work the application does later. The reason is in English."
+message = "the value is not a message its queue takes: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unreadable]
+note = "A queue holds messages, each a piece of work the application does later. The reason is in English."
+message = "{$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unsent]
+note = "A queue holds messages, each a piece of work the application does later. The reason is what the queue said, in English."
+message = "the messages were not sent: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# Why the application's queues are not set up.
+
+[doubled]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "the queue {$queue} has a consumer already"
+arguments.queue = { kind = "text", shown = "public", holds = "name" }
+
+[unconsumed]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "the queue {$queue} has no consumer here"
+arguments.queue = { kind = "text", shown = "public", holds = "name" }
+
+[no_visibility]
+note = "A queue holds messages, each a piece of work the application does later. To claim a message is to keep it from others while its work is done."
+message = "a message is claimed for at least a millisecond"
+
+[unproven]
+note = "A queue holds messages, each a piece of work the application does later. To claim a message is to keep it from others while its work is done. The store is where they are kept."
+message = "the store does not promise that one of several writers wins, so two consumers could claim one message"
+
+# Why a queue's name or a message's id is not one.
+
+[named.queue]
+note = "It stands before what is wrong with the name."
+message = "a queue's name"
+
+[named.id]
+note = "It stands before what is wrong with the name. An id is a text by which one is known."
+message = "a message's id"
+
+[misnamed.empty]
+note = "The name is one of the messages under `named`."
+message = "{$name} is empty"
+arguments.name = { kind = "message", shown = "public" }
+
+[misnamed.too_long]
+note = "The name is one of the messages under `named`."
+message = "{$name} is longer than {$most :integer useGrouping=never} bytes"
+arguments.name = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[misnamed.character]
+note = "The name is one of the messages under `named`. The byte is a place in it, counted from 0."
+message = "{$name} may not hold the byte at {$at :integer useGrouping=never}"
+arguments.name = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unsent]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "The message was not sent, and nothing it asks for is done."
+
+[explained.unset]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "The application does not run as it was written."
+
+[explained.unfit.what]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "A message is not one its queue takes."
+
+[explained.unfit.means]
+note = "A queue holds messages, each a piece of work the application does later. A try is one time its work is begun."
+message = "Its work is not done, and it is set aside after its tries."
+
+[explained.unfit.todo]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "Send the message as the version of the application that reads it writes it."
+
+[explained.unreadable.what]
+note = "A queue holds messages, each a piece of work the application does later. An event is the form each message is sent in."
+message = "A delivery is no event its queue could read a message of."
+
+[explained.unreadable.means]
+note = "A queue holds messages, each a piece of work the application does later. A try is one time its work is begun."
+message = "Its work is not done, and it is set aside, as no try would read it."
+
+[explained.unreadable.todo]
+note = "A queue holds messages, each a piece of work the application does later. `CloudEvents` is a standard for events."
+message = "Send each message as an event of CloudEvents 1.0 whose data is the message as JSON."
+
+[explained.refused.what]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "The queue refused the message."
+
+[explained.refused.todo]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "Send a message the queue takes, as the detail says."
+
+[explained.unavailable.what]
+note = "A queue holds messages, each a piece of work the application does later."
+message = "The queue could not be reached."
+
+[explained.unavailable.todo]
+note = "A queue holds messages, each a piece of work the application does later. An id is a text by which one is known."
+message = "Try again later; a message sent again under its id is sent once."
+
+[explained.doubled.what]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "A queue was given a second consumer."
+
+[explained.doubled.todo]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "Add one consumer for each queue."
+
+[explained.unconsumed.what]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "A message came from a queue the application consumes none of."
+
+[explained.unconsumed.means]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "It is left for the version of the application that consumes it."
+
+[explained.unconsumed.todo]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "Add a consumer for the queue, or send it nothing."
+
+[explained.no_visibility.what]
+note = "A queue holds messages, each a piece of work the application does later. To claim a message is to keep it from others while its work is done."
+message = "A queue would claim its messages for no time."
+
+[explained.no_visibility.todo]
+note = "A queue holds messages, each a piece of work the application does later. To claim a message is to keep it from others while its work is done."
+message = "Claim each message for at least a millisecond."
+
+[explained.unproven.what]
+note = "A queue holds messages, each a piece of work the application does later. A consumer is the part of the application that does the work of one queue."
+message = "A queue's store does not promise that a message is one consumer's."
+
+[explained.unproven.todo]
+note = "A queue holds messages, each a piece of work the application does later. `KvQueue::shared` is a name in the application's code."
+message = "Keep the queue in another store, or make it with `KvQueue::shared` where a message's work may be done twice at once."
+
+[explained.misnamed.what]
+note = "A queue holds messages, each a piece of work the application does later. An id is a text by which a message is known."
+message = "A queue's name or a message's id is not one."
+
+[explained.misnamed.todo]
+note = "A queue holds messages, each a piece of work the application does later. An id is a text by which a message is known, and ASCII the plain letters, digits and signs."
+message = "Name each queue in lower-case letters, digits and `-`, and each id in ASCII."
