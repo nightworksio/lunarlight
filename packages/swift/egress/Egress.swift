@@ -146,8 +146,9 @@ public struct Egress: Sendable {
             self.held = held
         }
 
-        /// The URL, with its secrets redacted.
-        public var description: String { "Handshake(\(url))" }
+        /// The URL, without the places it can carry a credential in, its query
+        /// among them.
+        public var description: String { "Handshake(\(url.withoutCredentials()))" }
     }
 
     /// A connection that may be made to a host.
@@ -169,8 +170,9 @@ public struct Egress: Sendable {
         /// to none.
         public let addresses: [String]?
 
-        /// The URL, with its secrets redacted.
-        public var description: String { "PassedHandshake(\(url))" }
+        /// The URL, without the places it can carry a credential in, its query
+        /// among them.
+        public var description: String { "PassedHandshake(\(url.withoutCredentials()))" }
     }
 
     private let handle: Handle

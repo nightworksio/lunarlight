@@ -108,6 +108,16 @@ final class EgressTests: XCTestCase {
         XCTAssertFalse("\(passed)".contains("hush"))
     }
 
+    func testAHandshakeIsShownWithoutItsQuery() async throws {
+        let handshake = Egress.Handshake(url: "wss://192.88.99.10/live?token=hunter2")
+        for one in shown(handshake) { XCTAssertFalse(one.contains("hunter2"), one) }
+        XCTAssertEqual("\(handshake)", "Handshake(wss://192.88.99.10/live?[REDACTED])")
+        let passed = try await Egress().opening(handshake) { _ in [] }
+        XCTAssertEqual(passed.url.expose(), "wss://192.88.99.10/live?token=hunter2")
+        for one in shown(passed) { XCTAssertFalse(one.contains("hunter2"), one) }
+        XCTAssertEqual("\(passed)", "PassedHandshake(wss://192.88.99.10/live?[REDACTED])")
+    }
+
     func testABoundSecretIsTakenNowhereElse() async throws {
         let judge = try Egress(EgressPolicy(outward: .internalAllowed))
         let password = try Secret("hunter2", named: "SMTP_PASSWORD").only(to: "192.0.2.1")

@@ -33,8 +33,9 @@ public struct Request: Sendable, Equatable, Redacting {
         self.isSealed = isSealed
     }
 
-    /// The method, and the URL with its secrets redacted.
-    public var description: String { "Request(\(method) \(url))" }
+    /// The method, and the URL without the places it can carry a credential in,
+    /// its query among them.
+    public var description: String { "Request(\(method) \(url.withoutCredentials()))" }
 
     /// The request as the engine reads it, each secret by its place among
     /// `secrets`.

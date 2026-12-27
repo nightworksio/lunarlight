@@ -128,6 +128,12 @@ final class RecorderTests: XCTestCase {
         XCTAssertTrue(written.contains("2026-12-14T09:00:00Z"), written)
     }
 
+    func testARequestIsShownWithoutItsQuery() {
+        let request = Request("GET", "https://api.example/v1?token=hunter2")
+        for one in shown(request) { XCTAssertFalse(one.contains("hunter2"), one) }
+        XCTAssertEqual("\(request)", "Request(GET https://api.example/v1?[REDACTED])")
+    }
+
     func testARequestTheClientLeavesUnansweredIsRecordedSo() async throws {
         let recorder = try Recorder { _ in throw Unanswered(.timedOut) }
         do {
