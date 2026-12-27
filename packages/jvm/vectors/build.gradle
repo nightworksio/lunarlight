@@ -1,0 +1,102 @@
+description = 'The shared vectors, answered through the packages'
+
+// Each component there is a package of, and vectors for.
+def components = [
+    'cassette', 'cloudevents', 'doctor', 'egress', 'hls', 'http', 'locale',
+    'messageformat', 'problem', 'redact', 'schedule', 'secret', 'statement',
+    'trace', 'webhook',
+]
+
+configurations {
+    sniffer
+    signatures
+}
+
+dependencies {
+    sniffer libs.animal.sniffer
+    signatures(libs.android.signatures) {
+        artifact {
+            name = 'android-api-level-28'
+            type = 'signature'
+        }
+    }
+    for (component in components) {
+        implementation project(":${component}")
+    }
+}
+
+def vectors = rootProject.file('../../vectors')
+def crates = rootProject.file('../../crates')
+
+tasks.withType(Test).configureEach {
+    systemProperty 'lunarlight.vectors', vectors.path
+    // The engine's memory for a document of a million values is most of what a
+    // process of Gradle's has by itself, and it does not shrink.
+    maxHeapSize = '1g'
+    systemProperty 'lunarlight.crates', crates.path
+    for (component in components) {
+        inputs.dir("${vectors}/${component}").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.file("${crates}/lunarlight-${component}/tables.json")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+}
+
+// Every jar an application would take, and the runner beside them, for
+// jvm.sh to compile for an Android device.
+tasks.register('device', Sync) {
+    description = 'Gathers what answers the vectors on an Android device'
+    from tasks.named('jar')
+    from configurations.runtimeClasspath
+    into layout.buildDirectory.dir('device')
+}
+
+// Holds every class an application takes to what Android has at API 28, since
+// a device run finds only what a vector happens to call.
+def sniff = tasks.register('sniff') {
+    description = 'Refuses a class or a method Android has not at API 28'
+    group = 'verification'
+    dependsOn 'device'
+    def device = layout.buildDirectory.dir('device')
+    inputs.dir(device)
+    doLast {
+        ant.taskdef(
+            name: 'sniffed',
+            classname: 'org.codehaus.mojo.animal_sniffer.ant.CheckSignatureTask',
+            classpath: configurations.sniffer.asPath)
+        def held = { String jars, List<String> allowed ->
+            ant.sniffed(signature: configurations.signatures.singleFile) {
+                path {
+                    fileset(dir: device.get().asFile, includes: jars)
+                }
+                classpath {
+                    fileset(dir: device.get().asFile, includes: '*.jar')
+                }
+                allowed.each { ignore(className: it) }
+            }
+        }
+        // d8 writes a lambda and a text that is put together another way.
+        def desugared = [
+            'java.lang.invoke.LambdaMetafactory',
+            'java.lang.invoke.StringConcatFactory',
+        ]
+        held('lunarlight-*.jar', desugared)
+        // Endive is written for Java 11. Of these classes d8 writes what is
+        // later than API 28 another way, or an engine never asks for it: its
+        // memory of a VarHandle, and its writer of modules.
+        held('runtime-*.jar wasm-*.jar jspecify-*.jar', desugared + [
+            'java.io.ByteArrayOutputStream',
+            'java.lang.invoke.MethodHandles',
+            'java.lang.invoke.VarHandle*',
+            'java.nio.ByteBuffer',
+            'java.util.List',
+            'java.util.Map',
+            'java.util.Objects',
+            'java.util.Optional',
+            'java.util.OptionalInt',
+        ])
+    }
+}
+
+tasks.named('check') {
+    dependsOn sniff
+}
