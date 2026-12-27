@@ -55,16 +55,14 @@ A box is ticked once its batch passes.
       sentences written in Rust. They get a catalog in the order of who
       reads them:
   - whoever sends a request: `token`, `session`, `webauthn`, `oauth` and
-    `schema` have theirs. The words of `crypto`, which the first four end
-    an error in, stay English until it has a catalog, and they take what
-    `rand` says as a text, though it is a message;
+    `schema` have theirs, and so has `crypto`, whose words they end an
+    error in;
   - whoever hands over a text or a file: `ident`, `csv`, `statement`,
     `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar` and
-    `gzip` have theirs. The detail of a problem made of a `Refusal` is
-    English until every reader's kinds are messages: those of `crawl`,
-    `hls`, `jsonld` and `egress`'s list of pins are not;
+    `gzip` have theirs, and so have `crawl`, `hls`, `jsonld` and
+    `exposition`, so every reader's `Refusal` is a message;
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
-    `files`, `queue`, `workflow`, `schedule`, `mailer`, `egress`, `cache`.
-    `store`'s has what a server that follows another and a write nobody
-    answered say, `FailedKind::Standby` and `RecordError::Unsettled`;
+    `files`, `queue`, `workflow`, `schedule`, `mailer`, `cache`. `egress`
+    has its own. `store`'s has what a server that follows another and a
+    write nobody answered say, `FailedKind::Standby` and `RecordError::Unsettled`;
   - whoever builds it, last: the rest, where English may be enough.
