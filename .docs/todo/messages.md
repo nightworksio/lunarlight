@@ -62,7 +62,7 @@ A box is ticked once its batch passes.
     `gzip` have theirs, and so have `crawl`, `hls`, `jsonld` and
     `exposition`, so every reader's `Refusal` is a message;
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
-    `files`, `queue`, `workflow`, `schedule`, `mailer`, `cache`. `egress`
-    has its own. `store`'s has what a server that follows another and a
-    write nobody answered say, `FailedKind::Standby` and `RecordError::Unsettled`;
+    `files`, `queue`, `workflow`, `schedule`, `mailer` and `cache` have
+    theirs, and so have `egress`, `glob` and `mail`, whose words some of
+    them end an error in, and `tuf` and `typed`;
   - whoever builds it, last: the rest, where English may be enough.
