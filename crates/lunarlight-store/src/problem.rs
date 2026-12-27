@@ -28,6 +28,11 @@ impl Explain for StoreError {
                 "It was not read as a value, and was left as it is.",
                 "Look at what another wrote there, then move it away or give the store a place of its own.",
             ),
+            FailedKind::Standby => (
+                "The store's server follows another, and may answer what was there before.",
+                "Nothing was asked of it, so nothing was written.",
+                "Give the program the address of the server that takes writes.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(self.reason())
     }
@@ -166,6 +171,20 @@ mod tests {
             "Look at what another wrote there, then move it away or give the store a place of its own."
         );
         assert_eq!(problem.detail(), Some("the file holds no stamp"));
+        let problem = StoreError::standby("it is in recovery").explain(STORE);
+        assert_eq!(
+            problem.what(),
+            "The store's server follows another, and may answer what was there before."
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing was asked of it, so nothing was written."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Give the program the address of the server that takes writes."
+        );
+        assert_eq!(problem.detail(), Some("it is in recovery"));
     }
 
     #[test]

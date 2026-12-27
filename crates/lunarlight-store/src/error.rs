@@ -41,6 +41,11 @@ pub enum FailedKind {
     ///
     /// [`Refused`]: Self::Refused
     Foreign,
+    /// The server that answered is a standby, which follows the one written
+    /// to and may answer what was there before. Nothing was asked of it, so
+    /// nothing was read late and nothing was written. An address that names
+    /// the primary mends it, and so does the standby's promotion.
+    Standby,
 }
 
 impl FailedKind {
@@ -53,6 +58,7 @@ impl FailedKind {
             Self::Refused => "refused",
             Self::Unaddressed => "unaddressed",
             Self::Foreign => "foreign",
+            Self::Standby => "standby",
         }
     }
 }
@@ -146,6 +152,12 @@ impl StoreError {
     #[must_use]
     pub fn foreign(reason: impl fmt::Display) -> Self {
         Self::new(FailedKind::Foreign, reason)
+    }
+
+    /// The server that answered is a standby, as `reason` says.
+    #[must_use]
+    pub fn standby(reason: impl fmt::Display) -> Self {
+        Self::new(FailedKind::Standby, reason)
     }
 
     /// The store failed on the side `failed` names, for `reason`: for what
@@ -302,6 +314,9 @@ impl fmt::Display for StoreError {
             FailedKind::Foreign => {
                 write!(f, "what is kept there is not the store's: {reason}")
             }
+            FailedKind::Standby => {
+                write!(f, "the store's server is not the one written to: {reason}")
+            }
         }
     }
 }
@@ -353,6 +368,13 @@ mod tests {
             foreign.to_string(),
             "what is kept there is not the store's: the file holds no stamp"
         );
+        let standby = StoreError::standby("it is in recovery");
+        assert_eq!(standby.failed(), FailedKind::Standby);
+        assert_eq!(standby.kind(), "standby");
+        assert_eq!(
+            standby.to_string(),
+            "the store's server is not the one written to: it is in recovery"
+        );
     }
 
     #[test]
@@ -362,6 +384,7 @@ mod tests {
             FailedKind::Refused,
             FailedKind::Unaddressed,
             FailedKind::Foreign,
+            FailedKind::Standby,
         ] {
             let error = StoreError::new(failed, format_args!("statement {}: busy", 2));
             assert_eq!(error.failed(), failed);
@@ -378,6 +401,10 @@ mod tests {
         assert_eq!(
             StoreError::new(FailedKind::Foreign, "no"),
             StoreError::foreign("no")
+        );
+        assert_eq!(
+            StoreError::new(FailedKind::Standby, "no"),
+            StoreError::standby("no")
         );
     }
 
