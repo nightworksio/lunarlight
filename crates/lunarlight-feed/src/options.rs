@@ -1,5 +1,7 @@
 //! How much of a feed is read, and where it was fetched from.
 
+use std::fmt;
+
 use lunarlight_secret::SecretText;
 
 /// The most a reader takes on: how many bytes, and how deep.
@@ -22,11 +24,24 @@ pub type Limits = lunarlight_lines::Limits<{ 4 * 1024 * 1024 }, 128>;
 const ENTRIES: usize = 10_000;
 
 /// What a feed is read within, and the address it was fetched from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Options {
     pub(crate) limits: Limits,
     pub(crate) entries: usize,
     pub(crate) address: Option<SecretText>,
+}
+
+impl fmt::Debug for Options {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Options")
+            .field("limits", &self.limits)
+            .field("entries", &self.entries)
+            .field(
+                "address",
+                &self.address.as_ref().map(SecretText::without_credentials),
+            )
+            .finish()
+    }
 }
 
 impl Options {
@@ -121,6 +136,9 @@ mod tests {
         let address =
             SecretText::plain("https://example.org/feed?token=").and_secret(Secret::new("hush"));
         let shown = format!("{:?}", Options::new().address(address));
+        assert!(shown.contains("entries: 10000"), "{shown}");
+        let plain = Options::new().address("https://example.org/feed?token=given");
+        assert!(!format!("{plain:?}").contains("given"), "{plain:?}");
         assert!(!shown.contains("hush"), "{shown}");
         assert!(shown.contains("[REDACTED]"), "{shown}");
     }
