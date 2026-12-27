@@ -8,6 +8,7 @@ the Rust crate's answers.
 |---|---|---|
 | JavaScript hosts | `@nightworksio/lunarlight-wasm` | `redact`, `webhook` and `statement`, as one module |
 | C, Kotlin | `lunarlight-c` and `lunarlight.h` | the engines as a C ABI |
+| Any that speaks WIT | `lunarlight-wit` | every engine of the bridge, as one component for WASI 0.2 |
 | Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `trace`, `cloudevents`, `doctor`, `egress`, `cassette`, `problem`, and `secret` of Python's own |
 | Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, `cloudevents`, and `secret` of Go's own |
 | Swift | `packages/swift`, by SwiftPM | what Go has, `hls`, `http`'s byte ranges and `schedule`, and `secret` of Swift's own |
@@ -43,6 +44,21 @@ just c write    # writes bindings/c/lunarlight.h again
 An application or a mobile plugin written in Kotlin reaches the engines
 through it. [bindings/c](../../bindings/c/README.md) lists each
 feature and what it carries.
+
+## A component, through WIT
+
+`lunarlight-wit` is the engines as a WebAssembly component for
+`wasm32-wasip2`. Its world has an interface for each component, so
+`wit-bindgen`, `componentize-py`, `jco` and their kin write a typed API of
+it, and an application on Spin or wasmCloud is composed with it.
+
+```sh
+just wit example
+```
+
+builds the component and calls it from Python.
+[bindings/wit](../../bindings/wit/README.md) says how a secret and a
+question to the host cross.
 
 ## Python
 

@@ -15,6 +15,7 @@ says which language carries which component.
 | TypeScript | `@nightworksio/lunarlight-<component>` on npm | a package per component, with the module's API |
 | C, Kotlin | `lunarlight-c` | the engines as a C ABI, with its header `lunarlight.h`, and a secret as a handle |
 | Python | `lunarlight-native`, and a typed package per component | one extension of the engines |
+| Any that speaks WIT | `lunarlight-wit` | the engines as a WebAssembly component, typed by a WIT world |
 | Go | `github.com/nightworksio/lunarlight-go` | a package for each component its engine carries |
 | Swift | the package in `packages/swift`, by SwiftPM | a module for each component, over the C ABI |
 

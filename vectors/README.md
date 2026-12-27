@@ -452,6 +452,7 @@ runs the vectors through it. It finds them by where they are:
 | Rust adapter of a port | `crates/lunarlight-<component>-<adapter>/tests/vectors.rs` exists, and `vectors/<component>-<adapter>/` holds no vector | `cargo nextest run -p lunarlight-<component>-<adapter> --test vectors`, where `<component>` or the adapter is reached |
 | bridge | `bindings/bridge/` is in the workspace | `cargo nextest run -p lunarlight-bridge --all-features --test vectors` |
 | C ABI | `bindings/c/` is in the workspace | `cargo nextest run -p lunarlight-c --all-features --test vectors` |
+| WIT component | `bindings/wit/` is in the workspace | `just wit vectors`, under wasmtime, in a CI job of its own |
 | TypeScript package | `packages/ts/<component>/package.json` exists | `pnpm run vectors` in that directory |
 | wasm build | `bindings/wasm/` exists | `bindings/wasm/vectors.sh` |
 

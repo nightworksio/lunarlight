@@ -53,6 +53,7 @@ lunarlight/
     c/                    the engines as a C ABI, and its header lunarlight.h
     python/               lunarlight-native (PyO3), a workspace of its own
     wasm/                 wasm-bindgen crate
+    wit/                  the engines as a component, and its WIT world
   standalone/
     lunarlight-egress-fastly/     a workspace of its own (ADR-0006)
     lunarlight-moth-fastly/       Moth on Fastly Compute, a workspace of its own

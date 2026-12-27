@@ -359,7 +359,7 @@ language at once.
       HTTP as a question), `problem`, and `egress`'s address check, in the
       bridge and so in every language at once. Size: M. In the tree: the
       bridge, the C ABI, Go and Python. Left: `cassette` on the JVM.
-- [ ] **P6.11 WIT component** (agent: `lunarlight-bindings`).
+- [x] **P6.11 WIT component** (agent: `lunarlight-bindings`).
       `bindings/wit`: the bridge's surface as a WIT world, built for
       `wasm32-wasip2`, with its vectors run under wasmtime, for Spin and
       wasmCloud applications in any language. Size: M.
