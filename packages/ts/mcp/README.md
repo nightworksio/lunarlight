@@ -17,7 +17,7 @@ const server = new Server({ name: 'weather', version: '1.0.0' }).tool({
     name: 'forecast',
     input: '{"type":"object","required":["city"]}',
 });
-const session = new Session();
+const session = Session.onLines();
 const lines = new stdio.Lines();
 const out: string[] = [];
 
@@ -51,7 +51,10 @@ for (const line of lines.feed(chunk)) {
   `Asked` for a tool, a resource or a prompt, or a cancellation. It speaks
   `2025-11-25` and the two revisions before it, answers `ping` alone before
   `initialize`, lists a page at a time, and takes a batch in `2025-03-26`
-  alone. `answer` writes the reply to a question by its ticket, `progress`
+  alone. `Session.onLines` is one for standard input and output, where a
+  client of `2026-07-28` sends no `initialize`: a request that states its
+  own revision is answered by itself, beside a session or without one.
+  `answer` writes the reply to a question by its ticket, `progress`
   how far it has come, and `listChanged` that a list changed.
 - A tool's arguments are held to its schema before the application hears
   of the call, and what it gives to the schema it promised. A failure of
@@ -62,6 +65,9 @@ for (const line of lines.feed(chunk)) {
   the request states its revision and its headers say the same again, and
   one that asks the application is answered by the `exchange` it opens.
   `http.exchangeOf` tells such a post from one of a session's.
+  Over streamable HTTP each request of that revision is answered so, and
+  the older ones by a `Session`, so every revision is spoken over both
+  transports.
 - `http.Gate` judges a request of the streamable HTTP transport by its
   method and its headers: its `Origin`, what it accepts, the revision and
   the session it names, and the event it resumes from. `http.SessionId` is

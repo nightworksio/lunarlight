@@ -52,7 +52,7 @@ export function answer(input: Fields): unknown {
         case 'negotiate':
             return negotiate(text(fields(given, ['requested'])['requested']));
         case 'session':
-            return session(fields(given, ['server', 'resumed', 'steps']));
+            return session(fields(given, ['server', 'resumed', 'lines', 'steps']));
         case 'exchange':
             return exchange(fields(given, ['server', 'headers', 'body', 'steps']));
         case 'refused':
@@ -379,7 +379,7 @@ function pairs(given: unknown): (readonly [string, string])[] {
 /** A session run through its steps: what each is answered with. */
 function session(given: Fields): unknown {
     const built = server(given['server']);
-    let held = new Session();
+    let held = given['lines'] === true ? Session.onLines() : new Session();
     if (given['resumed'] !== undefined) {
         const resumed = fields(given['resumed'], ['revision', 'phase']);
         const phase = text(resumed['phase']);

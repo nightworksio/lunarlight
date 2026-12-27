@@ -73,5 +73,7 @@ export const RESOURCE_NOT_FOUND = -32_002;
 /**
  * The code of a request refused because the session holds as many unanswered as its limits take.
  * JSON-RPC leaves −32000 to −32099 to a server's own errors, and the protocol names none for this.
+ * From `2026-07-28` on it is the code of an internal error, as the protocol asks a server to use
+ * none of those near it.
  */
 export const BUSY = -32_000;

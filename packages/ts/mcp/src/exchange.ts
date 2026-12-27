@@ -2,38 +2,25 @@
 
 import {
     Document,
-    NewValue,
     RPC_FAILURES,
     RPC_METHOD_NOT_FOUND,
     type RpcFailure,
     type RpcId,
     RpcInvalid,
-    type RpcRequest,
     rpcRequests,
 } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Outcome } from './content.ts';
 import type { Mirrored } from './http/mirrored.ts';
-import {
-    CLIENT_CAPABILITIES,
-    DISCOVER,
-    HEADER_MISMATCH,
-    PROMPTS_GET,
-    PROTOCOL_VERSION,
-    RESOURCES_READ,
-    TOOLS_CALL,
-    UNSUPPORTED_VERSION,
-} from './method.ts';
-import { objectOf, saidOf } from './read.ts';
-import { Refusal, failureOf, invalidParams } from './refusal.ts';
-import { type Revision, revisionNamed, stateless } from './revision.ts';
+import { failureOf } from './refusal.ts';
+import type { Revision } from './revision.ts';
 import type { Server } from './server.ts';
-import { type Ask, type Called, paramsOf, resulted, shownOf, wantedOf } from './session/calls.ts';
-import { discovered, spoken } from './session/lists.ts';
+import { alone } from './session/alone.ts';
+import { type Ask, type Called, resulted, shownOf, wantedOf } from './session/calls.ts';
 import { type Mark, usable } from './session/mark.ts';
 import { Report, failed, replied } from './session/replied.ts';
-import { readBy, sought } from './session/sought.ts';
+import { readBy } from './session/sought.ts';
 import { Reply } from './session.ts';
 
 /**
@@ -46,13 +33,6 @@ export type Opened =
     | { readonly kind: 'passed' }
     | { readonly kind: 'reply'; readonly status: number; readonly reply: Reply }
     | { readonly kind: 'ask'; readonly exchange: Exchange };
-
-/** Each method whose request names what it is of, and the parameter that names it. */
-const NAMING: ReadonlyMap<string, string> = new Map([
-    [TOOLS_CALL, 'name'],
-    [PROMPTS_GET, 'name'],
-    [RESOURCES_READ, 'uri'],
-]);
 
 /**
  * One request of `2026-07-28` that asks the application, until it is answered.
@@ -104,11 +84,7 @@ export class Exchange {
             return refused(null, RPC_FAILURES.invalidRequest);
         }
         try {
-            const revision = stated(mirrored, request);
-            const called =
-                request.method === DISCOVER
-                    ? discovered(server, revision)
-                    : sought(server, revision, request, message);
+            const [revision, called] = alone(server, mirrored, request, message);
             if (typeof called !== 'string') {
                 return { kind: 'ask', exchange: new Exchange(revision, id, called) };
             }
@@ -163,46 +139,6 @@ export class Exchange {
 }
 
 inspectedAs(Exchange, 'Exchange', (one) => one.toJSON());
-
-/**
- * The revision `request` states, where this server answers it by itself, the request says what its
- * client can do, and its headers say what it says.
- *
- * @throws {Refusal} where one of these does not hold
- */
-function stated(mirrored: Mirrored, request: RpcRequest): Revision {
-    const params = paramsOf(request);
-    const meta = objectOf(params, '_meta');
-    const version = saidOf(meta, PROTOCOL_VERSION) ?? invalidParams();
-    if (objectOf(meta, CLIENT_CAPABILITIES) === undefined) {
-        invalidParams();
-    }
-    if (mirrored.version() !== version) {
-        mismatched();
-    }
-    const revision = revisionNamed(version);
-    if (revision === undefined || !stateless(revision)) {
-        throw new Refusal({
-            code: UNSUPPORTED_VERSION,
-            message: 'Unsupported protocol version',
-            data: NewValue.object([
-                ['supported', spoken()],
-                ['requested', NewValue.string(version)],
-            ]),
-        });
-    }
-    const naming = NAMING.get(request.method);
-    const name = naming === undefined ? undefined : saidOf(params, naming);
-    if (mirrored.method() !== request.method || (name !== undefined && mirrored.name() !== name)) {
-        mismatched();
-    }
-    return revision;
-}
-
-/** Refuses a request whose headers do not say what its body says. */
-function mismatched(): never {
-    throw new Refusal({ code: HEADER_MISMATCH, message: 'Header mismatch' });
-}
 
 /**
  * The answer to the request named `id`, refused as `failure` says before the application was asked.

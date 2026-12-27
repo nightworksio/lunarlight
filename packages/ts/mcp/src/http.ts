@@ -35,9 +35,10 @@ import { McpError, saysOf } from './error.ts';
 import { EventId, SessionId } from './http/id.ts';
 import { Mirrored } from './http/mirrored.ts';
 import { Limits } from './limits.ts';
-import { INITIALIZE, PROTOCOL_VERSION } from './method.ts';
-import { member, objectOf } from './read.ts';
+import { INITIALIZE } from './method.ts';
+import { objectOf } from './read.ts';
 import { ASSUMED, type Revision, revisionHeld } from './revision.ts';
+import { states } from './session/alone.ts';
 
 export { EventId, MOST_SESSION_ID, SessionId } from './http/id.ts';
 export { METHOD_HEADER, Mirrored, NAME_HEADER, VERSION_HEADER } from './http/mirrored.ts';
@@ -314,8 +315,8 @@ export function exchangeOf(
     if (entry.kind !== 'post') {
         return undefined;
     }
-    const meta = objectOf(objectOf(readWithin(body, limits)?.root(), 'params'), '_meta');
-    return member(meta, PROTOCOL_VERSION) === undefined ? undefined : entry.named.mirrored();
+    const params = objectOf(readWithin(body, limits)?.root(), 'params');
+    return states(params) ? entry.named.mirrored() : undefined;
 }
 
 /** `body` read as JSON within `limits`, or nothing where it is none. */

@@ -6,6 +6,7 @@ import {
     NewValue,
     type Node,
     RPC_FAILURES,
+    RPC_INTERNAL_ERROR,
     RpcInvalid,
     type RpcRequest,
     rpcBatch,
@@ -20,6 +21,7 @@ import { McpError } from './error.ts';
 import {
     BUSY,
     CANCELLED,
+    DISCOVER,
     INITIALIZE,
     INITIALIZED,
     PING,
@@ -31,6 +33,7 @@ import { member, objectOf, saidOf } from './read.ts';
 import { Refusal, failureOf, invalidParams } from './refusal.ts';
 import { GREETED, type Revision, batches, negotiate, stateless } from './revision.ts';
 import type { Server } from './server.ts';
+import { alone, states } from './session/alone.ts';
 import {
     type Ask,
     type Called,
@@ -159,6 +162,8 @@ interface Batch {
 /** A request the application was asked for and has not answered. */
 interface Pending {
     readonly ticket: number;
+    /** The revision its answer is written in. */
+    readonly revision: Revision;
     readonly id: Mark;
     readonly wanted: Wanted;
     /** How far it has come, and whether the client is told. */
@@ -180,13 +185,40 @@ interface Question {
  * not answered. It holds no server: each call is handed the server as it is then, so an application
  * whose lists change hands over a new one. Its JSON and what Node's inspector prints say how far it
  * has come and how many requests it holds, never an id or an argument of one.
+ *
+ * `Session.onLines` is one for a transport that has no headers, and also answers a client of
+ * `2026-07-28`, which begins none.
  */
 export class Session {
+    /** Whether a request that states its own revision is answered by itself. */
+    #alone = false;
     #phase: Phase = 'new';
     #revision: Revision = GREETED;
     /** The number of the next ticket or batch. */
     #next = 1;
     readonly #pending: Pending[] = [];
+
+    /**
+     * A session no client has begun, on a transport of lines and no headers: a program's standard
+     * input and output, or a socket.
+     *
+     * It serves clients of every revision, and both kinds at once. An `initialize` begins a session
+     * as in any other. A request that states its own revision in its `_meta`, as each of
+     * `2026-07-28` does, is answered by itself, before a session was begun or after, and so is
+     * `server/discover`, by which a client finds out what a server speaks. Each is held, cancelled
+     * and told of as a session's request is.
+     *
+     * Before `initialize`, a request that states no revision is refused as invalid parameters, and
+     * `ping` is answered.
+     *
+     * Behind HTTP a request that states its revision says it in its headers too, which an
+     * `Exchange` holds it to. So a session there is one of `new Session()`.
+     */
+    static onLines(): Session {
+        const session = new Session();
+        session.#alone = true;
+        return session;
+    }
 
     /**
      * A session taken up where another process left it: in `phase`, and speaking `revision`. It
@@ -208,7 +240,7 @@ export class Session {
 
     /**
      * The revision it speaks: the one settled on once it was greeted, and before, the newest
-     * that has sessions.
+     * that has sessions. A request that states its own is answered in that.
      */
     revision(): Revision {
         return this.#revision;
@@ -261,7 +293,7 @@ export class Session {
      *
      * @throws {McpError} `unasked` where the ticket names no open question; `mismatched` where the
      * outcome is of another kind than the question; `unsupported` where it holds what the
-     * session's revision has no form for; `bad_structured` where what a tool gave is no JSON object
+     * request's revision has no form for; `bad_structured` where what a tool gave is no JSON object
      * within the limits; and `off_schema` where it does not meet the tool's output schema. The
      * question stays open after each, to be answered again.
      */
@@ -271,8 +303,8 @@ export class Session {
         if (pending === undefined) {
             throw new McpError('unasked');
         }
-        const { id, wanted } = pending;
-        const reply = replied(id, () => resulted(server, this.#revision, wanted, outcome));
+        const { id, revision, wanted } = pending;
+        const reply = replied(id, () => resulted(server, revision, wanted, outcome));
         this.#pending.splice(index, 1);
         return this.#settled(pending.batch, reply);
     }
@@ -368,17 +400,31 @@ export class Session {
         batch: Batch | undefined,
     ): string | Question {
         const name = request.method;
-        if (name === PING) {
-            return '{}';
-        }
         if (name === INITIALIZE) {
             return this.#initialize(server, request);
         }
-        if (this.#phase === 'new') {
+        const byItself = this.#isAlone(request);
+        if (!byItself && name === PING) {
+            return '{}';
+        }
+        // The revisions that state themselves have no batches.
+        if (byItself ? batch !== undefined : this.#phase === 'new') {
             throw new Refusal(RPC_FAILURES.invalidRequest);
         }
-        const called = sought(server, this.#revision, request, message);
-        return typeof called === 'string' ? called : this.#ask(server, called, id, batch);
+        const [revision, called] = byItself
+            ? alone(server, undefined, request, message)
+            : [this.#revision, sought(server, this.#revision, request, message)];
+        return typeof called === 'string' ? called : this.#ask(server, revision, called, id, batch);
+    }
+
+    /**
+     * Whether `request` is answered by itself, and not as one of a session: it states its revision,
+     * or is of a method no session has, or no session was begun that it could be of.
+     */
+    #isAlone(request: RpcRequest): boolean {
+        const name = request.method;
+        const unbegun = this.#phase === 'new' && name !== PING;
+        return this.#alone && (unbegun || name === DISCOVER || states(request.params));
     }
 
     /**
@@ -440,16 +486,26 @@ export class Session {
     }
 
     /**
-     * The question `called` asks, held until the application answers it, where the session has
-     * room for one more.
+     * The question `called` asks in `revision`, held until the application answers it, where the
+     * session has room for one more.
      */
-    #ask(server: Server, called: Called, id: Mark, batch: Batch | undefined): Question {
+    #ask(
+        server: Server,
+        revision: Revision,
+        called: Called,
+        id: Mark,
+        batch: Batch | undefined,
+    ): Question {
         if (this.#pending.length >= server.limits().mostPending()) {
-            throw new Refusal({ code: BUSY, message: 'Too many requests in flight' });
+            // From `2026-07-28` on the protocol has no server use a code of its own where `BUSY`
+            // is.
+            const code = stateless(revision) ? RPC_INTERNAL_ERROR : BUSY;
+            throw new Refusal({ code, message: 'Too many requests in flight' });
         }
         const { ask, tag } = called;
         const pending: Pending = {
             ticket: this.#number(),
+            revision,
             id,
             wanted: wantedOf(ask),
             report: new Report(tag),

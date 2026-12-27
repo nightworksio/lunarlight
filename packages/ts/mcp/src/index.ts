@@ -27,6 +27,7 @@
  *   that a {@link List} changed.
  * - An {@link Exchange} is one request of `2026-07-28`, which has no session: each request says its
  *   revision and is answered by itself, so any process of many may answer it.
+ *   {@link Session.onLines} answers them on a transport that has no headers.
  * - {@link stdio} frames one message a line, in and out, within the bound.
  * - {@link http} judges a request of the streamable HTTP transport by its method and its headers,
  *   draws a session's id, and numbers the events of a stream so a client that lost it is sent what
@@ -38,8 +39,12 @@
  * The host reads and writes: the lines of a process's input and output, or the requests of a
  * route. Sampling, elicitation, roots, tasks, completion and authorization are not here. Nor is
  * `subscriptions/listen`, so in `2026-07-28` a server says that no list of its changes, and a
- * client goes by how long it may keep one, as {@link Server.freshFor} says. An exchange is of the
- * streamable HTTP transport, and a client on stdio is served a session.
+ * client goes by how long it may keep one, as {@link Server.freshFor} says.
+ *
+ * Every revision is spoken over both transports. On standard input and output one
+ * {@link Session.onLines} serves clients of all of them: of `2026-07-28` with no `initialize`, and
+ * of the three before it once that was answered. Over streamable HTTP an {@link Exchange} answers
+ * each post of `2026-07-28`, and a {@link Session} those of the three.
  */
 
 export { Content, Contents, type Outcome, Prompted, ToolResult } from './content.ts';
