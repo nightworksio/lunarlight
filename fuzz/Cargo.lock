@@ -1050,6 +1050,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-daemon"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-config",
+ "lunarlight-crypto",
+ "lunarlight-csv",
+ "lunarlight-files",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-xml",
+]
+
+[[package]]
 name = "lunarlight-directive"
 version = "0.0.0"
 
@@ -1156,6 +1170,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
+ "lunarlight-daemon",
  "lunarlight-directive",
  "lunarlight-egress",
  "lunarlight-facts",

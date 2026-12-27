@@ -43,6 +43,8 @@ lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 # PKCS#12 bundles anybody wrote.
 lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "pkcs12", "rsa"] }
 lunarlight-csv = { path = "../crates/lunarlight-csv" }
+# A program's definition written for each manager, and what one says read.
+lunarlight-daemon = { path = "../crates/lunarlight-daemon" }
 lunarlight-directive = { path = "../crates/lunarlight-directive" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 # With the languages the target reads alone: Blade, PHP and what `script`
@@ -700,6 +702,13 @@ bench = false
 [[bin]]
 name = "claim_read"
 path = "fuzz_targets/claim_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "daemon_write"
+path = "fuzz_targets/daemon_write.rs"
 test = false
 doc = false
 bench = false

@@ -45,6 +45,9 @@ this is what each of them holds:
 - `claim_read`: any bytes read as a claim's file, each that is one written
   back as the same bytes, and any claims watched, none of them silent before
   its own lifetime was slept through.
+- `daemon_write`: any program's definition written for each manager, a unit's
+  command line read back as its words with no line but its own, the others
+  read as XML, and any bytes read as what a manager said.
 - `gzip_read`: any bytes read as gzip within its limits and small ones, no
   more read out than a bound gives, and a member packed from any bytes, read
   as them and, changed, as any bytes.
