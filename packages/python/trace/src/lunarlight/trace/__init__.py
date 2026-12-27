@@ -33,13 +33,15 @@ import os
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, ClassVar, Final, Literal, NamedTuple, TypeVar, final
+from typing import Any, ClassVar, Final, Literal, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.redact import Redactor
 from lunarlight.secret import Secret
-from lunarlight_native import Failed, Failure, Fault, whole
 from lunarlight_native import _native as native
+from lunarlight_native import whole
+
+from ._refused import ExportError, TraceparentError, TraceStateError, Unanswered, called
 
 __all__ = [
     "DEFAULT_BOUNDS",
@@ -172,87 +174,6 @@ Attributes = Mapping[str, Value] | Iterable[tuple[str, Value]]
 """Attributes, by key."""
 
 
-class TraceparentError(ValueError):
-    """A ``traceparent`` that cannot be read, by its kind: ``malformed``,
-    ``forbidden_version``, ``trailing``, ``zero_trace_id`` or
-    ``zero_parent_id``."""
-
-    def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
-
-
-class TraceStateError(ValueError):
-    """A ``tracestate`` that cannot be read, by its kind: ``member``,
-    ``key``, ``value``, ``repeated`` or ``too_many``."""
-
-    def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
-
-
-class ExportError(Exception):
-    """Records the collector did not take, which are counted as failed and
-    not sent again: ``unanswered``, ``refused`` or ``failed``, how many were
-    lost, whether the next request may fare better, and the status the
-    collector answered with where it answered. Its message never names the
-    collector's address."""
-
-    def __init__(self, kind: str, message: str, records: int, may_pass: bool, status: int | None) -> None:
-        super().__init__(message)
-        self.kind = kind
-        self.records = records
-        self.may_pass = may_pass
-        self.status = status
-
-
-class Unanswered(Exception):
-    """What a sender raises where the collector did not answer, by the way
-    it went unanswered: ``unsendable``, ``refused``, ``unconnected``,
-    ``broken`` or ``timed_out``."""
-
-    def __init__(self, kind: str) -> None:
-        super().__init__(f"the collector did not answer ({kind})")
-        self.kind = kind
-
-
-_TRACEPARENT_KINDS: Final = ("malformed", "forbidden_version", "trailing", "zero_trace_id", "zero_parent_id")
-_TRACESTATE_KINDS: Final = ("member", "key", "value", "repeated", "too_many")
-
-
-_Answer = TypeVar("_Answer")
-
-
-def _called(call: Callable[[], _Answer]) -> _Answer:
-    """What ``call`` answers, its failure raised as the exception of its
-    kind."""
-    try:
-        return call()
-    except Failure as failure:
-        raise _refused(failure) from None
-
-
-def _refused(failure: Failure) -> TraceparentError | TraceStateError | ExportError | Fault | ValueError:
-    """The exception ``failure`` is, by its kind."""
-    kinds: dict[str, Callable[[Failed], TraceparentError | TraceStateError | ExportError]] = {
-        **{kind: (lambda said: TraceparentError(said.kind, said.message)) for kind in _TRACEPARENT_KINDS},
-        **{kind: (lambda said: TraceStateError(said.kind, said.message)) for kind in _TRACESTATE_KINDS},
-        **{
-            kind: (
-                lambda said: ExportError(
-                    said.kind,
-                    said.message,
-                    int(said.detail["records"]),
-                    bool(said.detail["may_pass"]),
-                    said.detail.get("status"),
-                )
-            )
-            for kind in ("unanswered", "refused", "failed")
-        },
-    }
-    return lunarlight_native.error(failure, kinds)
-
-
 @final
 class TraceState:
     """What the services of a trace keep of their own, each under a key of
@@ -271,7 +192,7 @@ class TraceState:
         :raises TraceStateError: where a member cannot be read, a key is
             given twice, or there are more than :data:`MOST_MEMBERS`.
         """
-        read = json.loads(_called(lambda: native.trace_tracestate(json.dumps(list(values)))))
+        read = json.loads(called(lambda: native.trace_tracestate(json.dumps(list(values)))))
         return TraceState((key, value) for key, value in read["members"])
 
     @property
@@ -356,7 +277,7 @@ def read_traceparent(text: str) -> SpanContext:
         writes it in, is of the version ``ff``, is of version ``00`` with
         more after its flags, or names a trace or a parent that is all zero.
     """
-    read = json.loads(_called(lambda: native.trace_traceparent(text)))
+    read = json.loads(called(lambda: native.trace_traceparent(text)))
     return SpanContext(read["trace_id"], read["parent_id"], read["sampled"], True, TraceState())
 
 
@@ -502,7 +423,7 @@ class Endpoint:
         }
         if signal is not None:
             given["signal"] = signal
-        self._native = _called(lambda: native.TraceEndpoint(json.dumps(given), self._exposed()))
+        self._native = called(lambda: native.TraceEndpoint(json.dumps(given), self._exposed()))
 
     def _exposed(self) -> list[str]:
         """The address and the value of each header, for the engine and
@@ -624,7 +545,7 @@ class _Settles:
 
     def _settled(self, held: Any, records: int, answer: Sent | Unanswered) -> int:
         written, body = _answer(answer)
-        taken: int = _called(lambda: held.settle(records, written, body))
+        taken: int = called(lambda: held.settle(records, written, body))
         return taken
 
     def _flushed(self, held: Any, rounds: int, take: Callable[[], Export | None], send: Send) -> int:
@@ -681,7 +602,7 @@ class Tracer(_Settles):
         random: Callable[[int], bytes] = os.urandom,
     ) -> None:
         described = _described(service, resource, limits, scope, restarting=restarting)
-        self._native = _called(lambda: native.Tracer(json.dumps(described), endpoint._native, redactor._native))
+        self._native = called(lambda: native.Tracer(json.dumps(described), endpoint._native, redactor._native))
         self._batch = (limits or Limits()).batch
         self._clock = clock
         self._random = random
@@ -695,7 +616,7 @@ class Tracer(_Settles):
             drawn = self._random(native.TRACE_MOST_DRAWN)
         except OSError:
             drawn = b""
-        held = _called(lambda: self._native.begin(json.dumps(begun), drawn, self._clock()))
+        held = called(lambda: self._native.begin(json.dumps(begun), drawn, self._clock()))
         return None if held is None else Span(held, self._clock)
 
     def carried_on(self, headers: Iterable[tuple[str, str]]) -> SpanContext | None:
@@ -779,7 +700,7 @@ class Span:
     def set_all(self, attributes: Attributes) -> None:
         """Says each of ``attributes`` of it, through the redactor."""
         written = json.dumps(_attributes(attributes))
-        _called(lambda: self._native.set(written))
+        called(lambda: self._native.set(written))
 
     def status(self, status: Status) -> None:
         """Says how it went."""
@@ -819,7 +740,7 @@ class Meter(_Settles):
         clock: Callable[[], float] = _now,
     ) -> None:
         described = _described(service, resource, limits, scope, temporality=temporality)
-        self._native = _called(lambda: native.Meter(json.dumps(described), redactor._native, clock()))
+        self._native = called(lambda: native.Meter(json.dumps(described), redactor._native, clock()))
         self._clock = clock
         self._temporality = temporality
 
@@ -898,7 +819,7 @@ class Counter:
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < 1 << 64:
             raise ValueError(f"a counter adds a whole number from 0 to {(1 << 64) - 1}, not {value!r}")
         written = json.dumps(_attributes(attributes))
-        _called(lambda: self._native.add(value, written))
+        called(lambda: self._native.add(value, written))
 
     def __repr__(self) -> str:
         return f"Counter({self.name!r})"
@@ -919,7 +840,7 @@ class Histogram:
         """Counts ``value`` in the buckets of the set ``attributes``. A value
         that is no number, or is infinite, is passed over."""
         written = json.dumps(_attributes(attributes))
-        _called(lambda: self._native.record(float(value), written))
+        called(lambda: self._native.record(float(value), written))
 
     def __repr__(self) -> str:
         return f"Histogram({self.name!r})"
@@ -944,7 +865,7 @@ class Logger(_Settles):
         clock: Callable[[], float] = _now,
     ) -> None:
         described = _described(service, resource, limits, scope)
-        self._native = _called(lambda: native.Logger(json.dumps(described), endpoint._native, redactor._native))
+        self._native = called(lambda: native.Logger(json.dumps(described), endpoint._native, redactor._native))
         self._batch = (limits or Limits()).batch
         self._clock = clock
 
@@ -960,7 +881,7 @@ class Logger(_Settles):
             "attributes": _attributes(attributes),
             "context": None if context is None else json.loads(_handed(context)),
         }
-        _called(lambda: self._native.emit(json.dumps(emitted), self._clock()))
+        called(lambda: self._native.emit(json.dumps(emitted), self._clock()))
 
     def counts(self) -> Counts:
         """What came of every record so far."""
