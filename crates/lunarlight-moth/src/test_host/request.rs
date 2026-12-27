@@ -251,13 +251,16 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
     }
 }
 
-/// Its method and its path: its headers may carry a credential, and its
+/// Its method and its path, without its credentials: its headers may carry a credential, and its
 /// body is the test's.
 impl<C, K: Hold> fmt::Debug for TestRequest<'_, C, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TestRequest")
             .field("method", &self.method)
-            .field("path", &self.path)
+            .field(
+                "path",
+                &lunarlight_secret::withheld::path_without_credentials(&self.path),
+            )
             .finish_non_exhaustive()
     }
 }
