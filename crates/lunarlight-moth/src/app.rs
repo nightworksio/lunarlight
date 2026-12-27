@@ -23,6 +23,7 @@ use crate::answer::{Answer, Response};
 use crate::before::Middleware;
 use crate::carried::Carried;
 use crate::cors::Cors;
+use crate::first::First;
 use crate::group::Scope;
 use crate::guard::Guards;
 use crate::handler::{Answering, Handler};
@@ -94,6 +95,9 @@ pub struct App<C, K: Hold = Unheld> {
     pub(crate) router: Router<Answers<C>>,
     /// What answers each path no route matches, where it has one.
     pub(crate) fallback: Option<Answers<C>>,
+    /// What it asks of each request before it looks for a route, where it
+    /// asks anything.
+    pub(crate) first: Option<First<C>>,
     pub(crate) pipeline: Pipeline,
     /// What holds each request before any route sees it.
     guards: Guards,
@@ -139,6 +143,7 @@ impl<C: Send + Sync + 'static> App<C> {
             context: Arc::new(context),
             router: Router::new(),
             fallback: None,
+            first: None,
             pipeline: Pipeline::new(),
             guards: Guards::default(),
             admissions: Admissions::default(),
@@ -165,6 +170,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             context: self.context,
             router: self.router,
             fallback: self.fallback,
+            first: self.first,
             pipeline: self.pipeline,
             guards: self.guards,
             admissions: self.admissions,
@@ -207,16 +213,18 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// application a request.
     ///
     /// Each route is asked first whether something gives it what its
-    /// handler takes, and each part a feature crate added whether its host
-    /// runs it, so an application that would leave either undone runs no
-    /// step. The steps then run in the order they were added, and the first
+    /// handler takes, each part a feature crate added whether its host runs
+    /// it, and each route its contract describes whether the refusal of whom
+    /// [`App::admitting_first`] turns away is named there, so an application
+    /// that would leave any of it undone runs no step. The steps then run in the order they were added, and the first
     /// that fails stops the rest.
     ///
     /// # Errors
     ///
     /// [`StartError::Unwired`] where a route's handler takes what nothing
     /// gives it, [`StartError::Unrun`] where the application keeps work that
-    /// `runs` does not name, and [`StartError::Failed`] where a step failed,
+    /// `runs` does not name, [`StartError::Unnamed`] where its contract leaves
+    /// a refusal out, and [`StartError::Failed`] where a step failed,
     /// its own error the source.
     pub fn start(mut self, runs: Runs) -> impl Future<Output = Result<Self, StartError>> + Send {
         let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
@@ -224,6 +232,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         async move {
             self.wired(&runs)?;
             self.run_by(&runs)?;
+            self.told()?;
             if runs.is_packing() {
                 self.pipeline.take_out(Stage::Compression);
             }
@@ -686,6 +695,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// is told it began. The guards the application declared hold it first: one
     /// sent elsewhere is refused, a body longer than the limit is refused
     /// `413`, a browser's preflight is answered, and the rate limits are asked.
+    /// What [`App::admitting_first`] takes, where the application takes
+    /// anything, is taken before its route is looked for.
     /// The route its method and its path find answers it, once each admission
     /// its handler reads has put beside it what it found, as [`App::admitting`]
     /// says, and each [`App::before`] and each guard of its group let it past;
@@ -772,7 +783,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// would see it: one sent elsewhere or from a page of another site is
     /// refused, a browser's preflight is answered, and the rate limits are
     /// asked, so that a connection opened past the router is guarded as
-    /// any request is. Where it passes, each admission that
+    /// any request is, what [`App::admitting_first`] takes among it. Where it
+    /// passes, each admission that
     /// [`App::connecting`] names, or middleware of the application's reads,
     /// puts beside it what it found, as [`App::admitting`] says, each
     /// [`App::before`] is asked of it, and may answer it, and its id is
@@ -819,8 +831,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 stopped
             } else {
                 let passing = async {
+                    let asked = match self.admitted_first(request, 0, &logger).await {
+                        Ok(asked) => asked,
+                        Err(answered) => return Some(answered),
+                    };
                     self.admissions
-                        .admit(&[self.connecting.as_slice()], request)
+                        .admit(&[self.connecting.as_slice()], asked, request)
                         .await;
                     self.middleware.before(request).await.err()
                 };

@@ -126,3 +126,63 @@ fn a_host_that_fires_no_job_refuses_an_application_that_has_one() {
     assert_eq!(left(app(), delivering.jobs()), None);
     assert_eq!(left(app(), Runs::everything()), None);
 }
+
+/// Routes a part describes, each by its template.
+struct Described(Vec<&'static str>);
+
+impl Feature for Described {
+    fn work(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn unnamed(&self, admitted: &dyn Fn(&PathTemplate) -> bool, routes: &mut Vec<String>) {
+        let held = self.0.iter().filter(|written| {
+            let template = PathTemplate::new(written).unwrap();
+            admitted(&template)
+        });
+        routes.extend(held.map(|written| format!("GET {written}")));
+    }
+}
+
+/// Whom an application admits first: anybody.
+struct Anybody;
+
+impl<C> crate::Extract<C> for Anybody {
+    type Refused = std::convert::Infallible;
+
+    fn wiring() -> crate::Wiring {
+        crate::Wiring::nothing()
+    }
+
+    fn extract(
+        _: &crate::Incoming,
+        _: &std::sync::Arc<C>,
+    ) -> Result<Self, std::convert::Infallible> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn a_route_described_without_the_refusal_before_it_does_not_start() {
+    let app = || {
+        App::new(())
+            .starting("never", async {
+                Err::<(), _>(std::io::Error::other("the step was run"))
+            })
+            .keep(Contract(1))
+            .keep(Described(vec!["/open", "/notes/{id}", "/mine"]))
+    };
+    let start = |app: App<()>| {
+        let refused = lunarlight_testkit::answered(app.start(Runs::everything()));
+        refused.unwrap().err().unwrap()
+    };
+    // Nobody is admitted first, so the step is what fails.
+    assert_eq!(start(app()).kind(), "failed");
+    let refused = start(app().admitting_first::<Anybody>(&["/open"]).unwrap());
+    assert_eq!((refused.kind(), refused.step()), ("unnamed", None));
+    assert!(std::error::Error::source(&refused).is_none());
+    assert_eq!(
+        refused.to_string(),
+        "the application's contract does not name the refusal of whom it admits first: GET /notes/{id}, GET /mine"
+    );
+}

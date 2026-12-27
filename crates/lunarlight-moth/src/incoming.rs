@@ -109,6 +109,12 @@ impl Incoming {
         &self.parts
     }
 
+    /// What the `http` crate holds of it, back from what read it before its
+    /// route was looked for.
+    pub(crate) fn into_parts(self) -> Parts {
+        self.parts
+    }
+
     /// What the `http` crate holds of the request, for the middleware of
     /// a group to put more beside it.
     pub(crate) const fn parts_mut(&mut self) -> &mut Parts {

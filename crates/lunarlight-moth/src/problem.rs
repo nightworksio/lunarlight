@@ -395,6 +395,10 @@ impl Explain for StartError {
                 "Serve it on a host that runs what the detail names, or build it without that for this one.",
                 self.to_string(),
             ),
+            Self::Unnamed { .. } => (
+                "Name the refusal in the contract, once the application says whom it admits first.",
+                self.to_string(),
+            ),
             Self::Failed { fault, .. } => (
                 "Mend what the step that failed needs, as the detail says, and start it again.",
                 format!("{self}: {fault}"),

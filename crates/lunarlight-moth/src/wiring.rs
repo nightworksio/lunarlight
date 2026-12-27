@@ -260,7 +260,7 @@ impl fmt::Debug for Need {
 }
 
 /// What puts a value an extractor made once beside a request.
-type Put = Box<dyn Fn(&mut Extensions) + Send + Sync>;
+pub(crate) type Put = Box<dyn Fn(&mut Extensions) + Send + Sync>;
 
 /// What an extractor is wired to: each [`Need`] something else meets, and
 /// what it made once, as its route was added, for every request the route
@@ -456,6 +456,17 @@ impl Wiring {
         self
     }
 
+    /// The same, of what is taken of a request before its body is handed
+    /// over: what it reads whole is a fault, as nothing gives it.
+    pub(crate) fn bodiless(mut self) -> Self {
+        for need in &mut self.needs {
+            if let Asked::Whole { what, .. } = need.0 {
+                *need = Need::fault(format!("{what}, which is read of a body it is not handed"));
+            }
+        }
+        self
+    }
+
     /// This and `other`: what an extractor made of two others needs, a need
     /// of both once.
     pub fn and(mut self, other: Self) -> Self {
@@ -571,7 +582,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// route itself, which was asked as it was added, by an admission or
     /// middleware the application took, before it or after, or by the host
     /// that runs `runs`, which gives it a source of random bytes and says
-    /// whether it streams.
+    /// whether it streams. What is taken before a route is looked for is
+    /// given by an admission or that source alone, as nothing else has run.
     ///
     /// # Errors
     ///
@@ -582,15 +594,21 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let streams = runs
             .is_streaming()
             .then(|| [TypeId::of::<BodyStream>(), TypeId::of::<AnswerStream>()]);
-        let given: Vec<TypeId> = self
-            .admissions
-            .kinds()
-            .chain(self.middleware.kinds())
-            .chain(source)
+        let first: Vec<TypeId> = self.admissions.kinds().chain(source).collect();
+        let later = self.middleware.kinds();
+        let given: Vec<TypeId> = first
+            .iter()
+            .copied()
+            .chain(later)
             .chain(streams.into_iter().flatten())
             .collect();
-        let unmet = |unwired: &&Unwired| !given.iter().any(|kind| unwired.need.is_given_by(*kind));
-        let unwired: Vec<Unwired> = self.unwired.iter().filter(unmet).cloned().collect();
+        let unmet = |unwired: &Unwired, given: &[TypeId]| {
+            !given.iter().any(|kind| unwired.need.is_given_by(*kind))
+        };
+        let before = self.first.iter().flat_map(|first| &first.unwired);
+        let before = before.filter(|unwired| unmet(unwired, &first));
+        let routes = self.unwired.iter().filter(|unwired| unmet(unwired, &given));
+        let unwired: Vec<Unwired> = before.chain(routes).cloned().collect();
         if unwired.is_empty() {
             Ok(())
         } else {

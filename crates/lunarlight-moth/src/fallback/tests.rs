@@ -11,8 +11,8 @@ use crate::extract::{Extract, Path};
 use crate::incoming::Incoming;
 use crate::log::{Line, kept};
 use crate::refusal::Refusal;
-use crate::testing::{answered, kind, listening, reading};
-use crate::{Admission, Answer, Cors, Group, Limits, before_fn};
+use crate::testing::{Counting, answered, kind, listening, reading};
+use crate::{Answer, Cors, Group, Limits, before_fn};
 
 /// A request of `method` to `uri` with `body`.
 fn request(method: Method, uri: &str, body: &[u8]) -> Request<Vec<u8>> {
@@ -83,16 +83,6 @@ fn the_answer_to_a_head_has_no_body() {
     let answer = answered(&app(), request(Method::HEAD, "/nowhere", b""));
     assert_eq!(answer.status(), StatusCode::OK);
     assert_eq!(answer.body(), b"");
-}
-
-/// An admission that counts what it is asked.
-struct Counting(Arc<AtomicUsize>);
-
-impl Admission for Counting {
-    fn admit(&self, _: &mut Parts) -> impl Future<Output = ()> + Send {
-        self.0.fetch_add(1, Ordering::SeqCst);
-        std::future::ready(())
-    }
 }
 
 /// What reads that a request was counted.

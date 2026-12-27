@@ -261,6 +261,10 @@ on for each part below):
   [names it](moth-wiring.md#what-is-found-of-a-request). So a request
   refused before then, one answered `404` or `405`, and one to a route
   anyone may reach cost no store, no verifier and no issuer anything.
+- **An admission before a route.** An application may have an extractor
+  taken of each request before a route is looked for, with
+  `App::admitting_first`, off unless it chooses it. A stranger is then told
+  [the same of every path](moth-requests.md#admitted-before-a-route).
 - **What an admission says.** It refuses nothing itself: the extractor
   of its crate refuses, in the handler's place, a request that does not
   carry what it needs. The core names no feature crate, so every host

@@ -3,6 +3,8 @@
 
 use std::any::{Any, TypeId};
 
+use lunarlight_http::PathTemplate;
+
 use crate::app::App;
 use crate::held::Hold;
 use crate::start::StartError;
@@ -65,6 +67,28 @@ pub trait Feature: Send + Sync + 'static {
     /// none where nothing is left for a host to do, as for a contract that
     /// is only read.
     fn work(&self) -> Option<&'static str>;
+
+    /// Adds to `_routes` each route it describes without the refusal a stranger
+    /// may be answered there, as a caller writes it, `GET /notes/{id}`:
+    /// `_admitted` says whether [`App::admitting_first`] holds a route of a
+    /// template. It is asked as the application starts, where every route and
+    /// every part is known in whatever order they were added. A part that
+    /// describes no route adds none.
+    fn unnamed(&self, _admitted: &dyn Fn(&PathTemplate) -> bool, _routes: &mut Vec<String>) {}
+}
+
+/// What a kept part adds by [`Feature::unnamed`], its type forgotten.
+type Unnamed = fn(&(dyn Any + Send + Sync), &dyn Fn(&PathTemplate) -> bool, &mut Vec<String>);
+
+/// Adds what `part`, an `F`, does to `routes`.
+fn unnamed<F: Feature>(
+    part: &(dyn Any + Send + Sync),
+    admitted: &dyn Fn(&PathTemplate) -> bool,
+    routes: &mut Vec<String>,
+) {
+    if let Some(part) = part.downcast_ref::<F>() {
+        part.unnamed(admitted, routes);
+    }
 }
 
 /// What a host runs of an application beside its requests, which it says as
@@ -194,6 +218,7 @@ impl Runs {
 struct Kept {
     kind: TypeId,
     work: Option<&'static str>,
+    unnamed: Unnamed,
     part: Box<dyn Any + Send + Sync>,
 }
 
@@ -210,6 +235,7 @@ impl Features {
         self.0.push(Kept {
             kind,
             work: part.work(),
+            unnamed: unnamed::<F>,
             part: Box::new(part),
         });
     }
@@ -274,6 +300,25 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             Ok(())
         } else {
             Err(StartError::Unrun { work })
+        }
+    }
+
+    /// Whether each route a part of it describes names the refusal of what
+    /// the application takes before it looks for one.
+    ///
+    /// # Errors
+    ///
+    /// [`StartError::Unnamed`], with every route that does not.
+    pub(crate) fn told(&self) -> Result<(), StartError> {
+        let admitted = |template: &PathTemplate| self.admits_first(template);
+        let mut routes = Vec::new();
+        for kept in &self.features.0 {
+            (kept.unnamed)(&*kept.part, &admitted, &mut routes);
+        }
+        if routes.is_empty() {
+            Ok(())
+        } else {
+            Err(StartError::Unnamed { routes })
         }
     }
 }

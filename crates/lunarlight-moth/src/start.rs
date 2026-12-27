@@ -62,6 +62,14 @@ pub enum StartError {
         /// that added it, such as "the consumers of its queues".
         work: Vec<&'static str>,
     },
+    /// Its contract describes routes a stranger is refused at before one is
+    /// looked for, as [`App::admitting_first`](crate::App::admitting_first)
+    /// has it, and does not name that refusal: a client would be answered
+    /// what its document leaves out. No step was run.
+    Unnamed {
+        /// Each route, as `GET /notes/{id}`, in the order they were described.
+        routes: Vec<String>,
+    },
     /// A step failed, and those after it were not run. The step's own error
     /// is the source.
     Failed {
@@ -79,6 +87,7 @@ impl StartError {
         match self {
             Self::Unwired { .. } => "unwired",
             Self::Unrun { .. } => "unrun",
+            Self::Unnamed { .. } => "unnamed",
             Self::Failed { .. } => "failed",
         }
     }
@@ -88,7 +97,7 @@ impl StartError {
     pub fn step(&self) -> Option<&str> {
         match self {
             Self::Failed { step, .. } => Some(step),
-            Self::Unwired { .. } | Self::Unrun { .. } => None,
+            Self::Unwired { .. } | Self::Unrun { .. } | Self::Unnamed { .. } => None,
         }
     }
 }
@@ -112,6 +121,11 @@ impl fmt::Display for StartError {
                 "the application keeps what its host does not run: {}",
                 work.join(", ")
             ),
+            Self::Unnamed { routes } => write!(
+                f,
+                "the application's contract does not name the refusal of whom it admits first: {}",
+                routes.join(", ")
+            ),
             Self::Failed { step, .. } => write!(f, "the start step `{step}` failed"),
         }
     }
@@ -130,7 +144,7 @@ impl fmt::Debug for StartError {
 impl Error for StartError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Unwired { .. } | Self::Unrun { .. } => None,
+            Self::Unwired { .. } | Self::Unrun { .. } | Self::Unnamed { .. } => None,
             Self::Failed { fault, .. } => Some(&**fault),
         }
     }

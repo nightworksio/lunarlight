@@ -167,6 +167,10 @@
 //!   request that something reads it of, so one to a route anyone may reach
 //!   costs neither. The answer to whoever it says it let in, with
 //!   [`mark_admitted`], is kept by no cache unless the handler says so.
+//! - [`App::admitting_first`]: an extractor taken of each request before a
+//!   route is looked for, so that a stranger is told the same of a path that
+//!   is there and of one that is not. It is off unless an application chooses
+//!   it, as its store or verifier is then asked for every stray request.
 //! - [`App::before`]: a [`Before`], middleware of the application's own,
 //!   asked of each request its route answers once every guard and each
 //!   admission let it past, which may answer in the handler's place. One
@@ -589,6 +593,7 @@ mod extract;
 mod fallback;
 mod feature;
 mod file;
+mod first;
 mod form;
 mod group;
 mod guard;

@@ -85,6 +85,31 @@ one, as `App::routes`, which lists templates, does not.
 - A second one is refused as `fallback_repeated`, and one inside a group,
   whose prefix and guards it would not be held to, as `fallback_grouped`.
 
+## Admitted before a route
+
+`App::admitting_first::<E>(open)` takes an extractor `E` of each request
+before a route is looked for. Where it cannot be taken, its refusal answers,
+the same for a path that is there, one that is not and a method a route
+lacks. It is off unless the application chooses it.
+
+- **What it costs.** The admissions `E` names run for every request, so the
+  store or the verifier is asked for each stray one. The rate limits are
+  asked first.
+- **Where it sits.** After the guard of where a request was sent, a preflight
+  and the rate limits; before the body limit, the route, the other
+  admissions and each `Before`. The limit of a body is its route's, so it is
+  asked once the request is let in. An admission that ran does not run again.
+- **What is open.** `open` is a list of path templates it is not asked of:
+  the sign-in and a probe, say. A template opens every path it matches,
+  routed or not.
+- **What it reads.** The request's head and what the admissions put beside
+  it. An `E` that needs a body, a parameter or what middleware gives is
+  refused as the application starts.
+- **What it does not hide.** A host waits for a body its route reads whole
+  and not for one read piece by piece, so who holds a body back tells the
+  second from the rest. How long an answer takes is not evened out.
+- A request a host hands past the router with `App::admit` is held to it.
+
 ## A refusal the application writes
 
 `App::refusals` takes a function of a refusal that answers it with a
@@ -177,7 +202,8 @@ place, and may wait.
 Where it is asked is fixed:
 
 1. The guard of where a request was sent, the body limit, a preflight
-   and the rate limits hold the request.
+   and the rate limits hold the request, and then what the application
+   [admits first](#admitted-before-a-route).
 2. A route is found for it, or the fallback is to answer it; one answered
    `404` or `405` is asked of no middleware.
 3. Each admission that is read puts beside it who sent it.
@@ -481,9 +507,11 @@ hosts](moth-hosts.md).
 ## On every host
 
 The application every host is held to has a group behind a guard with
-middleware of its own, a `Before`, a fallback and a refusal it writes
-itself. The shared suite of `vectors/moth/hosts/` asks each host for
-each: `groups/`, `middleware/`, `fallback/`, `refusals/`, `security/`,
+middleware of its own, a `Before`, a fallback, who it admits before a
+route and a refusal it writes itself.
+
+The shared suite of `vectors/moth/hosts/` asks each host for each:
+`groups/`, `middleware/`, `fallback/`, `first/`, `refusals/`, `security/`,
 `proxies/`, `panics/`, `caching/`, `packing/` and `idempotency/`. A host
 does nothing for any of them, as each is the application's own.
 

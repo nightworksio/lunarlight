@@ -467,6 +467,17 @@ fn a_start_refused_names_what_is_not_wired_or_not_run() {
         unrun.detail(),
         Some("the application keeps what its host does not run: its workflows")
     );
+    let unnamed = StartError::Unnamed {
+        routes: vec!["GET /notes".to_owned()],
+    }
+    .explain(REFUSED);
+    assert!(unnamed.todo().starts_with("Name the refusal"));
+    assert_eq!(
+        unnamed.detail(),
+        Some(
+            "the application's contract does not name the refusal of whom it admits first: GET /notes"
+        )
+    );
     let need = Need::parameter("id");
     let unwired = Unwired::of("GET /notes", None, vec![need]).collect();
     let refused = StartError::Unwired { unwired }.explain(REFUSED);

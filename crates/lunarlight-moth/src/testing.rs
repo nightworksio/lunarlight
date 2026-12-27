@@ -1,12 +1,14 @@
 //! What the tests of every module share: a request, an answer taken at
 //! once, the response an answer is or is not, a request as an extractor
-//! reads one, what something put beside one and what reads it, the kind of
-//! a problem document, what follows a request for a watch, and where the tests'
-//! application listens.
+//! reads one, what something put beside one and what reads it, an admission
+//! that counts, the kind of a problem document, what follows a request for a
+//! watch, and where the tests' application listens.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use http::header::CONTENT_TYPE;
+use http::request::Parts;
 use http::{Request, StatusCode};
 use lunarlight_http::{HostName, Listening, PathTemplate};
 use serde_json::Value;
@@ -25,6 +27,16 @@ pub(crate) struct Following(pub(crate) Arc<Mutex<Vec<String>>>);
 impl Watching for Following {
     fn ended(self: Box<Self>, ended: &Ended<'_>) {
         self.0.lock().unwrap().push(format!("{ended:?}"));
+    }
+}
+
+/// An admission that finds nothing, and counts what it is asked.
+pub(crate) struct Counting(pub(crate) Arc<AtomicUsize>);
+
+impl Admission for Counting {
+    fn admit(&self, _: &mut Parts) -> impl Future<Output = ()> + Send {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        std::future::ready(())
     }
 }
 
@@ -50,7 +62,8 @@ pub(crate) fn unwired<C: Send + Sync + 'static, K: Hold>(app: App<C, K>) -> Vec<
         .expect("an application whose steps answer at once starts when first polled");
     match started {
         Err(StartError::Unwired { unwired }) => unwired.iter().map(ToString::to_string).collect(),
-        Err(StartError::Unrun { .. } | StartError::Failed { .. }) | Ok(_) => Vec::new(),
+        Err(StartError::Unrun { .. } | StartError::Unnamed { .. } | StartError::Failed { .. })
+        | Ok(_) => Vec::new(),
     }
 }
 

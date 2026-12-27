@@ -1,6 +1,7 @@
 //! How an application answers a request: what its guards make of it, the
 //! route that is found for it, and what is told of its answer.
 
+use std::any::TypeId;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -160,11 +161,58 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
     }
 
+    /// Asks of `request`, whose body is `length` bytes long, what
+    /// [`App::admitting_first`] says is asked before its route is looked for,
+    /// and then whether its body is within the limit: the types of what was
+    /// asked for it, whose admissions do not run again.
+    ///
+    /// # Errors
+    ///
+    /// The answer to `request` in its route's place: of what could not be
+    /// taken, of a panic of the application's, which `logger` writes, or of a
+    /// body past the limit.
+    pub(super) async fn admitted_first(
+        &self,
+        request: &mut Parts,
+        length: usize,
+        logger: &Logger,
+    ) -> Result<&[TypeId], Answered> {
+        let Some(first) = self.first_of(request) else {
+            return Ok(&[]);
+        };
+        let asked = async {
+            self.admissions.admit_first(&first.asks, request).await;
+            first.take(request, logger, self)
+        };
+        caught(asked)
+            .await
+            .unwrap_or_else(|panic| Err(panicked(&panic, logger).answer()))?;
+        match self.too_large(request, length) {
+            Some(refusal) => Err(refusal.answer()),
+            None => Ok(&first.asks),
+        }
+    }
+
+    /// The refusal of `request`, whose body is `length` bytes long, where that
+    /// is, or is announced, past the limit of what answers it.
+    fn too_large(&self, request: &Parts, length: usize) -> Option<Refusal> {
+        let headers = &request.headers;
+        if self.reads_pieces(request) {
+            self.pipeline.outsized(headers)
+        } else {
+            self.pipeline.oversized(headers, length)
+        }
+    }
+
     /// The answer to the request of `request` with a body of `length`
     /// bytes, or of one that was not read, that its guards give before any
     /// route or rate limit is asked, where they give one: its refusal where
     /// it was sent elsewhere, its body is past the limit or was not read,
     /// and else the answer to its `preflight`, where it is a browser's.
+    ///
+    /// Where the application asks who sent it before its route is looked for,
+    /// its body is held to the limit after that, as the limit is its route's
+    /// and would tell a stranger of it.
     ///
     /// A body that was not read is refused before the rate limits, as one
     /// past the limit is. A limit keeps a client from a handler, and no
@@ -181,14 +229,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         if let Err(refusal) = self.guards.here(request) {
             return Some(refusal.answer());
         }
-        let read = length.unwrap_or_default();
-        let headers = &request.headers;
-        let over = if self.reads_pieces(request) {
-            self.pipeline.outsized(headers)
-        } else {
-            self.pipeline.oversized(headers, read)
-        };
-        if let Some(refusal) = over {
+        if self.first_of(request).is_none()
+            && let Some(refusal) = self.too_large(request, length.unwrap_or_default())
+        {
             return Some(refusal.answer());
         }
         if let Err(unread) = length {
@@ -205,13 +248,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// The handler's answer to the request of `parts` and `body`, which logs
-    /// through `logger`, once each admission that is read of it put beside it
-    /// what it found, each [`App::before`] let it past and `admits`, where
-    /// there is one, let it in, and its route's template, or none where the
-    /// handler is [`App::fallback`]'s; the answer of a `before` in the
-    /// handler's place; or the refusal of a path nothing answers, of `admits`,
-    /// or of a request any of them panicked at, whose route is known all the
-    /// same.
+    /// through `logger`, once what [`App::admitting_first`] takes of it was
+    /// taken, each admission that is read of it put beside it what it found,
+    /// each [`App::before`] let it past and `admits`, where there is one, let
+    /// it in, and its route's template, or none where the handler is
+    /// [`App::fallback`]'s; the answer of what could not be taken, with no
+    /// template, or of a `before`, in the handler's place; or the refusal of a
+    /// path nothing answers, of `admits`, or of a request any of them panicked
+    /// at, whose route is known all the same.
     async fn begin(
         &self,
         mut parts: Parts,
@@ -220,6 +264,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         admits: Option<Admits<'_>>,
     ) -> Result<(Answered, Option<Arc<PathTemplate>>), Refusal> {
         let limits = self.pipeline.limits;
+        let first = self.admitted_first(&mut parts, arrived.length(), &logger);
+        let asked = match first.await {
+            Ok(asked) => asked,
+            Err(answered) => return Ok((answered, None)),
+        };
         let body = match (arrived, self.reads_pieces(&parts)) {
             (Arrived::Whole(body), false) => body,
             // Nobody read a body its handler takes whole.
@@ -250,7 +299,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let work = async {
             let connecting = admits.map_or(&[][..], |_| &self.connecting);
             let asks = [answers.asks.as_slice(), connecting];
-            self.admissions.admit(&asks, &mut parts).await;
+            self.admissions.admit(&asks, asked, &mut parts).await;
             if let Err(answered) = self.middleware.before(&mut parts).await {
                 return Ok(answered);
             }

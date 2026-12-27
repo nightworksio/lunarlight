@@ -165,18 +165,43 @@ impl Admissions {
     }
 
     /// `request`, with what each admission found of it put beside it, each
-    /// in turn, where one of `asks` or every request names it; and which
-    /// of them did not run, as [`Unasked`], where any did not.
-    pub(crate) async fn admit(&self, asks: &[&[TypeId]], request: &mut Parts) {
+    /// in turn, where one of `asks` or every request names it, and it is none
+    /// of `ran`, which ran for the request already; and which of them did not
+    /// run, as [`Unasked`], where any did not.
+    pub(crate) async fn admit(&self, asks: &[&[TypeId]], ran: &[TypeId], request: &mut Parts) {
+        let asked = |kind: &TypeId| {
+            self.always.contains(kind) || asks.iter().any(|asks| asks.contains(kind))
+        };
+        self.run(asked, ran, request).await;
+    }
+
+    /// The same, before the route of `request` is looked for: those that
+    /// `asks` names alone.
+    pub(crate) async fn admit_first(&self, asks: &[TypeId], request: &mut Parts) {
+        self.run(|kind: &TypeId| asks.contains(kind), &[], request)
+            .await;
+    }
+
+    /// Runs each that `asked` says to and that is none of `ran`, in turn, and
+    /// puts beside `request` which ran neither now nor before.
+    async fn run(
+        &self,
+        asked: impl Fn(&TypeId) -> bool + Send,
+        ran: &[TypeId],
+        request: &mut Parts,
+    ) {
         let mut kinds = Vec::new();
         for (kind, admission) in &self.taken {
-            let asked = asks.iter().any(|asks| asks.contains(kind));
-            if asked || self.always.contains(kind) {
+            if ran.contains(kind) {
+                continue;
+            }
+            if asked(kind) {
                 admission.admit_boxed(request).await;
             } else {
                 kinds.push(*kind);
             }
         }
+        request.extensions.remove::<Unasked>();
         if !kinds.is_empty() {
             request.extensions.insert(Unasked {
                 #[cfg(feature = "limit")]
@@ -205,7 +230,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// body limit, a browser's preflight and the rate limits have let it
     /// past, and once a route is found for it or [`App::fallback`] is to
     /// answer it, so a request refused before then, or answered `404` or
-    /// `405`, costs no store and no verifier anything.
+    /// `405`, costs no store and no verifier anything. An application that
+    /// would have a stranger told nothing of its paths admits first, with
+    /// [`App::admitting_first`].
     #[must_use]
     pub fn admitting(mut self, admission: impl Admission + Send + 'static) -> Self {
         self.admissions.put(admission);

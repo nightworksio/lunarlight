@@ -72,6 +72,8 @@ reaches names it, on every host alike:
   every request, that of a group of the group's;
 - a group's guards and the subjects of its limits, by `Group::wired`, as
   they are functions and say no wiring themselves;
+- what is taken before a route is looked for, by `App::admitting_first`, of
+  every request but those to its open paths;
 - a connection a host holds past the router, by `App::connecting`, which
   `moth-workers` hands what `Connections::wiring` says.
 
@@ -109,6 +111,13 @@ implementing `Feature`, and an application keeps one of each.
 - **It says what is left to a host.** `Feature::work` names what of the
   part its host is to run, the consumers of its queues or its workflows,
   or nothing, as for a contract that is read or migrations the start runs.
+
+- **It says what it leaves untold.** `Feature::unnamed` names the routes a
+  part describes without the refusal of whom the application
+  [admits first](moth-requests.md#admitted-before-a-route). It is asked as
+  the application starts, where every route is known in whatever order they
+  were added, and one that is named is a start refused as `unnamed`, before
+  any step runs.
 
 ## No state of the process
 
