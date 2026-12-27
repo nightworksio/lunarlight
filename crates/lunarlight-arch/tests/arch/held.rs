@@ -323,6 +323,16 @@ fn the_workspace_is_read_with_its_sources() {
         .iter()
         .find(|package| package.name == "lunarlight-arch")
         .expect("this crate is a member");
+    for name in lunarlight_arch::table::standalone() {
+        let own = workspace
+            .packages
+            .iter()
+            .find(|package| package.name == name);
+        assert!(
+            own.is_some_and(|package| package.library.is_some()),
+            "{name}, a workspace of its own, is read with its crate doc"
+        );
+    }
     assert_eq!(arch.roots.len(), 2, "a library and a binary");
     assert!(arch.reaches.contains_key("cargo_metadata"));
     assert_eq!(workspace.label(&arch.directory), "crates/lunarlight-arch");
