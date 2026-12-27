@@ -192,6 +192,15 @@ write. What is missing is refused as the application starts.
       list `spa` reads. The same input is the same bytes, a module past the
       caller's budget fails, and a failure names its step.
 
+## On every host
+
+- [x] **P10.83 A queue without a database.** (M) `Backlog` is what a host
+      polls, and `queue_conformance` holds each to the same promises: the
+      table, `KvQueue` in a key-value store, and `MemoryQueue`, which says
+      that a stop loses what it holds. A store that does not promise one
+      winner is refused, or taken by a name that says what that means. A
+      native process, Spin, Workers and Fastly each poll one.
+
 ## Running it
 
 - [x] **P10.69 Logs a machine reads.** (M) A line has typed fields, the trace
