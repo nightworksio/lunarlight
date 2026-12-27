@@ -21,6 +21,31 @@
     "pages": 1
   },
   "expect": {
-    "error": "malformed"
+    "ok": {
+      "found": {
+        "name": "v1",
+        "target": {
+          "kind": "tag",
+          "id": "7a90000000000000000000000000000000000002"
+        },
+        "message": "Outer",
+        "created": "2026-03-02T00:00:00Z",
+        "committed": null,
+        "object": "7a90000000000000000000000000000000000003",
+        "unconfirmed": false
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/ref/tags/v1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/tags/7a90000000000000000000000000000000000003",
+          "body": null
+        }
+      ]
+    }
   }
 }

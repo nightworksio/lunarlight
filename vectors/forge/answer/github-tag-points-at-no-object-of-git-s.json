@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-tag-points-at-no-object-of-git-s",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"note\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

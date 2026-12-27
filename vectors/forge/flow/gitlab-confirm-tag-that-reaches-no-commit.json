@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-confirm-tag-that-reaches-no-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "confirm_tag": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"name\": \"v1\", \"message\": \"One\", \"target\": \"7a90000000000000000000000000000000000002\", \"created_at\": \"2026-03-01T00:00:00Z\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-02-01T00:00:00Z\"}}]"
+      },
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{\"message\": \"404 Commit Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "name": "v1",
+        "target": {
+          "kind": "tag",
+          "id": "7a90000000000000000000000000000000000002"
+        },
+        "message": "One",
+        "created": "2026-03-01T00:00:00Z",
+        "committed": null,
+        "object": "7a90000000000000000000000000000000000002",
+        "unconfirmed": false
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=100",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/7a90000000000000000000000000000000000002",
+          "body": null
+        }
+      ]
+    }
+  }
+}

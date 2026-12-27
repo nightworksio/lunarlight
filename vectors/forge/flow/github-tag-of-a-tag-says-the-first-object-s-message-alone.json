@@ -28,11 +28,15 @@
     "ok": {
       "found": {
         "name": "v1",
-        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "target": {
+          "kind": "commit",
+          "id": "0123456789abcdef0123456789abcdef01234567"
+        },
         "message": null,
         "created": "2026-03-02T00:00:00Z",
         "committed": null,
-        "object": "7a90000000000000000000000000000000000003"
+        "object": "7a90000000000000000000000000000000000003",
+        "unconfirmed": false
       },
       "asked": [
         {

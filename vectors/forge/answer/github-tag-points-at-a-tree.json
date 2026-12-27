@@ -11,6 +11,17 @@
     "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"tree\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
   },
   "expect": {
-    "error": "malformed"
+    "ok": {
+      "name": "v1",
+      "target": {
+        "kind": "tree",
+        "id": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "message": null,
+      "created": null,
+      "committed": null,
+      "object": null,
+      "unconfirmed": false
+    }
   }
 }

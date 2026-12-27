@@ -28,11 +28,15 @@
       "found": [
         {
           "name": "v2",
-          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "target": {
+            "kind": null,
+            "id": "0123456789abcdef0123456789abcdef01234567"
+          },
           "message": "m",
-          "created": null,
-          "committed": "2026-01-01T00:00:00Z",
-          "object": "7a90000000000000000000000000000000000002"
+          "created": "2026-01-01T00:00:00Z",
+          "committed": null,
+          "object": "7a90000000000000000000000000000000000002",
+          "unconfirmed": false
         }
       ],
       "cut": false,

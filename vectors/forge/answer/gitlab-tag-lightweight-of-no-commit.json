@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-tag-lightweight-of-no-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tag": "v1"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"v1\", \"message\": \"\", \"target\": \"7a90000000000000000000000000000000000002\", \"created_at\": null, \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-02-01T00:00:00Z\"}}"
+  },
+  "expect": {
+    "ok": {
+      "name": "v1",
+      "target": {
+        "kind": null,
+        "id": "7a90000000000000000000000000000000000002"
+      },
+      "message": null,
+      "created": null,
+      "committed": null,
+      "object": null,
+      "unconfirmed": false
+    }
+  }
+}

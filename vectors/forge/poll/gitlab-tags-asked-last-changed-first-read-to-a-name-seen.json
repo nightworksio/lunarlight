@@ -25,7 +25,7 @@
             "\"2\""
           ]
         ],
-        "body": "[{\"name\": \"v3\", \"message\": \"\", \"target\": \"7a90000000000000000000000000000000000002\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}, {\"name\": \"v2\", \"message\": \"\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}, {\"name\": \"v1\", \"message\": \"\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}]"
+        "body": "[{\"name\": \"v3\", \"message\": \"\", \"target\": \"7a90000000000000000000000000000000000002\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": \"2026-01-02T00:00:00Z\"}, {\"name\": \"v2\", \"message\": \"\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}, {\"name\": \"v1\", \"message\": \"\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}]"
       }
     ]
   },
@@ -34,11 +34,15 @@
       "found": [
         {
           "name": "v3",
-          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "target": {
+            "kind": "commit",
+            "id": "0123456789abcdef0123456789abcdef01234567"
+          },
           "message": null,
-          "created": null,
+          "created": "2026-01-02T00:00:00Z",
           "committed": "2026-01-01T00:00:00Z",
-          "object": "7a90000000000000000000000000000000000002"
+          "object": "7a90000000000000000000000000000000000002",
+          "unconfirmed": true
         }
       ],
       "cut": false,
