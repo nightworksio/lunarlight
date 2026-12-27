@@ -173,6 +173,7 @@ fn two_logs_of_a_kind_are_never_named_by_one_id() {
 
 #[test]
 fn a_root_past_its_bytes_is_not_read() {
+    assert_eq!(MOST_ROOT_BYTES, 1_048_576);
     let padded = |length: usize| {
         let padding = length.saturating_sub(ROOT.len());
         let text = format!("{ROOT}{}", " ".repeat(padding));

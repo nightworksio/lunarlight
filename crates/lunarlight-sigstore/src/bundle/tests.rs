@@ -106,6 +106,7 @@ fn a_proof_holds_no_more_hashes_than_the_bound() {
 
 #[test]
 fn a_bundle_past_its_bytes_is_not_read() {
+    assert_eq!(MOST_BUNDLE_BYTES, 16_777_216);
     let padded = |length: usize| {
         let padding = length.saturating_sub(BUNDLE.len());
         let text = format!("{BUNDLE}{}", " ".repeat(padding));

@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod published {
     use jiff::Timestamp;
+    use lunarlight_crypto::x509::ChainError;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_sigstore::{
@@ -160,6 +161,10 @@ mod published {
             let refused = message(&flipped(P256, pointer)).unwrap_err();
             assert_eq!(refused.reason(), kind, "{pointer}");
         }
+        // The authority that was one then says why, not the one before it.
+        let forged = flipped(P256, "/verificationMaterial/certificate/rawBytes");
+        let refused = message(&forged).unwrap_err();
+        assert_eq!(refused.chain_error(), Some(ChainError::Unsigned));
         for (pointer, kind) in [
             ("/logId/keyId", Kind::Log),
             ("/canonicalizedBody", Kind::Promise),

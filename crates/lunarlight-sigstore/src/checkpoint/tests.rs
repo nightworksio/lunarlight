@@ -139,6 +139,7 @@ fn a_checkpoint_past_its_bytes_is_not_read() {
     use crate::testing::{BUNDLE, ROOT, verifier};
     use crate::{Bundle, TrustedRoot};
 
+    assert_eq!(MOST_CHECKPOINT_BYTES, 16_384);
     let root = TrustedRoot::from_json(ROOT.as_bytes()).unwrap();
     let written: serde_json::Value = serde_json::from_str(BUNDLE).unwrap();
     let proof = &written["verificationMaterial"]["tlogEntries"][0]["inclusionProof"];
