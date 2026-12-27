@@ -1,0 +1,84 @@
+# Why a text is not JSON, or why an edit of one cannot be made.
+
+[kind.end]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the text ends before the value does"
+
+[kind.unexpected]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "a character stands where JSON allows none"
+
+[kind.number]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "a number is not written as JSON writes one"
+
+[kind.escape]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "a string holds a backslash that starts no escape"
+
+[kind.surrogate]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "an escape names half of a character"
+
+[kind.control]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "a string holds a control character unescaped"
+
+[kind.trailing]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "something follows the value"
+
+[kind.too_large]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the text is longer than 1 byte}}
+* {{the text is longer than {$limit} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the text nests deeper than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.no_path]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the path names no value"
+
+[kind.mismatch]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the path steps into a value of another kind"
+
+[kind.key_exists]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the object has that key already"
+
+[kind.duplicate_key]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the object has that key more than once"
+
+[kind.spelling]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the new value is not spelled as JSON spells one"
+
+[kind.range]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "a replacement does not fit the text"
+
+[kind.repeated]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "an object has a key more than once"
+
+[kind.overflow]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "a number is past the largest double"
+
+[kind.inexact]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "an integer reads as a double written otherwise"
+
+[kind.not_an_object]
+note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
+message = "the value is no object"

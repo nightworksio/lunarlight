@@ -1,8 +1,9 @@
 //! Why a text is not JSON, or why an edit cannot be made, and where.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Sentence;
+
+use crate::messages;
 
 /// What is wrong. None of them holds a part of the document, as no
 /// [`Reason`] does.
@@ -106,32 +107,35 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub fn message(self) -> Sentence<'static> {
         match self {
-            Self::End => f.write_str("the text ends before the value does"),
-            Self::Unexpected => f.write_str("a character stands where JSON allows none"),
-            Self::Number => f.write_str("a number is not written as JSON writes one"),
-            Self::Escape => f.write_str("a string holds a backslash that starts no escape"),
-            Self::Surrogate => f.write_str("an escape names half of a character"),
-            Self::Control => f.write_str("a string holds a control character unescaped"),
-            Self::Trailing => f.write_str("something follows the value"),
-            Self::TooLarge { limit: 1 } => f.write_str("the text is longer than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
-            Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
-            Self::NoPath => f.write_str("the path names no value"),
-            Self::Mismatch => f.write_str("the path steps into a value of another kind"),
-            Self::KeyExists => f.write_str("the object has that key already"),
-            Self::DuplicateKey => f.write_str("the object has that key more than once"),
-            Self::Spelling => f.write_str("the new value is not spelled as JSON spells one"),
-            Self::Range => f.write_str("a replacement does not fit the text"),
-            Self::Repeated => f.write_str("an object has a key more than once"),
-            Self::Overflow => f.write_str("a number is past the largest double"),
-            Self::Inexact => f.write_str("an integer reads as a double written otherwise"),
-            Self::NotAnObject => f.write_str("the value is no object"),
+            Self::End => messages::kind_end(),
+            Self::Unexpected => messages::kind_unexpected(),
+            Self::Number => messages::kind_number(),
+            Self::Escape => messages::kind_escape(),
+            Self::Surrogate => messages::kind_surrogate(),
+            Self::Control => messages::kind_control(),
+            Self::Trailing => messages::kind_trailing(),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::NoPath => messages::kind_no_path(),
+            Self::Mismatch => messages::kind_mismatch(),
+            Self::KeyExists => messages::kind_key_exists(),
+            Self::DuplicateKey => messages::kind_duplicate_key(),
+            Self::Spelling => messages::kind_spelling(),
+            Self::Range => messages::kind_range(),
+            Self::Repeated => messages::kind_repeated(),
+            Self::Overflow => messages::kind_overflow(),
+            Self::Inexact => messages::kind_inexact(),
+            Self::NotAnObject => messages::kind_not_an_object(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line of JSON ends at `\n`, `\r\n` or `\r`, each of which JSON reads
 /// as space.

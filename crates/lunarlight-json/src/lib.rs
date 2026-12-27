@@ -133,6 +133,9 @@ mod frame;
 #[cfg(feature = "serde")]
 mod held;
 mod live;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod new;
 mod options;
 mod parse;
@@ -166,3 +169,12 @@ pub use options::{Indent, Limits, LineEnd, Options};
 pub use parse::{parse, parse_object, parse_unique};
 pub use pointer::{Pointer, PointerError, PointerKind};
 pub use session::Session;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a text was not read as JSON into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

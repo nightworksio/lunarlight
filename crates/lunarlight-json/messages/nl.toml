@@ -1,0 +1,103 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[kind.end]
+message = "de tekst eindigt voor de waarde"
+state = "draft"
+source = "4509b5d2df7843c5"
+
+[kind.unexpected]
+message = "er staat een teken waar JSON er geen toestaat"
+state = "draft"
+source = "793cc07b4f60046f"
+
+[kind.number]
+message = "een getal is niet geschreven zoals JSON er een schrijft"
+state = "draft"
+source = "1acef3c998234fc3"
+
+[kind.escape]
+message = "een string bevat een backslash die geen escape begint"
+state = "draft"
+source = "a0c5c71e45f4b133"
+
+[kind.surrogate]
+message = "een escape noemt de helft van een teken"
+state = "draft"
+source = "f38ed0c6247ba375"
+
+[kind.control]
+message = "een string bevat een stuurteken zonder escape"
+state = "draft"
+source = "cf4deb9d92c3cc45"
+
+[kind.trailing]
+message = "er volgt iets op de waarde"
+state = "draft"
+source = "e01aaa44b92bd6eb"
+
+[kind.too_large]
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{de tekst is langer dan 1 byte}}
+* {{de tekst is langer dan {$limit} bytes}}
+"""
+state = "draft"
+source = "30b673c346f8f182"
+
+[kind.too_deep]
+message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
+state = "draft"
+source = "01d405580c80a477"
+
+[kind.no_path]
+message = "het pad noemt geen waarde"
+state = "draft"
+source = "50e3bc9495b4731f"
+
+[kind.mismatch]
+message = "het pad stapt in een waarde van een andere soort"
+state = "draft"
+source = "bd46482430b3098e"
+
+[kind.key_exists]
+message = "het object heeft die sleutel al"
+state = "draft"
+source = "edca4ae4b87b7fd5"
+
+[kind.duplicate_key]
+message = "het object heeft die sleutel meer dan eens"
+state = "draft"
+source = "700ae7cd71c5ec8e"
+
+[kind.spelling]
+message = "de nieuwe waarde is niet geschreven zoals JSON er een schrijft"
+state = "draft"
+source = "77aa34f50065bc42"
+
+[kind.range]
+message = "een vervanging past niet in de tekst"
+state = "draft"
+source = "71b703caf12b6395"
+
+[kind.repeated]
+message = "een object heeft een sleutel meer dan eens"
+state = "draft"
+source = "e75dc093cd3dbc07"
+
+[kind.overflow]
+message = "een getal is groter dan de grootste double"
+state = "draft"
+source = "cf74b0ae44b389c8"
+
+[kind.inexact]
+message = "een geheel getal wordt gelezen als een double die anders wordt geschreven"
+state = "draft"
+source = "33c0655d7e73cd33"
+
+[kind.not_an_object]
+message = "de waarde is geen object"
+state = "draft"
+source = "ece14e0da2fcf453"

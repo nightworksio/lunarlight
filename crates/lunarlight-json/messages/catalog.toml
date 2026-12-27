@@ -1,0 +1,8 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "json"
+# What a refusal says to whoever sent the text, in English.
+sentences = ["kind"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
