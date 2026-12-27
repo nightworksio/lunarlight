@@ -11,7 +11,12 @@ use crate::Said;
 ///
 /// A value becomes one by a conversion of its own type. There is none from
 /// whatever can be displayed, and none from a type that holds a credential.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows no text and no list of them. Either may be what another
+/// system said, with a credential in it, and a `Debug` lands in a log that
+/// nobody asked for one. This crate names no other, so it has no rule to know
+/// a credential by.
+#[derive(Clone, PartialEq, Eq)]
 pub enum Argument<'a> {
     /// A text, which is written as it is.
     Text(Cow<'a, str>),
@@ -33,6 +38,23 @@ pub enum Argument<'a> {
     Said(Said<'a>),
     /// A value that is not shown to whoever reads this.
     Withheld,
+}
+
+impl fmt::Debug for Argument<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(_) => f.write_str("Text([withheld])"),
+            Self::Whole(number) => fmt::Debug::fmt(number, f),
+            Self::Decimal(decimal) => fmt::Debug::fmt(decimal, f),
+            Self::Instant(instant) => fmt::Debug::fmt(instant, f),
+            Self::Lasting(lasting) => fmt::Debug::fmt(lasting, f),
+            Self::Bytes(size) => fmt::Debug::fmt(size, f),
+            Self::List(list) => fmt::Debug::fmt(list, f),
+            Self::Name(name) => fmt::Debug::fmt(name, f),
+            Self::Said(said) => fmt::Debug::fmt(said, f),
+            Self::Withheld => f.write_str("[withheld]"),
+        }
+    }
 }
 
 impl Argument<'_> {
@@ -363,8 +385,15 @@ impl fmt::Display for ByteSize {
 ///
 /// Its `Display` lists them as CLDR has English list them: `a`, `a and b`,
 /// and `a, b, and c`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct List<'a>(Vec<Cow<'a, str>>);
+
+/// None of the texts, as an [`Argument`] shows none.
+impl fmt::Debug for List<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("List([withheld])")
+    }
+}
 
 impl<'a> List<'a> {
     /// These texts, in this order.

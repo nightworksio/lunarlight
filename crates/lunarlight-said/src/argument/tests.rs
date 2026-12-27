@@ -148,3 +148,28 @@ fn each_value_becomes_the_argument_of_its_kind() {
         ("n", "n")
     );
 }
+
+#[test]
+fn a_debug_shows_each_kind_and_no_text() {
+    let texts = ["token=hunter2"];
+    let decimal = Decimal::written("1.50").unwrap();
+    let instant = Instant::written("2026-01-02T15:04:06Z").unwrap();
+    let shown = [
+        (Argument::from("token=hunter2"), "Text([withheld])"),
+        (List::of(&texts).into(), "List([withheld])"),
+        (Whole::from(3_u8).into(), "Whole(3)"),
+        (decimal.into(), "Decimal(\"1.50\")"),
+        (instant.into(), "Instant(\"2026-01-02T15:04:06Z\")"),
+        (Lasting::of(Duration::from_secs(2)).into(), "Lasting(2s)"),
+        (ByteSize::of(5).into(), "ByteSize(5)"),
+        (Name::of("plain").into(), "Name(\"plain\")"),
+        (
+            Said::new("acme.a").public("text", "token=hunter2").into(),
+            "Said { id: \"acme.a\", arguments: [text: Text([withheld])] }",
+        ),
+        (Argument::Withheld, "[withheld]"),
+    ];
+    for (argument, expected) in shown {
+        assert_eq!(format!("{argument:?}"), expected);
+    }
+}

@@ -100,9 +100,9 @@ fn an_argument_that_is_withheld_leaves_as_null() {
 fn a_private_argument_is_in_no_debug() {
     assert_eq!(
         format!("{:?}", sent()),
-        "Said { id: \"acme.outer\", arguments: [most: Whole(Whole(3)), name: [withheld], \
-         because: Said(Said { id: \"acme.inner\", arguments: [kind: Name(Name(\"plain\")), \
-         path: [withheld]] })] }"
+        "Said { id: \"acme.outer\", arguments: [most: Whole(3), name: [withheld], \
+         because: Said { id: \"acme.inner\", arguments: [kind: Name(\"plain\"), \
+         path: [withheld]] }] }"
     );
 }
 

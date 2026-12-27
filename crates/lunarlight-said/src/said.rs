@@ -44,7 +44,7 @@ impl<'a> Given<'a> {
     }
 }
 
-/// The value of a public one alone.
+/// The value of a public one alone, and of a text or a list of them none.
 impl fmt::Debug for Given<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.marking {
@@ -60,7 +60,8 @@ impl fmt::Debug for Given<'_> {
 /// the same in every language and stays the same where the message is
 /// reworded.
 ///
-/// Its `Debug` shows the value of a public argument alone.
+/// Its `Debug` shows the value of a public argument alone, and no text
+/// whoever may see it, as an [`Argument`] shows none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Said<'a> {
     id: &'static str,

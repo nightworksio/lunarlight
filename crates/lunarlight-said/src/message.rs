@@ -11,7 +11,7 @@ use crate::{Argument, Said};
 /// the value may read them all. What leaves for somebody else is
 /// [`Said::json`], or a text put into their language from the
 /// [`Said`], and both keep a private argument back. Its `Debug` keeps one
-/// back too, and so shows no English.
+/// back too, and every text, and so shows no English.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Message<'a> {
     said: Said<'a>,
