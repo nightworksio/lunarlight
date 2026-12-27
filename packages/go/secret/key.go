@@ -158,12 +158,54 @@ func pieces(text string) []string {
 // afterACommitWord is whether forty hexadecimal digits in it are a commit's
 // hash.
 func readsAsKey(text string, afterACommitWord bool) bool {
+	// Most segments are a word or two, and are let go by their length.
+	if len(text) < shortestKey {
+		return false
+	}
 	text = parted(text)
+	return opensAsAKey(text) || holdsADrawnRun(text, afterACommitWord)
+}
+
+// shortestKey is the fewest bytes of a text that reads as a key: those of the
+// shortest of keyPrefixes with what follows it, or of a run drawn at random.
+var shortestKey = func() int {
+	shortest := KeyLength
+	for prefix, body := range keyPrefixes {
+		shortest = min(shortest, len(prefix)+body.least)
+	}
+	return shortest
+}()
+
+// prefixesByLetter is the keyPrefixes that open with each letter.
+var prefixesByLetter = func() map[byte][]string {
+	letters := map[byte][]string{}
+	for prefix := range keyPrefixes {
+		letters[prefix[0]] = append(letters[prefix[0]], prefix)
+	}
+	return letters
+}()
+
+// holdsADrawnRun answers whether a run of text is drawn at random, or all its
+// runs together are.
+func holdsADrawnRun(text string, afterACommitWord bool) bool {
+	// Of one kind of characters, each piece is a word or a number.
+	if !isMixed(text) {
+		return false
+	}
 	runs := strings.FieldsFunc(text, func(r rune) bool {
 		return r > unicode.MaxASCII || !asciiAlphanumeric(byte(r)) && !joinsPieces(byte(r))
 	})
 	drawn := func(run string) bool { return isDrawn(run, afterACommitWord) }
-	return opensAsAKey(text) || slices.ContainsFunc(runs, drawn) || drawn(strings.Join(runs, "_"))
+	return slices.ContainsFunc(runs, drawn) || len(runs) > 1 && drawn(strings.Join(runs, "_"))
+}
+
+// isMixed answers whether text holds two kinds of characters or three, of
+// digits, capitals and small letters.
+func isMixed(text string) bool {
+	digit := strings.ContainsAny(text, "0123456789")
+	capital := strings.ContainsFunc(text, func(r rune) bool { return 'A' <= r && r <= 'Z' })
+	small := strings.ContainsFunc(text, func(r rune) bool { return 'a' <= r && r <= 'z' })
+	return digit && (capital || small) || capital && small
 }
 
 // opensAsAKey answers whether a word of text opens with one of keyPrefixes,
@@ -173,7 +215,8 @@ func opensAsAKey(text string) bool {
 		if at > 0 && asciiAlphanumeric(text[at-1]) {
 			continue
 		}
-		for prefix, body := range keyPrefixes {
+		for _, prefix := range prefixesByLetter[text[at]] {
+			body := keyPrefixes[prefix]
 			holds := func(b byte) bool { return asciiAlphanumeric(b) || strings.IndexByte(body.joints, b) >= 0 }
 			after, ok := strings.CutPrefix(text[at:], prefix)
 			if ok && slices.Contains(keyKinded, prefix) {

@@ -44,6 +44,22 @@ var credentialEndings = []string{
 	"_auth_key", "_private_key", "_secret_key", "_signing_key",
 }
 
+// The lists as they are compared, each spelled once.
+var (
+	plainNames        = spelled(keyNames, PlainName)
+	raisedCommitWords = spelled(commitWords, upper)
+	raisedEndings     = spelled(credentialEndings, func(ending string) string { return upper(PlainName(ending)) })
+)
+
+// spelled is each of names as spell writes it.
+func spelled(names []string, spell func(string) string) []string {
+	all := make([]string, 0, len(names))
+	for _, name := range names {
+		all = append(all, spell(name))
+	}
+	return all
+}
+
 // CredentialWords is the words that name a credential itself: a setting
 // called by one is secret, and a path segment after one is the credential
 // it names.
@@ -187,26 +203,20 @@ func isAKeyName(text string) bool {
 	}
 	name := PlainName(text)
 	one := strings.TrimSuffix(name, "s")
-	return slices.ContainsFunc(keyNames, func(known string) bool {
-		known = PlainName(known)
-		return known == name || known == one
-	})
+	return slices.Contains(plainNames, name) || slices.Contains(plainNames, one)
 }
 
 // namesACommit answers whether forty hexadecimal digits after segment are a
 // commit's hash.
 func namesACommit(segment string) bool {
-	segment = upper(segment)
-	return slices.ContainsFunc(commitWords, func(word string) bool { return upper(word) == segment })
+	return slices.Contains(raisedCommitWords, upper(segment))
 }
 
 // isCredential answers whether word, in capitals, is a credential's name or
 // ends with one.
 func isCredential(word string) bool {
 	return slices.Contains(credentialWords, word) || slices.Contains(namingWords, word) ||
-		slices.ContainsFunc(credentialEndings, func(ending string) bool {
-			return strings.HasSuffix(word, upper(PlainName(ending)))
-		})
+		slices.ContainsFunc(raisedEndings, func(ending string) bool { return strings.HasSuffix(word, ending) })
 }
 
 // segmentWords is the words of a path segment, each written in one case or
