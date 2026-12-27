@@ -51,7 +51,7 @@ pub use address::login;
 pub use jwt::JWT;
 pub use names::{
     ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
-    is_secret, names_a_key, plain_name,
+    is_a_key_name, is_secret, names_a_key, plain_name,
 };
 pub use quoted::Quoted;
 pub use said::QuotedSaid;
@@ -351,8 +351,13 @@ impl<'a> Withholder<'a> {
             .split('/')
             .map(|segment| {
                 let (name, given) = address::name_and_given(segment);
-                // What follows a credential's name is the credential, whole.
-                if after_a_name && !names::names_a_key(name) {
+                // An empty segment is none, and stands between a name and its credential.
+                if name.is_empty() {
+                    return segment.to_owned();
+                }
+                // What follows a credential's name is the credential, whole, whatever it
+                // says, but for another name.
+                if after_a_name && !names::is_a_key_name(name) {
                     after_a_name = false;
                     return format!("{}{given}", self.withheld_piece(name));
                 }
@@ -376,9 +381,11 @@ impl<'a> Withholder<'a> {
                 .min();
             let (piece, back) = rest.split_at(slash.unwrap_or(rest.len()));
             let standing = escaped::read(piece);
-            let named = names::names_a_key(&standing);
-            let keyed = *after_a_name && !named || self.holds_key(&standing);
-            *after_a_name = named;
+            let keyed =
+                *after_a_name && !names::is_a_key_name(&standing) || self.holds_key(&standing);
+            if !piece.is_empty() {
+                *after_a_name = !keyed && names::names_a_key(&standing);
+            }
             if keyed {
                 shown.push_str(&self.withheld_piece(piece));
             } else {

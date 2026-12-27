@@ -183,6 +183,18 @@ pub fn names_a_key(segment: &str) -> bool {
         .any(|word| is_credential(&word.to_ascii_uppercase()))
 }
 
+/// Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`,
+/// and not a text with such a word in it: after a name, `my-secret-9f2` is the
+/// credential the name announced. A route's placeholder, `{key}`, is one too.
+#[must_use]
+pub fn is_a_key_name(text: &str) -> bool {
+    let name = text
+        .strip_prefix('{')
+        .and_then(|name| name.strip_suffix('}'))
+        .unwrap_or(text);
+    is_credential(&plain_name(name).to_ascii_uppercase())
+}
+
 /// Whether `word`, in capitals, or the one it is the plural of, is a credential's name
 /// or ends with one.
 fn is_credential(word: &str) -> bool {
