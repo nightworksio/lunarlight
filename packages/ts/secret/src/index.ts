@@ -32,6 +32,8 @@
  * - {@link Withholder} and {@link withheld}, which take credentials out of another service's words
  *   before an operator is shown them, as the Rust crate's `withheld` module does, and {@link JWT},
  *   the one rule a JWT is told by, which the redact package takes as its shape too.
+ * - {@link withheldSaid}, what a message says kept for another language, a credential in its arguments
+ *   withheld as it is from its English.
  * - {@link inspectedAs} and {@link inspectedAsRedacted}, how Node's inspector shows a type of any
  *   package that holds what may be a credential: by its name and a view of it, or as a redaction.
  */
@@ -70,3 +72,4 @@ export {
     withoutCredentials,
     withoutQuery,
 } from './withheld.ts';
+export { withheldSaid, withheldTold } from './withheld-said.ts';

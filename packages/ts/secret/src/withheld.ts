@@ -291,7 +291,7 @@ export class Withholder {
  * it, and with no line after a last line feed. A carriage return that ends the text is kept, since
  * no line feed follows it.
  */
-function lines(text: string): string[] {
+export function lines(text: string): string[] {
     const all = text.split('\n');
     // A split gives one piece at least.
     const last = String(all.pop());
