@@ -121,7 +121,7 @@ describe('a handshake', () => {
         expect(shown).not.toContain('t-1');
         expect(shown).not.toContain('tok-4f9a');
         expect(JSON.parse(JSON.stringify(handshake))).toEqual({
-            url: 'wss://example.com/?ticket=[REDACTED]',
+            url: 'wss://example.com/?[REDACTED]',
             headers: ['Authorization'],
             protocols: ['chat'],
             most: 1024,
@@ -130,6 +130,15 @@ describe('a handshake', () => {
         const place = handshake.place();
         expect(JSON.stringify(place)).toBe('{"secured":true,"host":"example.com","port":443}');
         expect(handshake.web().redacted()).toBe('https://example.com/?ticket=[REDACTED]');
+    });
+
+    test('shows no ticket given as plain text', () => {
+        const handshake = new Handshake('wss://example.com/live?ticket=given').header('X-A', 'b');
+        expect(JSON.parse(JSON.stringify(handshake))).toMatchObject({
+            url: 'wss://example.com/live?[REDACTED]',
+        });
+        expect(inspect(handshake)).toMatch(/^Handshake \{/u);
+        expect(inspect(handshake)).not.toContain('given');
     });
 
     test('a secret scheme stays a secret when it is spelled anew', () => {

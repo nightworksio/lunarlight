@@ -3,7 +3,12 @@
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import { MOST_RESPONSE, httpRequest, isToken, misdirected } from '@nightworksio/lunarlight-http';
-import { type Misdirected, SecretText, type SecretTextLike } from '@nightworksio/lunarlight-secret';
+import {
+    type Misdirected,
+    SecretText,
+    type SecretTextLike,
+    inspectedAs,
+} from '@nightworksio/lunarlight-secret';
 
 import { NotASocket, Place, socketOf, webOf } from './place.ts';
 
@@ -251,10 +256,13 @@ export class Handshake {
             : 'it chose a sub-protocol that was not offered';
     }
 
-    /** What it is, and nothing of its URL's secrets or its headers' values. */
+    /**
+     * What it is, its URL without its credentials ({@link SecretText.withoutCredentials}) and its
+     * headers by name.
+     */
     toJSON(): object {
         return {
-            url: this.url.redacted(),
+            url: this.url.withoutCredentials(),
             headers: this.headers.map(([name]) => name),
             protocols: this.protocols,
             most: this.most,
@@ -262,6 +270,8 @@ export class Handshake {
         };
     }
 }
+
+inspectedAs(Handshake, 'Handshake', (handshake) => handshake.toJSON());
 
 /** A refusal of the URL as no socket's, for `kind`. */
 function fail(kind: 'scheme'): never {
