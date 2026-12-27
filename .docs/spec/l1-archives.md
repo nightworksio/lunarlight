@@ -52,6 +52,8 @@ written form are in [L1 formats](l1-formats.md).
   `vectors/tar/`, those named `python-…` written by Python's `tarfile`
   and those below `write/` read by it.
   Fuzz target `tar_read`.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L1 `lunarlight-gzip` (Rust only)
 

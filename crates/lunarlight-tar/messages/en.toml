@@ -1,0 +1,95 @@
+# Why a tar archive is not read. An archive holds many files in one; an entry is
+# one of them, and the header before it says what it is.
+
+# What is wrong with it.
+
+[kind.too_many_entries]
+note = "An archive holds many files in one, and an entry is one of them."
+message = "the archive holds more entries than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.entry_too_large]
+note = "An archive holds many files in one, and an entry is one of them."
+message = "an entry holds more bytes than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_large]
+note = "An archive holds many files in one, and an entry is one of them."
+message = "the entries hold more bytes together than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.path_too_long]
+note = "A path says where in a directory an entry goes."
+message = "a path is longer in bytes than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "A path says where in a directory an entry goes. A segment is a part of it between two slashes."
+message = "a path has more segments than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.absolute]
+note = "A path says where in a directory an entry goes."
+message = "a path starts at the root of a file system"
+
+[kind.parent]
+note = "A path says where in a directory an entry goes. What is in backquotes means the directory above."
+message = "a path climbs through `..`"
+
+[kind.backslash]
+note = "A path says where in a directory an entry goes."
+message = "a path holds a backslash"
+
+[kind.nul]
+note = "A path says where in a directory an entry goes. A NUL is the character of the number 0."
+message = "a path holds a NUL"
+
+[kind.empty_path]
+note = "A path says where in a directory an entry goes."
+message = "a path names nothing"
+
+[kind.not_text]
+note = "A path says where in a directory an entry goes. UTF-8 is the name of an encoding."
+message = "a path is not UTF-8"
+
+[kind.checksum]
+note = "A header stands before each entry and says what it is. The checksum shows whether it was changed."
+message = "a header's checksum is not the sum of its bytes"
+
+[kind.header]
+note = "A header stands before each entry and says what it is."
+message = "a header is not written as tar writes one"
+
+[kind.truncated]
+note = "An archive holds many files in one, and an entry is one of them."
+message = "the archive ends before its end is marked"
+
+[kind.unsupported]
+note = "An archive holds many files in one, and an entry is one of them."
+message = "an entry is of a type that is not read"
+
+# The whole of it.
+
+[at_header]
+note = "A header stands before each entry and says what it is. They are counted from 0. The fault is one of the messages under `kind`."
+message = "header {$header :integer useGrouping=never}: {$fault}"
+arguments.header = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "An archive holds many files in one, and an entry is one of them."
+message = "The tar archive cannot be read."
+
+[explained.todo.whole]
+note = "The archive is cut short, or is not written as one."
+message = "Ask for a copy of the archive that is whole."
+
+[explained.todo.distrust]
+note = "Such an archive may be made to overwrite another file."
+message = "Do not unpack it by other means: it names a file outside the directory it is unpacked into."
+
+[explained.todo.repack]
+note = "It is said to whoever made the archive. A sparse file is one whose empty parts are left out."
+message = "Pack it again without sparse files and without a format of the writer's own."

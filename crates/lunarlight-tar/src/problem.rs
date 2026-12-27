@@ -1,20 +1,9 @@
 //! An archive that cannot be read, explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What to do about an archive that is cut short or not written as one.
-const WHOLE: &str = "Ask for a copy of the archive that is whole.";
-
-/// What to do about an archive that names a path outside the directory it
-/// is unpacked into.
-const DISTRUST: &str =
-    "Do not unpack it by other means: it names a file outside the directory it is unpacked into.";
-
-/// What to do about an archive with an entry of a type that is not read.
-const REPACK: &str = "Pack it again without sparse files and without a format of the writer's own.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -23,21 +12,30 @@ impl Explain for Error {
             | Kind::EntryTooLarge { .. }
             | Kind::TooLarge { .. }
             | Kind::PathTooLong { .. }
-            | Kind::TooDeep { .. } => (file::larger(Held::Read), SPLIT),
-            Kind::Absolute | Kind::Parent | Kind::Backslash | Kind::Nul => (UNREAD, DISTRUST),
-            Kind::Unsupported => (UNREAD, REPACK),
+            | Kind::TooDeep { .. } => (said::larger(Held::Read), said::split()),
+            Kind::Absolute | Kind::Parent | Kind::Backslash | Kind::Nul => {
+                (said::unread(), messages::explained_todo_distrust())
+            }
+            Kind::Unsupported => (said::unread(), messages::explained_todo_repack()),
             Kind::EmptyPath | Kind::NotText | Kind::Checksum | Kind::Header | Kind::Truncated => {
-                (UNREAD, WHOLE)
+                (said::unread(), messages::explained_todo_whole())
             }
         };
-        Problem::new(code, "The tar archive cannot be read.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, SPLIT, UNREAD};
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const WHOLE: &str = "Ask for a copy of the archive that is whole.";
+    const DISTRUST: &str = "Do not unpack it by other means: it names a file outside the directory it is unpacked into.";
+    const REPACK: &str =
+        "Pack it again without sparse files and without a format of the writer's own.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -72,7 +70,14 @@ mod tests {
             assert_eq!(problem.means(), means, "{kind:?}");
             assert_eq!(problem.todo(), todo, "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            let id = format!("tar.kind.{}", kind.name());
+            assert_eq!(kind.said().id(), id);
+            assert_eq!(error.said().id(), "tar.at_header");
         }
+        assert_eq!(
+            Error::at(Kind::Truncated, 3).said().json(),
+            r#"{"id":"tar.at_header","arguments":{"header":3,"fault":{"id":"tar.kind.truncated","arguments":{}}}}"#
+        );
         assert_eq!(WHOLE, "Ask for a copy of the archive that is whole.");
     }
 }

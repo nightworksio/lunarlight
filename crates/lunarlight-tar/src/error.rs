@@ -1,6 +1,8 @@
 //! Why bytes are not a tar archive this reader takes.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with bytes read as a tar archive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -88,31 +90,29 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooManyEntries { most } => {
-                write!(f, "the archive holds more entries than {most}")
-            }
-            Self::EntryTooLarge { most } => write!(f, "an entry holds more bytes than {most}"),
-            Self::TooLarge { most } => {
-                write!(f, "the entries hold more bytes together than {most}")
-            }
-            Self::PathTooLong { most } => write!(f, "a path is longer in bytes than {most}"),
-            Self::TooDeep { most } => write!(f, "a path has more segments than {most}"),
-            Self::Absolute => f.write_str("a path starts at the root of a file system"),
-            Self::Parent => f.write_str("a path climbs through `..`"),
-            Self::Backslash => f.write_str("a path holds a backslash"),
-            Self::Nul => f.write_str("a path holds a NUL"),
-            Self::EmptyPath => f.write_str("a path names nothing"),
-            Self::NotText => f.write_str("a path is not UTF-8"),
-            Self::Checksum => f.write_str("a header's checksum is not the sum of its bytes"),
-            Self::Header => f.write_str("a header is not written as tar writes one"),
-            Self::Truncated => f.write_str("the archive ends before its end is marked"),
-            Self::Unsupported => f.write_str("an entry is of a type that is not read"),
+            Self::TooManyEntries { most } => messages::kind_too_many_entries(most),
+            Self::EntryTooLarge { most } => messages::kind_entry_too_large(most),
+            Self::TooLarge { most } => messages::kind_too_large(most),
+            Self::PathTooLong { most } => messages::kind_path_too_long(most),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
+            Self::Absolute => messages::kind_absolute(),
+            Self::Parent => messages::kind_parent(),
+            Self::Backslash => messages::kind_backslash(),
+            Self::Nul => messages::kind_nul(),
+            Self::EmptyPath => messages::kind_empty_path(),
+            Self::NotText => messages::kind_not_text(),
+            Self::Checksum => messages::kind_checksum(),
+            Self::Header => messages::kind_header(),
+            Self::Truncated => messages::kind_truncated(),
+            Self::Unsupported => messages::kind_unsupported(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why bytes are not a tar archive this reader takes, and at which header.
 ///
@@ -152,11 +152,13 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "header {}: {}", self.header, self.kind)
+impl Error {
+    fn message(&self) -> Message<'_> {
+        messages::at_header(self.header, &self.kind)
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
