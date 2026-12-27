@@ -2,6 +2,9 @@
 
 use std::fmt;
 
+use lunarlight_said::Sentence;
+
+use crate::messages;
 use crate::place::Place;
 
 /// Why bytes are not text in an encoding a [`Decoding`](crate::Decoding)
@@ -99,34 +102,26 @@ impl DecodeError {
     }
 }
 
-/// `line 2: byte 9 is not UTF-8`.
-impl fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl DecodeError {
+    /// What it says, with its id and its numbers, for whoever puts it into
+    /// another language.
+    #[must_use]
+    pub fn message(&self) -> Sentence<'static> {
         let at = self.at().unwrap_or_default();
-        if let Some(place) = self.place {
-            write!(f, "{place}: ")?;
-        }
-        match self.kind {
-            DecodeKind::TooLarge { most: 1 } => {
-                f.write_str("there is more than 1 byte, which is more than is read")
-            }
-            DecodeKind::TooLarge { most } => {
-                write!(
-                    f,
-                    "there are more than {most} bytes, which is more than is read"
-                )
-            }
-            DecodeKind::NotUtf8 => write!(f, "byte {at} is not UTF-8"),
-            DecodeKind::LoneSurrogate => write!(
-                f,
-                "the UTF-16 code unit at byte {at} is half of a surrogate pair without its other half"
-            ),
-            DecodeKind::OddLength => {
-                write!(f, "byte {at} is the last, and half of a UTF-16 code unit")
-            }
+        let fault = match self.kind {
+            DecodeKind::TooLarge { most } => messages::decode_too_large(most),
+            DecodeKind::NotUtf8 => messages::decode_not_utf8(at),
+            DecodeKind::LoneSurrogate => messages::decode_lone_surrogate(at),
+            DecodeKind::OddLength => messages::decode_odd_length(at),
+        };
+        match self.line() {
+            Some(line) => messages::placed(line, &fault).into_owned(),
+            None => fault,
         }
     }
 }
+
+lunarlight_said::says!(DecodeError);
 
 /// The kind, the byte and the line, each a field of its own, as a log
 /// reads them.

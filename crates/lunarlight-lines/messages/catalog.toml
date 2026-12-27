@@ -1,0 +1,7 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "lines"
+sentences = ["decode", "place", "placed"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

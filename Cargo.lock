@@ -3006,6 +3006,7 @@ dependencies = [
 name = "lunarlight-lines"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",

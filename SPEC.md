@@ -238,10 +238,10 @@ Every editor of a structured text names its edits and refusals as
 ### 2.2 Layers and components
 
 ```
-L0 base      .0 lines · glob · port · backoff · named · ip · cbor · bytes
+L0 base      .0 glob · port · backoff · named · ip · cbor · bytes
                 calendar · unicode · encoding · lock · said
-             .1 clock · rand · shown · units · idna · places
-             .2 secret
+             .1 clock · rand · lines · units · idna · places
+             .2 secret · shown
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
                 csv · ident · gitconfig · re2 · tar · gzip · url · merge
@@ -302,7 +302,8 @@ no other engine.
 What stands above another in its own layer, and why:
 
 - **L0.** `secret`, `clock` and `rand` write their ports with `port`.
-  `shown` ends a line where `lines` ends it. `units` finds a unit by its
+  `lines` and `idna` say why they refuse a text through `said`. `shown`
+  ends a line where `lines` ends it. `units` finds a unit by its
   symbol, and the symbol a misspelt one meant, through `named`.
 - **L0, over `ip`.** `places` counts a client by the range `ip` says it is.
 - **L0, over `unicode`.** `idna` reads each character by `unicode`'s

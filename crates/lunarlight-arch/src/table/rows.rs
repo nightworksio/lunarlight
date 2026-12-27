@@ -42,12 +42,14 @@ pub(super) const ROWS: &[Component] = &[
     // which the workspace's file does not ban. Its port is written by
     // `port` in the same way.
     at(1, core("lunarlight-rand", Layer::Base)),
-    core("lunarlight-lines", Layer::Base),
+    // A text's lines and places, and why a reader refused one, which it says
+    // through `said`, a rank below it.
+    at(1, core("lunarlight-lines", Layer::Base)),
     core("lunarlight-glob", Layer::Base),
     // Text from elsewhere, written so that a terminal or a log shows what it
-    // is. Its lines end where `lines` ends them and its columns are
-    // `unicode`'s, each a rank below it.
-    at(1, core("lunarlight-shown", Layer::Base)),
+    // is. Its lines end where `lines` ends them, a rank below it, and its
+    // columns are `unicode`'s.
+    at(2, core("lunarlight-shown", Layer::Base)),
     // How long to wait before trying again, and the share of a wait a draw
     // moves it by. It names nothing: the caller brings the draw.
     core("lunarlight-backoff", Layer::Base),

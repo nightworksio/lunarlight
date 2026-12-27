@@ -1,6 +1,8 @@
 //! Why an offset or a position has no answer.
 
-use std::fmt;
+use lunarlight_said::Sentence;
+
+use crate::messages;
 
 /// Why an offset has no position, or a position no offset.
 ///
@@ -56,30 +58,21 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PastEnd { offset, length: 1 } => {
-                write!(f, "byte {offset} is past the end of a text of 1 byte")
-            }
-            Self::PastEnd { offset, length } => {
-                write!(
-                    f,
-                    "byte {offset} is past the end of a text of {length} bytes"
-                )
-            }
-            Self::InsideCharacter { start } => {
-                write!(f, "the place is inside the character at byte {start}")
-            }
-            Self::NoLine { line, lines } => {
-                write!(f, "the text has no line {line}, only {lines}")
-            }
-            Self::NoColumn { line, column } => {
-                write!(f, "line {line} has no column {column}")
-            }
+impl Error {
+    /// What it says, with its id and its numbers, for whoever puts it into
+    /// another language.
+    #[must_use]
+    pub fn message(&self) -> Sentence<'static> {
+        match *self {
+            Self::PastEnd { offset, length } => messages::place_past_end(offset, length),
+            Self::InsideCharacter { start } => messages::place_inside_character(start),
+            Self::NoLine { line, lines } => messages::place_no_line(line, lines),
+            Self::NoColumn { line, column } => messages::place_no_column(line, column),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

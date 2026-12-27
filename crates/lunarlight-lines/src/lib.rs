@@ -122,6 +122,9 @@
 mod decode;
 mod error;
 mod lines;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod measure;
 mod place;
 mod position;
@@ -138,6 +141,15 @@ pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal};
 pub use split::{Ends, Line, LineEnd, Split, first_end, line_of, split};
 pub use without::without;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a text or its bytes were refused into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 #[cfg(test)]
 mod tables;

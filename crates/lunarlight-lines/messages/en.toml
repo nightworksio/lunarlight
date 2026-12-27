@@ -1,0 +1,62 @@
+# Why a text has no such place, why bytes are not text, and where a reader
+# refused a text.
+
+[place.past_end]
+note = "The text is one a program reads or shows, and a place in it is a byte, a line or a column."
+message = """
+.input {$length :integer useGrouping=never}
+.match $length
+1 {{byte {$offset :integer useGrouping=never} is past the end of a text of 1 byte}}
+* {{byte {$offset :integer useGrouping=never} is past the end of a text of {$length} bytes}}
+"""
+arguments.offset = { kind = "whole", shown = "public" }
+arguments.length = { kind = "whole", shown = "public" }
+
+[place.inside_character]
+note = "The text is one a program reads or shows, and a place in it is a byte, a line or a column."
+message = "the place is inside the character at byte {$start :integer useGrouping=never}"
+arguments.start = { kind = "whole", shown = "public" }
+
+[place.no_line]
+note = "The text is one a program reads or shows, and a place in it is a byte, a line or a column."
+message = "the text has no line {$line :integer useGrouping=never}, only {$lines :integer useGrouping=never}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.lines = { kind = "whole", shown = "public" }
+
+[place.no_column]
+note = "The text is one a program reads or shows, and a place in it is a byte, a line or a column."
+message = "line {$line :integer useGrouping=never} has no column {$column :integer useGrouping=never}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+
+[decode.too_large]
+note = "The bytes are of a file or a message that is read as text."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{there is more than 1 byte, which is more than is read}}
+* {{there are more than {$most} bytes, which is more than is read}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[decode.not_utf8]
+note = "The bytes are of a file or a message that is read as text. UTF-8 is the name of an encoding and stays as it is."
+message = "byte {$at :integer useGrouping=never} is not UTF-8"
+arguments.at = { kind = "whole", shown = "public" }
+
+[decode.lone_surrogate]
+note = "The bytes are of a file or a message that is read as text. UTF-16 is an encoding that writes some characters as a pair of halves, a surrogate pair."
+message = "the UTF-16 code unit at byte {$at :integer useGrouping=never} is half of a surrogate pair without its other half"
+arguments.at = { kind = "whole", shown = "public" }
+
+[decode.odd_length]
+note = "The bytes are of a file or a message that is read as text. UTF-16 is an encoding of two bytes a unit."
+message = "byte {$at :integer useGrouping=never} is the last, and half of a UTF-16 code unit"
+arguments.at = { kind = "whole", shown = "public" }
+
+[placed]
+note = "The line the fault is on, and then the fault, a message of its own."
+message = "line {$line :integer useGrouping=never}: {$fault}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
