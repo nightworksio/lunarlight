@@ -122,6 +122,19 @@ fn settings_are_secret_s_settings() {
 }
 
 #[test]
+fn a_name_is_held_where_one_of_the_keys_is_it() {
+    let keys = Keys::private_content().and(Keys::credentials());
+    for name in ["filename", "DB_PASSWORD", "dbPass", "PWD"] {
+        assert!(keys.holds(name), "{name}");
+    }
+    for name in ["", "compass", "max_tokens", "name"] {
+        assert!(!keys.holds(name), "{name}");
+    }
+    assert!(!Keys::none().holds("password"));
+    assert!(Keys::settings().holds("mail.password"));
+}
+
+#[test]
 fn a_blank_entry_is_no_entry() {
     let keys = Keys::none()
         .holding(&["", "_"])

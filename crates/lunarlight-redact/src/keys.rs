@@ -222,6 +222,29 @@ impl Keys {
         self
     }
 
+    /// Whether one of these is `key`: whether that name alone says that what
+    /// is under it is to be removed, compared as a redactor of them compares
+    /// a key of a document.
+    ///
+    /// For a program that decides by a name before it has a value: which
+    /// field of a form is masked, which setting a page does not show. The
+    /// value is not asked, so a name a redactor sometimes leaves is held all
+    /// the same, as `PWD` is, which is also where a shell is.
+    ///
+    /// ```
+    /// use lunarlight_redact::Keys;
+    ///
+    /// let keys = Keys::credentials().named(&["pin"]);
+    /// assert!(keys.holds("DB_PASSWORD"));
+    /// assert!(keys.holds("Client-Secret"));
+    /// assert!(keys.holds("pin"));
+    /// assert!(!keys.holds("max_tokens"));
+    /// ```
+    #[must_use]
+    pub fn holds(&self, key: &str) -> bool {
+        self.position(key).is_some()
+    }
+
     /// Whether there are none.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()

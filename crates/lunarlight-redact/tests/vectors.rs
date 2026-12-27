@@ -328,6 +328,8 @@ mod runner {
             return Ok(spelled(value));
         } else if let Some(name) = input["reference"].as_str() {
             return Ok(json!({ "is": is_reference(name) }));
+        } else if let Some(name) = input["holds"].as_str() {
+            return Ok(json!({ "is": keys(&input["keys"]).holds(name) }));
         } else if input.get("gate").is_some() {
             return gated(input);
         } else if let Some(given) = input.get("alike") {

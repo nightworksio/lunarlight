@@ -7,7 +7,8 @@
 //! - **by key** ([`Keys`]): what is under `authorization` or `client_secret`
 //!   goes whatever it looks like, in JSON, and in text as settings, queries,
 //!   forms and logs write it. One set of keys serves both, so a document and
-//!   the line it was logged on lose the same values;
+//!   the line it was logged on lose the same values, and [`Keys::holds`] says
+//!   of a name alone whether it is one of them;
 //! - **by shape** ([`Shape`]): text that only a credential is written as, so
 //!   a token nobody registered is still caught, and an IBAN or a Dutch BSN
 //!   whose [`Checksum`] holds. A secret in a URL's path, as a webhook's URL
