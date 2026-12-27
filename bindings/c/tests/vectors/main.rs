@@ -27,6 +27,12 @@ mod doctor;
 #[path = "../../../bridge/tests/vectors/egress.rs"]
 mod egress;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/hls.rs"]
+mod hls;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/http.rs"]
+mod http;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/locale.rs"]
 mod locale;
 #[cfg(test)]
@@ -38,6 +44,9 @@ mod problem;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/redact.rs"]
 mod redact;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/schedule.rs"]
+mod schedule;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;

@@ -18,6 +18,10 @@ pub mod cloudevents;
 pub mod doctor;
 #[cfg(feature = "egress")]
 pub mod egress;
+#[cfg(feature = "hls")]
+pub mod hls;
+#[cfg(feature = "http")]
+pub mod http;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
@@ -26,6 +30,8 @@ pub mod messageformat;
 pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
+#[cfg(feature = "schedule")]
+pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
 #[cfg(feature = "statement")]

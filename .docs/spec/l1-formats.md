@@ -670,7 +670,7 @@ in [L1 names](l1-names.md), the readers of archives in
   The TypeScript package answers `vectors/schema/` with its own code,
   the pattern machine among it, and neither binding carries it.
 
-## L1 `lunarlight-schedule` (Rust + TS, ext)
+## L1 `lunarlight-schedule` (Rust + TS, ext + c)
 
 - `schedule` reads five-field cron expressions (numbers, `*`, ranges,
   steps and lists, Sunday as 0 or 7) and the shortcuts `@hourly`,
@@ -710,6 +710,12 @@ in [L1 names](l1-names.md), the readers of archives in
   by; a time the clocks repeat is the first either way. The TypeScript
   package makes it public with its wall clock, to the second, and its
   calendar's counts, so a component above uses them rather than its own.
+- Through the C ABI a zone is a handle, made from the bytes of its file in
+  the time zone database, or by its name in a build with the feature `zones`,
+  which carries that database, about 230 KB. A caller asks it for the next
+  instants an expression fires at, at most 1000 at once, for the stretch of a
+  window each of a list of instants is in or comes before, and for the
+  instant a time on its wall clock stands for.
 - The extension's `Lunarlight\Schedule\…` answers every kind of
   `vectors/schedule/` over the crate: `Cron::parse()` and its `Field`s,
   a `Schedule` of a `Cron` and a zone's name, and an `Interval`, with

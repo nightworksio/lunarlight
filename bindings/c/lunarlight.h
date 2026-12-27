@@ -134,6 +134,9 @@ typedef struct LunarlightTracer LunarlightTracer;
 // A delivery that is its vendor's.
 typedef struct LunarlightVerified LunarlightVerified;
 
+// A time zone.
+typedef struct LunarlightZone LunarlightZone;
+
 // Bytes the library hands over, which the host gives back with
 // [`lunarlight_buffer_free`]. A buffer whose `ptr` is null holds nothing:
 // an answer that may be absent is absent, and an empty answer is a buffer
@@ -526,6 +529,104 @@ enum LunarlightStatus lunarlight_egress_ranges(struct LunarlightBuffer *out,
 
 // Frees `egress`. A null `egress` is nothing to free.
 void lunarlight_egress_free(struct LunarlightEgress *egress);
+
+// The playlist the bytes at `bytes` are, read with what the JSON at
+// `options` writes: `{ "kind", "version", "tags", "addresses", "skipped",
+// "variables" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_hls_read(const uint8_t *bytes,
+                                          size_t bytes_len,
+                                          const uint8_t *options,
+                                          size_t options_len,
+                                          struct LunarlightSecrets secrets,
+                                          struct LunarlightBuffer *out,
+                                          struct LunarlightFailure *failure);
+
+// The same playlist written again, with every byte but its addresses as it
+// was: the JSON list at `replace` has an entry for each address reading
+// answers, in their order, null for one that is kept.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_hls_rewrite(const uint8_t *bytes,
+                                             size_t bytes_len,
+                                             const uint8_t *options,
+                                             size_t options_len,
+                                             const uint8_t *replace,
+                                             size_t replace_len,
+                                             struct LunarlightSecrets secrets,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightFailure *failure);
+
+// The attribute's value the text at `value` writes, by each type it reads
+// as, or JSON's null where it is none.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_hls_value(const uint8_t *value,
+                                           size_t value_len,
+                                           struct LunarlightBuffer *out,
+                                           struct LunarlightFailure *failure);
+
+// The value of a `Range` that asks for the ranges the JSON list at `ranges`
+// writes, each `{ "first", "last" }`, `{ "first" }` or `{ "suffix" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_http_write_range(const uint8_t *ranges,
+                                                  size_t ranges_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// The value of a `Range` at `field`, read: `{ "ranges", "written" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_http_read_range(const uint8_t *field,
+                                                 size_t field_len,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// The value of a `Content-Range` at `field`, read: `{ "first", "last",
+// "complete", "written" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_http_read_content_range(const uint8_t *field,
+                                                         size_t field_len,
+                                                         struct LunarlightBuffer *out,
+                                                         struct LunarlightFailure *failure);
+
+// How a server answers the request the JSON at `request` writes, `{ "method",
+// "headers", "length" }`: `{ "status", "content_range", "part" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_http_answer_range(const uint8_t *request,
+                                                   size_t request_len,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
+// Holds what came back, which the JSON at `came` writes, `{ "asked",
+// "status", "headers" }`, to what was asked: `"whole"`, or the
+// `Content-Range` of the part, and otherwise a failure of the answer's kind.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_http_received_range(const uint8_t *came,
+                                                     size_t came_len,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightFailure *failure);
 
 // The tag the bytes at `text` write.
 //
@@ -1442,6 +1543,91 @@ enum LunarlightStatus lunarlight_told_now(const struct LunarlightTold *told,
 
 // Frees `told`, this handle of the clock. A null `told` is nothing to free.
 void lunarlight_told_free(struct LunarlightTold *told);
+
+// The zone the time zone database the library carries names by the text at
+// `name`, such as `Europe/Amsterdam`, in a build with the feature `zones`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_zone_named(const uint8_t *name,
+                                            size_t name_len,
+                                            struct LunarlightZone **out,
+                                            struct LunarlightFailure *failure);
+
+// The zone whose file in the time zone database is the bytes at `bytes`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_zone_tzif(const uint8_t *bytes,
+                                           size_t bytes_len,
+                                           struct LunarlightZone **out,
+                                           struct LunarlightFailure *failure);
+
+// Frees `zone`. A null `zone` is nothing to free.
+void lunarlight_zone_free(struct LunarlightZone *zone);
+
+// The expression the text at `expression` is, read: the values of each field
+// by its name, and `either_day`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_schedule_cron(const uint8_t *expression,
+                                               size_t expression_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// The first instants an expression fires at after another, on the zone's wall
+// clock, as a JSON list: the JSON at `firing` writes `{ "cron", "after",
+// "count" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_schedule_fires(const struct LunarlightZone *zone,
+                                                const uint8_t *firing,
+                                                size_t firing_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The stretch of a window of every day that each instant is in or comes
+// before, as a JSON list: the JSON at `asked` writes `{ "window", "at" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_schedule_quiet(const struct LunarlightZone *zone,
+                                                const uint8_t *asked,
+                                                size_t asked_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The same of a window of chosen days of the week: `{ "written",
+// "stretches" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_schedule_weekly(const struct LunarlightZone *zone,
+                                                 const uint8_t *asked,
+                                                 size_t asked_len,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// The instant a time on the zone's wall clock stands for, which the JSON at
+// `placed` writes, `{ "wall", "gap" }`, or the buffer that holds nothing
+// past the last instant there is.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_schedule_instant(const struct LunarlightZone *zone,
+                                                  const uint8_t *placed,
+                                                  size_t placed_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
 
 // The secret whose value is the `value_len` bytes at `value`, named by the
 // text at `name` where `name` is not null: the name is shown wherever the

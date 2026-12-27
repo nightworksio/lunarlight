@@ -27,6 +27,11 @@
 //! - `egress`: the address check, where a connection may be made by a
 //!   policy, with the host's resolver asked through the question loop, and
 //!   the ranges it refuses as internal;
+//! - `hls`: an HLS playlist read within limits, every address in it found
+//!   and resolved, and the playlist written again with addresses replaced;
+//! - `http`: byte ranges alone, a `Range` written and read, a
+//!   `Content-Range` read, how a server answers a range, and what came back
+//!   held to what was asked;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -41,6 +46,10 @@
 //!   value and a stream, and the values learned while the process runs,
 //!   the gate, the spellings of a value, the matching by shape and whether
 //!   a name is one left as a reference beside it;
+//! - `schedule`: when a cron expression fires, and whether a quiet window
+//!   of every day or of chosen days holds, in a zone read from its file;
+//!   with `zones`, a zone by its name, from a time zone database a build
+//!   may leave out;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
 //! - `trace`: a span's context read from a request and carried on, and a
@@ -104,6 +113,7 @@
 //! - a doctor's evidence;
 //! - a handshake's URL and headers;
 //! - a cassette's requests and scrubs;
+//! - a playlist's address, and those it is rewritten with;
 //! - the values a redactor's rules know, a gate looks for and the values
 //!   learned were sent;
 //! - a webhook's keys and the headers it is verified by, and the key a
@@ -180,6 +190,10 @@ pub mod cloudevents;
 pub mod doctor;
 #[cfg(feature = "egress")]
 pub mod egress;
+#[cfg(feature = "hls")]
+pub mod hls;
+#[cfg(feature = "http")]
+pub mod http;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
@@ -188,6 +202,8 @@ pub mod messageformat;
 pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
+#[cfg(feature = "schedule")]
+pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
 #[cfg(feature = "statement")]
@@ -227,6 +243,10 @@ pub fn versions() -> String {
         "doctor",
         #[cfg(feature = "egress")]
         "egress",
+        #[cfg(feature = "hls")]
+        "hls",
+        #[cfg(feature = "http")]
+        "http",
         #[cfg(feature = "locale")]
         "locale",
         #[cfg(feature = "messageformat")]
@@ -241,6 +261,8 @@ pub fn versions() -> String {
         "problem",
         #[cfg(feature = "redact")]
         "redact",
+        #[cfg(feature = "schedule")]
+        "schedule",
         #[cfg(feature = "secret")]
         "secret",
         #[cfg(feature = "statement")]
@@ -253,6 +275,8 @@ pub fn versions() -> String {
         "webhook-id-token",
         #[cfg(feature = "webhook-sign")]
         "webhook-sign",
+        #[cfg(feature = "zones")]
+        "zones",
     ])
 }
 

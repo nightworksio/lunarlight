@@ -23,6 +23,12 @@ mod doctor;
 #[cfg(feature = "egress")]
 mod egress;
 #[cfg(test)]
+#[cfg(feature = "hls")]
+mod hls;
+#[cfg(test)]
+#[cfg(feature = "http")]
+mod http;
+#[cfg(test)]
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(test)]
@@ -36,6 +42,9 @@ mod problem;
 #[cfg(test)]
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(test)]
+#[cfg(feature = "schedule")]
+mod schedule;
 #[cfg(test)]
 #[cfg(feature = "secret")]
 mod secret;
@@ -111,7 +120,10 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
     feature = "cloudevents",
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
+    feature = "http",
     feature = "problem",
+    feature = "schedule",
     feature = "trace"
 ))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
@@ -131,6 +143,7 @@ fn unplaced(call: impl FnOnce(Option<&mut Out<LunarlightFailure>>) -> Lunarlight
     feature = "egress",
     feature = "locale",
     feature = "messageformat",
+    feature = "schedule",
     feature = "secret"
 ))]
 fn unheld<T>(

@@ -512,7 +512,7 @@ there, so no credential is written into the JSON either way.
 | `shown` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
 | `crypto`, `crypto-rustcrypto` | package | yes | no | no | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: its hashes, HMACs and digests are the crate's, a signature is made and checked and a value sealed with aws-lc as a native process does it, and the sealed box, an agreement on P-256 and a push message with `crypto-rustcrypto`, as `crypto-native` hands them on, and a PKCS#12 bundle with `crypto-rustcrypto` too, behind that adapter's own feature; a key is held as the crate holds it, in a secret no printer of PHP reaches. |
-| `http` | package | yes | no | no | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: a header's value, a credential, a cookie, a jar's sessions and a form are held as `secret`'s secrets no printer of PHP reaches, a jar is told the time by a clock, its `Clock` or PSR-20's, and a byte's position past PHP's integers is its decimal digits. |
+| `http` | package | yes | no | yes, byte ranges | no | no | Values, small in every language: in TypeScript crossing into a binding costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has: a header's value, a credential, a cookie, a jar's sessions and a form are held as `secret`'s secrets no printer of PHP reaches, a jar is told the time by a clock, its `Clock` or PSR-20's, and a byte's position past PHP's integers is its decimal digits. The C ABI carries the byte ranges alone: a phone's player seeks with a client of its own, and must hold what came back to what it asked for as every language does. |
 | `cloudevents` | package | yes | no | yes | yes | package | An event is a few kilobytes read or written once for each message, which crossing into the module costs more than. In PHP the extension is the one implementation, over the crate itself, and a message's headers are `http`'s. Over the bridge an event crosses as its parts, whose data is the text that writes it, and a package hands over the headers of the event alone, so no credential crosses. |
 | `json` | package | yes | no | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `problem` | package | yes | no | yes | no | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
@@ -523,7 +523,7 @@ there, so no credential is written into the JSON either way.
 | `egress-tokio` | no | yes | no | no | no | no | The WebSocket a native process opens under the policy, which PHP's extension carries with each call blocking on a runtime of its own (ADR-0013). TypeScript's host opens its own; every other connection of the adapter, a request or a stream, is Rust's alone. |
 | `config` | package | no | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time. The package answers the vectors with its own code, and no binding carries it. |
 | `codegen` | package | yes | no | no | no | no | Names, literals and lines written a few at a time by a generator that runs once for each build, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and a generator reads a schema's documents through `schema` inside it, which PHP is given no classes of. |
-| `schedule` | package | yes | no | no | no | no | A schedule or a window is read once from a configuration and asked a few times for each job or each message held back, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and the zones are read from the time zone database it carries, so every machine reads the same rules. |
+| `schedule` | package | yes | no | yes, with `zones` | no | no | A schedule or a window is read once from a configuration and asked a few times for each job or each message held back, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and the zones are read from the time zone database it carries, so every machine reads the same rules. The C ABI carries it for the application on a phone that asks whether to hold a message back or start a download; it reads a zone from its file, and with `zones` by its name from the database the build carries. |
 | `yaml` | package | yes | no | no | no | no | Text a person wrote, read once or edited a value at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `toml` | package | no | no | no | no | no | Text read where the application is: a manifest or a settings file a person wrote, read once or edited a value at a time, and a string written into one. The package answers the vectors with its own code, and no binding carries it. |
 | `sse` | package | yes | no | no | no | no | An event stream is read a chunk at a time as it arrives, and an event written once for each message a server sends, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
@@ -559,7 +559,7 @@ there, so no credential is written into the JSON either way.
 | `prose` | package | yes | no | no | no | no | A label, a message or a key is a few dozen characters, asked once for each text a tool reads and many thousands in a run, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `parts` | package | no | no | no | no | no | What a page's parts answer a key and a scroll with, many times a second, where the page is. In TypeScript the package is small, and crossing into the module would cost more than the work. No server has a focus. |
 | `shortcuts` | package | no | no | no | no | no | A press of a key is answered where the page is, in the time between it and what it does. In TypeScript the package is small, and crossing into the module at each press would cost more than the work. No server has a keyboard. |
-| `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
+| `hls` | package | no | no | yes | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. The C ABI carries it for the player of a phone, which rewrites a playlist to play what is on the device, in the one reading of a playlist every language shares. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 
 A TypeScript package with no module to hand its work to is pure TypeScript,
@@ -688,7 +688,9 @@ it.
   `lunarlight_secret_expose`, and which a call that takes a credential is
   lent in a `LunarlightSecrets` list, so no credential crosses as text. A
   feature per component and one per layer, every one by default, as the
-  bridge's.
+  bridge's, and `c.sh` builds a library of the features
+  `LUNARLIGHT_C_FEATURES` names, for a language or an application that
+  carries fewer, as Go's module does.
 - Input is lent as a pointer and a length; an answer is written through an
   out-parameter, as a buffer the host frees with `lunarlight_buffer_free`,
   which writes 0 over it first, a handle freed with its own `_free`, or a
@@ -735,8 +737,8 @@ it.
 
 #### Go: `packages/go`
 
-- One module, `github.com/nightworksio/lunarlight-go`, with a package per
-  component the C ABI carries (`redact`, `webhook`, `statement`,
+- One module, `github.com/nightworksio/lunarlight-go`, with a package for
+  each of these components (`redact`, `webhook`, `statement`,
   `messageformat`, `locale`, `problem`, `doctor`, `cassette`, `egress`,
   `trace`, `cloudevents`),
   over `lunarlight-c` built for `wasm32-unknown-unknown`, which the module

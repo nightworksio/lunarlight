@@ -34,10 +34,11 @@ default = [
   "messageformat-numbers",
   "webhook-id-token",
   "webhook-sign",
+  "zones",
 ]
 base = ["secret"]
-values = ["cloudevents", "locale", "problem", "trace"]
-engines = ["messageformat", "redact", "statement", "webhook"]
+values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
+engines = ["hls", "messageformat", "redact", "statement", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A recorder reads the time from a clock the host tells it, which is
@@ -46,6 +47,9 @@ cassette = ["redact", "secret", "lunarlight-bridge/cassette"]
 cloudevents = ["lunarlight-bridge/cloudevents"]
 doctor = ["secret", "lunarlight-bridge/doctor"]
 egress = ["secret", "lunarlight-bridge/egress"]
+# A playlist's address is lent as a secret handle.
+hls = ["secret", "lunarlight-bridge/hls"]
+http = ["lunarlight-bridge/http"]
 locale = ["lunarlight-bridge/locale"]
 messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
@@ -54,6 +58,7 @@ messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbe
 problem = ["lunarlight-bridge/problem"]
 # A value the redactor is told of is lent as a secret handle.
 redact = ["secret", "lunarlight-bridge/redact"]
+schedule = ["lunarlight-bridge/schedule"]
 secret = ["lunarlight-bridge/secret"]
 statement = ["lunarlight-bridge/statement"]
 # Each text is told through a redactor's handle, and a collector's address
@@ -63,6 +68,8 @@ trace = ["redact", "secret", "lunarlight-bridge/trace"]
 webhook = ["secret", "lunarlight-bridge/webhook"]
 webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# A zone by its name, from a time zone database of about 230 KB.
+zones = ["schedule", "lunarlight-bridge/zones"]
 
 [dependencies]
 # The surface every engine is reached through, with the components each

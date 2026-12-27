@@ -19,6 +19,7 @@ use lunarlight_bridge::Failure;
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -28,6 +29,7 @@ use zeroize::Zeroize;
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -233,10 +235,12 @@ fn missing(what: &str) -> Failure {
 /// that are not written while the call reads them.
 #[cfg(any(
     feature = "cloudevents",
+    feature = "http",
     feature = "locale",
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -266,10 +270,12 @@ pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], F
 /// As [`bytes`].
 #[cfg(any(
     feature = "cloudevents",
+    feature = "http",
     feature = "locale",
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -319,6 +325,7 @@ pub(crate) unsafe fn text_or_none<'a>(
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -400,6 +407,7 @@ pub(crate) unsafe fn numbers<'a>(ptr: *const u32, len: usize) -> Result<&'a [u32
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -422,6 +430,7 @@ pub(crate) fn place<T>(out: Option<&mut MaybeUninit<T>>) -> Result<&mut MaybeUni
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook"
@@ -444,6 +453,7 @@ pub(crate) fn answered(
 /// buffer that holds nothing where there are none.
 #[cfg(any(
     feature = "locale",
+    feature = "schedule",
     feature = "secret",
     feature = "statement",
     feature = "webhook-id-token"
@@ -492,6 +502,7 @@ pub(crate) unsafe fn refused(
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -570,6 +581,7 @@ pub unsafe extern "C" fn lunarlight_failure_free(failure: Option<&mut Lunarlight
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "schedule",
     feature = "secret",
     feature = "webhook"
 ))]
@@ -606,6 +618,8 @@ const _: () = {
     sent::<crate::redact::learned::LunarlightLearned>();
     sent::<crate::redact::learned::LunarlightTold>();
 };
+#[cfg(feature = "schedule")]
+const _: () = sent::<crate::schedule::LunarlightZone>();
 #[cfg(feature = "secret")]
 const _: () = sent::<crate::secret::LunarlightSecret>();
 #[cfg(feature = "trace")]
