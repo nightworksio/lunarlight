@@ -509,7 +509,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[cfg(feature = "limit")]
     #[must_use]
     pub fn rate_limits(mut self, limits: RateLimits) -> Self {
-        self.guards.limits = Some(limits);
+        self.guards.limits = Some(Arc::new(limits));
         self
     }
 

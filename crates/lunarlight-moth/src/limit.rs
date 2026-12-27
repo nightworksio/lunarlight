@@ -2,6 +2,7 @@
 //! instance of it shares.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use http::request::Parts;
@@ -55,10 +56,11 @@ struct Guarded {
 /// A store's limiter with its store and its clock forgotten, as an
 /// application keeps it.
 trait Limiting: Send + Sync {
-    /// What holding a request of a cost of one to `chain` came to.
+    /// What holding a request of `cost` to `chain` came to.
     fn limit<'a>(
         &'a self,
         chain: &'a [(&'a Limit, &'a str)],
+        cost: u32,
     ) -> Boxed<'a, Result<Verdict, RecordError>>;
 }
 
@@ -66,8 +68,9 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
     fn limit<'a>(
         &'a self,
         chain: &'a [(&'a Limit, &'a str)],
+        cost: u32,
     ) -> Boxed<'a, Result<Verdict, RecordError>> {
-        Box::pin(self.admit(chain, 1))
+        Box::pin(self.admit(chain, cost))
     }
 }
 
@@ -104,6 +107,10 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 /// [`Fails`] says: the request is refused where a limit that holds it
 /// fails closed, and goes otherwise.
 ///
+/// A request costs one. One that asks for several things at once, as a
+/// batch of calls does, is counted for each by the handler that reads it,
+/// with [`Incoming::costing`](crate::Incoming::costing).
+///
 /// ```
 /// use std::time::Duration;
 ///
@@ -139,6 +146,32 @@ pub struct RateLimits {
 pub(crate) struct Asked {
     subjects: Vec<(usize, String)>,
     peerless: bool,
+}
+
+/// The limits that counted a request, and the subjects it was to them: what
+/// more of its work is counted by.
+pub(crate) struct Counting {
+    limits: Arc<RateLimits>,
+    asked: Asked,
+}
+
+/// Counts `more` against each limit of `counting` again, writing through
+/// `logger`, the request's, and holding what is left of them in `carried`.
+///
+/// # Errors
+///
+/// As [`RateLimits::admit`] says, of the first set that refuses.
+pub(crate) async fn costing(
+    counting: &[Arc<Counting>],
+    more: u32,
+    logger: &Logger,
+    carried: &Carried,
+) -> Result<(), Refusal> {
+    for counted in counting {
+        let Counting { limits, asked } = &**counted;
+        limits.count(asked, more, logger, Some(carried)).await?;
+    }
+    Ok(())
 }
 
 impl RateLimits {
@@ -221,8 +254,38 @@ impl RateLimits {
         asked
     }
 
-    /// Holds the request that `asked` says is each subject to its limits,
-    /// writing through `logger`, the request's, where it could not be
+    /// Holds the request that `asked` says is each subject to its limits, as
+    /// [`count`](Self::count) says, at a cost of one, and keeps in `carried`
+    /// what more of its work is counted by.
+    ///
+    /// A limit that holds a request to no subject where its host put no
+    /// client beside it may be one that holds a client by its address, and
+    /// then holds nobody: the log says so, once for the request.
+    ///
+    /// # Errors
+    ///
+    /// As [`count`](Self::count) says.
+    pub(crate) async fn admit(
+        self: &Arc<Self>,
+        asked: Asked,
+        logger: &Logger,
+        carried: Option<&Carried>,
+    ) -> Result<(), Refusal> {
+        if asked.peerless {
+            logger.warning(
+                "the request has no client beside it, so a rate limit that holds a client by its address holds nobody",
+            );
+        }
+        self.count(&asked, 1, logger, carried).await?;
+        if let Some(carried) = carried {
+            let limits = Arc::clone(self);
+            carried.counting(Counting { limits, asked });
+        }
+        Ok(())
+    }
+
+    /// Takes `cost` from the bucket of each subject `asked` says a request
+    /// is, writing through `logger`, the request's, where it could not be
     /// counted, and holding what is left of them in `carried` where it was.
     ///
     /// The limits are asked as one chain. Where it cannot be counted, those
@@ -237,27 +300,19 @@ impl RateLimits {
     /// be by trying again, so the request is refused as a limit that could
     /// not be kept, whatever the limit fails as.
     ///
-    /// A limit that holds a request to no subject where its host put no
-    /// client beside it may be one that holds a client by its address, and
-    /// then holds nobody: the log says so, once for the request.
-    ///
     /// # Errors
     ///
     /// [`Refusal::RateLimited`] where a limit refuses it, or every try at
     /// the bucket of a limit that fails closed lost to other writers, and
     /// [`Refusal::LimitUnkept`] where a limit could not be kept.
-    pub(crate) async fn admit(
+    async fn count(
         &self,
         asked: &Asked,
+        cost: u32,
         logger: &Logger,
         carried: Option<&Carried>,
     ) -> Result<(), Refusal> {
         let carried = carried.filter(|_| self.told);
-        if asked.peerless {
-            logger.warning(
-                "the request has no client beside it, so a rate limit that holds a client by its address holds nobody",
-            );
-        }
         let holding: Vec<(&Guarded, &str)> = asked
             .subjects
             .iter()
@@ -270,7 +325,7 @@ impl RateLimits {
         if holding.is_empty() {
             return Ok(());
         }
-        let fault = match self.held(&holding, carried).await {
+        let fault = match self.held(&holding, cost, carried).await {
             Ok(held) => return held,
             Err(fault @ (RecordError::Store(_) | RecordError::Contended { .. })) => fault,
             Err(fault) => return Err(Refusal::LimitUnkept { fault }),
@@ -294,14 +349,15 @@ impl RateLimits {
         if closed.is_empty() {
             return Ok(());
         }
-        match self.held(&closed, carried).await {
+        match self.held(&closed, cost, carried).await {
             Ok(held) => held,
             Err(fault) => Err(unkept(fault)),
         }
     }
 
-    /// What `chain` makes of a request: whether it goes, or the refusal of
-    /// the limit that decided; and what is left of it, held in `carried`.
+    /// What `chain` makes of a request of `cost`: whether it goes, or the
+    /// refusal of the limit that decided; and what is left of it, held in
+    /// `carried`.
     ///
     /// # Errors
     ///
@@ -309,13 +365,14 @@ impl RateLimits {
     async fn held(
         &self,
         chain: &[(&Guarded, &str)],
+        cost: u32,
         carried: Option<&Carried>,
     ) -> Result<Result<(), Refusal>, RecordError> {
         let pairs: Vec<(&Limit, &str)> = chain
             .iter()
             .map(|(guarded, subject)| (&guarded.limit, *subject))
             .collect();
-        let verdict = self.limiter.limit(&pairs).await?;
+        let verdict = self.limiter.limit(&pairs, cost).await?;
         let decided = verdict.limit().and_then(|place| chain.get(place));
         if let Some(carried) = carried {
             let policies = pairs.iter().filter_map(|(limit, _)| policy(limit));

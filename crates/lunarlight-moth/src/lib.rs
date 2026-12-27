@@ -367,7 +367,9 @@
 //!   in a store every instance shares, through `lunarlight-store`'s
 //!   `Limiter`; a request past one is refused `429` with a
 //!   `Retry-After`, and each limit [`Fails`] open or closed where its
-//!   store does not answer, as the application says of it. An answer says
+//!   store does not answer, as the application says of it. A handler that
+//!   finds a request to ask for several things counts the others with
+//!   [`Incoming::costing`]. An answer says
 //!   what is left of them and when they are whole again, in the
 //!   `RateLimit` fields of the IETF draft, unless
 //!   [`RateLimits::untold`] leaves them out.

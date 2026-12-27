@@ -21,6 +21,8 @@ use lunarlight_rand::Random;
 
 #[cfg(feature = "compression")]
 use crate::answer::Response;
+#[cfg(feature = "limit")]
+use crate::limit::Counting;
 use crate::nonce::{self, NonceUndrawn};
 #[cfg(feature = "compression")]
 use crate::packed::{Asked, Compression};
@@ -72,6 +74,9 @@ struct Held {
     /// the request, the application's and each group's.
     #[cfg(feature = "limit")]
     standings: Vec<Standing>,
+    /// Each set of limits that counted the request.
+    #[cfg(feature = "limit")]
+    counting: Vec<Arc<Counting>>,
 }
 
 impl Carried {
@@ -97,6 +102,8 @@ impl Carried {
                 policies: Vec::new(),
                 #[cfg(feature = "limit")]
                 standings: Vec::new(),
+                #[cfg(feature = "limit")]
+                counting: Vec::new(),
             }),
         }))
     }
@@ -165,6 +172,19 @@ impl Carried {
         held.policies.extend(policies);
         held.standings.extend(standing);
         held.standings.sort_by_key(Standing::left);
+    }
+
+    /// Keeps that `counting` counted the request, for more of its work to be
+    /// counted by.
+    #[cfg(feature = "limit")]
+    pub(crate) fn counting(&self, counting: Counting) {
+        self.held().counting.push(Arc::new(counting));
+    }
+
+    /// Each set of limits that counted the request, in the order they did.
+    #[cfg(feature = "limit")]
+    pub(crate) fn counted_by(&self) -> Vec<Arc<Counting>> {
+        self.held().counting.clone()
     }
 
     /// The nonce of the answer, drawn once however often it is asked for.

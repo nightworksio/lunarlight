@@ -6,8 +6,13 @@ use std::sync::Arc;
 use http::request::Parts;
 use http::{Extensions, HeaderMap, Method, Uri, Version};
 use lunarlight_http::PathTemplate;
+use lunarlight_port::Boxed;
 
+#[cfg(feature = "limit")]
+use crate::carried::Carried;
 use crate::ids::RequestId;
+#[cfg(feature = "limit")]
+use crate::limit;
 use crate::log::Logger;
 use crate::pipeline::Limits;
 use crate::refusal::Refusal;
@@ -141,6 +146,77 @@ impl Incoming {
     pub fn beside<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
         self.parts.extensions.insert(value);
         self
+    }
+
+    /// Counts `more` against each rate limit that counted the request, the
+    /// application's and its groups', for a handler that finds that one
+    /// request asks for several things: a batch of so many calls costs as
+    /// many requests. It is waited for before the work is begun, and the
+    /// answer says what is then left of the limits.
+    ///
+    /// A request costs one as it is, so `more` is what it asks for beside the
+    /// first. Nothing more asks no store. One that a limit's whole bucket does
+    /// not hold is refused each time, and names no wait.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_moth::{
+    ///     Answer, Answering, App, Fails, Handler, Incoming, RateLimits, Wiring,
+    /// };
+    /// use lunarlight_store::{Limit, Limiter, Rate};
+    /// use lunarlight_testkit::{FakeClock, FakeKv, answered};
+    ///
+    /// /// Answers how many lines a request holds, each counted.
+    /// struct Lines;
+    ///
+    /// impl Handler<(), ()> for Lines {
+    ///     fn wiring() -> Wiring {
+    ///         Wiring::nothing()
+    ///     }
+    ///
+    ///     fn call(&self, incoming: Incoming, _: &std::sync::Arc<()>) -> Answering {
+    ///         let breaks = incoming.body().iter().filter(|byte| **byte == b'\n').count();
+    ///         let counted = incoming.costing(u32::try_from(breaks).unwrap_or(u32::MAX));
+    ///         Answering::new(async move {
+    ///             match counted.await {
+    ///                 Ok(()) => format!("{breaks} more").answer(),
+    ///                 Err(refused) => refused.answer(),
+    ///             }
+    ///         })
+    ///     }
+    /// }
+    ///
+    /// let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+    /// let each = Limit::new("each", Rate::every(Duration::from_secs(1)).burst(3));
+    /// let limits = RateLimits::new(limiter).limit(each, Fails::Closed, |_| Some(String::new()));
+    /// let app = App::new(()).rate_limits(limits).post::<_, ()>("/lines", Lines)?;
+    /// let asked = |body: &str| {
+    ///     let request = http::Request::post("/lines").body(body.as_bytes().to_vec());
+    ///     answered(app.answer(request.unwrap_or_default())).map(|answer| answer.status().as_u16())
+    /// };
+    /// assert_eq!([asked("a\nb")?, asked("c")?, asked("d")?], [200, 200, 429]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The refusal of a limit past which the rest is, or that could not be
+    /// kept, as [`RateLimits`](crate::RateLimits) says. An application
+    /// without limits refuses nothing.
+    pub fn costing(&self, more: u32) -> Boxed<'static, Result<(), Refusal>> {
+        #[cfg(feature = "limit")]
+        if more > 0
+            && let Some(carried) = Carried::of(&self.parts).cloned()
+        {
+            let logger = self.logger.clone();
+            return Box::pin(async move {
+                limit::costing(&carried.counted_by(), more, &logger, &carried).await
+            });
+        }
+        #[cfg(not(feature = "limit"))]
+        let _ = more;
+        Box::pin(std::future::ready(Ok(())))
     }
 
     /// Its whole body.

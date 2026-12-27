@@ -2,6 +2,9 @@
 //! route sees it: where it was sent, what a page of another origin may
 //! read of its answer, and how many a client may send.
 
+#[cfg(feature = "limit")]
+use std::sync::Arc;
+
 use http::header::HOST;
 use http::request::Parts;
 use http::uri::Authority;
@@ -27,7 +30,7 @@ pub(crate) struct Guards {
     pub(crate) cors: Option<Cors>,
     /// The limits a request is held to.
     #[cfg(feature = "limit")]
-    pub(crate) limits: Option<RateLimits>,
+    pub(crate) limits: Option<Arc<RateLimits>>,
 }
 
 impl Guards {
@@ -98,7 +101,7 @@ impl Guards {
     #[cfg(feature = "limit")]
     pub(crate) async fn limit(
         &self,
-        asked: &Asked,
+        asked: Asked,
         logger: &Logger,
         carried: &Carried,
     ) -> Result<(), Refusal> {

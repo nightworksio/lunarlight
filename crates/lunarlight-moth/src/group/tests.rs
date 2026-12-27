@@ -564,7 +564,7 @@ fn what_a_group_s_middleware_puts_beside_a_request_its_handler_reads() {
 mod limited {
     use std::time::Duration;
 
-    use lunarlight_store::{Limit, Limiter, Rate};
+    use lunarlight_store::{Limit, Limiter, Rate, StoreError};
     use lunarlight_testkit::{FakeClock, FakeKv};
 
     use super::*;
@@ -606,6 +606,94 @@ mod limited {
         assert_eq!(got(&app, "/shop/carts/1").0, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(got(&app, "/home").0, StatusCode::OK);
         assert_eq!(got(&app, "/home").0, StatusCode::OK);
+    }
+
+    /// Counts as many requests more as the request's body has bytes.
+    struct Costing;
+
+    impl crate::Handler<(), ()> for Costing {
+        fn wiring() -> Wiring {
+            Wiring::nothing()
+        }
+
+        fn call(&self, incoming: Incoming, _: &Arc<()>) -> Answering {
+            let more = u32::try_from(incoming.body().len()).unwrap();
+            let counted = incoming.costing(more);
+            Answering::new(async move { counted.await.answer() })
+        }
+    }
+
+    #[test]
+    fn what_a_request_asks_for_beside_the_first_is_counted_by_each_limit_that_held_it() {
+        let of = |name: &str, burst| {
+            let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+            let limit = Limit::new(name, Rate::every(Duration::from_secs(1)).burst(burst));
+            RateLimits::new(limiter).limit(limit, Fails::Closed, |_| Some(String::new()))
+        };
+        let sent = |app: &App<()>, path: &str, body: &str| {
+            let request = Request::post(path).body(body.as_bytes().to_vec());
+            answered(app, request.unwrap())
+        };
+        let left = |answer: &Response| {
+            let said = answer.headers()["ratelimit"].to_str().unwrap();
+            said.to_owned()
+        };
+        let app = App::new(())
+            .rate_limits(of("all", 9))
+            .group(Group::new("/in").rate_limits(of("group", 6)), |app| {
+                app.post::<_, ()>("", Costing)
+            })
+            .unwrap()
+            .post::<_, ()>("/out", Costing)
+            .unwrap();
+        let two = sent(&app, "/in", "ab");
+        assert_eq!(two.status(), StatusCode::NO_CONTENT);
+        assert_eq!(left(&two), r#""group";a=3;w=3, "all";a=6;w=3"#);
+        let past = sent(&app, "/in", "abcd");
+        assert_eq!(past.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&past), "rate_limited");
+        // One that asks for nothing more costs one, and one without limits
+        // is refused nothing.
+        let one = sent(&app, "/out", "");
+        assert_eq!(one.status(), StatusCode::NO_CONTENT);
+        assert_eq!(left(&one), r#""all";a=0;w=9"#);
+        let free = App::new(()).post::<_, ()>("/out", Costing).unwrap();
+        let many = sent(&free, "/out", "abcd");
+        assert_eq!(many.status(), StatusCode::NO_CONTENT);
+    }
+
+    /// Counts as [`Costing`] does, while the store of the limits fails the
+    /// next call.
+    struct Unstored(Arc<FakeKv>);
+
+    impl crate::Handler<(), ()> for Unstored {
+        fn wiring() -> Wiring {
+            Wiring::nothing()
+        }
+
+        fn call(&self, incoming: Incoming, context: &Arc<()>) -> Answering {
+            self.0
+                .fail_next(StoreError::unavailable("the store is down"));
+            crate::Handler::call(&Costing, incoming, context)
+        }
+    }
+
+    #[test]
+    fn nothing_more_is_counted_without_the_store() {
+        let kv = Arc::new(FakeKv::default());
+        let limiter = Limiter::new(Arc::clone(&kv), FakeClock::default(), Vec::new());
+        let limit = Limit::new("all", Rate::every(Duration::from_secs(1)).burst(9));
+        let limits = RateLimits::new(limiter).limit(limit, Fails::Closed, |_| Some(String::new()));
+        let app = App::new(())
+            .rate_limits(limits)
+            .post::<_, ()>("/", Unstored(kv))
+            .unwrap();
+        let sent = |body: &str| {
+            let request = Request::post("/").body(body.as_bytes().to_vec());
+            answered(&app, request.unwrap()).status()
+        };
+        assert_eq!(sent("a"), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(sent(""), StatusCode::NO_CONTENT);
     }
 
     #[test]

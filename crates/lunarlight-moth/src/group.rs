@@ -108,7 +108,7 @@ impl Layer {
                 }
                 let carried = Carried::of(incoming.parts()).cloned();
                 let counted = limits
-                    .admit(&asked, incoming.logger(), carried.as_ref())
+                    .admit(asked, incoming.logger(), carried.as_ref())
                     .await;
                 counted.map_err(Answer::answer)?;
             }

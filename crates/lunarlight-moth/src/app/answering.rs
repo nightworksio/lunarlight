@@ -151,7 +151,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         carried: &Carried,
     ) -> Option<Refusal> {
         let held = match asked {
-            Ok(asked) => caught(self.guards.limit(&asked, logger, carried)).await,
+            Ok(asked) => caught(self.guards.limit(asked, logger, carried)).await,
             Err(panic) => Err(panic),
         };
         match held {
