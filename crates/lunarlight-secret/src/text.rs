@@ -8,7 +8,8 @@ use serde::{Serialize, Serializer};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, Carried};
-use crate::secret::Secret;
+use crate::secret::{REDACTED, Secret};
+use crate::withheld;
 
 /// One piece of a [`SecretText`]: plain, or a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,6 +122,39 @@ impl SecretText {
             }
         }
         text
+    }
+
+    /// The text of a URL as a log or an error shows it: each secret as the
+    /// bare marker, and then every place a URL can carry a credential in
+    /// withheld, as [`withheld::without_credentials`] withholds them. The
+    /// whole query goes, the login in front of the host, a fragment of
+    /// parameters and a path segment that is a key.
+    ///
+    /// A piece is plain because the caller called it so, and a URL is where
+    /// a credential is called so by mistake: `?token=` arrives in a setting
+    /// or in another service's answer. So a type that holds a URL shows it
+    /// by this, and [`redacted`](Self::redacted), which writes every plain
+    /// piece as it is, is for a text that is no URL.
+    ///
+    /// No secret is written by its name: one such as `API_TOKEN` standing in
+    /// a path would read as announcing the segment after it, and that would
+    /// be withheld too.
+    ///
+    /// ```
+    /// use lunarlight_secret::{Secret, SecretText};
+    ///
+    /// let hook: Secret<String> = Secret::named("HOOK", "hunter2");
+    /// let url = SecretText::plain("https://api.example/hooks/")
+    ///     .and_secret(hook)
+    ///     .and("?token=given-as-plain-text");
+    /// assert_eq!(
+    ///     url.without_credentials(),
+    ///     "https://api.example/hooks/[REDACTED]?[REDACTED]"
+    /// );
+    /// ```
+    #[must_use]
+    pub fn without_credentials(&self) -> String {
+        withheld::without_credentials(&self.redacted_with(|_| REDACTED))
     }
 
     /// The pieces of the text.

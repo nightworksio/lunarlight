@@ -241,3 +241,21 @@ fn a_whole_text_does_not_keep_when_a_secret_in_it_expires() {
     let expiring = token().with_expires(jiff::Timestamp::UNIX_EPOCH);
     assert_eq!(SecretText::secret(expiring).whole().expires(), None);
 }
+
+#[test]
+fn a_url_is_shown_without_what_a_caller_gave_as_plain_text() {
+    let url = SecretText::plain("https://ana:pw@api.example/hooks/")
+        .and_secret(token())
+        .and("/messages/7?token=given#top");
+    assert_eq!(
+        url.without_credentials(),
+        "https://[REDACTED]@api.example/hooks/[REDACTED]/messages/7?[REDACTED]"
+    );
+    // Any other text is shown with its plain pieces as they are.
+    assert!(
+        url.redacted()
+            .ends_with("[REDACTED:DISCORD_TOKEN]/messages/7?token=given#top")
+    );
+    let open = "wss://api.example:8443/live#top";
+    assert_eq!(SecretText::plain(open).without_credentials(), open);
+}
