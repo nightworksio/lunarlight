@@ -58,6 +58,15 @@ namespace Lunarlight\Http {
         public function asked(Request $request): Request
         {
         }
+
+        /**
+         * Whether `response`, the answer to a request asked with these, says that nothing changed
+         * since them: a `304`, where there is one of them to ask with. A `304` to a request that
+         * carried none says nothing.
+         */
+        public function unchanged(Response $response): bool
+        {
+        }
     }
 
     /** An item a page lists: its id, and when it was made or last changed, where the page says. */
@@ -190,16 +199,22 @@ namespace Lunarlight\Http {
 
         /**
          * The read of a listing in whatever order it is listed: every page up to `most_pages`,
-         * whatever a page holds.
+         * whatever a page holds. Its first page is asked for whatever it holds, or, where the read
+         * is `conditional`, only where it changed since the poll before.
          *
          * @throws ValueError where `most_pages` is below zero
          */
-        public static function whole(Cursor $before, int $most_pages): ReadBack
+        public static function whole(Cursor $before, int $most_pages, bool $conditional = false): ReadBack
         {
         }
 
         /** `request` for the first page, asking only for what changed since the poll before. */
         public function asked(Request $request): Request
+        {
+        }
+
+        /** Whether `response`, the first page's, says that nothing changed since the poll before. */
+        public function unchanged(Response $response): bool
         {
         }
 

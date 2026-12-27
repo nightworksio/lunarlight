@@ -57,7 +57,9 @@ final class HttpFlows
     {
         $before = self::cursor($input->object('cursor'));
         $most = $input->number('most_pages');
-        $read = $input->any('whole') === true ? ReadBack::whole($before, $most) : new ReadBack($before, $most);
+        $read = $input->any('whole') === true
+            ? ReadBack::whole($before, $most, $input->any('conditional') === true)
+            : new ReadBack($before, $most);
         $asked = $read->asked(new Request(Method::Get, 'https://api.example/items'));
         // Every page is read before the first is weighed, as a page past where the read stops is
         // still part of the case.

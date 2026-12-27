@@ -82,6 +82,17 @@ impl Validators {
         let asked = self.0.asked(held(request.0.as_ref())?.clone());
         Ok(Request(Some(asked)))
     }
+
+    /// Whether `response`, the answer to a request asked with these, says
+    /// that nothing changed since them: a `304`, where there is one of them
+    /// to ask with. A `304` to a request that carried none says nothing.
+    ///
+    /// # Errors
+    ///
+    /// As `of()`.
+    pub fn unchanged(&self, response: &Response) -> Result<bool, PhpException> {
+        Ok(self.0.unchanged(held(response.0.as_ref())?))
+    }
 }
 
 /// An item a page lists: its id, and when it was made or last changed,
@@ -279,14 +290,25 @@ impl ReadBack {
     }
 
     /// The read of a listing in whatever order it is listed: every page up
-    /// to `most_pages`, whatever a page holds.
+    /// to `most_pages`, whatever a page holds. Its first page is asked for
+    /// whatever it holds, or, where the read is `conditional`, only where it
+    /// changed since the poll before.
     ///
     /// # Errors
     ///
     /// As the constructor.
-    pub fn whole(before: &Cursor, most_pages: i64) -> Result<Self, PhpException> {
-        let most = number::limit(most_pages)?;
-        Ok(Self(Some(poll::ReadBack::whole(before.0.clone(), most))))
+    #[php(defaults(conditional = false))]
+    pub fn whole(
+        before: &Cursor,
+        most_pages: i64,
+        conditional: bool,
+    ) -> Result<Self, PhpException> {
+        let read = poll::ReadBack::whole(before.0.clone(), number::limit(most_pages)?);
+        Ok(Self(Some(if conditional {
+            read.conditional()
+        } else {
+            read
+        })))
     }
 
     /// How many pages were weighed.
@@ -332,7 +354,8 @@ impl ReadBack {
     }
 
     /// `request` for the first page, asking only for what changed since
-    /// the poll before, or as it is where the read is whole.
+    /// the poll before, or as it is where the read is whole and not
+    /// conditional.
     ///
     /// # Errors
     ///
@@ -340,6 +363,17 @@ impl ReadBack {
     pub fn asked(&self, request: &Request) -> Result<Request, PhpException> {
         let request = held(request.0.as_ref())?.clone();
         Ok(Request(Some(held(self.0.as_ref())?.asked(request))))
+    }
+
+    /// Whether `response`, the answer to the request for the first page,
+    /// says that nothing changed since the poll before: not where it was
+    /// asked with no validators, nor of a later page.
+    ///
+    /// # Errors
+    ///
+    /// As `pages`.
+    pub fn unchanged(&self, response: &Response) -> Result<bool, PhpException> {
+        Ok(held(self.0.as_ref())?.unchanged(held(response.0.as_ref())?))
     }
 
     /// Weighs the page `response` answered, which lists `items`, each a

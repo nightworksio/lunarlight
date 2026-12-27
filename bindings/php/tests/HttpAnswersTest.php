@@ -356,6 +356,28 @@ final class HttpAnswersTest extends TestCase
         self::assertSame([true, false], [$after->readsBack(), new Cursor()->readsBack()]);
     }
 
+    public function testNothingChangedIsAnAnswerOnlyWhereItWasAskedFor(): void
+    {
+        $unchanged = new Response(304);
+        $held = new Validators('"rev-3"');
+        self::assertSame([true, false], [$held->unchanged($unchanged), $held->unchanged(new Response(200))]);
+        self::assertFalse(new Validators()->unchanged($unchanged));
+
+        $before = new Cursor($held, null, ['a-1']);
+        $request = new Request(Method::Get, 'https://api.example/items');
+        foreach ([
+            [new ReadBack($before, 3), true],
+            [ReadBack::whole($before, 3, true), true],
+            [ReadBack::whole($before, 3), false],
+            [new ReadBack(new Cursor(), 3), false],
+        ] as [$read, $asks]) {
+            self::assertCount($asks ? 1 : 0, $read->asked($request)->headers()->pairs());
+            self::assertSame($asks, $read->unchanged($unchanged));
+            self::assertFalse($read->page($unchanged, []));
+            self::assertSame(!$asks, $read->changed);
+        }
+    }
+
     public function testAPollCutShortOrPastItsPagesIsCut(): void
     {
         $read = ReadBack::whole(new Cursor(), 3);
