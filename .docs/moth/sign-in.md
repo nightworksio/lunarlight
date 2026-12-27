@@ -444,7 +444,7 @@ escaped, so it goes between the quotes of an `href`.
 
 `ask` answers the same whether the address signs anybody in or not. It
 does the same work for both: it counts, asks your `Addresses`, signs a
-token and writes the mail. Nothing is sent to an address nobody signs in
+token, keeps its hash and writes the mail. Nothing is sent to an address nobody signs in
 by.
 
 The mail is sent after the answer. One thing is yours to keep alike: your
@@ -478,10 +478,14 @@ browser carried.
 
 Every link that can no longer be used is `SignInRefusal::Link`, `400`,
 with one sentence. Its `Unusable` names why for your log: the token's
-own kind, `ended` or `nobody`.
+own kind, `ended`, `left` or `nobody`.
 
 A link asked for before `Sessions::end_all` ended its subject's
-sessions opens nothing. A link whose session could not be begun, as
+sessions opens nothing. Nor does one sent to an address its subject left:
+your `Addresses` are asked again as a link is opened, and have to answer the
+subject they did.
+
+A link whose session could not be begun, as
 where the store was down, is given back and opens later.
 
 ## Sign-in at a provider

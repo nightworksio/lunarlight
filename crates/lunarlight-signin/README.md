@@ -240,9 +240,8 @@ added by `Passkeys::finish_adding`; `Passkeys::finish_sign_up` asks for
 none, and is for the account a sign-up makes.
 
 A route that changes an address asks for one with
-`Session::signed_in_within`, and ends the account's other sessions with
-`Sessions::end_others` once it is kept: a sign-in link sent to the address
-before ends with them.
+`Session::signed_in_within`. A link sent to the address before, to reset a
+password or to sign in, opens nothing from then on.
 
 A session signed out of, or ended by a reset, while a request of it is under
 way makes no such change either: `Sessions::stands` is asked just before
@@ -260,10 +259,10 @@ A link that resets a password or verifies an address keeps what it
 opens under the token the link carries, and no cookie names it: the
 link is followed in whichever browser its mail is read in.
 
-A link that signs a person in keeps nothing while it waits: its token
-says what it is for and until when. Once it is followed, the SHA-256
-of its token is kept with the second its time is up, so that it opens
-nothing twice.
+A link that signs a person in is kept under the SHA-256 of its token, with
+the address it was sent to, and is removed as it is followed, so that it
+opens nothing twice. It opens nothing either once that address signs its
+subject in no more.
 
 So what comes back is taken from the browser that began it alone, and
 once: a replayed answer finds nothing. Every record is kept below

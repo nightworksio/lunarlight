@@ -6,11 +6,11 @@ use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, SigningKe
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
-use lunarlight_token::{Hash, LEEWAY};
+use lunarlight_token::Hash;
 
 use super::*;
 use crate::account::Unkept;
-use crate::testing::{Counting, NOW, Ports, Recorded, carrying, key, keys, loaded, run};
+use crate::testing::{Counting, Failing, NOW, Ports, Recorded, carrying, key, keys, loaded, run};
 
 mod opening;
 
@@ -204,9 +204,19 @@ fn following(token: &str) -> Followed {
 
 /// The session that opening what was `followed` begins.
 fn begun(links: &MagicLinks, held: &Ports, followed: &Followed) -> Result<Started, SignInRefusal> {
-    let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
+    begun_by(links, &listed(), held, followed)
+}
+
+/// The same, where `who` say whose an address is as it is opened.
+fn begun_by(
+    links: &MagicLinks,
+    who: &Listed,
+    held: &Ports,
+    followed: &Followed,
+) -> Result<Started, SignInRefusal> {
+    let (crypto, sessions) = (crypto(), Sessions::new());
     let kv: &FakeKv = &held.kv;
-    run(links.open(&over(&who, kv, &crypto, held), &sessions, followed))
+    run(links.open(&over(who, kv, &crypto, held), &sessions, followed))
 }
 
 /// Whom opening the link of `token` signs in.
@@ -217,10 +227,20 @@ fn opened(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignI
 
 /// Whom the link of `token` would sign in, with nothing spent.
 fn checked(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInRefusal> {
-    let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
+    checked_by(links, &listed(), held, token)
+}
+
+/// The same, where `who` say whose an address is as it is looked at.
+fn checked_by(
+    links: &MagicLinks,
+    who: &Listed,
+    held: &Ports,
+    token: &str,
+) -> Result<String, SignInRefusal> {
+    let (crypto, sessions) = (crypto(), Sessions::new());
     let kv: &FakeKv = &held.kv;
     let followed = following(token);
-    run(links.check(&over(&who, kv, &crypto, held), &sessions, &followed))
+    run(links.check(&over(who, kv, &crypto, held), &sessions, &followed))
 }
 
 /// The refusal of a link that can no longer be used because of `reason`.
@@ -272,10 +292,7 @@ fn a_link_asked_for_is_sent_and_signs_its_holder_in_once() {
     // Looking at it spends nothing, however often.
     assert_eq!(checked(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
     assert_eq!(checked(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
-    assert_eq!(
-        keys(&held, &["auth", "magic-link"]),
-        Vec::<Vec<String>>::new()
-    );
+    assert_eq!(keys(&held, &["auth", "magic-link"]).len(), 1);
     let started = begun(&links(), &held, &following(&token)).unwrap();
     assert_eq!(started.session().subject(), ACCOUNT);
     assert_eq!(started.cookie().name(), "__Host-session");
@@ -288,10 +305,9 @@ fn a_link_asked_for_is_sent_and_signs_its_holder_in_once() {
 }
 
 #[test]
-fn a_spent_link_is_kept_as_its_hash_and_the_second_its_time_is_up() {
+fn a_link_is_kept_by_its_hash_with_its_address_until_it_is_spent() {
     let held = fresh();
     let token = sent(&links(), &held);
-    assert_eq!(opened(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
     let key = vec![
         "auth".to_owned(),
         "magic-link".to_owned(),
@@ -299,11 +315,21 @@ fn a_spent_link_is_kept_as_its_hash_and_the_second_its_time_is_up() {
     ];
     let kept = run(held.kv.get(&key)).unwrap().unwrap();
     assert_eq!(keys(&held, &["auth", "magic-link"]), [key]);
-    let until = NOW
-        .saturating_add(i64::try_from(MAGIC_LASTS.as_secs()).unwrap())
-        .saturating_add(i64::try_from(LEEWAY.as_secs()).unwrap());
-    assert_eq!(String::from_utf8(kept.value).unwrap(), until.to_string());
-    assert_eq!(until, NOW.saturating_add(960));
+    let until = NOW.saturating_add(900);
+    let record = String::from_utf8(kept.value).unwrap();
+    assert_eq!(
+        record,
+        format!(r#"{{"address":"{ADA}","expires":{until}}}"#)
+    );
+    assert_eq!(opened(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
+    let none = Vec::<Vec<String>>::new();
+    assert_eq!(keys(&held, &["auth", "magic-link"]), none);
+    // What is kept for an address nobody signs in by names nobody.
+    assert_eq!(answer(&links(), &held, EVE), Ok(()));
+    let kept = run(held.kv.list(&["auth".to_owned(), "magic-link".to_owned()])).unwrap();
+    let nobodys = format!(r#"{{"address":"","expires":{until}}}"#);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].value, nobodys.as_bytes());
 }
 
 #[test]
@@ -321,8 +347,8 @@ fn an_address_nobody_signs_in_by_is_answered_the_same_after_the_same_work() {
     let (after_known, after_unknown) = (next(&known.random), next(&unknown.random));
     assert_eq!(after_known, after_unknown);
     assert_ne!(after_known, next(&fresh().random));
-    assert_eq!(keys(&known, &["auth"]).len(), 2);
-    assert_eq!(keys(&unknown, &["auth"]).len(), 2);
+    assert_eq!(keys(&known, &["auth"]).len(), 3);
+    assert_eq!(keys(&unknown, &["auth"]).len(), 3);
     assert_eq!(keys(&unknown, &["auth", "limit"]).len(), 2);
 }
 
@@ -365,9 +391,10 @@ fn a_link_asks_the_store_the_same_whether_its_address_signs_somebody_in_or_not()
     };
     let (known, unknown) = (asked(ADA), asked(EVE));
     assert_eq!(known.0, unknown.0);
-    // Its two limits are all it is asked for.
-    assert_eq!(known.0.last(), Some(&("set_if", "limit".to_owned())));
-    assert!(known.0.iter().all(|(_, kind)| kind == "limit"), "{known:?}");
+    // Its two limits are counted, and then what is kept of the link.
+    let (kept, limits) = known.0.split_last().unwrap();
+    assert_eq!(kept, &("set_if", "magic-link".to_owned()));
+    assert!(limits.iter().all(|(_, kind)| kind == "limit"), "{known:?}");
     assert_eq!((known.1, unknown.1), (1, 0));
 }
 
@@ -542,10 +569,10 @@ fn a_limit_is_kept_below_the_prefix_by_the_hash_of_who_it_counts() {
         assert_eq!(answer, Ok(()));
         token_of(&notices[0])
     };
+    assert_eq!(keys(&held, &["mine", "magic-link"]).len(), 1);
     assert_eq!(opened(&mine, &held, &token), Ok(ACCOUNT.to_owned()));
     assert_eq!(opened(&mine, &held, &token), refused(Kind::AlreadyUsed));
     assert_eq!(keys(&held, &["mine", "limit"]).len(), 2);
-    assert_eq!(keys(&held, &["mine", "magic-link"]).len(), 1);
     // The session is the application's `Sessions`' to place.
     assert_eq!(keys(&held, &["auth"]).len(), 1);
     assert_eq!(keys(&held, &["auth", "session"]).len(), 1);
@@ -563,6 +590,15 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
         })
     );
     assert_eq!(notices, Vec::<Notice>::new());
+    // Nor is a link sent that could not be kept, whoever it was asked for.
+    let (who, crypto, sender) = (listed(), crypto(), Recorded::new());
+    for address in [ADA, EVE] {
+        let failing = Failing::after(&held.kv, "magic-link", 0);
+        let ports = over(&who, &failing, &crypto, &held);
+        let unkept = run(links().ask(&ports, &sender, address, None));
+        assert_eq!(unkept, answer, "{address}");
+    }
+    assert_eq!(sender.sent(), Vec::<Notice>::new());
     // Accounts that are down are so for every address alike.
     let down = Listed {
         down: true,
@@ -634,7 +670,9 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
         assert_eq!(answer, expected, "{length}");
         assert_eq!(notices.len(), usize::from(expected.is_ok()), "{length}");
         if let Some(notice) = notices.first() {
-            assert_eq!(opened(&links(), &held, &token_of(notice)), Ok(subject));
+            let followed = following(&token_of(notice));
+            let begun = begun_by(&links(), &listing(&subject), &held, &followed);
+            assert_eq!(begun.unwrap().session().subject(), subject);
         }
     }
 }

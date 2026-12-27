@@ -5,16 +5,16 @@
 //! `lunarlight-token`'s, signed under a key the application holds and
 //! made for this purpose alone, so a forged or a stale one is refused
 //! with nothing looked up, and a bearer token opens nothing here. It
-//! lasts minutes, and it is spent as it is followed, through the token's
-//! `Spend`: one write to the store that only the first of any number of
-//! requests makes.
+//! lasts minutes, and what is kept of it is removed as it is followed, in
+//! one step that only the first of any number of requests makes. It opens
+//! for as long as its address signs its subject in.
 //!
 //! # What an answer says
 //!
 //! Asking answers the same whether the address signs anybody in or not.
 //! The same work is done for both: the address is counted against its
 //! limits, the application is asked whose it is, a token is signed and
-//! the mail is written. For an address nobody signs in by, the token and
+//! its hash kept, and the mail is written. For an address nobody signs in by, the token and
 //! the mail are then let go and nothing is sent.
 //!
 //! Nothing is sent before the answer: the mail is put in an [`Outbox`],
@@ -60,14 +60,16 @@ use std::time::Duration;
 use http::{HeaderMap, Uri};
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::{Signer, Verifier};
+use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Limit, Rate};
+use lunarlight_store::{Kv, Limit, Rate, Stamped};
 use lunarlight_token::{Claims, Expect, Keys, Kind, Mint, Signing};
 
 use crate::account::{named, unkept};
-use crate::kept::{self, Place};
+use crate::kept::{self, Place, Record};
 use crate::limited;
+use crate::link::Link;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::proven::{Proven, Proving};
@@ -104,6 +106,10 @@ pub const MOST_MAGIC_LASTS: Duration = Duration::from_hours(1);
 /// which is let go as it is made.
 const NOBODY: &str = "-";
 
+/// The member of a link's record that holds the address it was sent to:
+/// empty for one that was sent to nobody.
+const ADDRESS: &str = "address";
+
 /// The hosts a callback is addressed at over `http`: this machine, as an
 /// application under development is served.
 const LOCAL: [&str; 2] = ["localhost", "127.0.0.1"];
@@ -134,39 +140,44 @@ const UNREAD: SignInRefusal = SignInRefusal::Link {
 #[non_exhaustive]
 pub enum Unusable {
     /// `lunarlight-token` refused it: it is malformed, forged, made for
-    /// another purpose, out of its time, or was followed before.
+    /// another purpose, out of its time, or is not kept: it was followed
+    /// before, or never sent by [`MagicLinks::ask`].
     Refused(Kind),
     /// It was made no later than its subject's sessions were last all
     /// ended, as by a password that was reset.
     Ended,
+    /// The address it was sent to signs in somebody else by now, or nobody:
+    /// its subject left it.
+    Left,
     /// It names nobody to sign in: a token of this purpose that the
     /// application made another way.
     Nobody,
 }
 
 impl Unusable {
-    /// Its name, in `snake_case`: the token's own kind, `ended` or
+    /// Its name, in `snake_case`: the token's own kind, `ended`, `left` or
     /// `nobody`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Refused(kind) => kind.name(),
             Self::Ended => "ended",
+            Self::Left => "left",
             Self::Nobody => "nobody",
         }
     }
 }
 
 /// The ports a sign-in link's work is done through, as a handler holds
-/// them in its context: who may sign in, the store limits and spent links
-/// are kept in, what signs and checks a token, the source of nonces and
+/// them in its context: who may sign in, the store limits and links are
+/// kept in, what signs and checks a token, the source of nonces and
 /// session ids, and the clock.
 ///
 /// Its `Debug` shows none of them.
 pub struct LinkPorts<'p, A: ?Sized, K: ?Sized, S: ?Sized, R: ?Sized, C: ?Sized> {
     /// Who may sign in by an address.
     pub addresses: &'p A,
-    /// The store a limit's count, a spent link and a session are kept in.
+    /// The store a limit's count, a link and a session are kept in.
     pub kv: &'p K,
     /// What signs a link's token as it is asked for, and checks it as it
     /// is followed.
@@ -199,7 +210,16 @@ pub struct MagicLinks {
     mails: Limit,
     clients: Limit,
     limits: Vec<String>,
-    spent: Place,
+    sent: Place,
+}
+
+/// A link that stands, as it was read.
+struct Standing {
+    claims: Claims,
+    proving: Proving,
+    /// Where the link is kept until it is spent.
+    key: Vec<String>,
+    kept: Stamped,
 }
 
 impl MagicLinks {
@@ -246,7 +266,7 @@ impl MagicLinks {
                 Rate::every(Duration::from_mins(1)).burst(10),
             ),
             limits: limited::below(crate::PREFIX),
-            spent: Place::new(crate::PREFIX, MAGIC_PURPOSE),
+            sent: Place::new(crate::PREFIX, MAGIC_PURPOSE),
         })
     }
 
@@ -280,13 +300,13 @@ impl MagicLinks {
         self
     }
 
-    /// Its spent links and its limits kept below `prefix` in the store,
+    /// Its links and its limits kept below `prefix` in the store,
     /// beside what else the application keeps there.
     #[must_use]
     pub fn prefix(self, prefix: &str) -> Self {
         Self {
             limits: limited::below(prefix),
-            spent: self.spent.below(prefix),
+            sent: self.sent.below(prefix),
             ..self
         }
     }
@@ -304,9 +324,12 @@ impl MagicLinks {
     /// address, so it uses up nobody's mails. A request whose host names
     /// no client is held to its address's limit alone.
     ///
-    /// A token is signed and the mail written whoever the address is of,
-    /// as the crate's documentation says: what is made for nobody is let
-    /// go.
+    /// A token is signed, its hash kept and the mail written whoever the
+    /// address is of, as the crate's documentation says: what is made for
+    /// nobody is let go, and what is kept of it opens nothing.
+    ///
+    /// The address is kept beside the hash, so that the link opens for as
+    /// long as its subject signs in by that address, and no longer.
     ///
     /// # Errors
     ///
@@ -346,6 +369,12 @@ impl MagicLinks {
             .mint(ports.crypto, ports.random, ports.clock, &mint)
             .await
             .map_err(|error| unsigned(error.reason()))?;
+        let sent_to = found.as_ref().map_or("", |_| name.as_str());
+        let record = Link::ending(
+            vec![(ADDRESS, New::String(sent_to))],
+            whole_second(minted.expires()),
+        );
+        kept::put(ports.kv, &self.sent.of_hash(minted.hash()), record).await?;
         let letter = self.mail.written(self.link(minted.token().expose()));
         if found.is_some() {
             outbox.put(Notice::SignIn {
@@ -373,27 +402,23 @@ impl MagicLinks {
         followed: &Followed,
     ) -> Result<String, SignInRefusal>
     where
-        A: ?Sized,
+        A: Addresses + ?Sized,
         K: Kv + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let (claims, proving) = self.read(ports, sessions, followed).await?;
-        let key = self.spent.of_hash(claims.spend().hash());
-        match kept::read(ports.kv, &key).await? {
-            Some(_) => Err(unread(Kind::AlreadyUsed)),
-            None => Ok(proving.subject().to_owned()),
-        }
+        let standing = self.read(ports, sessions, followed).await?;
+        Ok(standing.proving.subject().to_owned())
     }
 
     /// The link `followed` carries opened: a session begun for its
     /// subject under a new id, and the session the browser carried
     /// ended, as [`Sessions::start`] does.
     ///
-    /// The link is spent before the session is begun, by one write to the
-    /// store that the first request to carry it makes, so of any number
-    /// of requests one is signed in. A link whose session could not be
+    /// The link is spent before the session is begun: what is kept of it is
+    /// removed, in one step that the first request to carry it makes, so of
+    /// any number of requests one is signed in. A link whose session could not be
     /// begun, where the store did not answer, is given back, to be
     /// followed again until its time is up: none is spent on an outage.
     ///
@@ -403,18 +428,24 @@ impl MagicLinks {
     /// for before it. A link made in the second they were ended is among
     /// those, since nothing says which came first.
     ///
+    /// Nor does one whose address signs its subject in no more, as the
+    /// [`Addresses`] are asked again: whoever reads the mailbox a person left
+    /// is not to have their account by a link that was sent there.
+    ///
     /// An account with a second factor is not signed in here, and its link is
     /// given back: an application whose accounts may have one takes
     /// [`prove`](Self::prove).
     ///
-    /// What is kept of a spent link is its token's SHA-256 and the
-    /// second its time is up, from which the application may clear it.
+    /// What is kept of a link that waits is its token's SHA-256, the address
+    /// it was sent to and the second its time is up. Nothing is kept of a
+    /// spent one, so a store that lost a link opens nothing by it.
     ///
     /// # Errors
     ///
     /// [`SignInRefusal::Link`] where the link can no longer be used,
     /// whatever the reason, which its [`Unusable`] names for the log;
-    /// [`SignInRefusal::Store`] where the store did not answer;
+    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
+    /// did not answer, the link then as it was;
     /// [`SignInRefusal::Unrandom`] where no id could be drawn; and
     /// [`SignInRefusal::Setting`] where the token could not be checked
     /// with its key, or the account has a second factor.
@@ -425,13 +456,13 @@ impl MagicLinks {
         followed: &Followed,
     ) -> Result<Started, SignInRefusal>
     where
-        A: ?Sized,
+        A: Addresses + ?Sized,
         K: Kv + ?Sized,
         S: Verifier + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let (key, proven) = self.spend(ports, sessions, followed).await?;
+        let (key, record, proven) = self.spend(ports, sessions, followed).await?;
         let started = sessions.start(
             ports.kv,
             ports.random,
@@ -444,7 +475,7 @@ impl MagicLinks {
             Err(refused) => {
                 // Whether it went back or not, what is answered is why
                 // nobody was signed in.
-                let _ = kept::remove(ports.kv, &key).await;
+                let _ = kept::put(ports.kv, &key, record).await;
                 Err(refused)
             }
         }
@@ -468,53 +499,59 @@ impl MagicLinks {
         followed: &Followed,
     ) -> Result<Proven, SignInRefusal>
     where
-        A: ?Sized,
+        A: Addresses + ?Sized,
         K: Kv + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let (_, proven) = self.spend(ports, sessions, followed).await?;
+        let (_, _, proven) = self.spend(ports, sessions, followed).await?;
         Ok(proven)
     }
 
-    /// The link `followed` carries, spent: the key it is kept as spent by,
-    /// and whom it signs in. Of requests that carry one link, one is
-    /// answered.
+    /// The link `followed` carries, spent: the key it was kept by, what was
+    /// kept there, and whom it signs in. Of requests that carry one link, one
+    /// is answered.
     async fn spend<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<(Vec<String>, Proven), SignInRefusal>
+    ) -> Result<(Vec<String>, String, Proven), SignInRefusal>
     where
-        A: ?Sized,
+        A: Addresses + ?Sized,
         K: Kv + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let (claims, proving) = self.read(ports, sessions, followed).await?;
-        let key = self.spent.of_hash(claims.spend().hash());
-        let until = whole_second(claims.spend().until()).to_string();
-        let written = ports.kv.set_if(&key, until.into_bytes(), None).await;
-        let first = written.map_err(|error| stored(&error))?.is_some();
+        let Standing {
+            claims,
+            proving,
+            key,
+            kept,
+        } = self.read(ports, sessions, followed).await?;
+        let removed = ports.kv.delete_if(&key, kept.versionstamp).await;
+        let first = removed.map_err(|error| stored(&error))?;
         claims.once(first).map_err(|error| unread(error.reason()))?;
-        Ok((key, proving.held()))
+        // It was read as text, or the link would not stand.
+        let record = String::from_utf8(kept.value).map_err(|_| unread(Kind::AlreadyUsed))?;
+        Ok((key, record, proving.held()))
     }
 
     /// What the token `followed` carries claims, and the subject it would
     /// sign in, where it is a link of this application's that stands. Whether
     /// it does is judged by one read of the subject's sessions, whose number
-    /// goes along: sessions ended after it end the one the link begins.
+    /// goes along: sessions ended after it end the one the link begins. Whose
+    /// the address is, is asked after it too.
     async fn read<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<(Claims, Proving), SignInRefusal>
+    ) -> Result<Standing, SignInRefusal>
     where
-        A: ?Sized,
+        A: Addresses + ?Sized,
         K: Kv + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
@@ -533,12 +570,27 @@ impl MagicLinks {
         let subject = claims.subject().ok_or(nobody)?;
         let proving = sessions.proving(ports.kv, subject).await?;
         let issued = whole_second(claims.issued());
-        match proving.ended() {
-            Some(ended) if issued <= ended => Err(SignInRefusal::Link {
+        if proving.ended().is_some_and(|ended| issued <= ended) {
+            return Err(SignInRefusal::Link {
                 reason: Unusable::Ended,
-            }),
-            _ => Ok((claims, proving)),
+            });
         }
+        let key = self.sent.of_hash(claims.spend().hash());
+        let kept = kept::read(ports.kv, &key).await?;
+        let kept = kept.ok_or(unread(Kind::AlreadyUsed))?;
+        let sent_to = addressee(&kept.value).ok_or(unread(Kind::AlreadyUsed))?;
+        let signs_in = ports.addresses.subject(&sent_to).await.map_err(unkept)?;
+        if signs_in.as_deref() != Some(proving.subject()) {
+            return Err(SignInRefusal::Link {
+                reason: Unusable::Left,
+            });
+        }
+        Ok(Standing {
+            claims,
+            proving,
+            key,
+            kept,
+        })
     }
 
     /// The address a person follows to present `token`: the callback,
@@ -552,6 +604,12 @@ impl MagicLinks {
         let callback = &self.callback;
         Secret::new(format!("{callback}{joint}{MAGIC_PARAMETER}={token}"))
     }
+}
+
+/// The address a link was sent to, as `kept` says.
+fn addressee(kept: &[u8]) -> Option<String> {
+    let record = Record::read(std::str::from_utf8(kept).ok()?)?;
+    record.text(ADDRESS).map(str::to_owned)
 }
 
 /// Whether a link is addressed at `callback`: an address of `https`, or

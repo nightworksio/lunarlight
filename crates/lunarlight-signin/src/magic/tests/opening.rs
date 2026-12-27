@@ -1,7 +1,7 @@
 //! A link followed: what opens, what is refused, and what is kept of it.
 
 use super::*;
-use crate::testing::{Between, Failing};
+use crate::testing::Between;
 
 #[test]
 fn a_link_that_can_no_longer_be_used_is_refused_by_its_reason_for_the_log() {
@@ -37,8 +37,11 @@ fn a_link_that_can_no_longer_be_used_is_refused_by_its_reason_for_the_log() {
     }
     // Nothing was spent, and nobody signed in.
     assert_eq!(keys(&held, &[]), Vec::<Vec<String>>::new());
-    // One made as a link is, by the application's own key, opens.
-    let good = minted(&held, &ours, MAGIC_PURPOSE, Some(ACCOUNT));
+    // One made as a link is, by the application's own key, was sent to
+    // nobody, and one that was sent opens.
+    let unsent = minted(&held, &ours, MAGIC_PURPOSE, Some(ACCOUNT));
+    assert_eq!(opened(&links(), &held, &unsent), refused(Kind::AlreadyUsed));
+    let good = sent(&links(), &held);
     assert_eq!(opened(&links(), &held, &good), Ok(ACCOUNT.to_owned()));
 }
 
@@ -51,6 +54,7 @@ fn whoever_followed_a_link_is_told_the_same_whatever_the_reason() {
         Unusable::Refused(Kind::Expired),
         Unusable::Refused(Kind::AlreadyUsed),
         Unusable::Ended,
+        Unusable::Left,
         Unusable::Nobody,
     ];
     assert_eq!(
@@ -62,6 +66,7 @@ fn whoever_followed_a_link_is_told_the_same_whatever_the_reason() {
             "expired",
             "already_used",
             "ended",
+            "left",
             "nobody"
         ]
     );
@@ -149,14 +154,59 @@ fn a_link_of_before_its_subject_s_sessions_were_ended_opens_nothing() {
         assert_eq!(checked(&links(), &held, token), unusable(Unusable::Ended));
         assert_eq!(opened(&links(), &held, token), unusable(Unusable::Ended));
     }
-    assert_eq!(
-        keys(&held, &["auth", "magic-link"]),
-        Vec::<Vec<String>>::new()
-    );
     // One made a second after opens.
     held.later(1);
     let after = sent(&links(), &held);
     assert_eq!(opened(&links(), &held, &after), Ok(ACCOUNT.to_owned()));
+}
+
+/// Whoever reads the mailbox a person left, or is given its address, is not
+/// to be signed in as them by a link that was sent there.
+#[test]
+fn a_link_sent_to_an_address_its_subject_left_opens_nothing() {
+    let held = fresh();
+    let token = sent(&links(), &held);
+    let left = Listed {
+        known: vec![("ada@elsewhere.test", ACCOUNT.to_owned())],
+        down: false,
+    };
+    for who in [&left, &listing("account-8")] {
+        let refused = checked_by(&links(), who, &held, &token);
+        assert_eq!(refused, unusable(Unusable::Left));
+        let refused = begun_by(&links(), who, &held, &following(&token));
+        assert_eq!(refused.map(|_| ()), unusable(Unusable::Left));
+    }
+    // Nothing was spent by that, nor where they did not answer.
+    let down = Listed {
+        down: true,
+        ..listed()
+    };
+    let unanswered = begun_by(&links(), &down, &held, &following(&token));
+    assert_eq!(unanswered.map(|_| ()), Err(SignInRefusal::Accounts));
+    assert_eq!(opened(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
+}
+
+/// A subject may be made of the address itself, as a hash of it is.
+#[test]
+fn a_subject_found_by_its_address_alone_is_signed_in_by_its_link() {
+    let held = fresh();
+    let who = listing(&Hash::of(ADA).hex());
+    let (answer, notices) = asked(&links(), &who, &held, ADA, None);
+    assert_eq!(answer, Ok(()));
+    let begun = begun_by(&links(), &who, &held, &following(&token_of(&notices[0])));
+    assert_eq!(begun.unwrap().session().subject(), Hash::of(ADA).hex());
+}
+
+#[test]
+fn what_is_kept_that_is_no_link_opens_nothing() {
+    let held = fresh();
+    let token = sent(&links(), &held);
+    let key = keys(&held, &["auth", "magic-link"]).remove(0);
+    for record in ["1800000960", "{}", r#"{"address":7}"#] {
+        run(crate::kept::put_over(&*held.kv, &key, record)).unwrap();
+        let refused = checked(&links(), &held, &token);
+        assert_eq!(refused, self::refused(Kind::AlreadyUsed), "{record}");
+    }
 }
 
 #[test]
@@ -259,10 +309,7 @@ fn a_link_whose_session_could_not_be_begun_is_given_back() {
     let ports = over(&who, &failing, &crypto, &held);
     let answer = run(links().open(&ports, &sessions, &followed));
     assert_eq!(answer.map(|_| ()), down);
-    assert_eq!(
-        keys(&held, &["auth", "magic-link"]),
-        Vec::<Vec<String>>::new()
-    );
+    assert_eq!(keys(&held, &["auth", "magic-link"]).len(), 1);
     // The store that failed shows what the store below it keeps, the
     // limit asking counted among it.
     let shown: Vec<Vec<String>> = run(failing.list(&[]))
@@ -309,7 +356,7 @@ fn a_key_that_cannot_check_a_token_is_the_applications_fault() {
 #[test]
 fn a_link_proven_alone_is_spent_and_begins_no_session() {
     let held = fresh();
-    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let token = sent(&links(), &held);
     let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
     let prove = || {
         let kv: &FakeKv = &held.kv;
@@ -324,7 +371,7 @@ fn a_link_proven_alone_is_spent_and_begins_no_session() {
 #[test]
 fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
     let held = fresh();
-    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let token = sent(&links(), &held);
     let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
     // Whether the link stands was read, and it is about to be spent.
     let between = Between::writing(&held, "magic-link", ACCOUNT);
@@ -334,7 +381,7 @@ fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
     assert_eq!(found, Err(SignInRefusal::NoSession));
     // And so it is where the link is proven alone.
     held.later(1);
-    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let token = sent(&links(), &held);
     let between = Between::writing(&held, "magic-link", ACCOUNT);
     let ports = over(&who, &between, &crypto, &held);
     let proven = run(links().prove(&ports, &sessions, &following(&token))).unwrap();
@@ -347,7 +394,7 @@ fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
 #[test]
 fn a_link_of_an_account_with_a_second_factor_opens_no_session_and_is_not_spent() {
     let held = fresh();
-    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let token = sent(&links(), &held);
     let factor = Sessions::new().factor_key(ACCOUNT);
     run(crate::kept::put_over(&*held.kv, &factor, "{}")).unwrap();
     let what = "sign-in, which asks for no second factor";

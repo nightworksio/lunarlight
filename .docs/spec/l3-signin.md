@@ -130,9 +130,8 @@ nothing prints one.
   address, and opens nothing for an account that signs in by another.
   Neither signs anybody in.
 - **An address left.** A reset keeps the address it was sent to, and is
-  `no_token` once the account signs in by another. A sign-in link names a
-  subject and no address, so an application that changes an address calls
-  `end_others`, which ends the links asked for before.
+  `no_token` once the account signs in by another. A sign-in link keeps it
+  alike, and is `link`.
 - **A session ended under way.** `Sessions::stands` says whether a session a
   request was found to carry is kept still, under its subject's epoch. It is
   asked just before a second factor is turned on or off, recovery codes are
@@ -191,9 +190,10 @@ nothing prints one.
   says. Past either is `throttled`, and a client past its limit is
   counted against no address. A request whose host names no client is
   held to its address alone. Then the application is asked whose the
-  address is, a token is signed and the mail is written, whoever the
-  address is of: for an address nobody signs in by, both are let go,
-  nothing is sent, and the answer is the same. What the application's
+  address is, a token is signed, its SHA-256 is kept below `magic-link` with
+  the address and the second it ends at, and the mail is written, whoever the
+  address is of. For an address nobody signs in by, what is kept names no
+  address, token and mail are let go, and the answer is the same. What the application's
   own port takes to find somebody or nobody is not made equal. A subject no token carries is a `setting`, which is said of an
   address that signs somebody in alone.
 - **A link's mail.** The application words a subject, a text and, where
@@ -206,18 +206,18 @@ nothing prints one.
   named once, or handed over from a form's field. It is checked as a
   bearer token is. One that names no subject opens nothing, and neither
   does one issued in the second its subject's sessions were last all
-  ended, or before it. Then it is spent: the SHA-256 of the token is
-  written below `magic-link`, with the second its time and the leeway
-  are up, where nothing is written yet, in one step, so of requests
-  that carry one link one is signed in. A session is begun as every
-  sign-in begins one, ending the one the browser carried. A link whose
-  session could not be begun is unspent again. A link is looked at with
+  ended, or before it. One that is not kept opens nothing, nor does one
+  whose address signs in another subject by then, or nobody, as the
+  application's port is asked again. Then it is spent: what is kept of it is
+  removed in one step, so of requests that carry one link one is signed in.
+  A session is begun as every sign-in begins one, ending the one the browser
+  carried. A link whose session could not be begun is kept again. A link is looked at with
   nothing spent, which answers its subject, or what opening it would
   refuse it as.
 - **A link refused.** A link that can no longer be used is `link`,
   `400`, with one sentence and one explanation, whether it is
   malformed, forged, made for another purpose, out of its time, spent,
-  ended with its subject's sessions or names nobody. Which it was is
+  sent to an address its subject left, ended with its subject's sessions or names nobody. Which it was is
   the log's alone.
 - **What binds a link.** Nothing binds a link to the browser that asked
   for it: it opens in whichever browser its mail is read in. So the

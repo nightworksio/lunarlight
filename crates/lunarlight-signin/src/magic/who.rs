@@ -19,6 +19,10 @@ lunarlight_port::port! {
     /// 128 bytes, and no secret: it travels in the link's token, which
     /// anyone who holds it reads it from.
     ///
+    /// It is asked again as a link is opened, by the address the link was sent
+    /// to: one that names another subject by then, or none, opens nothing. So
+    /// one address answers one subject for as long as it is that person's.
+    ///
     /// No answer of [`MagicLinks`](crate::MagicLinks) says which of the two
     /// this answered, so an implementation that takes as long to find
     /// nobody as to find somebody tells no more by its time.

@@ -58,7 +58,8 @@ impl Ports {
 }
 
 /// A store that keeps what the store it wraps keeps, and does not answer
-/// a write of one kind of record once it has answered `pass` of them.
+/// a write or a removal of one kind of record once it has answered `pass`
+/// of them.
 pub(crate) struct Failing<'k> {
     kv: &'k FakeKv,
     kind: &'static str,
@@ -66,13 +67,23 @@ pub(crate) struct Failing<'k> {
 }
 
 impl<'k> Failing<'k> {
-    /// The store, answering the first `pass` writes of `kind`.
+    /// The store, answering the first `pass` writes and removals of `kind`.
     pub(crate) fn after(kv: &'k FakeKv, kind: &'static str, pass: usize) -> Self {
         Self {
             kv,
             kind,
             pass: AtomicUsize::new(pass),
         }
+    }
+
+    /// One more write or removal of what is at `key`, where it is answered.
+    fn spend(&self, key: &[String]) -> Result<(), StoreError> {
+        let spend = |left: usize| left.checked_sub(1);
+        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
+        if of_kind && self.pass.try_update(SeqCst, SeqCst, spend).is_err() {
+            return Err(StoreError::unavailable("down"));
+        }
+        Ok(())
     }
 }
 
@@ -90,20 +101,13 @@ impl Kv for Failing<'_> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let spend = |left: usize| left.checked_sub(1);
-        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
-        if of_kind && self.pass.try_update(SeqCst, SeqCst, spend).is_err() {
-            return Err(StoreError::unavailable("down"));
-        }
+        self.spend(key)?;
         self.kv.set_if(key, value, expected).await
     }
 
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
-        self.kv.delete_if(key, expected)
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.spend(key)?;
+        self.kv.delete_if(key, expected).await
     }
 
     fn list(
@@ -176,7 +180,7 @@ impl Kv for Crowded<'_> {
 
 /// A store that keeps what the store it wraps keeps, in which all of one
 /// subject's sessions are ended just before a record of one kind is first
-/// written: a password reset while a sign-in is judged.
+/// written or removed: a password reset while a sign-in is judged.
 pub(crate) struct Between<'p> {
     held: &'p Ports,
     kind: &'static str,
@@ -186,7 +190,7 @@ pub(crate) struct Between<'p> {
 
 impl<'p> Between<'p> {
     /// The store of `held`, in which the sessions of `subject` are ended
-    /// before a record of `kind` is written.
+    /// before a record of `kind` is written or removed.
     pub(crate) fn writing(held: &'p Ports, kind: &'static str, subject: &'static str) -> Self {
         Self {
             held,
@@ -194,6 +198,18 @@ impl<'p> Between<'p> {
             subject,
             done: AtomicBool::new(false),
         }
+    }
+
+    /// The sessions ended, where `key` is the first of its kind that is
+    /// written or removed.
+    async fn reached(&self, key: &[String]) -> Result<(), StoreError> {
+        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
+        if of_kind && !self.done.swap(true, SeqCst) {
+            let Ports { kv, clock, .. } = self.held;
+            let ended = Sessions::new().end_all(&**kv, clock, self.subject).await;
+            ended.map_err(|_| StoreError::unavailable("down"))?;
+        }
+        Ok(())
     }
 }
 
@@ -211,21 +227,13 @@ impl Kv for Between<'_> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
-        if of_kind && !self.done.swap(true, SeqCst) {
-            let Ports { kv, clock, .. } = self.held;
-            let ended = Sessions::new().end_all(&**kv, clock, self.subject).await;
-            ended.map_err(|_| StoreError::unavailable("down"))?;
-        }
+        self.reached(key).await?;
         self.held.kv.set_if(key, value, expected).await
     }
 
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
-        self.held.kv.delete_if(key, expected)
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.reached(key).await?;
+        self.held.kv.delete_if(key, expected).await
     }
 
     fn list(

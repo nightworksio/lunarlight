@@ -401,7 +401,7 @@ of your own that a handler makes with `Allowed::of`.
   whether the address has an account or not.
 - **A sign-in link opens once.** It is spent by one write to the store
   as it is followed, lasts minutes, and ends with its subject's
-  sessions. Asking for one answers alike whoever the address is of.
+  sessions, or once they leave the address it was sent to. Asking for one answers alike whoever the address is of.
 - **Nothing prints a secret.** A cookie's value, a state, a code, a
   password, its hash and a token are each a `Secret`.
 - **Refusals are problems.** Each `AuthRefusal` has its own kind and
