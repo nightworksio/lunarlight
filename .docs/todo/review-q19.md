@@ -295,10 +295,9 @@ reader it matches does (P9.52).
       by a vector each reader's twins run.
 - [ ] **Q23.13 The rest of TS's case folding.** (S) A protocol's ASCII
       text is folded with bytes' `lower` and `upper`, as Rust folds it,
-      and a fold of a language's text says why it is Unicode's. Left:
-      `config`'s `php-read.ts`, which folds the digits of a number and a
-      name of PHP's by itself, and `yaml`'s `yaml11.ts`, which folds the
-      words of YAML 1.1 as Unicode does.
+      and a fold of a language's text says why it is Unicode's. An
+      expression with `/iu` names no `s` and no `k`, as it takes `ſ` for
+      the one and the Kelvin sign for the other. In the tree.
 - [x] **Q23.14 A secret found in a URL is known for the recording.** (M)
       A cassette takes a secret out of a request's URL, path or query,
       and records it again where the answer echoes it, as a reset token
@@ -349,6 +348,5 @@ reader it matches does (P9.52).
 - [ ] **Q23.22 One home for the byte codecs.** (M) `lunarlight-encoding`,
       in the base layer, holds each spelling of base64, hexadecimal and
       percent-encoding as a function of its own name; `crypto` and `http`
-      export from it, and every other caller takes it. Left: `crypto`,
-      whose `password.rs` writes bcrypt's own alphabet and whose tests
-      read base64 with the `base64` crate.
+      export from it, and every other caller takes it, bcrypt's own
+      alphabet and the tests' base64 among it. In the tree.

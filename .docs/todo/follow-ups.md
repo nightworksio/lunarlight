@@ -306,5 +306,5 @@ in [quality.md](quality.md).
       `lunarlight-bindings`, S) TS webhook's SHA-256 in `signature.ts` and
       the key identifier of crypto's `SelfSigned` are `bytes`' SHA-256.
       `digestBy`, which takes the hash by its name, keeps WebCrypto for
-      SHA-384 and SHA-512, and activitypub's `Digest` and the hashes of an
+      SHA-1, SHA-384 and SHA-512, and activitypub's `Digest` and the hashes of an
       ID token go through it. In the tree.
