@@ -13,7 +13,7 @@ import {
 } from '@nightworksio/lunarlight-http';
 import {
     type Misdirected,
-    Secret,
+    type Secret,
     SecretText,
     type SecretTextLike,
     inspectedAs,
@@ -64,15 +64,9 @@ export class Endpoint {
         encoding: Encoding,
         headers: readonly (readonly [string, SecretText])[],
     ) {
-        const whole = url.expose();
         this.encoding = encoding;
-        this.host = hostOf(whole);
-        // Under the name of the one bound secret the address held, so that a refusal says which it
-        // is; of several, no one name is the right one.
-        const [only, ...others] = url.carried();
-        const secret = new Secret(whole, others.length === 0 ? only?.name : undefined);
-        const bound = url.bound();
-        this.#url = SecretText.of(bound === undefined ? secret : secret.boundTo(bound));
+        this.host = hostOf(url.expose());
+        this.#url = SecretText.of(url.whole());
         this.#headers = headers;
     }
 
