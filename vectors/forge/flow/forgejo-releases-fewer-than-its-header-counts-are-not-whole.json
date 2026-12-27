@@ -1,0 +1,52 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-releases-fewer-than-its-header-counts-are-not-whole",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "counted": {
+        "of": "releases"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total-Count",
+            "2"
+          ]
+        ],
+        "body": "[{\"tag_name\": \"v1\", \"html_url\": \"https://codeberg.org/acme/app/releases/tag/v1\"}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "v1"
+        ],
+        "whole": false,
+        "total": 2
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

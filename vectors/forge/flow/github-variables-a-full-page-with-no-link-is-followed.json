@@ -1,0 +1,80 @@
+{
+  "component": "forge",
+  "case": "flow/github-variables-a-full-page-with-no-link-is-followed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "counted_variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"total_count\": 36, \"variables\": [{\"name\": \"V0\", \"value\": \"x\"}, {\"name\": \"V1\", \"value\": \"x\"}, {\"name\": \"V2\", \"value\": \"x\"}, {\"name\": \"V3\", \"value\": \"x\"}, {\"name\": \"V4\", \"value\": \"x\"}, {\"name\": \"V5\", \"value\": \"x\"}, {\"name\": \"V6\", \"value\": \"x\"}, {\"name\": \"V7\", \"value\": \"x\"}, {\"name\": \"V8\", \"value\": \"x\"}, {\"name\": \"V9\", \"value\": \"x\"}, {\"name\": \"V10\", \"value\": \"x\"}, {\"name\": \"V11\", \"value\": \"x\"}, {\"name\": \"V12\", \"value\": \"x\"}, {\"name\": \"V13\", \"value\": \"x\"}, {\"name\": \"V14\", \"value\": \"x\"}, {\"name\": \"V15\", \"value\": \"x\"}, {\"name\": \"V16\", \"value\": \"x\"}, {\"name\": \"V17\", \"value\": \"x\"}, {\"name\": \"V18\", \"value\": \"x\"}, {\"name\": \"V19\", \"value\": \"x\"}, {\"name\": \"V20\", \"value\": \"x\"}, {\"name\": \"V21\", \"value\": \"x\"}, {\"name\": \"V22\", \"value\": \"x\"}, {\"name\": \"V23\", \"value\": \"x\"}, {\"name\": \"V24\", \"value\": \"x\"}, {\"name\": \"V25\", \"value\": \"x\"}, {\"name\": \"V26\", \"value\": \"x\"}, {\"name\": \"V27\", \"value\": \"x\"}, {\"name\": \"V28\", \"value\": \"x\"}, {\"name\": \"V29\", \"value\": \"x\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"total_count\": 36, \"variables\": [{\"name\": \"V30\", \"value\": \"x\"}, {\"name\": \"V31\", \"value\": \"x\"}, {\"name\": \"V32\", \"value\": \"x\"}, {\"name\": \"V33\", \"value\": \"x\"}, {\"name\": \"V34\", \"value\": \"x\"}, {\"name\": \"V35\", \"value\": \"x\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "V0",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "V6",
+          "V7",
+          "V8",
+          "V9",
+          "V10",
+          "V11",
+          "V12",
+          "V13",
+          "V14",
+          "V15",
+          "V16",
+          "V17",
+          "V18",
+          "V19",
+          "V20",
+          "V21",
+          "V22",
+          "V23",
+          "V24",
+          "V25",
+          "V26",
+          "V27",
+          "V28",
+          "V29",
+          "V30",
+          "V31",
+          "V32",
+          "V33",
+          "V34",
+          "V35"
+        ],
+        "whole": true,
+        "total": 36
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/actions/variables?per_page=30",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/actions/variables?per_page=30&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

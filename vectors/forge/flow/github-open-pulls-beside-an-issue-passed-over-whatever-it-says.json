@@ -67,7 +67,7 @@
             }
           }
         ],
-        "whole": true,
+        "whole": false,
         "total": 1500
       },
       "asked": [

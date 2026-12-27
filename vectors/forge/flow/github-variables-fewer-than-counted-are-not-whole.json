@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "flow/github-variables-fewer-than-counted-are-not-whole",
+  "input": {
+    "forge": "github",
+    "call": {
+      "counted_variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"total_count\": 36, \"variables\": [{\"name\": \"V0\", \"value\": \"x\"}, {\"name\": \"V1\", \"value\": \"x\"}, {\"name\": \"V2\", \"value\": \"x\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "V0",
+          "V1",
+          "V2"
+        ],
+        "whole": false,
+        "total": 36
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/actions/variables?per_page=30",
+          "body": null
+        }
+      ]
+    }
+  }
+}
