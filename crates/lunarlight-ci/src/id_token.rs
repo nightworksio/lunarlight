@@ -340,8 +340,8 @@ impl Asking {
     /// GitHub Actions' request for the run's ID token, of the request URL
     /// and the request token a caller holds itself, such as in a store of
     /// its own rather than in the job's variables: what [`id_token`] asks
-    /// with on GitHub Actions. Each keeps its name, which whatever shows
-    /// the request says in its place.
+    /// with on GitHub Actions. Each keeps its name, which the text of the
+    /// request's URL and of its header show in its place.
     ///
     /// ```
     /// use lunarlight_ci::{Ask, Asking, Ci};
@@ -351,7 +351,8 @@ impl Asking {
     /// let token = Secret::named("TOKEN", "an-invented-request-token".to_owned());
     /// let asking = Asking::github(&url, token, &Ask::new().audience("sts.example"))?;
     /// assert_eq!(asking.ci(), Ci::GithubActions);
-    /// let shown = format!("{:?}", asking.request());
+    /// let request = asking.request();
+    /// let shown = format!("{request:?} {}", request.url);
     /// assert!(shown.contains("[REDACTED:TOKEN_URL]?audience=sts.example"));
     /// assert!(!shown.contains("an-invented"));
     /// # Ok::<(), lunarlight_ci::IdTokenError>(())

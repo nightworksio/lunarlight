@@ -125,7 +125,7 @@ fn the_request_shows_neither_its_url_nor_its_token() {
 #[test]
 fn each_secret_of_a_request_is_shown_by_the_name_it_was_read_from() {
     let asking = asked(&github(&[]), &Ask::new().audience("sts.example"));
-    let shown = format!("{:?}", asking.request());
+    let shown = format!("{:?} {}", asking.request(), asking.request().url);
     assert!(
         shown.contains("[REDACTED:ACTIONS_ID_TOKEN_REQUEST_URL]&audience=sts.example"),
         "{shown}"
@@ -135,7 +135,7 @@ fn each_secret_of_a_request_is_shown_by_the_name_it_was_read_from() {
         "{shown}"
     );
     let azure = asked(&azure(&[(AZURE_SERVICE_CONNECTION, "conn")]), &Ask::new());
-    let shown = format!("{:?}", azure.request());
+    let shown = format!("{:?} {}", azure.request(), azure.request().url);
     assert!(
         shown.contains("[REDACTED:SYSTEM_OIDCREQUESTURI]?api-version=7.1&serviceConnectionId=conn"),
         "{shown}"
@@ -159,7 +159,7 @@ fn github_is_asked_with_a_url_and_a_token_the_caller_holds() {
         header(&request, "authorization").as_deref(),
         Some("Bearer an-invented-request-token")
     );
-    let shown = format!("{request:?}");
+    let shown = format!("{request:?} {}", request.url);
     assert!(
         shown.contains("[REDACTED:STORED_URL]?audience=a%20b"),
         "{shown}"

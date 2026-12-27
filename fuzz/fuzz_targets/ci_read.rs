@@ -124,8 +124,9 @@ fuzz_target!(|case: Case| {
         let sent = asking.request().url.expose().to_string();
         let local = ["http://localhost", "http://127.", "http://[::1]"];
         assert!(sent.starts_with("https://") || local.iter().any(|at| sent.starts_with(at)));
-        let shown = format!("{:?}", asking.request());
-        assert!(!shown.contains("an-invented") && shown.contains("[REDACTED:URL]"));
+        let shown = format!("{:?} {}", asking.request(), asking.request().url);
+        assert!(!shown.contains("an-invented") && !shown.contains(&case.text));
+        assert!(shown.contains("[REDACTED:URL]"));
     }
 
     if let Ok(Some(hit)) = results::read_lookup(&response) {
