@@ -50,6 +50,66 @@ SEGMENT_WORDS: Final = ("PASSCODE", "PASSKEY")
 """Words that name a credential where a path segment holds one whole, beside
 the credential words and what the name of a credential ends with."""
 
+KEY_NAMES: Final = (
+    "access_key",
+    "access_token",
+    "api_key",
+    "api_token",
+    "auth_key",
+    "auth_token",
+    "bearer",
+    "bearer_token",
+    "client_key",
+    "client_secret",
+    "credential",
+    "csrf_token",
+    "device_token",
+    "id_token",
+    "key",
+    "pass",
+    "passcode",
+    "passkey",
+    "passphrase",
+    "passwd",
+    "password",
+    "personal_access_token",
+    "private",
+    "private_key",
+    "pwd",
+    "refresh_token",
+    "secret",
+    "secret_key",
+    "session_token",
+    "signing_key",
+    "token",
+    "wachtwoord",
+    "webhook_secret",
+)
+"""The names of a credential, whole: after one of a path's segments that names
+a credential, what is one of these is a name too, and anything else is the
+credential, though it ends in such a word."""
+
+COMMIT_WORDS: Final = (
+    "archive",
+    "blame",
+    "blob",
+    "blobs",
+    "commit",
+    "commits",
+    "compare",
+    "diff",
+    "patch",
+    "raw",
+    "rev",
+    "revision",
+    "revisions",
+    "statuses",
+    "tree",
+    "trees",
+)
+"""The path segments after which forty hexadecimal digits are a commit's hash.
+Anywhere else they are as likely a token, which several code hosts write so."""
+
 _WORD: Final = re.compile(r"[A-Z]+(?![a-z\u0080-\U0010ffff])|[A-Z]?[a-z\u0080-\U0010ffff]+")
 """A word of a path segment, written in one case or with a capital first:
 what stands between digits, separators and changes of case. A letter outside
@@ -72,6 +132,8 @@ def plain_name(name: str) -> str:
     ``to-ken`` and ``token`` are one name."""
     return "".join(character for character in name if character not in "_- ").translate(_ASCII_LOWER)
 
+
+_KEY_NAMES: Final = frozenset(plain_name(name) for name in KEY_NAMES)
 
 _ENDINGS: Final = tuple(upper(plain_name(ending)) for ending in CREDENTIAL_ENDINGS)
 
@@ -133,11 +195,18 @@ def names_a_key(segment: str) -> bool:
 
 def is_a_key_name(text: str) -> bool:
     """Whether ``text`` is, whole, the name of a credential, ``access_token``
-    or ``API-Keys``, and not a text with such a word in it: after a name,
-    ``my-secret-9f2`` is the credential the name announced. A route's
-    placeholder, ``{key}``, is one too."""
+    or ``API-Keys``, and not a text that holds such a word or ends in one:
+    after a name, ``my-secret-9f2`` and ``hunter2token`` are the credential the
+    name announced. A route's placeholder, ``{key}``, is a name too."""
     placeholder = text.startswith("{") and text.endswith("}")
-    return _is_credential(plain_name(text[1:-1] if placeholder else text))
+    plain = plain_name(text[1:-1] if placeholder else text)
+    return plain in _KEY_NAMES or plain.removesuffix("s") in _KEY_NAMES
+
+
+def names_a_commit(segment: str) -> bool:
+    """Whether forty hexadecimal digits after ``segment`` are a commit's
+    hash."""
+    return segment.translate(_ASCII_LOWER) in COMMIT_WORDS
 
 
 def segment_words(segment: str) -> list[str]:

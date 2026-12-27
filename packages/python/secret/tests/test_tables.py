@@ -12,7 +12,9 @@ from lunarlight_testing import tables
     ("crate", "key", "own"),
     [
         ("secret", "ACCOUNT_WORDS", _names.ACCOUNT_WORDS),
+        ("secret", "COMMIT_WORDS", _names.COMMIT_WORDS),
         ("secret", "CREDENTIAL_WORDS", _names.CREDENTIAL_WORDS),
+        ("secret", "KEY_NAMES", _names.KEY_NAMES),
         ("secret", "SECRET_HEADERS", _names.SECRET_HEADERS),
         ("secret", "SEGMENT_WORDS", _names.SEGMENT_WORDS),
         ("secret", "WHOLE_WORDS", _names.WHOLE_WORDS),
@@ -29,3 +31,6 @@ def test_the_shortest_key_is_the_crates() -> None:
 
 def test_what_tells_a_key_from_a_name_is_the_crates() -> None:
     assert tables("secret")["KEY_PIECES"] == _withheld.KEY_PIECES
+    assert tables("secret")["KEY_PREFIXES"] == {
+        prefix: {"joints": joints, "least": least} for prefix, (joints, least) in _withheld.KEY_PREFIXES.items()
+    }
