@@ -1,0 +1,76 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/refusal-not-kept-where-told",
+  "input": {
+    "keep_refused": 0,
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":false}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u1\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":false}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "inactive"
+      },
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": false,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      }
+    ]
+  }
+}
