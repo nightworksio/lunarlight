@@ -52,8 +52,8 @@ pub struct Shortcuts<A, S> {
     pause_ms: u64,
     scopes: Vec<Scope<S>>,
     listed: Vec<Listed<A, S>>,
-    /// The places of the open scopes, the lowest first. The first of the
-    /// list is always there.
+    /// The place of a scope for each part of the page that holds one open,
+    /// the last opened at the end. The first of the list is always there.
     open: Vec<usize>,
     begun: Vec<Press>,
     last_ms: u64,
@@ -167,30 +167,52 @@ impl<A: Clone + PartialEq, S: Clone + PartialEq> Shortcuts<A, S> {
         clash.map(|with| Error::of(Kind::Clash, at, Some(with)))
     }
 
-    /// Opens the scope `name` over those that are open, and forgets a
-    /// sequence that was begun below it. Answers whether it was closed.
-    pub fn open(&mut self, name: &S) -> bool {
-        match self.scope(name) {
-            Some(scope) if !self.open.contains(&scope) => {
-                self.open.push(scope);
-                self.begun.clear();
-                true
-            }
-            _ => false,
-        }
+    /// The place of the scope `name`, where it is one a part of the page
+    /// opens and closes: the lowest is open whatever is done.
+    fn upper(&self, name: &S) -> Option<usize> {
+        self.scope(name).filter(|scope| *scope > 0)
     }
 
-    /// Closes the scope `name`, wherever it is among those that are open.
-    /// Answers whether it was open. The lowest scope stays open.
-    pub fn close(&mut self, name: &S) -> bool {
-        match self.scope(name) {
-            Some(scope) if scope > 0 && self.open.contains(&scope) => {
-                self.open.retain(|open| *open != scope);
-                self.begun.clear();
-                true
-            }
-            _ => false,
+    /// Opens the scope `name` over those that are open, for one part of the
+    /// page. Each part that holds it calls this once and
+    /// [`close`](Self::close) once, and it is open until the last of them
+    /// lets go. Two parts need not know of each other so.
+    ///
+    /// Answers whether the scope came to cover another, which forgets a
+    /// sequence that was begun below it. It does not where it was the last
+    /// opened already, and it does where a dialog was opened over it since.
+    pub fn open(&mut self, name: &S) -> bool {
+        let Some(scope) = self.upper(name) else {
+            return false;
+        };
+        let covers = self.open.last() != Some(&scope);
+        self.open.push(scope);
+        if covers {
+            self.begun.clear();
         }
+        covers
+    }
+
+    /// Lets go of the scope `name` for one part that opened it. What was
+    /// opened last is let go of first, so a part of a dialog that held a
+    /// scope of the page behind it leaves that scope where the page had it.
+    ///
+    /// Answers whether the scope closed, there or altogether, which forgets
+    /// a sequence that was begun. It does not where another part holds it
+    /// there still, or where nobody had opened it.
+    pub fn close(&mut self, name: &S) -> bool {
+        let Some(scope) = self.upper(name) else {
+            return false;
+        };
+        let Some(at) = self.open.iter().rposition(|open| *open == scope) else {
+            return false;
+        };
+        self.open.remove(at);
+        let closed = self.open.get(..at).and_then(<[usize]>::last) != Some(&scope);
+        if closed {
+            self.begun.clear();
+        }
+        closed
     }
 
     /// Turns the shortcut that does `does` on or off. Answers whether it is

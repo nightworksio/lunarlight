@@ -51,6 +51,12 @@ is tested as a function and held by vectors.
 - The first scope is always open, and `open` and `close` say which others
   are. The last opened covers the others: the same keys are its own, and one
   that stands alone, as a modal dialog does, lets nothing below it hold.
+- Two parts of a page may hold one scope, and neither has to know of the
+  other: each opens it once and closes it once, and it is open until the last
+  of them lets go. A part inside a dialog that opens a scope of the page
+  behind has it over the dialog, and leaves it below again as it closes.
+- `open` and `close` answer whether that changed what covers what. Where it
+  did not, a sequence that was begun goes on.
 - Where a text is typed, a shortcut holds if its first stroke carries a
   modifier that keeps it from writing a character, and is silent if not.
   Option writes one on an Apple keyboard, so it does not count there.

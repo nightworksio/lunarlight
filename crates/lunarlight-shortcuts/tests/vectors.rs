@@ -35,7 +35,8 @@
 //!   `begun` or `{ "act": "<what it does>" }`. It may hold `held`, a list
 //!   of modifiers, `is`, a list of `alt_graph`, `typing`, `repeated` and
 //!   `composing`, and `key_code`.
-//! - `open` or `close`, a scope, answered whether that changed anything.
+//! - `open` or `close`, a scope one part of the page holds, answered whether
+//!   that changed which scopes cover which.
 //! - `turn`, what a shortcut does, with `on`; `remap`, the same, with
 //!   `keys`; or `restore`, answered whether it is listed, or `{ "error",
 //!   "at", "with" }`.

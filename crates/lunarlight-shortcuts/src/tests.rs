@@ -515,7 +515,6 @@ fn a_scope_covers_those_below_it() {
     assert_eq!(list.press(&press("F16"), 1), Answer::Passed);
 
     assert!(list.open(&"panel"));
-    assert!(!list.open(&"panel"));
     assert!(!list.open(&"nowhere"));
     assert_eq!(list.press(&press("F13"), 2), Answer::Begun);
     assert_eq!(list.press(&press("F15"), 3), Answer::Act("panel"));
@@ -541,6 +540,51 @@ fn a_scope_covers_those_below_it() {
 }
 
 #[test]
+fn a_scope_is_open_until_the_last_that_holds_it_lets_go() {
+    let panel = Shortcut::new("panel", "panel", "panel", keys("F14 F15"));
+    let mut list = list(Platform::Other, vec![on_page("F13"), panel]).unwrap();
+    let press = |key: &str| Press::new(key, key);
+    assert!(list.open(&"panel"));
+    assert_eq!(list.press(&press("F14"), 0), Answer::Begun);
+    // One more that holds it changes nothing, and ends no sequence. Neither
+    // does the first of them that lets go.
+    assert!(!list.open(&"panel"));
+    assert_eq!(list.press(&press("F15"), 1), Answer::Act("panel"));
+    assert_eq!(list.press(&press("F14"), 2), Answer::Begun);
+    assert!(!list.close(&"panel"));
+    assert_eq!(list.press(&press("F15"), 3), Answer::Act("panel"));
+    assert!(list.close(&"panel"));
+    assert_eq!(list.press(&press("F14"), 4), Answer::Passed);
+    assert!(!list.close(&"panel"));
+    // Nobody who lets go of nothing is counted.
+    assert!(list.open(&"panel"));
+    assert_eq!(list.press(&press("F14"), 5), Answer::Begun);
+}
+
+#[test]
+fn a_scope_that_is_held_in_a_dialog_too_is_left_below_it() {
+    let panel = Shortcut::new("panel", "panel", "panel", keys("F14"));
+    let mut list = list(Platform::Other, vec![on_page("F13"), panel]).unwrap();
+    let does = |list: &mut Shortcuts<&'static str, &'static str>, key: &str| {
+        list.press(&Press::new(key, key), 0)
+    };
+    assert!(list.open(&"panel") && list.open(&"dialog"));
+    assert_eq!(does(&mut list, "F14"), Answer::Passed);
+    assert!(list.open(&"panel"));
+    assert_eq!(does(&mut list, "F14"), Answer::Act("panel"));
+    assert_eq!(does(&mut list, "F13"), Answer::Passed);
+    // The page is what opens no scope over a dialog.
+    assert!(!list.open(&"page"));
+    assert_eq!(does(&mut list, "F13"), Answer::Passed);
+    assert!(list.close(&"panel"));
+    assert_eq!(does(&mut list, "F14"), Answer::Passed);
+    assert!(list.close(&"dialog"));
+    assert_eq!(does(&mut list, "F14"), Answer::Act("panel"));
+    assert!(list.close(&"panel"));
+    assert_eq!(does(&mut list, "F14"), Answer::Passed);
+}
+
+#[test]
 fn opening_and_turning_forget_what_was_begun() {
     let mut list = list(Platform::Other, vec![on_page("F13 F14"), on_page("F15")]).unwrap();
     let press = |key: &str| Press::new(key, key);
@@ -553,6 +597,9 @@ fn opening_and_turning_forget_what_was_begun() {
     assert_eq!(list.press(&press("F13"), 4), Answer::Begun);
     assert_eq!(list.remap(&"F15", vec![keys("F16")]), Ok(true));
     assert_eq!(list.press(&press("F14"), 5), Answer::Passed);
+    assert_eq!(list.press(&press("F13"), 6), Answer::Begun);
+    assert!(list.close(&"panel"));
+    assert_eq!(list.press(&press("F14"), 7), Answer::Passed);
 }
 
 #[test]
