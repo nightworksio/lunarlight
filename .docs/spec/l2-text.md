@@ -140,12 +140,17 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   that is not declared, not used, or written as another kind, a
   translation whose arguments or markup are not the English's or whose id
   is of no message, and a retired id that is said again or leads nowhere.
+- A group listed under `sentences` in `catalog.toml` is read in English by
+  a stranger, as a problem's document has it. A private argument in one is a
+  fault, and each is written as `said`'s `Sentence`.
 - Or it is work: a translation that is stale, missing or a draft. It is no
   fault, so the English can be reworded by whoever reads no other
   language. `FindingKind::is_fault` tells the two apart.
 - A retired id is listed in `catalog.toml` with the version it was retired
   in and its successor, and stays listed for as long as the catalog does,
   since a log or a client of an older version may hold it.
+  `dropped` compares a catalog with an earlier version of it, and finds an
+  id of that one which this one lists nowhere.
 - With the `generate` feature, `Catalog::code` writes a Rust module and a
   TypeScript one, a function for each message that writes the English and
   gives its arguments to `said`. A message that needs a locale's data in

@@ -28,6 +28,9 @@ const said = [
     messages.choiceSent('acme', 1000n),
     messages.choiceText(''),
     messages.choiceText('x'),
+    messages.toldClosed(),
+    messages.toldBecause('The order', messages.toldClosed()),
+    messages.toldAgain(messages.toldClosed()),
 ];
 
 test('each message says the English the Rust crate does, under its id', () => {

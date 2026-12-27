@@ -56,6 +56,7 @@ fn a_message_is_there_with_the_features_it_is_behind() {
 #[test]
 fn each_message_says_its_english() {
     let because = messages::plain_closed();
+    let shut = messages::told_closed();
     let decimal = Decimal::written("1.50").unwrap();
     let instant = Instant::written("2026-01-02T15:04:06Z").unwrap();
     let lasting = Lasting::of(Duration::from_millis(1_500));
@@ -88,6 +89,9 @@ fn each_message_says_its_english() {
         messages::choice_sent(other, 1_000_i32),
         messages::choice_text(""),
         messages::choice_text("x"),
+        messages::told_closed().into(),
+        messages::told_because("The order", &shut).into(),
+        messages::told_again(&shut).into(),
     ];
     let english: Vec<String> = said.iter().map(ToString::to_string).collect();
     let kept: Vec<&str> = include_str!("generated/english.txt").lines().collect();

@@ -99,3 +99,18 @@ message = "behind one"
 [behind.both.second]
 note = "Behind two."
 message = "behind both"
+
+[told.closed]
+note = "A sentence a stranger reads."
+message = "The shop is closed."
+
+[told.because]
+note = "Another sentence within one."
+message = "{$name} was not sent: {$because}"
+arguments.name = { kind = "text", shown = "public" }
+arguments.because = { kind = "message", shown = "public" }
+
+[told.again]
+note = "Another sentence alone."
+message = "{$because}"
+arguments.because = { kind = "message", shown = "public" }

@@ -150,13 +150,15 @@ fn what_is_left_to_translate_is_no_fault() {
         FindingKind::UndeclaredArgument,
         FindingKind::UnusedArgument,
         FindingKind::MisusedArgument,
+        FindingKind::PrivateInSentence,
         FindingKind::OtherArguments,
         FindingKind::RetiredId,
         FindingKind::LostSuccessor,
+        FindingKind::DroppedId,
         FindingKind::UnknownId,
         FindingKind::Unwritable,
     ];
-    assert_eq!(faults.map(FindingKind::is_fault), [true; 10]);
+    assert_eq!(faults.map(FindingKind::is_fault), [true; 12]);
     assert_eq!(FindingKind::Unwritable.name(), "unwritable");
 }
 
@@ -219,4 +221,60 @@ fn a_finding_is_read_by_its_parts() {
             "it declares $n and does not use it"
         )
     );
+}
+
+#[test]
+fn a_sentence_has_no_private_argument() {
+    let declared = "arguments.n = { kind = \"text\", shown = \"private\" }\n\
+                    arguments.m = { kind = \"text\", shown = \"public\" }";
+    let text = english("{$n} {$m}", declared);
+    assert_eq!(
+        found("sentences = [\"a\"]\n", &text, None),
+        ["private_in_sentence en.toml: acme.a: a stranger reads it in English, and $n is private"]
+    );
+    assert_eq!(
+        found("sentences = [\"b\"]\n", &text, None),
+        Vec::<String>::new()
+    );
+}
+
+/// A catalog with a message of each of `messages`, and each of `retired`.
+fn version(prefix: &str, messages: &[&str], retired: &[&str]) -> Catalog {
+    let retired: Vec<String> = retired
+        .iter()
+        .map(|id| format!("{id} = {{ since = \"1\" }}\n"))
+        .collect();
+    let settings = format!("prefix = \"{prefix}\"\n[retired]\n{}", retired.concat());
+    let messages: Vec<String> = messages
+        .iter()
+        .map(|id| format!("[{id}]\nnote = \"n\"\nmessage = \"m\"\n"))
+        .collect();
+    let messages = messages.concat();
+    let files = [(SETTINGS, settings.as_str()), (SOURCE, messages.as_str())];
+    Catalog::read(files, Limits::new()).unwrap()
+}
+
+#[test]
+fn an_id_that_was_said_or_retired_before_is_listed_for_good() {
+    let said = |before: &Catalog, now: &Catalog| -> Vec<String> {
+        let found = dropped(before, now);
+        assert!(found.iter().all(|one| one.kind() == FindingKind::DroppedId));
+        found.iter().map(ToString::to_string).collect()
+    };
+    let before = version("acme", &["a", "b", "c"], &["d", "e"]);
+    let whole = version("acme", &["a", "new"], &["b", "c", "d", "e"]);
+    assert_eq!(said(&before, &whole), Vec::<String>::new());
+    assert_eq!(said(&before, &before), Vec::<String>::new());
+    // A retired id that is said again was taken off the list too.
+    let now = version("acme", &["a", "e"], &["b"]);
+    assert_eq!(
+        said(&before, &now),
+        [
+            "catalog.toml: acme.c: it was said before, and is neither a message nor retired",
+            "catalog.toml: acme.d: it was retired before, and is no longer listed as retired",
+            "catalog.toml: acme.e: it was retired before, and is no longer listed as retired",
+        ]
+    );
+    let renamed = version("shop", &["a", "b", "c"], &["d", "e"]);
+    assert_eq!(said(&before, &renamed).len(), 5);
 }

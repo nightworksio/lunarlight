@@ -1,4 +1,5 @@
 prefix = "acme"
+sentences = ["told"]
 
 [features]
 behind = ["generate"]

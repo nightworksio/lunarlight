@@ -64,6 +64,9 @@ struct Told<'c> {
     sentence: Sentence,
     /// The features of the crate it is behind.
     features: Vec<&'c str>,
+    /// Whether a stranger reads it in English, so that it is a `Sentence`
+    /// and not a `Message`.
+    open: bool,
 }
 
 impl Catalog {
@@ -101,6 +104,7 @@ impl Catalog {
                     id,
                     sentence,
                     features: self.settings().features(entry.id()),
+                    open: self.settings().is_sentence(entry.id()),
                 }),
                 Err(why) => {
                     unwritable.push(Finding::new(FindingKind::Unwritable, SOURCE, id, why));
@@ -189,6 +193,14 @@ fn snake(id: &str) -> String {
 /// `tagTooLong`.
 fn camel(id: &str) -> String {
     Casing::Camel.of(&snake(id))
+}
+
+impl Told<'_> {
+    /// The type of `lunarlight-said` its function answers, which has one
+    /// name in every language.
+    const fn answered(&self) -> &'static str {
+        if self.open { "Sentence" } else { "Message" }
+    }
 }
 
 /// What the doc comment of the function of a message says.

@@ -1,7 +1,8 @@
 //! A module of a Rust crate, over `lunarlight-said`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::iter::once;
 
 use lunarlight_codegen::{Language, Place, Style, Writer};
 use lunarlight_said::Marking;
@@ -24,14 +25,9 @@ const ENGLISH: &str = "english";
 pub(super) fn module(told: &[&Told<'_>]) -> String {
     let mut writer = Writer::new(Language::Rust);
     writer.module_doc(HEAD).blank();
-    let mut names = BTreeSet::from(["Message"]);
-    let declared = told.iter().flat_map(|one| one.entry.arguments());
-    names.extend(declared.filter_map(|argument| held(argument.kind())));
-    let names: Vec<&str> = names.into_iter().collect();
-    writer.line(&match names.as_slice() {
-        [one] => format!("use lunarlight_said::{one};"),
-        many => format!("use lunarlight_said::{{{}}};", many.join(", ")),
-    });
+    for line in imports(told) {
+        writer.line(&line);
+    }
     for one in told {
         writer.blank();
         function(&mut writer, one);
@@ -39,9 +35,79 @@ pub(super) fn module(told: &[&Told<'_>]) -> String {
     writer.finish()
 }
 
+/// The lines that import what the functions name of `lunarlight-said`. A type
+/// that every function naming it is behind a feature for is behind the same:
+/// without them nothing would use it, which a compiler warns of.
+fn imports(told: &[&Told<'_>]) -> Vec<String> {
+    let mut uses: BTreeMap<&str, BTreeSet<Vec<&str>>> = BTreeMap::new();
+    for one in told {
+        let declared = one.entry.arguments().iter();
+        let held = declared.filter_map(|argument| held(argument.kind(), one.open));
+        let mut behind = one.features.clone();
+        behind.sort_unstable();
+        for name in once(one.answered()).chain(held) {
+            uses.entry(name).or_default().insert(behind.clone());
+        }
+    }
+    // By what they are behind, those behind nothing first.
+    let mut lines: BTreeMap<Option<String>, Vec<&str>> = BTreeMap::new();
+    for (name, behind) in uses {
+        lines.entry(either(&behind)).or_default().push(name);
+    }
+    lines
+        .into_iter()
+        .flat_map(|(behind, names)| {
+            let imported = match names.as_slice() {
+                [one] => format!("use lunarlight_said::{one};"),
+                many => format!("use lunarlight_said::{{{}}};", many.join(", ")),
+            };
+            behind
+                .map(|behind| format!("#[cfg({behind})]"))
+                .into_iter()
+                .chain(once(imported))
+        })
+        .collect()
+}
+
+/// The condition that holds where the features of one of `behind` are all
+/// there, or nothing where one of them needs none. One that needs all another
+/// does and more says nothing beside it.
+fn either(behind: &BTreeSet<Vec<&str>>) -> Option<String> {
+    let least = behind.iter().filter(|one| {
+        let covers = |other: &Vec<&str>| other.iter().all(|feature| one.contains(feature));
+        !behind.iter().any(|other| other != *one && covers(other))
+    });
+    let conditions: Option<Vec<String>> = least.map(|one| every(one)).collect();
+    let conditions = conditions?;
+    Some(match conditions.as_slice() {
+        [one] => one.clone(),
+        many => format!("any({})", many.join(", ")),
+    })
+}
+
+/// The condition that holds where each of `features` is there, or nothing
+/// where there is none.
+fn every(features: &[&str]) -> Option<String> {
+    let named: Vec<String> = features
+        .iter()
+        .map(|feature| {
+            format!(
+                "feature = {}",
+                Language::Rust.literal(feature, Style::default())
+            )
+        })
+        .collect();
+    match named.as_slice() {
+        [] => None,
+        [one] => Some(one.clone()),
+        many => Some(format!("all({})", many.join(", "))),
+    }
+}
+
 /// The type of `lunarlight-said` an argument of `kind` is handed over as,
-/// where it is one of that crate's.
-const fn held(kind: ArgumentKind) -> Option<&'static str> {
+/// where it is one of that crate's. A message within one that is `open` is
+/// open too.
+const fn held(kind: ArgumentKind, open: bool) -> Option<&'static str> {
     match kind {
         ArgumentKind::Text => None,
         ArgumentKind::Whole => Some("Whole"),
@@ -51,7 +117,18 @@ const fn held(kind: ArgumentKind) -> Option<&'static str> {
         ArgumentKind::Bytes => Some("ByteSize"),
         ArgumentKind::List => Some("List"),
         ArgumentKind::Name => Some("Name"),
+        ArgumentKind::Message if open => Some("Sentence"),
         ArgumentKind::Message => Some("Says"),
+    }
+}
+
+/// How many lifetimes a parameter of `kind` has: a borrowed sentence is
+/// written with its own beside the borrow's.
+const fn lifetimes(kind: ArgumentKind, open: bool) -> usize {
+    match kind {
+        ArgumentKind::Message if open => 2,
+        _ if borrows(kind) => 1,
+        _ => 0,
     }
 }
 
@@ -70,22 +147,15 @@ const fn borrows(kind: ArgumentKind) -> bool {
 fn function(writer: &mut Writer, one: &Told<'_>) {
     let arguments = one.entry.arguments();
     writer.doc(&doc(one));
-    match one.features.as_slice() {
-        [] => {}
-        [feature] => {
-            writer.line(&format!("#[cfg(feature = {})]", literal(feature)));
-        }
-        many => {
-            let every: Vec<String> = many
-                .iter()
-                .map(|feature| format!("feature = {}", literal(feature)))
-                .collect();
-            writer.line(&format!("#[cfg(all({}))]", every.join(", ")));
-        }
+    if let Some(behind) = every(&one.features) {
+        writer.line(&format!("#[cfg({behind})]"));
     }
     // One lifetime is left out, as every one that can be is; two that are
     // tied to one answer are named.
-    let borrowed = arguments.iter().filter(|one| borrows(one.kind())).count();
+    let borrowed: usize = arguments
+        .iter()
+        .map(|argument| lifetimes(argument.kind(), one.open))
+        .sum();
     let (named, tied, answered) = match borrowed {
         0 => ("", "", "'static"),
         1 => ("", "", "'_"),
@@ -97,26 +167,33 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
             format!(
                 "{}: {}",
                 variable(argument.name()),
-                ty(argument.kind(), tied)
+                ty(argument.kind(), one.open, tied)
             )
         })
         .collect();
     let constant = if arguments.is_empty() { "const " } else { "" };
     writer.open(&format!(
-        "pub(crate) {constant}fn {}{named}({}) -> Message<{answered}> {{",
+        "pub(crate) {constant}fn {}{named}({}) -> {}<{answered}> {{",
         Language::Rust.unreserved(&snake(one.entry.id()), Place::Function),
-        parameters.join(", ")
+        parameters.join(", "),
+        one.answered()
     ));
     body(writer, one);
     writer.close("}");
 }
 
 fn body(writer: &mut Writer, one: &Told<'_>) {
-    let (id, arguments) = (literal(&one.id), one.entry.arguments());
+    let (id, arguments) = (
+        Language::Rust.literal(&one.id, Style::default()),
+        one.entry.arguments(),
+    );
+    let answered = one.answered();
     let Sentence { chosen, otherwise } = &one.sentence;
     if arguments.is_empty() {
-        let english = literal(&words(otherwise));
-        writer.line(&format!("Message::plain({id}, {english})"));
+        // With no argument there is no value to write.
+        let english = words(otherwise).unwrap_or_default();
+        let english = Language::Rust.literal(&english, Style::default());
+        writer.line(&format!("{answered}::plain({id}, {english})"));
         return;
     }
     let whole = arguments
@@ -140,7 +217,7 @@ fn body(writer: &mut Writer, one: &Told<'_>) {
         writer.open("} else {").line(&said(otherwise)).close("};");
     }
     writer
-        .line(&format!("Message::new({id}, english)"))
+        .line(&format!("{answered}::new({id}, english)"))
         .indent();
     for argument in arguments {
         let marked = match argument.marking() {
@@ -149,10 +226,14 @@ fn body(writer: &mut Writer, one: &Told<'_>) {
         };
         let name = variable(argument.name());
         let value = match argument.kind() {
-            ArgumentKind::Message => format!("{name}.said()"),
+            // A sentence is an argument by its own conversion.
+            ArgumentKind::Message if !one.open => format!("{name}.said()"),
             _ => name,
         };
-        writer.line(&format!(".{marked}({}, {value})", literal(argument.name())));
+        writer.line(&format!(
+            ".{marked}({}, {value})",
+            Language::Rust.literal(argument.name(), Style::default())
+        ));
     }
     writer.dedent();
 }
@@ -170,16 +251,21 @@ fn condition(when: &When) -> String {
             if text.is_empty() {
                 format!("{}{read}.is_empty()", variable(name))
             } else {
-                format!("{}{read} == {}", variable(name), literal(text))
+                format!(
+                    "{}{read} == {}",
+                    variable(name),
+                    Language::Rust.literal(text, Style::default())
+                )
             }
         }
     }
 }
 
-fn ty(kind: ArgumentKind, tied: &str) -> String {
+fn ty(kind: ArgumentKind, open: bool, tied: &str) -> String {
     let life = if tied.is_empty() { "'_" } else { "'m" };
-    match (kind, held(kind)) {
+    match (kind, held(kind, open)) {
         (ArgumentKind::Whole, _) => "impl Into<Whole>".to_owned(),
+        (ArgumentKind::Message, _) if open => format!("&{tied}Sentence<{life}>"),
         (ArgumentKind::Message, _) => format!("&{tied}dyn Says"),
         (_, None) => format!("&{tied}str"),
         (_, Some(name)) if borrows(kind) => format!("{name}<{life}>"),
@@ -197,13 +283,9 @@ fn variable(name: &str) -> String {
     }
 }
 
-fn literal(text: &str) -> String {
-    Language::Rust.literal(text, Style::default())
-}
-
-/// The words of a sentence with no value in it.
-fn words(pieces: &[Piece]) -> String {
-    let words = pieces.iter().filter_map(|piece| match piece {
+/// The words of a sentence, or nothing where it has a value in it.
+fn words(pieces: &[Piece]) -> Option<String> {
+    let words = pieces.iter().map(|piece| match piece {
         Piece::Words(words) => Some(words.as_str()),
         Piece::Value(..) => None,
     });
@@ -215,8 +297,11 @@ fn said(pieces: &[Piece]) -> String {
     if let [Piece::Value(name, ArgumentKind::Text, How::Plain)] = pieces {
         return format!("String::from({})", variable(name));
     }
-    if pieces.iter().all(|piece| matches!(piece, Piece::Words(_))) {
-        return format!("String::from({})", literal(&words(pieces)));
+    if let Some(words) = words(pieces) {
+        return format!(
+            "String::from({})",
+            Language::Rust.literal(&words, Style::default())
+        );
     }
     let mut format = String::new();
     let mut given = String::new();
@@ -235,5 +320,8 @@ fn said(pieces: &[Piece]) -> String {
             }
         };
     }
-    format!("format!({}{given})", literal(&format))
+    format!(
+        "format!({}{given})",
+        Language::Rust.literal(&format, Style::default())
+    )
 }

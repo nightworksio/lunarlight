@@ -16,3 +16,6 @@
 {"id":"acme.choice.sent","arguments":{"vendor":"acme","count":1000}}
 {"id":"acme.choice.text","arguments":{"given":null}}
 {"id":"acme.choice.text","arguments":{"given":null}}
+{"id":"acme.told.closed","arguments":{}}
+{"id":"acme.told.because","arguments":{"name":"The order","because":{"id":"acme.told.closed","arguments":{}}}}
+{"id":"acme.told.again","arguments":{"because":{"id":"acme.told.closed","arguments":{}}}}

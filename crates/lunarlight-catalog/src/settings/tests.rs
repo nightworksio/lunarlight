@@ -85,6 +85,15 @@ fn a_message_is_behind_the_features_of_every_group_it_is_in() {
 }
 
 #[test]
+fn a_message_is_a_sentence_where_a_group_it_is_in_is_one() {
+    let settings = read("prefix = \"acme\"\nsentences = [\"told\", \"sent.what\"]").unwrap();
+    assert_eq!(settings.sentences(), ["told", "sent.what"]);
+    let ids = ["told.a", "told", "sent.what", "sent.why", "tolder.a"];
+    let sentences = ids.map(|id| settings.is_sentence(id));
+    assert_eq!(sentences, [true, true, true, false, false]);
+}
+
+#[test]
 fn settings_that_are_not_written_so_are_refused_at_their_line() {
     let refusals = [
         (
@@ -98,6 +107,10 @@ fn settings_that_are_not_written_so_are_refused_at_their_line() {
         (
             "prefix = \"a\"\nprefixes = 1",
             "catalog.toml:2: prefixes: nothing reads this key here",
+        ),
+        (
+            "prefix = \"a\"\nsentences = \"told\"",
+            "catalog.toml:2: sentences: the value is of another type than its key takes",
         ),
         (
             "prefix = \"a\"\nwritten = 1",

@@ -89,6 +89,9 @@ impl Retired {
 /// # What every id of the catalog begins with.
 /// prefix = "locale"
 ///
+/// # The groups a stranger reads in English, as a problem's document has them.
+/// sentences = ["explained"]
+///
 /// # The feature of the crate a group of messages is behind.
 /// [features]
 /// explained = ["problem"]
@@ -109,12 +112,16 @@ impl Retired {
 /// successor = "tag.too_long"
 /// ```
 ///
+/// A message of a group in `sentences` has no private argument, and is
+/// written as a `lunarlight_said::Sentence`, which takes none.
+///
 /// A retired id stays here for as long as the catalog does. A log, a stored
 /// document or a client of an older version may hold it, and an id given to
 /// another message would say something else there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     prefix: String,
+    sentences: Vec<String>,
     features: Vec<(String, Vec<String>)>,
     written: Vec<Written>,
     retired: BTreeMap<String, Retired>,
@@ -125,7 +132,7 @@ impl Settings {
     pub(crate) fn read(file: File<'_>, limits: Limits) -> Result<Self, Error> {
         let root = file.root(limits)?;
         let table = Table::of(file, Vec::new(), &root)?;
-        table.only(&["prefix", "features", "written", "retired"])?;
+        table.only(&["prefix", "sentences", "features", "written", "retired"])?;
         let prefix = table.needed("prefix")?;
         if !named(prefix) {
             return Err(table.error(ErrorKind::BadName, "prefix"));
@@ -138,6 +145,7 @@ impl Settings {
         let retired = table.tables("retired")?;
         Ok(Self {
             prefix: prefix.to_owned(),
+            sentences: table.texts("sentences")?,
             features,
             written: written.iter().map(output).collect::<Result<_, _>>()?,
             retired: retired
@@ -152,6 +160,20 @@ impl Settings {
     #[must_use]
     pub fn prefix(&self) -> &str {
         &self.prefix
+    }
+
+    /// The groups whose messages leave the program in English, by their ids
+    /// without the prefix, so none of them has a private argument.
+    #[must_use]
+    pub fn sentences(&self) -> &[String] {
+        &self.sentences
+    }
+
+    /// Whether the message `id`, without the prefix, is in one of
+    /// [`sentences`](Self::sentences).
+    #[must_use]
+    pub fn is_sentence(&self, id: &str) -> bool {
+        self.sentences.iter().any(|group| within(id, group))
     }
 
     /// The code written from the catalog.

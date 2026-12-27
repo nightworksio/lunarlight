@@ -16,3 +16,6 @@ acme sent it
 acme sent 1,000
 nothing
 x
+The shop is closed.
+The order was not sent: The shop is closed.
+The shop is closed.

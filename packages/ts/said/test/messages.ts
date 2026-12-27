@@ -186,3 +186,35 @@ export function behindFirst(): said.Message {
 export function behindBothSecond(): said.Message {
     return new said.Message('acme.behind.both.second', 'behind both');
 }
+
+/**
+ * A sentence a stranger reads.
+ *
+ * `acme.told.closed`
+ */
+export function toldClosed(): said.Sentence {
+    return new said.Sentence('acme.told.closed', 'The shop is closed.');
+}
+
+/**
+ * Another sentence within one.
+ *
+ * `acme.told.because`
+ */
+export function toldBecause(name: string, because: said.Sentence): said.Sentence {
+    return new said.Sentence('acme.told.because', `${name} was not sent: ${because.english}`, [
+        said.publicly('name', said.text(name)),
+        said.publicly('because', said.nested(because.said)),
+    ]);
+}
+
+/**
+ * Another sentence alone.
+ *
+ * `acme.told.again`
+ */
+export function toldAgain(because: said.Sentence): said.Sentence {
+    return new said.Sentence('acme.told.again', because.english, [
+        said.publicly('because', said.nested(because.said)),
+    ]);
+}

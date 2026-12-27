@@ -50,6 +50,11 @@ with `shown`, which says whether whoever reads the message may see it:
 text a stranger sent, or a path on the machine the program runs on, is
 private, and `lunarlight-said` keeps it back.
 
+A message that a stranger reads in English, as a problem's document has
+it, is in a group `catalog.toml` lists under `sentences`. A private
+argument in one is a fault, and its function answers a
+`lunarlight_said::Sentence`, the one thing such a document takes.
+
 A text a stranger sent is quoted by `{$subtag :lunarlight:quoted}`,
 `QUOTED`, a function of our own: in double quotes, with what hides in
 it escaped.
@@ -60,7 +65,8 @@ A message that is reworded keeps its id, and its translations are stale
 until someone looks at them. One that means something else, or takes
 other arguments, is another message with an id of its own. The old id is
 listed as `Retired` with its successor, stays listed for good, and is
-never given to a message again.
+never given to a message again. `dropped` finds an id that an earlier
+version of the catalog had and this one lists nowhere.
 
 ## The code
 

@@ -6,9 +6,10 @@ use std::fmt;
 
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{FindingKind as Compared, Message, Syntax};
+use lunarlight_said::Marking;
 
 use crate::fit::{fits, uses};
-use crate::{Catalog, Entry, SETTINGS, SOURCE, State, Translated, Translation};
+use crate::{Catalog, Declared, Entry, SETTINGS, SOURCE, State, Translated, Translation};
 
 /// Something about a catalog someone should look at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,6 +28,9 @@ pub enum FindingKind {
     /// The message writes an argument with a function for another kind of
     /// one.
     MisusedArgument,
+    /// The message is one a stranger reads in English, and declares an
+    /// argument that is private.
+    PrivateInSentence,
     /// The translation has other arguments or other markup than the English.
     OtherArguments,
     /// The id is retired, and is said again.
@@ -34,6 +38,8 @@ pub enum FindingKind {
     /// The id said in the place of a retired one is no message of the
     /// catalog.
     LostSuccessor,
+    /// The id was said or retired before, and the catalog lists it nowhere.
+    DroppedId,
     /// The translation is of no message of the catalog.
     UnknownId,
     /// The message cannot be written as code.
@@ -56,9 +62,11 @@ impl FindingKind {
             Self::UndeclaredArgument => "undeclared_argument",
             Self::UnusedArgument => "unused_argument",
             Self::MisusedArgument => "misused_argument",
+            Self::PrivateInSentence => "private_in_sentence",
             Self::OtherArguments => "other_arguments",
             Self::RetiredId => "retired_id",
             Self::LostSuccessor => "lost_successor",
+            Self::DroppedId => "dropped_id",
             Self::UnknownId => "unknown_id",
             Self::Unwritable => "unwritable",
             Self::Stale => "stale",
@@ -149,6 +157,44 @@ pub fn check(catalog: &Catalog) -> Vec<Finding> {
     checked.found
 }
 
+/// Each id `before` said or listed as retired that `now` lists nowhere:
+/// `before` is the same catalog at an earlier version, such as the last one
+/// released.
+///
+/// A message that is gone is listed as [`Retired`](crate::Retired) for
+/// good, and a retired id is never taken off the list, since a log or a
+/// client of the earlier version may hold it. One catalog alone cannot show
+/// that an id was forgotten, so this is no part of [`check`].
+#[must_use]
+pub fn dropped(before: &Catalog, now: &Catalog) -> Vec<Finding> {
+    let mut found = Vec::new();
+    let mut find = |id: &str, what: &str| {
+        let kind = FindingKind::DroppedId;
+        found.push(Finding::new(kind, SETTINGS, before.whole_id(id), what));
+    };
+    // Under another prefix every id is another.
+    let same = before.settings().prefix() == now.settings().prefix();
+    let retired = |id: &str| same && now.settings().is_retired(id);
+    for entry in before.messages() {
+        let id = entry.id();
+        if !(retired(id) || (same && now.message(id).is_some())) {
+            find(
+                id,
+                "it was said before, and is neither a message nor retired",
+            );
+        }
+    }
+    for (id, _) in before.settings().retired() {
+        if !retired(id) {
+            find(
+                id,
+                "it was retired before, and is no longer listed as retired",
+            );
+        }
+    }
+    found
+}
+
 struct Checked<'c> {
     catalog: &'c Catalog,
     /// Each message of the English that can be read, by its id.
@@ -192,6 +238,16 @@ impl<'c> Checked<'c> {
         if self.catalog.settings().is_retired(id) {
             let what = "the id is retired, and is never given to a message again";
             self.find(FindingKind::RetiredId, SOURCE, id, what);
+        }
+        if self.catalog.settings().is_sentence(id) {
+            let private = |declared: &&Declared| declared.marking() == Marking::Private;
+            for declared in entry.arguments().iter().filter(private) {
+                let what = format!(
+                    "a stranger reads it in English, and ${} is private",
+                    declared.name()
+                );
+                self.find(FindingKind::PrivateInSentence, SOURCE, id, what);
+            }
         }
         let english = "en".parse::<Tag>().ok();
         let Some(message) = self.read(SOURCE, id, entry.message(), english.as_ref()) else {

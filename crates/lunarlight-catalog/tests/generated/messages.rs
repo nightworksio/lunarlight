@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Message, Name, Says, Whole};
+use lunarlight_said::{ByteSize, Decimal, Instant, Lasting, List, Message, Name, Says, Sentence, Whole};
 
 /// Said on the door.
 ///
@@ -161,4 +161,30 @@ pub(crate) const fn behind_first() -> Message<'static> {
 #[cfg(all(feature = "generate", feature = "problem"))]
 pub(crate) const fn behind_both_second() -> Message<'static> {
     Message::plain("acme.behind.both.second", "behind both")
+}
+
+/// A sentence a stranger reads.
+///
+/// `acme.told.closed`
+pub(crate) const fn told_closed() -> Sentence<'static> {
+    Sentence::plain("acme.told.closed", "The shop is closed.")
+}
+
+/// Another sentence within one.
+///
+/// `acme.told.because`
+pub(crate) fn told_because<'m>(name: &'m str, because: &'m Sentence<'m>) -> Sentence<'m> {
+    let english = format!("{name} was not sent: {because}");
+    Sentence::new("acme.told.because", english)
+        .public("name", name)
+        .public("because", because)
+}
+
+/// Another sentence alone.
+///
+/// `acme.told.again`
+pub(crate) fn told_again<'m>(because: &'m Sentence<'m>) -> Sentence<'m> {
+    let english = format!("{because}");
+    Sentence::new("acme.told.again", english)
+        .public("because", because)
 }

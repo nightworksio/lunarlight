@@ -40,14 +40,27 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
     let parameters: Vec<String> = entry
         .arguments()
         .iter()
-        .map(|argument| format!("{}: {}", variable(argument.name()), ty(argument.kind())))
+        .map(|argument| {
+            format!(
+                "{}: {}",
+                variable(argument.name()),
+                ty(argument.kind(), one.open)
+            )
+        })
         .collect();
     writer.doc(&doc(one)).open(&format!(
-        "export function {}({}): said.Message {{",
+        "export function {}({}): said.{} {{",
         named(entry.id()),
-        parameters.join(", ")
+        parameters.join(", "),
+        one.answered()
     ));
-    let message = |pieces: &[Piece]| format!("return new said.Message({id}, {}", english(pieces));
+    let message = |pieces: &[Piece]| {
+        format!(
+            "return new said.{}({id}, {}",
+            one.answered(),
+            english(pieces)
+        )
+    };
     if chosen.is_empty() && entry.arguments().is_empty() {
         writer.line(&format!("{});", message(otherwise)));
     } else if chosen.is_empty() {
@@ -108,7 +121,9 @@ fn given(writer: &mut Writer, entry: &Entry) {
     }
 }
 
-const fn ty(kind: ArgumentKind) -> &'static str {
+/// The type of a parameter of `kind`: a message within one that is `open` is
+/// open too.
+const fn ty(kind: ArgumentKind, open: bool) -> &'static str {
     match kind {
         ArgumentKind::Text | ArgumentKind::Name => "string",
         ArgumentKind::Whole => "number | bigint",
@@ -116,6 +131,7 @@ const fn ty(kind: ArgumentKind) -> &'static str {
         ArgumentKind::List => "readonly string[]",
         ArgumentKind::Decimal => "said.Decimal",
         ArgumentKind::Instant => "said.Instant",
+        ArgumentKind::Message if open => "said.Sentence",
         ArgumentKind::Message => "said.Message",
     }
 }

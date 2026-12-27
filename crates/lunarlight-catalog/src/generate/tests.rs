@@ -245,3 +245,63 @@ fn code_says_at_its_head_that_it_is_written() {
     let late = format!("{}{}", "\n".repeat(HEAD_LINES), code[0].text());
     assert!(!Code::is_written(&late));
 }
+
+/// The lines of the module written of `english` that import a type, with the
+/// condition over each.
+fn imported(features: &str, english: &str) -> Vec<String> {
+    let settings = format!("sentences = [\"open\"]\n[features]\n{features}\n{RUST}");
+    let written = catalog(&settings, english).code().unwrap();
+    let head = written[0].text().split("\n\n").nth(1).unwrap();
+    head.lines().map(str::to_owned).collect()
+}
+
+/// A type nothing names without a feature is not imported without it, which a
+/// compiler would warn of.
+#[test]
+fn what_only_a_feature_s_functions_name_is_imported_with_the_feature() {
+    let one = |id: &str| format!("[{id}]\nnote = \"n\"\nmessage = \"m\"\n");
+    let counted = "[shut.count]\nnote = \"n\"\nmessage = \"{$x :integer}\"\n\
+                   arguments.x = { kind = \"whole\", shown = \"public\" }\n";
+    let english = [
+        one("open.a"),
+        one("open.b"),
+        one("plain"),
+        counted.to_owned(),
+    ]
+    .concat();
+    assert_eq!(
+        imported("open = [\"problem\"]\nshut = [\"sign\"]", &english),
+        [
+            "use lunarlight_said::Message;",
+            "#[cfg(feature = \"problem\")]",
+            "use lunarlight_said::Sentence;",
+            "#[cfg(feature = \"sign\")]",
+            "use lunarlight_said::Whole;",
+        ]
+    );
+    // Two ways to it, one of which asks for more than another there is.
+    let english = [one("open.a"), one("open.b"), one("open.c"), one("plain")].concat();
+    assert_eq!(
+        imported(
+            "\"open.a\" = [\"x\", \"y\"]\n\"open.b\" = [\"y\"]\n\"open.c\" = [\"z\"]",
+            &english
+        ),
+        [
+            "use lunarlight_said::Message;",
+            "#[cfg(any(feature = \"y\", feature = \"z\"))]",
+            "use lunarlight_said::Sentence;",
+        ]
+    );
+    // A sentence takes a message within it as a sentence too, and no other.
+    let within = "[open.a]\nnote = \"n\"\nmessage = \"it is {$b}\"\n\
+                  arguments.b = { kind = \"message\", shown = \"public\" }\n";
+    assert_eq!(
+        imported("", &format!("{within}{}", one("plain"))),
+        ["use lunarlight_said::{Message, Sentence};"]
+    );
+    // One that needs none has it there always.
+    assert_eq!(
+        imported("\"open.a\" = [\"x\"]", &english),
+        ["use lunarlight_said::{Message, Sentence};"]
+    );
+}
