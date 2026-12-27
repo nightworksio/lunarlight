@@ -1222,12 +1222,14 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-statement",
+ "lunarlight-store",
  "lunarlight-tar",
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-toml",
  "lunarlight-trace",
  "lunarlight-translate",
+ "lunarlight-tuf",
  "lunarlight-unicode",
  "lunarlight-units",
  "lunarlight-url",
@@ -1671,6 +1673,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-store"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-tar"
 version = "0.0.0"
 dependencies = [
@@ -1738,6 +1749,20 @@ dependencies = [
  "lunarlight-secret",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-tuf"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-secret",
+ "lunarlight-store",
 ]
 
 [[package]]

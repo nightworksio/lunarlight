@@ -99,6 +99,8 @@ lunarlight-sigstore = { path = "../crates/lunarlight-sigstore" }
 lunarlight-socket = { path = "../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
+# What a TUF client trusted last, in memory.
+lunarlight-store = { path = "../crates/lunarlight-store" }
 # An archive read from any bytes, and one written from entries, changed
 # and read again.
 lunarlight-tar = { path = "../crates/lunarlight-tar" }
@@ -112,6 +114,7 @@ lunarlight-toml = { path = "../crates/lunarlight-toml" }
 # A trace's context, read from what another service sends.
 lunarlight-trace = { path = "../crates/lunarlight-trace" }
 lunarlight-translate = { path = "../crates/lunarlight-translate" }
+lunarlight-tuf = { path = "../crates/lunarlight-tuf" }
 # Where the grapheme clusters of any text end.
 lunarlight-unicode = { path = "../crates/lunarlight-unicode" }
 lunarlight-units = { path = "../crates/lunarlight-units" }
@@ -270,6 +273,13 @@ bench = false
 [[bin]]
 name = "sigstore_check"
 path = "fuzz_targets/sigstore_check.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tuf_renew"
+path = "fuzz_targets/tuf_renew.rs"
 test = false
 doc = false
 bench = false

@@ -213,6 +213,10 @@ this is what each of them holds:
   bytes as each part of a published bundle, checked against a verifier that
   takes every signature: what is taken was signed by the identity expected,
   at a time known and not after now.
+- `tuf_renew`: any change to each file of a published TUF repository, against
+  a verifier that takes every signature: no root is gone back from, and a
+  target that is answered was published, unless the file that lists it is the
+  one changed.
 - `aws_read`: any answer of Secrets Manager read with its named values, a
   secret's value never shown, any listing of a bucket's keys, going on after
   its last name, any event read as a request of Lambda's payload 2.0, written
