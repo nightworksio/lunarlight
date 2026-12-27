@@ -8,7 +8,7 @@ is made of; this part says each host it runs on, and what each gives it.
 | A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | no |
-| Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
+| Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | one it keeps in its store, polled after each answer | none | no |
 | AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
 
 A host answers a request itself only where the application cannot, and
@@ -31,11 +31,17 @@ every other host the platform holds the connection, and none of these
 settings is there to be given and ignored.
 
 A host gives the application what it has and says what it has not: an
-application that asks for a queue on Fastly fails to build, by a missing
-implementation of the port, not at its first message. So does one that
+application that asks for a SQL database on Fastly fails to build, by a
+missing implementation of the port, not at its first query. So does one that
 holds a connection, an `App<C, Held>`, on a host that holds none, which
 takes an `App<C>` alone. One that keeps a consumer, a workflow or a job no
 host of its kind runs [does not start](moth-wiring.md#what-a-host-runs).
+
+A host with no queue of its own polls one the application keeps itself, a
+`Backlog` of [`queue`](l3-work.md), in a table or in a key-value store. One
+in a process's memory, which a stop empties, is a native process's alone: it
+writes a line at `warning` as it starts. Workers and Fastly refuse it at the
+start, as the next event may reach another process.
 
 Each host turns its own request into an `http` crate `Request` and a `Response` back into its
 own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
@@ -204,8 +210,9 @@ over `hyper` on `tokio`.
   again where a poll claimed a whole batch of a queue, and after a pause,
   a second unless it is set, otherwise.
 - **With no database.** `Server` serves an application and opens nothing:
-  the same connections, bounds and scheduled jobs. An application that
-  consumes a queue does not start, as nothing would poll it.
+  the same connections, bounds and scheduled jobs. It polls the queue it
+  is handed with `Server::queue`, in a key-value store or in its memory.
+  Handed none, an application that consumes a queue does not start.
   Without the crate's `host` feature, on by default, neither SQLite,
   Postgres nor the outgoing clients is compiled.
 - **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins
@@ -301,6 +308,10 @@ runtime and the kit's Workers adapters.
   the first error after. A body that is no event is set aside at once,
   kept as its letter's data, and a batch of a queue no consumer reads is
   retried whole.
+- **A queue it keeps itself.** `Worker::polling` names one, in D1 or in a
+  key-value store, for a Worker without Workers Queues. Each firing of the
+  cron trigger polls it once the jobs ran, as many rounds as it is given. A
+  poll that fails has the firing throw.
 - **Workflows.** The application's workflows run on Cloudflare's
   Workflows, one Workflow of the class `Flow` for them all: each try of
   a step a `step.do`, tried once by the platform, and each wait a
@@ -414,7 +425,9 @@ WebSocket:
   last instant it missed; a job the table does not know yet runs from its
   next instant on. The tick then polls the queues the application
   consumes from `queue`'s table, a batch at a time, again while a
-  whole batch was due, as many rounds as its configuration allows. The
+  whole batch was due, as many rounds as its configuration allows. A
+  component handed a queue in a key-value store of Spin's, by
+  `Host::kv_queue`, has that polled in the table's place. The
   trigger is told what broke, each by its name alone.
 - **What it gives.** The database through `store-spin`, a queue of
   `queue`'s in its table, `egress-spin`'s client, Spin's key-value
@@ -458,6 +471,11 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
 - **No executor.** Fastly answers each call before the program runs on,
   so nothing waits: the start and the answer are each polled once. For
   the same reason it holds no connection, and `serve` takes an `App<C>`.
+- **Its queue.** Compute has no queue and no timer. A `Service` made with
+  `Service::polling` hands a batch of the queue it keeps in its KV store to
+  the application's consumers once each answer is sent, so a message waits
+  for the next request. Fastly does not promise that one writer wins, so the
+  queue is a `KvQueue::shared`, and two requests may be handed one message.
 - **What it gives.** `store-fastly-kv`'s store over a KV store the service
   is linked to, `egress-fastly`'s client, the files port in a bucket of
   S3's, such as Fastly's Object Storage, over that client through

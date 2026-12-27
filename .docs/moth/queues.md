@@ -14,7 +14,9 @@ adds its consumers to an application.
 | a native process, Spin | `SqlQueue`, a table in the SQL database |
 | Cloudflare Workers | Workers Queues |
 | AWS Lambda | SQS |
-| Fastly Compute | none: an application with a queue does not build there |
+| Fastly Compute | none: `KvQueue`, polled beside its requests |
+| any, with no database | `KvQueue`, in a key-value store |
+| a native process with no store | `MemoryQueue`, which a stop empties |
 
 ## A message
 
@@ -218,6 +220,48 @@ what is sent once the request is answered.
 
 With [`lunarlight-sql`](sql.md), the statement is a `Bound` among those of
 `Database::together`, by `.into()`.
+
+## A queue without a database
+
+A queue the program keeps itself is a `Backlog`, which its host polls.
+`KvQueue` keeps one in any store of the kit's `Kv` port, with the claims,
+tries, waits and messages set aside of `SqlQueue`:
+
+<!-- from: crates/lunarlight-queue/src/kept.rs -->
+
+```rust
+let minute = Duration::from_secs(60);
+assert!(KvQueue::new(FakeKv::default(), FakeClock::default(), minute).is_ok());
+
+// A store whose host does not promise a single winner is refused, unless the
+// program says that its handlers may do one message's work twice at once.
+let unproven = KvQueue::new(FakeKv::unproven(), FakeClock::default(), minute);
+assert_eq!(unproven.err().map(|refused| refused.kind()), Some("unproven"));
+let shared = KvQueue::shared(FakeKv::unproven(), FakeClock::default(), minute)?;
+assert!(!shared.is_one_consumer_s());
+```
+
+Each poll reads every message that waits, so it is a queue for hundreds of
+them. A database keeps thousands.
+
+`KvQueue::in_memory` keeps one in the process's memory, for work that may be
+lost. **A stop loses every message it holds.** The host says so as it starts,
+and a host whose events may each reach another process refuses it.
+
+A message that is done leaves a mark, so that one sent again is known: for a
+day in a store, for an hour in memory, or as long as `remembering` says. The
+queue lets go of older ones itself, some with each batch it hands over.
+`Backlog::forget` lets go of all of them at once.
+
+| Host | How it is polled |
+|---|---|
+| a native process | `Server::queue(queue, pause)`, from a timer |
+| Spin | `Host::kv_queue(label)`, at each tick |
+| Cloudflare Workers | `Worker::polling(queue, rounds)`, at each firing of the cron trigger |
+| Fastly Compute | `Service::polling(app, queue)`, a batch after each answer |
+
+Fastly has no timer, so a message there waits for the next request. Its KV
+store does not promise one winner, so its queue is a `KvQueue::shared`.
 
 ## What was set aside
 
