@@ -7,7 +7,7 @@ import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { ED25519_BYTES, HMAC_BYTES, LEEWAY, MOST_LIFE, MOST_TOKEN_BYTES } from './bounds.ts';
-import { type Kind, TokenError } from './error.ts';
+import { type Kind, TokenError, unsignable } from './error.ts';
 import { type Said, at, carried, isFor, purposed, said, typ } from './format.ts';
 import { Hash } from './hash.ts';
 import { keyId, strong } from './signing.ts';
@@ -300,7 +300,7 @@ async function holds(
     try {
         return await verify(algorithmOf(key), key, message, signature);
     } catch (error) {
-        throw new TokenError('crypto', String(error));
+        throw unsignable(error);
     }
 }
 

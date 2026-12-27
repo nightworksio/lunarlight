@@ -79,26 +79,35 @@ fn an_error_is_its_kind_and_says_what_a_port_said() {
     assert_eq!(error.source().unwrap().to_string(), unavailable.to_string());
 }
 
-/// What a port said is for the log, and in nothing that leaves for whoever
-/// reads the error in another language.
+/// What a port said is a message of its own for the log, and in nothing that
+/// leaves for whoever presented the token.
 #[test]
 fn what_an_error_says_is_an_id_and_a_ports_words_are_private() {
-    for (error, id) in [
+    for (error, id, within) in [
         (
             Error::crypto(CryptoError::Unsupported {
                 algorithm: Algorithm::Ed25519,
             }),
-            "crypto_because",
+            "crypto",
+            "crypto.failure.unsupported",
         ),
         (
             Error::random(RandomError::Unavailable {
                 detail: "no entropy".to_owned(),
             }),
-            "unrandom_because",
+            "unrandom",
+            "rand.unavailable",
         ),
     ] {
-        let said = format!(r#"{{"id":"token.unmade.{id}","arguments":{{"reason":null}}}}"#);
+        let said = format!(r#"{{"id":"token.because.{id}","arguments":{{"reason":null}}}}"#);
         assert_eq!(error.said().json(), said);
+        assert!(
+            matches!(
+                error.said().arguments()[0].argument(),
+                lunarlight_said::Argument::Said(why) if why.id() == within
+            ),
+            "{within}"
+        );
     }
     for kind in KINDS {
         let group = if kind.refused() { "refused" } else { "unmade" };

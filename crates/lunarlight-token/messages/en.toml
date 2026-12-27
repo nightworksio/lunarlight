@@ -129,17 +129,36 @@ arguments.most = { kind = "whole", shown = "public" }
 note = "It is said where a token is made as well as where one is read."
 message = "the key could not sign or check the token"
 
-[unmade.crypto_because]
-note = "The reason is what the means to sign and check said, in English."
-message = "the key could not sign or check the token: {$reason}"
-arguments.reason = { kind = "text", shown = "private", holds = "words" }
-
 [unmade.unrandom]
 note = "A token is made of random bytes, so that nobody can guess it."
 message = "no random bytes could be drawn"
 
-[unmade.unrandom_because]
-note = "The reason is what the source of the random bytes said, in English."
+# What was not made, with why the means of the host did not serve: as the crate
+# says it, and as a means that throws does.
+
+[because.crypto]
+note = "The reason is a message of its own, which says why nothing was signed or checked."
+message = "the key could not sign or check the token: {$reason}"
+arguments.reason = { kind = "message", shown = "private" }
+
+[because.unrandom]
+note = "The reason is a message of its own, which says why the source of the random bytes gave none."
+message = "no random bytes could be drawn: {$reason}"
+arguments.reason = { kind = "message", shown = "private" }
+
+[thrown.crypto]
+note = "The reason is what the means to sign and check threw, in English."
+message = "the key could not sign or check the token: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[thrown.crypto_named]
+note = "The reason is a message of its own, which says why nothing was signed or checked, after the name of the error it is of."
+message = "the key could not sign or check the token: {$error}: {$reason}"
+arguments.error = { kind = "text", shown = "public", holds = "name" }
+arguments.reason = { kind = "message", shown = "private" }
+
+[thrown.unrandom]
+note = "The reason is what the source of the random bytes threw, in English."
 message = "no random bytes could be drawn: {$reason}"
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
 

@@ -1,11 +1,12 @@
 // A signer or a verifier that fails is `crypto`, whatever it threw: what the host's means said is
 // in the message, never the key.
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { SharedKey, jwtHeader, signingInput } from '@nightworksio/lunarlight-crypto';
+import { CryptoError, SharedKey, jwtHeader, signingInput } from '@nightworksio/lunarlight-crypto';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 
+import { unsignable } from '../src/error.ts';
 import { Keys, Signing, TokenError } from '../src/index.ts';
 
 vi.mock('@nightworksio/lunarlight-crypto-rustcrypto', () => ({
@@ -30,6 +31,20 @@ test('a signer that fails mints nothing, as crypto', async () => {
         },
     );
     await expect(minting).rejects.toThrow(new TokenError('crypto', 'Error: the signer is gone'));
+});
+
+test('what refuses a key says so by its id, and in the words it is thrown with', () => {
+    const refused = new CryptoError('refused', 'TOKEN_KEY');
+    const error = unsignable(refused);
+    expect(error.kind).toBe('crypto');
+    expect(error.message).toBe(`the key could not sign or check the token: ${String(refused)}`);
+    expect(JSON.parse(JSON.stringify(error.said))).toEqual({
+        id: 'token.thrown.crypto_named',
+        arguments: { error: 'CryptoError', reason: null },
+    });
+    expect(error.said.given[1]?.argument).toMatchObject({
+        value: { id: 'crypto.failure.refused' },
+    });
 });
 
 test('a signature of another length than its key makes is refused without asking the verifier', async () => {

@@ -317,7 +317,7 @@ test('what a port said is private in what an error says, and a bound is a number
         const failed = new TokenError(kind, 'Error: it is gone');
         expect(failed.message).toBe(`${new TokenError(kind).message}: Error: it is gone`);
         expect(JSON.stringify(failed.said)).toBe(
-            `{"id":"token.unmade.${kind}_because","arguments":{"reason":null}}`,
+            `{"id":"token.thrown.${kind}","arguments":{"reason":null}}`,
         );
     }
     expect(JSON.stringify(new TokenError('bad_digits').said)).toBe(

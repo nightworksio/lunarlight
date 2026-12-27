@@ -275,17 +275,6 @@ export function unmadeCrypto(): said.Message {
 }
 
 /**
- * The reason is what the means to sign and check said, in English.
- *
- * `token.unmade.crypto_because`
- */
-export function unmadeCryptoBecause(reason: string): said.Message {
-    return new said.Message('token.unmade.crypto_because', `the key could not sign or check the token: ${reason}`, [
-        said.privately('reason', said.text(reason)),
-    ]);
-}
-
-/**
  * A token is made of random bytes, so that nobody can guess it.
  *
  * `token.unmade.unrandom`
@@ -295,12 +284,35 @@ export function unmadeUnrandom(): said.Message {
 }
 
 /**
- * The reason is what the source of the random bytes said, in English.
+ * The reason is what the means to sign and check threw, in English.
  *
- * `token.unmade.unrandom_because`
+ * `token.thrown.crypto`
  */
-export function unmadeUnrandomBecause(reason: string): said.Message {
-    return new said.Message('token.unmade.unrandom_because', `no random bytes could be drawn: ${reason}`, [
+export function thrownCrypto(reason: string): said.Message {
+    return new said.Message('token.thrown.crypto', `the key could not sign or check the token: ${reason}`, [
+        said.privately('reason', said.text(reason)),
+    ]);
+}
+
+/**
+ * The reason is a message of its own, which says why nothing was signed or checked, after the name of the error it is of.
+ *
+ * `token.thrown.crypto_named`
+ */
+export function thrownCryptoNamed(error: string, reason: said.Message): said.Message {
+    return new said.Message('token.thrown.crypto_named', `the key could not sign or check the token: ${error}: ${reason.english}`, [
+        said.publicly('error', said.text(error)),
+        said.privately('reason', said.nested(reason.said)),
+    ]);
+}
+
+/**
+ * The reason is what the source of the random bytes threw, in English.
+ *
+ * `token.thrown.unrandom`
+ */
+export function thrownUnrandom(reason: string): said.Message {
+    return new said.Message('token.thrown.unrandom', `no random bytes could be drawn: ${reason}`, [
         said.privately('reason', said.text(reason)),
     ]);
 }

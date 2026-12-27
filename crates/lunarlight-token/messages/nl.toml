@@ -137,17 +137,32 @@ message = "de sleutel kon het token niet ondertekenen of controleren"
 state = "draft"
 source = "4609977aa3cdeb59"
 
-[unmade.crypto_because]
-message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
-state = "draft"
-source = "80825c39d75b0fe8"
-
 [unmade.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken"
 state = "draft"
 source = "b8ef58eaf4c1476e"
 
-[unmade.unrandom_because]
+[because.crypto]
+message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
+state = "draft"
+source = "80825c39d75b0fe8"
+
+[because.unrandom]
+message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
+state = "draft"
+source = "cc7e016934844df5"
+
+[thrown.crypto]
+message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
+state = "draft"
+source = "80825c39d75b0fe8"
+
+[thrown.crypto_named]
+message = "de sleutel kon het token niet ondertekenen of controleren: {$error}: {$reason}"
+state = "draft"
+source = "a183c3d4c69fa030"
+
+[thrown.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
 state = "draft"
 source = "cc7e016934844df5"

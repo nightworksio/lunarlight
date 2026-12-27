@@ -1,7 +1,14 @@
 // Why a token is refused, or could not be made, by the same kinds as in Rust.
 
+import { CryptoError } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
-import type { Message, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+import {
+    type Message,
+    type Said,
+    type Says,
+    type Sentence,
+    messageOf,
+} from '@nightworksio/lunarlight-said';
 
 import {
     FEWEST_DIGITS,
@@ -53,8 +60,18 @@ export type Kind =
     | 'crypto'
     | 'unrandom';
 
-/** What each kind says, `because` what the host's means said, where one failed. */
-const SAID: Readonly<Record<Kind, (because?: string) => Message>> = {
+/** What the host's means threw: its words, or an error of this kit, which says it by its id. */
+type Thrown = string | (Error & Says);
+
+/** What a key that could not sign or check says, `because` what was thrown. */
+function unsigned(because: Thrown): Message {
+    return typeof because === 'string'
+        ? messages.thrownCrypto(because)
+        : messages.thrownCryptoNamed(because.name, messageOf(because));
+}
+
+/** What each kind says, `because` what the host's means threw, where one failed. */
+const SAID: Readonly<Record<Kind, (because?: Thrown) => Message>> = {
     malformed: () => messages.refusedMalformed(),
     unknown_key: () => messages.refusedUnknownKey(),
     wrong_algorithm: () => messages.refusedWrongAlgorithm(),
@@ -82,10 +99,11 @@ const SAID: Readonly<Record<Kind, (because?: string) => Message>> = {
     bad_secret: () => messages.unmadeBadSecret(TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_SECRET_BYTES),
     bad_step: () => messages.unmadeBadStep(TOTP_MOST_STEP),
     bad_label: () => messages.unmadeBadLabel(MOST_SUBJECT_BYTES),
-    crypto: (because) =>
-        because === undefined ? messages.unmadeCrypto() : messages.unmadeCryptoBecause(because),
+    crypto: (because) => (because === undefined ? messages.unmadeCrypto() : unsigned(because)),
     unrandom: (because) =>
-        because === undefined ? messages.unmadeUnrandom() : messages.unmadeUnrandomBecause(because),
+        because === undefined
+            ? messages.unmadeUnrandom()
+            : messages.thrownUnrandom(String(because)),
 };
 
 /** Every kind, in the order Rust declares them. */
@@ -162,7 +180,7 @@ export class TokenError extends Error implements Explain, Says {
     readonly #message: Message;
 
     /** @internal */
-    constructor(kind: Kind, cause?: string) {
+    constructor(kind: Kind, cause?: Thrown) {
         const message = SAID[kind](cause);
         super(message.english);
         this.kind = kind;
@@ -177,4 +195,9 @@ export class TokenError extends Error implements Explain, Says {
             : messages.explainedUnmade();
         return Problem.saying(code, what, means, todo).withDetail(this.#message);
     }
+}
+
+/** The refusal of a key that could not sign or check, as the means to that threw `error`. */
+export function unsignable(error: unknown): TokenError {
+    return new TokenError('crypto', error instanceof CryptoError ? error : String(error));
 }

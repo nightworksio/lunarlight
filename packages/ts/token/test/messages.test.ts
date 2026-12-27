@@ -1,8 +1,12 @@
 // Each message this package says, its English, its id and what of it leaves as JSON: the text of a
 // failure is held where it fails, and the id and the arguments are what a client reads instead.
+import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import * as messages from '../src/messages.ts';
+
+/** A message within another. */
+const within = new Message('acme.within', 'within');
 
 test.each([
     [
@@ -152,17 +156,23 @@ test.each([
         'token.unmade.crypto',
         {},
     ],
-    [
-        messages.unmadeCryptoBecause('r1'),
-        'the key could not sign or check the token: r1',
-        'token.unmade.crypto_because',
-        { reason: null },
-    ],
     [messages.unmadeUnrandom(), 'no random bytes could be drawn', 'token.unmade.unrandom', {}],
     [
-        messages.unmadeUnrandomBecause('r1'),
+        messages.thrownCrypto('r1'),
+        'the key could not sign or check the token: r1',
+        'token.thrown.crypto',
+        { reason: null },
+    ],
+    [
+        messages.thrownCryptoNamed('e1', within),
+        'the key could not sign or check the token: e1: within',
+        'token.thrown.crypto_named',
+        { error: 'e1', reason: null },
+    ],
+    [
+        messages.thrownUnrandom('r1'),
         'no random bytes could be drawn: r1',
-        'token.unmade.unrandom_because',
+        'token.thrown.unrandom',
         { reason: null },
     ],
     [

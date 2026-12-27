@@ -14,7 +14,7 @@ import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { FEWEST_KEY_BYTES, JTI_BYTES, MOST_LIFE, MOST_SECOND } from './bounds.ts';
-import { TokenError } from './error.ts';
+import { TokenError, unsignable } from './error.ts';
 import { at, carried, name, purposed, typ } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
@@ -185,7 +185,7 @@ export class Signing {
             const token = new Token(made.expose());
             return { token, hash: token.hash(), issued: at(issued), expires: at(expires) };
         } catch (error) {
-            throw new TokenError('crypto', String(error));
+            throw unsignable(error);
         }
     }
 

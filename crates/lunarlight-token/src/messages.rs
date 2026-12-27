@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Message, Whole};
+use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -237,15 +237,6 @@ pub(crate) const fn unmade_crypto() -> Message<'static> {
     Message::plain("token.unmade.crypto", "the key could not sign or check the token")
 }
 
-/// The reason is what the means to sign and check said, in English.
-///
-/// `token.unmade.crypto_because`
-pub(crate) fn unmade_crypto_because(reason: &str) -> Message<'_> {
-    let english = format!("the key could not sign or check the token: {reason}");
-    Message::new("token.unmade.crypto_because", english)
-        .private("reason", reason)
-}
-
 /// A token is made of random bytes, so that nobody can guess it.
 ///
 /// `token.unmade.unrandom`
@@ -253,13 +244,22 @@ pub(crate) const fn unmade_unrandom() -> Message<'static> {
     Message::plain("token.unmade.unrandom", "no random bytes could be drawn")
 }
 
-/// The reason is what the source of the random bytes said, in English.
+/// The reason is a message of its own, which says why nothing was signed or checked.
 ///
-/// `token.unmade.unrandom_because`
-pub(crate) fn unmade_unrandom_because(reason: &str) -> Message<'_> {
+/// `token.because.crypto`
+pub(crate) fn because_crypto(reason: &dyn Says) -> Message<'_> {
+    let english = format!("the key could not sign or check the token: {reason}");
+    Message::new("token.because.crypto", english)
+        .private("reason", reason.said())
+}
+
+/// The reason is a message of its own, which says why the source of the random bytes gave none.
+///
+/// `token.because.unrandom`
+pub(crate) fn because_unrandom(reason: &dyn Says) -> Message<'_> {
     let english = format!("no random bytes could be drawn: {reason}");
-    Message::new("token.unmade.unrandom_because", english)
-        .private("reason", reason)
+    Message::new("token.because.unrandom", english)
+        .private("reason", reason.said())
 }
 
 /// It is all whoever presented the token is told, whatever was wrong with it.

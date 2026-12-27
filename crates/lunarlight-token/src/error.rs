@@ -284,12 +284,8 @@ impl From<Kind> for Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match &self.cause {
-            Some(Cause::Crypto(error)) => {
-                messages::unmade_crypto_because(&error.to_string()).into_owned()
-            }
-            Some(Cause::Random(error)) => {
-                messages::unmade_unrandom_because(&error.to_string()).into_owned()
-            }
+            Some(Cause::Crypto(error)) => messages::because_crypto(error).into_owned(),
+            Some(Cause::Random(error)) => messages::because_unrandom(error).into_owned(),
             None => self.reason.message(),
         }
     }
