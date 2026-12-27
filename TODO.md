@@ -706,7 +706,7 @@ the owner's choices, is in a file of its own part:
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
 - [P9.64 to P9.129, P9.157 to P9.162, P9.171, P9.172, P9.187 and P9.188](.docs/todo/adoption.md):
   what adoption needs.
-- [P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to P9.199, P9.210 to P9.217, P9.219 and P9.221](.docs/todo/growth.md): what a
+- [P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to P9.199, P9.210 to P9.217 and P9.219 to P9.221](.docs/todo/growth.md): what a
   self-hosted application, its clients and its plugins need.
 - [P9.200 to P9.207 and P9.218](.docs/todo/messages.md): what is said to a person, in
   every language.

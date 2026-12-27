@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217, P9.219 and P9.221: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.221: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -459,6 +459,13 @@ twins and its docs, as a pull request of its own or a stack of them.
 
   Rust and TypeScript answer alike, by the vectors, and `page.sh` tries what
   is a page's in Chrome.
+- [ ] **P9.220 `mcp-tokio`: a grace for each end, and every revision on
+      standard input and output.** (agent: `lunarlight-extractor`, M)
+      `Serve::end_grace` is what is under way given once the input ended, and
+      `Serve::stop_grace` once the program is told to stop.
+      `Session::on_lines`, in Rust and in TypeScript, answers a client of
+      `2026-07-28` that sends no `initialize`, beside a session of an older
+      revision or without one, held by `vectors/mcp/session/lines/`.
 - [ ] **P9.221 A `304` answers only whoever asked what changed.** (agent:
       `lunarlight-extractor`, M) A server may answer `304` to a request that
       carried no validator. `http`'s `Validators::unchanged` is the one place

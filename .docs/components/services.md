@@ -366,8 +366,10 @@ It speaks `2026-07-28` and the three revisions before it, lists tools,
 resources and prompts a page at a time, and holds a tool's arguments to
 its schema before your code hears of the call.
 
-A client of `2026-07-28` has no session: `Exchange` answers each of its
-requests by itself. The revisions before it hold a `Session`. Here `server` offers a
+Every revision is spoken over both transports. A client of `2026-07-28` has
+no session: `Exchange` answers each of its posts by itself. The revisions
+before it hold a `Session`, and on standard input and output
+`Session::on_lines` serves clients of either kind. Here `server` offers a
 tool named `forecast`, and `session` was greeted by its client.
 
 <!-- from: crates/lunarlight-mcp/src/lib.rs -->
@@ -436,6 +438,9 @@ let (mut client, served) = tokio::io::duplex(1024);
 let (input, output) = tokio::io::split(served);
 let serving = Serve::new(server).over(input, output, std::future::pending(), answer);
 ```
+
+What is under way as it ends has five seconds to finish. `end_grace` says
+another time for an input that ended, and `stop_grace` for a stop.
 
 A program calls `.stdio(answer)` in place of `.over(…)`, as the crate's
 example `weather` does. While it serves, whatever else the program prints goes

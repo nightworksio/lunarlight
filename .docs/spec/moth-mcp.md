@@ -51,11 +51,12 @@ or a name listed twice is refused as the application is built.
 
 ## Revisions and sessions
 
-One route serves every revision `mcp` speaks. A post of `2026-07-28` states
-its revision and is answered by itself. A client of an older one begins with
-`initialize`, and is answered with no session id, which those revisions let
-a server do: what the server offers never changes while it runs, so a
-session would hold nothing. Any instance answers any post.
+One route serves every revision `mcp` speaks, as `mcp-tokio` does over
+standard input and output. A post of `2026-07-28` states its revision and is
+answered by itself. A client of an older one begins with `initialize`, and is
+answered with no session id, which those revisions let a server do: what the
+server offers never changes while it runs, so a session would hold nothing.
+Any instance answers any post.
 
 A `GET` and a `DELETE` are answered `405`: there is no stream to listen on
 and no session to end.
