@@ -15,6 +15,7 @@ use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 use crate::spec::{Binding, Language, Overview, Part, Says, Spec};
 use crate::umbrella::{Carrier, Carriers};
 
+mod lifted;
 mod rows;
 
 /// The layers of SPEC 2.2, lowest first.

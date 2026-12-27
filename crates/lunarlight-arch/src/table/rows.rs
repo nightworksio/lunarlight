@@ -3,7 +3,7 @@
 
 use super::{
     BRIDGE, CASSETTE, Component, Layer, PORT, PROBLEM, STORE_JS, STORE_POSTGRES_DIALECT,
-    STORE_SQLITE_DIALECT, TESTKIT, UMBRELLA, adapter, ambient, at, core, harness,
+    STORE_SQLITE_DIALECT, TESTKIT, UMBRELLA, adapter, ambient, at, core, harness, lifted,
 };
 use crate::layout::{Bans, Readme, Role, Row};
 
@@ -890,62 +890,20 @@ pub(super) const ROWS: &[Component] = &[
     // workspace of its own, built by nothing but its script.
     harness("lunarlight-redact-probe"),
     Component {
-        // The quality baseline a project runs in its CI. It starts the
-        // tools, reads its arguments, its environment and the manifest of
-        // pins, and writes the step's summary and a SARIF log, which are the
-        // bans it lifts; it holds every other.
-        bans: Bans::Lifts(&[
-            "std::env::args_os",
-            "std::env::vars_os",
-            "std::fs::read_to_string",
-            "std::fs::write",
-            "std::fs::create_dir_all",
-            "std::fs::remove_dir_all",
-            "std::fs::remove_file",
-            "std::fs::OpenOptions",
-            "std::process::Command",
-        ]),
+        // The quality baseline a project runs in its CI.
+        bans: Bans::Lifts(lifted::CHECK),
         ..Row::new("lunarlight-check", Layer::Tools, Role::Host)
     },
     Component {
         // The command that has a browser on this machine shoot the marked
-        // elements of pages. It starts the browser on a profile it makes
-        // and removes, waits for it to say where it listens, reads its
-        // arguments and the PATH, and writes each PNG and the manifest,
-        // which are the bans it lifts; it holds every other.
-        bans: Bans::Lifts(&[
-            "std::env::args_os",
-            "std::env::vars_os",
-            "std::env::temp_dir",
-            "std::fs::read_to_string",
-            "std::fs::write",
-            "std::fs::create_dir_all",
-            "std::fs::remove_dir_all",
-            "std::thread::sleep",
-            "std::fs::File",
-            "std::process::Command",
-        ]),
+        // elements of pages.
+        bans: Bans::Lifts(lifted::SHOTS),
         ..Row::new("lunarlight-shots", Layer::Tools, Role::Host)
     },
     Component {
         // The command that makes a crate for the browser into the files
-        // `spa` serves. It starts cargo and the pinned tools, reads its
-        // arguments, its environment, the page and what the tools wrote,
-        // keeps a tool it downloaded, and writes the files in place of those
-        // a build before wrote, which are the bans it lifts; it holds every
-        // other.
-        bans: Bans::Lifts(&[
-            "std::env::args_os",
-            "std::env::vars_os",
-            "std::fs::read",
-            "std::fs::read_dir",
-            "std::fs::write",
-            "std::fs::create_dir_all",
-            "std::fs::remove_dir_all",
-            "std::fs::remove_file",
-            "std::fs::rename",
-            "std::process::Command",
-        ]),
+        // `spa` serves.
+        bans: Bans::Lifts(lifted::BUNDLE),
         ..Row::new("lunarlight-bundle", Layer::Tools, Role::Host)
     },
     Component {
