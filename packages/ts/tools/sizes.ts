@@ -326,7 +326,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // lines, which an edit changes in place and which finds a place in it without a scan.
     // Raised for JSON-RPC: a call and a reply written in either version, and each envelope of a
     // request or an answer read strictly, with its flaw, where it is and the id a reply repeats.
-    json: 12_700,
+    json: 13_600,
     // A page's JSON-LD found through an HTML reader that follows the `xml` crate's, near 5,000
     // of it, the names HTML gives characters, near 13,000, its durations and its scripts; JSON,
     // UTF-8 and the units of time are `json`'s, `bytes`' and `units`'.

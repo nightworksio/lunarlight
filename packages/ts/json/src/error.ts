@@ -1,6 +1,9 @@
 // Why a text is not read, where, and on which line.
 
-import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
+import { Refusal, onLine } from '@nightworksio/lunarlight-lines';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * Why a text is not read, or an edit not made, by the name it has in every language: `end`,
@@ -32,26 +35,26 @@ export type Reason =
     | 'range';
 
 /** What each reason means, by the name it has in every language. */
-const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
-    end: () => 'the text ends before the value does',
-    unexpected: () => 'a character stands where JSON allows none',
-    number: () => 'a number is not written as JSON writes one',
-    escape: () => 'a string holds a backslash that starts no escape',
-    surrogate: () => 'an escape names half of a character',
-    control: () => 'a string holds a control character unescaped',
-    trailing: () => 'something follows the value',
-    too_large: (limit) => `the text is longer than ${numbered(limit, 'byte', 'bytes')}`,
-    too_deep: (limit) => `the text nests deeper than ${limit}`,
-    repeated: () => 'an object has a key more than once',
-    overflow: () => 'a number is past the largest double',
-    inexact: () => 'an integer reads as a double written otherwise',
-    not_an_object: () => 'the value is no object',
-    no_path: () => 'the path names no value',
-    mismatch: () => 'the path steps into a value of another kind',
-    key_exists: () => 'the object has that key already',
-    duplicate_key: () => 'the object has that key more than once',
-    spelling: () => 'the new value is not spelled as JSON spells one',
-    range: () => 'a replacement does not fit the text',
+const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
+    end: messages.kindEnd,
+    unexpected: messages.kindUnexpected,
+    number: messages.kindNumber,
+    escape: messages.kindEscape,
+    surrogate: messages.kindSurrogate,
+    control: messages.kindControl,
+    trailing: messages.kindTrailing,
+    too_large: messages.kindTooLarge,
+    too_deep: messages.kindTooDeep,
+    repeated: messages.kindRepeated,
+    overflow: messages.kindOverflow,
+    inexact: messages.kindInexact,
+    not_an_object: messages.kindNotAnObject,
+    no_path: messages.kindNoPath,
+    mismatch: messages.kindMismatch,
+    key_exists: messages.kindKeyExists,
+    duplicate_key: messages.kindDuplicateKey,
+    spelling: messages.kindSpelling,
+    range: messages.kindRange,
 };
 
 /**
@@ -59,13 +62,17 @@ const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
  * and `\r` as a line's end: its `kind` is its reason's name, the word a vector expects, the same in
  * every language. It never quotes the text: a document may hold a credential.
  */
-export class JsonError extends RefusedOnLine<Reason> {
+export class JsonError extends Refusal<Reason> implements Says {
     override readonly name = 'JsonError';
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /**
      * @internal at the byte `at` of `text`, or on the line `text` where that is known.
      */
     constructor(kind: Reason, text: Uint8Array | number, at: number, limit = 0) {
-        super(kind, SAYS[kind](limit), text, at, 'all');
+        const fault = SAID[kind](limit);
+        super(kind, fault.english, text, at, 'all');
+        this.said = onLine(this.line, fault).said;
     }
 }

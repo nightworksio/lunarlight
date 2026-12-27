@@ -6,3 +6,7 @@ sentences = ["kind"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/json/src/messages.ts"

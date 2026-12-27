@@ -406,8 +406,14 @@ describe('a text at its edges', () => {
     });
 
     test('is refused in the words every language says it in', () => {
-        const says = (kind: Reason, limit = 0): string =>
-            new JsonError(kind, new Uint8Array(), 0, limit).message;
+        const says = (kind: Reason, limit = 0): string => {
+            const refused = new JsonError(kind, new Uint8Array(), 0, limit);
+            expect(JSON.parse(JSON.stringify(refused.said))).toMatchObject({
+                id: 'lines.on_line',
+                arguments: { line: 1, fault: { id: `json.kind.${kind}` } },
+            });
+            return refused.message;
+        };
         expect(says('end')).toBe('line 1: the text ends before the value does');
         expect(says('unexpected')).toBe('line 1: a character stands where JSON allows none');
         expect(says('number')).toBe('line 1: a number is not written as JSON writes one');
