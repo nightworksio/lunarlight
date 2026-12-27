@@ -223,8 +223,18 @@ export function loginWithoutScheme(url: string): string | undefined {
         return undefined;
     }
     const host = String(read(url.slice(at)).slice(1).split(/[/?#]/, 1));
-    const versioned = /^v?\d+(?:\.[0-9A-Za-z+-]+)*$/.test(host) && !/^\d+(?:\.\d+){3}$/.test(host);
-    return versioned && !login.includes(':') ? undefined : url.slice(at);
+    return isVersion(host) && !login.includes(':') ? undefined : url.slice(at);
+}
+
+/** Whether `host` is a version, `1.2.3-rc.1` or `v2`, and no address of a machine. */
+function isVersion(host: string): boolean {
+    const [first = '', ...rest] = host.replace(/^v/, '').split('.');
+    const address = rest.length === 3 && [first, ...rest].every((label) => /^\d+$/.test(label));
+    return (
+        /^\d+$/.test(first) &&
+        rest.every((label) => /^[0-9A-Za-z+-]+$/.test(label)) &&
+        (!address || host.startsWith('v'))
+    );
 }
 
 /**

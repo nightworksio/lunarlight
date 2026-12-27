@@ -115,7 +115,12 @@ export function isAKeyName(text: string): boolean {
 
 /** The words of a path segment, each written in one case or with a capital first. */
 export function segmentWords(segment: string): readonly string[] {
-    return segment.match(/[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g) ?? [];
+    const runs = segment.match(/[A-Z]+[a-z\u0080-\uffff]*|[a-z\u0080-\uffff]+/g) ?? [];
+    return runs.flatMap((run) => {
+        // Of several capitals in front of small letters, the last one opens the next word.
+        const opens = run.search(/[a-z\u0080-\uffff]/) - 1;
+        return opens > 0 ? [run.slice(0, opens), run.slice(opens)] : [run];
+    });
 }
 
 /** Whether `word`, in capitals, is a credential's name or ends with one. */

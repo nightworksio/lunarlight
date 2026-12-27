@@ -2,7 +2,7 @@
 // Node and inside workerd.
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { Secret, SecretText } from '../src/index.ts';
+import { Secret, SecretText, pathWithoutCredentials } from '../src/index.ts';
 import { bindingOf } from './bound.ts';
 import { templated } from './templated.ts';
 
@@ -31,6 +31,17 @@ export function wholeOf({ pieces, derived }: Fields): unknown {
 /** What is shown of the URL whose text is the pieces of an input's `address`. */
 export function shownOf({ address }: Fields): string {
     return new SecretText(list(address).map(pieceOf)).withoutCredentials();
+}
+
+/**
+ * What is shown of each of the texts of a vector of `vectors/secret/drawn/`, as the plain text of a
+ * URL and as a path.
+ */
+export function drawn({ texts }: Fields): { address: string; path: string }[] {
+    return list(texts).map((one) => ({
+        address: SecretText.of(text(one)).withoutCredentials(),
+        path: pathWithoutCredentials(text(one)),
+    }));
 }
 
 /** One piece of a text: the text of `plain`, or the secret of a `value`. */

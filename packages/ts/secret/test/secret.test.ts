@@ -18,7 +18,7 @@ import {
     same,
     withoutSecrets,
 } from '../src/index.ts';
-import { KEY_LENGTH } from '../src/key.ts';
+import { KEY_LENGTH, KEY_PIECES } from '../src/key.ts';
 import { SECRET_HEADERS } from '../src/login.ts';
 import { SEGMENT_WORDS } from '../src/names.ts';
 import { answer, places, templated } from './answer.ts';
@@ -135,6 +135,7 @@ test('the words a setting is withheld by, and what a login is read by, are the R
 
 test('the words that name a credential in a path are the Rust crate’s', () => {
     expect(SEGMENT_WORDS).toEqual(tables('secret')['SEGMENT_WORDS']);
+    expect(KEY_PIECES).toEqual(tables('secret')['KEY_PIECES']);
 });
 
 test('a value presented is the one held by every byte, and not repeated or cut short', () => {
