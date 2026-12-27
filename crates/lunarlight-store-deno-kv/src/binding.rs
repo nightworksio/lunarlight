@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Object, TypeError, Uint8Array};
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_store_js::{member, message};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -21,10 +21,10 @@ extern "C" {
     type Atomic;
 
     #[wasm_bindgen(method, catch)]
-    async fn get(this: &Store, key: &Array) -> Result<JsValue, JsValue>;
+    async fn get(this: &Store, key: &Array, options: &Object) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(method, catch)]
-    fn list(this: &Store, selector: &Object) -> Result<Entries, JsValue>;
+    fn list(this: &Store, selector: &Object, options: &Object) -> Result<Entries, JsValue>;
 
     #[wasm_bindgen(method, catch)]
     async fn next(this: &Entries) -> Result<JsValue, JsValue>;
@@ -107,6 +107,10 @@ impl fmt::Debug for DenoKv {
     }
 }
 
+/// Deno answers a strongly consistent read from all that was written before it,
+/// and every read here asks for one.
+impl Current for DenoKv {}
+
 impl Kv for DenoKv {
     fn get(
         &self,
@@ -115,7 +119,7 @@ impl Kv for DenoKv {
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
-            let entry = store.get(&key).await.map_err(failed)?;
+            let entry = store.get(&key, &strong()).await.map_err(failed)?;
             let Some(versionstamp) = stamp(&entry) else {
                 return Ok(None);
             };
@@ -149,7 +153,7 @@ impl Kv for DenoKv {
         let prefix = SendWrapper::new(parts(prefix));
         SendWrapper::new(async move {
             let entries = store
-                .list(&object(&[("prefix", &prefix)]))
+                .list(&object(&[("prefix", &prefix)]), &strong())
                 .map_err(failed)?;
             let mut pairs = Vec::new();
             loop {
@@ -168,6 +172,12 @@ impl Kv for DenoKv {
             }
         })
     }
+}
+
+/// What a read is asked with, so that it is not one Deno may answer late. It is
+/// what Deno does unless it is told otherwise, and is not left to that.
+fn strong() -> Object {
+    object(&[("consistency", &JsValue::from_str("strong"))])
 }
 
 fn parts(key: &[String]) -> Array {

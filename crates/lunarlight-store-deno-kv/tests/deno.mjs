@@ -18,11 +18,16 @@ function counting() {
   let count = 0;
   const id = (key) => JSON.stringify(key);
   const under = (prefix, key) => key.length > prefix.length && prefix.every((part, at) => key[at] === part);
+  const current = (options) => {
+    if (options?.consistency !== "strong") throw new Error("it asks for a read that may be old");
+  };
   return {
-    async get(key) {
+    async get(key, options) {
+      current(options);
       return items.get(id(key)) ?? { key, value: null, versionstamp: null };
     },
-    list({ prefix }) {
+    list({ prefix }, options) {
+      current(options);
       const found = [...items.values()].filter((item) => under(prefix, item.key));
       return {
         async next() {
