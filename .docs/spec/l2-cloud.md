@@ -353,6 +353,9 @@ registries images and packages are published to; the others are in
   validators of what the caller holds. It alone finds `Unchanged`, as a
   `Revisited`; a `304` to a request that carried none is refused as
   `Answered`.
+- A listing whose last page was read is `whole` only where the registry
+  counts no more than its pages listed: Docker Hub's `count` and crates.io's
+  `meta.total`.
 - A next page is followed only below the API it was asked of. One
   anywhere else is sent no request: it ends the listing, which is handed
   over as far as it was read, `whole` false, with `Elsewhere` and its
@@ -364,7 +367,7 @@ registries images and packages are published to; the others are in
   `VendorListing` instead. The credential goes there only where it is
   below the API's base.
 - `Packages::counted` is how many repositories Docker Hub counts in a
-  namespace, and `Namespace::first_page` reads no further, as Docker Hub
+  namespace, or crates of an owner's crates.io does, and `Namespace::first_page` reads no further, as Docker Hub
   refuses the pages past the first hundred without an account. A listing
   that names a package outside the namespace is refused as `Outside`, and
   `Error::named` is that name, what reads as a credential withheld.

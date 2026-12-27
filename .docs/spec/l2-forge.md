@@ -114,6 +114,12 @@ The other engines that speak to a service are in
   takes, so a caller that paces its requests reads the same refusal.
   A connection's page that says there is a next and names no cursor is
   `Malformed`. `vectors/forge/pages/`, `flow/`.
+- A listing is `whole` where its last page was read and the forge counts no
+  more than its pages listed: by GitHub's `total_count`, GitLab's `X-Total`,
+  and Forgejo's `X-Total-Count` or `total_count`. A page with no `Link` is
+  full by the size its own URL asks for, which the listing reads back from
+  it. GitHub lists at most `GITHUB_MOST_FILES` of a pull request's files, so
+  as many are never whole. A poll that ends short of the count is `cut`.
 - A listing of issues, pull requests, commits, releases, an owner's
   activity or a repository's alerts is read back by a poll with
   `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
