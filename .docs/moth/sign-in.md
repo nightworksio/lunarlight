@@ -82,6 +82,46 @@ fn add(
 }
 ```
 
+`keep` is the one to write with care. Between the read of a password and the
+write of a new one, a reset can keep another. So the `WHERE` names the hash
+that was judged, and the count of rows says whether it was there still:
+
+<!-- from: crates/lunarlight-moth-auth/tests/accounts.rs -->
+
+```rust
+const KEEP: &str = "UPDATE accounts SET hash = $1 \
+    WHERE id = $2 AND hash IS NOT DISTINCT FROM $3";
+```
+
+<!-- from: crates/lunarlight-moth-auth/tests/accounts.rs -->
+
+```rust
+async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+    let was = new.was().map(Secret::expose);
+    let params = (new.hash().expose(), id(subject)?, was);
+    let changed = self.0.change(KEEP, params).await.map_err(unkept)?;
+    Ok(changed == 1)
+}
+```
+
+An account with no password has a `NULL` there, which `=` never matches: hence
+`IS NOT DISTINCT FROM`, in Postgres and in SQLite, or `<=>` in MySQL. A `SELECT`
+that compares and an `UPDATE` after it are two steps, and a reset fits between.
+
+Nothing tells you that a `keep` leaves this out, so hold your accounts to
+`accounts_conformance` of `lunarlight-testkit`, over a database of the test's
+own. Of two that write at once, the first has to win and the second be told:
+
+<!-- from: crates/lunarlight-moth-auth/tests/accounts.rs -->
+
+```rust
+let accounts = table().await;
+accounts_conformance().run(&accounts).await.unwrap();
+```
+
+Where you have accounts with no password, make one and hand its subject to
+`first_password`, which asks that its first is kept, and kept once.
+
 A handler hands the ports over as `PasswordPorts`:
 
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
