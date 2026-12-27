@@ -252,6 +252,27 @@ func textOf(listed any) (secret.Text, error) {
 	return secret.TextOf(pieces...), nil
 }
 
+// drawn is what is shown of each of the texts of a vector of drawn/, as the
+// plain text of a URL and as a path.
+func drawn(given map[string]any) (any, error) {
+	values, err := fields(given, "texts")
+	if err != nil {
+		return nil, err
+	}
+	texts, ok := vectors.Texts(values[0])
+	if !ok {
+		return nil, fmt.Errorf("texts is no list of texts")
+	}
+	shown := make([]any, 0, len(texts))
+	for _, text := range texts {
+		shown = append(shown, map[string]any{
+			"address": secret.TextOf(secret.Plain(text)).WithoutCredentials(),
+			"path":    secret.PathWithoutCredentials(text),
+		})
+	}
+	return map[string]any{"ok": shown}, nil
+}
+
 // shownOf is what is shown of the URL of a vector of address/.
 func shownOf(given map[string]any) (any, error) {
 	values, err := fields(given, "address")
@@ -354,6 +375,8 @@ func answer(name string, given map[string]any) (any, error) {
 			return nil, fmt.Errorf("path is no text")
 		}
 		return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
+	case "drawn":
+		return drawn(given)
 	case "setting":
 		values, err := fields(given, "name")
 		if err != nil {

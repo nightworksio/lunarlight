@@ -18,6 +18,8 @@ const (
 	mostNumber = 4
 	// commitLength is the length of a commit's hash.
 	commitLength = 40
+	// joints is what parts the pieces of a name or of a key.
+	joints = "_:.=+-"
 )
 
 // kinds is the kinds of characters a text holds.
@@ -43,7 +45,7 @@ func (k *kinds) add(text string) {
 func isDigit(b byte) bool { return '0' <= b && b <= '9' }
 
 // joinsPieces answers whether a byte parts the pieces of a name or of a key.
-func joinsPieces(b byte) bool { return strings.IndexByte("_:.=+-", b) >= 0 }
+func joinsPieces(b byte) bool { return strings.IndexByte(joints, b) >= 0 }
 
 // holdsOnly answers whether every byte of text is one holds takes.
 func holdsOnly(text string, holds func(byte) bool) bool {

@@ -46,6 +46,19 @@ func TestTheWordsOfASegmentAreTheCrates(t *testing.T) {
 	}
 }
 
+// What tells a key from a name is the crate's.
+func TestThePiecesOfAKeyAreTheCrates(t *testing.T) {
+	pieces, ok := vectors.Tables(t, "secret")["KEY_PIECES"].(map[string]any)
+	if !ok || pieces["JOINTS"] != joints {
+		t.Fatalf("the joints are %q, and the crate's %v", joints, pieces["JOINTS"])
+	}
+	for key, own := range map[string]int64{"COMMIT": commitLength, "MOST_NUMBER": mostNumber, "SHORT": shortPiece} {
+		if crates, ok := vectors.Int(pieces[key]); !ok || crates != own {
+			t.Errorf("%s is %d, and the crate's %v", key, own, pieces[key])
+		}
+	}
+}
+
 // Every code point is alphabetic, lowercase, a number and white space
 // exactly where the crate's Rust says, whatever Unicode the Go that runs
 // this knows.
