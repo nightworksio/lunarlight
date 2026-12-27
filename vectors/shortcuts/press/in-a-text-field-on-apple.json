@@ -85,9 +85,7 @@
           "held": [
             "Meta"
           ],
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -98,9 +96,7 @@
           "held": [
             "Alt"
           ],
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {

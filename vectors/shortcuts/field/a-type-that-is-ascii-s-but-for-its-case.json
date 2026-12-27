@@ -17,8 +17,8 @@
   },
   "expect": {
     "ok": [
-      true,
-      false
+      "text",
+      null
     ]
   }
 }

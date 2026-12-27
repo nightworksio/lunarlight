@@ -82,9 +82,7 @@
         "press": {
           "key": "j",
           "code": "KeyJ",
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -102,9 +100,7 @@
           "held": [
             "Control"
           ],
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -115,9 +111,7 @@
           "held": [
             "Control"
           ],
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -125,9 +119,7 @@
         "press": {
           "key": "b",
           "code": "KeyB",
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -138,9 +130,7 @@
           "held": [
             "Control"
           ],
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -158,9 +148,7 @@
         "press": {
           "key": "Escape",
           "code": "Escape",
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -168,9 +156,7 @@
         "press": {
           "key": "F13",
           "code": "F13",
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -181,9 +167,7 @@
           "held": [
             "Alt"
           ],
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       }
     ]

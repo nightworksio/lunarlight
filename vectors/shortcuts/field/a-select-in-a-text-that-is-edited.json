@@ -1,0 +1,30 @@
+{
+  "component": "shortcuts",
+  "case": "field/a-select-in-a-text-that-is-edited",
+  "input": {
+    "elements": [
+      [
+        "select",
+        "",
+        true
+      ],
+      [
+        "SELECT",
+        "select-multiple",
+        false
+      ],
+      [
+        "option",
+        "",
+        false
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      "select",
+      "select",
+      null
+    ]
+  }
+}

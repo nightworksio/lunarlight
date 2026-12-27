@@ -1,0 +1,161 @@
+{
+  "component": "shortcuts",
+  "case": "press/declined-while-its-key-is-down",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "F13",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "F14",
+        "scope": "page",
+        "keys": [
+          "F14"
+        ],
+        "repeats": true
+      },
+      {
+        "does": "F15 F16",
+        "scope": "page",
+        "keys": [
+          "F15 F16"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "decline": true
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "decline": true
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "F14",
+          "code": "F14",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "decline": true
+      },
+      {
+        "at_ms": 7,
+        "press": {
+          "key": "F15",
+          "code": "F15"
+        }
+      },
+      {
+        "at_ms": 8,
+        "press": {
+          "key": "F15",
+          "code": "F15",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 9,
+        "press": {
+          "key": "F16",
+          "code": "F16"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "F13"
+      },
+      null,
+      "passed",
+      "passed",
+      {
+        "act": "F13"
+      },
+      "kept",
+      {
+        "act": "F14"
+      },
+      null,
+      {
+        "act": "F14"
+      },
+      null,
+      "begun",
+      "kept",
+      {
+        "act": "F15 F16"
+      }
+    ]
+  }
+}

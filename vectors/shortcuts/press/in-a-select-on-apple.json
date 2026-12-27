@@ -1,0 +1,400 @@
+{
+  "component": "shortcuts",
+  "case": "press/in-a-select-on-apple",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "Alt+ArrowDown",
+        "scope": "page",
+        "keys": [
+          "Alt+ArrowDown"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Primary+End",
+        "scope": "page",
+        "keys": [
+          "Primary+End"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Alt+PageUp",
+        "scope": "page",
+        "keys": [
+          "Alt+PageUp"
+        ],
+        "takes_over": true,
+        "typing": "always"
+      },
+      {
+        "does": "Alt+Home",
+        "scope": "page",
+        "keys": [
+          "Alt+Home"
+        ],
+        "takes_over": true,
+        "typing": "never"
+      },
+      {
+        "does": "Primary+Enter",
+        "scope": "page",
+        "keys": [
+          "Primary+Enter"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Alt+Enter",
+        "scope": "page",
+        "keys": [
+          "Alt+Enter"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Alt+at:Digit7",
+        "scope": "page",
+        "keys": [
+          "Alt+at:Digit7"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Alt+F13",
+        "scope": "page",
+        "keys": [
+          "Alt+F13"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "apple",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "ArrowDown",
+          "code": "ArrowDown",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "End",
+          "code": "End",
+          "held": [
+            "Meta"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "PageUp",
+          "code": "PageUp",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "Home",
+          "code": "Home",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Meta"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "ArrowDown",
+          "code": "ArrowDown",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "End",
+          "code": "End",
+          "held": [
+            "Meta"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 7,
+        "press": {
+          "key": "PageUp",
+          "code": "PageUp",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 8,
+        "press": {
+          "key": "Home",
+          "code": "Home",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 9,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Meta"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 10,
+        "press": {
+          "key": "ArrowDown",
+          "code": "ArrowDown",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 11,
+        "press": {
+          "key": "End",
+          "code": "End",
+          "held": [
+            "Meta"
+          ]
+        }
+      },
+      {
+        "at_ms": 12,
+        "press": {
+          "key": "PageUp",
+          "code": "PageUp",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 13,
+        "press": {
+          "key": "Home",
+          "code": "Home",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 14,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Meta"
+          ]
+        }
+      },
+      {
+        "at_ms": 15,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 16,
+        "press": {
+          "key": "¶",
+          "code": "Digit7",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 17,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 18,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 19,
+        "press": {
+          "key": "¶",
+          "code": "Digit7",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 20,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 21,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 22,
+        "press": {
+          "key": "¶",
+          "code": "Digit7",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 23,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "held": [
+            "Alt"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "Alt+ArrowDown"
+      },
+      {
+        "act": "Primary+End"
+      },
+      {
+        "act": "Alt+PageUp"
+      },
+      "passed",
+      {
+        "act": "Primary+Enter"
+      },
+      "passed",
+      "passed",
+      {
+        "act": "Alt+PageUp"
+      },
+      "passed",
+      {
+        "act": "Primary+Enter"
+      },
+      {
+        "act": "Alt+ArrowDown"
+      },
+      {
+        "act": "Primary+End"
+      },
+      {
+        "act": "Alt+PageUp"
+      },
+      {
+        "act": "Alt+Home"
+      },
+      {
+        "act": "Primary+Enter"
+      },
+      "passed",
+      "passed",
+      {
+        "act": "Alt+F13"
+      },
+      "passed",
+      "passed",
+      {
+        "act": "Alt+F13"
+      },
+      {
+        "act": "Alt+Enter"
+      },
+      {
+        "act": "Alt+at:Digit7"
+      },
+      {
+        "act": "Alt+F13"
+      }
+    ]
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "component": "shortcuts",
+  "case": "press/in-a-select",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "Alt+ArrowDown",
+        "scope": "page",
+        "keys": [
+          "Alt+ArrowDown"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Primary+End",
+        "scope": "page",
+        "keys": [
+          "Primary+End"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "Alt+PageUp",
+        "scope": "page",
+        "keys": [
+          "Alt+PageUp"
+        ],
+        "takes_over": true,
+        "typing": "always"
+      },
+      {
+        "does": "Alt+Home",
+        "scope": "page",
+        "keys": [
+          "Alt+Home"
+        ],
+        "takes_over": true,
+        "typing": "never"
+      },
+      {
+        "does": "Primary+Enter",
+        "scope": "page",
+        "keys": [
+          "Primary+Enter"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "ArrowDown",
+          "code": "ArrowDown",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "End",
+          "code": "End",
+          "held": [
+            "Control"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "PageUp",
+          "code": "PageUp",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "Home",
+          "code": "Home",
+          "held": [
+            "Alt"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Control"
+          ],
+          "typing": "text"
+        }
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "ArrowDown",
+          "code": "ArrowDown",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "End",
+          "code": "End",
+          "held": [
+            "Control"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 7,
+        "press": {
+          "key": "PageUp",
+          "code": "PageUp",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 8,
+        "press": {
+          "key": "Home",
+          "code": "Home",
+          "held": [
+            "Alt"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 9,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Control"
+          ],
+          "typing": "select"
+        }
+      },
+      {
+        "at_ms": 10,
+        "press": {
+          "key": "ArrowDown",
+          "code": "ArrowDown",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 11,
+        "press": {
+          "key": "End",
+          "code": "End",
+          "held": [
+            "Control"
+          ]
+        }
+      },
+      {
+        "at_ms": 12,
+        "press": {
+          "key": "PageUp",
+          "code": "PageUp",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 13,
+        "press": {
+          "key": "Home",
+          "code": "Home",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 14,
+        "press": {
+          "key": "Enter",
+          "code": "Enter",
+          "held": [
+            "Control"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "Alt+ArrowDown"
+      },
+      {
+        "act": "Primary+End"
+      },
+      {
+        "act": "Alt+PageUp"
+      },
+      "passed",
+      {
+        "act": "Primary+Enter"
+      },
+      "passed",
+      "passed",
+      {
+        "act": "Alt+PageUp"
+      },
+      "passed",
+      {
+        "act": "Primary+Enter"
+      },
+      {
+        "act": "Alt+ArrowDown"
+      },
+      {
+        "act": "Primary+End"
+      },
+      {
+        "act": "Alt+PageUp"
+      },
+      {
+        "act": "Alt+Home"
+      },
+      {
+        "act": "Primary+Enter"
+      }
+    ]
+  }
+}

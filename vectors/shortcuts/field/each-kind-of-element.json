@@ -62,17 +62,17 @@
   },
   "expect": {
     "ok": [
-      true,
-      true,
-      true,
-      false,
-      false,
-      false,
-      true,
-      true,
-      false,
-      false,
-      true
+      "text",
+      "text",
+      "text",
+      null,
+      null,
+      null,
+      "text",
+      "select",
+      null,
+      null,
+      "text"
     ]
   }
 }

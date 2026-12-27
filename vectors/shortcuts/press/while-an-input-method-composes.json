@@ -48,9 +48,7 @@
         "press": {
           "key": "Escape",
           "code": "Escape",
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -59,9 +57,9 @@
           "key": "Escape",
           "code": "Escape",
           "is": [
-            "typing",
             "composing"
-          ]
+          ],
+          "typing": "text"
         }
       },
       {
@@ -70,9 +68,7 @@
           "key": "Escape",
           "code": "Escape",
           "key_code": 229,
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
@@ -88,9 +84,7 @@
           "key": "Escape",
           "code": "Escape",
           "key_code": 27,
-          "is": [
-            "typing"
-          ]
+          "typing": "text"
         }
       },
       {
