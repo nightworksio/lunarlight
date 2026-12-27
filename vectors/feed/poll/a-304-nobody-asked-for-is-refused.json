@@ -1,0 +1,31 @@
+{
+  "component": "feed",
+  "case": "poll/a-304-nobody-asked-for-is-refused",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"3\""
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}
