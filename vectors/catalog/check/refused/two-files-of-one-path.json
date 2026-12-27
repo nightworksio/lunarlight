@@ -1,0 +1,15 @@
+{
+  "component": "catalog",
+  "case": "check/refused/two-files-of-one-path",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n\n[[written]]\nlanguage = \"rust\"\nfile = \"src/messages.rs\"\n\n[[written]]\nlanguage = \"rust\"\nfile = \"./src/messages.rs\"\n",
+      "en.toml": "[tag.long]\nnote = \"Said.\"\nmessage = 'it is long'\n"
+    }
+  },
+  "expect": {
+    "error": "repeated_file",
+    "file": "catalog.toml",
+    "line": 9
+  }
+}

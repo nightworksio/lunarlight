@@ -1,0 +1,29 @@
+{
+  "component": "catalog",
+  "case": "check/a-group-of-no-message",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\nsentences = [\"tags\"]\n\n[features]\ntag = [\"one\"]\n\"tag.lon\" = [\"two\"]\n\n[[written]]\nlanguage = \"rust\"\nfile = \"src/messages.rs\"\ngroups = [\"tag.long\", \"tab\"]\n",
+      "en.toml": "[tag.long]\nnote = \"Said.\"\nmessage = 'it is long'\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "unknown_group",
+        "file": "catalog.toml",
+        "id": "acme.tags"
+      },
+      {
+        "kind": "unknown_group",
+        "file": "catalog.toml",
+        "id": "acme.tag.lon"
+      },
+      {
+        "kind": "unknown_group",
+        "file": "catalog.toml",
+        "id": "acme.tab"
+      }
+    ]
+  }
+}
