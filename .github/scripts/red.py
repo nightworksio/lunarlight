@@ -47,6 +47,7 @@ WINDOWS = {
     "python": datetime.timedelta(hours=26),
     "pins": datetime.timedelta(days=8),
     "codeql": datetime.timedelta(days=8),
+    "kit": datetime.timedelta(days=8),
 }
 RED = {"failure", "timed_out", "startup_failure"}
 # A run cancelled, skipped or waiting on a person says nothing either way.

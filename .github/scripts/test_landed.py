@@ -126,6 +126,24 @@ class Landed(unittest.TestCase):
         self.assertEqual(self.answer(pull="failure", workflow="fuzz.yml"), "")
         self.assertEqual(self.answer(against=self.aside, workflow="fuzz.yml"), "")
 
+    def test_the_kit_s_run_asks_everything_so_the_one_that_passed_on_the_head_is_enough(self):
+        for main in ("success", "failure", "cancelled", None):
+            with self.subTest(main=main):
+                self.assertEqual(self.answer(main=main, workflow="kit.yml"), self.head)
+
+    def test_a_kit_no_pull_request_s_run_passed_on_is_run_by_the_push(self):
+        """What is broken and lands all the same is asked, and fails, on main."""
+        for conclusion in ("failure", "cancelled", None):
+            with self.subTest(conclusion=conclusion):
+                self.assertEqual(self.answer(pull=conclusion, workflow="kit.yml"), "")
+        self.assertEqual(self.answer(against=self.aside, workflow="kit.yml"), "")
+        self.assertEqual(self.answer(owner="someone/lunarlight", workflow="kit.yml"), "")
+        self.assertEqual(self.answer(before=self.aside, workflow="kit.yml"), "")
+        self.assertEqual(self.answer(answers={}, workflow="kit.yml"), "")
+        for event in ("schedule", "workflow_dispatch", "pull_request"):
+            with self.subTest(event=event):
+                self.assertEqual(self.answer(event=event, workflow="kit.yml"), "")
+
     def test_the_jobs_of_the_other_workflows_are_theirs(self):
         for workflow, job, asked in [
             ("php.yml", "php-ext 8.4", " php"), ("php.yml", "php-ext features", " php"),
@@ -160,7 +178,7 @@ class Landed(unittest.TestCase):
         self.assertEqual(self.answer(answers={}), "")
 
     def test_anything_but_a_workflow_it_answers_for_is_refused(self):
-        for arguments in ([], ["ci"], ["../ci.yml"], ["kit.yml"], ["ci.yml", "x"]):
+        for arguments in ([], ["ci"], ["../ci.yml"], ["codeql.yml"], ["ci.yml", "x"]):
             with self.subTest(arguments=arguments):
                 run = subprocess.run([sys.executable, str(SCRIPT), *arguments], capture_output=True, check=False)
                 self.assertEqual(run.returncode, 2)
@@ -211,6 +229,28 @@ class Workflows(unittest.TestCase):
         for step in changed[changed.index("      - id: reached\n"):].split("\n      - ")[1:]:
             with self.subTest(step=step.splitlines()[0]):
                 self.assertRegex(step, r"^if: (steps\.reached\.outputs\.any == 'yes'|failure\(\))\n")
+        self.assertRegex(text, r"(?m)^  schedule:$")
+
+    def test_a_landed_push_calls_no_kit_and_every_other_run_calls_each_with_everything(self):
+        text = (ROOT / ".github/workflows/kit.yml").read_text()
+        jobs = dict(re.findall(r"(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)", text.split("\njobs:\n", 1)[1]))
+        first = jobs.pop("landed")
+        self.assertIn('run: python3 .github/scripts/landed.py kit.yml >> "$GITHUB_OUTPUT"\n', first)
+        self.assertIn("      commit: ${{ steps.landed.outputs.commit }}\n", first)
+        self.assertIn("name: checked-against-${{ steps.against.outputs.base }}\n", first)
+        self.assertIn('if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}"', first)
+        self.assertNotIn("continue-on-error", first)
+        for name, body in jobs.items():
+            with self.subTest(job=name):
+                if name.endswith("outcomes"):
+                    # It says so where a call did not run, and is passed over only where all of them are.
+                    self.assertRegex(body, r"^    needs: \[landed, ")
+                    self.assertIn("    if: ${{ !cancelled() && needs.landed.outputs.commit == '' }}\n", body)
+                    continue
+                self.assertTrue(body.startswith("    needs: landed\n"
+                                                "    if: ${{ needs.landed.outputs.commit == '' }}\n"))
+                # Whatever main left red, the run that passed on the head asked it.
+                self.assertIn("      dry-run: true\n" if name.startswith("train-") else "      everything: true\n", body)
         self.assertRegex(text, r"(?m)^  schedule:$")
 
     def test_each_workflow_asks_of_itself_and_keeps_what_it_was_checked_against(self):

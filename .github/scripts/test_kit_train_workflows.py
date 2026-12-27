@@ -125,7 +125,7 @@ class Workflows(unittest.TestCase):
                 self.assertIn("      dry-run: true\n", called)
                 self.assertIn("      push-runs: none\n      sweeps: none\n      fill: false\n", called)
         outcomes = job(text, "train-outcomes")
-        self.assertIn(f"    needs: [{', '.join(calls)}]\n", outcomes)
+        self.assertIn(f"    needs: [{', '.join(['landed', *calls])}]\n", outcomes)
         expected = re.search(r"EXPECTED: \|\n((?:            .*\n)+)", outcomes).group(1).split("\n")
         self.assertEqual([line.split()[0] for line in expected if line.strip()], calls)
 

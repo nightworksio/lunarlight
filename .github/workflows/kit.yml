@@ -25,6 +25,11 @@
 # paths to every script the kit's workflows and actions name, and EXPECTED
 # to every tier each call runs.
 #
+# Each run asks everything, so a push that lands the very commit a pull
+# request's run passed on calls nothing again (landed.py). What a run finds
+# with no change to blame, as a tool or a registry that answers otherwise,
+# is found by the weekly run, and the ci-red issue names it.
+#
 # The workflows' own checks are not asked of the projects, which hold no
 # workflow; the gate's smoke tier runs them over this repository. Nothing
 # is kept between runs, and mutants and vectors take everything, so each
@@ -43,6 +48,7 @@ on:
       - .github/scripts/bounded.sh
       - .github/scripts/green-base.sh
       - .github/scripts/install-tool.sh
+      - .github/scripts/landed.py
       - .github/tools.json
       - .github/scripts/miniflare.sh
       - .github/scripts/mutants.sh
@@ -57,6 +63,8 @@ on:
   push:
     branches: [main]
     paths: *paths
+  schedule:
+    - cron: "0 5 * * 3"
   workflow_dispatch:
 
 permissions:
@@ -69,8 +77,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether the push lands a commit its pull request's run passed on, whose
+  # calls are then passed over, and on a pull request, what it was checked
+  # against, for the push that lands it.
+  landed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.landed.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: landed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/landed.py kit.yml >> "$GITHUB_OUTPUT"
+      # What landed.py reads once this commit has landed on main, as ci.yml
+      # keeps it.
+      - id: against
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          printf '%s\n' "$BASE" > "${RUNNER_TEMP}/checked-against"
+          if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ steps.against.outputs.base != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checked-against-${{ steps.against.outputs.base }}
+          path: ${{ runner.temp }}/checked-against
+          retention-days: 30
+          overwrite: true
+
   # examples/ci/rust as it is, which passes every tier of kit-rust.yml.
   rust:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -91,6 +140,8 @@ jobs:
       vectors-components: add
 
   rust-mutant:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -107,6 +158,8 @@ jobs:
       cache: false
 
   rust-uncovered:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -124,6 +177,8 @@ jobs:
       coverage: cargo llvm-cov --all-features --locked --fail-under-lines 100 --ignore-filename-regex 'examples/vectors[.]rs$'
 
   rust-secret:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -140,6 +195,8 @@ jobs:
       cache: false
 
   rust-typo:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -157,6 +214,8 @@ jobs:
 
   # examples/ci/ts as it is, which passes every tier of kit-ts.yml.
   ts:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -176,6 +235,8 @@ jobs:
       vectors-components: add
 
   ts-mutant:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -192,6 +253,8 @@ jobs:
       node-directory: examples/ci/ts
 
   ts-uncovered:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -208,6 +271,8 @@ jobs:
       node-directory: examples/ci/ts
 
   ts-secret:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -224,6 +289,8 @@ jobs:
       node-directory: examples/ci/ts
 
   ts-typo:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -241,6 +308,8 @@ jobs:
 
   # examples/ci/php as it is, which passes every tier of kit-php.yml.
   php:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -259,6 +328,8 @@ jobs:
       vectors-components: add
 
   php-mutant:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -274,6 +345,8 @@ jobs:
       workflows: false
 
   php-uncovered:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -289,6 +362,8 @@ jobs:
       workflows: false
 
   php-secret:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -304,6 +379,8 @@ jobs:
       workflows: false
 
   php-typo:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: read
       actions: read
@@ -321,6 +398,8 @@ jobs:
   # The release train's dry runs over the Rust project, each with a
   # history of its own, which train-outcomes holds to what each must plan.
   train-first:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: write
       pull-requests: write
@@ -338,6 +417,8 @@ jobs:
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   train-patch:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: write
       pull-requests: write
@@ -355,6 +436,8 @@ jobs:
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   train-minor:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: write
       pull-requests: write
@@ -372,6 +455,8 @@ jobs:
       set-version: printf '%s\n' "$VERSION" > VERSION
 
   train-nothing:
+    needs: landed
+    if: ${{ needs.landed.outputs.commit == '' }}
     permissions:
       contents: write
       pull-requests: write
@@ -391,8 +476,8 @@ jobs:
   # What each dry run of the train planned: its version, its tag and how
   # many files its release would write, against what is expected of it.
   train-outcomes:
-    needs: [train-first, train-patch, train-minor, train-nothing]
-    if: ${{ !cancelled() }}
+    needs: [landed, train-first, train-patch, train-minor, train-nothing]
+    if: ${{ !cancelled() && needs.landed.outputs.commit == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -407,24 +492,25 @@ jobs:
         run: |
           import json, os, sys
           needs = json.loads(os.environ["NEEDS"])
-          wrong = 0
+          wrong = planned = 0
           for line in os.environ["EXPECTED"].split("\n"):
               if not line.strip():
                   continue
               call, *wanted = line.split()
+              planned += 1
               job = needs.get(call, {})
               outputs = job.get("outputs") or {}
               found = [outputs.get(name) or "-" for name in ["version", "planned", "files"]]
               if job.get("result") != "success" or found != wanted:
                   print(f"::error::{call} ended {job.get('result')} and planned {' '.join(found)}, and {' '.join(wanted)} is expected")
                   wrong = 1
-          print(f"{len(needs)} dry runs of the train planned as expected" if not wrong else "")
+          print(f"{planned} dry runs of the train planned as expected" if not wrong else "")
           sys.exit(wrong)
 
   # How each tier of each call ended, against what is expected of it.
   outcomes:
-    needs: [rust, rust-mutant, rust-uncovered, rust-secret, rust-typo, ts, ts-mutant, ts-uncovered, ts-secret, ts-typo, php, php-mutant, php-uncovered, php-secret, php-typo]
-    if: ${{ !cancelled() }}
+    needs: [landed, rust, rust-mutant, rust-uncovered, rust-secret, rust-typo, ts, ts-mutant, ts-uncovered, ts-secret, ts-typo, php, php-mutant, php-uncovered, php-secret, php-typo]
+    if: ${{ !cancelled() && needs.landed.outputs.commit == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

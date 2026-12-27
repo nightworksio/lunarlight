@@ -81,6 +81,12 @@ class Outcomes(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout)
         self.assertIn("2 tiers ended as expected", run.stdout)
 
+    def test_a_landed_job_beside_the_calls_is_no_call(self):
+        landed = {"result": "success", "outputs": {"commit": ""}}
+        self.assertEqual(outcomes({**self.needs(), "landed": landed}, self.WANTED).returncode, 0)
+        run = outcomes({**self.needs(), "landed": {"result": "failure", "outputs": {}}}, self.WANTED)
+        self.assertEqual(run.returncode, 1)
+
     def test_a_twin_that_passes_its_tier_fails_the_run(self):
         run = outcomes(self.needs(mutants="success"), self.WANTED)
         self.assertEqual(run.returncode, 1)
@@ -159,7 +165,7 @@ class Workflow(unittest.TestCase):
     def test_the_outcomes_job_needs_every_call(self):
         needs = re.search(r"^  outcomes:\n    needs: \[(.*)\]$", KIT.read_text(), re.M)
         self.assertIsNotNone(needs)
-        self.assertEqual(needs.group(1).split(", "), list(calls()))
+        self.assertEqual(needs.group(1).split(", "), ["landed", *calls()])
 
     def test_it_runs_where_a_script_the_kit_names_changes(self):
         """Every script the kit's workflows and the actions name, and each

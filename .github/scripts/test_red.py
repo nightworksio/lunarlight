@@ -68,7 +68,8 @@ def green() -> dict:
         "ci": [run(2, "push", "success", "2026-12-09T11:00:00Z"),
                run(1, "schedule", "success", "2026-12-09T02:17:00Z")],
         "security": [run(3, "push", "success", "2026-12-09T11:00:00Z")],
-        "kit": [run(19, "push", "success", "2026-12-09T11:00:00Z")],
+        "kit": [run(19, "push", "success", "2026-12-09T11:00:00Z"),
+                run(22, "schedule", "success", "2026-12-09T05:00:00Z")],
         "sonar": [run(4, "push", "success", "2026-12-09T11:00:00Z")],
         "fuzz": [run(5, "schedule", "success", "2026-12-09T03:47:00Z")],
         "whole": [run(6, "schedule", "success", "2026-12-09T03:41:00Z")],
@@ -105,6 +106,13 @@ class Reading(unittest.TestCase):
         runs = green()
         runs["ci"][1] = run(1, "schedule", "failure", "2026-12-09T02:17:00Z")
         self.assertEqual(reds(Fake(runs)), ["ci scheduled"])
+
+    def test_a_push_does_not_answer_for_the_weekly_run_that_alone_fails_for_what_no_push_brought(self):
+        for workflow in ("codeql", "kit"):
+            state = green()
+            state[workflow][1]["conclusion"] = "failure"
+            with self.subTest(workflow=workflow):
+                self.assertEqual(reds(Fake(state)), [f"{workflow} scheduled"])
 
     def test_a_night_of_whole_answers_only_for_its_own_day(self):
         runs = green()

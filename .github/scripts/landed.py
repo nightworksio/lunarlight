@@ -16,8 +16,10 @@ empty where any of this does not hold, so the push runs everything:
   runs is asked by being run. One that is not listed, such as one the
   others wait for, asks everything, and so does a run that was cancelled or has
   not ended, since what it did not reach is not told apart. A workflow
-  whose push asks of its own change alone (OWN), as fuzz.yml's does, was
-  left nothing by BEFORE, and its run there is not read;
+  that BEFORE's run leaves nothing to ask (OWN) is not read there: fuzz.yml's
+  push asks of its own change alone, and kit.yml's run asks everything of
+  the tree it is of, a pull request's as a push's, so the one that passed
+  on the new head answered for all of it;
 - a run of <workflow file> for a pull request of this repository passed on
   the new head, against a base that BEFORE holds. GitHub forgets the base
   of a run once its pull request is closed, so the run keeps it as the name
@@ -66,9 +68,9 @@ JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
         (r"wheel .+", ("wheels",)),
     ],
 }
-# The workflows whose push run asks of what the push changed and of nothing a
-# push before it left.
-OWN = ("fuzz.yml",)
+# The workflows a push before leaves nothing to ask: fuzz.yml asks of what a
+# push changed, and kit.yml everything on every run.
+OWN = ("fuzz.yml", "kit.yml")
 PAGE = 100
 COMMIT = re.compile(r"[0-9a-f]{40}")
 KEPT = re.compile(r"checked-against-([0-9a-f]{40})")
