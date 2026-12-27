@@ -12,7 +12,7 @@ import { Url } from '@nightworksio/lunarlight-url';
 
 const url = Url.parse('HTTPS://user:pa55@EXAMPLE.com:443/a/../b?q#f');
 url.exposeHref(); // 'https://user:pa55@example.com/b?q#f'
-String(url); // 'https://[REDACTED]@example.com/b?q#f', as JSON and Node's inspector show it
+String(url); // 'https://[REDACTED]@example.com/b?[REDACTED]', as JSON and Node's inspector show it
 url.host(); // { kind: 'domain', text: 'example.com' }
 url.query(); // 'q'; '' for `a?`, and undefined where there is none
 url.join('../c').path(); // '/c'

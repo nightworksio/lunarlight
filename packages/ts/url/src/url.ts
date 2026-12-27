@@ -1,8 +1,8 @@
 // A URL read as the WHATWG URL Standard reads one, through the platform's own `URL`, which reads
 // it by the same standard, with the parts the Rust crate `lunarlight-url` holds told apart where
-// the platform's API runs them together, and its login redacted wherever it is shown.
+// the platform's API runs them together, and its login and query withheld wherever it is shown.
 
-import { REDACTED, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
+import { REDACTED, inspectedAsRedacted, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import { SPECIAL_SCHEMES } from './tables.ts';
 
@@ -87,8 +87,10 @@ inspectedAsRedacted(Userinfo);
 /**
  * A URL, read as the URL Standard reads one, as the crate reads it: by the platform's `URL`.
  *
- * Its login is shown by nothing but a method whose name starts with `expose`: its string, its JSON
- * and what Node's inspector prints write the URL with its username and password as `[REDACTED]`.
+ * Its login is given by nothing but a method whose name starts with `expose`. Its string, its JSON
+ * and what Node's inspector prints write the URL with its login, its whole query, a fragment of
+ * parameters and a key in its path as `[REDACTED]`; a caller that shows a query takes it by
+ * {@link Url.query}.
  */
 export class Url {
     readonly #url: URL;
@@ -237,15 +239,9 @@ export class Url {
         return this.#url.origin;
     }
 
-    /** The URL's text with its login, where it has one, written as `[REDACTED]`. */
+    /** The URL's text with every place a credential may stand in written as `[REDACTED]`. */
     redacted(): string {
-        const { href, username, password } = this.#url;
-        if (username === '' && password === '') {
-            return href;
-        }
-        const start = this.#url.protocol.length + 2;
-        const at = href.indexOf('@', start);
-        return `${href.slice(0, start)}${REDACTED}${href.slice(at)}`;
+        return withoutCredentials(this.#url.href);
     }
 
     toString(): string {

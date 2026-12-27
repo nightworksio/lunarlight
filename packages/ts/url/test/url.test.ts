@@ -98,4 +98,7 @@ test('a login is shown by nothing but what exposes it', () => {
     );
     expect(Url.parse('https://example.com/').userinfo()).toBeUndefined();
     expect(Url.parse('https://example.com/').toString()).toBe('https://example.com/');
+    const queried = Url.parse('https://example.com/a?token=given');
+    expect(String(queried)).toBe('https://example.com/a?[REDACTED]');
+    expect(queried.query()).toBe('token=given');
 });
