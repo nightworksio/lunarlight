@@ -166,6 +166,16 @@ read. Vectors under `vectors/shortcuts/`.
   active row that is gone hands it to the next after it that stays, or else
   to the nearest before it, or else to the first there is. `emptied` says
   that there is none.
+- `mark` is where a person is in a list, for one that is made anew: the
+  active row and its place, and the rows in view with their heights. Those
+  are some twenty rows, whatever the length of the list.
+- `resume` is given a mark before a row is measured. The active row stands
+  where it stood, and Tab reaches it. The heights make that so near the end
+  too, where rows as low as was guessed would leave no room below it. Where
+  the active row was out of view, what was in view stays there.
+- A row that is gone by then, or filtered out, hands its place to the next
+  that was in view, or else to the nearest before it. Where none of those is
+  left, it goes to the row at its place in the list, or to the last.
 
 ### The focus after an action
 
@@ -258,6 +268,9 @@ out. What a browser lets a page do differs:
 - A row not measured is as high as was guessed, so measuring those above the
   view moves what is seen. The caller scrolls by as much as `top` of the
   first row in view changed, as the example page does.
+- `mark_value` and `mark_of` write a mark as a plain object and read it
+  again, the same one the TypeScript package answers. What is no mark is
+  read as none, since a browser may keep what an older page wrote.
 - A row that has the focus is the active one: the caller hands `go` the row
   a `focusin` came to, or the first arrow after Tab would stay on it.
 - Its tests run in Node, over events that are a browser's and elements that

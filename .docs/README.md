@@ -191,6 +191,8 @@ application on any host.
 - [guides/release-train.md](guides/release-train.md): the release train,
   which cuts a release from the newest green commit, for Lunarlight and
   for a project that calls the kit.
+- [guides/come-back-to-a-list.md](guides/come-back-to-a-list.md): a long
+  list that is where it was left after back, a reload or a link.
 - [guides/try-a-page.md](guides/try-a-page.md): the parts of a page and
   the shortcuts, tried by hand with a keyboard and a screen reader.
 - [webhook-vendors.md](webhook-vendors.md): how each vendor proves that a

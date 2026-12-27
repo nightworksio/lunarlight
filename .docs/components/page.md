@@ -80,11 +80,18 @@ let mut left = list.keys().to_vec();
 left.retain(|key| key != "row-2001");
 let changed = list.change(left, view.top)?;
 assert_eq!(changed.moved.map(|to| to.key), Some("row-2002".to_owned()));
+
+// The page is left and come back to, and the list is made anew.
+let mark = list.mark(&view);
+let mut anew = List::new("messages", Role::Listbox, list.keys().to_vec(), 20)?;
+let back = anew.resume(&mark, view.height);
+assert_eq!((back.top, anew.active()), (view.top, Some("row-2002")));
 ```
 
 `List` keeps by a row's key which is active and how high each is, and draws
 only what is near the view. Beside it are `Dialog`, `Tabs`, `Notices` and
-`Field`, and `Writing` for the language and direction of a text.
+`Field`, and `Writing` for the language and direction of a text. How a list
+is come back to is in [a guide of its own](../guides/come-back-to-a-list.md).
 
 A `Plan` says where the focus goes after an action: the first of the places
 the caller names that is there.
@@ -112,7 +119,8 @@ look: a page is styled by the attributes the parts name. See the
 
 `listen` answers the presses that reach a window, `dress` gives an element
 its attributes, `settle` puts the focus where a plan says, and `open` and
-`closed` are for a `<dialog>`. A `Listener` and a `Timer` end with the value
+`closed` are for a `<dialog>`. `mark_value` and `mark_of` are where a person
+was in a list, as an object the browser keeps. A `Listener` and a `Timer` end with the value
 that holds them. It is for `wasm32-unknown-unknown` and names no framework.
 
 What only a browser and a screen reader show is tried by hand, on

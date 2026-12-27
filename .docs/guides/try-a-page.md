@@ -3,9 +3,12 @@
 What a browser does with the parts of a page CI asks of a browser: it opens
 the page in
 [`crates/lunarlight-dom/examples/`](../../crates/lunarlight-dom/examples) in
-Chrome, and tries it by the keyboard alone. It checks what Tab stops at,
-where the focus goes and that it is seen, that nothing acts during a
-composition, and the role, name and states each part has.
+Chrome, and tries it by the keyboard alone:
+
+- what Tab stops at, where the focus goes, and that it is seen;
+- that the list is where it was after back and after a reload;
+- that nothing acts during a composition;
+- the role, the name and the states each part has.
 
 What is left is a person's: what a screen reader makes of that, and whether
 the page is pleasant to use.
@@ -45,6 +48,7 @@ with each pair:
 | The filter | type in it | the number of messages is said, and does not talk over what is typed |
 | The list | walk by the arrows, Page Down and End | each row is said with its place, "of 5000" |
 | The list | delete one in the middle | the neighbour is said, and the deletion once |
+| The list | leave by a link from a row far down, and go back | Tab comes to that row, which is where it was |
 | The dialog | open it, then press Escape | its question and its warning are said, then the button that has the focus |
 | Tabs | walk by the arrows | each tab is said with its place and that it is selected |
 | Tabs | open the second | its text is read by an Arabic voice, where one is installed |
