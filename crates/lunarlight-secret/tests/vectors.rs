@@ -56,6 +56,10 @@
 //!   `{ "ok": <text> }`, what `SecretText::without_credentials` shows of it:
 //!   each secret as the bare marker, and the query, a login, a fragment of
 //!   parameters and a key in the path withheld, plain text as they may be.
+//! - `path/…`: `input` is `{ "path" }`, a path held without its address,
+//!   such as a request's target. `expect` is `{ "ok": <text> }`, what
+//!   `path_without_credentials` shows of it: what `address/` shows of that
+//!   path in a whole URL.
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or
@@ -95,8 +99,8 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_secret::withheld::{
-        Quoted, Withholder, is_secret, login, withheld, withheld_by, withheld_text,
-        without_credentials, without_query,
+        Quoted, Withholder, is_secret, login, path_without_credentials, withheld, withheld_by,
+        withheld_text, without_credentials, without_query,
     };
     use lunarlight_secret::{Bound, REDACTED, Secret, SecretText, redaction, without_secrets};
     use lunarlight_testkit::vectors::Vector;
@@ -314,6 +318,17 @@ mod runner {
         json!({ "ok": text_of(input.address).without_credentials() })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Path {
+        path: String,
+    }
+
+    fn path(input: Json) -> Json {
+        let input: Path = serde_json::from_value(input).unwrap();
+        json!({ "ok": path_without_credentials(&input.path) })
+    }
+
     fn whole(input: Json) -> Json {
         let input: Pieces = serde_json::from_value(input).unwrap();
         let text = text_of(input.pieces);
@@ -383,6 +398,7 @@ mod runner {
             Some("without-secrets") => taken_out(input),
             Some("whole") => whole(input),
             Some("address") => address(input),
+            Some("path") => path(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
             _ => panic!("{case}: no such kind of case"),

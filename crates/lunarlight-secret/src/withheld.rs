@@ -225,10 +225,53 @@ impl<'a> Withholder<'a> {
     /// path where an API names the thing it acts on by it (`DELETE /Auth/Keys/<key>`
     /// revokes that key) and a tracker's announce address carries a passkey the same
     /// way. So a segment goes where the one in front of it names a credential, and
-    /// where it is long and dense enough to read as one on its own.
+    /// where it is long and dense enough to read as one on its own. The parameters a
+    /// segment may have after a `;` go as the query does, and so does a query whose `?`
+    /// was percent-encoded into the path. So does a JWT.
     #[must_use]
     pub fn without_credentials(&self, value: &str) -> String {
-        self.without_fragment(&self.without_query(&self.addressed(value)))
+        let shown = within_path(&self.addressed(value), |path| self.without_given(path));
+        self.without_fragment(&self.without_query(&shown))
+    }
+
+    /// The text of a URL, whole or not, with every place it can carry a credential in
+    /// withheld.
+    ///
+    /// Beside [`Self::without_credentials`], which is for any value and so finds an
+    /// address by its `://`: what a caller holds as a URL is one without it too. It may
+    /// name its host alone, as `//host/path` does, or be a path, or be written wrongly,
+    /// as `<name>:<password>@host` without its scheme is, and an error that refuses it
+    /// shows it.
+    pub(crate) fn url_without_credentials(&self, url: &str) -> String {
+        if address::has_scheme(url) {
+            return self.without_credentials(url);
+        }
+        if let Some(rest) = url.strip_prefix("//") {
+            let whole = self.without_credentials(&format!("https://{rest}"));
+            return whole.replacen("https:", "", 1);
+        }
+        self.path_without_credentials(url)
+    }
+
+    /// A path held without the address it is of, such as a request's target, with every
+    /// place it can carry a credential in withheld, as [`Self::without_credentials`]
+    /// withholds them in the whole address: a segment that is a key, the query, a
+    /// fragment of parameters, and the login of an address inside it.
+    ///
+    /// Beside that function and not a use of it, because nothing in a path says it is
+    /// one: a value with no `://` in it is prose there, whose slashes part no segments.
+    ///
+    /// A text that opens with no `/` may be an address written without its scheme, so
+    /// what stands before an `@` in it goes as a login does.
+    #[must_use]
+    pub fn path_without_credentials(&self, path: &str) -> String {
+        let (login, path) = match address::login_without_scheme(path) {
+            Some(rest) => (self.marker, rest),
+            None => ("", path),
+        };
+        let shown = self.without_given(&self.without_keys(&self.without_logins(path)));
+        let shown = self.without_parameters(&self.without_query(&shown));
+        format!("{login}{shown}")
     }
 
     /// A value with a fragment of parameters withheld wholesale, as a query is.
@@ -236,11 +279,20 @@ impl<'a> Withholder<'a> {
     /// A sign-in that hands its token back to a page writes it after the `#` rather than
     /// the `?` (`#state=…&access_token=…`), where the browser keeps it from the server
     /// and a log line keeps it from nobody. Only in an address, and only where the
-    /// fragment holds a parameter: `#top` and `#/settings` are a place on a page, and
+    /// fragment holds a parameter or a key: `#top` and `#/settings` are a place on a page, and
     /// a `#` in prose is a number or a language.
     fn without_fragment(&self, value: &str) -> String {
         match value.split_once('#') {
-            Some((address, fragment)) if address.contains("://") && fragment.contains('=') => {
+            Some((address, _)) if address.contains("://") => self.without_parameters(value),
+            _ => value.to_owned(),
+        }
+    }
+
+    /// The same value with what follows its `#` withheld where it holds a parameter or is
+    /// a key by the letters it mixes.
+    fn without_parameters(&self, value: &str) -> String {
+        match value.split_once('#') {
+            Some((address, fragment)) if fragment.contains('=') || address::mixed(fragment) => {
                 format!("{address}#{}", self.marker)
             }
             _ => value.to_owned(),
@@ -249,7 +301,7 @@ impl<'a> Withholder<'a> {
 
     /// The same value with the login and the path keys of its addresses withheld.
     fn addressed(&self, value: &str) -> String {
-        self.without_path_keys(&self.without_logins(value))
+        within_path(&self.without_logins(value), |path| self.without_keys(path))
     }
 
     /// The same value with the login in front of every host in it withheld, or the
@@ -272,32 +324,45 @@ impl<'a> Withholder<'a> {
         shown
     }
 
-    /// The same value with every path segment that is a key withheld.
-    fn without_path_keys(&self, value: &str) -> String {
-        let Some(address::Parts {
-            scheme,
-            authority,
-            path,
-            tail,
-        }) = address::parts(value)
-        else {
-            return value.to_owned();
-        };
+    /// `path`, with its query and its fragment, with every segment that is a key
+    /// withheld.
+    fn without_keys(&self, path: &str) -> String {
+        let (path, tail) = address::path_and_tail(path);
+        let path = self.without_tokens(path);
         let mut after_a_name = false;
-        let segments: Vec<&str> = path
+        let segments: Vec<String> = path
             .split('/')
             .map(|segment| {
-                let named = names::names_a_key(segment);
-                let keyed = (after_a_name && !named) || address::reads_as_key(segment);
+                let (name, given) = address::name_and_given(segment);
+                let named = names::names_a_key(name);
+                let keyed = (after_a_name && !named) || address::reads_as_key(name);
                 after_a_name = named;
-                if keyed && !segment.is_empty() && !self.already_withheld(segment) {
-                    self.marker
+                if keyed && !name.is_empty() && !self.already_withheld(name) {
+                    format!("{}{given}", self.marker)
                 } else {
-                    segment
+                    segment.to_owned()
                 }
             })
             .collect();
-        format!("{scheme}://{authority}/{}{tail}", segments.join("/"))
+        format!("{}{tail}", segments.join("/"))
+    }
+
+    /// `path`, with its query and its fragment, with the parameters of each of its
+    /// segments withheld.
+    ///
+    /// For a value that is a URL, and no part of [`Self::withheld`]: in prose, what
+    /// follows a `;` is as often the next pair of a connection string, which the setting
+    /// rule reads by its name.
+    fn without_given(&self, path: &str) -> String {
+        let (path, tail) = address::path_and_tail(path);
+        let segments: Vec<String> = path
+            .split('/')
+            .map(|segment| match address::name_and_given(segment) {
+                (name, "") => name.to_owned(),
+                (name, given) => format!("{name}{}{}", address::opener(given), self.marker),
+            })
+            .collect();
+        format!("{}{tail}", segments.join("/"))
     }
 
     /// Whether what stands after a separator is the marker itself, left by an earlier
@@ -488,6 +553,18 @@ impl Withholder<'_> {
     }
 }
 
+/// `value` with its path as `shown` answers it, where it is an address with a path.
+fn within_path(value: &str, shown: impl Fn(&str) -> String) -> String {
+    match address::parts(value) {
+        Some(address::Parts {
+            scheme,
+            authority,
+            path,
+        }) => format!("{scheme}://{authority}/{}", shown(path)),
+        None => value.to_owned(),
+    }
+}
+
 /// One line of prose as it is safe to show, with [`REDACTED`] in place of each
 /// credential. See [`Withholder::withheld`].
 #[must_use]
@@ -521,6 +598,13 @@ pub fn without_query(value: &str) -> String {
 #[must_use]
 pub fn without_credentials(value: &str) -> String {
     Withholder::default().without_credentials(value)
+}
+
+/// A path held without the address it is of, with every place it can carry a credential
+/// in withheld. See [`Withholder::path_without_credentials`].
+#[must_use]
+pub fn path_without_credentials(path: &str) -> String {
+    Withholder::default().path_without_credentials(path)
 }
 
 #[cfg(test)]

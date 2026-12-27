@@ -9,7 +9,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, Carried};
 use crate::secret::{REDACTED, Secret};
-use crate::withheld;
+use crate::withheld::Withholder;
 
 /// One piece of a [`SecretText`]: plain, or a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,7 +126,7 @@ impl SecretText {
 
     /// The text of a URL as a log or an error shows it: each secret as the
     /// bare marker, and then every place a URL can carry a credential in
-    /// withheld, as [`withheld::without_credentials`] withholds them. The
+    /// withheld, as [`without_credentials`] withholds them. The
     /// whole query goes, the login in front of the host, a fragment of
     /// parameters and a path segment that is a key.
     ///
@@ -139,6 +139,12 @@ impl SecretText {
     /// No secret is written by its name: one such as `API_TOKEN` standing in
     /// a path would read as announcing the segment after it, and that would
     /// be withheld too.
+    ///
+    /// The text is read as a URL whatever it looks like, so one without its
+    /// scheme, such as `//host/path`, a path alone or a setting written
+    /// wrongly, loses the same places.
+    ///
+    /// [`without_credentials`]: crate::withheld::without_credentials
     ///
     /// ```
     /// use lunarlight_secret::{Secret, SecretText};
@@ -154,7 +160,7 @@ impl SecretText {
     /// ```
     #[must_use]
     pub fn without_credentials(&self) -> String {
-        withheld::without_credentials(&self.redacted_with(|_| REDACTED))
+        Withholder::default().url_without_credentials(&self.redacted_with(|_| REDACTED))
     }
 
     /// The pieces of the text.

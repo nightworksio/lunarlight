@@ -1,6 +1,6 @@
 use super::{
-    Withholder, is_secret, login, plain_name, withheld, withheld_by, withheld_text,
-    without_credentials, without_query,
+    Withholder, is_secret, login, path_without_credentials, plain_name, withheld, withheld_by,
+    withheld_text, without_credentials, without_query,
 };
 use crate::secret::REDACTED;
 use crate::testing::a_credential;
@@ -953,4 +953,41 @@ fn a_word_and_the_ends_of_a_text_are_told_by_unicode_s_white_space() {
         "\u{200b}a\u{feff}"
     );
     assert_eq!(super::names::trimmed(" \t"), "");
+}
+
+#[test]
+fn a_path_alone_is_shown_as_it_is_in_its_address() {
+    let secret = a_credential();
+    for path in [
+        String::new(),
+        "/".to_owned(),
+        "/api/v1/status".to_owned(),
+        format!("/auth/tokens/{secret}"),
+        "/0123456789abcdef0123456789abcdef/announce".to_owned(),
+        format!("/api?key={secret}"),
+        format!("/tokens/{secret}?key={secret}#top"),
+        format!("/cb#access_token={secret}"),
+        "/docs#top".to_owned(),
+        format!("/via/https://ana:{secret}@host.example/x"),
+    ] {
+        let shown = path_without_credentials(&path);
+        assert!(!shown.contains(&secret), "{shown}");
+        assert_eq!(
+            without_credentials(&format!("https://api.example{path}")),
+            format!("https://api.example{shown}"),
+        );
+    }
+    let rules = Withholder::new("(set, not shown)").unwrap();
+    assert_eq!(
+        rules.path_without_credentials(&format!("/tokens/{secret}?a")),
+        "/tokens/(set, not shown)?(set, not shown)"
+    );
+}
+
+#[test]
+fn a_slash_in_a_query_or_a_fragment_opens_no_path() {
+    assert_eq!(
+        without_credentials("https://api.example#/0123456789abcdef0123456789abcdef"),
+        "https://api.example#/0123456789abcdef0123456789abcdef"
+    );
 }
