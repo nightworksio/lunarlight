@@ -181,7 +181,7 @@ pub(crate) const fn lines_bytes_todo_other() -> Message<'static> {
     Message::plain("problem.lines.bytes.todo.other", "Save the file as UTF-8, and send it again.")
 }
 
-/// The name is that of a secret, such as SMTP_LOGIN.
+/// The name is that of a secret, such as `SMTP_LOGIN`.
 ///
 /// `problem.secret.missing.what`
 pub(crate) fn secret_missing_what(name: &str) -> Message<'_> {

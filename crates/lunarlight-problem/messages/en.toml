@@ -113,7 +113,7 @@ message = "Save the file as UTF-8, and send it again."
 # been sent to the wrong place. A secret is named and its value never shown.
 
 [secret.missing.what]
-note = "The name is that of a secret, such as SMTP_LOGIN."
+note = "The name is that of a secret, such as `SMTP_LOGIN`."
 message = "No secret is named {$name}."
 arguments.name = { kind = "text", shown = "public" }
 

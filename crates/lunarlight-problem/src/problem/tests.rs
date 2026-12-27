@@ -332,3 +332,30 @@ fn what_a_problem_says_is_in_its_document_between_its_wait_and_its_cause() {
     assert!(document.ends_with(r#"},"cut":false}"#), "{document}");
     assert!(!format!("{problem:?}").contains("Robert"));
 }
+
+#[test]
+fn a_detail_that_is_a_message_keeps_what_it_says_and_is_in_no_document() {
+    let detail = Message::new(
+        "acme.carrier",
+        "the carrier said password=hunter2".to_owned(),
+    )
+    .private("said", "password=hunter2");
+    let problem = a_problem().detailed(&detail);
+    assert_eq!(
+        problem.detail(),
+        Some(
+            lunarlight_secret::withheld::withheld_text("the carrier said password=hunter2")
+                .as_str()
+        )
+    );
+    assert_eq!(problem.detail_said().map(Said::id), Some("acme.carrier"));
+    assert_eq!(problem.document(), a_problem().document());
+    assert!(!format!("{problem:?}").contains("hunter2"));
+    // Another detail in its place takes what the first said with it.
+    let other = a_problem_of_messages()
+        .detailed(&detail)
+        .with_detail("other");
+    assert_eq!((other.detail(), other.detail_said()), (Some("other"), None));
+    assert!(other.said().is_some());
+    assert_eq!(a_problem().detail_said(), None);
+}

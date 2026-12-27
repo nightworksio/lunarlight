@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_said::Says;
+use lunarlight_said::{Said, Says};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
@@ -67,6 +67,9 @@ struct Beside {
     members: Members,
     /// What its sentences say in no language, where they are messages.
     said: Option<Sentences>,
+    /// What its technical detail says in no language, where it is a
+    /// message.
+    detail: Option<Said<'static>>,
 }
 
 impl Problem {
@@ -124,6 +127,7 @@ impl Problem {
         let beside = Beside {
             members: Members::default(),
             said: Some(Sentences::of(what, means, todo)),
+            detail: None,
         };
         Self {
             beside: Some(Box::new(beside)),
@@ -142,7 +146,22 @@ impl Problem {
     #[must_use]
     pub fn with_detail(mut self, detail: &str) -> Self {
         self.detail = Some(Quoted::new(detail));
+        if let Some(beside) = &mut self.beside {
+            beside.detail = None;
+        }
         self
+    }
+
+    /// The problem with `detail`, a message, as its technical detail: its
+    /// English as [`with_detail`](Self::with_detail) takes one, any
+    /// credential in it withheld, and what it says in no language kept
+    /// beside it, for a log or a terminal in another language.
+    #[must_use]
+    pub fn detailed(self, detail: &impl Says) -> Self {
+        let mut detailed = self.with_detail(&detail.to_string());
+        let beside = detailed.beside.get_or_insert_default();
+        beside.detail = Some(detail.said().into_owned());
+        detailed
     }
 
     /// The problem `code` an error is: what happened, what it means and
@@ -226,6 +245,14 @@ impl Problem {
     #[must_use]
     pub fn said(&self) -> Option<&Sentences> {
         self.beside.as_ref()?.said.as_ref()
+    }
+
+    /// What its technical detail says in no language, where it is a message,
+    /// given by [`detailed`](Self::detailed). As the detail itself, it is
+    /// in no document.
+    #[must_use]
+    pub fn detail_said(&self) -> Option<&Said<'static>> {
+        self.beside.as_ref()?.detail.as_ref()
     }
 
     /// The kind of problem it is.

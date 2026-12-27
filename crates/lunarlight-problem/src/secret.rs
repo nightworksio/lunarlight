@@ -49,7 +49,7 @@ impl Explain for BoundError {
             &messages::secret_unbound_means(),
             &messages::secret_unbound_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -62,8 +62,7 @@ impl Explain for Misdirected {
             (_, None) => messages::secret_misdirected_elsewhere_unnamed(),
         };
         let means = messages::secret_misdirected_means();
-        Problem::saying(code, &what, &means, &messages::secret_misdirected_todo())
-            .with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &messages::secret_misdirected_todo()).detailed(self)
     }
 }
 
