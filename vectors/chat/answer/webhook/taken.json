@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/webhook/taken",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "status": 202,
+    "headers": [],
+    "body": "{\"id\":\"7\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null,
+      "thread": null
+    }
+  }
+}

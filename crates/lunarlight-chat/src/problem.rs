@@ -36,10 +36,11 @@ impl Explain for Error {
             | Kind::BadPlace
             | Kind::BadLanguage
             | Kind::BadPriority
+            | Kind::BadTag
             | Kind::BadCommand => (
-                "The webhook, the API, the channel, the room, the language, the priority or the command is not one a request is written for.",
+                "The webhook, the API, the channel, the room, the language, the priority, the tag or the command is not one a request is written for.",
                 UNASKED,
-                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, a priority the chat takes, and a command's prefix as one word.",
+                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, a priority and tags the chat takes, and a command's prefix as one word.",
             ),
             Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
                 "The message is asked for out of its thread.",
@@ -178,6 +179,11 @@ mod tests {
             ),
             (
                 Error::of(Kind::BadPriority, Vendor::Ntfy),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadTag, Vendor::Ntfy),
                 "The webhook, the API",
                 UNASKED,
             ),

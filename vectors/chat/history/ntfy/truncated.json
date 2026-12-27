@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "history/ntfy/truncated",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "X-Messages-Truncated",
+        "1"
+      ]
+    ],
+    "body": "{\"topic\":\"deploys_42\",\"time\":1735465600,\"id\":\"hwQ2YpKdmg\",\"event\":\"message\",\"message\":\"x\"}\n"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "hwQ2YpKdmg",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": null,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null,
+      "truncated": true
+    }
+  }
+}

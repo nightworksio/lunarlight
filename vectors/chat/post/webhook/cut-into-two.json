@@ -1,0 +1,48 @@
+{
+  "component": "chat",
+  "case": "post/webhook/cut-into-two",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc",
+      "limits": {
+        "first": 12,
+        "rest": 12
+      }
+    },
+    "post": {
+      "title": "T",
+      "markdown": "First part.\n\nThe second."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "T",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://hooks.example/in/abc",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "title": "T",
+            "text": "First part."
+          },
+          "repeatable": false
+        },
+        {
+          "method": "POST",
+          "url": "https://hooks.example/in/abc",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "text": "The second."
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

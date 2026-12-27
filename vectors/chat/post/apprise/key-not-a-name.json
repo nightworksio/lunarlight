@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/apprise/key-not-a-name",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team/1"
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

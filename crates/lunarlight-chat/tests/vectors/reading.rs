@@ -115,10 +115,10 @@ pub(crate) fn whoami(input: Json) -> Result<Json, Error> {
 pub(crate) fn history(input: Json) -> Result<Json, Error> {
     let input: Asking = serde_json::from_value(input).unwrap();
     let target = target(input.target)?;
-    let account = Account::kept(
-        target.vendor(),
-        &input.account.expect("a history names its account"),
-    )?;
+    let account = match &input.account {
+        Some(id) => Account::kept(target.vendor(), id)?,
+        None => Account::of_topic(),
+    };
     let account = match &input.app {
         Some(app) => account.of_app(app)?,
         None => account,
@@ -131,10 +131,15 @@ pub(crate) fn history(input: Json) -> Result<Json, Error> {
     Ok(paged(&page))
 }
 
-/// A page as a case expects it: `{ "found", "next" }`.
+/// A page as a case expects it: `{ "found", "next" }`, and `truncated`
+/// where the vendor held older messages back.
 fn paged(page: &Page) -> Json {
     let found: Vec<Json> = page.found().iter().map(found).collect();
-    json!({ "found": found, "next": page.next().map(Cursor::as_str) })
+    let mut shown = json!({ "found": found, "next": page.next().map(Cursor::as_str) });
+    if page.truncated() {
+        shown["truncated"] = json!(true);
+    }
+    shown
 }
 
 /// A message found as a case expects it.

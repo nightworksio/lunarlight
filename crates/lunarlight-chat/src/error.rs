@@ -40,6 +40,9 @@ pub enum Kind {
     BadLanguage,
     /// A priority is not one the vendor takes.
     BadPriority,
+    /// A notice's tag is not one the vendor reads as it is written, or its
+    /// tags are more than the vendor takes.
+    BadTag,
     /// A post's marker, or the name a target marks posts under, is not
     /// written as one is.
     BadMarker,
@@ -54,7 +57,7 @@ pub enum Kind {
     Unsupported,
     /// A mention is not written as the vendor writes one, or names what
     /// the vendor mentions none of: a role on Matrix or Teams, anyone on
-    /// Mastodon, ntfy or Gotify.
+    /// any but those, Slack and Discord.
     BadMention,
     /// A post names more than [`MOST_MENTIONS`](crate::MOST_MENTIONS)
     /// mentions.
@@ -138,6 +141,7 @@ impl Kind {
             Self::BadToken => "bad_token",
             Self::BadLanguage => "bad_language",
             Self::BadPriority => "bad_priority",
+            Self::BadTag => "bad_tag",
             Self::BadMarker => "bad_marker",
             Self::BadCommand => "bad_command",
             Self::BadId => "bad_id",
@@ -182,6 +186,7 @@ impl fmt::Display for Kind {
             Self::BadToken => Credential::REFUSED,
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadPriority => "the priority is not one the vendor takes",
+            Self::BadTag => "a tag is not one the vendor takes, or there are too many",
             Self::BadMarker => {
                 "the marker or the name posts are marked under is not written as one is"
             }
@@ -325,7 +330,8 @@ impl Error {
     }
 
     /// The vendor's own sentence for why it refused, where its answer says
-    /// one: Discord's `message`, the `error` of Matrix, Mastodon and ntfy,
+    /// one: Discord's `message`, the `error` of Matrix, Mastodon, ntfy and
+    /// Apprise,
     /// the Bot Framework's `error.message` and Gotify's
     /// `errorDescription`. It is at most
     /// [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters, with

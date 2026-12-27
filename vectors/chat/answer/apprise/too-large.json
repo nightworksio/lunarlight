@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/apprise/too-large",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1"
+    },
+    "status": 431,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 431
+  }
+}

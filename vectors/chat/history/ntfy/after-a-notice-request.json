@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "history/ntfy/after-a-notice-request",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42",
+      "user": "ann",
+      "password": "pw"
+    },
+    "cursor": "sPs71M8A2T"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://ntfy.example/deploys_42/json?poll=1&since=sPs71M8A2T",
+      "headers": [
+        "Authorization: Basic YW5uOnB3"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

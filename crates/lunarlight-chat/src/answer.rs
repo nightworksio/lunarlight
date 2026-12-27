@@ -73,6 +73,15 @@ const TEAMS_GONE: [&str; 3] = [
 /// The status a Teams bot is answered where its request met another at
 /// once, which Microsoft says to send again (same page).
 const PRECONDITION_FAILED: u16 = 412;
+/// The statuses an Apprise API answers where it keeps no configuration
+/// under the key: `404`, and `204` from a server up to version 1.2, which is
+/// no success, as nobody was notified
+/// (<https://github.com/caronc/apprise-api#api-response-codes>).
+const NO_CONTENT: u16 = 204;
+const NOT_FOUND: u16 = 404;
+/// The status an Apprise API answers a body longer than it takes with (same
+/// page).
+const FIELDS_TOO_LARGE: u16 = 431;
 
 /// A message a vendor took: the vendor, its id for the message where it
 /// gives one, and where the message can be read, where that is known.
@@ -164,7 +173,7 @@ impl Posted {
     /// The vendor's id for the message: Slack's timestamp through its Web
     /// API, Discord's snowflake, Matrix's event id, Mastodon's status id,
     /// a Teams bot's activity id, ntfy's and Gotify's notice id; nothing
-    /// through a Slack or a Teams webhook, which answer with none, or where
+    /// from an Apprise API or through a webhook but Discord's, which answer with none, or where
     /// the id is not written as the vendor writes one.
     #[must_use]
     pub fn id(&self) -> Option<&str> {
@@ -205,7 +214,8 @@ impl Target {
     /// or why not.
     ///
     /// A success is any `2xx`, but where Slack's Web API answers `"ok":
-    /// false`, as it answers every refusal. The message was taken whatever
+    /// false`, as it answers every refusal, and an Apprise API `204`, as an
+    /// older one says it keeps no configuration under the key. The message was taken whatever
     /// its id is, so an id that is not written as the vendor writes one is
     /// not kept, and a later message that replies to it cannot be written.
     ///
@@ -233,14 +243,17 @@ impl Target {
     /// - [`Kind::Gone`] for a webhook's `404` and `410`, Slack's errors of a
     ///   webhook or a channel that is no more, Discord's `10003` and `10015`,
     ///   and the Bot Framework's `ConversationNotFound`,
-    ///   `BotNotInConversationRoster` and `ConversationBlockedByUser`.
+    ///   `BotNotInConversationRoster` and `ConversationBlockedByUser`, and an
+    ///   Apprise API's `404` and `204`.
     /// - [`Kind::TooLarge`] for `413`, Slack's `msg_too_long`, Discord's
-    ///   `40005` and Matrix's `M_TOO_LARGE`.
+    ///   `40005`, Matrix's `M_TOO_LARGE` and an Apprise API's `431`.
     /// - [`Kind::Down`] for `408` and `5xx` but `501`, Slack's errors of its
     ///   own failure and a Teams bot's `412`, which Microsoft says to send
     ///   again, with the wait its `Retry-After` asks for.
     /// - [`Kind::Refused`] for any other, a `501` and a redirect among them,
-    ///   which is never followed with a credential.
+    ///   which is never followed with a credential. An Apprise API's `424`
+    ///   is one: at least one service was not notified, and the others were,
+    ///   so the same notice sent again is told to those twice.
     pub fn read(&self, response: &Response) -> Result<Posted, Error> {
         let vendor = self.vendor;
         let whole = response
@@ -257,7 +270,8 @@ impl Target {
                 .as_ref()
                 .and_then(|read| member(read, "ok"))
                 .is_some_and(|ok| matches!(ok.value(), Value::Bool(true)));
-        if response.succeeded() && !refused_ok {
+        let unkept = vendor == Vendor::Apprise && response.status == NO_CONTENT;
+        if response.succeeded() && !refused_ok && !unkept {
             let (given, thread) = match document.as_ref() {
                 Some(read) if vendor == Vendor::Discord => discord_posted(self, read),
                 Some(read) => (given_id(read, vendor), None),
@@ -329,7 +343,13 @@ const fn id_member(vendor: Vendor) -> &'static str {
     match vendor {
         Vendor::Slack => "ts",
         Vendor::Matrix => "event_id",
-        Vendor::Discord | Vendor::Teams | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => "id",
+        Vendor::Discord
+        | Vendor::Teams
+        | Vendor::Mastodon
+        | Vendor::Ntfy
+        | Vendor::Gotify
+        | Vendor::Apprise
+        | Vendor::Webhook => "id",
     }
 }
 
@@ -420,6 +440,8 @@ pub(crate) fn shaped(vendor: Vendor, id: &str) -> bool {
             }
             Vendor::Ntfy => !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()),
             Vendor::Gotify => digits(id),
+            // Neither names a message.
+            Vendor::Apprise | Vendor::Webhook => false,
             // A Teams bot's activity id; a Teams webhook gives none.
             Vendor::Teams => {
                 !id.is_empty()
@@ -475,7 +497,7 @@ fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> O
             .as_str()
             .map(str::to_owned),
         Vendor::Matrix => text(read?, "errcode").map(str::to_owned),
-        Vendor::Mastodon | Vendor::Gotify => None,
+        Vendor::Mastodon | Vendor::Gotify | Vendor::Apprise | Vendor::Webhook => None,
     }?;
     let word = !named.is_empty()
         && named.len() <= MOST_CODE
@@ -490,12 +512,13 @@ fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> O
 /// (<https://discord.com/developers/docs/reference#error-messages>), the
 /// `error` of Matrix
 /// (<https://spec.matrix.org/latest/client-server-api/#standard-error-response>),
-/// Mastodon (<https://docs.joinmastodon.org/entities/Error/>) and ntfy
-/// (<https://docs.ntfy.sh/publish/#limitations>), the Bot Framework's
+/// Mastodon (<https://docs.joinmastodon.org/entities/Error/>), ntfy
+/// (<https://docs.ntfy.sh/publish/#limitations>) and Apprise, the Bot Framework's
 /// `error.message`
 /// (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-api-reference?view=azure-bot-service-4.0#errorresponse-object>)
 /// and Gotify's `errorDescription` (<https://gotify.net/api-docs>). Slack
-/// names a refusal by its code alone.
+/// names a refusal by its code alone, and what a plain webhook answers with
+/// is not known.
 ///
 /// A vendor's sentence may repeat what it was sent, so at most
 /// [`MOST_SAID`] characters of it are kept, every credential withheld.
@@ -503,12 +526,12 @@ fn worded(vendor: Vendor, read: Option<&Document<'_>>) -> Option<Quoted> {
     let read = read?;
     let said = match vendor {
         Vendor::Discord => text(read, "message"),
-        Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy => text(read, "error"),
+        Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy | Vendor::Apprise => text(read, "error"),
         Vendor::Teams => read
             .find(&[Step::Key("error"), Step::Key("message")])?
             .as_str(),
         Vendor::Gotify => text(read, "errorDescription"),
-        Vendor::Slack => None,
+        Vendor::Slack | Vendor::Webhook => None,
     }?
     .trim();
     (!said.is_empty()).then(|| Quoted::excerpt(said, MOST_SAID))
@@ -552,6 +575,13 @@ fn classified(target: &Target, response: &Response, code: Option<&str>) -> Kind 
     if target.is_teams_bot() && response.status == PRECONDITION_FAILED {
         return Kind::Down;
     }
+    if vendor == Vendor::Apprise {
+        match response.status {
+            NO_CONTENT | NOT_FOUND => return Kind::Gone,
+            FIELDS_TOO_LARGE => return Kind::TooLarge,
+            _ => {}
+        }
+    }
     named.unwrap_or(match response.refusal() {
         Some(ServiceRefusal::Unauthorized) => Kind::AuthFailed,
         // Only a webhook's URL is gone where it is not found: an API's
@@ -591,7 +621,13 @@ fn waited(vendor: Vendor, read: Option<&Document<'_>>, response: &Response) -> O
     let named = match vendor {
         Vendor::Discord => number("retry_after", Unit::Second),
         Vendor::Matrix => number("retry_after_ms", Unit::Millisecond),
-        Vendor::Slack | Vendor::Teams | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => None,
+        Vendor::Slack
+        | Vendor::Teams
+        | Vendor::Mastodon
+        | Vendor::Ntfy
+        | Vendor::Gotify
+        | Vendor::Apprise
+        | Vendor::Webhook => None,
     };
     named
         .or_else(|| response.retry_after())

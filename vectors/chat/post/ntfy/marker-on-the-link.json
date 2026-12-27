@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/marker-on-the-link",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed.",
+      "link": "https://ci.example/run/1",
+      "marker": "run-1",
+      "route": "ci"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://ntfy.example/",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "topic": "deploys_42",
+            "title": "Deploy done",
+            "message": "The build passed.\n\nhttps://ci.example/run/1#lunarlight-ci.run-1",
+            "click": "https://ci.example/run/1#lunarlight-ci.run-1"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

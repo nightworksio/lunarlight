@@ -7,9 +7,10 @@
 //! sign-in over the network or a webhook's URL from whoever sends, and is
 //! given it then, keeping all else it was told.
 
+use lunarlight_http::Authorization;
 use lunarlight_secret::Secret;
 
-use super::{Shown, Target, Way, base, carried, printable};
+use super::{Access, Shown, Target, Way, base, carried, printable};
 use crate::error::{Error, Kind};
 use crate::vendor::Vendor;
 
@@ -57,10 +58,14 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for a webhook, whose URL is its credential;
+    /// [`Kind::Unsupported`] for a webhook, whose URL is its credential,
+    /// and for an Apprise API, which takes a [login](Self::logged_in);
     /// [`Kind::BadToken`] as [`slack`](Self::slack).
     pub fn signed(self, token: Secret<String>) -> Result<Self, Error> {
         let vendor = self.vendor;
+        if vendor == Vendor::Apprise {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
         // A webhook takes no token, whatever is given as one.
         let way = match (self.way, carried(token, vendor)) {
             (Way::Webhook { .. }, _) => return Err(Error::of(Kind::Unsupported, vendor)),
@@ -74,10 +79,51 @@ impl Target {
             (Way::Topic { base, topic, .. }, Ok(token)) => Way::Topic {
                 base,
                 topic,
-                token: Some(token),
+                access: Some(Access::Token(token)),
             },
         };
         Ok(Self { way, ..self })
+    }
+
+    /// The same target, each request logged in as `user` with `password`,
+    /// in place of the token or the login it carried, or of none: an ntfy
+    /// server takes a user's own name and password as it takes a token
+    /// (<https://docs.ntfy.sh/publish/#username-password>), and an Apprise
+    /// API that asks for a login takes nothing else.
+    ///
+    /// ```
+    /// use lunarlight_chat::Target;
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let topic = Secret::new("deploys".to_owned());
+    /// let password = Secret::new("a-password".to_owned());
+    /// let target = Target::ntfy("https://ntfy.example", topic, None)?
+    ///     .logged_in("ann", &password)?;
+    /// assert!(!format!("{target:?}").contains("a-password"));
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target of any other vendor;
+    /// [`Kind::BadToken`] where `user` holds a `:`, which would end the
+    /// name there, or either holds a control character.
+    pub fn logged_in(self, user: &str, password: &Secret<String>) -> Result<Self, Error> {
+        let vendor = self.vendor;
+        let Way::Topic { base, topic, .. } = self.way else {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        };
+        let login = Authorization::basic_header(user, password)
+            .ok_or_else(|| Error::of(Kind::BadToken, vendor))?;
+        let access = Some(Access::Login(login));
+        Ok(Self {
+            way: Way::Topic {
+                base,
+                topic,
+                access,
+            },
+            ..self
+        })
     }
 
     /// Whether every request it writes carries the credential its vendor

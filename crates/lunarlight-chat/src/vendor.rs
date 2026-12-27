@@ -80,10 +80,21 @@ pub const MASTODON_URL_LENGTH: usize = 23;
 /// keeps the message as an attachment, or refuses it where it keeps none
 /// (<https://docs.ntfy.sh/config/#message-limits>).
 pub const MOST_NTFY_MESSAGE_BYTES: usize = 4_096;
-/// The most bytes of the title of an ntfy or a Gotify notice. Neither
-/// documents a bound, and a phone shows a notice's title on a line or two,
+/// The most bytes of the title of a notice: an ntfy one, which may be 1 KB
+/// long, a Gotify or an Apprise one or a plain webhook's, of which none
+/// documents a bound. A phone shows a notice's title on a line or two,
 /// so a longer one is shortened here rather than cut off there.
 pub const MOST_NOTICE_TITLE_BYTES: usize = 256;
+
+/// The most bytes of the tags of an ntfy notice, all of them together
+/// (<https://docs.ntfy.sh/publish/#limitations>, "Title and tag size").
+pub const MOST_NTFY_TAGS_BYTES: usize = 512;
+/// The most bytes of the key an Apprise API keeps a configuration under
+/// (<https://github.com/caronc/apprise-api#api-notes>).
+pub const MOST_APPRISE_KEY_BYTES: usize = 128;
+/// The most tags one notice through an Apprise API picks services by
+/// (`apprise_api/api/views.py`, `TAG_SELECTION_MAX_ITEMS`).
+pub const MOST_APPRISE_TAGS: usize = 256;
 
 /// Where links to people and rooms point on Matrix, which a client shows
 /// as a mention, so that no link there is kept as one.
@@ -108,6 +119,11 @@ pub enum Vendor {
     Ntfy,
     /// A Gotify server, whose notices are Markdown.
     Gotify,
+    /// An Apprise API, which passes each notice on to the services its
+    /// configuration names.
+    Apprise,
+    /// A plain webhook, whatever takes a post as this crate's own JSON.
+    Webhook,
 }
 
 impl Vendor {
@@ -122,20 +138,27 @@ impl Vendor {
             Self::Mastodon => "mastodon",
             Self::Ntfy => "ntfy",
             Self::Gotify => "gotify",
+            Self::Apprise => "apprise",
+            Self::Webhook => "webhook",
         }
     }
 
     /// How the vendor counts a title and a part of the text: Slack and
     /// Discord in characters, as their pages say; Teams, Matrix and ntfy
-    /// in the bytes their limits are of, and Gotify, which documents none,
-    /// alike; Mastodon in what a reader sees as characters, as it counts a
+    /// in the bytes their limits are of, and Gotify, Apprise and a plain
+    /// webhook, which have none, alike; Mastodon in what a reader sees as characters, as it counts a
     /// status (`app/validators/status_length_validator.rb`,
     /// `each_grapheme_cluster`).
     #[must_use]
     pub const fn measure(self) -> Measure {
         match self {
             Self::Slack | Self::Discord => Measure::Chars,
-            Self::Teams | Self::Matrix | Self::Ntfy | Self::Gotify => Measure::Bytes,
+            Self::Teams
+            | Self::Matrix
+            | Self::Ntfy
+            | Self::Gotify
+            | Self::Apprise
+            | Self::Webhook => Measure::Bytes,
             Self::Mastodon => Measure::Graphemes,
         }
     }
@@ -161,13 +184,15 @@ impl Vendor {
     ///   (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format>).
     /// - Matrix: plain text with HTML beside it, a link to `matrix.to`,
     ///   which a client shows as a mention, kept as its text alone.
-    /// - Mastodon and ntfy: plain text, each link's target spelled out. An
+    /// - Mastodon, ntfy and a plain webhook: plain text, each link's target spelled out. An
     ///   ntfy notice is not marked as Markdown, which not every client of
     ///   ntfy shows as such.
     /// - Gotify's Markdown, which its web page and its Android app show
     ///   (<https://gotify.net/docs/msgextras>, `client::display`):
     ///   punctuation behind backslashes, a link's target after its text,
-    ///   headings of up to three `#`, code fenced with its language.
+    ///   headings of up to three `#`, code fenced with its language. An
+    ///   Apprise API is sent the same, which it writes as each service
+    ///   shows it, or passes on to one that reads Markdown.
     ///
     /// Every sigil, `@` and `#` among them, is broken from what follows on
     /// each of them but Slack, so that no text names a person or a channel.
@@ -199,8 +224,10 @@ impl Vendor {
             Self::Matrix => Profile::new(Escape::Neutral, Links::Spelled)
                 .html()
                 .mentions(&[MATRIX_TO]),
-            Self::Mastodon | Self::Ntfy => Profile::new(Escape::Neutral, Links::Spelled),
-            Self::Gotify => Profile::new(Escape::Backslash, Links::Bracketed)
+            Self::Mastodon | Self::Ntfy | Self::Webhook => {
+                Profile::new(Escape::Neutral, Links::Spelled)
+            }
+            Self::Gotify | Self::Apprise => Profile::new(Escape::Backslash, Links::Bracketed)
                 .heading(Heading::Hashes(3))
                 .emphasis("*")
                 .strong("**")
@@ -217,7 +244,7 @@ impl Vendor {
             Self::Teams => MOST_TEAMS_TITLE_BYTES,
             Self::Matrix => MOST_MATRIX_TITLE_BYTES,
             Self::Mastodon => MOST_MASTODON_TITLE,
-            Self::Ntfy | Self::Gotify => MOST_NOTICE_TITLE_BYTES,
+            Self::Ntfy | Self::Gotify | Self::Apprise | Self::Webhook => MOST_NOTICE_TITLE_BYTES,
         }
     }
 
@@ -227,7 +254,13 @@ impl Vendor {
         match self {
             Self::Slack => Some(MOST_SLACK_SECTION_CHARS),
             Self::Discord => Some(MOST_DISCORD_DESCRIPTION_CHARS),
-            Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
+            Self::Teams
+            | Self::Matrix
+            | Self::Mastodon
+            | Self::Ntfy
+            | Self::Gotify
+            | Self::Apprise
+            | Self::Webhook => None,
         }
     }
 
@@ -237,17 +270,24 @@ impl Vendor {
         match self {
             Self::Slack => Some(MOST_SLACK_SECTION_CHARS),
             Self::Discord => Some(MOST_DISCORD_CONTENT_CHARS),
-            Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
+            Self::Teams
+            | Self::Matrix
+            | Self::Mastodon
+            | Self::Ntfy
+            | Self::Gotify
+            | Self::Apprise
+            | Self::Webhook => None,
         }
     }
 
     /// The most of a whole message, where the vendor bounds one: the bytes
     /// of a Teams request, of a Matrix event's content and of an ntfy
     /// notice's message, the characters of a Mastodon status as it counts
-    /// them. Gotify documents no bound.
+    /// them. Gotify and Apprise document no bound, and a plain webhook has
+    /// none that is known.
     pub(crate) const fn message(self) -> Option<usize> {
         match self {
-            Self::Slack | Self::Discord | Self::Gotify => None,
+            Self::Slack | Self::Discord | Self::Gotify | Self::Apprise | Self::Webhook => None,
             Self::Teams => Some(MOST_TEAMS_BYTES),
             Self::Matrix => Some(MOST_MATRIX_CONTENT_BYTES),
             Self::Mastodon => Some(MOST_MASTODON_STATUS),
@@ -267,6 +307,8 @@ impl fmt::Display for Vendor {
             Self::Mastodon => "Mastodon",
             Self::Ntfy => "ntfy",
             Self::Gotify => "Gotify",
+            Self::Apprise => "Apprise",
+            Self::Webhook => "a webhook",
         })
     }
 }

@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "history/ntfy/a-line-cut-short",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\":\"hwQ2YpKdmg\",\"ev"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

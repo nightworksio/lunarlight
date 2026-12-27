@@ -113,7 +113,7 @@ impl Limits {
     }
 
     /// With each whole message at most `most` long: the bytes of the
-    /// request for Slack, Discord, a Teams webhook and Gotify, its bytes as
+    /// request for any but those named here, its bytes as
     /// UTF-16 for a Teams bot, of the event's content for Matrix, of the
     /// notice's message for ntfy, and a status as Mastodon counts it, its
     /// content warning with it.

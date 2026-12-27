@@ -2,7 +2,7 @@
 //! credential that reaches it.
 
 use lunarlight_http::{Base, Credential, Plain, is_segment_value};
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::act::segment;
 use crate::error::{Error, Kind};
@@ -72,17 +72,27 @@ pub(crate) enum Way {
         /// given.
         token: Credential,
     },
-    /// An ntfy topic on the server at `base`, reached with `token` where
-    /// the topic is guarded by one. Whoever knows the name of a topic that
-    /// is not guarded reads it and writes to it, so the name is a secret.
+    /// An ntfy topic, or a configuration an Apprise API keeps, on the
+    /// server at `base`, reached with `access` where it is guarded.
+    /// Whoever knows the name of one that is not guarded posts to it, so
+    /// the name is a secret.
     Topic {
         /// The server's base, with no `/` at its end.
         base: String,
-        /// The topic.
+        /// The topic, or the configuration's key.
         topic: Secret<String>,
-        /// The access token, checked when it was given, where there is one.
-        token: Option<Credential>,
+        /// What it is guarded by, where it is.
+        access: Option<Access>,
     },
+}
+
+/// What a guarded topic is reached with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Access {
+    /// An access token, checked when it was given.
+    Token(Credential),
+    /// A name and a password, as the `Authorization` they are carried in.
+    Login(SecretText),
 }
 
 /// Who sees a Mastodon status
@@ -300,6 +310,11 @@ pub struct Target {
     pub(crate) limits: Limits,
     pub(crate) statuses: Statuses,
     pub(crate) priority: Option<u8>,
+    /// What each ntfy notice is tagged with, or which services of an
+    /// Apprise configuration are notified.
+    pub(crate) tags: Vec<String>,
+    /// What an Apprise notice tells of.
+    pub(crate) tone: Option<Tone>,
     pub(crate) marking: String,
     pub(crate) single: bool,
     /// Whether it posts into a Discord forum, where each post opens a
@@ -334,6 +349,8 @@ impl Target {
             limits: Limits::new(),
             statuses: Statuses::new(),
             priority: None,
+            tags: Vec::new(),
+            tone: None,
             marking: crate::history::MARKING.to_owned(),
             single: false,
             forum: false,
@@ -539,82 +556,6 @@ impl Target {
         )
     }
 
-    /// The topic `topic` on the ntfy server at `server`, such as
-    /// `https://ntfy.sh`, published to as JSON, with the access token
-    /// `token` where the topic is guarded by one
-    /// (<https://docs.ntfy.sh/publish/#publish-as-json>). A message after
-    /// the first is a notice of its own after it.
-    ///
-    /// # Errors
-    ///
-    /// [`Kind::BadUrl`] where `server` is no base, as
-    /// [`matrix`](Self::matrix) refuses one; [`Kind::BadPlace`] where
-    /// `topic` is not 1 to [`MOST_NTFY_TOPIC_BYTES`] ASCII letters, digits,
-    /// `-` and `_`; [`Kind::BadToken`] as [`slack`](Self::slack).
-    pub fn ntfy(
-        server: &str,
-        topic: Secret<String>,
-        token: Option<Secret<String>>,
-    ) -> Result<Self, Error> {
-        let base = base(server, Vendor::Ntfy)?;
-        let named = (1..=MOST_NTFY_TOPIC_BYTES).contains(&topic.expose().len())
-            && topic
-                .expose()
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
-        if !named {
-            return Err(Error::of(Kind::BadPlace, Vendor::Ntfy));
-        }
-        let token = token
-            .map(|token| carried(token, Vendor::Ntfy))
-            .transpose()?;
-        Ok(Self::reached(
-            Vendor::Ntfy,
-            Way::Topic { base, topic, token },
-        ))
-    }
-
-    /// The Gotify server at `server`, posted to as the application whose
-    /// token is `token`, through its `/message`
-    /// (<https://gotify.net/docs/pushmsg>). A message after the first is a
-    /// notice of its own after it.
-    ///
-    /// # Errors
-    ///
-    /// [`Kind::BadUrl`] where `server` is no base, as
-    /// [`matrix`](Self::matrix) refuses one; [`Kind::BadToken`] as
-    /// [`slack`](Self::slack).
-    pub fn gotify(server: &str, token: Secret<String>) -> Result<Self, Error> {
-        let base = base(server, Vendor::Gotify)?;
-        let token = carried(token, Vendor::Gotify)?;
-        Ok(Self::reached(Vendor::Gotify, Way::Server { base, token }))
-    }
-
-    /// The same target, each notice of the priority `level`: on ntfy 1, the
-    /// least, to 5, the most urgent, and 3 where none is given
-    /// (<https://docs.ntfy.sh/publish/#message-priority>); on Gotify 0 to
-    /// 10, and the application's own where none is given
-    /// (<https://gotify.net/docs/pushmsg>).
-    ///
-    /// # Errors
-    ///
-    /// [`Kind::BadPriority`] where `level` is not one the vendor takes;
-    /// [`Kind::Unsupported`] for a vendor that orders no notices.
-    pub fn priority(self, level: u8) -> Result<Self, Error> {
-        let levels = match self.vendor {
-            Vendor::Ntfy => 1..=5,
-            Vendor::Gotify => 0..=10,
-            vendor => return Err(Error::of(Kind::Unsupported, vendor)),
-        };
-        if !levels.contains(&level) {
-            return Err(Error::of(Kind::BadPriority, self.vendor));
-        }
-        Ok(Self {
-            priority: Some(level),
-            ..self
-        })
-    }
-
     /// The same target, its API at `base`: Slack's or Discord's somewhere
     /// else, such as a server on this machine that stands in for it in a
     /// test, or another homeserver or server.
@@ -636,10 +577,10 @@ impl Target {
                 base: base(base_url, vendor)?,
                 token,
             },
-            Way::Topic { topic, token, .. } => Way::Topic {
+            Way::Topic { topic, access, .. } => Way::Topic {
                 base: base(base_url, vendor)?,
                 topic,
-                token,
+                access,
             },
         };
         Ok(Self { way, ..self })
@@ -958,6 +899,9 @@ pub(crate) fn room_id(room: &str) -> bool {
 }
 
 mod credential;
+mod notice;
+
+pub use notice::Tone;
 
 #[cfg(test)]
 mod tests;

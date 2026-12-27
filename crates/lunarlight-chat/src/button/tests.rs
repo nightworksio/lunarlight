@@ -51,6 +51,8 @@ fn a_link_is_held_to_the_length_its_own_vendor_takes() {
         Vendor::Mastodon,
         Vendor::Ntfy,
         Vendor::Gotify,
+        Vendor::Apprise,
+        Vendor::Webhook,
     ] {
         assert_eq!(vendor.most_button_url(), None, "{vendor:?}");
     }
@@ -136,6 +138,8 @@ fn an_action_s_id_is_held_to_the_length_its_own_vendor_takes() {
         Vendor::Mastodon,
         Vendor::Ntfy,
         Vendor::Gotify,
+        Vendor::Apprise,
+        Vendor::Webhook,
     ] {
         assert_eq!(vendor.most_button_id(), 255, "{vendor:?}");
     }
@@ -231,6 +235,8 @@ fn only_slack_discord_and_teams_show_buttons() {
         Vendor::Mastodon,
         Vendor::Ntfy,
         Vendor::Gotify,
+        Vendor::Apprise,
+        Vendor::Webhook,
     ]
     .into_iter()
     .filter(|vendor| vendor.shows_buttons())

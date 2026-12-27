@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/apprise/no-configuration-from-an-older-server",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1"
+    },
+    "status": 204,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "gone",
+    "status": 204
+  }
+}

@@ -3,8 +3,8 @@
 //!
 //! An application that tells a team something posts the same thing to
 //! whichever chat the team reads: Slack, Discord, Microsoft Teams, a Matrix
-//! room or a Mastodon account, or pushes it as a notice to an ntfy topic or
-//! a Gotify server.
+//! room or a Mastodon account, or pushes it as a notice to an ntfy topic, a
+//! Gotify server, an Apprise API or a webhook of the reader's own.
 //!
 //! Each vendor takes its post its own way, and each refuses one that is a
 //! character too long, so every application that writes the payloads by
@@ -32,8 +32,9 @@
 //!   Discord bot posting to a channel, a Teams bot posting to a
 //!   conversation through the Bot Framework, which signs in at its
 //!   [`Cloud`], a Matrix room, a Mastodon account
-//!   with its [`Statuses`], an ntfy topic, whose name is a credential, or
-//!   a Gotify server, each notice of the priority the caller gives. Its
+//!   with its [`Statuses`], an ntfy topic, whose name is a credential, a
+//!   Gotify server, each notice of the priority the caller gives, an
+//!   Apprise API, or [whatever takes JSON](Target::json_webhook). Its
 //!   [`Limits`] are the vendor's own
 //!   unless the caller sets others, since vendors change theirs.
 //! - [`Target::cut`] writes the post in the vendor's markup, over
@@ -120,6 +121,10 @@
 //! - A Discord application's commands are registered as [`Registered`]
 //!   ([`Target::register`]), and a server's roles given, taken, listed and
 //!   made ([`Target::give_role`]).
+//! - ntfy's notices carry [`tags`](Target::tags), which pick whom an
+//!   Apprise API notifies, and either is [logged in
+//!   to](Target::logged_in) by name and password. What an ntfy topic holds
+//!   is read back [whole](Account::of_topic).
 //! - What was posted is read back: one message by its id
 //!   ([`Target::message`]), its link ([`Target::permalink`]), the replies
 //!   in its thread ([`Target::replies`]), a channel's pins
@@ -225,7 +230,7 @@ pub use conversation::{Conversation, MOST_SCOPES_BYTES, Permission, Permissions}
 pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, FoundThread, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES,
-    MOST_PAGE_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_STATUSES, Page,
+    MOST_PAGE_BYTES, MOST_TOPIC_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_STATUSES, Page,
 };
 pub use inbox::{
     Callback, Command, Completing, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_CHOICE_CHARS,
@@ -240,16 +245,16 @@ pub use pinned::PAGE_PINS;
 pub use post::Post;
 pub use target::{
     ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, SLACK_API, Statuses,
-    Target, Visibility,
+    Target, Tone, Visibility,
 };
 pub use thread::Thread;
 pub use vendor::{
-    MASTODON_URL_LENGTH, MOST_DISCORD_ALLOWED_MENTIONS, MOST_DISCORD_CONTENT_CHARS,
-    MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_DISCORD_NONCE_CHARS,
-    MOST_DISCORD_THREAD_NAME_CHARS, MOST_DISCORD_TITLE_CHARS, MOST_MASTODON_STATUS,
-    MOST_MASTODON_TITLE, MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES,
-    MOST_NOTICE_TITLE_BYTES, MOST_NTFY_MESSAGE_BYTES, MOST_SLACK_BLOCKS, MOST_SLACK_SECTION_CHARS,
-    MOST_SLACK_TEXT_CHARS, MOST_SLACK_TITLE_CHARS, MOST_TEAMS_BYTES, MOST_TEAMS_TITLE_BYTES,
-    Vendor,
+    MASTODON_URL_LENGTH, MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_DISCORD_ALLOWED_MENTIONS,
+    MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS,
+    MOST_DISCORD_NONCE_CHARS, MOST_DISCORD_THREAD_NAME_CHARS, MOST_DISCORD_TITLE_CHARS,
+    MOST_MASTODON_STATUS, MOST_MASTODON_TITLE, MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES,
+    MOST_NOTICE_TITLE_BYTES, MOST_NTFY_MESSAGE_BYTES, MOST_NTFY_TAGS_BYTES, MOST_SLACK_BLOCKS,
+    MOST_SLACK_SECTION_CHARS, MOST_SLACK_TEXT_CHARS, MOST_SLACK_TITLE_CHARS, MOST_TEAMS_BYTES,
+    MOST_TEAMS_TITLE_BYTES, Vendor,
 };
 pub use written::Written;

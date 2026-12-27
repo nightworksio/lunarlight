@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "answer/webhook/gone",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "status": 410,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "gone",
+    "status": 410
+  }
+}

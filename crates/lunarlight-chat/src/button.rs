@@ -394,8 +394,7 @@ pub(crate) fn word(id: &str, most: usize) -> bool {
 
 impl Vendor {
     /// Whether it shows buttons on a message: Slack, Discord and Teams do;
-    /// Matrix, Mastodon, ntfy and Gotify show none, so a post to them
-    /// carrying one is refused rather than posted without it.
+    /// every other shows none, so a post to it carrying one is refused rather than posted without it.
     #[must_use]
     pub const fn shows_buttons(self) -> bool {
         matches!(self, Self::Slack | Self::Discord | Self::Teams)
@@ -411,7 +410,13 @@ impl Vendor {
         match self {
             Self::Discord => Some(MOST_DISCORD_BUTTON_URL_CHARS),
             Self::Slack => Some(MOST_SLACK_BUTTON_URL_CHARS),
-            Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
+            Self::Teams
+            | Self::Matrix
+            | Self::Mastodon
+            | Self::Ntfy
+            | Self::Gotify
+            | Self::Apprise
+            | Self::Webhook => None,
         }
     }
 
@@ -428,7 +433,9 @@ impl Vendor {
             | Self::Matrix
             | Self::Mastodon
             | Self::Ntfy
-            | Self::Gotify => MOST_BUTTON_ID_CHARS,
+            | Self::Gotify
+            | Self::Apprise
+            | Self::Webhook => MOST_BUTTON_ID_CHARS,
         }
     }
 }

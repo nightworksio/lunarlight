@@ -145,7 +145,7 @@ fn a_marker_is_not_written_where_it_is_not_read_back() {
             &post(),
         ),
         (
-            Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap(),
+            Target::gotify("https://g.example", secret("t")).unwrap(),
             &post(),
         ),
     ] {
@@ -680,14 +680,15 @@ fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
         .read_history(&account(Vendor::Discord, "9"), &answer(200, &[], long))
         .unwrap_err();
     assert_eq!(error.reason(), Kind::Refused);
-    let ntfy = Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    let gotify = Target::gotify("https://g.example", secret("t")).unwrap();
     assert_eq!(
-        ntfy.history(&account(Vendor::Ntfy, "x"), None)
+        gotify
+            .history(&account(Vendor::Gotify, "x"), None)
             .unwrap_err()
             .reason(),
         Kind::Unsupported
     );
-    let unread = ntfy.read_history(&account(Vendor::Ntfy, "x"), &answer(200, &[], "{}"));
+    let unread = gotify.read_history(&account(Vendor::Gotify, "x"), &answer(200, &[], "{}"));
     assert_eq!(unread.unwrap_err().reason(), Kind::Unsupported);
     let theirs = slack().read_history(&account(Vendor::Discord, "9"), &answer(200, &[], "{}"));
     assert_eq!(theirs.unwrap_err().reason(), Kind::BadId);

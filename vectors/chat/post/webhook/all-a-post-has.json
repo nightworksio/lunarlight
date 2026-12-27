@@ -1,0 +1,42 @@
+{
+  "component": "chat",
+  "case": "post/webhook/all-a-post-has",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed.",
+      "link": "https://ci.example/run/1",
+      "time": "2026-12-01T10:00:00Z",
+      "marker": "run-1",
+      "route": "ci",
+      "footer": "Reply to stop."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://hooks.example/in/abc",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "title": "Deploy done",
+            "text": "The build passed.\n\nReply to stop.",
+            "link": "https://ci.example/run/1",
+            "time": "2026-12-01T10:00:00Z",
+            "marker": "run-1",
+            "route": "ci"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/tags-past-512-bytes",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42",
+      "tags": [
+        "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+        "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+        "t"
+      ]
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

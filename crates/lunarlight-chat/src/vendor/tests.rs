@@ -2,7 +2,7 @@ use lunarlight_markdown::chat::Measure;
 
 use super::*;
 
-const VENDORS: [Vendor; 7] = [
+const VENDORS: [Vendor; 9] = [
     Vendor::Slack,
     Vendor::Discord,
     Vendor::Teams,
@@ -10,6 +10,8 @@ const VENDORS: [Vendor; 7] = [
     Vendor::Mastodon,
     Vendor::Ntfy,
     Vendor::Gotify,
+    Vendor::Apprise,
+    Vendor::Webhook,
 ];
 
 #[test]
@@ -28,6 +30,8 @@ fn each_vendor_is_named_as_a_vector_and_its_own_pages_name_it() {
             ("mastodon", "Mastodon".to_owned()),
             ("ntfy", "ntfy".to_owned()),
             ("gotify", "Gotify".to_owned()),
+            ("apprise", "Apprise".to_owned()),
+            ("webhook", "a webhook".to_owned()),
         ]
     );
 }
@@ -43,6 +47,8 @@ fn each_vendor_counts_as_its_limits_are_written() {
             Measure::Bytes,
             Measure::Bytes,
             Measure::Graphemes,
+            Measure::Bytes,
+            Measure::Bytes,
             Measure::Bytes,
             Measure::Bytes,
         ]
@@ -71,6 +77,8 @@ fn each_vendor_s_own_limits_are_those_its_pages_give() {
             (256, None, None, Some(57_344)),
             (100, None, None, Some(500)),
             (256, None, None, Some(4_096)),
+            (256, None, None, None),
+            (256, None, None, None),
             (256, None, None, None),
         ]
     );
@@ -117,6 +125,8 @@ fn each_vendor_writes_markdown_in_its_own_markup() {
     assert_eq!(written[4].1, None);
     assert_eq!(written[5], written[4]);
     assert_eq!(written[6], written[1]);
+    assert_eq!(written[7], written[6]);
+    assert_eq!(written[8], written[5]);
 }
 
 #[test]

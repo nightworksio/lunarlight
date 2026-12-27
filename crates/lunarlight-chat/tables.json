@@ -31,6 +31,8 @@
   "MASTODON_URL_LENGTH": 23,
   "MOST_ANSWER_BYTES": 1048576,
   "MOST_ANSWER_PARTS": 5,
+  "MOST_APPRISE_KEY_BYTES": 128,
+  "MOST_APPRISE_TAGS": 256,
   "MOST_BUTTONS": 25,
   "MOST_BUTTON_ID_CHARS": 255,
   "MOST_BUTTON_LABEL_CHARS": 75,
@@ -67,6 +69,7 @@
   "MOST_NEEDED_BYTES": 256,
   "MOST_NOTICE_TITLE_BYTES": 256,
   "MOST_NTFY_MESSAGE_BYTES": 4096,
+  "MOST_NTFY_TAGS_BYTES": 512,
   "MOST_NTFY_TOPIC_BYTES": 64,
   "MOST_OPTIONS": 25,
   "MOST_PAGE_BYTES": 4194304,
@@ -86,6 +89,7 @@
   "MOST_TEAMS_BOT_BYTES": 80000,
   "MOST_TEAMS_BYTES": 28000,
   "MOST_TEAMS_TITLE_BYTES": 1000,
+  "MOST_TOPIC_BYTES": 16777216,
   "NOTINGS": [
     "in_thread",
     "in_thread_and_channel",
@@ -116,5 +120,11 @@
   "SLACK_API": "https://slack.com/api",
   "SLACK_HOOKS": "https://hooks.slack.com",
   "SYNC_MESSAGES": 20,
-  "TEAMS_CHANNEL": "msteams"
+  "TEAMS_CHANNEL": "msteams",
+  "TONES": [
+    "info",
+    "success",
+    "warning",
+    "failure"
+  ]
 }

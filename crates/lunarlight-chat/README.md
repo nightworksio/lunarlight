@@ -5,8 +5,8 @@ takes within its limits, and the vendor's answer read.
 
 An application that tells a team something posts the same thing to
 whichever chat the team reads: Slack, Discord, Microsoft Teams, a Matrix
-room or a Mastodon account, or pushes it as a notice to an ntfy topic or
-a Gotify server.
+room or a Mastodon account, or pushes it as a notice to an ntfy topic, a
+Gotify server, an Apprise API or a webhook of the reader's own.
 
 Each vendor takes its post its own way, and each refuses one that is a
 character too long, so every application that writes the payloads by
@@ -34,8 +34,9 @@ What is here:
   Discord bot posting to a channel, a Teams bot posting to a
   conversation through the Bot Framework, which signs in at its
   `Cloud`, a Matrix room, a Mastodon account
-  with its `Statuses`, an ntfy topic, whose name is a credential, or
-  a Gotify server, each notice of the priority the caller gives. Its
+  with its `Statuses`, an ntfy topic, whose name is a credential, a
+  Gotify server, each notice of the priority the caller gives, an
+  Apprise API, or whatever takes JSON. Its
   `Limits` are the vendor's own
   unless the caller sets others, since vendors change theirs.
 - `Target::cut` writes the post in the vendor's markup, over
@@ -122,6 +123,10 @@ them:
 - A Discord application's commands are registered as `Registered`
   (`Target::register`), and a server's roles given, taken, listed and
   made (`Target::give_role`).
+- ntfy's notices carry `tags`, which pick whom an
+  Apprise API notifies, and either is logged in
+  to by name and password. What an ntfy topic holds
+  is read back whole.
 - What was posted is read back: one message by its id
   (`Target::message`), its link (`Target::permalink`), the replies
   in its thread (`Target::replies`), a channel's pins

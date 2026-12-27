@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/documented-login",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42",
+      "user": "testuser",
+      "password": "fakepassword"
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://ntfy.example/",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Authorization: Basic dGVzdHVzZXI6ZmFrZXBhc3N3b3Jk"
+          ],
+          "body": {
+            "topic": "deploys_42",
+            "title": "Deploy done",
+            "message": "The build passed."
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

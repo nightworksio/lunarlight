@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "answer/apprise/taken",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"error\":\"\",\"details\":[]}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null,
+      "thread": null
+    }
+  }
+}

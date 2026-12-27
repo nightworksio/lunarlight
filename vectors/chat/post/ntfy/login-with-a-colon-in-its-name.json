@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/login-with-a-colon-in-its-name",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42",
+      "user": "a:b",
+      "password": "c"
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

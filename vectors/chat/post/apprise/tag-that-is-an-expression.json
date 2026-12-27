@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/apprise/tag-that-is-an-expression",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1",
+      "tags": [
+        "dev ops"
+      ]
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

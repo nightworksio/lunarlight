@@ -105,8 +105,9 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] where the target reads no history, as
-    /// [`whoami`](Self::whoami) says; [`Kind::BadId`] where `message` is
+    /// [`Kind::Unsupported`] where the target names nobody it posts as, as
+    /// [`whoami`](Self::whoami) says, an ntfy topic among them, whose
+    /// [`history`](Self::history) is read whole; [`Kind::BadId`] where `message` is
     /// another vendor's or has no id.
     pub fn message(&self, message: &Posted) -> Result<Request, Error> {
         let Some(back) = self.back() else {
@@ -278,7 +279,12 @@ impl Target {
                 Vendor::Discord => refused.code() == Some(DISCORD_UNKNOWN_MESSAGE),
                 Vendor::Matrix => refused.code() == Some(MATRIX_NOT_FOUND),
                 Vendor::Mastodon => true,
-                Vendor::Slack | Vendor::Teams | Vendor::Ntfy | Vendor::Gotify => false,
+                Vendor::Slack
+                | Vendor::Teams
+                | Vendor::Ntfy
+                | Vendor::Gotify
+                | Vendor::Apprise
+                | Vendor::Webhook => false,
             }
     }
 }

@@ -9,7 +9,7 @@ use lunarlight_secret::{Secret, SecretText};
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, names_thread};
 use crate::error::{Error, Kind};
-use crate::target::{Later, Shown, Target, Way};
+use crate::target::{Access, Later, Shown, Target, Way};
 use crate::thread::Thread;
 use crate::vendor::{MOST_DISCORD_NONCE_CHARS, Vendor};
 use crate::write::{self, Ids};
@@ -38,7 +38,7 @@ impl Target {
     /// answer to the first names (the one a forum post opened, or the one
     /// the first was posted into), and from a [`threaded`](Self::threaded)
     /// Teams bot in the first's thread.
-    /// Through a webhook, on Discord, a Teams bot, ntfy and Gotify, it is
+    /// Through a webhook, on Discord, a Teams bot, ntfy, Gotify and Apprise, it is
     /// posted after the one before it. A Discord bot's first message to a
     /// forum starts the post's thread, and carries no nonce. A Matrix
     /// message is sent under a transaction id, a Mastodon status under an
@@ -81,7 +81,7 @@ impl Target {
     ///
     /// As [`request`](Self::request), and [`Kind::Unsupported`] where the
     /// target sends no message under a key: a webhook, Slack, a Teams bot,
-    /// ntfy, Gotify, and the first message of a Discord forum post, which
+    /// ntfy, Gotify, Apprise, and the first message of a Discord forum post, which
     /// opens its thread and takes no nonce.
     pub fn request_keyed(
         &self,
@@ -200,31 +200,44 @@ impl Target {
                     _ => request,
                 }
             }
-            Way::Topic { base, .. } => self.authorized(
-                Request::new(Method::Post, SecretText::plain(format!("{base}/")))
-                    .header("Content-Type", SecretText::plain(JSON)),
-            ),
+            Way::Topic { base, topic, .. } => return Ok(self.notified(base, topic, body)),
         };
-        let request = self.identify(request);
-        // An ntfy topic is named in the body, which is sealed: whoever
-        // knows the name of a topic no token guards may write to it. The
-        // body is bytes, so a topic bound to hosts holds the request to
-        // them by its name and hosts, kept beside the body.
-        let request = match &self.way {
-            Way::Topic { topic, .. } => {
-                let mut request = request.sealed_body(body);
-                request.carries = topic.carried().into_iter().collect();
-                request
-            }
-            _ => request.body(body),
-        };
+        let request = self.identify(request).body(body);
         Ok(request.at_most(MOST_ANSWER_BYTES))
+    }
+
+    /// The request that posts `body` to the ntfy topic or to the Apprise
+    /// configuration `topic` on the server at `base`.
+    ///
+    /// An ntfy topic is named in the body, which is sealed: whoever knows
+    /// the name of a topic nothing guards may write to it. The body is
+    /// bytes, so a topic bound to hosts holds the request to them by its
+    /// name and hosts, kept beside the body. An Apprise configuration is
+    /// named in the URL, which holds its key as a secret, and the server
+    /// says why it refused in JSON where it is asked to.
+    fn notified(&self, base: &str, topic: &Secret<String>, body: String) -> Request {
+        let post = |url: SecretText| {
+            self.identify(self.authorized(
+                Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON)),
+            ))
+            .at_most(MOST_ANSWER_BYTES)
+        };
+        if self.vendor == Vendor::Apprise {
+            let url = SecretText::plain(format!("{base}/notify/")).and_secret(topic.clone());
+            return post(url)
+                .header("Accept", SecretText::plain("application/json"))
+                .body(body);
+        }
+        let mut request = post(SecretText::plain(format!("{base}/"))).sealed_body(body);
+        request.carries = topic.carried().into_iter().collect();
+        request
     }
 
     /// `request`, carrying the target's credential as its vendor takes it:
     /// a Discord bot's token under `Bot`, a Gotify application's in its own
-    /// header, every other token as a bearer's, and none for a webhook,
-    /// whose URL is its credential, an ntfy topic no token guards, or a
+    /// header, every other token as a bearer's, a login as it is made, and
+    /// none for a webhook, whose URL is its credential, a topic nothing
+    /// guards, or a
     /// bot that is not signed in, whose caller adds it.
     pub(crate) fn authorized(&self, request: Request) -> Request {
         match &self.way {
@@ -241,11 +254,16 @@ impl Target {
             }
             | Way::Server { token, .. }
             | Way::Topic {
-                token: Some(token), ..
+                access: Some(Access::Token(token)),
+                ..
             } => request.bearer(token),
-            Way::Webhook { .. } | Way::Api { token: None, .. } | Way::Topic { token: None, .. } => {
-                request
-            }
+            Way::Topic {
+                access: Some(Access::Login(login)),
+                ..
+            } => request.header("Authorization", login.clone()),
+            Way::Webhook { .. }
+            | Way::Api { token: None, .. }
+            | Way::Topic { access: None, .. } => request,
         }
     }
 

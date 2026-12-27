@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/tag-with-a-comma",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42",
+      "tags": [
+        "a,b"
+      ]
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

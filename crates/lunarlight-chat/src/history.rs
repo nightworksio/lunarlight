@@ -6,8 +6,8 @@
 //! page by page and newest first, for the account's own that carry one.
 //! A post's marker is written where the vendor keeps it and gives it back
 //! as it was written: in a Slack message's metadata, in a Matrix event's
-//! content, and as the fragment of the link of a Discord bot's or a
-//! Mastodon post, which shows it to whoever follows the link and changes
+//! content, and as the fragment of the link of a Discord bot's, a
+//! Mastodon or an ntfy post, which shows it to whoever follows the link and changes
 //! nothing of where it leads. A post's route, where it carries one, is
 //! written beside its marker and read back with it, so that one thing told
 //! along several routes to one channel is found once for each.
@@ -359,6 +359,7 @@ impl FoundThread {
 pub struct Page {
     found: Vec<Found>,
     next: Option<Cursor>,
+    truncated: bool,
 }
 
 impl Page {
@@ -384,7 +385,11 @@ impl Page {
 
     /// The page of `found`, whose next begins where `next` says.
     pub(crate) const fn of(found: Vec<Found>, next: Option<Cursor>) -> Self {
-        Self { found, next }
+        Self {
+            found,
+            next,
+            truncated: false,
+        }
     }
 }
 
@@ -395,8 +400,9 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] where the target reads no history: a webhook,
-    /// a Teams bot, ntfy, Gotify.
+    /// [`Kind::Unsupported`] where the target names nobody it posts as: a
+    /// webhook, a Teams bot, Gotify, Apprise, and ntfy, whose history needs
+    /// no name ([`Account::of_topic`]).
     pub fn whoami(&self) -> Result<Request, Error> {
         let url = match (&self.way, self.vendor) {
             (Way::Api { base, .. }, Vendor::Slack) => {
@@ -465,15 +471,19 @@ impl Target {
     /// Discord's channel messages, before the oldest of the page before;
     /// Matrix's room messages, [`PAGE_EVENTS`] at a time, backwards from
     /// the token of the page before; the Mastodon account's own statuses,
-    /// none of them a boost. Each reads at most [`MOST_PAGE_BYTES`].
+    /// none of them a boost. Each reads at most [`MOST_PAGE_BYTES`]. An
+    /// ntfy topic's notices are asked for [whole](Account::of_topic).
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami); [`Kind::BadId`]
     /// where `account` is another vendor's or has no id, as none of its
-    /// messages could be found.
+    /// messages could be found, an ntfy topic's alone naming none.
     pub fn history(&self, account: &Account, cursor: Option<&Cursor>) -> Result<Request, Error> {
         let vendor = self.vendor;
+        if let Some((base, topic)) = self.topic() {
+            return self.topic_history(account, base, topic, cursor);
+        }
         let id = self.owner(account)?;
         let after = |name: &str| {
             cursor
@@ -525,19 +535,19 @@ impl Target {
     /// [`Kind::BadId`] where `account` is another vendor's or has no id;
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
+        if self.topic().is_some() {
+            return self.read_topic(account, response);
+        }
         let back = self.reading_back(account)?;
         self.listing(response, |root| match self.vendor {
             Vendor::Slack => {
                 let found = self.listed(back, account, at(root, "messages")?);
-                Some(Page {
-                    found,
-                    next: slack_next(root),
-                })
+                Some(Page::of(found, slack_next(root)))
             }
-            Vendor::Matrix => Some(Page {
-                found: self.listed(back, account, at(root, "chunk")?),
-                next: matrix_next(root),
-            }),
+            Vendor::Matrix => {
+                let found = self.listed(back, account, at(root, "chunk")?);
+                Some(Page::of(found, matrix_next(root)))
+            }
             _ => {
                 if !matches!(root.value(), Value::Array(_)) {
                     return None;
@@ -547,10 +557,8 @@ impl Target {
                 } else {
                     PAGE_MESSAGES
                 };
-                Some(Page {
-                    found: self.listed(back, account, *root),
-                    next: oldest(root, full, self.vendor),
-                })
+                let found = self.listed(back, account, *root);
+                Some(Page::of(found, oldest(root, full, self.vendor)))
             }
         })
     }
@@ -965,6 +973,10 @@ pub(crate) enum Back<'t> {
     Matrix { base: &'t str, place: &'t str },
     Mastodon { base: &'t str },
 }
+
+mod topic;
+
+pub use topic::MOST_TOPIC_BYTES;
 
 #[cfg(test)]
 mod tests;

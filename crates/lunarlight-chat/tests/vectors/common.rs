@@ -19,6 +19,12 @@
 //!   link's own fragment;
 //! - `marking_links`: whether a Discord webhook writes a post's marker on
 //!   its link;
+//! - `user` and `password`: what an ntfy or an Apprise target is logged in
+//!   with;
+//! - `tags`: what each ntfy notice is tagged with, or which services an
+//!   Apprise API notifies;
+//! - `tone`: `info`, `success`, `warning` or `failure`, what each notice
+//!   through an Apprise API tells of;
 //! - `threaded`: whether a Teams bot posts each message after the first in
 //!   the first's thread.
 //!
@@ -39,8 +45,8 @@
 
 use jiff::Timestamp;
 use lunarlight_chat::{
-    ArchiveAfter, Button, Confirm, Error, Limits, Mention, Post, Statuses, Style, Target, Vendor,
-    Visibility,
+    ArchiveAfter, Button, Confirm, Error, Limits, Mention, Post, Statuses, Style, Target, Tone,
+    Vendor, Visibility,
 };
 use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
 use lunarlight_secret::Secret;
@@ -58,6 +64,10 @@ pub(crate) struct Aimed {
     base: Option<String>,
     agent: Option<String>,
     priority: Option<u8>,
+    user: Option<String>,
+    password: Option<String>,
+    tags: Option<Vec<String>>,
+    tone: Option<String>,
     marking: Option<String>,
     team: Option<String>,
     statuses: Option<Written>,
@@ -195,6 +205,8 @@ pub(crate) fn vendor(name: &str) -> Vendor {
         "mastodon" => Vendor::Mastodon,
         "ntfy" => Vendor::Ntfy,
         "gotify" => Vendor::Gotify,
+        "apprise" => Vendor::Apprise,
+        "webhook" => Vendor::Webhook,
         other => panic!("no vendor {other}"),
     }
 }
@@ -253,10 +265,10 @@ fn limits(bounds: Option<Bounds>) -> Limits {
     limits
 }
 
-/// The target `aimed` names.
-pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
-    let vendor = vendor(&aimed.vendor);
-    let mut target = match (vendor, aimed.webhook) {
+/// The place at `vendor` that `aimed` names, whose credentials and whose way
+/// of writing a status are taken out of it.
+fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
+    let target = match (vendor, aimed.webhook.take()) {
         (Vendor::Slack, Some(url)) if aimed.unaddressed == Some(true) => {
             Target::slack_webhook_unaddressed().addressed(secret(Some(url)))?
         }
@@ -273,43 +285,55 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
         }
         (Vendor::Teams, Some(url)) => Target::teams_webhook(secret(Some(url)))?,
         (Vendor::Slack, None) => Target::slack(
-            secret(aimed.token),
+            secret(aimed.token.take()),
             aimed.place.as_deref().unwrap_or_default(),
         )?,
         (Vendor::Discord, None) => Target::discord(
-            secret(aimed.token),
+            secret(aimed.token.take()),
             aimed.place.as_deref().unwrap_or_default(),
         )?,
         (Vendor::Matrix, _) => Target::matrix(
             aimed.base.as_deref().unwrap_or_default(),
-            secret(aimed.token),
+            secret(aimed.token.take()),
             aimed.place.as_deref().unwrap_or_default(),
         )?,
         (Vendor::Mastodon, _) => Target::mastodon(
             aimed.base.as_deref().unwrap_or_default(),
-            secret(aimed.token),
-            statuses(aimed.statuses)?,
+            secret(aimed.token.take()),
+            statuses(aimed.statuses.take())?,
         )?,
         (Vendor::Teams, None) => {
             let service = aimed.base.as_deref().unwrap_or_default();
             let conversation = aimed.place.as_deref().unwrap_or_default();
-            match aimed.token {
+            match aimed.token.take() {
                 Some(token) => Target::teams_bot(service, Secret::new(token), conversation)?,
                 None => Target::teams_bot_unsigned(service, conversation)?,
             }
         }
         (Vendor::Ntfy, None) => Target::ntfy(
             aimed.base.as_deref().unwrap_or_default(),
-            secret(aimed.place),
-            aimed.token.map(Secret::new),
+            secret(aimed.place.take()),
+            aimed.token.take().map(Secret::new),
         )?,
         (Vendor::Gotify, None) => Target::gotify(
             aimed.base.as_deref().unwrap_or_default(),
-            secret(aimed.token),
+            secret(aimed.token.take()),
         )?,
+        (Vendor::Apprise, None) => Target::apprise(
+            aimed.base.as_deref().unwrap_or_default(),
+            secret(aimed.place.take()),
+        )?,
+        (Vendor::Webhook, Some(url)) => Target::json_webhook(secret(Some(url)))?,
         (other, None) => panic!("{other:?} is reached through a webhook alone"),
         (other, Some(_)) => panic!("{other:?} has no webhook"),
     };
+    Ok(target)
+}
+
+/// The target `aimed` names.
+pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
+    let vendor = vendor(&aimed.vendor);
+    let mut target = place(vendor, &mut aimed)?;
     if let (Some(base), Vendor::Slack | Vendor::Discord) = (&aimed.base, vendor) {
         target = target.at(base)?;
     }
@@ -321,6 +345,10 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     }
     if let Some(level) = aimed.priority {
         target = target.priority(level)?;
+    }
+    target = noted(target, aimed.user.as_deref(), aimed.password, aimed.tone)?;
+    if let Some(tags) = &aimed.tags {
+        target = target.tags(tags)?;
     }
     if let Some(name) = &aimed.marking {
         target = target.marking(name)?;
@@ -351,6 +379,24 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
         target = target.archive_after(after)?;
     }
     Ok(target.limits(limits(aimed.limits)))
+}
+
+/// `target`, logged in as `user` with `password` and telling of `tone`,
+/// each where the case gives it.
+fn noted(
+    mut target: Target,
+    user: Option<&str>,
+    password: Option<String>,
+    tone: Option<String>,
+) -> Result<Target, Error> {
+    if let Some(user) = user {
+        target = target.logged_in(user, &secret(password))?;
+    }
+    if let Some(name) = tone {
+        let tone = Tone::ALL.into_iter().find(|tone| tone.name() == name);
+        target = target.tone(tone.unwrap_or_else(|| panic!("no tone {name}")))?;
+    }
+    Ok(target)
 }
 
 /// `text` as a secret, empty where the case gives none.

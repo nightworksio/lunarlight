@@ -1,0 +1,43 @@
+{
+  "component": "chat",
+  "case": "history/ntfy/topic",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"topic\":\"deploys_42\",\"time\":1735465600,\"id\":\"hwQ2YpKdmg\",\"event\":\"message\",\"message\":\"Disk full\"}\n{\"topic\":\"deploys_42\",\"time\":1735465600,\"id\":\"aaQ2YpKdmg\",\"event\":\"message\",\"message\":\"Old\"}\n{\"topic\":\"deploys_42\",\"time\":1735465600,\"id\":\"wze9zgqK41\",\"event\":\"message\",\"title\":\"Deploy done\",\"message\":\"x\",\"click\":\"https://ci.example/run/1#lunarlight-ci.run-1\"}\n{\"topic\":\"deploys_42\",\"time\":1735465600,\"id\":\"ddQ2YpKdmg\",\"event\":\"message_delete\",\"sequence_id\":\"aaQ2YpKdmg\"}\n{\"topic\":\"deploys_42\",\"time\":1735465600,\"id\":\"kkQ2YpKdmg\",\"event\":\"keepalive\"}\n"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "wze9zgqK41",
+          "permalink": null,
+          "marker": "run-1",
+          "route": "ci",
+          "pinned": null,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "hwQ2YpKdmg",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": null,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

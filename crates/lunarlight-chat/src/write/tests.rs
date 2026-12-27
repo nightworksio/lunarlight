@@ -357,10 +357,12 @@ fn a_teams_message_mentions_by_its_entities() {
 }
 
 #[test]
-fn an_ntfy_notice_is_its_topic_title_message_link_and_priority() {
+fn an_ntfy_notice_is_its_topic_title_message_link_priority_and_tags() {
     let target = Target::ntfy("https://ntfy.sh", secret("alerts"), None)
         .unwrap()
         .priority(4)
+        .unwrap()
+        .tags(&["warning", "deploys"])
         .unwrap()
         .limits(Limits::new().message(40));
     let written = bodies(&target, &two_parts(), &Ids::default());
@@ -373,8 +375,14 @@ fn an_ntfy_notice_is_its_topic_title_message_link_and_priority() {
                 "message": "First part.\n\nhttps://example.org/r?a=1",
                 "click": "https://example.org/r?a=1",
                 "priority": 4,
+                "tags": ["warning", "deploys"],
             }),
-            json!({ "topic": "alerts", "message": "Second part.", "priority": 4 }),
+            json!({
+                "topic": "alerts",
+                "message": "Second part.",
+                "priority": 4,
+                "tags": ["warning", "deploys"],
+            }),
         ]
     );
 }

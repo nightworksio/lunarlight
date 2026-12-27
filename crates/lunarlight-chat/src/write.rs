@@ -214,10 +214,12 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
         Vendor::Gotify => gotify(target, head, &notice(head, part, first), first),
+        Vendor::Apprise => relay::apprise(target, head, &notice(head, part, first), first),
+        Vendor::Webhook => relay::webhook(head, part, first),
     }
 }
 
-/// The message of an ntfy or a Gotify notice of `part`, the first of its
+/// The message of an ntfy, a Gotify or an Apprise notice of `part`, the first of its
 /// thread where `first`: its text, and the link and the footer after it in
 /// the first; the title, where that leaves nothing, since a notice of no
 /// message is refused by Gotify and said as `triggered` by ntfy.
@@ -801,7 +803,7 @@ fn mastodon(target: &Target, status: &str, writing: Writing<'_>) -> String {
 }
 
 /// An ntfy notice: the topic, the title and the link it opens for the
-/// first, its message and its priority
+/// first, its message, its priority and its tags
 /// (<https://docs.ntfy.sh/publish/#publish-as-json>).
 fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
     let priority = target.priority.map(|level| level.to_string());
@@ -818,6 +820,10 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
     }
     if let Some(priority) = &priority {
         members.push(("priority", New::Number(priority)));
+    }
+    if !target.tags.is_empty() {
+        let tags = target.tags.iter().map(|tag| New::String(tag)).collect();
+        members.push(("tags", New::Array(tags)));
     }
     New::Object(members).compact()
 }
@@ -893,6 +899,8 @@ pub(crate) fn status_counted(target: &Target, text: &str) -> usize {
         .saturating_add(Measure::Graphemes.count(text))
         .saturating_add(addresses.saturating_mul(statuses.url_length()))
 }
+
+mod relay;
 
 #[cfg(test)]
 mod tests;

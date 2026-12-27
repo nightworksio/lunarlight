@@ -90,7 +90,7 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target notes nothing this way: a
-    /// webhook, ntfy, Gotify; a way the vendor has not:
+    /// webhook, ntfy, Gotify, Apprise; a way the vendor has not:
     /// a channel beside the thread but on Slack, a quote but on Discord's
     /// bot and Matrix, a thread for a Teams bot whose conversation names a
     /// message as `;messageid=`, a reply chain already;

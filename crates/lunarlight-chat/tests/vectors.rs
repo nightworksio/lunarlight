@@ -6,11 +6,12 @@
 //! vendor. Each case's `input` names a `target`:
 //!
 //! - `target` is `{ "vendor" }`, the vendor `slack`, `discord`, `teams`,
-//!   `matrix`, `mastodon`, `ntfy` or `gotify`, with `webhook`, a webhook's
+//!   `matrix`, `mastodon`, `ntfy`, `gotify`, `apprise` or `webhook`, the
+//!   last a plain one, with `webhook`, a webhook's
 //!   URL, or else `token`, which ntfy may go without, with `place`, a Slack
-//!   or a Discord channel, a Teams bot's conversation, a Matrix room or an
-//!   ntfy topic, and `base`, the API's base, which a Teams bot, Matrix,
-//!   Mastodon, ntfy and Gotify need and Slack and Discord take in place of
+//!   or a Discord channel, a Teams bot's conversation, a Matrix room an
+//!   ntfy topic or the key of an Apprise configuration, and `base`, the API's base, which a Teams bot, Matrix,
+//!   Mastodon, ntfy, Gotify and Apprise need and Slack and Discord take in place of
 //!   their own. It may have `agent`, the
 //!   `User-Agent`; `priority`, each ntfy or Gotify notice's; `marking`,
 //!   the name each post is marked under; `team`, the workspace a Slack
@@ -64,12 +65,13 @@
 //!   }`, the account's id, with `scopes` and `enterprise_install` as
 //!   `vectors/reading.rs` says.
 //! - `history/<vendor>/…`: `input` is `{ "target", "account" }`, the
-//!   account's id, with `cursor` where the page is a later one, and
+//!   account's id, which an ntfy topic has none of, with `cursor` where the page is a later one, and
 //!   `expect` the request for the page; or `{ "target", "account",
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "found", "next" } }`, each message found as `{ "id", "permalink",
 //!   "marker", "pinned", "replies_to" }`, each `null` where there is none,
-//!   and `route`, `crossposted`, `system` and `thread` as
+//!   with `truncated` where the vendor held older messages back, and
+//!   `route`, `crossposted`, `system` and `thread` as
 //!   `vectors/reading.rs` says.
 //! - `pins/<vendor>/…`: `input` is `{ "target" }` and `expect` the request
 //!   that reads the room's pins; or `{ "target", "status", "headers",

@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/apprise/one-not-notified",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1"
+    },
+    "status": 424,
+    "headers": [],
+    "body": "{\"error\": \"One or more notification could not be sent\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 424,
+    "message": "One or more notification could not be sent"
+  }
+}

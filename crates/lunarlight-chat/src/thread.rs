@@ -448,10 +448,10 @@ impl Target {
         let link = post
             .link_url()
             .map(|url| {
-                // Discord and Mastodon carry the marker on the link alone,
+                // Discord, Mastodon and ntfy carry the marker on the link alone,
                 // in place of its own fragment where the target says so.
                 let url = match (marker, vendor) {
-                    (Some(marker), Vendor::Discord | Vendor::Mastodon) => {
+                    (Some(marker), Vendor::Discord | Vendor::Mastodon | Vendor::Ntfy) => {
                         let page = url.split_once('#').map_or(url, |(page, _)| page);
                         let routed = route.map(|route| format!("{route}.")).unwrap_or_default();
                         format!("{page}#{}-{routed}{marker}", self.marking)
@@ -557,17 +557,19 @@ impl Target {
 
     /// Whether a post that leads to `link` carries its marker to this
     /// target where it reads it back: Slack's Web API in a message's
-    /// metadata, Matrix in an event's content, a Discord bot and Mastodon
-    /// on a link with no fragment, or with one where the target
+    /// metadata, Matrix in an event's content, a Discord bot, Mastodon and
+    /// ntfy on a link with no fragment, or with one where the target
     /// [replaces](Target::replacing_fragments) it, and a Discord webhook
     /// on such a link where it is [`marking_links`](Target::marking_links).
+    /// A plain webhook is told the marker as it is, for whoever reads it.
     fn carries_marker(&self, link: Option<&str>) -> bool {
         let on_link = || link.is_some_and(|link| self.replacing || !link.contains('#'));
         match (&self.way, self.vendor) {
-            (Way::Api { .. }, Vendor::Slack | Vendor::Matrix) => true,
-            (Way::Api { .. }, Vendor::Discord) | (Way::Server { .. }, Vendor::Mastodon) => {
-                on_link()
-            }
+            (Way::Api { .. }, Vendor::Slack | Vendor::Matrix)
+            | (Way::Webhook { .. }, Vendor::Webhook) => true,
+            (Way::Api { .. }, Vendor::Discord)
+            | (Way::Server { .. }, Vendor::Mastodon)
+            | (Way::Topic { .. }, Vendor::Ntfy) => on_link(),
             (Way::Webhook { .. }, Vendor::Discord) => self.marks_links() && on_link(),
             _ => false,
         }
@@ -623,58 +625,60 @@ impl Target {
             self.limits.most_rest().or_else(|| vendor.rest())
         };
         let mentioned = write::mentioned(vendor, part.mentions());
-        let fields = || match vendor {
-            // The link, the mentions and the footer are each a section of
-            // their own, held to a section's bound.
-            Vendor::Slack => {
-                let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
-                let section = |piece: Option<&Message>| {
-                    piece
-                        .filter(|_| first)
-                        .and_then(|piece| past(piece.size(Measure::Chars), Some(most)))
-                };
-                past(Measure::Chars.count(&mentioned), Some(most))
-                    .or_else(|| section(head.link.as_ref().map(|(_, link)| link)))
-                    .or_else(|| section(head.footer.as_ref()))
-            }
-            // The title and the description of an embed are counted
-            // together, and the mentions are the message's content, each
-            // message pinging at most as many users and roles as Discord
-            // lets it.
-            Vendor::Discord => {
-                let most = self
-                    .limits
-                    .most_rest()
-                    .unwrap_or(MOST_DISCORD_CONTENT_CHARS);
-                let (users, roles) =
-                    part.mentions()
-                        .iter()
-                        .fold(
-                            (0_usize, 0_usize),
-                            |(users, roles), mention| match mention.whom() {
-                                Whom::User => (users.saturating_add(1), roles),
-                                Whom::Role => (users, roles.saturating_add(1)),
-                            },
-                        );
-                // The first message's content is its mentions and its
-                // footer.
-                let content = if first {
-                    write::parted(&[&mentioned, write::footer(head, first)], write::BREAK)
-                } else {
-                    mentioned.clone()
-                };
-                let embed = Measure::Chars
-                    .count(&head.plain)
-                    .saturating_add(part.size(Measure::Chars));
-                past(Measure::Chars.count(&content), Some(most))
-                    .or_else(|| past(users, Some(MOST_DISCORD_ALLOWED_MENTIONS)))
-                    .or_else(|| past(roles, Some(MOST_DISCORD_ALLOWED_MENTIONS)))
-                    .or_else(|| past(embed, Some(MOST_DISCORD_EMBED_CHARS)).filter(|_| first))
-            }
-            Vendor::Teams | Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => {
-                None
-            }
-        };
+        let fields =
+            || match vendor {
+                // The link, the mentions and the footer are each a section of
+                // their own, held to a section's bound.
+                Vendor::Slack => {
+                    let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
+                    let section = |piece: Option<&Message>| {
+                        piece
+                            .filter(|_| first)
+                            .and_then(|piece| past(piece.size(Measure::Chars), Some(most)))
+                    };
+                    past(Measure::Chars.count(&mentioned), Some(most))
+                        .or_else(|| section(head.link.as_ref().map(|(_, link)| link)))
+                        .or_else(|| section(head.footer.as_ref()))
+                }
+                // The title and the description of an embed are counted
+                // together, and the mentions are the message's content, each
+                // message pinging at most as many users and roles as Discord
+                // lets it.
+                Vendor::Discord => {
+                    let most = self
+                        .limits
+                        .most_rest()
+                        .unwrap_or(MOST_DISCORD_CONTENT_CHARS);
+                    let (users, roles) = part.mentions().iter().fold(
+                        (0_usize, 0_usize),
+                        |(users, roles), mention| match mention.whom() {
+                            Whom::User => (users.saturating_add(1), roles),
+                            Whom::Role => (users, roles.saturating_add(1)),
+                        },
+                    );
+                    // The first message's content is its mentions and its
+                    // footer.
+                    let content = if first {
+                        write::parted(&[&mentioned, write::footer(head, first)], write::BREAK)
+                    } else {
+                        mentioned.clone()
+                    };
+                    let embed = Measure::Chars
+                        .count(&head.plain)
+                        .saturating_add(part.size(Measure::Chars));
+                    past(Measure::Chars.count(&content), Some(most))
+                        .or_else(|| past(users, Some(MOST_DISCORD_ALLOWED_MENTIONS)))
+                        .or_else(|| past(roles, Some(MOST_DISCORD_ALLOWED_MENTIONS)))
+                        .or_else(|| past(embed, Some(MOST_DISCORD_EMBED_CHARS)).filter(|_| first))
+                }
+                Vendor::Teams
+                | Vendor::Matrix
+                | Vendor::Mastodon
+                | Vendor::Ntfy
+                | Vendor::Gotify
+                | Vendor::Apprise
+                | Vendor::Webhook => None,
+            };
         let message = self.limits.most_message().or_else(|| self.most_message());
         past(part.size(measure), text)
             .or_else(fields)

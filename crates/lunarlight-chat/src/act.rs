@@ -205,7 +205,7 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where `thread` was cut for another vendor, or
-    /// the target edits nothing: a Slack or a Teams webhook, ntfy, Gotify;
+    /// the target edits nothing: a Slack or a Teams webhook, ntfy, Gotify, Apprise;
     /// [`Kind::NoPart`] where `thread` has no message `index`;
     /// [`Kind::BadId`] where `message` is another vendor's or has no id;
     /// [`Kind::NoKey`] for Matrix, where the post has no key;
@@ -336,7 +336,7 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target deletes nothing: a Slack or a
-    /// Teams webhook, ntfy, Gotify, whose application may post and not
+    /// Teams webhook, ntfy, Gotify, Apprise, whose application may post and not
     /// delete; [`Kind::BadId`] as [`edit`](Self::edit).
     pub fn delete(&self, message: &Posted) -> Result<Request, Error> {
         let vendor = self.vendor;
@@ -421,7 +421,7 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target pins nothing this way: a
-    /// webhook, a Teams bot, Matrix, ntfy, Gotify; [`Kind::BadId`] as
+    /// webhook, a Teams bot, Matrix, ntfy, Gotify, Apprise; [`Kind::BadId`] as
     /// [`edit`](Self::edit).
     pub fn pin(&self, message: &Posted) -> Result<Request, Error> {
         self.pinned(message, Act::Pin)

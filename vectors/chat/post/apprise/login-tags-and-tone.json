@@ -1,0 +1,46 @@
+{
+  "component": "chat",
+  "case": "post/apprise/login-tags-and-tone",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1",
+      "user": "ann",
+      "password": "pw",
+      "tags": [
+        "dev",
+        "ops"
+      ],
+      "tone": "failure"
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://apprise.example/notify/team-1",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Authorization: Basic YW5uOnB3",
+            "Accept: application/json"
+          ],
+          "body": {
+            "title": "Deploy done",
+            "body": "The **build** passed\\.",
+            "format": "markdown",
+            "type": "failure",
+            "tag": "dev,ops"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
