@@ -38,7 +38,7 @@ from typing import Any, ClassVar, Final, Literal, NamedTuple, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.redact import Redactor
-from lunarlight.secret import Bound, Secret
+from lunarlight.secret import Bound, Lent, Secret
 from lunarlight_native import _native as native
 from lunarlight_native import whole
 
@@ -420,23 +420,17 @@ class Endpoint:
         self._url = url if isinstance(url, Secret) else Secret(url)
         self._signal = signal
         self._headers = tuple(headers)
+        lent = Lent()
         given: dict[str, Any] = {
             "encoding": encoding,
-            "url": [{"secret": 0}],
-            "headers": [[name, place + 1] for place, (name, _) in enumerate(self._headers)],
+            "url": [{"secret": lent.place(self._url)}],
+            "headers": [[name, lent.place(value)] for name, value in self._headers],
         }
         if signal is not None:
             given["signal"] = signal
-        secrets = [self._url, *(value for _, value in self._headers)]
-        names = [secret.name for secret in secrets]
-        bounds = [(list(held.bound.hosts), held.bound.takes_plain) if held.bound else None for held in secrets]
-
-        def exposed() -> list[str]:
-            # For the engine alone: no frame holds them, as a traceback may
-            # show its locals.
-            return [secret.expose() for secret in secrets]
-
-        self._native = called(lambda: native.TraceEndpoint(json.dumps(given), exposed(), names, bounds))
+        self._native = called(
+            lambda: native.TraceEndpoint(json.dumps(given), lent.expose(), lent.names(), lent.bounds())
+        )
 
     @staticmethod
     def json(url: Secret | str) -> Endpoint:
