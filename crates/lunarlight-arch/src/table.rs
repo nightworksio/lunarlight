@@ -524,9 +524,9 @@ pub const TABLE: Table<Layer> = Table {
 /// package's tests to read. [`crate::twins`] names one that declares one.
 ///
 /// `bytes` reads bytes within the bounds its caller hands it and names
-/// none of its own, and `clock` takes every wait and every instant from
-/// its caller.
-pub const WITHOUT_TABLES: &[&str] = &["bytes", "clock"];
+/// none of its own, `clock` takes every wait and every instant from its
+/// caller, and `said` holds what it is given.
+pub const WITHOUT_TABLES: &[&str] = &["bytes", "clock", "said"];
 
 /// Where SPEC.md and the files of its layers name the components, and the
 /// words they say which have twins in. SPEC 2.2's diagram has a line for

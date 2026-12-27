@@ -923,6 +923,12 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  said:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   schedule:
     dependencies:
       '@nightworksio/lunarlight-bytes':

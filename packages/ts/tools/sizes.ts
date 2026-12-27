@@ -409,6 +409,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from, and the scan that says which rule found a secret and where. Raised near 150 for the lines
     // of a key's body that a stream holds for an end still to come.
     redact: 22_600,
+    // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
+    // of time, a size and a list; a text in quotes and a count with its unit are `bytes`'.
+    said: 2_000,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are

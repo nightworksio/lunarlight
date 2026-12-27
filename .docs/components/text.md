@@ -7,7 +7,7 @@ every language that ships it.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
-| [`said`](#said) | what was said to a person: an id, its arguments and its English | yes | | |
+| [`said`](#said) | what was said to a person: an id, its arguments and its English | yes | | yes |
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
 | [`prose`](#prose) | whether a text is prose or a token | yes | yes | yes |

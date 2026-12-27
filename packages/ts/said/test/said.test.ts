@@ -1,0 +1,135 @@
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import {
+    Message,
+    Said,
+    bytes,
+    decimal,
+    grouped,
+    instant,
+    lasting,
+    list,
+    many,
+    name,
+    nested,
+    one,
+    privately,
+    publicly,
+    quoted,
+    text,
+    whole,
+} from '../src/index.ts';
+
+const inner = new Said('acme.inner', [
+    publicly('kind', name('plain')),
+    privately('path', text('/home/robert')),
+]);
+const outer = new Said('acme.outer', [
+    publicly('most', whole(3)),
+    privately('name', text('Robert')),
+    publicly('because', nested(inner)),
+]);
+
+test('what is shown holds no private argument, however deep', () => {
+    expect(outer.given.map((given) => given.name)).toEqual(['most', 'name', 'because']);
+    expect(outer.given[1]?.argument).toEqual({ kind: 'text', value: 'Robert' });
+    const shown = outer.shown();
+    expect(shown.id).toBe('acme.outer');
+    expect(shown.given.map((given) => given.marking)).toEqual(['public', 'private', 'public']);
+    expect(shown.given[0]?.argument).toEqual({ kind: 'whole', value: 3n });
+    expect(shown.given[1]?.argument).toEqual({ kind: 'withheld' });
+    const because = shown.given[2]?.argument;
+    const said = because?.kind === 'said' ? because.value : new Said('none');
+    expect(said.given.map((given) => given.argument)).toEqual([
+        { kind: 'name', value: 'plain' },
+        { kind: 'withheld' },
+    ]);
+    // A value withheld already is written as one that is private.
+    const again = new Said('acme.again', [publicly('path', { kind: 'withheld' })]);
+    expect(JSON.stringify(again)).toBe('{"id":"acme.again","arguments":{"path":null}}');
+});
+
+test('an inspector lists no argument', () => {
+    expect(inspect(outer)).toBe("Said { id: 'acme.outer' }");
+});
+
+test('a message is its English and what was said', () => {
+    const plain = new Message('acme.closed', 'it is closed');
+    expect([plain.english, String(plain), plain.said.id]).toEqual([
+        'it is closed',
+        'it is closed',
+        'acme.closed',
+    ]);
+    expect(plain.said.given).toEqual([]);
+    const long = new Message('acme.long', `${quoted('a\n')} is long`, [
+        privately('name', text('a\n')),
+    ]);
+    expect(long.english).toBe(String.raw`"a\n" is long`);
+    expect(JSON.stringify(long.said)).toBe('{"id":"acme.long","arguments":{"name":null}}');
+});
+
+test('a message shows its private arguments to no JSON and no inspector', () => {
+    const message = new Message('acme.path', '/home/robert is gone', [
+        privately('path', text('/home/robert')),
+    ]);
+    expect(JSON.stringify({ message })).toBe(
+        '{"message":{"said":{"id":"acme.path","arguments":{"path":null}}}}',
+    );
+    expect(inspect(message)).toBe("Message { said: Said { id: 'acme.path' } }");
+});
+
+test('an argument named as the prototype is one like any other', () => {
+    const said = new Said('acme.odd', [publicly('__proto__', text('x'))]);
+    expect(JSON.stringify(said)).toBe('{"id":"acme.odd","arguments":{"__proto__":"x"}}');
+});
+
+test('a number that is not whole, or not held exactly, is no argument', () => {
+    for (const value of [1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53]) {
+        expect(() => whole(value), String(value)).toThrow(
+            new RangeError(`${String(value)} is no whole number a number holds exactly`),
+        );
+        expect(() => bytes(value), String(value)).toThrow(RangeError);
+    }
+    expect(whole(2n ** 64n)).toEqual({ kind: 'whole', value: 2n ** 64n });
+    expect(bytes(5)).toEqual({ kind: 'bytes', value: 5n });
+    for (const value of [-1, 0.5, Number.NaN]) {
+        expect(() => lasting(value), String(value)).toThrow(
+            new RangeError(`${String(value)} is no length of time in milliseconds`),
+        );
+    }
+    expect(lasting(0)).toEqual({ kind: 'lasting', value: 0 });
+    expect(grouped(65_536)).toBe('65,536');
+    expect([0, 12, 123, 1_234, 1_234_567n, -123, -123_456].map(grouped)).toEqual([
+        '0',
+        '12',
+        '123',
+        '1,234',
+        '1,234,567',
+        '-123',
+        '-123,456',
+    ]);
+    expect(decimal('1.10')).toEqual({ kind: 'decimal', value: '1.10' });
+    expect(decimal('12.5')).toEqual({ kind: 'decimal', value: '12.5' });
+});
+
+test('an instant is the whole of its text', () => {
+    const value = '2026-01-02T15:04:06Z';
+    expect(instant(value)).toEqual({ kind: 'instant', value });
+    expect([instant(`at ${value}`), instant(`${value} or so`)]).toEqual([undefined, undefined]);
+});
+
+test('english counts one alone in the singular', () => {
+    const counts = [-2, -1, 0, 1, 2, 11, 1n, 10n];
+    const ones = [false, true, false, true, false, false, true, false];
+    expect(counts.map(one)).toEqual(ones);
+    expect(counts.map(many)).toEqual(ones.map((single) => !single));
+});
+
+test('a list is held as it was given', () => {
+    const texts = ['a', 'b'];
+    const argument = list(texts);
+    texts.push('c');
+    expect(argument).toEqual({ kind: 'list', value: ['a', 'b'] });
+});
