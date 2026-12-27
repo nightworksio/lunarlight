@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.211 to P9.215 and P9.217: what a self-hosted application, its clients
+P9.199, P9.211 to P9.217: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -426,6 +426,15 @@ twins and its docs, as a pull request of its own or a stack of them.
       `SecretText::without_credentials`, and `lunarlight-url`'s `Url`
       withholds its query. `lunarlight-arch` fails a type that derives
       `Debug` over a field that is a URL.
+- [ ] **P9.216 `http`: a header shows no credential given as plain text.**
+      (agent: `lunarlight-extractor`, M) `http::withheld` names the headers
+      that carry a credential, and a request, an answer and `Headers` show
+      them by it. `Location`, `Link` and `Refresh` show a URL as one, held
+      by `vectors/http/credential/header/`. A path held alone loses the
+      keys in it, held by `vectors/secret/path/`. An `HttpRequest` of
+      TypeScript and a `Target` of the extension hold their parts from
+      whatever walks them. The Swift and the JVM packages follow on their
+      own branches.
 - [x] **P9.217 `messageformat`: Laravel's placeholders by the keys an
       application passes.** (agent: `lunarlight-extractor`, S)
       `laravel_with` finds each key where Laravel replaces it, its span
