@@ -1,0 +1,43 @@
+[package]
+name = "lunarlight-sigstore"
+description = "Sigstore's keyless signatures verified: a bundle or a signature of cosign's held to the identity expected, its certificate, its transparency log and its time, sans I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The moments a signature was made at and is checked at, and the days a
+# trusted root holds for.
+jiff.workspace = true
+# A signed certificate timestamp, read from the front, big-endian.
+lunarlight-bytes.workspace = true
+# Certificates and their chains, DER, the hashes, and the port signatures
+# are checked through.
+lunarlight-crypto.workspace = true
+# Every byte string of a bundle is base64, and a digest hexadecimal.
+lunarlight-encoding.workspace = true
+# An identity expected by a rule rather than word for word.
+lunarlight-glob.workspace = true
+# A stranger's JSON read within bounds, each key of an object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
+lunarlight-problem = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# The signatures of published bundles, and of those the vectors make.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
+# A check that answers at once, and every vector answered.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+
+[lints]
+workspace = true

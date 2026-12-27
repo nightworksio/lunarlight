@@ -12,7 +12,7 @@ in it.
 | Page | Components |
 |---|---|
 | [Secrets and redaction](secrets.md) | `secret` · `settings` · `redact` · `shown` |
-| [Keys, tokens, passkeys and push](crypto.md) | `crypto` and its adapters · `token` · `webauthn` · `session` · `webpush` |
+| [Keys, tokens, passkeys and push](crypto.md) | `crypto` and its adapters · `token` · `webauthn` · `session` · `webpush` · `sigstore` |
 | [Webhooks, events and signed messages](webhooks.md) | `webhook` · `cloudevents` · `signature` |
 | [HTTP, URLs and addresses](http.md) | `http` · `url` · `ip` · `idna` · `sse` · `socket` |
 | [Outbound requests](egress.md) | `egress` and its adapters · `pace` · `native` |

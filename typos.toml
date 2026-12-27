@@ -88,6 +88,8 @@ Hel = "Hel"
 localed = "localed"
 # The switch of Windows' `schtasks` that names the form it answers in.
 FO = "FO"
+# The kind a transparency log gives an entry of an in-toto attestation.
+intoto = "intoto"
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).

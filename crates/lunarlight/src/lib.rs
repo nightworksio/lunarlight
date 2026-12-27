@@ -280,6 +280,9 @@ pub use lunarlight_shortcuts as shortcuts;
 #[cfg(feature = "signature")]
 pub use lunarlight_signature as signature;
 
+#[cfg(feature = "sigstore")]
+pub use lunarlight_sigstore as sigstore;
+
 #[cfg(feature = "slack")]
 pub use lunarlight_slack as slack;
 

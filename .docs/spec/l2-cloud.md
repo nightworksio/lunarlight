@@ -250,6 +250,53 @@ registries images and packages are published to; the others are in
   another. Vectors under `vectors/oci/`, and its flows are
   replayed from cassettes in the order they were recorded.
 
+## L2 `lunarlight-sigstore` (Rust only)
+
+- Sigstore's keyless signatures verified, sans I/O and with the clock
+  handed in, in the order of the client specification's section 4. Signing
+  is not here.
+- A `Bundle` of version 0.1, 0.2 or 0.3 (`Bundle::from_json`), and what
+  cosign keeps in a layer's annotations (`from_cosign_signature`,
+  `from_cosign_attestation`). A key in place of a certificate is refused.
+- The identity is not optional: a `Check` takes an `Expected`, an issuer
+  and a subject, each a `Rule`, `exactly` or `like` a glob in which no `*`
+  takes a `/`. A pattern that spells nothing is refused. `claiming` holds
+  what else Fulcio wrote.
+- The `TrustedRoot` is handed in as JSON. TUF is not read here: a client of
+  it keeps state between runs to notice a rollback, and has a network. Each
+  key and authority counts only for the period the root gives it. A root
+  that names two logs of a kind by one id is refused, as their order would
+  say whose word is taken.
+- An entry of Rekor v1 is held to its signed entry timestamp, and any
+  entry to its proof (RFC 6962) up to a checkpoint the log signed (C2SP's
+  signed note). A promise without a proof is taken only of version 0.1 and
+  of cosign's annotations.
+- A Rekor v2 log signs no entry timestamp, so a timestamp authority says
+  when (RFC 3161): one signer, a certificate for timestamps alone, and a
+  chain that held at that moment. Where the root lists the certificate the
+  authority stamps with, no other of its issuer's is taken, nor one that is
+  not the certificate the token signs the digest of, where it signs one (RFC
+  2634, RFC 5035). At least one time must be known, and none may be later
+  than now.
+- At every time known, the certificate's chain, its authority and the log's
+  key must have held. A certificate transparency log must have signed for
+  the certificate (RFC 6962, section 3.2).
+- The entry must be of this signature, certificate and content:
+  `hashedrekord` 0.0.1 and 0.0.2, `dsse` 0.0.1 and `intoto` 0.0.2.
+  Another kind is refused, cosign's old `intoto` 0.0.1 among them.
+- A private instance is checked `without_a_log` and
+  `without_certificate_transparency`, each said by name. An entry that is
+  there is checked all the same.
+- `Check::message` is over bytes, `Check::statement` over a DSSE envelope
+  whose in-toto subjects hold the `Artifact`, and `Check::image` over
+  cosign's simple signing. `Statement::provenance` reads SLSA 0.2 and 1.
+- Bounds: `MOST_BUNDLE_BYTES` (16 MiB), `MOST_ROOT_BYTES` (1 MiB),
+  `MOST_WITNESSES` (16 entries, and 16 timestamps), `MOST_PROOF_HASHES`
+  (64), `MOST_CHECKPOINT_BYTES` (16 KiB), `MOST_TRUSTED` (64) and
+  `MOST_TOKEN_CERTIFICATES` (16). JSON that names a key twice is refused.
+- Vectors under `vectors/sigstore/`, of an instance made for them, and
+  published bundles under the crate's `tests/fixtures/`.
+
 ## L2 `lunarlight-registry` (Rust only)
 
 - Package registries as requests and answers: the newest versions of a

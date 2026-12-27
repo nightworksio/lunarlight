@@ -293,6 +293,10 @@ pub(super) const ROWS: &[Component] = &[
     // The OCI Distribution API as requests and answers, over `http`'s
     // request and challenges, with a tag read by `version`.
     core("lunarlight-oci", Layer::Engines),
+    // Sigstore's bundles and cosign's signatures verified, over `crypto`'s
+    // certificates, with an identity held to by `glob` and JSON read by
+    // `json`.
+    core("lunarlight-sigstore", Layer::Engines),
     // Mail as values: messages written as RFC 5322 writes them, and an
     // SMTP dialogue that sends and reads bytes it is handed.
     core("lunarlight-mail", Layer::Engines),

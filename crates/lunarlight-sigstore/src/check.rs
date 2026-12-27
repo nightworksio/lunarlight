@@ -1,0 +1,275 @@
+//! The check of a bundle: in the order Sigstore's client specification
+//! gives it (section 4), when it was signed, by whom, and what.
+
+use jiff::Timestamp;
+use lunarlight_crypto::Verifier;
+
+use crate::bundle::{Bundle, Content, IN_TOTO};
+use crate::cosign::signs;
+use crate::error::{Error, Kind};
+use crate::identity::{Expected, Identity};
+use crate::root::{Log, TrustedRoot};
+use crate::sct::listed;
+use crate::signed::{hash_for, holds};
+use crate::statement::{Artifact, Statement};
+use crate::timestamp::stamped;
+
+/// What a bundle is checked against: whose word is taken, the identity that
+/// is to have signed, and the moment.
+///
+/// A signature is taken where all of this holds:
+///
+/// - an entry of it is in a transparency log of the trusted root's, and
+///   every entry and every timestamp it comes with is what it says;
+/// - at least one of them says when it was signed, and none says a moment
+///   later than the one handed in;
+/// - at each of those moments an authority of the trusted root had issued
+///   its certificate, which a certificate transparency log was handed;
+/// - the certificate names the identity expected; and
+/// - its key signed the content.
+///
+/// A certificate of Sigstore's holds for ten minutes, so it is over by the
+/// time anybody checks it. What is asked is that it held when it signed,
+/// and that is why somebody else must say when that was.
+#[derive(Debug, Clone, Copy)]
+pub struct Check<'a> {
+    root: &'a TrustedRoot,
+    expected: &'a Expected,
+    now: Timestamp,
+    logged: bool,
+    listed: bool,
+}
+
+impl<'a> Check<'a> {
+    /// The check of a signature of the identity `expected`, on the word of
+    /// `root`'s, at `now`.
+    #[must_use]
+    pub const fn new(root: &'a TrustedRoot, expected: &'a Expected, now: Timestamp) -> Self {
+        Self {
+            root,
+            expected,
+            now,
+            logged: true,
+            listed: true,
+        }
+    }
+
+    /// The same check, of a signature that may be in no transparency log,
+    /// as those of a private instance that keeps none are: a timestamp of
+    /// an authority's then says when it was made. An entry it does come
+    /// with is checked all the same.
+    ///
+    /// Nobody can then see what was signed in an identity's name but those
+    /// who hold the signature, its owner among them.
+    #[must_use]
+    pub const fn without_a_log(mut self) -> Self {
+        self.logged = false;
+        self
+    }
+
+    /// The same check, of a certificate that need not prove a certificate
+    /// transparency log was handed it, as those of a private authority do
+    /// not: one it was made to issue then leaves no trace.
+    #[must_use]
+    pub const fn without_certificate_transparency(mut self) -> Self {
+        self.listed = false;
+        self
+    }
+
+    /// Who signed `message`, and when, as `bundle` proves it.
+    ///
+    /// # Errors
+    ///
+    /// The first thing that does not hold, as [`Kind`] says it:
+    /// [`Kind::Content`] where the bundle signs an envelope, which holds its
+    /// own content, and [`Kind::Digest`] where it says another digest of the
+    /// message.
+    pub async fn message<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        message: &[u8],
+    ) -> Result<Verified, Error> {
+        let Content::Message { digest, .. } = &bundle.content else {
+            return Err(Kind::Content.into());
+        };
+        let proved = self.signed(verifier, bundle, message).await?;
+        if let Some((hash, digest)) = digest
+            && hash.digest(message) != *digest
+        {
+            return Err(Kind::Digest.into());
+        }
+        Ok(proved)
+    }
+
+    /// What `bundle` attests of `artifact`, by whom, and when.
+    ///
+    /// # Errors
+    ///
+    /// The first thing that does not hold, as [`Kind`] says it:
+    /// [`Kind::Content`] where the bundle signs a message,
+    /// [`Kind::PayloadType`] and [`Kind::Statement`] where its envelope
+    /// holds no in-toto statement, and [`Kind::Artifact`] where that is of
+    /// other artifacts.
+    pub async fn statement<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        artifact: &Artifact,
+    ) -> Result<Attested, Error> {
+        let Content::Envelope { kind, payload, .. } = &bundle.content else {
+            return Err(Kind::Content.into());
+        };
+        let signed = encoded(kind, payload);
+        let proved = self.signed(verifier, bundle, &signed).await?;
+        if kind != IN_TOTO {
+            return Err(Kind::PayloadType.into());
+        }
+        let statement = Statement::read(payload).ok_or(Kind::Statement)?;
+        if !statement.is_of(artifact) {
+            return Err(Kind::Artifact.into());
+        }
+        Ok(Attested {
+            verified: proved,
+            statement,
+        })
+    }
+
+    /// Who signed `image` with cosign, and when, as `bundle` proves it of
+    /// `payload`, the bytes of the layer the signature was kept with.
+    ///
+    /// # Errors
+    ///
+    /// As [`Check::message`] says of the payload, and [`Kind::Statement`]
+    /// where that is not what cosign signs of an image, and
+    /// [`Kind::Artifact`] where it is of another.
+    pub async fn image<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        payload: &[u8],
+        image: &Artifact,
+    ) -> Result<Verified, Error> {
+        let proved = self.message(verifier, bundle, payload).await?;
+        signs(payload, image)?;
+        Ok(proved)
+    }
+
+    /// Who signed the bytes `message`, and when, as `bundle` proves it.
+    async fn signed<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        message: &[u8],
+    ) -> Result<Verified, Error> {
+        let certificate = &bundle.certificate;
+        let times = self.times(verifier, bundle).await?;
+        let issuer = self.root.issuer(verifier, certificate, &times).await?;
+        if self.listed {
+            listed(verifier, self.root, certificate, issuer).await?;
+        }
+        let identity = Identity::of(certificate).ok_or(Kind::Identity)?;
+        self.expected.hold(&identity)?;
+        let content = &bundle.content;
+        for entry in &bundle.entries {
+            if !entry.is_of(content, certificate, message) {
+                return Err(Kind::Entry.into());
+            }
+        }
+        let key = certificate.key();
+        let hash = hash_for(key.kind());
+        if !holds(verifier, key, hash, message, content.signature()).await? {
+            return Err(Kind::Signature.into());
+        }
+        Ok(Verified { identity, times })
+    }
+
+    /// The moments the signature of `bundle` was made by, as the logs and
+    /// the authorities of the trusted root say: at least one, none later
+    /// than now, and at each of them every log it is in trusted.
+    async fn times<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+    ) -> Result<Vec<Timestamp>, Error> {
+        if self.logged && bundle.entries.is_empty() {
+            return Err(Kind::NoEntry.into());
+        }
+        let mut times = Vec::new();
+        for stamp in &bundle.stamps {
+            let signature = bundle.content.signature();
+            times.push(stamped(verifier, self.root, stamp, signature).await?);
+        }
+        let mut logs: Vec<&Log> = Vec::new();
+        for entry in &bundle.entries {
+            let (log, at) = entry.held(verifier, self.root).await?;
+            logs.push(log);
+            times.extend(at);
+        }
+        if times.is_empty() {
+            return Err(Kind::NoTime.into());
+        }
+        if times.iter().any(|at| *at > self.now) {
+            return Err(Kind::Ahead.into());
+        }
+        let trusted = |log: &&Log| times.iter().all(|at| log.trusted_at(*at));
+        if !logs.iter().all(trusted) {
+            return Err(Kind::Log.into());
+        }
+        Ok(times)
+    }
+}
+
+/// What DSSE signs of a payload and its type, its pre-authentication
+/// encoding: the two, each after its length, so that neither can be read as
+/// a part of the other.
+fn encoded(kind: &str, payload: &[u8]) -> Vec<u8> {
+    let head = format!("DSSEv1 {} {kind} {} ", kind.len(), payload.len());
+    [head.as_bytes(), payload].concat()
+}
+
+/// Who signed, and when: what a check found to hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Verified {
+    identity: Identity,
+    times: Vec<Timestamp>,
+}
+
+impl Verified {
+    /// The identity that signed.
+    #[must_use]
+    pub const fn identity(&self) -> &Identity {
+        &self.identity
+    }
+
+    /// The moments by which it had signed, as each authority and each log
+    /// says, an authority's first: at least one.
+    #[must_use]
+    pub fn times(&self) -> &[Timestamp] {
+        &self.times
+    }
+}
+
+/// What was attested, by whom, and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attested {
+    verified: Verified,
+    statement: Statement,
+}
+
+impl Attested {
+    /// Who signed the statement, and when.
+    #[must_use]
+    pub const fn verified(&self) -> &Verified {
+        &self.verified
+    }
+
+    /// The statement, which is of the artifact that was asked about.
+    #[must_use]
+    pub const fn statement(&self) -> &Statement {
+        &self.statement
+    }
+}
+
+#[cfg(test)]
+mod tests;

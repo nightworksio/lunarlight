@@ -42,8 +42,8 @@ pub enum Layer {
     Values,
     /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
-    /// `codeowners`, `hls`, `ci`, `oci`, `mail`, `forge`, `config`, `llm`,
-    /// `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
+    /// `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `mail`, `forge`,
+    /// `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
     /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
     /// `spa`, `client`, `shortcuts` and `parts`, which name no engine; a rank above them
     /// `gateway`, `activitypub`, `aws-lambda`, the adapter of `aws`,

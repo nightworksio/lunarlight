@@ -250,9 +250,10 @@ L1 values    .0 problem · directive
              .3 codegen · cloudevents · crypto-native · crypto-webcrypto
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
-                oci · mail · forge · config · llm · token · webpush · ical
-                webauthn · session · registry · crawl · jsonld · translate
-                mcp · browser · prose · spa · client · shortcuts · parts
+                oci · sigstore · mail · forge · config · llm · token
+                webpush · ical · webauthn · session · registry · crawl
+                jsonld · translate · mcp · browser · prose · spa · client
+                shortcuts · parts
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
                 dom
              .2 chat · leptos
@@ -443,8 +444,8 @@ Each layer's components are described in a file of their own:
   browser](.docs/spec/l2-app.md), and [those of a
   page](.docs/spec/l2-page.md): `slack`, `redact`, `webhook`,
   `statement`, `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`,
-  `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`,
-  `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
+  `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`,
+  `mail`, `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
   `parts`, `dom`, `leptos`, `activitypub` and `chat`.

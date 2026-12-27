@@ -1905,6 +1905,7 @@ dependencies = [
  "lunarlight-signature",
  "lunarlight-signin",
  "lunarlight-signin-mailer",
+ "lunarlight-sigstore",
  "lunarlight-slack",
  "lunarlight-socket",
  "lunarlight-spa",
@@ -3926,6 +3927,23 @@ dependencies = [
  "lunarlight-signin",
  "lunarlight-testkit",
  "lunarlight-token",
+]
+
+[[package]]
+name = "lunarlight-sigstore"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-bytes",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

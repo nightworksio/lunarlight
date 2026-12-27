@@ -1,7 +1,8 @@
 # Keys, tokens, passkeys and push
 
 Signatures, keys, sealed values and the formats around them, and the
-engines built on them: short signed tokens, passkeys and Web Push.
+engines built on them: short signed tokens, passkeys, Web Push and
+Sigstore's signatures.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
@@ -10,6 +11,7 @@ engines built on them: short signed tokens, passkeys and Web Push.
 | [`token`](#token) | short signed tokens for a purpose, with an expiry | yes | | yes |
 | [`webauthn`](#webauthn) | passkeys on the server | yes | | yes |
 | [`webpush`](#webpush) | a Web Push message as the request a push service takes | yes | | yes |
+| [`sigstore`](#sigstore) | a release's or an image's keyless signature, verified | yes | | |
 
 ## `crypto`
 
@@ -204,3 +206,32 @@ See the [crate README](../../crates/lunarlight-webpush/README.md),
 [the spec](../spec/l2-services.md), the
 [TypeScript package](../../packages/ts/webpush/README.md) and
 [`vectors/webpush`](../../vectors/webpush).
+
+## `sigstore`
+
+Sigstore's keyless signatures verified: a bundle beside a release or a
+package, or what cosign keeps beside a container image. You hand in the
+trusted root, the identity that is to have signed, and the time; nothing is
+fetched and nothing is signed.
+
+<!-- from: crates/lunarlight-sigstore/src/lib.rs -->
+
+```rust
+let expected = Expected::new(
+    Rule::exactly("https://token.actions.githubusercontent.com"),
+    Rule::like("https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v*")?,
+);
+let root = TrustedRoot::from_json(root)?;
+let bundle = Bundle::from_json(bundle)?;
+let check = Check::new(&root, &expected, now);
+check.message(verifier, &bundle, file).await?;
+```
+
+A bundle that is valid says only that somebody signed, so there is no check
+without an identity. `Check::statement` reads an attestation and SLSA's
+provenance in it, and `Check::image` what cosign signs of an image, which
+[`oci`](services.md#oci) finds in a registry.
+
+See the [crate README](../../crates/lunarlight-sigstore/README.md),
+[the spec](../spec/l2-cloud.md) and
+[`vectors/sigstore`](../../vectors/sigstore).

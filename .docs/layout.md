@@ -17,7 +17,8 @@ lunarlight/
     lunarlight-store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-rustcrypto/ -crypto-native/ -crypto-webcrypto/ -aws/ -aws-lambda/ -feed/ -signature/
     lunarlight-port/ -yaml/ -toml/ -glob/ -sse/ -version/ -oauth/
-    lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -files-forge/ -claim/ -claim-std/ -daemon/ -daemon-std/ -shown/
+    lunarlight-codeowners/ -hls/ -ci/ -oci/ -sigstore/ -files/ -files-std/ -files-s3/
+    lunarlight-files-r2/ -files-forge/ -claim/ -claim-std/ -daemon/ -daemon-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -browser/
@@ -83,7 +84,8 @@ lunarlight/
                           units, registry, socket, aws, xml, crawl, jsonld,
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
                           webauthn, webpush, tar, gzip, translate, mcp,
-                          browser, merge, directive, toml, prose
+                          browser, merge, directive, toml, prose,
+                          sigstore
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE-APACHE LICENSE-MIT NOTICE.md ETHICS.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```

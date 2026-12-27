@@ -15,6 +15,7 @@ lunarlight-codeowners
 lunarlight-hls
 lunarlight-ci
 lunarlight-oci
+lunarlight-sigstore
 lunarlight-mail
 lunarlight-gateway
 lunarlight-forge

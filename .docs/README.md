@@ -91,6 +91,7 @@ the areas.
   messages signed.
 - [`token`](components/crypto.md#token),
   [`webauthn`](components/crypto.md#webauthn),
+  [`sigstore`](components/crypto.md#sigstore),
   [`session`](components/crypto.md#session),
   [`webpush`](components/crypto.md#webpush): signed tokens, passkeys,
   sessions, push.

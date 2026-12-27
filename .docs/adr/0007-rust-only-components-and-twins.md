@@ -43,8 +43,8 @@ its facts by a tool, and the tools are Rust.
    every language, and TypeScript edits a file in place as Rust does, so
    that an editor's buffer and a tool agree on every byte; the canonical
    form stays Rust's.
-   `feed`, `aws`, `signature`, `hls` and `oci` have callers in Rust
-   alone. `version` and `ci` have a part with callers in TypeScript too,
+   `feed`, `aws`, `signature`, `hls`, `oci` and `sigstore` have callers in
+   Rust alone. `version` and `ci` have a part with callers in TypeScript too,
    and their packages carry that part alone: `version` a dependency bot's
    titles, the patterns a configuration writes for them and its messages,
    and `ci` the run's ID token, which a job in any language asks for. The
