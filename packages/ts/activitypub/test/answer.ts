@@ -199,7 +199,12 @@ async function inbox(input: Fields): Promise<unknown> {
         throw new Error(`the key is fetched from ${asked.url.expose()}`);
     }
     const verified = await signed.verify(ownedOf(given, signed.keyId(), rules), rules);
-    return { actor: verified.actor, key_id: signed.keyId(), type: verified.activity.kind };
+    return {
+        actor: verified.actor,
+        key_id: signed.keyId(),
+        type: verified.activity.kind,
+        name: verified.name,
+    };
 }
 
 function finger(sort: string, input: Fields): unknown {

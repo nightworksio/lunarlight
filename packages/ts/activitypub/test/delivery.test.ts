@@ -173,6 +173,34 @@ test('a delivery is verified only with the key it names, of the algorithm it nam
     expect(signed.fetch(rules(), 'tester/1.0').url.expose()).toBe(ACTOR);
 });
 
+test('a delivery has one name, whatever is changed that its signature still holds for', async () => {
+    const inbox = new Inbox('inbox.example');
+    const nameOf = async (delivery: ReturnType<typeof received>, keyId = KEY): Promise<string> => {
+        const signed = await inbox.check(delivery, clock);
+        const holder = Owned.kept(keyId, ACTOR, owned.key, rules());
+        return (await signed.verify(holder, rules())).name;
+    };
+    const delivery = received(await delivered());
+    const name = await nameOf(delivery);
+    expect(name).toMatch(/^[0-9a-f]{64}$/);
+    const second = `${ACTOR}#again`;
+    for (const [from, to, keyId] of [
+        // The actor lists the key under another id as well.
+        [KEY, second, second],
+        ['algorithm="hs2019",', '', KEY],
+        ['(request-target) host date', '(Request-Target)  HOST date', KEY],
+    ] as const) {
+        const headers = delivery.headers.map(([header, value]): [string, string] => [
+            header,
+            header === 'Signature' ? value.replace(from, to) : value,
+        ]);
+        expect(headers).not.toEqual(delivery.headers);
+        expect(await nameOf({ ...delivery, headers }, keyId)).toBe(name);
+    }
+    const other = received(await delivered(FOLLOW.replace('follows/1', 'follows/2')));
+    expect(await nameOf(other)).not.toBe(name);
+});
+
 test('a key of a kind no delivery is signed with is refused before its id is written', async () => {
     const key = { ...(await signingJwk(Secret.of(JWK))), kind: 'ml_dsa_65' } as const;
     const post = asked('POST', 'https://social.example/inbox', FOLLOW);

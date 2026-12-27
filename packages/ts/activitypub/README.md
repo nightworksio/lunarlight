@@ -23,8 +23,13 @@ const owned =
     found instanceof Claimed
         ? found.confirm(answered(await send(found.fetch(read, 'social.example/1.0')), read), read)
         : found;
-const { actor, activity } = await signed.verify(owned, read);
+const { actor, activity, name } = await signed.verify(owned, read);
 ```
+
+Act on each `name` once, and keep it for ten minutes: within the inbox's window
+a delivery overheard holds a second time. The name is made of what was signed.
+The bytes of a signature are no name, as whoever sees one by ECDSA writes a
+second that holds as well.
 
 A key kept from an earlier delivery is checked with no fetch:
 `Owned.kept(keyId, actor, PublicKey.fromPem(pem), read)`, where you vouch that

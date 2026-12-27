@@ -21,6 +21,9 @@
 // more; it answers the `Signed` delivery, which names the key to fetch, and once the key is known,
 // `Signed.verify` holds the rest.
 //
+// Within the window a delivery overheard holds once more, as it is, so an inbox that acts on each
+// once remembers its `Verified.name`.
+//
 // A key that is kept from an earlier delivery may be used without fetching it again, as
 // `Owned.kept` holds one. Where a delivery does not hold under a kept key, the actor may have
 // changed its key since: fetch it again before the delivery is refused, unless it was fetched a
@@ -28,6 +31,7 @@
 
 import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import { Parts } from '@nightworksio/lunarlight-crypto';
 import { type Headers, type HttpRequest, headerValues } from '@nightworksio/lunarlight-http';
 
 import { Activity } from './activity.ts';
@@ -43,6 +47,9 @@ export const COVERED: readonly string[] = ['(request-target)', 'host', 'date'];
 
 /** The most bytes of a `Digest` or a `Content-Digest` header read. */
 export const MOST_DIGEST = 1024;
+
+/** What a delivery's name is a digest of: this, and then its signing string. @internal */
+export const NAME = 'activitypub/delivery/1';
 
 /** A delivery to an inbox, as it was received: its method and its path and query as they were sent, its headers, and its body before anything reads it. */
 export interface Delivery {
@@ -163,7 +170,13 @@ async function digested(headers: Headers, body: Bytes): Promise<void> {
 
 /** A delivery that is signed as its inbox demands, whose key is still to be fetched and its signature checked. */
 export class Signed {
-    /** The signature it carries. Its bytes tell this delivery from any other. */
+    /**
+     * The signature it carries, still to be checked. Neither its bytes nor its key's id tell this
+     * delivery from another. Whoever sees an ECDSA signature writes a second one that holds as
+     * well, and nothing signs the id, which names another key as soon as an actor lists one key
+     * twice. An inbox that refuses a delivery seen before keeps the {@link Verified.name} of the one
+     * it verified.
+     */
     readonly presented: Presented;
     readonly #request: Target;
     readonly #body: Bytes;
@@ -216,7 +229,8 @@ export class Signed {
         if (activity.actor !== owned.actor || !own) {
             throw refused('impersonated');
         }
-        return new Verified(owned.actor, activity);
+        const name = new Parts('big_endian', NAME).part(string).digest().hex();
+        return new Verified(owned.actor, activity, name);
     }
 }
 
@@ -225,9 +239,29 @@ export class Verified {
     /** The actor that sent it, which holds the key it is signed with. */
     readonly actor: string;
     readonly activity: Activity;
+    /**
+     * The delivery's name, by which an inbox knows one it has seen: a digest, in hexadecimal, of the
+     * signing string, which is what the sender signed and nothing else.
+     *
+     * So one delivery has one name, whatever of it is changed that its signature still holds for:
+     * the signature itself, the id or the algorithm its header gives, or a header it does not cover.
+     * Two that differ in what is signed, their target, their date or their body, have two. A sender
+     * that tries again signs anew, and the activity's own `id` is what the two have in common.
+     *
+     * The actor is no part of it, and need not be: the signature covers a digest of the body, the
+     * body names one actor, and that actor holds the key.
+     *
+     * Keep it for twice the inbox's window ({@link Inbox.within}) from when the delivery came, ten
+     * minutes where nothing else is set. A signature is taken until the window after the moment it
+     * says, which may itself lie as far ahead. Write it where nothing is there yet, in one step,
+     * and act on the delivery where that was the first: of two copies that arrive together, a read
+     * and then a write lets both by.
+     */
+    readonly name: string;
 
-    constructor(actor: string, activity: Activity) {
+    constructor(actor: string, activity: Activity, name: string) {
         this.actor = actor;
         this.activity = activity;
+        this.name = name;
     }
 }
