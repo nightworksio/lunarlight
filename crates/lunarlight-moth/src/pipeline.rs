@@ -1,6 +1,7 @@
 //! What every request passes through on its way to its route, and its
 //! answer on its way back to the host.
 
+use std::any::TypeId;
 #[cfg(feature = "problem")]
 use std::cell::OnceCell;
 use std::sync::Arc;
@@ -278,8 +279,8 @@ pub(crate) struct Pipeline {
     /// Its routes whose requests name an `Idempotency-Key`, each by its
     /// method and its whole template, in the order they were added.
     pub(crate) asking: Vec<(Method, String, Keyed)>,
-    /// What finds who reads the answer to a request.
-    pub(crate) readers: Option<Box<dyn Readers>>,
+    /// What finds who reads the answer to a request, by its type.
+    pub(crate) readers: Option<(TypeId, Box<dyn Readers>)>,
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
@@ -338,7 +339,8 @@ impl Pipeline {
     /// Who reads the answer to the request of `parts`, put beside it for
     /// whatever answers it later.
     pub(crate) fn reader(&self, parts: &mut Parts) -> Option<Reading> {
-        let reading = Reading(self.readers.as_ref()?.reader(parts));
+        let (_, readers) = self.readers.as_ref()?;
+        let reading = Reading(readers.reader(parts));
         parts.extensions.insert(reading.clone());
         Some(reading)
     }

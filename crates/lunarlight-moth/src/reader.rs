@@ -1,5 +1,6 @@
 //! Whoever reads an answer, and the language they read it in.
 
+use std::any::TypeId;
 use std::sync::Arc;
 
 use http::request::Parts;
@@ -68,8 +69,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// `Content-Language` names, and stays in English where a part of it is
     /// not in the reader's. The log is in English, whoever asked.
     #[must_use]
-    pub fn readers(mut self, readers: impl Readers + 'static) -> Self {
-        self.pipeline.readers = Some(Box::new(readers));
+    pub fn readers<R: Readers + 'static>(mut self, readers: R) -> Self {
+        self.pipeline.readers = Some((TypeId::of::<R>(), Box::new(readers)));
         self
     }
 }

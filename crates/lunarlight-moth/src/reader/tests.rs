@@ -159,6 +159,35 @@ fn a_connection_that_is_refused_is_told_its_reader_s_language() {
     assert_eq!(document(&refused)["detail"], "<moth.refused.handshake>");
 }
 
+/// What a handler reads of its reader, which `Asked` finds.
+struct Known;
+
+impl<C> crate::Extract<C> for Known {
+    type Refused = std::convert::Infallible;
+
+    fn wiring() -> crate::Wiring {
+        crate::Wiring::of(crate::Need::reader::<Asked>("a reader", "`Asked`"))
+    }
+
+    fn extract(_: &crate::Incoming, _: &Arc<C>) -> Result<Self, Self::Refused> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn a_handler_that_asks_for_its_reader_needs_what_finds_one() {
+    async fn read(_: Known) -> &'static str {
+        "read"
+    }
+    let app = || App::new(()).get("/", read).unwrap();
+    assert_eq!(
+        crate::testing::unwired(app()),
+        ["GET / takes a reader, which `Asked` gives"]
+    );
+    let given = app().readers(Asked { gone: "" });
+    assert_eq!(crate::testing::unwired(given), Vec::<String>::new());
+}
+
 #[cfg(feature = "problem")]
 mod problems {
     use lunarlight_problem::Problem;

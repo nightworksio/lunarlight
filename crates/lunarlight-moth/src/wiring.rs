@@ -17,6 +17,7 @@ use crate::held::Hold;
 use crate::hosted::Runs;
 use crate::incoming::Incoming;
 use crate::nonce::Source;
+use crate::reader::Readers;
 use crate::start::StartError;
 use crate::stream::read::BodyStream;
 use crate::stream::write::AnswerStream;
@@ -113,6 +114,14 @@ impl Need {
     #[must_use]
     pub fn middleware<B: Before + 'static>(what: &'static str, by: &'static str) -> Self {
         Self::given::<B>(what, by)
+    }
+
+    /// `what`, which the readers `R` find of each request, handed to the
+    /// application with [`App::readers`](crate::App::readers), and which `by`
+    /// names.
+    #[must_use]
+    pub fn reader<R: Readers + 'static>(what: &'static str, by: &'static str) -> Self {
+        Self::given::<R>(what, by)
     }
 
     /// Something that cannot be made whatever the application is handed,
@@ -579,8 +588,9 @@ pub(crate) fn keeping<C: 'static>(kept: Vec<Put>, handler: Erased<C>) -> Erased<
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Whether each of its routes is given what its handler takes: by the
-    /// route itself, which was asked as it was added, by an admission or
-    /// middleware the application took, before it or after, or by the host
+    /// route itself, which was asked as it was added, by an admission,
+    /// middleware or readers the application took, before it or after, or by
+    /// the host
     /// that runs `runs`, which gives it a source of random bytes and says
     /// whether it streams. What is taken before a route is looked for is
     /// given by an admission or that source alone, as nothing else has run.
@@ -595,7 +605,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .is_streaming()
             .then(|| [TypeId::of::<BodyStream>(), TypeId::of::<AnswerStream>()]);
         let first: Vec<TypeId> = self.admissions.kinds().chain(source).collect();
-        let later = self.middleware.kinds();
+        let readers = self.pipeline.readers.as_ref().map(|(kind, _)| *kind);
+        let later = self.middleware.kinds().chain(readers);
         let given: Vec<TypeId> = first
             .iter()
             .copied()

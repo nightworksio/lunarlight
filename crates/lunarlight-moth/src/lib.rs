@@ -728,3 +728,12 @@ pub use watch::{Ended, Watch, Watching};
 #[cfg(feature = "webhook")]
 pub use webhook::Webhook;
 pub use wiring::{Need, Unwired, Wiring};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refusal of the core's into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
