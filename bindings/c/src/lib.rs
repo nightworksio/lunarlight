@@ -74,8 +74,9 @@
 //! docs of the functions call `DONE`, `FAILED` and `ASKS`.
 //!
 //! What it is handed is lent for the call: a text or bytes as a pointer and
-//! a length, where a length of 0 is nothing whatever the pointer, a text is
-//! UTF-8, and JSON is written as the bridge's module of the component says.
+//! a length, where a length of 0 is nothing whatever the pointer and one no
+//! memory holds, such as a -1 without its sign, is refused; a text is UTF-8,
+//! and JSON is written as the bridge's module of the component says.
 //! What it answers is written through out-parameters, over what they hold
 //! without reading it:
 //!

@@ -222,12 +222,44 @@ fn missing(what: &str) -> Failure {
     Failure::new(Failure::REQUEST, format_args!("{what} is null"))
 }
 
+/// Holds `len` to a number of `T` memory can hold. A host that counts with a
+/// sign hands a length of -1 over as the largest there is, and a slice of
+/// more bytes than [`isize::MAX`] is undefined before any is read.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where they would be more bytes than that.
+#[cfg(any(
+    feature = "cloudevents",
+    feature = "http",
+    feature = "locale",
+    feature = "messageformat",
+    feature = "problem",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "statement",
+    feature = "webhook"
+))]
+fn counted<T>(len: usize) -> Result<(), Failure> {
+    let bytes = len.checked_mul(size_of::<T>());
+    if bytes.is_some_and(|bytes| isize::try_from(bytes).is_ok()) {
+        Ok(())
+    } else {
+        Err(Failure::new(
+            Failure::REQUEST,
+            "a length is more than memory holds",
+        ))
+    }
+}
+
 /// The bytes `len` long at `ptr`, which the host lends for the call. Where
 /// `len` is 0 they are none, wherever `ptr` points.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0.
+/// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0,
+/// or `len` is more bytes than memory holds.
 ///
 /// # Safety
 ///
@@ -252,6 +284,7 @@ pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], F
     if ptr.is_null() {
         return Err(missing("a pointer to bytes of a length above 0"));
     }
+    counted::<u8>(len)?;
     // SAFETY: `ptr` is not null, and this function's caller vouches that it
     // points to `len` bytes no one writes while they are read; a byte has
     // no alignment to keep.
@@ -313,7 +346,7 @@ pub(crate) unsafe fn text_or_none<'a>(
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where its pointer is null and its length
-/// is not 0, where a pointer of the list is not where a pointer may start,
+/// is not 0 or more than memory holds, where a pointer of the list is not where a pointer may start,
 /// or where a handle of the list is null or not where a handle may start,
 /// which names its place.
 ///
@@ -337,6 +370,7 @@ pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secr
     if ptr.is_null() {
         return Err(missing("a pointer to secrets of a length above 0"));
     }
+    counted::<*const LunarlightSecret>(len)?;
     if !ptr.is_aligned() {
         return Err(Failure::new(
             Failure::REQUEST,
@@ -371,7 +405,8 @@ pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secr
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0,
-/// or where `ptr` is not where a number of four bytes may start.
+/// where `len` is more numbers than memory holds, or where `ptr` is not
+/// where a number of four bytes may start.
 ///
 /// # Safety
 ///
@@ -385,6 +420,7 @@ pub(crate) unsafe fn numbers<'a>(ptr: *const u32, len: usize) -> Result<&'a [u32
     if ptr.is_null() {
         return Err(missing("a pointer to numbers of a length above 0"));
     }
+    counted::<u32>(len)?;
     if !ptr.is_aligned() {
         return Err(Failure::new(
             Failure::REQUEST,

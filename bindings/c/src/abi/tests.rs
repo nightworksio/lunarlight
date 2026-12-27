@@ -254,3 +254,45 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     let mut out = MaybeUninit::<u8>::uninit();
     assert!(place(Some(&mut out)).is_ok());
 }
+
+/// The length a host that counts with a sign hands over for -1, and the
+/// first one no slice may have. Nothing is read of either.
+#[cfg(any(
+    feature = "cloudevents",
+    feature = "http",
+    feature = "locale",
+    feature = "messageformat",
+    feature = "problem",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "statement",
+    feature = "webhook"
+))]
+#[test]
+fn a_length_that_is_more_than_memory_holds_is_refused_and_nothing_read() {
+    let past = isize::MAX.unsigned_abs() + 1;
+    let said = "a length is more than memory holds";
+    for len in [usize::MAX, past] {
+        // SAFETY: a length past what memory holds is refused unread.
+        let refused = unsafe { bytes(b"hush".as_ptr(), len) }.unwrap_err();
+        assert_eq!((refused.kind, refused.message.as_str()), ("request", said));
+    }
+    assert_eq!(counted::<u8>(past - 1), Ok(()));
+    assert_eq!(counted::<u32>((past - 1) / 4), Ok(()));
+    assert!(counted::<u32>(past / 4).is_err());
+    #[cfg(feature = "redact")]
+    {
+        let (seven, none) = ([7_u32], [ptr::null()]);
+        // SAFETY: a length past what memory holds is refused unread.
+        let refused = unsafe { numbers(seven.as_ptr(), past / 4) }.unwrap_err();
+        assert_eq!(refused.message, said);
+        let lent = LunarlightSecrets {
+            ptr: none.as_ptr(),
+            len: past / size_of::<usize>(),
+        };
+        // SAFETY: a length past what memory holds is refused unread.
+        let refused = unsafe { secrets(lent) }.unwrap_err();
+        assert_eq!(refused.message, said);
+    }
+}
