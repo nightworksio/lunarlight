@@ -1,8 +1,8 @@
 //! `redact`: the bridge's redactor, its stream, the gate, the matching by
 //! shape and the values learned, each a class holding the bridge's own, and
-//! its functions as `redact_<function>`. The rules and every value are JSON,
-//! as the bridge's module writes them, and each secret they name is handed
-//! beside them.
+//! its functions, in `asked`, as `redact_<function>`. The rules and every value
+//! are JSON, as the bridge's module writes them, and each secret they name is
+//! handed beside them.
 
 use std::sync::{Mutex, MutexGuard};
 
@@ -15,6 +15,8 @@ use pyo3::types::{PyBytes, PyList};
 use crate::clock::read;
 use crate::failure::{answered, guarded};
 use crate::secrets::{held, lent, named};
+
+mod asked;
 
 /// Adds the classes and functions of `redact` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -30,12 +32,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "REDACT_REFERENCE_MOST_WORD_BYTES",
         bridge::REFERENCE_MOST_WORD_BYTES,
     )?;
-    module.add_function(wrap_pyfunction!(redact_standard, module)?)?;
-    module.add_function(wrap_pyfunction!(redact_check_shape, module)?)?;
-    module.add_function(wrap_pyfunction!(redact_spelled, module)?)?;
-    module.add_function(wrap_pyfunction!(redact_spellings, module)?)?;
-    module.add_function(wrap_pyfunction!(redact_is_reference, module)?)?;
-    Ok(())
+    asked::register(module)
 }
 
 /// A redactor, made once from its rules and used for every text.
@@ -312,37 +309,4 @@ impl Learned {
     fn gate(&self, py: Python<'_>) -> PyResult<Gate> {
         guarded(|| py.detach(|| self.0.gate().map(Gate)))
     }
-}
-
-/// The names of the shapes that ship, in their order, as JSON.
-#[pyfunction]
-fn redact_standard() -> PyResult<String> {
-    guarded(bridge::standard)
-}
-
-/// Checks the shape the JSON `shape` writes, as a redactor made with it
-/// checks it.
-#[pyfunction]
-fn redact_check_shape(shape: &str) -> PyResult<()> {
-    guarded(|| bridge::check_shape(shape))
-}
-
-/// `value` in the spelling named `spelling`.
-#[pyfunction]
-fn redact_spelled(spelling: &str, value: &str) -> PyResult<String> {
-    guarded(|| bridge::spelled(spelling, value))
-}
-
-/// `value` in every spelling, each text once, and each also in lower case
-/// and in upper case where `either_case`, as a JSON list.
-#[pyfunction]
-fn redact_spellings(value: &str, either_case: bool) -> PyResult<String> {
-    answered(|| bridge::spellings(value, either_case))
-}
-
-/// Whether `name`, the bytes of a text's UTF-8, is plainly the name of a
-/// secret and no secret, one a redactor leaves as a reference.
-#[pyfunction]
-fn redact_is_reference(name: &[u8]) -> PyResult<bool> {
-    answered(|| bridge::is_reference(name))
 }
