@@ -73,3 +73,8 @@ says what holds.
       change leaves alone. Recommended: both fail for an alert in a file the
       change touches or of a query the base was asked, and the weekly run
       for all.
+- [ ] **Q14.30 Python's tests run on the oldest version it supports.** (S)
+      The `python` job runs 3.13 alone, and 3.11 runs in the wheels' jobs
+      only, so a fault that shows there is found late and beside a build.
+      Recommended: the `python` job runs both, the gate on the newest and the
+      packages' tests on each.
