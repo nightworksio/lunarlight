@@ -8,4 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = 'lunarlight-jvm'
 
 include 'generator', 'engine', 'engine-phone', 'engine-full'
-include 'secret'
+include 'secret', 'hls'

@@ -1,0 +1,6 @@
+description = 'HLS playlists, read and written again'
+
+dependencies {
+    api project(':engine-phone')
+    api project(':secret')
+}
