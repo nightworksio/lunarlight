@@ -263,6 +263,7 @@ links each layer's page:
 | [l3-signin.md](spec/l3-signin.md) | L3, sign-in |
 | [l4.md](spec/l4.md) | L4, proof |
 | [fuzz.md](spec/fuzz.md) | The fuzz targets, and what each holds |
+| [bindings.md](spec/bindings.md) | The bindings, language by language |
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
 | [moth-engines.md](spec/moth-engines.md) | Moth's engines, which are components of the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
