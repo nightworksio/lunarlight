@@ -72,11 +72,14 @@ crate splits and trims it.
 
 ## In another language
 
-`Problem.saying(code, what, means, todo)` takes three messages of
+`Problem.saying(code, what, means, todo)` takes three sentences of
 `@nightworksio/lunarlight-said` in place of three texts. The document holds
 their English, and in its member `message` what each says in no language: an
-id with its public arguments, by the names `detail`, `means` and `todo`.
+id with its arguments, by the names `detail`, `means` and `todo`.
 Whoever shows the problem in another language finds the sentence by them.
+
+A sentence has no private argument, since the document writes its English
+whole. A message that is none throws, and belongs in `withDetail`.
 
 ## Extension members
 

@@ -1,7 +1,7 @@
 import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
 import * as messages from './messages.ts';
-import type { Message, Said } from '@nightworksio/lunarlight-said';
+import type { Message, Said, Sentence } from '@nightworksio/lunarlight-said';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
 /** The media type of a problem document (RFC 9457). */
@@ -120,17 +120,21 @@ export class Problem extends Error {
     }
 
     /**
-     * The problem `code` whose three sentences are messages: what happened, what it means and what
+     * The problem `code` whose three texts are sentences: what happened, what it means and what
      * to do, each in English as the constructor takes it, with its id and its arguments kept beside
      * it. The document holds those in its member `message`, for whoever shows it in another
      * language.
      *
-     * The document writes the English whole, so an argument that is private belongs in the detail,
-     * which no document holds, and not in one of the three.
+     * The document writes the English whole, so each is a sentence, which has no private argument. A
+     * path, or a text a stranger sent, belongs in the detail, which no document holds.
+     *
+     * @throws TypeError where one is a message and no sentence, as a caller no checker reads may
+     * hand over
      */
-    static saying(code: Code, what: Message, means: Message, todo: Message): Problem {
+    static saying(code: Code, what: Sentence, means: Sentence, todo: Sentence): Problem {
+        const said = { what: what.open(), means: means.open(), todo: todo.open() };
         const made = new Problem(code, what.english, means.english, todo.english);
-        made.#said = { what: what.said, means: means.said, todo: todo.said };
+        made.#said = said;
         return made;
     }
 

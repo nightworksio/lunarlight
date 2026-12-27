@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { Message, privately, publicly, text } from '@nightworksio/lunarlight-said';
+import { Message, Sentence, privately, publicly, text } from '@nightworksio/lunarlight-said';
 
 import * as messages from '../src/messages.ts';
 import {
@@ -181,17 +181,30 @@ test('a typed error becomes a problem under the code it is given', () => {
     expect(problem.what).toBe('what');
 });
 
-/** A problem whose sentences are messages, the first with an argument its reader may not see. */
+/** A problem whose sentences are messages, the first with an argument. */
 const ofMessages = () =>
     Problem.saying(
         ACME_E0001,
-        new Message('acme.shipped.what', 'Order 7 shipped.', [
-            publicly('order', text('7')),
-            privately('customer', text('Robert')),
-        ]),
-        new Message('acme.shipped.means', 'It cannot be changed.'),
-        new Message('acme.shipped.todo', 'Return it.'),
+        new Sentence('acme.shipped.what', 'Order 7 shipped.', [publicly('order', text('7'))]),
+        new Sentence('acme.shipped.means', 'It cannot be changed.'),
+        new Sentence('acme.shipped.todo', 'Return it.'),
     );
+
+test('a message that is no sentence makes no problem', () => {
+    const plain = new Sentence('acme.plain', 'Return it.');
+    const message = new Message('acme.what', 'The file /run is gone.', [
+        privately('path', text('/run')),
+    ]);
+    for (const three of [
+        [message, plain, plain],
+        [plain, message, plain],
+        [plain, plain, message],
+    ]) {
+        expect(() => Reflect.apply(Problem.saying, Problem, [ACME_E0001, ...three])).toThrow(
+            TypeError,
+        );
+    }
+});
 
 test('a problem of messages says their English and keeps what they say', () => {
     const problem = ofMessages();
@@ -206,7 +219,6 @@ test('a problem of messages says their English and keeps what they say', () => {
         'acme.shipped.todo',
     ]);
     expect(aProblem().said).toBeUndefined();
-    expect(inspect(problem)).not.toContain('Robert');
 });
 
 test('what a problem says is in its document between its wait and its cause', () => {
@@ -217,7 +229,7 @@ test('what a problem says is in its document between its wait and its cause', ()
         .causedBy(aProblem());
     const said =
         '"retry_after":2,"message":{' +
-        '"detail":{"id":"acme.shipped.what","arguments":{"order":"7","customer":null}},' +
+        '"detail":{"id":"acme.shipped.what","arguments":{"order":"7"}},' +
         '"means":{"id":"acme.shipped.means","arguments":{}},' +
         '"todo":{"id":"acme.shipped.todo","arguments":{}}},"cause":{';
     expect(problem.document()).toContain(said);
