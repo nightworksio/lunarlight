@@ -54,10 +54,14 @@ The client sends a `PUT` to the link, with the `Content-Type` the link names.
 - It is at its place once all of it came, and the answer is `204`. Until then
   the file that was there is there.
 
-A link works until it expires, as often as it is used, and at once too: each
-upload is written apart, and the last to end is the file. So a client may have
-as many files half written as it has requests under way, each up to the grant's
-size.
+A link works until it expires, as often as it is used. Each upload is written
+apart, and the last to end is the file.
+
+8 uploads are under way at once, and 2 of them by one link. One more is answered
+`503` with a `Retry-After`. So with the usual bounds your disk holds 512 MiB of
+files half written at most, and a link that leaked fills no disk and keeps nobody
+else out. Say `served.uploads_at_once(32)` and `served.uploads_by_one_grant(1)`
+for other numbers. Each instance of your application counts its own.
 
 An upload is held to [your own bounds](large-bodies.md#the-bounds) as well, 64
 MiB in five minutes: raise `Limits::reading` for a larger one.

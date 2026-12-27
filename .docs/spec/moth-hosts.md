@@ -94,6 +94,11 @@ of `Limits::reading` or `Limits::writing`, which hold a body read or an answer
 sent whole as well. On Fastly the time is asked of the clock at each piece, so
 a body whose client sends nothing more is ended by the platform.
 
+Fastly has no setting for that. What bounds it is the longest a request may run,
+[two minutes, and one on a trial
+account](https://docs.fastly.com/products/compute-resource-limits), whatever
+`Limits::reading` says. A client that sends a little at a time is held to both.
+
 An answer that broke off is an error of `hyper`'s body on a native
 process, an aborted stream on Workers, and a body dropped unfinished on Spin
 and Fastly.

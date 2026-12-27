@@ -660,6 +660,11 @@ prefix. A bucket checks its own links; this is for files that have no server.
   `application/octet-stream` unless the application says otherwise, an
   attachment, with `nosniff`, a policy of `default-src 'none'; sandbox`, and
   `private, no-store`.
+- **So many uploads at once**: 8, and 2 by one grant, which never has every
+  place where there are two. One more is `503`, `file_crowded`, with a
+  `Retry-After`. A place is given back however its upload ends. The count is the
+  program's own, so on Spin and Fastly, with an instance to a request, the
+  platform bounds it.
 - **A download is streamed**, a piece read from the files as the client takes
   the one before, all of the version its `ETag` names. A file changed meanwhile
   breaks the answer off. It answers a `Range` and a request's conditions, and
