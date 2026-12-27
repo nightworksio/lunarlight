@@ -305,6 +305,128 @@ fn what_was_seen_stays_where_it_was() {
     assert_eq!(top("", 23), 0);
 }
 
+/// A mark of the rows `text`, each ten high, scrolled `into` the first.
+fn mark(active: Option<(&str, usize)>, first: usize, into: u32, text: &str) -> Mark {
+    Mark {
+        active: active.map(|(key, _)| key.to_owned()),
+        at: active.map_or(0, |(_, at)| at),
+        first,
+        into,
+        rows: rows(text).into_iter().map(|key| (key, 10)).collect(),
+    }
+}
+
+#[test]
+fn a_list_says_where_a_person_is_in_it() {
+    let mut list = list("abcdefghij");
+    let at = |list: &List, top, height| {
+        list.mark(&View {
+            top,
+            height,
+            beyond: 900,
+        })
+    };
+    assert_eq!(at(&list, 23, 25), mark(None, 2, 3, "cde"));
+    list.go("i");
+    assert_eq!(at(&list, 20, 20), mark(Some(("i", 8)), 2, 0, "cd"));
+    assert_eq!(at(&list, 20, 21), mark(Some(("i", 8)), 2, 0, "cde"));
+    assert_eq!(at(&list, 60, 0), mark(Some(("i", 8)), 6, 0, "g"));
+    assert_eq!(at(&list, 900, 25), mark(Some(("i", 8)), 9, 810, "j"));
+    list.measure("c", 900);
+    let seen = [("b".to_owned(), 10), ("c".to_owned(), 900)];
+    assert_eq!(at(&list, 15, 25).rows, seen);
+    let keys = (0..2_000).map(|row| row.to_string()).collect();
+    let low = List::new("l", Role::List, keys, 0).unwrap();
+    let drawn: Vec<_> = at(&low, 7, 1_000)
+        .rows
+        .into_iter()
+        .map(|row| row.0)
+        .collect();
+    assert_eq!(drawn.len(), MOST_DRAWN);
+    assert_eq!(drawn.first().map(String::as_str), Some("7"));
+}
+
+#[test]
+fn a_list_made_anew_is_come_back_to_before_a_row_is_measured() {
+    let keys: Vec<String> = (0..5_000).map(|row| row.to_string()).collect();
+    let made = || List::new("l", Role::List, keys.clone(), 20).unwrap();
+    let mut left = made();
+    // Rows of unlike heights, from 20 to 109.
+    for (row, key) in (0_u32..).zip(&keys) {
+        left.measure(key, 20 + row * 37 % 90);
+    }
+    left.go("4991");
+    let view = |top| View {
+        top,
+        height: 600,
+        beyond: 0,
+    };
+    let top = left.top("4991").unwrap() - 311;
+    let mark = left.mark(&view(top));
+    assert!(mark.rows.len() < 20, "a mark is of the rows in view alone");
+
+    let mut anew = made();
+    let back = anew.resume(&mark, 600);
+    assert_eq!((back.moved, back.emptied), (None, false));
+    assert_eq!(anew.active(), Some("4991"));
+    assert_eq!(anew.top("4991"), Some(back.top + 311));
+    assert_eq!(anew.mark(&view(back.top)), mark);
+    let (then, now) = (left.draw(&view(top)), anew.draw(&view(back.top)));
+    assert_eq!((now.first, now.end, now.kept), (then.first, then.end, None));
+    // There is room below for the row to stand there.
+    assert!(back.top + 600 <= anew.height());
+}
+
+#[test]
+fn a_neighbour_stands_where_a_row_that_is_gone_stood() {
+    let stood = mark(Some(("e", 4)), 3, 4, "def");
+    let back = |text: &str, mark: &Mark, height| {
+        let mut list = list(text);
+        let back = list.resume(mark, height);
+        (back.top, back.moved.map(|to| to.key), back.emptied)
+    };
+    let to = |key: &str| Some(key.to_owned());
+    assert_eq!(back("abcdefghij", &stood, 25), (34, None, false));
+    assert_eq!(back("abcdfghij", &stood, 25), (34, to("f"), false));
+    // With none after it, and with none of them there.
+    assert_eq!(back("abcdghij", &stood, 25), (24, to("d"), false));
+    assert_eq!(back("abcghijk", &stood, 25), (34, to("h"), false));
+    assert_eq!(back("ab", &stood, 25), (0, to("b"), false));
+    assert_eq!(back("a", &stood, 25), (0, to("a"), false));
+    assert_eq!(back("", &stood, 25), (0, None, true));
+    assert_eq!(back("", &mark(None, 0, 0, ""), 25), (0, None, false));
+    // Partly past the top of the view, which another in its place is not.
+    let past = mark(Some(("d", 3)), 3, 4, "def");
+    assert_eq!(back("abcdefghij", &past, 25), (34, None, false));
+    assert_eq!(back("abcefghijk", &past, 25), (30, to("e"), false));
+    assert_eq!(back("xabcefghij", &past, 25), (40, to("e"), false));
+    let none = mark(None, 3, 4, "def");
+    assert_eq!(back("abcefghijk", &none, 25), (30, None, false));
+    // Out of view, where the rows that were in it are kept.
+    let away = mark(Some(("b", 1)), 5, 4, "fgh");
+    assert_eq!(back("abcdefghij", &away, 25), (54, None, false));
+    assert_eq!(back("acdefghijk", &away, 25), (44, to("c"), false));
+    assert_eq!(
+        back("fgh", &mark(Some(("b", 9)), 0, 4, "fgh"), 25),
+        (4, to("h"), false)
+    );
+    let low = mark(Some(("e", 4)), 2, 0, "cdefg");
+    assert_eq!(back("abcd", &low, 25), (10, to("d"), false));
+    assert_eq!(back("efghij", &low, 25), (0, None, false));
+    // In a view too low for the place it stood at.
+    assert_eq!(back("abcdefghij", &low, 21), (20, None, false));
+    assert_eq!(back("abcdefghij", &low, 20), (30, None, false));
+    assert_eq!(back("abcdefghij", &low, 5), (40, None, false));
+}
+
+#[test]
+fn a_mark_with_no_active_row_leaves_none_active() {
+    let mut list = list("abcdefghij");
+    list.go("c");
+    let back = list.resume(&mark(None, 3, 4, "def"), 25);
+    assert_eq!((back.top, back.moved, list.active()), (34, None, None));
+}
+
 #[test]
 fn a_change_that_is_refused_changes_nothing() {
     let mut list = list("abc");

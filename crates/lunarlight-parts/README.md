@@ -11,7 +11,8 @@ are the ARIA Authoring Practices Guide's and WCAG 2.2's, and are here
 once:
 
 - `List`: rows walked by keys with one tab stop, a few or a hundred
-  thousand, of which only those near the view are drawn.
+  thousand, of which only those near the view are drawn. A `Mark` of it
+  is where a person was, for a list made anew when they come back.
 - `Plan`: where the focus goes after an action, and where when that
   place is gone.
 - `Dialog`, `Tabs`, `Notices` and `Field`.
@@ -40,6 +41,12 @@ let mut left = list.keys().to_vec();
 left.retain(|key| key != "row-2001");
 let changed = list.change(left, view.top)?;
 assert_eq!(changed.moved.map(|to| to.key), Some("row-2002".to_owned()));
+
+// The page is left and come back to, and the list is made anew.
+let mark = list.mark(&view);
+let mut anew = List::new("messages", Role::Listbox, list.keys().to_vec(), 20)?;
+let back = anew.resume(&mark, view.height);
+assert_eq!((back.top, anew.active()), (view.top, Some("row-2002")));
 ```
 
 ## Values in, values out

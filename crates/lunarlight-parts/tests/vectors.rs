@@ -25,6 +25,9 @@
 //!   - `reveal`, a view: a scroll place, or `null`;
 //!   - `change`, `{ "rows", "top" }`: `{ "top", "moved", "emptied" }`, or
 //!     `{ "error", "at" }`;
+//!   - `mark`, a view: `{ "active", "at", "first", "into", "rows" }`, where
+//!     `active` is a key or `null` and each row `{ "key", "height" }`; and `resume`, `{ "mark", "height" }`, a mark written so:
+//!     as `change`;
 //!   - `row`, a key, `attributes` and `holder`: attributes, or `null`;
 //!   - `place`, a key: `{ "at", "top" }`; and `height`: the whole height.
 //! - `focus/…`: `input` holds `wanted`, `last` and `there`, the ids that are
@@ -59,9 +62,9 @@
 #![cfg(test)]
 
 use lunarlight_parts::{
-    Activation, Asking, Attribute, Axis, Dialog, Direction, Does, Error, Field, Focus, Key, Leave,
-    Leaving, List, Move, Name, Notices, Plan, Role, State, Step, Tabs, Turn, Urgency, View, Way,
-    Writing, id,
+    Activation, Asking, Attribute, Axis, Changed, Dialog, Direction, Does, Error, Field, Focus,
+    Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Role, State, Step, Tabs, Turn,
+    Urgency, View, Way, Writing, id,
 };
 use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
@@ -177,6 +180,37 @@ impl Seen {
     }
 }
 
+/// A row that was in view.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shown {
+    key: String,
+    height: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Marked {
+    active: Option<String>,
+    at: usize,
+    first: usize,
+    into: u32,
+    rows: Vec<Shown>,
+}
+
+impl Marked {
+    fn mark(self) -> Mark {
+        let rows = self.rows.into_iter();
+        Mark {
+            active: self.active,
+            at: self.at,
+            first: self.first,
+            into: self.into,
+            rows: rows.map(|row| (row.key, row.height)).collect(),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum ListStep {
@@ -188,6 +222,8 @@ enum ListStep {
     Draw(Seen),
     Reveal(Seen),
     Change { rows: Rows, top: u64 },
+    Mark(Seen),
+    Resume { mark: Marked, height: u32 },
     Row(String),
     Attributes,
     Holder,
@@ -215,6 +251,27 @@ fn moved(to: Option<Move>) -> Value {
     )
 }
 
+/// What came of rows that changed, as a vector writes it.
+fn came(changed: Changed) -> Value {
+    json!({
+        "top": changed.top,
+        "moved": moved(changed.moved),
+        "emptied": changed.emptied,
+    })
+}
+
+fn marked(mark: Mark) -> Value {
+    let rows = mark.rows.into_iter();
+    let rows = rows.map(|(key, height)| json!({ "key": key, "height": height }));
+    json!({
+        "active": mark.active,
+        "at": mark.at,
+        "first": mark.first,
+        "into": mark.into,
+        "rows": rows.collect::<Value>(),
+    })
+}
+
 fn list_step(list: &mut List, step: ListStep) -> Value {
     match step {
         ListStep::Press { key, page } => moved(list.press(named(Key::named, &key), page)),
@@ -236,16 +293,9 @@ fn list_step(list: &mut List, step: ListStep) -> Value {
             })
         }
         ListStep::Reveal(seen) => json!(list.reveal(&seen.view())),
-        ListStep::Change { rows, top } => {
-            list.change(rows.keys(), top)
-                .map_or_else(refusal, |changed| {
-                    json!({
-                        "top": changed.top,
-                        "moved": moved(changed.moved),
-                        "emptied": changed.emptied,
-                    })
-                })
-        }
+        ListStep::Change { rows, top } => list.change(rows.keys(), top).map_or_else(refusal, came),
+        ListStep::Mark(seen) => marked(list.mark(&seen.view())),
+        ListStep::Resume { mark, height } => came(list.resume(&mark.mark(), height)),
         ListStep::Row(key) => list.row(&key).map_or(Value::Null, written),
         ListStep::Attributes => written(list.attributes()),
         ListStep::Holder => written(list.holder()),

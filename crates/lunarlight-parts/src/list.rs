@@ -6,6 +6,10 @@ use crate::attribute::{has, id, may, says};
 use crate::heights::{Heights, LEVELS};
 use crate::{Attribute, Axis, Direction, Error, Key, Kind, Step};
 
+mod mark;
+
+pub use mark::Mark;
+
 /// The most rows of a list: 1,048,576. A browser's page is not much taller
 /// than so many rows of one line.
 pub const MOST_ROWS: usize = 1 << LEVELS;
