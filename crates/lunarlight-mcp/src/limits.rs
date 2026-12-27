@@ -36,8 +36,9 @@ impl Limits {
     pub const URI: usize = 2048;
     /// The most requests a session holds unanswered at once.
     pub const PENDING: usize = 64;
-    /// The most messages in one batch.
-    pub const BATCH: usize = 64;
+    /// The most messages in one batch: a few, as each may call a tool, and a
+    /// server that counts its requests sees one.
+    pub const BATCH: usize = 8;
     /// The most events a stream keeps to send again.
     pub const EVENTS: usize = 256;
     /// The most bytes of the events a stream keeps, together: a mebibyte.
@@ -221,7 +222,7 @@ mod tests {
         assert_eq!(limits.most_name(), 128);
         assert_eq!(limits.most_uri(), 2048);
         assert_eq!(limits.most_pending(), 64);
-        assert_eq!(limits.most_batch(), 64);
+        assert_eq!(limits.most_batch(), 8);
         assert_eq!(limits.most_events(), 256);
         assert_eq!(limits.most_held(), 1024 * 1024);
     }

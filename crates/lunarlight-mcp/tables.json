@@ -13,7 +13,7 @@
     "VERSION": "MCP-Protocol-Version"
   },
   "LIMITS": {
-    "batch": 64,
+    "batch": 8,
     "bytes": 4194304,
     "depth": 128,
     "entries": 1024,
