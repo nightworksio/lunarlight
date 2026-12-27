@@ -72,8 +72,9 @@
 //! - `outbox/deliver/…`: `body` delivered to `inbox` by `agent`, signed
 //!   with `key`, a JWK, whose id is `key_id`, at `now`. `input` is
 //!   `{ "inbox", "body", "key_id", "key", "now", "agent" }`. `expect` is
-//!   `{ "ok": { "method", "url", "headers" } }`, the request as it is
-//!   sent, `headers` a list of `[name, value]` in order.
+//!   `{ "ok": { "method", "url", "headers", "held" } }`, the request as it is
+//!   sent, `headers` a list of `[name, value]` in order, and `held` the
+//!   names of those whose value a log does not show, as it is a secret.
 //! - `outbox/fetch/…`: the document `id` names, fetched by `agent` and
 //!   signed as a delivery is. `input` is `{ "id", "key_id", "key", "now",
 //!   "agent" }`, and `expect` as for a delivery.
@@ -555,10 +556,18 @@ mod runner {
             .iter()
             .map(|(name, value)| json!([name, value.expose().to_string()]))
             .collect();
+        let is_held = |value: &SecretText| value.to_string() != value.expose().as_str();
+        let held: Vec<&str> = signed
+            .headers
+            .iter()
+            .filter(|(_, value)| is_held(value))
+            .map(|(name, _)| name.as_str())
+            .collect();
         Ok(json!({
             "method": signed.method.as_str(),
             "url": signed.url.expose().as_str(),
             "headers": headers,
+            "held": held,
         }))
     }
 

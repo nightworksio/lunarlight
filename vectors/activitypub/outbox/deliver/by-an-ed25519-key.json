@@ -38,6 +38,9 @@
           "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest content-type\",signature=\"dNCkAycUZNGGCH+j8NvTVQ5SQykPONLuX/3gzVl63RXk4o/7iLzIk/Oxt+x8r5w9+IsXnsVH6Cz8Z15TiJb8Bg==\""
         ]
       ],
+      "held": [
+        "Signature"
+      ],
       "method": "POST",
       "url": "https://inbox.example/inbox"
     }

@@ -43,6 +43,9 @@
           "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest content-type\",signature=\"A7ZS3yAdEYrznQhiuQLpJ9PAaJGzCT+rMjRXEzBAZSXKk/DmKN0pS9+ulYbaYBySob8x8/U3Avln4pAMN5cwxA1uaBscYDtsnd3s6l6/OXtMRG8E1LG9jaxNjOodZy6UF1jJsPieQRRACmr8O5mo88z1JNTg37yDclaoyXBut6z8tL5L+H69WgSnQHnUiRdT4E3LjwIyg6LkUvagApveb87JmrfwfUFapZ0zZbte+EvTsIJ5yYj19USSw7uGJkCH0tWL2PIjXh8f+fi/z/V7rwZiLU65SwNQDm+9GxR0jySMTu0WRsOA0+LGx00+Fr63GU2oKed6U63Zykqnwkaf1w==\""
         ]
       ],
+      "held": [
+        "Signature"
+      ],
       "method": "POST",
       "url": "https://inbox.example/inbox"
     }

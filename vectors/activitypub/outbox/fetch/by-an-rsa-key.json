@@ -38,6 +38,9 @@
           "keyId=\"https://inbox.example/actor#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date\",signature=\"RNjoJowv5Owm7+mE58BQjnedm4wcnmbD9KioY/O9KW14KBIthMQ1GsMuAEscixIeDeteenWPWlppQGfODGnni9CD55Qz42d/dwbRx7cpQeDIP6vwi+RfV3i291jMcU0rdX3gY2BXEsUWHoQuUfnsV3STHzzmxL1MjFcCy7GCFBCUF65TRPzs+WrYVoPTVprRhDnzsDQhkQCthJ5qn8mkX2fMoA2yoyvb3nKMkiNM4XiGFZV8sP9uR9DDgjfByqYtKm2YgZt2mapkN3iuV2uF83XnNlGYLZlcg+tRHbNS7RmCugdygtNE96NInMNO/JSdLj+RiqlUbJikYfsWv2azug==\""
         ]
       ],
+      "held": [
+        "Signature"
+      ],
       "method": "GET",
       "url": "https://social.example/users/bo"
     }

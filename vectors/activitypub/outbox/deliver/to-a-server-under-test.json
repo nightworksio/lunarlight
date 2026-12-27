@@ -42,6 +42,9 @@
           "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest content-type\",signature=\"9h8scz48WL+dRmlYFoIzKbZBobExT2Zwx1BC5vX0KzGsILvmwKwxpnkTEEdSnBRJOdhY44ajVQHVyGzcTeMcBw==\""
         ]
       ],
+      "held": [
+        "Signature"
+      ],
       "method": "POST",
       "url": "http://localhost:3000/inbox"
     }

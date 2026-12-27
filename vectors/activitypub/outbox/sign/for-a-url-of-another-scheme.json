@@ -15,8 +15,6 @@
   },
   "expect": {
     "ok": {
-      "method": "POST",
-      "url": "foo://Social.Example:8443/in/../inbox?a=b",
       "headers": [
         [
           "Date",
@@ -30,7 +28,12 @@
           "Signature",
           "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest\",signature=\"mCKKBjW9zJwDBTNTrknt7YKGlYxumc8gY4R3kWHqj7FIfz7mzUeDzjumSfHh4Qzv+5BoUNbdDK7CKyltRi/1CA==\""
         ]
-      ]
+      ],
+      "held": [
+        "Signature"
+      ],
+      "method": "POST",
+      "url": "foo://Social.Example:8443/in/../inbox?a=b"
     }
   }
 }

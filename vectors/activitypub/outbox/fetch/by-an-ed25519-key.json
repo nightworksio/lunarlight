@@ -33,6 +33,9 @@
           "keyId=\"https://inbox.example/actor#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date\",signature=\"oS80b0KBV0zuYtWRsm9teuFN4FqAJM7UpHUr0WA6V23oxftbyhqa2EbHXRlAWD3dJegeJwsSLuAZNQM5XLd+DQ==\""
         ]
       ],
+      "held": [
+        "Signature"
+      ],
       "method": "GET",
       "url": "https://social.example/users/bo"
     }
