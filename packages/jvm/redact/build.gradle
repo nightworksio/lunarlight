@@ -1,0 +1,7 @@
+description = 'Takes credentials and private content out of a text, a value or a stream.'
+
+dependencies {
+    api project(':engine')
+    api project(':secret')
+    implementation project(':engine-full')
+}
