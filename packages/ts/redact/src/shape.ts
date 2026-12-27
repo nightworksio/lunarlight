@@ -168,7 +168,12 @@ export const shapes: readonly Shape[] = [
         name: 'google',
         pattern: String.raw`ya29\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}`,
     },
-    { name: 'slack', pattern: 'xox[abeoprs]-[A-Za-z0-9-]{10,}' },
+    // Slack's tokens, and `xapp-` for an app's, whose first piece is a version: without it, `xapp-`
+    // and a word are the name of a component.
+    {
+        name: 'slack',
+        pattern: 'xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}',
+    },
     {
         name: 'stripe',
         pattern: '(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}',
@@ -218,6 +223,14 @@ export const shapes: readonly Shape[] = [
         name: 'cloudflare',
         pattern: 'cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}',
     },
+    // DigitalOcean's tokens: `doo_v1_` of an OAuth application, `dop_v1_` of a person and `dor_v1_`
+    // that refreshes one, each with 64 digits.
+    { name: 'digitalocean', pattern: 'do[opr]_v1_[A-Za-z0-9]{64,}' },
+    // Hugging Face's tokens: `hf_` and 34 letters. `hf_transfer` is a package of theirs.
+    { name: 'huggingface', pattern: 'hf_[A-Za-z0-9]{34,}' },
+    // PyPI's tokens: `pypi-` and a macaroon in base64url, whose first bytes, `AgEI`, are those of its
+    // version and of the length of the index's name.
+    { name: 'pypi', pattern: 'pypi-AgEI[A-Za-z0-9_-]{61,}' },
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one, and what is glued to its
     // end, so that its checksum can tell whether it goes on past its length. What is before it is
     // asked for as before a JWT: a code inside a longer one is none.

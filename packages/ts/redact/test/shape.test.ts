@@ -51,6 +51,12 @@ test.each([
     ['cloudflare', `cfat_${body(46)}`],
     ['cloudflare', `cfk_${body(46)}`],
     ['cloudflare', `cfoat_${body(40)}`],
+    ['slack', `xapp-1-${body(8)}`],
+    ['digitalocean', `doo_v1_${body(64)}`],
+    ['digitalocean', `dop_v1_${body(64)}`],
+    ['digitalocean', `dor_v1_${body(64)}`],
+    ['huggingface', `hf_${body(34)}`],
+    ['pypi', `pypi-AgEI${body(61)}`],
 ])('a key of %s is taken by its prefix and its length', (name, key) => {
     const shape = standard(name);
     for (const line of [
@@ -84,6 +90,13 @@ test.each([
     ['sendgrid', `SG.${body(22)}.${body(39)}`],
     ['cloudflare', `cfut_${body(39)}`],
     ['cloudflare', 'cfoat_ is what wrangler login hands out'],
+    ['slack', 'an xapp-component-library and xapp-1-short'],
+    ['digitalocean', `dop_v1_${body(63)}`],
+    ['digitalocean', `dox_v1_${body(64)}`],
+    ['huggingface', 'pip install hf_transfer hf_xet and an itself_'],
+    ['huggingface', `hf_${body(33)}`],
+    ['pypi', 'a pypi-server and its pypi-AgEI'],
+    ['pypi', `pypi-AgEI${body(60)}`],
 ])('what only starts like a key of %s is left: %s', (name, line) => {
     expect(found(standard(name), line)).toEqual([]);
 });
