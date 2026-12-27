@@ -43,6 +43,10 @@ What is here:
   has come, and that a list of the server's changed.
 - `Ended` says why it stopped, `ServeError` why it could not go on, and
   a `Note` what went wrong with one request, for the program's log.
+- With the `typed` feature, which is off by default, `Tools` takes each
+  tool as a function of its own, whose arguments and answer are types of
+  the application's. Its schema comes from the types, so none is written
+  beside the code that reads the arguments.
 
 ## What runs at once
 

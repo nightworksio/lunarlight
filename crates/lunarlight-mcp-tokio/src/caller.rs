@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use lunarlight_mcp::{List, Server, Ticket};
 use tokio::sync::{Notify, mpsc};
 
+use crate::note::{Note, Noting, hand};
+
 /// How far a request has come, on its way to the client.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Told {
@@ -81,6 +83,7 @@ pub struct Caller {
     wants: bool,
     telling: mpsc::Sender<Told>,
     offered: Arc<Offered>,
+    noting: Noting,
 }
 
 /// Whether its client is told how far the request has come.
@@ -94,18 +97,21 @@ impl fmt::Debug for Caller {
 
 impl Caller {
     /// The client of the request `ticket`, which `wants` its progress told
-    /// through `telling`, of a server that is `offered`.
+    /// through `telling`, of a server that is `offered`, and whose program
+    /// takes notes by `noting`.
     pub(crate) const fn new(
         ticket: Ticket,
         wants: bool,
         telling: mpsc::Sender<Told>,
         offered: Arc<Offered>,
+        noting: Noting,
     ) -> Self {
         Self {
             ticket,
             wants,
             telling,
             offered,
+            noting,
         }
     }
 
@@ -134,6 +140,15 @@ impl Caller {
         }
     }
 
+    /// Hands `note` to the program's log, as [`Serve::noting`] says, and tells
+    /// the client nothing: why the work failed, most often, where the client is
+    /// told only that it did.
+    ///
+    /// [`Serve::noting`]: crate::Serve::noting
+    pub fn note(&self, note: &Note) {
+        hand(&self.noting, note);
+    }
+
     /// Offers `server` from here on, and tells the client that `list` of it
     /// changed.
     ///
@@ -160,13 +175,36 @@ mod tests {
         Server::new(Info::new("acme", "1"), Limits::new())
     }
 
+    /// A program that takes no note.
+    fn unnoted() -> Noting {
+        Arc::new(|_: &Note| {})
+    }
+
+    #[test]
+    fn a_note_of_the_work_reaches_the_program_and_one_it_panics_on_is_lost() {
+        let kept = Arc::new(Mutex::new(Vec::new()));
+        let notes = Arc::clone(&kept);
+        let noting: Noting = Arc::new(move |note: &Note| {
+            assert_ne!(note.kind(), "cut", "asked to");
+            notes.lock().unwrap().push(note.clone());
+        });
+        let (telling, _told) = mpsc::channel(1);
+        let offered = Arc::new(Offered::new(server()));
+        let caller = Caller::new(Ticket::of(1), false, telling, offered, noting);
+        let what = "the tool `forecast`".to_owned();
+        let panicked = Note::Panicked { what };
+        caller.note(&Note::Cut { requests: 1 });
+        caller.note(&panicked);
+        assert_eq!(*kept.lock().unwrap(), [panicked]);
+    }
+
     #[test]
     fn progress_is_sent_where_it_was_asked_for_and_there_is_room() {
         let offered = Arc::new(Offered::new(server()));
         let (telling, mut told) = mpsc::channel(1);
         let caller = |wants| {
             let (telling, offered) = (telling.clone(), Arc::clone(&offered));
-            Caller::new(Ticket::of(7), wants, telling, offered)
+            Caller::new(Ticket::of(7), wants, telling, offered, unnoted())
         };
         let unasked = caller(false);
         assert!(!unasked.wants_progress());
@@ -191,7 +229,13 @@ mod tests {
     fn a_list_that_changed_twice_is_told_of_once_and_the_newest_server_offered() {
         let offered = Arc::new(Offered::new(server()));
         let (telling, _told) = mpsc::channel(1);
-        let caller = Caller::new(Ticket::of(1), false, telling, Arc::clone(&offered));
+        let caller = Caller::new(
+            Ticket::of(1),
+            false,
+            telling,
+            Arc::clone(&offered),
+            unnoted(),
+        );
         assert_eq!(offered.lists().len(), 0);
         let before = offered.server();
         caller.changed(List::Tools, server());

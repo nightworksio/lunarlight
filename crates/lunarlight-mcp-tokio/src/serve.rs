@@ -115,8 +115,9 @@ impl Serve {
     }
 
     /// The same, each [`Note`] handed to `note` in place of being written on
-    /// standard error. It is called between two messages, so it waits for
-    /// nothing. One that panics loses its note, and the rest goes on.
+    /// standard error. It is called between two messages, and from the work of a
+    /// request that hands one over, so it waits for nothing. One that panics
+    /// loses its note, and the rest goes on.
     #[must_use]
     pub fn noting(mut self, note: impl Fn(&Note) + Send + Sync + 'static) -> Self {
         self.noting = Arc::new(note);

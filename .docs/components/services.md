@@ -441,6 +441,18 @@ A program calls `.stdio(answer)` in place of `.over(…)`, as the crate's
 example `weather` does. While it serves, whatever else the program prints goes
 to standard error, but for Windows, where a program has to print nothing.
 
+With the `typed` feature a tool is a function of its own, and its schemas
+come from the types it takes and gives:
+
+<!-- from: crates/lunarlight-mcp-tokio/examples/typed.rs -->
+
+```rust
+let server = Server::new(Info::new("weather", "1.0.0"), Limits::new());
+let about = About::reads("forecast", "Says the weather in a city.");
+let (server, answer) = Tools::new(server).tool(about, forecast)?.into_parts();
+Serve::new(server).stdio(answer).await?;
+```
+
 See the [crate README](../../crates/lunarlight-mcp-tokio/README.md) and
 [the spec](../spec/l3.md).
 

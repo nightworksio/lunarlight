@@ -3161,9 +3161,13 @@ name = "lunarlight-mcp-tokio"
 version = "0.0.0"
 dependencies = [
  "lunarlight-mcp",
+ "lunarlight-port",
+ "lunarlight-secret",
  "lunarlight-stop-tokio",
  "lunarlight-testkit",
+ "lunarlight-typed",
  "rustix",
+ "serde",
  "serde_json",
  "tokio",
 ]

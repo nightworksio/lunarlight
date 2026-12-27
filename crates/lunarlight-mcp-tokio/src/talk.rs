@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use lunarlight_mcp::{
@@ -12,7 +11,7 @@ use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, Id, JoinError, JoinSet};
 
 use crate::caller::{Caller, Offered, Told};
-use crate::note::{Note, Noting, named};
+use crate::note::{Note, Noting, hand, named};
 use crate::out::Out;
 
 /// How many notes of progress may wait to be written: a few of each request
@@ -137,7 +136,14 @@ impl Talk {
         A: Future<Output = Outcome> + Send + 'static,
     {
         let (telling, offered) = (self.telling.clone(), Arc::clone(&self.offered));
-        let caller = Caller::new(asked.ticket(), asked.wants_progress(), telling, offered);
+        let noting = Arc::clone(&self.noting);
+        let caller = Caller::new(
+            asked.ticket(),
+            asked.wants_progress(),
+            telling,
+            offered,
+            noting,
+        );
         let (ask, answer) = (asked.ask().clone(), Arc::clone(answer));
         let open = Open {
             ticket: asked.ticket(),
@@ -187,7 +193,7 @@ impl Talk {
             },
             None => Note::Panicked { what: open.what },
         };
-        self.note(&noted);
+        hand(&self.noting, &noted);
         let failed = self
             .session
             .answer(&open.server, open.ticket, &open.failure);
@@ -210,14 +216,8 @@ impl Talk {
         self.running.abort_all();
         let requests = self.open.len();
         if requests > 0 {
-            self.note(&Note::Cut { requests });
+            hand(&self.noting, &Note::Cut { requests });
         }
-    }
-
-    /// Hands `note` to the program. Where the program panics on it the note is
-    /// lost and nothing else, as a request waits for its answer after it.
-    fn note(&self, note: &Note) {
-        catch_unwind(AssertUnwindSafe(|| (self.noting)(note))).ok();
     }
 }
 

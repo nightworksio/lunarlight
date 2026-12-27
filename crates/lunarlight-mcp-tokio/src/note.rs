@@ -2,9 +2,11 @@
 
 use std::fmt;
 use std::io::{self, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use lunarlight_mcp::{Ask, Error};
+use lunarlight_secret::Secret;
 
 /// Where notes go.
 pub(crate) type Noting = Arc<dyn Fn(&Note) + Send + Sync>;
@@ -32,6 +34,14 @@ pub enum Note {
         /// Why it is no answer.
         why: Error,
     },
+    /// What was asked for failed, and its client was told no more than that.
+    Failed {
+        /// What was asked for.
+        what: String,
+        /// The error's own words. They are a library's, which may quote a
+        /// credential, so a log that says them redacts them.
+        why: Secret<String>,
+    },
     /// Requests still under way as the grace ended, which were stopped.
     Cut {
         /// How many.
@@ -40,12 +50,14 @@ pub enum Note {
 }
 
 impl Note {
-    /// The note's kind, in `snake_case`: `panicked`, `unanswered` or `cut`.
+    /// The note's kind, in `snake_case`: `panicked`, `unanswered`, `failed` or
+    /// `cut`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Panicked { .. } => "panicked",
             Self::Unanswered { .. } => "unanswered",
+            Self::Failed { .. } => "failed",
             Self::Cut { .. } => "cut",
         }
     }
@@ -56,6 +68,7 @@ impl fmt::Display for Note {
         match self {
             Self::Panicked { what } => write!(f, "{what} panicked"),
             Self::Unanswered { what, why } => write!(f, "what {what} gave is no answer: {why}"),
+            Self::Failed { what, why } => write!(f, "{what} failed: {why}"),
             Self::Cut { requests } => write!(f, "requests stopped as the grace ended: {requests}"),
         }
     }
@@ -68,6 +81,12 @@ pub(crate) fn named(ask: &Ask) -> String {
         Ask::Prompt { name, .. } => format!("the prompt `{name}`"),
         _ => "a resource".to_owned(),
     }
+}
+
+/// Hands `note` to `noting`. Where the program panics on it the note is lost
+/// and nothing else, as a request waits for its answer after it.
+pub(crate) fn hand(noting: &Noting, note: &Note) {
+    catch_unwind(AssertUnwindSafe(|| noting(note))).ok();
 }
 
 /// Writes `note` on the program's standard error. One that cannot be written
@@ -109,6 +128,13 @@ mod tests {
             let note = Note::Panicked { what };
             assert_eq!((note.kind(), note.to_string().as_str()), ("panicked", said));
         }
+        let failed = Note::Failed {
+            what: "the tool `forecast`".to_owned(),
+            why: Secret::new("hunter2"),
+        };
+        assert_eq!(failed.kind(), "failed");
+        assert_eq!(failed.to_string(), "the tool `forecast` failed: [REDACTED]");
+        assert!(!format!("{failed:?}").contains("hunter2"));
         let cut = Note::Cut { requests: 2 };
         assert_eq!(cut.kind(), "cut");
         assert_eq!(cut.to_string(), "requests stopped as the grace ended: 2");

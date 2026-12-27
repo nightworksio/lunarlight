@@ -9,11 +9,25 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `Tools`, which takes each tool as a function whose arguments and answer are
+# types of the application's. Off by default, so that taking this crate never
+# brings in serde.
+typed = ["dep:lunarlight-port", "dep:lunarlight-typed", "dep:serde", "lunarlight-mcp/typed"]
+
 [dependencies]
 # The server that is served, its session, and the lines it is written in.
 lunarlight-mcp.workspace = true
+# The future a tool runs in, boxed.
+lunarlight-port = { workspace = true, optional = true }
+# Why a tool failed, held as a secret until the program's log asks for it.
+lunarlight-secret.workspace = true
 # The signals a program served on its standard streams stops by.
 lunarlight-stop-tokio.workspace = true
+# The type of a tool's arguments, with its schema.
+lunarlight-typed = { workspace = true, optional = true }
+# A call's arguments read into a type of the application's.
+serde = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
 
 # The program's standard streams taken for the protocol alone, by calls the
@@ -24,11 +38,17 @@ rustix = { workspace = true, features = ["stdio"] }
 [dev-dependencies]
 # The runner of the shared vectors, and a program that a test starts.
 lunarlight-testkit = { workspace = true, features = ["described", "program", "vectors"] }
+# The types the tests' tools take and give.
+serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
 # A child process told to stop.
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { workspace = true, features = ["process"] }
+
+[[example]]
+name = "typed"
+required-features = ["typed"]
 
 [lints]
 workspace = true
