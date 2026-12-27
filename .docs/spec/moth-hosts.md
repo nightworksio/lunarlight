@@ -103,6 +103,12 @@ An answer that broke off is an error of `hyper`'s body on a native
 process, an aborted stream on Workers, and a body dropped unfinished on Spin
 and Fastly.
 
+An answer that says its length arrives with that `Content-Length` on every
+host that streams. A client that takes nothing of one is let go of at the time
+of `Limits::writing`: a native process ends its connection in HTTP/1.1, and
+leaves it to the connection's life in HTTP/2, where others share it. On Fastly
+such a client is the platform's to end.
+
 ## Where files are kept
 
 | Host | `Files`, `StagedFiles` and `OpenedFiles` | A link to one file |

@@ -71,6 +71,9 @@ let app = App::new(()).limits(Limits::new().writing(bounds));
 `Limits::reading` sets those of the bodies you read, and `body.at_most(n)`
 holds one body to less.
 
+A client that reads nothing of your answer is let go of at that time as well.
+On Fastly the [platform](../spec/moth-hosts.md#what-streams-a-body) ends it.
+
 ## What does not go with it
 
 An application does not start where a route takes its body in pieces and also

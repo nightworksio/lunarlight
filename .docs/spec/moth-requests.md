@@ -481,7 +481,10 @@ does nothing for any of them, as each is the application's own.
 
 A case that needs a host whose process outlives a panic says so, and is
 asked of the test host, a native process and Lambda. One that asks for a
-packed answer is asked of every host but Workers.
+packed answer is asked of every host but Workers. `untaken/` asks as a client
+that reads nothing, and holds a host to `Limits::writing`: a native process,
+Workers and Spin. Fastly has no way to leave such a client, and Lambda sends
+an answer whole.
 
 A body that was not read is no exchange a file can write, so each host
 that reads one in parts holds it by a test of its own.
