@@ -9,40 +9,20 @@ use crate::{Error, Kind};
 const REFUSED: &str = "Whoever presented it is not let in, and nothing it opens was done.";
 
 /// What to do about a refused token: it is no fault of the application.
-const ASK_AGAIN: &str = "Ask for a new link or token, and use it before it expires.";
+const ASK_AGAIN: &str =
+    "Ask for a new link or token, and use it once, as it was sent and before it expires.";
 
 /// What it means that the caller's own input was refused.
 const UNMADE: &str = "No token was made or read.";
 
+/// Every refusal of a presented token is one sentence to whoever presented it:
+/// an answer that tells an expired token from a forged one tells whoever stole
+/// one that it was good. Which it was is the detail, which is for the log and in
+/// no answer.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
-            Kind::Malformed | Kind::UnknownKey | Kind::WrongAlgorithm | Kind::BadSignature => (
-                "The token is not one this application made.",
-                REFUSED,
-                "Use the link or the token as it was sent, whole; a link made under a key since retired opens nothing.",
-            ),
-            Kind::WrongPurpose => (
-                "The token was made for something else.",
-                REFUSED,
-                "Use the link that was sent for this.",
-            ),
-            Kind::WrongIssuer | Kind::WrongAudience => (
-                "The token was made by, or for, somebody else.",
-                REFUSED,
-                "Present it to the application it was made for, and check the issuer and the audience this one names.",
-            ),
-            Kind::NotYetValid => (
-                "The token is not valid yet.",
-                REFUSED,
-                "Check that the clocks of the host that made it and of this one are set.",
-            ),
-            Kind::Expired => ("The token has expired.", REFUSED, ASK_AGAIN),
-            Kind::AlreadyUsed => (
-                "The token was used before, and is used once.",
-                REFUSED,
-                ASK_AGAIN,
-            ),
+            kind if kind.refused() => ("The token is not accepted.", REFUSED, ASK_AGAIN),
             Kind::BadKeyId | Kind::WeakKey | Kind::WrongKey => (
                 "A key is not one tokens are signed or read with.",
                 UNMADE,
@@ -114,16 +94,16 @@ mod tests {
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
         for (kind, what) in [
-            (Kind::Malformed, "The token is not one"),
-            (Kind::UnknownKey, "The token is not one"),
-            (Kind::WrongAlgorithm, "The token is not one"),
-            (Kind::BadSignature, "The token is not one"),
-            (Kind::WrongPurpose, "The token was made for"),
-            (Kind::WrongIssuer, "The token was made by, or for,"),
-            (Kind::WrongAudience, "The token was made by, or for,"),
-            (Kind::NotYetValid, "The token is not valid yet"),
-            (Kind::Expired, "The token has expired"),
-            (Kind::AlreadyUsed, "The token was used before"),
+            (Kind::Malformed, "The token is not accepted."),
+            (Kind::UnknownKey, "The token is not accepted."),
+            (Kind::WrongAlgorithm, "The token is not accepted."),
+            (Kind::BadSignature, "The token is not accepted."),
+            (Kind::WrongPurpose, "The token is not accepted."),
+            (Kind::WrongIssuer, "The token is not accepted."),
+            (Kind::WrongAudience, "The token is not accepted."),
+            (Kind::NotYetValid, "The token is not accepted."),
+            (Kind::Expired, "The token is not accepted."),
+            (Kind::AlreadyUsed, "The token is not accepted."),
             (Kind::BadKeyId, "A key is not"),
             (Kind::WeakKey, "A key is not"),
             (Kind::WrongKey, "A key is not"),
@@ -149,6 +129,7 @@ mod tests {
             assert!(problem.what().starts_with(what), "{kind:?}");
             let means = if kind.refused() { REFUSED } else { UNMADE };
             assert_eq!(problem.means(), means, "{kind:?}");
+            assert_eq!(problem.todo() == ASK_AGAIN, kind.refused(), "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }
