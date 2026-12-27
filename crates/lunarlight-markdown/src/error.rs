@@ -2,7 +2,10 @@
 
 use std::fmt;
 
-use lunarlight_lines::{Ends, Place, Reason, Refusal};
+use lunarlight_lines::{Ends, Place, Reason, Refusal, on_line};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong. None of them holds a part of the document, as no
 /// [`Reason`] does.
@@ -119,40 +122,31 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    /// What it says, as a message, for a reader that says it within one of its
+    /// own.
+    #[must_use]
+    pub fn message(self) -> Message<'static> {
         match self {
-            Self::Syntax => f.write_str("the MDX is not whole"),
-            Self::Crossing => {
-                f.write_str("a JSX element and a link's bracket may cross each other")
-            }
-            Self::OpenBlock => {
-                f.write_str("a list item starts where a block of another list's item is still open")
-            }
-            Self::LooseUnderline => f.write_str(
-                "a line that underlines nothing comes before text with an underline of its own",
-            ),
-            Self::UnendedTable => f.write_str(
-                "a line that opens a container straight after a table may be read as its row",
-            ),
-            Self::FrontMatter => f.write_str("the front matter is not written in its language"),
+            Self::Syntax => messages::kind_syntax(),
+            Self::Crossing => messages::kind_crossing(),
+            Self::OpenBlock => messages::kind_open_block(),
+            Self::LooseUnderline => messages::kind_loose_underline(),
+            Self::UnendedTable => messages::kind_unended_table(),
+            Self::FrontMatter => messages::kind_front_matter(),
             #[cfg(feature = "parse")]
-            Self::Yaml(kind) => kind.fmt(f),
-            Self::NoField => f.write_str("the front matter has no field of that path"),
-            Self::Unwritable => {
-                f.write_str("the value cannot be written so that it reads back as itself")
-            }
-            Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
-            Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
-            Self::TooNarrow { limit: Some(limit) } => {
-                write!(f, "a piece that cannot be cut is longer than {limit}")
-            }
-            Self::TooNarrow { limit: None } => {
-                f.write_str("a piece that cannot be cut does not fit in one part")
-            }
+            Self::Yaml(kind) => kind.message(),
+            Self::NoField => messages::kind_no_field(),
+            Self::Unwritable => messages::kind_unwritable(),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooNarrow { limit: Some(limit) } => messages::kind_too_narrow(limit),
+            Self::TooNarrow { limit: None } => messages::kind_too_narrow_unfit(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line ends at `\n`, `\r\n` or `\r`, as Markdown's lines do.
 impl Reason for Kind {
@@ -249,16 +243,18 @@ impl Error {
     }
 }
 
-/// `line 4: the MDX is not whole (end-tag-mismatch)`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.refusal)?;
+impl Error {
+    /// `line 3: `, the kind's sentence, and the parser's rule after it.
+    fn message(&self) -> Message<'static> {
+        let placed = on_line(self.line(), &self.reason().message()).into_owned();
         match &self.rule {
-            Some(rule) => write!(f, " ({rule})"),
-            None => Ok(()),
+            Some(rule) => messages::part_rule(&placed, rule).into_owned(),
+            None => placed,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 /// The kind, the byte, the line and the rule, each a field of its own, as a
 /// log reads them.

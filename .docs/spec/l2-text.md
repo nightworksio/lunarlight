@@ -385,6 +385,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   document. Behind the `problem` feature it explains itself as a `Problem`.
 - Rust only, as `facts` is: the tools that change documents are Rust. Its
   vectors hold the answers another implementation would give.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L2 `lunarlight-codeowners` (Rust only)
 

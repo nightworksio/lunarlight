@@ -1,0 +1,196 @@
+# Why a document is not read, not changed or not cut, and why a message cannot be
+# written for a chat. Markdown is a way to write a formatted text in plain
+# characters.
+
+# What is wrong with a document, in one sentence.
+
+[kind.syntax]
+note = "MDX is Markdown that may hold JSX, tags such as those of a web page."
+message = "the MDX is not whole"
+
+[kind.crossing]
+note = "MDX is Markdown that may hold JSX, tags such as those of a web page."
+message = "a JSX element and a link's bracket may cross each other"
+
+[kind.open_block]
+note = "A block is a part of the text, such as a paragraph or a piece of code."
+message = "a list item starts where a block of another list's item is still open"
+
+[kind.loose_underline]
+note = "A line of = or - under a text makes it a heading."
+message = "a line that underlines nothing comes before text with an underline of its own"
+
+[kind.unended_table]
+note = "A container is a block quote, a list item or a footnote."
+message = "a line that opens a container straight after a table may be read as its row"
+
+[kind.front_matter]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "the front matter is not written in its language"
+
+[kind.no_field]
+note = "The front matter is a part above the text that holds settings, such as its title. The path names a field by the keys that lead to it."
+message = "the front matter has no field of that path"
+
+[kind.unwritable]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "the value cannot be written so that it reads back as itself"
+
+[kind.too_large]
+note = "Markdown is a way to write a formatted text in plain characters."
+message = "the text is longer than {$limit :integer useGrouping=never} bytes"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "Markdown is a way to write a formatted text in plain characters."
+message = "the text nests deeper than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_narrow]
+note = "A long message is cut into parts, and a link is a piece that is never cut."
+message = "a piece that cannot be cut is longer than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_narrow_unfit]
+note = "A long message is cut into parts, and a link is a piece that is never cut."
+message = "a piece that cannot be cut does not fit in one part"
+
+# What is said after it, a sentence that begins with the one before.
+
+[part.rule]
+note = "What is the line and what is wrong there. The rule is the name the reader has for the fault, such as end-tag-mismatch."
+message = "{$what} ({$rule})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.rule = { kind = "text", shown = "public", holds = "name" }
+
+# Why a message is not written for a chat, in one sentence.
+
+[fault.escape]
+note = "A profile says how a message is written for one chat application, and the target is that application. To escape a text is to write it so that none of it is markup."
+message = "the profile escapes text otherwise"
+
+[fault.links]
+note = "A profile says how a message is written for one chat application, and the target is that application."
+message = "the profile writes links otherwise"
+
+[fault.targets_as_written]
+note = "A profile says how a message is written for one chat application, and the target is that application. A link's own target is the address it leads to."
+message = "the profile shows a link's target otherwise"
+
+[fault.html]
+note = "A profile says how a message is written for one chat application, and the target is that application."
+message = "the profile writes HTML otherwise"
+
+[fault.sigils]
+note = "A profile says how a message is written for one chat application, and the target is that application. A sigil is a character that begins a mention, such as @."
+message = "the profile leaves a sigil whole that is to be broken"
+
+[fault.mentions]
+note = "A profile says how a message is written for one chat application, and the target is that application. A mention names a person, who is told of the message."
+message = "the profile keeps a mention's link as a link"
+
+[fault.fences]
+note = "A profile says how a message is written for one chat application, and the target is that application. A fence is the line before and after a piece of code."
+message = "the profile fences code that is to be escaped"
+
+[fault.heading]
+note = "A profile says how a message is written for one chat application, and the target is that application. A mark is what is written before or around a text."
+message = "the profile's heading mark is not one held"
+
+[fault.emphasis]
+note = "A profile says how a message is written for one chat application, and the target is that application. A mark is what is written before or around a text."
+message = "the profile's emphasis mark is not one held"
+
+[fault.strong]
+note = "A profile says how a message is written for one chat application, and the target is that application. A mark is what is written before or around a text."
+message = "the profile's strong mark is not one held"
+
+[fault.strike]
+note = "A profile says how a message is written for one chat application, and the target is that application. A mark is what is written before or around a text."
+message = "the profile's strike mark is not one held"
+
+[fault.bullet]
+note = "A profile says how a message is written for one chat application, and the target is that application. A bullet stands before an item of a list."
+message = "the profile's bullet is not one held"
+
+[fault.tasks]
+note = "A profile says how a message is written for one chat application, and the target is that application. A task mark says whether an item of a list is done."
+message = "the profile's task mark is not one held"
+
+[fault.rule]
+note = "A profile says how a message is written for one chat application, and the target is that application. A rule is a line across the message."
+message = "the profile's rule is not one held"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.mdx]
+note = "MDX is Markdown that may hold JSX, tags such as those of a web page."
+message = "The MDX cannot be read."
+
+[explained.what.document]
+note = "Markdown is a way to write a formatted text in plain characters."
+message = "The document cannot be read."
+
+[explained.what.front_matter]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "The front matter cannot be read."
+
+[explained.what.field]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "The field cannot be changed."
+
+[explained.what.uncut]
+note = "A long message is cut into parts."
+message = "The text cannot be cut into parts that each fit."
+
+[explained.means.uncut]
+note = "A long message is cut into parts."
+message = "A piece of it that is never cut, such as a link, is longer than one part may be."
+
+[explained.todo.syntax]
+note = "MDX is Markdown that may hold JSX, tags such as those of a web page. What is in backquotes is written so and stays as it is."
+message = "Close the JSX tag, the expression or the import at that line, or escape the `<` or `\\{` that starts it."
+
+[explained.todo.crossing]
+note = "MDX is Markdown that may hold JSX, tags such as those of a web page."
+message = "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values."
+
+[explained.todo.open_block]
+note = "A block is a part of the text, such as a piece of code."
+message = "Close the code block or the HTML block before the list item at that line, or indent the item so that it is within the block."
+
+[explained.todo.loose_underline]
+note = "What is in backquotes is written so and stays as it is."
+message = "Put a blank line after the line of `=` or `-` at that line, or take the line out."
+
+[explained.todo.unended_table]
+note = "Markdown is a way to write a formatted text in plain characters."
+message = "Put a blank line between the table and the block quote, list item or footnote at that line."
+
+[explained.todo.front_matter]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "Check the front matter at that line, or ask for a copy that is whole."
+
+[explained.todo.no_field]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "Name a field the front matter has, by every key that leads to it."
+
+[explained.todo.unwritable]
+note = "The front matter is a part above the text that holds settings, such as its title."
+message = "Change the value by hand, or write the front matter in another style."
+
+[explained.todo.uncut]
+note = "A long message is cut into parts."
+message = "Shorten the link, the code block's language or the character at that line, or allow longer parts."
+
+[explained.profile.what]
+note = "A profile says how a message is written for one chat application, and the target is that application."
+message = "The profile cannot write for that target."
+
+[explained.profile.means]
+note = "A profile says how a message is written for one chat application, and the target is that application. Markup is what formats a message."
+message = "It writes the target's markup otherwise than the target's own profile does, so a message could hold markup it was not meant to."
+
+[explained.profile.todo]
+note = "A profile says how a message is written for one chat application, and the target is that application."
+message = "Start from the target's own profile, and change only what it keeps the same."

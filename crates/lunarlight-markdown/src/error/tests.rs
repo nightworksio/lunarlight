@@ -112,6 +112,10 @@ fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
         error.to_string(),
         "line 3: the MDX is not whole (end-tag-mismatch)"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        r#"{"id":"markdown.part.rule","arguments":{"what":{"id":"lines.on_line","arguments":{"line":3,"fault":{"id":"markdown.kind.syntax","arguments":{}}}},"rule":"end-tag-mismatch"}}"#
+    );
     assert!(!format!("{error:?}").contains("Secret"));
 
     let point = markdown::message::Message {

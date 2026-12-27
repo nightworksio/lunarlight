@@ -99,6 +99,9 @@ mod limits;
 mod line;
 #[cfg(feature = "parse")]
 mod links;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "parse")]
 mod options;
 #[cfg(feature = "parse")]
@@ -125,3 +128,12 @@ pub use markdown::unist;
 pub use options::Options;
 #[cfg(feature = "parse")]
 pub use parse::{Document, parse};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused document into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -1,71 +1,70 @@
 //! A document that cannot be read, or a value that cannot be written,
 //! explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that a document passes a limit.
-const LARGER: &str = file::larger(Held::Read);
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             Kind::Syntax => (
-                "The MDX cannot be read.",
-                UNREAD,
-                "Close the JSX tag, the expression or the import at that line, or escape the `<` or `{` that starts it.",
+                messages::explained_what_mdx(),
+                said::unread(),
+                messages::explained_todo_syntax(),
             ),
             Kind::Crossing => (
-                "The MDX cannot be read.",
-                UNREAD,
-                "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values.",
+                messages::explained_what_mdx(),
+                said::unread(),
+                messages::explained_todo_crossing(),
             ),
             Kind::OpenBlock => (
-                "The document cannot be read.",
-                UNREAD,
-                "Close the code block or the HTML block before the list item at that line, or indent the item so that it is within the block.",
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_open_block(),
             ),
             Kind::LooseUnderline => (
-                "The document cannot be read.",
-                UNREAD,
-                "Put a blank line after the line of `=` or `-` at that line, or take the line out.",
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_loose_underline(),
             ),
             Kind::UnendedTable => (
-                "The document cannot be read.",
-                UNREAD,
-                "Put a blank line between the table and the block quote, list item or footnote at that line.",
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unended_table(),
             ),
             Kind::FrontMatter => (
-                "The front matter cannot be read.",
-                UNREAD,
-                "Check the front matter at that line, or ask for a copy that is whole.",
+                messages::explained_what_front_matter(),
+                said::unread(),
+                messages::explained_todo_front_matter(),
             ),
             // `lunarlight-yaml` says what each of its refusals means, and the
             // detail says where in the document it is.
             #[cfg(feature = "parse")]
-            Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
-            Kind::TooLarge { .. } | Kind::TooDeep { .. } => {
-                ("The document cannot be read.", LARGER, SPLIT)
-            }
+            Kind::Yaml(kind) => return kind.explain(code).detailed(self),
+            Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
+                messages::explained_what_document(),
+                said::larger(Held::Read),
+                said::split(),
+            ),
             Kind::NoField => (
-                "The field cannot be changed.",
-                UNCHANGED,
-                "Name a field the front matter has, by every key that leads to it.",
+                messages::explained_what_field(),
+                said::unchanged(),
+                messages::explained_todo_no_field(),
             ),
             Kind::Unwritable => (
-                "The field cannot be changed.",
-                UNCHANGED,
-                "Change the value by hand, or write the front matter in another style.",
+                messages::explained_what_field(),
+                said::unchanged(),
+                messages::explained_todo_unwritable(),
             ),
             Kind::TooNarrow { .. } => (
-                "The text cannot be cut into parts that each fit.",
-                "A piece of it that is never cut, such as a link, is longer than one part may be.",
-                "Shorten the link, the code block's language or the character at that line, or allow longer parts.",
+                messages::explained_what_uncut(),
+                messages::explained_means_uncut(),
+                messages::explained_todo_uncut(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -74,21 +73,25 @@ impl Explain for Error {
 #[cfg(feature = "parse")]
 impl Explain for crate::chat::Fault {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The profile cannot write for that target.",
-            "It writes the target's markup otherwise than the target's own profile does, so a message could hold markup it was not meant to.",
-            "Start from the target's own profile, and change only what it keeps the same.",
+            &messages::explained_profile_what(),
+            &messages::explained_profile_means(),
+            &messages::explained_profile_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 #[cfg(feature = "parse")]
 mod tests {
+    use lunarlight_problem::file::{self, UNCHANGED, UNREAD};
+
     use super::*;
     use crate::{FrontMatter, Limits, Options, parse};
+
+    const LARGER: &str = file::larger(Held::Read);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -215,6 +218,8 @@ mod tests {
             assert!(problem.means().starts_with("It writes the target's markup"));
             assert!(problem.todo().starts_with("Start from the target's own"));
             assert_eq!(problem.detail(), Some(fault.to_string().as_str()));
+            let id = lunarlight_said::Says::said(&fault).id();
+            assert!(id.starts_with("markdown.fault."), "{id}");
         }
     }
 

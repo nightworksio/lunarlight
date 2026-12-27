@@ -3138,6 +3138,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-toml",
  "lunarlight-xml",

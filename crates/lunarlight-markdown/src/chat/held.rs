@@ -8,9 +8,10 @@
 //! after it, and a profile held to the target's own is held to marks that
 //! can write none of those.
 
-use core::fmt;
+use lunarlight_said::Message;
 
 use super::profile::{Fences, Heading, Profile};
+use crate::messages;
 
 /// What a profile does otherwise than the one it is held to, as
 /// [`Profile::held_to`] finds it: the first of these, in the order they
@@ -93,26 +94,28 @@ impl Fault {
     }
 }
 
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Escape => "the profile escapes text otherwise",
-            Self::Links => "the profile writes links otherwise",
-            Self::TargetsAsWritten => "the profile shows a link's target otherwise",
-            Self::Html => "the profile writes HTML otherwise",
-            Self::Sigils => "the profile leaves a sigil whole that is to be broken",
-            Self::Mentions => "the profile keeps a mention's link as a link",
-            Self::Fences => "the profile fences code that is to be escaped",
-            Self::Heading => "the profile's heading mark is not one held",
-            Self::Emphasis => "the profile's emphasis mark is not one held",
-            Self::Strong => "the profile's strong mark is not one held",
-            Self::Strike => "the profile's strike mark is not one held",
-            Self::Bullet => "the profile's bullet is not one held",
-            Self::Tasks => "the profile's task mark is not one held",
-            Self::Rule => "the profile's rule is not one held",
-        })
+impl Fault {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Escape => messages::fault_escape(),
+            Self::Links => messages::fault_links(),
+            Self::TargetsAsWritten => messages::fault_targets_as_written(),
+            Self::Html => messages::fault_html(),
+            Self::Sigils => messages::fault_sigils(),
+            Self::Mentions => messages::fault_mentions(),
+            Self::Fences => messages::fault_fences(),
+            Self::Heading => messages::fault_heading(),
+            Self::Emphasis => messages::fault_emphasis(),
+            Self::Strong => messages::fault_strong(),
+            Self::Strike => messages::fault_strike(),
+            Self::Bullet => messages::fault_bullet(),
+            Self::Tasks => messages::fault_tasks(),
+            Self::Rule => messages::fault_rule(),
+        }
     }
 }
+
+lunarlight_said::says!(Fault);
 
 impl std::error::Error for Fault {}
 
