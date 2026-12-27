@@ -41,7 +41,8 @@ What is here:
   the key's; and the activity names that actor as its own. The
   signature is read and checked by `lunarlight-signature`'s `cavage`,
   through `lunarlight-crypto`'s
-  `Verifier`.
+  `Verifier`. A delivery it verified has
+  a `name`, by which one seen before is known.
 - `outbox`: a delivery as a request, signed through a
   `Signer`, and the inbox's answer read as
   an `Outcome`.

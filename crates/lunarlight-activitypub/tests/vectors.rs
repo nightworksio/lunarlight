@@ -37,8 +37,10 @@
 //!   window either side of now in seconds, 300 where it is left out. A
 //!   case with `kept`, `{ "key_id", "actor", "pem" }`, a key kept from an
 //!   earlier delivery, is verified with that key and gives no document.
-//!   `expect` is `{ "ok": { "actor", "key_id", "type" } }`: the sender,
-//!   the key it signed with, and its activity's type.
+//!   `expect` is `{ "ok": { "actor", "key_id", "type", "name" } }`: the
+//!   sender, the key it signed with, its activity's type, and the
+//!   delivery's name in hexadecimal. The cases of `inbox/named/` are one
+//!   delivery each, or two that hold for the same signing string.
 //! - `webfinger/request/…`: `input` is `{ "resource", "rels" }`, and may
 //!   have `agent`, who the request says sends it, `vectors` where it is
 //!   left out. `expect` is `{ "ok": { "url" } }`, the URL asked.
@@ -418,6 +420,7 @@ mod runner {
             "actor": verified.actor(),
             "key_id": signed.key_id(),
             "type": verified.activity().kind(),
+            "name": verified.name().hex(),
         }))
     }
 

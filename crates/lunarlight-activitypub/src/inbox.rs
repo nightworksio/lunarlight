@@ -28,6 +28,9 @@
 //! [`verify`](Signed::verify) holds the rest. Only a delivery that passes
 //! every one may reach a reader of its body.
 //!
+//! Within the window a delivery overheard holds once more, as it is, so an
+//! inbox that acts on each once remembers its [`name`](Verified::name).
+//!
 //! A key that is kept from an earlier delivery may be used without
 //! fetching it again, as [`Owned::kept`] holds one. Where a delivery does
 //! not hold under a kept key, the actor may have changed its key since:
@@ -39,7 +42,9 @@ use std::future::Future;
 
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{Algorithm, Curve, KeyKind, Verifier, VerifyingKey};
+use lunarlight_crypto::{
+    Algorithm, Curve, Digest, Framing, KeyKind, Parts, Verifier, VerifyingKey,
+};
 use lunarlight_http::{Headers, Request};
 use lunarlight_secret::withheld::{path_without_credentials, without_credentials};
 use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Presented, Refused};
@@ -62,6 +67,9 @@ const DIGEST: &str = "digest";
 /// The most bytes of a `Digest` or a `Content-Digest` header read: a
 /// SHA-512 and a SHA-256 in base64 are under 160.
 pub const MOST_DIGEST: usize = 1024;
+
+/// What a delivery's name is a digest of: this, and then its signing string.
+pub(crate) const NAME: &str = "activitypub/delivery/1";
 
 /// What checks a digest field: its lines joined, the body, and the most
 /// bytes read.
@@ -246,11 +254,15 @@ impl Inbox {
         }
         // Every value it covers is there and on one line, so no key is
         // fetched for a delivery that cannot hold.
-        drop(presented.signing_string(&request)?);
+        let signed = presented.signing_string(&request)?;
+        let name = Parts::new(Framing::BigEndian, NAME)
+            .part(signed.expose())
+            .digest();
         Ok(Signed {
             presented,
             delivery,
             target,
+            name,
         })
     }
 }
@@ -262,6 +274,8 @@ pub struct Signed<'d> {
     presented: Presented,
     delivery: Delivery<'d>,
     target: String,
+    /// Its name, which is nobody's word until its signature holds.
+    name: Digest,
 }
 
 impl fmt::Debug for Signed<'_> {
@@ -281,8 +295,13 @@ impl Signed<'_> {
         self.presented.input().key_id()
     }
 
-    /// The signature it carries. Its bytes tell this delivery from any
-    /// other, so an inbox that refuses a delivery seen before keeps them.
+    /// The signature it carries, still to be checked.
+    ///
+    /// Neither its bytes nor its key's id tell this delivery from another.
+    /// Whoever sees an ECDSA signature writes a second one that holds as
+    /// well, and nothing signs the id, which names another key as soon as
+    /// an actor lists one key twice. An inbox that refuses a delivery seen
+    /// before keeps the [`name`](Verified::name) of the one it verified.
     #[must_use]
     pub const fn presented(&self) -> &Presented {
         &self.presented
@@ -352,6 +371,7 @@ impl Signed<'_> {
             Ok(Verified {
                 actor: actor.to_owned(),
                 activity,
+                name: self.name,
             })
         }
     }
@@ -373,6 +393,7 @@ fn algorithm(kind: KeyKind) -> Result<Algorithm, Error> {
 pub struct Verified {
     actor: String,
     activity: Activity,
+    name: Digest,
 }
 
 impl Verified {
@@ -386,6 +407,33 @@ impl Verified {
     #[must_use]
     pub const fn activity(&self) -> &Activity {
         &self.activity
+    }
+
+    /// The delivery's name, by which an inbox knows one it has seen: a
+    /// digest of the signing string, which is what the sender signed and
+    /// nothing else.
+    ///
+    /// So one delivery has one name, whatever of it is changed that its
+    /// signature still holds for: the signature itself, the id or the
+    /// algorithm its header gives, or a header it does not cover. Two that
+    /// differ in what is signed, their target, their date or their body,
+    /// have two. A sender
+    /// that tries again signs anew, and the activity's own
+    /// [`id`](Activity::id) is what the two have in common.
+    ///
+    /// The actor is no part of it, and need not be: the signature covers a
+    /// digest of the body, the body names one actor, and that actor holds
+    /// the key.
+    ///
+    /// Keep it for twice the inbox's [window](Inbox::within) from when the
+    /// delivery came, ten minutes where nothing else is set. A signature is
+    /// taken until the window after the moment it says, which may itself
+    /// lie as far ahead. Write it where nothing is there yet, in one step,
+    /// and act on the delivery where that was the first: of two copies that
+    /// arrive together, a read and then a write lets both by.
+    #[must_use]
+    pub const fn name(&self) -> &Digest {
+        &self.name
     }
 }
 

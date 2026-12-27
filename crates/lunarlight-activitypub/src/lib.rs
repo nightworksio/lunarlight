@@ -39,7 +39,8 @@
 //!   the key's; and the activity names that actor as its own. The
 //!   signature is read and checked by `lunarlight-signature`'s `cavage`,
 //!   through `lunarlight-crypto`'s
-//!   [`Verifier`](lunarlight_crypto::Verifier).
+//!   [`Verifier`](lunarlight_crypto::Verifier). A delivery it verified has
+//!   a [`name`](Verified::name), by which one seen before is known.
 //! - [`outbox`]: a delivery as a request, [signed](outbox::sign) through a
 //!   [`Signer`](lunarlight_crypto::Signer), and the inbox's answer read as
 //!   an [`Outcome`](outbox::Outcome).

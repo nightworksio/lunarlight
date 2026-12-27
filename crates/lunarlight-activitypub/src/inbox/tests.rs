@@ -523,3 +523,153 @@ fn a_signed_delivery_is_shown_without_the_credentials_of_its_target() {
         "{shown}"
     );
 }
+
+/// The order of P-256's group (FIPS 186-5).
+const ORDER: [u8; 32] = [
+    0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+];
+
+/// The second signature that holds wherever `der`, one on P-256, does:
+/// `s` taken from the order, which whoever sees the first can work out.
+fn other(der: &[u8]) -> Vec<u8> {
+    let mut fixed = Curve::P256.signature_from_der(der).unwrap();
+    let mut borrowed = false;
+    for (byte, order) in fixed[32..].iter_mut().zip(ORDER).rev() {
+        let (left, under) = order.overflowing_sub(*byte);
+        let (left, further) = left.overflowing_sub(u8::from(borrowed));
+        borrowed = under || further;
+        *byte = left;
+    }
+    assert!(!borrowed, "`s` is below the order");
+    Curve::P256.signature_to_der(&fixed).unwrap()
+}
+
+/// `headers` with `signature` in the place of the one they carry.
+fn resigned(headers: &Headers, signature: &str) -> Headers {
+    let mut headers = headers.clone();
+    headers.set("Signature", signature.into());
+    headers
+}
+
+/// The `Signature` header `headers` carry.
+fn carried(headers: &Headers) -> String {
+    headers.get("signature").unwrap().expose().to_string()
+}
+
+#[test]
+fn a_delivery_has_one_name_under_either_of_two_signatures_that_hold() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = delivered(&ec(), &body, now());
+    let presented = Presented::find(&headers, Bounds::new()).unwrap();
+    let second = other(presented.signature());
+    assert_ne!(second, presented.signature());
+    assert_eq!(other(&second), presented.signature());
+    let again = resigned(&headers, &presented.input().header(&second).unwrap());
+
+    let owner = owned(&ec(), KEY);
+    let first = verify(&headers, &body, &owner).unwrap();
+    let copy = verify(&again, &body, &owner).unwrap();
+    assert_eq!(first.name(), copy.name());
+}
+
+#[test]
+fn nothing_the_signature_does_not_cover_is_in_a_delivery_s_name() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = delivered(&rsa(), &body, now());
+    let name = *verify(&headers, &body, &owned(&rsa(), KEY)).unwrap().name();
+    let written = carried(&headers);
+    let covered = "(request-target) host date digest content-type";
+    assert!(written.contains(covered), "{written}");
+    let second = "https://social.example/users/ana#again";
+    for (from, to, key_id) in [
+        // The actor lists the key under another id as well.
+        (KEY, second, second),
+        // Another name that leaves the algorithm to the key, and none.
+        ("rsa-sha256", "hs2019", KEY),
+        (r#"algorithm="rsa-sha256","#, "", KEY),
+        // The names it covers, in capitals and further apart.
+        (
+            covered,
+            "(Request-Target)  HOST date Digest content-type ",
+            KEY,
+        ),
+        // A time that is not covered.
+        ("keyId=", "created=1799999999,keyId=", KEY),
+    ] {
+        assert!(written.contains(from), "{from}: {written}");
+        let changed = resigned(&headers, &written.replacen(from, to, 1));
+        let verified = verify(&changed, &body, &owned(&rsa(), key_id));
+        assert_eq!(verified.map(|verified| *verified.name()), Ok(name), "{to}");
+    }
+    let mut more = headers.clone();
+    more.add("X-Forwarded-For", "192.0.2.1".into());
+    let spaced = hosted(&more, Some(" inbox.example "));
+    let verified = verify(&spaced, &body, &owned(&rsa(), KEY)).unwrap();
+    assert_eq!(*verified.name(), name);
+}
+
+/// The target is signed as it was sent, so another spelling of it is another
+/// target and never a second name.
+#[test]
+fn a_target_spelled_otherwise_is_not_the_one_that_was_signed() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = delivered(&rsa(), &body, now());
+    let kind = |path| {
+        let (method, headers, body) = ("POST", &headers, &body[..]);
+        let delivery = Delivery {
+            method,
+            path,
+            headers,
+            body,
+        };
+        let signed = Inbox::new(HOST)
+            .check(delivery, &FakeClock::at(now()))
+            .unwrap();
+        let (owner, rules) = (owned(&rsa(), KEY), Rules::new());
+        let checked = answered(signed.verify(&crypto(), &owner, &rules)).unwrap();
+        checked.map(drop).map_err(|error| error.kind())
+    };
+    assert_eq!(kind("/inbox"), Ok(()));
+    for path in ["/%69nbox", "/inbox/", "/inbox?", "/./inbox", "//inbox"] {
+        assert_eq!(kind(path), Err("forged"), "{path}");
+    }
+}
+
+/// A header sent on two lines is signed as one, so it is one delivery
+/// however its lines arrive.
+#[test]
+fn a_covered_header_on_one_line_or_two_gives_one_name() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let (first, second) = ("md5=:AAAA:".to_owned(), Hash::Sha256.field(&body));
+    let apart = digested(
+        &[
+            ("Content-Digest", first.clone()),
+            ("Content-Digest", second.clone()),
+        ],
+        &["content-digest"],
+    );
+    let mut joined = without(&apart, "content-digest");
+    joined.add("Content-Digest", format!("{first}, {second}").into());
+    let owner = owned(&rsa(), KEY);
+    let names = [&apart, &joined].map(|headers| {
+        let verified = verify(headers, &body, &owner).unwrap();
+        *verified.name()
+    });
+    assert_eq!(names[0], names[1]);
+}
+
+#[test]
+fn two_deliveries_have_two_names() {
+    let owner = owned(&ec(), KEY);
+    let name = |id: &str, at: Timestamp| {
+        let body = follow(ANA, id);
+        let headers = delivered(&ec(), &body, at);
+        *verify(&headers, &body, &owner).unwrap().name()
+    };
+    let first = name("https://social.example/f/1", now());
+    let later = now().checked_add(SignedDuration::from_secs(1)).unwrap();
+    assert_eq!(name("https://social.example/f/1", now()), first);
+    assert_ne!(name("https://social.example/f/2", now()), first);
+    assert_ne!(name("https://social.example/f/1", later), first);
+}
