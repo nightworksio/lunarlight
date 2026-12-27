@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/after-end",
+  "input": {
+    "format": "open_metrics",
+    "text": "# EOF\na 1\n"
+  },
+  "expect": {
+    "error": "after_end",
+    "line": 2
+  }
+}

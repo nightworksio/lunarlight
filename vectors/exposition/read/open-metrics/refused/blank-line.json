@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/blank-line",
+  "input": {
+    "format": "open_metrics",
+    "text": "a 1\n\n# EOF\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 2
+  }
+}

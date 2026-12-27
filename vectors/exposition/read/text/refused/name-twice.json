@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/name-twice",
+  "input": {
+    "format": "text",
+    "text": "a{\"b\"} 1\n"
+  },
+  "expect": {
+    "error": "name_twice",
+    "line": 1
+  }
+}

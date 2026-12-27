@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/type",
+  "input": {
+    "format": "text",
+    "text": "# TYPE a info\n"
+  },
+  "expect": {
+    "error": "unknown_type",
+    "line": 1
+  }
+}

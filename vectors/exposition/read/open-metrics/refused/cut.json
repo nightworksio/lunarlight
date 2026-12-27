@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/cut",
+  "input": {
+    "format": "open_metrics",
+    "text": "a 1"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

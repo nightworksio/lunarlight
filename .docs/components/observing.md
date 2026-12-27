@@ -9,6 +9,7 @@ sound, and where its time went, each with no secret in it.
 | [`doctor`](#doctor) | a report of checks, written as text, JSON, SARIF or CI annotations | yes | | yes |
 | [`trace`](#trace) | OpenTelemetry traces, metrics and logs, scrubbed and sent over OTLP/HTTP | yes | yes | yes |
 | [`trace-grpc`](#trace) | the same, over OTLP/gRPC, for native hosts | yes | | |
+| [`exposition`](#exposition) | metrics in the texts Prometheus scrapes, read and written | yes | | |
 
 ## `problem`
 
@@ -137,3 +138,37 @@ same over gRPC. Moth's [observing page](../moth/observing.md) shows a
 whole application traced. See the
 [crate README](../../crates/lunarlight-trace/README.md),
 [the spec](../spec/l1.md) and [`vectors/trace`](../../vectors/trace).
+
+## `exposition`
+
+Metrics in Prometheus' text format or in OpenMetrics 1.0, read within bounds
+and written in either:
+
+<!-- from: crates/lunarlight-exposition/src/lib.rs -->
+
+```rust
+let served = Family::new("jobs", MetricType::Counter)
+    .help("Jobs done.")
+    .sample(Sample::new(Part::Total, 3).label("queue", "mail"));
+let text = Writing::text().write(&[served]);
+assert_eq!(
+    text,
+    "# HELP jobs_total Jobs done.\n# TYPE jobs_total counter\njobs_total{queue=\"mail\"} 3\n"
+);
+
+let format = Format::told_by("text/plain; version=0.0.4")?;
+let families = read(text.as_bytes(), format, Limits::new())?;
+assert_eq!(families[0].name(), "jobs_total");
+assert_eq!(families[0].samples()[0].value(), 3.0);
+
+let written = Writing::open_metrics().write(&families);
+assert!(written.contains("# TYPE jobs counter\njobs_total{queue=\"mail\"} 3\n"));
+assert!(written.ends_with("# EOF\n"));
+```
+
+Exemplars, units, the moment a counter began and names in UTF-8 are read and
+written where the format has them. Native histograms are in no stable text
+format, so they are not. See the
+[crate README](../../crates/lunarlight-exposition/README.md),
+[the spec](../spec/l1-formats.md) and
+[`vectors/exposition`](../../vectors/exposition).

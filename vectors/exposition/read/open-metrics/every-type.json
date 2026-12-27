@@ -1,0 +1,252 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/every-type",
+  "input": {
+    "format": "open_metrics",
+    "text": "# TYPE acme_http_router_request_seconds summary\n# UNIT acme_http_router_request_seconds seconds\n# HELP acme_http_router_request_seconds Latency though all of ACME's HTTP request router.\nacme_http_router_request_seconds_sum{path=\"/api/v1\",method=\"GET\"} 9036.32\nacme_http_router_request_seconds_count{path=\"/api/v1\",method=\"GET\"} 807283.0\nacme_http_router_request_seconds_created{path=\"/api/v1\",method=\"GET\"} 1605281325.0\nacme_http_router_request_seconds{quantile=\"0.990\"} 1\n# TYPE go_goroutines gauge\n# HELP go_goroutines Number of goroutines that currently exist.\ngo_goroutines 69\n# TYPE process_cpu_seconds counter\n# UNIT process_cpu_seconds seconds\n# HELP process_cpu_seconds Total user and system CPU time spent in \\\"seconds\\\".\nprocess_cpu_seconds_total 4.20072246e+06\n# TYPE foo histogram\nfoo_bucket{le=\"0.01\"} 0\nfoo_bucket{le=\"1\"} 11 # {} 0.67\nfoo_bucket{le=\"10\"} 17 123.456 # {trace_id=\"KOO5S4vxi0o\"} 9.8 1520879607.789\nfoo_bucket{le=\"+Inf\"} 17\nfoo_count 17\nfoo_sum 324789.3\nfoo_created 1520430000.123\n# TYPE size gaugehistogram\nsize_bucket{le=\"+Inf\"} 2\nsize_gcount 2\nsize_gsum 3\n# TYPE build info\nbuild_info{version=\"1.2\"} 1\n# TYPE mode stateset\nmode{mode=\"on\"} 1\nmode{mode=\"off\"} 0\n# TYPE odd unknown\nodd 1\n# EOF\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "acme_http_router_request_seconds",
+        "type": "summary",
+        "samples": [
+          {
+            "part": "_sum",
+            "labels": [
+              [
+                "path",
+                "/api/v1"
+              ],
+              [
+                "method",
+                "GET"
+              ]
+            ],
+            "value": "9036.32"
+          },
+          {
+            "part": "_count",
+            "labels": [
+              [
+                "path",
+                "/api/v1"
+              ],
+              [
+                "method",
+                "GET"
+              ]
+            ],
+            "value": "807283"
+          },
+          {
+            "part": "_created",
+            "labels": [
+              [
+                "path",
+                "/api/v1"
+              ],
+              [
+                "method",
+                "GET"
+              ]
+            ],
+            "value": "1.605281325e+09"
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "quantile",
+                "0.99"
+              ]
+            ],
+            "value": "1"
+          }
+        ],
+        "unit": "seconds",
+        "help": "Latency though all of ACME's HTTP request router."
+      },
+      {
+        "name": "go_goroutines",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "69"
+          }
+        ],
+        "help": "Number of goroutines that currently exist."
+      },
+      {
+        "name": "process_cpu_seconds",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [],
+            "value": "4.20072246e+06"
+          }
+        ],
+        "unit": "seconds",
+        "help": "Total user and system CPU time spent in \"seconds\"."
+      },
+      {
+        "name": "foo",
+        "type": "histogram",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "0.01"
+              ]
+            ],
+            "value": "0"
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "1.0"
+              ]
+            ],
+            "value": "11",
+            "exemplar": {
+              "labels": [],
+              "value": "0.67"
+            }
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "10.0"
+              ]
+            ],
+            "value": "17",
+            "at": 123456,
+            "exemplar": {
+              "labels": [
+                [
+                  "trace_id",
+                  "KOO5S4vxi0o"
+                ]
+              ],
+              "value": "9.8",
+              "at": 1520879607789
+            }
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": "17"
+          },
+          {
+            "part": "_count",
+            "labels": [],
+            "value": "17"
+          },
+          {
+            "part": "_sum",
+            "labels": [],
+            "value": "324789.3"
+          },
+          {
+            "part": "_created",
+            "labels": [],
+            "value": "1.520430000123e+09"
+          }
+        ]
+      },
+      {
+        "name": "size",
+        "type": "gaugehistogram",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": "2"
+          },
+          {
+            "part": "_gcount",
+            "labels": [],
+            "value": "2"
+          },
+          {
+            "part": "_gsum",
+            "labels": [],
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "name": "build",
+        "type": "info",
+        "samples": [
+          {
+            "part": "_info",
+            "labels": [
+              [
+                "version",
+                "1.2"
+              ]
+            ],
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "name": "mode",
+        "type": "stateset",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "mode",
+                "on"
+              ]
+            ],
+            "value": "1"
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "mode",
+                "off"
+              ]
+            ],
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "name": "odd",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

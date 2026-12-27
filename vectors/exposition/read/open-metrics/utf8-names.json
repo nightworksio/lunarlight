@@ -1,0 +1,28 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/utf8-names",
+  "input": {
+    "format": "open_metrics",
+    "text": "# TYPE \"a.b\" counter\n{\"a.b_total\",\"c.d\"=\"1\"} 1\n# EOF\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "a.b",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [
+              [
+                "c.d",
+                "1"
+              ]
+            ],
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

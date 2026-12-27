@@ -1850,6 +1850,7 @@ dependencies = [
  "lunarlight-egress-tokio",
  "lunarlight-egress-workers",
  "lunarlight-encoding",
+ "lunarlight-exposition",
  "lunarlight-facts",
  "lunarlight-feed",
  "lunarlight-files",
@@ -2635,6 +2636,19 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "base64 0.23.1",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-exposition"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-problem",
  "lunarlight-testkit",
  "serde",
  "serde_json",

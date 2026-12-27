@@ -1,0 +1,45 @@
+{
+  "component": "exposition",
+  "case": "read/text/unknown-family",
+  "input": {
+    "format": "text",
+    "text": "# TYPE wait histogram\nwait_count 1\nwait_created 2\nother_total 3\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "wait",
+        "type": "histogram",
+        "samples": [
+          {
+            "part": "_count",
+            "labels": [],
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "name": "wait_created",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "name": "other_total",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "3"
+          }
+        ]
+      }
+    ]
+  }
+}

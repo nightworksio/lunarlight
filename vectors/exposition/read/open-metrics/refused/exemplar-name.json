@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/exemplar-name",
+  "input": {
+    "format": "open_metrics",
+    "text": "a_total 1 # {\"b\"} 1\n# EOF\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

@@ -216,6 +216,7 @@ validator, and is written from the row.
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written seven ways |
 | `egress` | the head of `crates/lunarlight-egress/tests/vectors.rs` | the directory: `dial/`, `handshake/`, `tunnel/`, `request/`, `deadline/`, `cookies/`, `bound/`, `proxy/`, `pins/` or `ranges/` |
 | `encoding` | the head of `crates/lunarlight-encoding/tests/vectors.rs` | the directories: `base64/encode/`, `base64/decode/`, `base64/decode-into/`, `base64/lenient/`, `hex/encode/`, `hex/decode/`, `percent/encode/`, `percent/form/` or `percent/decode/` |
+| `exposition` | the head of `crates/lunarlight-exposition/tests/vectors.rs` | the directory: `format/`, `read/` or `write/` |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text` or `answers` |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directories: `below/`, `walk/`, `grant/make/`, `grant/check/` or `grant/takes/` |

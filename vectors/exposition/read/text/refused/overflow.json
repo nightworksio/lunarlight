@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/overflow",
+  "input": {
+    "format": "text",
+    "text": "a 1e999\n"
+  },
+  "expect": {
+    "error": "number",
+    "line": 1
+  }
+}

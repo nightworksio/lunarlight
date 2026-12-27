@@ -1,0 +1,43 @@
+{
+  "component": "exposition",
+  "case": "read/text/utf8-names",
+  "input": {
+    "format": "text",
+    "text": "# HELP \"http.server\" Requests.\n# TYPE \"http.server\" counter\n{\"http.server\",method=\"GET\",\"trace id\"=\"é\"} 1\n{code=\"200\",\"http.server\"} 2\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "http.server",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "method",
+                "GET"
+              ],
+              [
+                "trace id",
+                "é"
+              ]
+            ],
+            "value": "1"
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "code",
+                "200"
+              ]
+            ],
+            "value": "2"
+          }
+        ],
+        "help": "Requests."
+      }
+    ]
+  }
+}

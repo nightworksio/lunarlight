@@ -1,0 +1,10 @@
+{
+  "component": "exposition",
+  "case": "format/open-metrics-first",
+  "input": {
+    "content_type": "application/openmetrics-text;version=0.0.1"
+  },
+  "expect": {
+    "ok": "open_metrics"
+  }
+}

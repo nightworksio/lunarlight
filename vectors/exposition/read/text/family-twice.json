@@ -1,0 +1,50 @@
+{
+  "component": "exposition",
+  "case": "read/text/family-twice",
+  "input": {
+    "format": "text",
+    "text": "# TYPE a gauge\na{b=\"1\"} 1\n# TYPE c gauge\nc 1\n# HELP a Of a.\na{b=\"2\"} 2\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "b",
+                "1"
+              ]
+            ],
+            "value": "1"
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "b",
+                "2"
+              ]
+            ],
+            "value": "2"
+          }
+        ],
+        "help": "Of a."
+      },
+      {
+        "name": "c",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

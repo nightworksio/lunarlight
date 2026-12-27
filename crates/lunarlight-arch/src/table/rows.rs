@@ -201,6 +201,11 @@ pub(super) const ROWS: &[Component] = &[
     // resolves a `$ref` and reads its fragment as `http` resolves a
     // reference and reads a percent-escape, each a rank below it.
     at(2, core("lunarlight-schema", Layer::Values)),
+    // Metrics in the text formats Prometheus scrapes, read and written. It
+    // tells a format by its media type as `http` reads one, and writes a
+    // number as `json` does, each a rank below it, reads through `lines`,
+    // below the layer, and converts its errors behind the same feature.
+    at(2, core("lunarlight-exposition", Layer::Values)),
     // Traces, metrics and logs as OpenTelemetry carries them, each
     // attribute through a redactor it names by a trait of its own, so that
     // `redact`, above it, is one. It converts its errors behind the same

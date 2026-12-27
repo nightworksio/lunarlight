@@ -79,6 +79,7 @@ values = [
   "crypto",
   "csv",
   "directive",
+  "exposition",
   "gitconfig",
   "gzip",
   "http",
@@ -224,6 +225,7 @@ egress-spin = ["dep:lunarlight-egress-spin"]
 egress-tokio = ["dep:lunarlight-egress-tokio"]
 egress-workers = ["dep:lunarlight-egress-workers"]
 encoding = ["dep:lunarlight-encoding"]
+exposition = ["dep:lunarlight-exposition"]
 facts = ["dep:lunarlight-facts"]
 feed = ["dep:lunarlight-feed"]
 forge = ["dep:lunarlight-forge"]
@@ -326,6 +328,7 @@ problem = [
   "lunarlight-egress?/problem",
   "lunarlight-egress-reqwest?/problem",
   "lunarlight-egress-tokio?/problem",
+  "lunarlight-exposition?/problem",
   "lunarlight-facts?/problem",
   "lunarlight-feed?/problem",
   "lunarlight-forge?/problem",
@@ -479,6 +482,7 @@ lunarlight-egress-fetch = { workspace = true, optional = true }
 lunarlight-egress-spin = { workspace = true, optional = true }
 lunarlight-egress-workers = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
+lunarlight-exposition = { workspace = true, optional = true }
 lunarlight-facts = { workspace = true, optional = true }
 lunarlight-feed = { workspace = true, optional = true }
 lunarlight-forge = { workspace = true, optional = true }

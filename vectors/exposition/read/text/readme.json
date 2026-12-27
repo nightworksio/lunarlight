@@ -1,0 +1,191 @@
+{
+  "component": "exposition",
+  "case": "read/text/readme",
+  "input": {
+    "format": "text",
+    "text": "# HELP http_requests_total The total number of HTTP requests.\n# TYPE http_requests_total counter\nhttp_requests_total{method=\"post\",code=\"200\"} 1027 1395066363000\nhttp_requests_total{method=\"post\",code=\"400\"}    3 1395066363000\n\n# Escaping in label values:\nmsdos_file_access_time_seconds{path=\"C:\\\\DIR\\\\FILE.TXT\",error=\"Cannot find file:\\n\\\"FILE.TXT\\\"\"} 1.458255915e9\n\n# Minimalistic line:\nmetric_without_timestamp_and_labels 12.47\n\n# A weird metric from before the epoch:\nsomething_weird{problem=\"division by zero\"} +Inf 3982045\n\n# A histogram, which has a pretty complex representation in the text format:\n# HELP http_request_duration_seconds A histogram of the request duration.\n# TYPE http_request_duration_seconds histogram\nhttp_request_duration_seconds_bucket{le=\"0.05\"} 24054\nhttp_request_duration_seconds_bucket{le=\"1\"} 133988\nhttp_request_duration_seconds_bucket{le=\"+Inf\"} 144320\nhttp_request_duration_seconds_sum 53423\nhttp_request_duration_seconds_count 144320\n\n# Finally a summary, which has a complex representation, too:\n# HELP rpc_duration_seconds A summary of the RPC duration in seconds.\n# TYPE rpc_duration_seconds summary\nrpc_duration_seconds{quantile=\"0.01\"} 3102\nrpc_duration_seconds{quantile=\"0.5\"} 4773\nrpc_duration_seconds{quantile=\"1\"} 76656\nrpc_duration_seconds_sum 1.7560473e+07\nrpc_duration_seconds_count 2693\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "http_requests_total",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "method",
+                "post"
+              ],
+              [
+                "code",
+                "200"
+              ]
+            ],
+            "value": "1027",
+            "at": 1395066363000
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "method",
+                "post"
+              ],
+              [
+                "code",
+                "400"
+              ]
+            ],
+            "value": "3",
+            "at": 1395066363000
+          }
+        ],
+        "help": "The total number of HTTP requests."
+      },
+      {
+        "name": "msdos_file_access_time_seconds",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "path",
+                "C:\\DIR\\FILE.TXT"
+              ],
+              [
+                "error",
+                "Cannot find file:\n\"FILE.TXT\""
+              ]
+            ],
+            "value": "1.458255915e+09"
+          }
+        ]
+      },
+      {
+        "name": "metric_without_timestamp_and_labels",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "12.47"
+          }
+        ]
+      },
+      {
+        "name": "something_weird",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "problem",
+                "division by zero"
+              ]
+            ],
+            "value": "+Inf",
+            "at": 3982045
+          }
+        ]
+      },
+      {
+        "name": "http_request_duration_seconds",
+        "type": "histogram",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "0.05"
+              ]
+            ],
+            "value": "24054"
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "1.0"
+              ]
+            ],
+            "value": "133988"
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": "144320"
+          },
+          {
+            "part": "_sum",
+            "labels": [],
+            "value": "53423"
+          },
+          {
+            "part": "_count",
+            "labels": [],
+            "value": "144320"
+          }
+        ],
+        "help": "A histogram of the request duration."
+      },
+      {
+        "name": "rpc_duration_seconds",
+        "type": "summary",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "quantile",
+                "0.01"
+              ]
+            ],
+            "value": "3102"
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "quantile",
+                "0.5"
+              ]
+            ],
+            "value": "4773"
+          },
+          {
+            "part": "",
+            "labels": [
+              [
+                "quantile",
+                "1.0"
+              ]
+            ],
+            "value": "76656"
+          },
+          {
+            "part": "_sum",
+            "labels": [],
+            "value": "1.7560473e+07"
+          },
+          {
+            "part": "_count",
+            "labels": [],
+            "value": "2693"
+          }
+        ],
+        "help": "A summary of the RPC duration in seconds."
+      }
+    ]
+  }
+}

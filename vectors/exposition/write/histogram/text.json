@@ -1,0 +1,62 @@
+{
+  "component": "exposition",
+  "case": "write/histogram/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "wait_seconds",
+        "type": "histogram",
+        "unit": "seconds",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "1"
+              ]
+            ],
+            "value": 1,
+            "exemplar": {
+              "labels": [],
+              "value": 1
+            }
+          },
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": 2
+          },
+          {
+            "part": "_sum",
+            "labels": [],
+            "value": 2.5
+          },
+          {
+            "part": "_count",
+            "labels": [],
+            "value": 2,
+            "exemplar": {
+              "labels": [],
+              "value": 1
+            }
+          },
+          {
+            "part": "_created",
+            "labels": [],
+            "value": 10
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE wait_seconds histogram\nwait_seconds_bucket{le=\"1\"} 1\nwait_seconds_bucket{le=\"+Inf\"} 2\nwait_seconds_sum 2.5\nwait_seconds_count 2\n# TYPE wait_seconds_created gauge\nwait_seconds_created 10\n"
+  }
+}

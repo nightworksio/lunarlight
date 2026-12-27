@@ -1,0 +1,41 @@
+{
+  "component": "exposition",
+  "case": "write/names/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "http.server",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [
+              [
+                "url.path",
+                "/"
+              ],
+              [
+                "url_path",
+                "/b"
+              ],
+              [
+                "9",
+                "x"
+              ]
+            ],
+            "value": 1
+          },
+          {
+            "part": "_total",
+            "labels": [],
+            "value": 2
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE http_server counter\nhttp_server_total{url_path=\"/;/b\",_9=\"x\"} 1\nhttp_server_total 2\n# EOF\n"
+  }
+}

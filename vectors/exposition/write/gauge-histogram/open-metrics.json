@@ -1,0 +1,38 @@
+{
+  "component": "exposition",
+  "case": "write/gauge-histogram/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "size",
+        "type": "gaugehistogram",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": 2
+          },
+          {
+            "part": "_gsum",
+            "labels": [],
+            "value": 3
+          },
+          {
+            "part": "_gcount",
+            "labels": [],
+            "value": 2
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE size gaugehistogram\nsize_bucket{le=\"+Inf\"} 2\nsize_gsum 3\nsize_gcount 2\n# EOF\n"
+  }
+}

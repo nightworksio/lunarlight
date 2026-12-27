@@ -841,3 +841,45 @@ in [L1 names](l1-names.md), the readers of archives in
   Behind the `problem` feature it explains itself as a `Problem`.
 - No vectors: what it answers is Rust's own syntax, which no other language
   reads. Its tests match texts with what it wrote.
+
+## L1 `lunarlight-exposition` (Rust only)
+
+- Metrics in the texts a Prometheus server scrapes, read and written:
+  `Format::Text`, versions 0.0.4 and 1.0.0, and `Format::OpenMetrics`,
+  versions 0.0.1 and 1.0.0. `Format::told_by` tells which a `Content-Type`
+  names, by the type as Prometheus does, and refuses the protocol buffers
+  and OpenMetrics 2.0, which is experimental, each by its own kind.
+- `read` answers a `Family` for each name, in the order first named: its
+  type, help and unit, and its samples, each with the `Part` of the family it
+  is, its labels, its value as a double, its moment and its exemplar. A
+  sample whose name is no declared family's is a family of its own, of
+  the type unknown. `Family::began` is when a counter began, from its
+  `_created` sample.
+- **The grammar is Prometheus' own readers'.** The text format takes blanks
+  anywhere between two tokens, skips other comments, needs no comma between
+  labels and no last line end. OpenMetrics takes one space where it writes
+  one, no blank line and no other comment, and must end with `# EOF`. A name
+  between quotes in the braces is the metric's in either.
+- **What either refuses, as Prometheus does.** A label given twice, a value
+  past the largest double or in hexadecimal, a type the format has not, a
+  unit its name does not end with. One fault refuses the whole text, by a
+  `Kind`, its byte and its line, with no part of the text.
+- A bucket's bound and a summary's quantile are respelled as OpenMetrics
+  spells them, `1.0` for `1`, which is what Prometheus stores.
+- `Limits`: 16 MiB, 20 000 families, 200 000 samples, 64 labels of a sample
+  and 16 KiB of one text by default, each checked before the memory it
+  bounds.
+- `Writing` writes families in either format, whichever they were read in.
+  Names are written with `_` for what older readers do not take, or as they
+  are between quotes with `utf8`. A part the text format has no type for is
+  a gauge of its own; it has no units and no exemplars. An exemplar whose
+  labels pass 128 characters is left out, as OpenMetrics asks.
+- `number` holds the spellings: a bound's, Go's `%g`, a moment in seconds,
+  and whole numbers to and from doubles.
+- **Native histograms are not read.** Neither format has them in a stable
+  version: Prometheus scrapes them as protocol buffers.
+- Labels may hold anything, so `Debug` shows their names alone. `MediaError`
+  and a refusal explain themselves behind the `problem` feature. Vectors
+  under `vectors/exposition/`.
+- Rust only (ADR-0007): an application in another language writes its own
+  metrics through `trace`, and what scrapes is a server or a tool.

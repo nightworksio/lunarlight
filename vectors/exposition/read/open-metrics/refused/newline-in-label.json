@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/newline-in-label",
+  "input": {
+    "format": "open_metrics",
+    "text": "a{b=\"1\n2\"} 1\n# EOF\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

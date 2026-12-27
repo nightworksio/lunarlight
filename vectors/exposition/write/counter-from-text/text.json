@@ -1,0 +1,34 @@
+{
+  "component": "exposition",
+  "case": "write/counter-from-text/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "jobs_total",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 3
+          }
+        ]
+      },
+      {
+        "name": "odd",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 4
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE jobs_total counter\njobs_total 3\n# TYPE odd counter\nodd 4\n"
+  }
+}

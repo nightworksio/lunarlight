@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/unit-alone",
+  "input": {
+    "format": "open_metrics",
+    "text": "# UNIT seconds seconds\n# EOF\n"
+  },
+  "expect": {
+    "error": "unit",
+    "line": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "exposition",
+  "case": "write/unit-not-in-the-name/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "wait",
+        "type": "gauge",
+        "unit": "seconds",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE wait gauge\nwait 1\n"
+  }
+}

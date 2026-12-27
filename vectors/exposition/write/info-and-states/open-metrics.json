@@ -1,0 +1,55 @@
+{
+  "component": "exposition",
+  "case": "write/info-and-states/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "build",
+        "type": "info",
+        "samples": [
+          {
+            "part": "_info",
+            "labels": [
+              [
+                "version",
+                "1.2"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      },
+      {
+        "name": "mode",
+        "type": "stateset",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "mode",
+                "on"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      },
+      {
+        "name": "odd",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE build info\nbuild_info{version=\"1.2\"} 1\n# TYPE mode stateset\nmode{mode=\"on\"} 1\n# TYPE odd unknown\nodd NaN\n# EOF\n"
+  }
+}

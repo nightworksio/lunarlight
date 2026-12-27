@@ -1,0 +1,46 @@
+{
+  "component": "exposition",
+  "case": "read/limits/samples-held",
+  "input": {
+    "format": "text",
+    "text": "a{b=\"1\",c=\"2\"} 1\nb 1\n",
+    "limits": {
+      "samples": 2
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "a",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "b",
+                "1"
+              ],
+              [
+                "c",
+                "2"
+              ]
+            ],
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "name": "b",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

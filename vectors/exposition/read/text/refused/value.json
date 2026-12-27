@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/value",
+  "input": {
+    "format": "text",
+    "text": "a 1\nb one\n"
+  },
+  "expect": {
+    "error": "number",
+    "line": 2
+  }
+}

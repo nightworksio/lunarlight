@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/not-utf8",
+  "input": {
+    "format": "text",
+    "base64": "YXtiPSL/In0gMQo="
+  },
+  "expect": {
+    "error": "not_text",
+    "line": 1
+  }
+}

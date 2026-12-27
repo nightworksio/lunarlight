@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/comment",
+  "input": {
+    "format": "open_metrics",
+    "text": "# hello\n# EOF\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

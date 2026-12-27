@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/digit",
+  "input": {
+    "format": "text",
+    "text": "9a 1\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

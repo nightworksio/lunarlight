@@ -1,0 +1,10 @@
+{
+  "component": "exposition",
+  "case": "format/protobuf",
+  "input": {
+    "content_type": "application/vnd.google.protobuf; proto=io.prometheus.client.MetricFamily; encoding=delimited"
+  },
+  "expect": {
+    "error": "protobuf"
+  }
+}

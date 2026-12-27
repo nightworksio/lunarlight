@@ -1,0 +1,15 @@
+{
+  "component": "exposition",
+  "case": "read/limits/labels-passed",
+  "input": {
+    "format": "text",
+    "text": "a{b=\"1\",c=\"2\"} 1\nb 1\n",
+    "limits": {
+      "labels": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_labels",
+    "line": 1
+  }
+}

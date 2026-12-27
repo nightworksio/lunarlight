@@ -1,0 +1,55 @@
+{
+  "component": "exposition",
+  "case": "write/info-and-states/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "build",
+        "type": "info",
+        "samples": [
+          {
+            "part": "_info",
+            "labels": [
+              [
+                "version",
+                "1.2"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      },
+      {
+        "name": "mode",
+        "type": "stateset",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "mode",
+                "on"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      },
+      {
+        "name": "odd",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE build_info gauge\nbuild_info{version=\"1.2\"} 1\n# TYPE mode gauge\nmode{mode=\"on\"} 1\n# TYPE odd untyped\nodd NaN\n"
+  }
+}

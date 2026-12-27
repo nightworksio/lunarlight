@@ -1,0 +1,11 @@
+{
+  "component": "exposition",
+  "case": "read/text/empty",
+  "input": {
+    "format": "text",
+    "text": ""
+  },
+  "expect": {
+    "ok": []
+  }
+}

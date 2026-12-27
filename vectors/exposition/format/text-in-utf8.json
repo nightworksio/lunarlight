@@ -1,0 +1,10 @@
+{
+  "component": "exposition",
+  "case": "format/text-in-utf8",
+  "input": {
+    "content_type": "text/plain;version=1.0.0;escaping=allow-utf-8"
+  },
+  "expect": {
+    "ok": "text"
+  }
+}

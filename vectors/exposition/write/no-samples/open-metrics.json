@@ -1,0 +1,24 @@
+{
+  "component": "exposition",
+  "case": "write/no-samples/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "help": "Of a.",
+        "samples": []
+      },
+      {
+        "name": "b",
+        "type": "counter",
+        "help": "",
+        "samples": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# HELP a Of a.\n# TYPE a gauge\n# TYPE b counter\n# EOF\n"
+  }
+}

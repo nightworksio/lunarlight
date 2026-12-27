@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/repeated",
+  "input": {
+    "format": "text",
+    "text": "a{b=\"1\",b=\"2\"} 1\n"
+  },
+  "expect": {
+    "error": "repeated_label",
+    "line": 1
+  }
+}

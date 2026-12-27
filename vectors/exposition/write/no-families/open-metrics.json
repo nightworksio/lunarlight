@@ -1,0 +1,11 @@
+{
+  "component": "exposition",
+  "case": "write/no-families/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": []
+  },
+  "expect": {
+    "ok": "# EOF\n"
+  }
+}

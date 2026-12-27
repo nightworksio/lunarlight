@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/empty",
+  "input": {
+    "format": "open_metrics",
+    "text": ""
+  },
+  "expect": {
+    "error": "no_end",
+    "line": 1
+  }
+}

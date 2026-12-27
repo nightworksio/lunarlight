@@ -1,0 +1,10 @@
+{
+  "component": "exposition",
+  "case": "format/text-without-version",
+  "input": {
+    "content_type": "text/plain"
+  },
+  "expect": {
+    "ok": "text"
+  }
+}

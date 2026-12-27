@@ -1,0 +1,89 @@
+{
+  "component": "exposition",
+  "case": "read/text/special-values",
+  "input": {
+    "format": "text",
+    "text": "a -Inf\nb nan\nc .5\nd 1e-7\ne 1e21\nf 0\ng -0\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "a",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "name": "b",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "name": "c",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "0.5"
+          }
+        ]
+      },
+      {
+        "name": "d",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1e-07"
+          }
+        ]
+      },
+      {
+        "name": "e",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1e+21"
+          }
+        ]
+      },
+      {
+        "name": "f",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "name": "g",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "-0"
+          }
+        ]
+      }
+    ]
+  }
+}

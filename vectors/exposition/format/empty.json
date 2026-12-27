@@ -1,0 +1,10 @@
+{
+  "component": "exposition",
+  "case": "format/empty",
+  "input": {
+    "content_type": ""
+  },
+  "expect": {
+    "error": "unnamed"
+  }
+}

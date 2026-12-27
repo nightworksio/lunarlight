@@ -1,0 +1,37 @@
+{
+  "component": "exposition",
+  "case": "read/limits/text-held",
+  "input": {
+    "format": "text",
+    "text": "abc{b=\"123\"} 1\n# HELP d 123\n",
+    "limits": {
+      "text_bytes": 3
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "abc",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "b",
+                "123"
+              ]
+            ],
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "name": "d",
+        "type": "unknown",
+        "samples": [],
+        "help": "123"
+      }
+    ]
+  }
+}

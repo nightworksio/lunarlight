@@ -1,0 +1,15 @@
+{
+  "component": "exposition",
+  "case": "read/limits/families-passed",
+  "input": {
+    "format": "text",
+    "text": "a{b=\"1\",c=\"2\"} 1\nb 1\n",
+    "limits": {
+      "families": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_families",
+    "line": 2
+  }
+}

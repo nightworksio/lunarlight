@@ -1,0 +1,15 @@
+{
+  "component": "exposition",
+  "case": "read/limits/bytes-passed",
+  "input": {
+    "format": "text",
+    "text": "a{b=\"1\",c=\"2\"} 1\nb 1\n",
+    "limits": {
+      "bytes": 20
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "line": 2
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "component": "exposition",
+  "case": "write/counter/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "jobs",
+        "type": "counter",
+        "help": "Jobs done \\ \"all\".\nAlways.",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [
+              [
+                "queue",
+                "a\"b\\c\nd"
+              ]
+            ],
+            "value": 3,
+            "at": 1500,
+            "exemplar": {
+              "labels": [
+                [
+                  "trace_id",
+                  "x"
+                ]
+              ],
+              "value": 0.5,
+              "at": 1250
+            }
+          },
+          {
+            "part": "_created",
+            "labels": [
+              [
+                "queue",
+                "b"
+              ]
+            ],
+            "value": 1.5
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# HELP jobs Jobs done \\\\ \\\"all\\\".\\nAlways.\n# TYPE jobs counter\njobs_total{queue=\"a\\\"b\\\\c\\nd\"} 3 1.500 # {trace_id=\"x\"} 0.5 1.250\njobs_created{queue=\"b\"} 1.5\n# EOF\n"
+  }
+}

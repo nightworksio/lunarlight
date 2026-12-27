@@ -1,0 +1,48 @@
+{
+  "component": "exposition",
+  "case": "read/text/blanks",
+  "input": {
+    "format": "text",
+    "text": " \t up \t{ job = \"a\" , } \t 1 \n\n#comment\n#\tTYPE\tdown\tgauge\ndown{job=\"b\" zone=\"c\"}NaN"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "up",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "job",
+                "a"
+              ]
+            ],
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "name": "down",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "job",
+                "b"
+              ],
+              [
+                "zone",
+                "c"
+              ]
+            ],
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -72,6 +72,7 @@ lunarlight-egress-spin = { path = "crates/lunarlight-egress-spin" }
 lunarlight-egress-tokio = { path = "crates/lunarlight-egress-tokio" }
 lunarlight-egress-workers = { path = "crates/lunarlight-egress-workers" }
 lunarlight-encoding = { path = "crates/lunarlight-encoding" }
+lunarlight-exposition = { path = "crates/lunarlight-exposition" }
 lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-feed = { path = "crates/lunarlight-feed" }
 lunarlight-files = { path = "crates/lunarlight-files" }

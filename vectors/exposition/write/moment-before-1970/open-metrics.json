@@ -1,0 +1,30 @@
+{
+  "component": "exposition",
+  "case": "write/moment-before-1970/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1,
+            "at": -1500
+          },
+          {
+            "part": "",
+            "labels": [],
+            "value": 2,
+            "at": 0
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE a gauge\na 1 -1.500\na 2 0\n# EOF\n"
+  }
+}

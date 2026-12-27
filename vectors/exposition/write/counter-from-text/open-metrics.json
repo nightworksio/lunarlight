@@ -1,0 +1,34 @@
+{
+  "component": "exposition",
+  "case": "write/counter-from-text/open-metrics",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "jobs_total",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 3
+          }
+        ]
+      },
+      {
+        "name": "odd",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 4
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE jobs counter\njobs_total 3\n# TYPE odd counter\nodd_total 4\n# EOF\n"
+  }
+}

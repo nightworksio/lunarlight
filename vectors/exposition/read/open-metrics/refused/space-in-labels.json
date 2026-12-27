@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/space-in-labels",
+  "input": {
+    "format": "open_metrics",
+    "text": "a{b=\"1\", c=\"2\"} 1\n# EOF\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

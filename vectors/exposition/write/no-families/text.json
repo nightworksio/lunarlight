@@ -1,0 +1,11 @@
+{
+  "component": "exposition",
+  "case": "write/no-families/text",
+  "input": {
+    "format": "text",
+    "families": []
+  },
+  "expect": {
+    "ok": ""
+  }
+}

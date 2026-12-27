@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/refused/unit",
+  "input": {
+    "format": "open_metrics",
+    "text": "# UNIT a_seconds bytes\n# EOF\n"
+  },
+  "expect": {
+    "error": "unit",
+    "line": 1
+  }
+}

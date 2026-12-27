@@ -1,0 +1,50 @@
+{
+  "component": "exposition",
+  "case": "write/counter/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "jobs",
+        "type": "counter",
+        "help": "Jobs done \\ \"all\".\nAlways.",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [
+              [
+                "queue",
+                "a\"b\\c\nd"
+              ]
+            ],
+            "value": 3,
+            "at": 1500,
+            "exemplar": {
+              "labels": [
+                [
+                  "trace_id",
+                  "x"
+                ]
+              ],
+              "value": 0.5,
+              "at": 1250
+            }
+          },
+          {
+            "part": "_created",
+            "labels": [
+              [
+                "queue",
+                "b"
+              ]
+            ],
+            "value": 1.5
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# HELP jobs_total Jobs done \\\\ \"all\".\\nAlways.\n# TYPE jobs_total counter\njobs_total{queue=\"a\\\"b\\\\c\\nd\"} 3 1500\n# HELP jobs_created Jobs done \\\\ \"all\".\\nAlways.\n# TYPE jobs_created gauge\njobs_created{queue=\"b\"} 1.5\n"
+  }
+}

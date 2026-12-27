@@ -1,0 +1,42 @@
+{
+  "component": "exposition",
+  "case": "write/names-in-utf8/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "http.server",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [
+              [
+                "url.path",
+                "/"
+              ],
+              [
+                "url_path",
+                "/b"
+              ],
+              [
+                "9",
+                "x"
+              ]
+            ],
+            "value": 1
+          },
+          {
+            "part": "_total",
+            "labels": [],
+            "value": 2
+          }
+        ]
+      }
+    ],
+    "utf8": true
+  },
+  "expect": {
+    "ok": "# TYPE \"http.server_total\" counter\n{\"http.server_total\",\"url.path\"=\"/\",url_path=\"/b\",\"9\"=\"x\"} 1\n{\"http.server_total\"} 2\n"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "exposition",
+  "case": "write/gauge-histogram/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "size",
+        "type": "gaugehistogram",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "+Inf"
+              ]
+            ],
+            "value": 2
+          },
+          {
+            "part": "_gsum",
+            "labels": [],
+            "value": 3
+          },
+          {
+            "part": "_gcount",
+            "labels": [],
+            "value": 2
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE size histogram\nsize_bucket{le=\"+Inf\"} 2\n# TYPE size_gcount gauge\nsize_gcount 2\n# TYPE size_gsum gauge\nsize_gsum 3\n"
+  }
+}

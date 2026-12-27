@@ -1,0 +1,36 @@
+{
+  "component": "exposition",
+  "case": "read/open-metrics/negative-timestamp",
+  "input": {
+    "format": "open_metrics",
+    "text": "a 1 -1.5\nb 1 0.0019\n# EOF\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "a",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": -1500
+          }
+        ]
+      },
+      {
+        "name": "b",
+        "type": "unknown",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": "1",
+            "at": 1
+          }
+        ]
+      }
+    ]
+  }
+}

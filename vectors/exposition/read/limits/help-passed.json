@@ -1,0 +1,15 @@
+{
+  "component": "exposition",
+  "case": "read/limits/help-passed",
+  "input": {
+    "format": "text",
+    "text": "# HELP d 1234\n",
+    "limits": {
+      "text_bytes": 3
+    }
+  },
+  "expect": {
+    "error": "text_too_long",
+    "line": 1
+  }
+}

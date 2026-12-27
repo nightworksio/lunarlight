@@ -130,6 +130,9 @@ pub use lunarlight_csv as csv;
 #[cfg(feature = "directive")]
 pub use lunarlight_directive as directive;
 
+#[cfg(feature = "exposition")]
+pub use lunarlight_exposition as exposition;
+
 #[cfg(feature = "gitconfig")]
 pub use lunarlight_gitconfig as gitconfig;
 

@@ -1,0 +1,38 @@
+{
+  "component": "exposition",
+  "case": "write/summary/text",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "rpc",
+        "type": "summary",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "quantile",
+                "0.50"
+              ]
+            ],
+            "value": 1.5
+          },
+          {
+            "part": "_sum",
+            "labels": [],
+            "value": "+Inf"
+          },
+          {
+            "part": "_count",
+            "labels": [],
+            "value": "9007199254740993"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "# TYPE rpc summary\nrpc{quantile=\"0.50\"} 1.5\nrpc_sum +Inf\nrpc_count 9007199254740993\n"
+  }
+}

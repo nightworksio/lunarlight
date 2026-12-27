@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/name-label",
+  "input": {
+    "format": "text",
+    "text": "a{__name__=\"b\"} 1\n"
+  },
+  "expect": {
+    "error": "repeated_label",
+    "line": 1
+  }
+}

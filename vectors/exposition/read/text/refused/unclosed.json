@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/unclosed",
+  "input": {
+    "format": "text",
+    "text": "a 1\na{b=\"1\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 2
+  }
+}

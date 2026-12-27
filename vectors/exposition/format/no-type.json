@@ -1,0 +1,10 @@
+{
+  "component": "exposition",
+  "case": "format/no-type",
+  "input": {
+    "content_type": "metrics"
+  },
+  "expect": {
+    "error": "unnamed"
+  }
+}

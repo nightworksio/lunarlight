@@ -1,0 +1,12 @@
+{
+  "component": "exposition",
+  "case": "read/text/refused/hexadecimal",
+  "input": {
+    "format": "text",
+    "text": "a 0x1p4\n"
+  },
+  "expect": {
+    "error": "number",
+    "line": 1
+  }
+}

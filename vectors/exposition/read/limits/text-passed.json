@@ -1,0 +1,15 @@
+{
+  "component": "exposition",
+  "case": "read/limits/text-passed",
+  "input": {
+    "format": "text",
+    "text": "abc{b=\"1234\"} 1\n",
+    "limits": {
+      "text_bytes": 3
+    }
+  },
+  "expect": {
+    "error": "text_too_long",
+    "line": 1
+  }
+}

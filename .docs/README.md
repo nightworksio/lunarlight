@@ -83,6 +83,8 @@ the areas.
 - [`problem`](components/observing.md#problem),
   [`trace`](components/observing.md#trace): errors that explain, and
   OpenTelemetry.
+- [`exposition`](components/observing.md#exposition): metrics in the texts
+  Prometheus scrapes.
 
 **Engines**, layer 2:
 
