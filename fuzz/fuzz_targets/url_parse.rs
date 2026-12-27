@@ -9,11 +9,13 @@
 //! their places say, a port only where it is not the scheme's own, and a
 //! host written as the URL writes it. A login is shown by nothing but the
 //! methods named `expose`: where the URL has one, what it prints says
-//! `[REDACTED]` and no run of its parts holds a byte of it.
+//! `[REDACTED]` and no run of its parts holds a byte of it. What it prints is
+//! its text as every URL is shown, without its query.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_secret::withheld::without_credentials;
 use lunarlight_url::{Position, SPECIAL_SCHEMES, Url, default_port};
 
 /// Every place in a URL's text, in the order they stand in it.
@@ -112,8 +114,8 @@ fn read(url: &Url) {
     }
 
     let shown = url.to_string();
+    assert_eq!(shown, without_credentials(href));
     let Some(login) = login else {
-        assert_eq!(shown, href);
         return;
     };
     assert!(shown.contains("[REDACTED]"));

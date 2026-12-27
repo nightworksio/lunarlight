@@ -173,6 +173,12 @@ fn a_login_is_shown_by_nothing_but_what_exposes_it() {
     );
     let plain = self::url("https://example.com/");
     assert_eq!(plain.to_string(), "https://example.com/");
+    let queried = self::url("https://example.com/a?token=given#top");
+    assert_eq!(
+        format!("{queried} {queried:?}"),
+        "https://example.com/a?[REDACTED] Url(\"https://example.com/a?[REDACTED]\")"
+    );
+    assert_eq!(queried.query(), Some("token=given"));
     assert_eq!(plain.slice(..), Some("https://example.com/"));
 }
 

@@ -25,8 +25,8 @@
 //!
 //! A URL's login may be a credential, as `https://<token>@host/` holds
 //! one, so it is shown by nothing but a method whose name starts with
-//! `expose`: a URL's `Debug` and `Display` write it as `[REDACTED]`, and
-//! [`Url::expose_href`] is the whole text.
+//! `expose`. A query may hold one as well: a URL's `Debug` and `Display`
+//! write both as `[REDACTED]`, and [`Url::expose_href`] is the whole text.
 //!
 //! The answers are in `vectors/url/`, the web-platform-tests' cases among
 //! them, for every implementation that reads them.

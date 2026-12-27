@@ -7,6 +7,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::ops::{Bound, RangeBounds};
 use std::str::FromStr;
 
+use lunarlight_secret::withheld::without_credentials;
 use lunarlight_secret::{REDACTED, Secret};
 
 use crate::error::Error;
@@ -21,18 +22,20 @@ use crate::parse::{self, Path, Record, default_port, is_special};
 /// with where each part of it starts and ends, so each part is a slice of
 /// that text and [`Url::slice`] takes any run of parts at once.
 ///
-/// A login it holds is shown by nothing but a method whose name starts
-/// with `expose`: its `Debug` and `Display` write the URL with its username
-/// and password as `[REDACTED]`, and [`Url::slice`] gives no run of parts
-/// that holds either, so a URL with a token in its login, as
-/// `https://<token>@host/` has, can be logged as it is.
+/// A login it holds is given by nothing but a method whose name starts
+/// with `expose`: [`Url::slice`] gives no run of parts that holds a
+/// username or a password. Its `Debug` and `Display` write the URL as every
+/// type that holds one does, by [`without_credentials`]: the login, the
+/// whole query, a fragment of parameters and a key in the path as
+/// `[REDACTED]`, so it can be logged as it is. A caller that shows a query
+/// takes it by [`Url::query`].
 ///
 /// ```
 /// use lunarlight_url::Url;
 ///
 /// let url = Url::parse("HTTPS://user:pa55@EXAMPLE.com:443/a/../b?q#f").unwrap();
 /// assert_eq!(url.expose_href(), "https://user:pa55@example.com/b?q#f");
-/// assert_eq!(url.to_string(), "https://[REDACTED]@example.com/b?q#f");
+/// assert_eq!(url.to_string(), "https://[REDACTED]@example.com/b?[REDACTED]");
 /// assert_eq!(url.scheme(), "https");
 /// assert_eq!(url.host_str(), Some("example.com"));
 /// assert_eq!(url.port(), None);
@@ -41,7 +44,7 @@ use crate::parse::{self, Path, Record, default_port, is_special};
 /// assert_eq!(url.fragment(), Some("f"));
 ///
 /// let joined = url.join("../c?d").unwrap();
-/// assert_eq!(joined.to_string(), "https://[REDACTED]@example.com/c?d");
+/// assert_eq!(joined.to_string(), "https://[REDACTED]@example.com/c?[REDACTED]");
 /// ```
 #[derive(Clone)]
 pub struct Url {
@@ -508,34 +511,19 @@ impl Url {
             fragment: self.fragment().map(str::to_owned),
         }
     }
-
-    /// The text with the login written as `[REDACTED]`.
-    fn shown(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.userinfo().is_none() {
-            return f.write_str(&self.serialization);
-        }
-        f.write_str(self.at(0, self.position(Position::BeforeUsername)))?;
-        f.write_str(REDACTED)?;
-        f.write_str(self.at(
-            self.position(Position::AfterPassword),
-            self.serialization.len(),
-        ))
-    }
 }
 
 impl fmt::Display for Url {
-    /// The URL's text with its login, where it has one, written as
-    /// `[REDACTED]`: `https://[REDACTED]@example.com/`.
+    /// The URL's text with every place a credential may stand in written as
+    /// `[REDACTED]`: `https://[REDACTED]@example.com/a?[REDACTED]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.shown(f)
+        f.write_str(&without_credentials(&self.serialization))
     }
 }
 
 impl fmt::Debug for Url {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Url(\"")?;
-        self.shown(f)?;
-        f.write_str("\")")
+        write!(f, "Url(\"{self}\")")
     }
 }
 
