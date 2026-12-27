@@ -188,6 +188,17 @@ fn an_error_says_what_is_wrong() {
     assert_eq!(error.at.start, 8);
 }
 
+#[test]
+fn an_error_in_a_string_that_nothing_closes_is_between_two_characters() {
+    for source in ["<?php \"\\u{0é", "<?php \"é\\u{0", "<?php \"é\\u{0é $a"] {
+        let facts = read(source);
+        assert!(facts.errors.len() > 1, "{source} {:?}", facts.errors);
+        for error in &facts.errors {
+            assert!(error.at.text(source).is_some(), "{source} {error:?}");
+        }
+    }
+}
+
 /// The arguments of the first call of `source`.
 fn given(source: &str) -> Vec<Value> {
     let facts = read(source);

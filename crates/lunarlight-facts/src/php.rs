@@ -104,7 +104,13 @@ impl Reader<'_> {
     /// bytes long.
     fn errors(&mut self, parsed: &ArenaParseResult<'_, '_>, whole: usize) {
         for error in &parsed.errors {
-            let at = self.at(error.span());
+            // The parser places what is wrong with an escape a byte too early
+            // in a string that nothing closes, so an end may be within a
+            // character. The error is at the whole of each it touches.
+            let (span, source) = (error.span(), self.tokens.readable);
+            let start = source.floor_char_boundary(span.start as usize);
+            let end = source.ceil_char_boundary(span.end as usize);
+            let at = self.lines.locate(start..end);
             self.facts.errors.push(Error {
                 code: error.code(),
                 message: error.to_string(),
