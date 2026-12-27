@@ -293,7 +293,9 @@
 //! `expect` is `{ "ok": { "value", "shown" } }`, the `Authorization` value
 //! of the `Basic` scheme in full and as it is shown, or `{ "ok": null }`
 //! where the two cannot be written as one. One of `credential/header/` has a
-//! header's `name` and `value` and what `vectors/bound.rs` says of them.
+//! header's `name` and `value` and what `vectors/bound.rs` says of them, and
+//! one of `credential/lines/` a header's `name` and its `lines`, with each as
+//! it is shown in `ok`.
 //!
 //! A case of `credential/` has `credential` in its `input`, a token or a
 //! key to be written into a header as it is, and may have `scheme`, the
@@ -730,6 +732,7 @@ mod runner {
             "authorization" if case.starts_with("authorization/write/") => basic(input),
             "authorization" => authorization(input),
             "credential" if case.starts_with("credential/header/") => crate::bound::shown(input),
+            "credential" if case.starts_with("credential/lines/") => crate::bound::lines(input),
             "credential" => credential(input),
             "bound" => crate::bound::answer(case, input),
             "target" => target(input),

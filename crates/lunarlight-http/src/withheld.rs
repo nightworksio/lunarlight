@@ -6,7 +6,8 @@
 //! for a credential. What says how it is sent, such as `Bearer `, stays.
 
 use lunarlight_secret::withheld::{
-    CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, names_a_key, path_without_credentials, plain_name,
+    CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, is_a_key_name, names_a_key,
+    path_without_credentials, plain_name,
 };
 use lunarlight_secret::{REDACTED, REDACTED_PREFIX, SecretText};
 
@@ -194,6 +195,24 @@ pub fn credentials<'v>(name: &str, value: &'v str) -> impl Iterator<Item = &'v s
 /// withheld whole.
 #[must_use]
 pub fn shown(name: &str, value: &SecretText) -> String {
+    shown_after(name, value, &mut Offered::default())
+}
+
+/// Each of `headers` as it is [`shown`], where the lines of one header are read
+/// as the one list they are: a credential may stand in another line than its
+/// name.
+pub fn shown_each<'h>(
+    headers: impl IntoIterator<Item = &'h (String, SecretText)>,
+) -> impl Iterator<Item = (&'h str, String)> {
+    let mut offered = Offered::default();
+    headers
+        .into_iter()
+        .map(move |(name, value)| (name.as_str(), shown_after(name, value, &mut offered)))
+}
+
+/// `value` as the header `name` is shown with it, after the sub-protocols
+/// `offered` has read.
+fn shown_after(name: &str, value: &SecretText, offered: &mut Offered) -> String {
     let spelled = spelled(name);
     let bare = value.redacted_with(|_| REDACTED);
     match spelled.as_str() {
@@ -202,7 +221,7 @@ pub fn shown(name: &str, value: &SecretText) -> String {
         }
         "link" => links(&bare).unwrap_or_else(|| REDACTED.to_owned()),
         "refresh" => refresh(&bare),
-        "sec-websocket-protocol" => protocols(&bare),
+        "sec-websocket-protocol" => offered.value(&bare),
         "authorization" | "proxy-authorization" if keyed_scheme(&bare) => REDACTED.to_owned(),
         _ if withholds(name) => masked(name, &value.redacted()),
         _ => value.redacted(),
@@ -221,25 +240,57 @@ fn keyed_scheme(value: &str) -> bool {
 /// is. Each such one is withheld, and what names it stays.
 #[must_use]
 pub fn shown_protocols<S: AsRef<str>>(offered: &[S]) -> Vec<String> {
-    let mut after_a_name = false;
+    let mut read = Offered::default();
     offered
         .iter()
-        .map(|protocol| {
-            let protocol = protocol.as_ref();
-            let named = std::mem::replace(&mut after_a_name, false);
-            if let Some(held) = held_after_a_name(protocol) {
-                let (name, _) = protocol.split_at(held);
-                return format!("{name}{REDACTED}");
-            }
-            after_a_name = names_a_key(protocol);
-            let path = format!("/{protocol}");
-            if named && !after_a_name || path_without_credentials(&path) != path {
-                REDACTED.to_owned()
-            } else {
-                protocol.to_owned()
-            }
-        })
+        .map(|protocol| read.shown(protocol.as_ref()))
         .collect()
+}
+
+/// What the sub-protocols read so far say of the next.
+#[derive(Default)]
+struct Offered {
+    /// Whether the last of them names a credential, which the next one is.
+    after_a_name: bool,
+}
+
+impl Offered {
+    /// `protocol`, the next, as it is shown. An empty one is none, as RFC 9110
+    /// has it of a list, and stands between a name and its credential. After a
+    /// name, one is the credential whatever it says, but for another name.
+    fn shown(&mut self, protocol: &str) -> String {
+        if protocol.is_empty() {
+            return String::new();
+        }
+        let after = std::mem::replace(&mut self.after_a_name, false);
+        if after && !is_a_key_name(protocol) {
+            return REDACTED.to_owned();
+        }
+        if let Some(held) = held_after_a_name(protocol) {
+            let (name, _) = protocol.split_at(held);
+            return format!("{name}{REDACTED}");
+        }
+        self.after_a_name = names_a_key(protocol);
+        let path = format!("/{protocol}");
+        if self.after_a_name || path_without_credentials(&path) == path {
+            protocol.to_owned()
+        } else {
+            REDACTED.to_owned()
+        }
+    }
+
+    /// `value` of a `Sec-WebSocket-Protocol`, a list of the next ones, with each
+    /// shown in its place.
+    fn value(&mut self, value: &str) -> String {
+        value
+            .split(',')
+            .map(|element| {
+                let protocol = element.trim_matches(is_blank);
+                element.replacen(protocol, &self.shown(protocol), 1)
+            })
+            .collect::<Vec<_>>()
+            .join(",")
+    }
 }
 
 /// Where in `protocol` what follows the part that names a credential begins,
@@ -253,24 +304,6 @@ fn held_after_a_name(protocol: &str) -> Option<usize> {
             names_a_key(part.rsplit('.').next().unwrap_or_default())
         })
         .map(|(_, held)| held)
-}
-
-/// `value` of a `Sec-WebSocket-Protocol`, with each sub-protocol in it shown
-/// as [`shown_protocols`] shows it.
-fn protocols(value: &str) -> String {
-    let offered: Vec<&str> = value
-        .split(',')
-        .map(|protocol| protocol.trim_matches(is_blank))
-        .collect();
-    let shown = shown_protocols(&offered);
-    if shown
-        .iter()
-        .zip(&offered)
-        .all(|(shown, offered)| shown == offered)
-    {
-        return value.to_owned();
-    }
-    shown.join(", ")
 }
 
 /// `value` of a `Link`, read by RFC 8288, with the target of each link in it

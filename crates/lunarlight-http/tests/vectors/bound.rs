@@ -2,6 +2,7 @@
 //! to them at its own URL and at the URL a redirect leads to, as the head
 //! of `vectors.rs` describes them.
 
+use lunarlight_http::withheld::shown_each;
 use lunarlight_http::{Authorization, Credential, Headers, Method, Request};
 use lunarlight_secret::{Bound, Secret, SecretText};
 use serde::Deserialize;
@@ -113,6 +114,19 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
         "unsendable": unsendable.map(|refused| refused.kind()),
         "printed": printed,
     } })
+}
+
+/// The answer to a vector of `credential/lines/`: each of the `lines` of the
+/// header `name`, as it is shown beside the others.
+pub(crate) fn lines(input: &Input) -> Json {
+    let name = input.name.as_deref().expect("the vector names a header");
+    let lines = input.lines.as_deref().expect("the vector has lines");
+    let headers: Vec<(String, SecretText)> = lines
+        .iter()
+        .map(|line| (name.to_owned(), SecretText::plain(line)))
+        .collect();
+    let shown: Vec<String> = shown_each(&headers).map(|(_, line)| line).collect();
+    json!({ "ok": shown })
 }
 
 /// The answer to a vector of `credential/header/`: the header `name` as it

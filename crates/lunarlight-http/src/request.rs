@@ -13,7 +13,7 @@ use crate::headers::Headers;
 use crate::idempotency::{HEADER, IdempotencyKey};
 use crate::method::Method;
 use crate::response::bytes;
-use crate::withheld::shown;
+use crate::withheld::shown_each;
 
 /// One request, as a value.
 ///
@@ -405,9 +405,8 @@ impl Request {
     /// otherwise.
     fn written(&self, f: &mut fmt::Formatter<'_>, url: &str, whole: bool) -> fmt::Result {
         write!(f, "{} {url}", self.method)?;
-        self.headers
-            .iter()
-            .try_for_each(|(name, value)| write!(f, "\n{name}: {}", shown(name, value)))?;
+        shown_each(self.headers.iter())
+            .try_for_each(|(name, value)| write!(f, "\n{name}: {value}"))?;
         if self.body.is_empty() {
             Ok(())
         } else if whole && !self.sealed {
