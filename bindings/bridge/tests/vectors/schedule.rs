@@ -4,7 +4,7 @@
 #![cfg(feature = "zones")]
 
 use crate::surface::Failure;
-use crate::surface::schedule::{Zone, cron};
+use crate::surface::schedule::{Zone, cron, interval};
 use lunarlight_testkit::vectors::{Vector, answer_vectors};
 use serde_json::{Value, json};
 
@@ -28,6 +28,9 @@ fn answer(case: &str, input: &Value) -> Value {
     if case.starts_with("cron/") {
         return told(cron(input["text"].as_str().unwrap()));
     }
+    if case.starts_with("interval/") {
+        return told(interval(&input.to_string()));
+    }
     let zone = Zone::named(input["zone"].as_str().unwrap()).unwrap();
     // What a call is asked is the rest of the input.
     let mut asked = input.clone();
@@ -45,10 +48,6 @@ fn answer(case: &str, input: &Value) -> Value {
 #[test]
 fn every_schedule_vector_is_answered_through_the_bridge() {
     let ran = answer_vectors(VECTORS, "schedule", |vector: Vector| {
-        // The surface reads a cron expression, and no interval.
-        if vector.case.starts_with("interval/") {
-            return (vector.expect.clone(), vector.expect);
-        }
         let answer = answer(&vector.case, &vector.input);
         (vector.expect, answer)
     })
