@@ -80,8 +80,13 @@
 //! It ends where the input ends, a last line without a line end among what
 //! was read; where it is told to stop, a line that was not begun left as it
 //! is; and where the client closed the output. After the first two, what is
-//! under way has a [grace](Serve::grace) to finish and be written, and is
-//! then dropped.
+//! under way has a grace to finish and be written, and is then dropped.
+//!
+//! Each of the two has a grace of its own. [`Serve::end_grace`] is that of an
+//! input that ended: its client asks no more, and may still wait for an
+//! answer. [`Serve::stop_grace`] is that of a stop: whoever sent the signal
+//! ends the program by force soon after. A stop is heard after the input
+//! ended too, and then the grace that is over first counts.
 //!
 //! # Standard output
 //!

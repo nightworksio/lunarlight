@@ -64,6 +64,13 @@ impl Client {
 
     /// The same, greeted in `revision`.
     async fn greeted_in(revision: &str, server: Server, grace: Duration, room: usize) -> Self {
+        let mut client = Self::begun(server, grace, grace, room);
+        client.greet(revision).await;
+        client
+    }
+
+    /// The same, which said nothing yet, with a grace for either end.
+    fn begun(server: Server, end: Duration, stopping: Duration, room: usize) -> Self {
         let (near, far) = duplex(room);
         let (input, output) = split(far);
         let (ask, questions) = mpsc::unbounded_channel();
@@ -71,7 +78,8 @@ impl Client {
         let notes = Arc::new(Mutex::new(Vec::new()));
         let told = Arc::clone(&notes);
         let serve = Serve::new(server)
-            .grace(grace)
+            .end_grace(end)
+            .stop_grace(stopping)
             .noting(move |note| told.lock().unwrap().push(note.clone()));
         let stop_told = async move {
             // A sender that is gone says nothing.
@@ -98,26 +106,27 @@ impl Client {
             }
         }));
         let (output, input) = split(near);
-        let mut client = Self {
+        Self {
             input,
             output: BufReader::new(output).lines(),
             questions,
             stop: Some(stop),
             notes,
             serving,
-        };
+        }
+    }
+
+    /// Greets it in `revision`, and says that the client is ready.
+    async fn greet(&mut self, revision: &str) {
         let who = r#""capabilities":{},"clientInfo":{"name":"host","version":"1"}"#;
         let params = format!(r#"{{"protocolVersion":"{revision}",{who}}}"#);
-        client
-            .say(&format!(
-                r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{params}}}"#
-            ))
+        self.say(&format!(
+            r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{params}}}"#
+        ))
+        .await;
+        assert!(self.read().await.contains(revision));
+        self.say(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
             .await;
-        assert!(client.read().await.contains(revision));
-        client
-            .say(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
-            .await;
-        client
     }
 
     /// One of the usual limits, a long grace and room for much.
@@ -450,6 +459,57 @@ async fn what_outlasts_its_grace_is_dropped_and_counted() {
     assert_eq!(*notes.lock().unwrap(), [Note::Cut { requests: 2 }]);
 }
 
+/// How a server ends whose client left one call open and closed its input,
+/// was told to stop, or both, with the graces `end` and `stopping`.
+async fn left(end: Duration, stopping: Duration, closes: bool, stops: bool) -> Vec<Note> {
+    let mut client = Client::begun(offered(Limits::new()), end, stopping, 4096);
+    client.greet("2025-11-25").await;
+    client.call(1, "echo", "{}").await;
+    let mut question = client.question().await;
+    if closes {
+        client.input.shutdown().await.unwrap();
+        // The end is read before it is told to stop, as nothing else runs.
+        for _ in 0..8 {
+            yield_now().await;
+        }
+    }
+    if stops {
+        client.stop();
+    }
+    let notes = Arc::clone(&client.notes);
+    let expected = if closes { Ended::Input } else { Ended::Stopped };
+    assert_eq!(client.ended().await, (vec![], expected));
+    timeout(LONG, question.answer.closed()).await.unwrap();
+    notes.lock().unwrap().clone()
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_end_has_a_grace_of_its_own_and_the_first_that_is_over_counts() {
+    let (short, long) = (Duration::from_secs(2), Duration::from_secs(9));
+    for (end, stopping, closes, stops, took) in [
+        (short, long, true, false, short),
+        (long, short, true, false, long),
+        (short, long, false, true, long),
+        (long, short, false, true, short),
+        // A stop is heard while the end of the input has its grace.
+        (long, short, true, true, short),
+        (short, long, true, true, short),
+        // A grace past what a clock holds is over never.
+        (Duration::MAX, short, true, true, short),
+        (short, Duration::MAX, true, true, short),
+    ] {
+        let began = Instant::now();
+        let notes = left(end, stopping, closes, stops).await;
+        assert_eq!(notes, [Note::Cut { requests: 1 }]);
+        let over = began.elapsed();
+        let case = format!("{end:?} {stopping:?} {closes} {stops}: {over:?}");
+        assert!(
+            over >= took && over < took + Duration::from_secs(1),
+            "{case}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_client_that_reads_no_more_does_not_keep_it_from_ending() {
     let short = Duration::from_millis(50);
@@ -555,7 +615,11 @@ async fn a_stream_that_fails_ends_it_with_an_error_of_its_side() {
 }
 
 #[test]
-fn a_server_to_be_served_shows_its_grace_alone() {
+fn a_server_to_be_served_shows_its_graces_alone() {
     let serve = Serve::new(offered(Limits::new()));
-    assert_eq!(format!("{serve:?}"), "Serve { grace: 5s, .. }");
+    let serve = serve.stop_grace(Duration::from_secs(2));
+    assert_eq!(
+        format!("{serve:?}"),
+        "Serve { end_grace: 5s, stop_grace: 2s, .. }"
+    );
 }

@@ -19,6 +19,7 @@ mod weather;
 
 #[cfg(test)]
 mod process {
+    use std::future::pending;
     use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
     use std::process::{Child, ChildStdin, ChildStdout, Command};
     use std::sync::{Arc, mpsc};
@@ -53,6 +54,7 @@ mod process {
         let ended = match program.to_str() {
             Some("weather") => runtime.block_on(weather::serve()).unwrap(),
             Some("twice") => runtime.block_on(twice()),
+            Some("patient") => runtime.block_on(patient()),
             _ => runtime.block_on(untidy()),
         };
         drop(runtime);
@@ -79,6 +81,20 @@ mod process {
             Outcome::Tool(ToolResult::new(vec![Content::text("printed")]))
         };
         Serve::new(server).stdio(print).await.unwrap()
+    }
+
+    /// A program whose tool is never done, which waits an hour for it once the
+    /// input ended and not at all once it is told to stop.
+    async fn patient() -> Ended {
+        let server = Server::new(Info::new("patient", "1"), Limits::new())
+            .tool(Tool::new("wait", r#"{"type":"object"}"#))
+            .unwrap();
+        Serve::new(server)
+            .end_grace(Duration::from_secs(3600))
+            .stop_grace(Duration::ZERO)
+            .stdio(|_: Ask, _: Caller| pending())
+            .await
+            .unwrap()
     }
 
     /// A program that serves on its streams a second time as it answers a
@@ -232,6 +248,28 @@ mod process {
         drop(running.input.take());
         let (output, said) = running.ended();
         assert!(output.contains("ended by Input"), "{output}{said}");
+    }
+
+    #[test]
+    fn a_program_that_is_told_to_stop_has_the_grace_of_a_stop() {
+        for closes in [false, true] {
+            let mut running = Running::started("patient");
+            running
+                .say(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wait"}}"#);
+            // The call is under way once what was asked after it is answered.
+            running.say(r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#);
+            assert!(running.reply().contains(r#""id":2"#));
+            if closes {
+                drop(running.input.take());
+            }
+            kill_process(Pid::from_child(&running.child), Signal::TERM).unwrap();
+            let (output, said) = running.ended();
+            assert!(output.contains("ended by "), "{output}");
+            assert!(
+                said.contains("requests stopped as the grace ended: 1"),
+                "{said}"
+            );
+        }
     }
 
     #[test]

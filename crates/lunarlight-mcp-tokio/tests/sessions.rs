@@ -163,7 +163,7 @@ mod runner {
         let (read, write) = split(far);
         let (ask, questions) = mpsc::unbounded_channel();
         // The questions left open at the end are not waited for.
-        let serve = Serve::new(server(&given["server"]).unwrap()).grace(Duration::ZERO);
+        let serve = Serve::new(server(&given["server"]).unwrap()).end_grace(Duration::ZERO);
         let serving = tokio::spawn(serve.over(read, write, pending(), move |asked, caller| {
             let (answer, answered) = oneshot::channel();
             let question = Question {

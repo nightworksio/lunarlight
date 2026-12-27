@@ -20,19 +20,20 @@ use crate::note::{Note, Noting, logged};
 use crate::streams;
 use crate::talk::Talk;
 
-/// How long what is under way is given to finish, unless a program says:
-/// five seconds, as a client that asked a program to end waits a few before
-/// it ends it by force.
+/// How long what is under way is given to finish after either end, unless a
+/// program says: five seconds, as a client that asked a program to end waits
+/// a few before it ends it by force.
 const GRACE: Duration = Duration::from_secs(5);
 
 /// How many bytes are read at a time.
 const CHUNK: usize = 8_192;
 
-/// Why a server is served no more.
+/// Why a server is served no more: the first of these that came.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Ended {
-    /// The input ended: the client has nothing more to ask.
+    /// The input ended: the client has nothing more to ask. It is this too
+    /// where it was told to stop while it finished what was asked.
     Input,
     /// It was told to stop.
     Stopped,
@@ -45,6 +46,22 @@ struct Ending {
     ended: Ended,
     /// When its grace is over: never, where that is past what a clock holds.
     cut: Option<Instant>,
+}
+
+impl Ending {
+    /// The end that `came` before, where one did, and otherwise `ended`; cut
+    /// once `grace` from here is over, or that of the one before, whichever is
+    /// sooner.
+    fn sooner(came: Option<Self>, ended: Ended, grace: Duration) -> Self {
+        let cut = Instant::now().checked_add(grace);
+        match came {
+            Some(came) => Self {
+                ended: came.ended,
+                cut: came.cut.into_iter().chain(cut).min(),
+            },
+            None => Self { ended, cut },
+        }
+    }
 }
 
 /// A server to be served to one client.
@@ -81,36 +98,57 @@ struct Ending {
 /// ```
 pub struct Serve {
     server: Server,
-    grace: Duration,
+    /// The grace after the input ended.
+    end_grace: Duration,
+    /// The grace after it was told to stop.
+    stop_grace: Duration,
     noting: Noting,
 }
 
-/// How long its grace is. What it offers is the server's own to show.
+/// How long each grace is. What it offers is the server's own to show.
 impl fmt::Debug for Serve {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Serve")
-            .field("grace", &self.grace)
+            .field("end_grace", &self.end_grace)
+            .field("stop_grace", &self.stop_grace)
             .finish_non_exhaustive()
     }
 }
 
 impl Serve {
-    /// `server`, within the limits it has, with a grace of five seconds and
-    /// its notes on the program's standard error.
+    /// `server`, within the limits it has, with a grace of five seconds at
+    /// either end and its notes on the program's standard error.
     #[must_use]
     pub fn new(server: Server) -> Self {
         Self {
             server,
-            grace: GRACE,
+            end_grace: GRACE,
+            stop_grace: GRACE,
             noting: Arc::new(logged),
         }
     }
 
-    /// The same, what is under way as it ends given `grace` to finish and be
-    /// written.
+    /// The same, what is under way as the input ends given `grace` to finish
+    /// and be written.
+    ///
+    /// The client asks no more and may still read, so this is as long as an
+    /// answer is worth waiting for. A client that waits less ends the program
+    /// by a signal, and [`stop_grace`](Self::stop_grace) is what is left then.
     #[must_use]
-    pub const fn grace(mut self, grace: Duration) -> Self {
-        self.grace = grace;
+    pub const fn end_grace(mut self, grace: Duration) -> Self {
+        self.end_grace = grace;
+        self
+    }
+
+    /// The same, what is under way as it is told to stop given `grace` to
+    /// finish and be written.
+    ///
+    /// Whoever stops a program ends it by force after a time of their own, so
+    /// this is shorter than that. Told to stop after the input ended, it drops
+    /// what is under way when the first of the two graces is over.
+    #[must_use]
+    pub const fn stop_grace(mut self, grace: Duration) -> Self {
+        self.stop_grace = grace;
         self
     }
 
@@ -174,7 +212,7 @@ impl Serve {
     }
 
     /// Serves it on `input` and `output` until the input ends or `stop` is
-    /// done.
+    /// done, and each time gives what is under way the grace of that end.
     ///
     /// Each question is handed to `answer`, with the [`Caller`] it is from, as
     /// a task of its own on the runtime this is awaited on, which has its
@@ -206,11 +244,8 @@ impl Serve {
         let mut lines = Lines::new(self.server.limits());
         let mut talk = Talk::new(self.server, self.noting);
         let answer = Arc::new(answer);
-        let ending = |ended| Ending {
-            ended,
-            cut: Instant::now().checked_add(self.grace),
-        };
         let mut end: Option<Ending> = None;
+        let mut stopped = false;
         // The lines that were read and wait for room, those of one chunk at
         // most: no more is read until they were taken.
         let mut read = VecDeque::new();
@@ -226,9 +261,10 @@ impl Serve {
             let room = talk.out.has_room();
             // Each branch may be dropped where it waits and lose nothing.
             tokio::select! {
-                () = stop.as_mut(), if end.is_none() => {
+                () = stop.as_mut(), if !stopped => {
+                    stopped = true;
                     read.clear();
-                    end = Some(ending(Ended::Stopped));
+                    end = Some(Ending::sooner(end, Ended::Stopped, self.stop_grace));
                 }
                 ended = cut(end.as_ref()) => {
                     talk.cut();
@@ -244,7 +280,7 @@ impl Serve {
                 got = input.read(&mut chunk), if end.is_none() && read.is_empty() => match got {
                     Ok(0) => {
                         read.extend(lines.finish());
-                        end = Some(ending(Ended::Input));
+                        end = Some(Ending::sooner(None, Ended::Input, self.end_grace));
                     }
                     Ok(got) => read.extend(lines.feed(chunk.get(..got).unwrap_or_default())),
                     Err(error) => return Err(ServeError::Input(error)),
