@@ -17,7 +17,7 @@ import {
 
 import { unsendable, unwritableText } from './header.ts';
 import type { HttpResponse } from './response.ts';
-import { shownHeader } from './withheld.ts';
+import { shownHeaders } from './withheld.ts';
 
 /**
  * The most bytes of a response's body a request reads where nothing says otherwise: 32 MiB, more
@@ -163,7 +163,7 @@ export class HttpRequest {
         return {
             method: this.method,
             url: this.url.withoutCredentials(),
-            headers: this.headers.map(([name, value]) => [name, shownHeader(name, value)]),
+            headers: shownHeaders(this.headers),
             body: this.#length(),
             mostBytes: this.mostBytes,
             repeatable: this.repeatable,

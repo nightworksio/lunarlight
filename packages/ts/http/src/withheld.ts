@@ -10,6 +10,7 @@ import {
     REDACTED,
     REDACTED_PREFIX,
     SecretText,
+    isAKeyName,
     namesAKey,
     pathWithoutCredentials,
     plainName,
@@ -192,6 +193,22 @@ export function credentialsOf(name: string, value: string): string[] {
  * an `Authorization` whose scheme reads as a key is withheld whole.
  */
 export function shownHeader(name: string, value: SecretText): string {
+    return shownAfter(name, value, new Offered());
+}
+
+/**
+ * Each of `headers` as {@link shownHeader} shows it, where the lines of one header are read as the
+ * one list they are: a credential may stand in another line than its name.
+ */
+export function shownHeaders(
+    headers: readonly (readonly [name: string, value: SecretText])[],
+): [name: string, shown: string][] {
+    const offered = new Offered();
+    return headers.map(([name, value]) => [name, shownAfter(name, value, offered)]);
+}
+
+/** `value` as the header `name` is shown with it, after the sub-protocols `offered` has read. */
+function shownAfter(name: string, value: SecretText, offered: Offered): string {
     const own = spelled(name);
     const bare = value.redactedWith(() => REDACTED);
     if (ADDRESS_HEADERS.has(own) || ADDRESS_LAST_WORDS.includes(lastWord(own))) {
@@ -204,7 +221,7 @@ export function shownHeader(name: string, value: SecretText): string {
         return refresh(bare);
     }
     if (own === 'sec-websocket-protocol') {
-        return protocols(bare);
+        return offered.value(bare);
     }
     if (/^(?:proxy-)?authorization$/.test(own) && isKey(String(bare.split(' ', 1)))) {
         return REDACTED;
@@ -223,25 +240,42 @@ function isKey(text: string): boolean {
  * `access_token, <token>`, or as it is. Each such one is withheld, and what names it stays.
  */
 export function shownProtocols(offered: readonly string[]): string[] {
-    let afterAName = false;
-    return offered.map((protocol) => {
-        const named = afterAName;
-        afterAName = false;
+    const read = new Offered();
+    return offered.map((protocol) => read.shown(protocol));
+}
+
+/** What the sub-protocols read so far say of the next. */
+class Offered {
+    /** Whether the last of them names a credential, which the next one is. */
+    #afterAName = false;
+
+    /**
+     * `protocol`, the next, as it is shown. An empty one is none, as RFC 9110 has it of a list, and
+     * stands between a name and its credential. After a name, one is the credential whatever it
+     * says, but for another name.
+     */
+    shown(protocol: string): string {
+        if (protocol === '') {
+            return '';
+        }
+        const after = this.#afterAName;
+        this.#afterAName = false;
+        if (after && !isAKeyName(protocol)) {
+            return REDACTED;
+        }
         const parts = protocol.split('.');
         const names = parts.slice(0, -1).findIndex(namesAKey);
         if (names !== -1) {
             return `${parts.slice(0, names + 1).join('.')}.${REDACTED}`;
         }
-        afterAName = namesAKey(protocol);
-        return (named && !afterAName) || isKey(protocol) ? REDACTED : protocol;
-    });
-}
+        this.#afterAName = namesAKey(protocol);
+        return !this.#afterAName && isKey(protocol) ? REDACTED : protocol;
+    }
 
-/** `value` of a `Sec-WebSocket-Protocol`, each in it shown as {@link shownProtocols} shows it. */
-function protocols(value: string): string {
-    const offered = value.split(',').map((protocol) => protocol.replace(/^[\t ]+|[\t ]+$/g, ''));
-    const shown = shownProtocols(offered);
-    return shown.every((protocol, at) => protocol === offered[at]) ? value : shown.join(', ');
+    /** `value` of a `Sec-WebSocket-Protocol`, a list of the next ones, each shown in its place. */
+    value(value: string): string {
+        return value.replace(/[^,\t ](?:[^,]*[^,\t ])?/g, (protocol) => this.shown(protocol));
+    }
 }
 
 /** What a link of a `Link` opens with: what parts it from the one before, and its target. */

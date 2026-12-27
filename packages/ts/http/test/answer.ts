@@ -109,6 +109,7 @@ import {
     SessionError,
     headerIn,
     shownHeader,
+    shownHeaders,
     writeHttpDate,
 } from '../src/index.ts';
 
@@ -255,6 +256,14 @@ export function answer(input: Fields): unknown {
             text(given['name']),
             credential === undefined ? value : value.andSecret(new Secret(credential, named)),
         );
+    }
+    if (path.startsWith('credential/lines/')) {
+        const given = fields(input, ['case', 'name', 'lines']);
+        const name = text(given['name']);
+        const lines = list(given['lines']).map(
+            (line) => [name, SecretText.of(text(line))] as const,
+        );
+        return shownHeaders(lines).map(([, line]) => line);
     }
     if (path.startsWith('credential/')) {
         const given = fields(input, ['case', 'credential', 'scheme', 'named']);

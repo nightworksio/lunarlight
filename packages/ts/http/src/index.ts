@@ -246,6 +246,7 @@ export {
     isMarker,
     maskedHeader,
     shownHeader,
+    shownHeaders,
     shownProtocols,
     withholdsHeader,
 } from './withheld.ts';
