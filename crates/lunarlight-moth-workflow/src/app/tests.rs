@@ -103,7 +103,8 @@ fn an_instance_this_version_cannot_read_is_a_warning_of_the_job_s() {
     answered(app.fire(JOB, SystemTime::UNIX_EPOCH))
         .unwrap()
         .unwrap();
-    let said = "the instance `o-1` of `orders` waits for a version that reads its input, after pass 1 of 10";
+    let said =
+        "the instance `o-1` of `orders` waits for a version that reads its input, after pass 1";
     let lines = lines.lock().unwrap();
     assert_eq!(*lines.first().unwrap(), (Level::Warning, said.to_owned()));
 }
