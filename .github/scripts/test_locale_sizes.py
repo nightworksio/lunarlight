@@ -33,7 +33,7 @@ class Sizes(unittest.TestCase):
             locale_sizes.version(lock, "no-such-package")
 
     def test_the_manifest_names_the_crate_and_its_features(self):
-        manifest = locale_sizes.manifest(["numbers", "lists"], "0.2.100")
+        manifest = locale_sizes.manifest({"lunarlight-messageformat": ["numbers", "lists"]}, "0.2.100")
         self.assertIn('crates/lunarlight-messageformat", features = ["numbers", "lists"] }', manifest)
         self.assertIn('wasm-bindgen = "=0.2.100"\n', manifest)
 

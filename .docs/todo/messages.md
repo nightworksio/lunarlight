@@ -31,8 +31,8 @@ A box is ticked once its batch passes.
       draft until somebody who reads Dutch approves it.
 - [ ] **P9.206 What a language costs a wasm module.** (agent:
       `lunarlight-architect`, S) `locale-sizes` measures one module for a
-      growing list of languages. Its run, and how the module is split by
-      it, are left.
+      growing list of languages, and what `said` adds to a module that takes
+      `secret` alone. Its run, and how the module is split by it, are left.
 - [ ] **P9.207 What the first crates leave out.** (agent:
       `lunarlight-extractor`, L) Each is a part of its own:
   - the docs of a code, as a message;

@@ -25,6 +25,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORK = ROOT / "target/locale-sizes"
+LOCK = "Cargo.lock"
+# The module as cargo links it, before anything shrinks it.
+LINKED = WORK / "target/wasm32-unknown-unknown/release/locale_sizes.wasm"
 LANGUAGES = ["en", "nl", "de", "fr", "ar", "ja"]
 EVERY = "every language"
 
@@ -82,15 +85,16 @@ def growing(languages: list[str]) -> list[list[str]]:
     return [languages[:count] for count in sorted(counts)]
 
 
-def manifest(features: list[str], bindgen: str) -> str:
-    """The manifest of a module that formats with `features`, a workspace of
-    its own, so nothing of it is in the repository's."""
+def manifest(crates: dict[str, list[str]], bindgen: str) -> str:
+    """The manifest of a module over `crates` of the repository, each with
+    its features: a workspace of its own, so nothing of it is in the
+    repository's."""
+    paths = [f"{name} = {{ path = {json.dumps(str(ROOT / 'crates' / name))}, features = {json.dumps(features)} }}"
+             for name, features in crates.items()]
     return "\n".join([
         "[package]", 'name = "locale-sizes"', 'version = "0.0.0"', 'edition = "2024"', "publish = false", "",
         "[lib]", 'crate-type = ["cdylib"]', "",
-        "[dependencies]",
-        f"lunarlight-messageformat = {{ path = {json.dumps(str(ROOT / 'crates/lunarlight-messageformat'))}, "
-        f"features = {json.dumps(features)} }}",
+        "[dependencies]", *paths,
         f'wasm-bindgen = "={bindgen}"', "",
         "[workspace]", "",
     ])
@@ -126,31 +130,35 @@ def data(languages: list[str]) -> pathlib.Path:
     return out
 
 
-def built(part: str, languages: list[str], bindgen: str) -> dict:
-    """The module of `part` for `languages`, or for every one where there is
-    none, built and measured."""
+def module(crates: dict[str, list[str]], source: str, bindgen: str, asked: list, **env: str) -> dict:
+    """The module of the Rust `source` over `crates`, built, shrunk and
+    measured, with what its function `written` answers to `asked`."""
     probe = WORK / "probe"
     (probe / "src").mkdir(parents=True, exist_ok=True)
-    (probe / "Cargo.toml").write_text(manifest(PARTS[part], bindgen))
-    (probe / "src/lib.rs").write_text(PROBE)
+    (probe / "Cargo.toml").write_text(manifest(crates, bindgen))
+    (probe / "src/lib.rs").write_text(source)
     # The versions the repository is built with, whatever is newest.
-    shutil.copyfile(ROOT / "Cargo.lock", probe / "Cargo.lock")
-    env = {**PROFILE, "CARGO_TARGET_DIR": str(WORK / "target")}
-    if languages:
-        env["ICU4X_DATA_DIR"] = str(data(languages))
-    run("cargo", "build", "--release", "--target", "wasm32-unknown-unknown", cwd=probe, **env)
+    shutil.copyfile(ROOT / LOCK, probe / LOCK)
+    run("cargo", "build", "--release", "--target", "wasm32-unknown-unknown", cwd=probe,
+        **PROFILE, CARGO_TARGET_DIR=str(WORK / "target"), **env)
     out = WORK / "module"
     shutil.rmtree(out, ignore_errors=True)
     run("wasm-bindgen", "--target", "nodejs", "--remove-name-section", "--remove-producers-section",
-        "--out-dir", str(out), "--out-name", "module",
-        str(WORK / "target/wasm32-unknown-unknown/release/locale_sizes.wasm"))
-    module = out / "module_bg.wasm"
-    run("wasm-opt", *OPTIMIZER, str(module), "-o", str(module))
-    asked = json.dumps([languages[-1] if languages else "nl", "{$count :number}", 1234567])
-    written = run("node", "-e", f"console.log(require({json.dumps(str(out / 'module.js'))}).written(...{asked}))")
-    held = module.read_bytes()
-    return {"part": part, "languages": languages, "bytes": len(held), "gzipped": len(gzip.compress(held, 9)),
-            "written": written.strip()}
+        "--out-dir", str(out), "--out-name", "module", str(LINKED))
+    shrunk = out / "module_bg.wasm"
+    run("wasm-opt", *OPTIMIZER, str(shrunk), "-o", str(shrunk))
+    script = f"console.log(require({json.dumps(str(out / 'module.js'))}).written(...{json.dumps(asked)}))"
+    held = shrunk.read_bytes()
+    return {"bytes": len(held), "gzipped": len(gzip.compress(held, 9)), "written": run("node", "-e", script).strip()}
+
+
+def built(part: str, languages: list[str], bindgen: str) -> dict:
+    """The module of `part` for `languages`, or for every one where there is
+    none, built and measured."""
+    env = {"ICU4X_DATA_DIR": str(data(languages))} if languages else {}
+    asked = [languages[-1] if languages else "nl", "{$count :number}", 1234567]
+    measured = module({"lunarlight-messageformat": PARTS[part]}, PROBE, bindgen, asked, **env)
+    return {"part": part, "languages": languages, **measured}
 
 
 def tools(lock: str) -> None:
@@ -163,17 +171,21 @@ def tools(lock: str) -> None:
         run("cargo", "install", "--locked", "icu4x-datagen", "--version", wanted)
 
 
-def main() -> None:
-    languages = sys.argv[1:] or LANGUAGES
-    lock = (ROOT / "Cargo.lock").read_text()
-    tools(lock)
-    bindgen = version(lock, "wasm-bindgen")
-    rows = [built(part, some, bindgen) for part in PARTS for some in [*growing(languages), []]]
-    text = table(rows)
+def written(text: str) -> None:
+    """Writes `text`, and to the step summary where a job has one."""
     print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
             file.write(text)
+
+
+def main() -> None:
+    languages = sys.argv[1:] or LANGUAGES
+    lock = (ROOT / LOCK).read_text()
+    tools(lock)
+    bindgen = version(lock, "wasm-bindgen")
+    rows = [built(part, some, bindgen) for part in PARTS for some in [*growing(languages), []]]
+    written(table(rows))
 
 
 if __name__ == "__main__":

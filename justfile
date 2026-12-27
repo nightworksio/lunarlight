@@ -153,6 +153,10 @@ page *ARGS:
 locale-sizes *LANGUAGES:
     python3 .github/scripts/locale_sizes.py {{LANGUAGES}}
 
+# What a message's English and its JSON add to a wasm module of `secret` alone.
+said-sizes:
+    python3 .github/scripts/said_sizes.py
+
 # Not part of `ci`: Fastly Compute's target, wasm32-wasip1, is not one the
 # toolchain file installs, and moth-hosts.sh adds it with rustup.
 
