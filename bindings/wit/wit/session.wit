@@ -1,0 +1,75 @@
+/// A cookie session's core: its id, its key, where it stands, and whether a
+/// request came from the application's own pages.
+interface session {
+  use secret.{secret};
+
+  variant refusal {
+    request,
+    cross-origin, form-token, bad-key, bad-origin, unrandom,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// A session drawn: its id, which is the cookie's value, and the key the
+  /// store keeps it under.
+  record drawn { id: secret, key: string }
+
+  /// A session as its store keeps it, in seconds since the Unix epoch.
+  record kept {
+    created: s64,
+    seen: s64,
+    now: s64,
+    /// The seconds it may be idle, or none for the default.
+    idle: option<u64>,
+    /// The seconds it lasts, or none for the default.
+    absolute: option<u64>,
+  }
+
+  enum stand { live, touch, idle, expired }
+
+  record judged {
+    standing: stand,
+    /// The seconds its cookie is kept.
+    left: u64,
+  }
+
+  /// A header a request may carry once.
+  variant header { one(string), all(list<string>) }
+
+  /// The session's form token, and the one the request carried back.
+  record form {
+    expected: borrow<secret>,
+    presented: option<borrow<secret>>,
+  }
+
+  record request {
+    /// The application's own origins.
+    origins: list<string>,
+    method: string,
+    /// `Sec-Fetch-Site`, where the request carries it.
+    site: option<header>,
+    /// `Origin`, where the request carries it.
+    origin: option<header>,
+    form: option<form>,
+  }
+
+  /// What the check goes by.
+  enum sent { %own, elsewhere, unsaid }
+
+  /// A new session's id drawn from `random`, 32 bytes of the host's.
+  draw: func(random: list<u8>) -> result<drawn, failure>;
+
+  /// The key of the id a cookie presents.
+  key: func(presented: borrow<secret>) -> result<string, failure>;
+
+  /// A key as it was written, read back.
+  read-key: func(written: string) -> result<string, failure>;
+
+  /// Where a session stands, and how long its cookie is kept.
+  standing: func(session: kept) -> result<judged, failure>;
+
+  /// Whether a request may change something.
+  check: func(request: request) -> result<sent, failure>;
+}

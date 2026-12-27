@@ -1,0 +1,74 @@
+/// A doctor's report, from what its checks found, and its renderings.
+interface doctor {
+  use secret.{text};
+
+  enum status { ok, warn, fail, skip }
+
+  /// Where a finding points: a file, a line of it and a column of the line,
+  /// each from 1.
+  record location { file: string, line: option<u32>, column: option<u32> }
+
+  /// One thing a check saw, with no value where it was never handed over.
+  record evidence { name: string, value: option<text> }
+
+  record check {
+    id: string,
+    title: string,
+    status: status,
+    what: string,
+    means: option<string>,
+    todo: option<string>,
+    location: option<location>,
+    evidence: list<evidence>,
+  }
+
+  record findings {
+    name: string,
+    checks: list<check>,
+    /// The JSON text of an object of the application's own, kept beside the
+    /// checks.
+    extension: option<string>,
+  }
+
+  variant refusal {
+    request,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// What a doctor found. No rendering shows a secret.
+  resource report {
+    new: static func(findings: findings) -> result<report, failure>;
+
+    /// The worst status of its checks.
+    status: func() -> status;
+
+    /// The exit code it calls for, where a warning exits with `warn` and a
+    /// failure with `fail`.
+    exit-code: func(warn: u8, fail: u8) -> u8;
+
+    /// Lines for a person to read.
+    text: func() -> string;
+
+    /// JSON, in the format of `schemas/doctor-report.schema.json`.
+    json: func() -> string;
+
+    /// Annotations on a GitHub Actions run.
+    github: func() -> string;
+
+    /// The Markdown of a step's summary, within `within` bytes.
+    markdown: func(within: u32) -> string;
+
+    /// A SARIF 2.1.0 log, a finding that points at no file put at `unplaced`
+    /// and every file written from `root`.
+    sarif: func(unplaced: option<string>, root: option<string>) -> string;
+
+    /// GitLab's Code Quality report.
+    code-quality: func(unplaced: option<string>) -> string;
+
+    /// The annotations of a check run.
+    annotations: func(unplaced: option<string>) -> string;
+  }
+}

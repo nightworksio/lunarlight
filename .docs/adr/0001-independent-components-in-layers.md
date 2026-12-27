@@ -57,7 +57,7 @@ not bring the others with it.
 
    - the `lunarlight` crate, which names none of Moth's crates all the same;
    - the bindings (`bindings/php`, `bindings/bridge`, `bindings/c`,
-     `bindings/python`, `bindings/wasm`);
+     `bindings/python`, `bindings/wasm`, `bindings/wit`);
    - the harnesses, the programs that run the components to prove them:
      the fuzz targets and the Rust probes of the TypeScript packages' tests;
    - the tools, programs made of components that a project building on

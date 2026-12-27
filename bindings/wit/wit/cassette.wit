@@ -1,0 +1,167 @@
+/// Cassettes of HTTP exchanges: read, scrubbed, replayed, and recorded
+/// through the host's own client.
+interface cassette {
+  use secret.{secret, text};
+  use redact.{keys, shape, pattern-fault, told};
+
+  /// Why a body is not in the cassette.
+  enum omission { too-long, secret }
+
+  record held-text { text: string, scrubbed: bool }
+
+  record held-bytes { bytes: list<u8>, scrubbed: bool }
+
+  record omitted { omitted: omission }
+
+  variant held-body { text(held-text), bytes(held-bytes), omitted(omitted) }
+
+  record held-request {
+    method: string,
+    url: string,
+    headers: list<tuple<string, string>>,
+    body: held-body,
+  }
+
+  record held-response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: held-body,
+  }
+
+  /// How a request went unanswered.
+  enum unanswered { unsendable, refused, unconnected, broken, timed-out }
+
+  variant outcome { response(held-response), failure(unanswered) }
+
+  record exchange { request: held-request, outcome: outcome, latency-ms: option<u64> }
+
+  record exchanges { recorded-at: option<string>, exchanges: list<exchange> }
+
+  record request {
+    method: string,
+    url: text,
+    headers: list<tuple<string, text>>,
+    body: option<list<u8>>,
+    /// Whether the body carries a secret, so that it is not recorded.
+    sealed: bool,
+  }
+
+  /// An answer, its body none where it was longer than is kept.
+  record response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: option<list<u8>>,
+  }
+
+  /// The rules of a scrub's redactor, each what ships where it is none.
+  record scrub-rules {
+    marker: option<string>,
+    keys: option<keys>,
+    shapes: option<list<shape>>,
+    references: option<keys>,
+  }
+
+  /// Ids of so many digits, renumbered from `first`.
+  record renumbering { fewest: u32, most: u32, first: u64 }
+
+  record scrub {
+    rules: scrub-rules,
+    /// The secrets it is told of.
+    knowing: list<borrow<secret>>,
+    /// What is written in place of a value that is not to be.
+    replacing: list<tuple<borrow<secret>, string>>,
+    renumbering: option<renumbering>,
+    /// The response headers kept beside those that ship.
+    keeping: list<string>,
+    /// The longest body kept, in bytes.
+    at-most: option<u32>,
+  }
+
+  /// When a request is the one that was recorded.
+  record matching {
+    /// Templates two paths are the same for.
+    paths: list<string>,
+    /// The keys the query is compared by, or none for all of it.
+    query: option<list<string>>,
+    headers: list<string>,
+  }
+
+  record replaying {
+    matching: matching,
+    repeating: bool,
+    in-order: bool,
+    strays-answered: bool,
+  }
+
+  record unused { place: u32, request: string }
+
+  /// The requests the cassette held no answer to, and the exchanges that
+  /// were not asked for.
+  record strayed { unmatched: list<string>, unused: list<unused> }
+
+  variant refusal {
+    request,
+    not-json, too-long, version,
+    /// The name it most likely meant, where one of the format is misspelt.
+    invalid(option<string>),
+    /// The places a credential is still at.
+    leak(list<string>),
+    rules, format,
+    pattern(pattern-fault),
+    strayed(strayed),
+    /// A kind this version has no case for, by its name: a path template's
+    /// among them.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  variant send-refusal {
+    request,
+    unanswered(unanswered),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record send-failure { kind: send-refusal, message: string }
+
+  /// What a recorded send comes to: it is done, or it asks the host's client
+  /// to send the request the call was handed.
+  variant sending { done(result<response, send-failure>), asks(sent) }
+
+  /// A send that waits for the host's client.
+  resource sent {
+    answer: static func(sent: sent, response: result<response, unanswered>) -> sending;
+  }
+
+  resource cassette {
+    /// The text of a file, read within `bytes`, or the reader's own limit.
+    read: static func(text: string, bytes: option<u32>) -> result<cassette, failure>;
+    exchanges: func() -> exchanges;
+
+    /// The text of its file.
+    written: func() -> result<string, failure>;
+    scrubbed: func(scrub: scrub) -> result<cassette, failure>;
+  }
+
+  /// A cassette played back.
+  resource replay {
+    new: static func(cassette: borrow<cassette>, rules: replaying) -> result<replay, failure>;
+    send: func(request: request) -> result<response, send-failure>;
+
+    /// Whether each request was one the cassette holds, and each exchange
+    /// that had to be asked for was.
+    finish: func() -> result<_, failure>;
+  }
+
+  /// Sends each request through the host's client, and records it.
+  resource recorder {
+    /// `timing` keeps how long each answer took, by the clock `told`, and
+    /// `naming` writes the name of each secret in a URL or a header.
+    new: static func(scrub: scrub, timing: bool, naming: bool, told: borrow<told>) -> result<recorder, failure>;
+    send: func(request: request) -> sending;
+
+    /// What was recorded, scrubbed.
+    cassette: func() -> result<cassette, failure>;
+  }
+}

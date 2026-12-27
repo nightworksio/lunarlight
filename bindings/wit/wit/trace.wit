@@ -1,0 +1,215 @@
+/// Traces, metrics and logs as OpenTelemetry carries them, each text through
+/// a redactor.
+///
+/// Every `now` is milliseconds since the Unix epoch, and the random bytes of
+/// a span are the host's: a component reads neither for itself.
+interface trace {
+  use secret.{secret, text, answered-text, misdirected};
+  use redact.{redactor};
+
+  variant refusal {
+    request,
+    malformed, forbidden-version, trailing, zero-trace-id, zero-parent-id,
+    member, key, value, repeated, too-many,
+    /// A secret of an endpoint is bound to other hosts than its collector's.
+    misdirected(misdirected),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// A `traceparent`, read, and as a child of the same span carries it on.
+  record parent { trace-id: string, parent-id: string, sampled: bool, written: string }
+
+  record state { members: list<tuple<string, string>>, written: string }
+
+  record context {
+    trace-id: string,
+    span-id: string,
+    sampled: bool,
+    /// Whether it is another service's, read from a request.
+    remote: bool,
+    traceparent: string,
+    tracestate: string,
+    members: list<tuple<string, string>>,
+  }
+
+  /// A context as it is handed back.
+  record handed { traceparent: string, tracestate: string, remote: bool }
+
+  variant attribute-value {
+    text(string), int(s64), %bool(bool), double(f64),
+    texts(list<string>), ints(list<s64>), bools(list<bool>), doubles(list<f64>),
+  }
+
+  record attribute { key: string, value: attribute-value }
+
+  /// The limits, each its default where it is left out.
+  record limits {
+    records: option<u32>,
+    batch: option<u32>,
+    attributes: option<u32>,
+    value: option<u32>,
+    wait-ms: option<u64>,
+    series: option<u32>,
+    /// The bytes everything that is held counts for.
+    bytes: option<u32>,
+  }
+
+  record scope { name: string, version: option<string> }
+
+  record service {
+    service: string,
+    %resource: list<attribute>,
+    limits: limits,
+    scope: option<scope>,
+  }
+
+  enum signal { traces, metrics, logs }
+
+  /// How what is sent is written. Over gRPC the collector's address is its
+  /// origin, so the signal is named.
+  variant encoding { json, protobuf, grpc(signal) }
+
+  /// What is sent to a collector, the request the host's client sends.
+  record request {
+    method: string,
+    url: answered-text,
+    headers: list<tuple<string, answered-text>>,
+    /// The most bytes of an answer that are read.
+    most: u64,
+  }
+
+  /// How a request went unanswered.
+  enum unanswered { unsendable, refused, unconnected, broken, timed-out }
+
+  record response { status: u16, headers: list<tuple<string, string>>, body: list<u8> }
+
+  /// The records that were lost, and whether the next request may pass.
+  record lost { records: u32, may-pass: bool, status: option<u16> }
+
+  variant export-refusal {
+    request,
+    unanswered(lost), refused(lost), failed(lost),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record export-failure { kind: export-refusal, message: string }
+
+  /// What came of every record so far.
+  record counts {
+    ended: u64, dropped: u64, undrawn: u64, sent: u64, rejected: u64, failed: u64,
+  }
+
+  enum span-kind { internal, server, client, producer, consumer }
+
+  record begun { name: string, kind: span-kind, parent: option<handed> }
+
+  variant span-status { unset, ok, error(string) }
+
+  enum temporality { cumulative, delta }
+
+  enum severity { trace, debug, info, warn, error, fatal }
+
+  record emitted {
+    severity: severity,
+    body: string,
+    attributes: list<attribute>,
+    context: option<handed>,
+  }
+
+  /// A collector's address for one signal, and the headers each request to
+  /// it carries.
+  resource endpoint {
+    new: static func(encoding: encoding, url: text, headers: list<tuple<string, borrow<secret>>>) -> result<endpoint, failure>;
+
+    /// The host its address names, the one part of it that is shown.
+    host: func() -> string;
+  }
+
+  /// Records taken, written as the request that sends them.
+  resource batch {
+    signal: func() -> signal;
+    records: func() -> u32;
+    request: func() -> request;
+    body: func() -> list<u8>;
+    host: func() -> string;
+  }
+
+  resource tracer {
+    /// `restarting` begins a trace of its own for every request.
+    new: static func(service: service, restarting: bool, endpoint: borrow<endpoint>, redactor: borrow<redactor>) -> result<tracer, failure>;
+
+    /// A span begun, its ids drawn from `random`: 24 bytes, of which a span
+    /// with a parent draws 8. None where they are too few, which is counted.
+    begin: func(begun: begun, random: list<u8>, now: f64) -> result<option<span>, failure>;
+
+    /// The context of the trace a request carries on, of whose headers those
+    /// that `received` reads are handed over, or none where it carries none.
+    carried-on: func(headers: list<tuple<string, string>>) -> result<option<context>, failure>;
+    counts: func() -> counts;
+    pending: func() -> u32;
+    due: func(now: f64) -> bool;
+    take: func() -> option<batch>;
+
+    /// Counts what the collector answered of `records`, and gives how many
+    /// it took.
+    settle: func(records: u32, answer: result<response, unanswered>) -> result<u32, export-failure>;
+  }
+
+  resource span {
+    context: func() -> context;
+    is-recording: func() -> bool;
+    name: func(name: string);
+    set: func(attributes: list<attribute>) -> result<_, failure>;
+    status: func(status: span-status) -> result<_, failure>;
+    end: func(now: f64);
+  }
+
+  resource meter {
+    new: static func(service: service, temporality: temporality, redactor: borrow<redactor>, now: f64) -> result<meter, failure>;
+    counter: func(name: string, description: string, unit: string) -> counter;
+
+    /// A histogram whose buckets are bounded by `bounds`, or by default.
+    histogram: func(name: string, description: string, unit: string, bounds: option<list<f64>>) -> result<histogram, failure>;
+    take: func(endpoint: borrow<endpoint>, now: f64) -> option<batch>;
+    settle: func(records: u32, answer: result<response, unanswered>) -> result<u32, export-failure>;
+    counts: func() -> counts;
+
+    /// Every metric as Prometheus' text.
+    prometheus: func(now: f64) -> string;
+  }
+
+  resource counter {
+    add: func(value: u64, attributes: list<attribute>) -> result<_, failure>;
+  }
+
+  resource histogram {
+    %record: func(value: f64, attributes: list<attribute>) -> result<_, failure>;
+  }
+
+  resource logger {
+    new: static func(service: service, endpoint: borrow<endpoint>, redactor: borrow<redactor>) -> result<logger, failure>;
+    emit: func(emitted: emitted, now: f64) -> result<_, failure>;
+    counts: func() -> counts;
+    pending: func() -> u32;
+    due: func(now: f64) -> bool;
+    take: func() -> option<batch>;
+    settle: func(records: u32, answer: result<response, unanswered>) -> result<u32, export-failure>;
+  }
+
+  traceparent: func(text: string) -> result<parent, failure>;
+
+  /// The state the values of each `tracestate` header say together.
+  tracestate: func(values: list<string>) -> result<state, failure>;
+
+  /// The context a request was sent with. Of its headers `traceparent` and
+  /// `tracestate` alone are read, so no other is handed over: one may be a
+  /// credential.
+  received: func(headers: list<tuple<string, string>>) -> result<option<context>, failure>;
+
+  /// The headers a request carries a context on in.
+  carried: func(context: handed) -> result<list<tuple<string, string>>, failure>;
+}

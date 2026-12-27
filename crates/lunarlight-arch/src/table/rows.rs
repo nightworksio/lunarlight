@@ -931,24 +931,24 @@ pub(super) const ROWS: &[Component] = &[
         ..Row::new("lunarlight-c", Layer::Bindings, Role::Host)
     },
     // The engines as a Python extension: glue to Python through PyO3 over
-    // the bridge, a binding of its own layer, which maturin builds into a
-    // wheel for each platform. A workspace of its own, `bindings/python`,
-    // which the architecture tests read beside this one. It holds no
-    // `unsafe`: PyO3's macros write what they need in their own expansion.
-    // Its README is its crate doc.
+    // the bridge, which maturin builds into a wheel for each platform. A
+    // workspace of its own, `bindings/python`, without `unsafe`: PyO3's
+    // macros write what they need. Its README is its crate doc.
     at(
         1,
         Row::new("lunarlight-python", Layer::Bindings, Role::Host),
     ),
-    // The engines as one WebAssembly module: glue to a JavaScript host,
-    // built and run there by its own step rather than as a core crate.
-    // Its README is written by hand, as the PHP extension's is. It reaches
-    // every engine through the bridge, a binding of its own layer.
+    // The engines as one WebAssembly module: glue between a JavaScript host
+    // and the bridge, built and run there by its own step. Its README is
+    // written by hand, as the PHP extension's is.
     Component {
         rank: 1,
         readme: Readme::ByHand,
         ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
     },
+    // The engines as a WebAssembly component: glue between a WIT world and
+    // the bridge, for wasm32-wasip2 alone. Its README is its crate doc.
+    at(1, Row::new("lunarlight-wit", Layer::Bindings, Role::Host)),
     // Every component in one dependency, each behind a feature of its short
     // name. It holds no code, and its README is its crate doc. It reaches
     // the runtimes its adapters do, so it is no core crate: its layer

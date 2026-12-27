@@ -1,7 +1,8 @@
 //! The glue of the bindings kept thin. The wasm module's `js.rs` with its
 //! modules under `js/`, and every file of the PHP extension's `src`, of the
-//! Python extension's and of the C ABI's, turn a host's values into what
-//! `lunarlight-bridge` takes and back, and the bridge holds every branch,
+//! Python extension's, of the C ABI's and of the WIT component's, turn a
+//! host's values into what `lunarlight-bridge` takes and back, and the
+//! bridge holds every branch,
 //! under the workspace's suite, coverage floor and mutants. The wasm glue
 //! compiles for wasm32 alone, so the host's suite never runs it, and its
 //! mutants are tested by its vectors through every engine's module
@@ -12,9 +13,10 @@
 //! extension's is held by the tests of the packages over it
 //! (`packages/python`). The C ABI's is held by its calls tests, which Miri
 //! runs besides, and by the bridge's runners answering every vector through
-//! it. A cap per file says how short, so a decision that
-//! grows in the glue shows as a file past its cap, and moves into the
-//! bridge.
+//! it. The WIT component's is held as the wasm module's is, by the bridge's
+//! runners answering every vector through it, under wasmtime. A cap per file
+//! says how short, so a decision that grows in the glue shows as a file past
+//! its cap, and moves into the bridge.
 //!
 //! The extension's glue spells every result `Result<T, PhpException>`, and
 //! never by ext-php-rs's `PhpResult` alias: cargo-mutants knows a result by
@@ -327,6 +329,30 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/wasm/src/js/token.rs", 150),
     ("bindings/wasm/src/js/webauthn.rs", 150),
     ("bindings/wasm/src/js/webhook.rs", 300),
+    ("bindings/wit/src/bound.rs", 250),
+    ("bindings/wit/src/carried.rs", 100),
+    ("bindings/wit/src/cassette.rs", 250),
+    ("bindings/wit/src/cloudevents.rs", 150),
+    ("bindings/wit/src/crossing.rs", 350),
+    ("bindings/wit/src/doctor.rs", 150),
+    ("bindings/wit/src/egress.rs", 200),
+    ("bindings/wit/src/hls.rs", 150),
+    ("bindings/wit/src/http.rs", 150),
+    ("bindings/wit/src/lib.rs", 200),
+    ("bindings/wit/src/locale.rs", 300),
+    ("bindings/wit/src/messageformat.rs", 450),
+    ("bindings/wit/src/problem.rs", 150),
+    ("bindings/wit/src/quiet.rs", 100),
+    ("bindings/wit/src/redact.rs", 350),
+    ("bindings/wit/src/schedule.rs", 150),
+    ("bindings/wit/src/secret.rs", 150),
+    ("bindings/wit/src/session.rs", 100),
+    ("bindings/wit/src/shapes.rs", 350),
+    ("bindings/wit/src/statement.rs", 100),
+    ("bindings/wit/src/token.rs", 200),
+    ("bindings/wit/src/trace.rs", 450),
+    ("bindings/wit/src/webauthn.rs", 200),
+    ("bindings/wit/src/webhook.rs", 300),
 ];
 
 /// The wasm module's glue, which the host's suite does not compile.
@@ -343,6 +369,9 @@ const PYTHON_GLUE: &str = "bindings/python/src";
 
 /// The directory every file of which is the C ABI's glue.
 const C_GLUE: &str = "bindings/c/src";
+
+/// The directory every file of which is the WIT component's glue.
+const WIT_GLUE: &str = "bindings/wit/src";
 
 /// Every Rust file under `directory`, by its path from `root`.
 pub(crate) fn rust_files(root: &Path, directory: &Path, into: &mut Vec<String>) {
@@ -398,6 +427,7 @@ fn every_glue_file_is_within_its_cap() {
     rust_files(&root, &root.join(PHP_GLUE), &mut files);
     rust_files(&root, &root.join(PYTHON_GLUE), &mut files);
     rust_files(&root, &root.join(C_GLUE), &mut files);
+    rust_files(&root, &root.join(WIT_GLUE), &mut files);
     let found: Vec<(String, usize)> = files
         .into_iter()
         .map(|file| {

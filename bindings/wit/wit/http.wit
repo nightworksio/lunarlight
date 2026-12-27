@@ -1,0 +1,72 @@
+/// Byte ranges (RFC 9110, section 14): a `Range` written and read, a
+/// `Content-Range` read, how a server answers a range, and what came back
+/// held to what was asked. The rest of HTTP is a client's or a server's,
+/// which a host has.
+interface http {
+  /// The bytes from `first` to `last`, both of them included.
+  record span { first: u64, last: u64 }
+
+  variant byte-range {
+    span(span),
+    /// Every byte from this one on.
+    onward(u64),
+    /// The last so many bytes.
+    suffix(u64),
+  }
+
+  /// A `Range`, and its value as every language writes it.
+  record ranges { ranges: list<byte-range>, written: string }
+
+  /// A `Content-Range`, and its value as every language writes it.
+  record content-range {
+    /// None in a `416`, which holds no part.
+    first: option<u64>,
+    last: option<u64>,
+    /// The length of the whole, where it is known.
+    complete: option<u64>,
+    written: string,
+  }
+
+  record part { first: u64, last: u64, length: u64 }
+
+  /// What a server answers: the status, the `Content-Range` it sends and
+  /// the part of the whole that is its body.
+  record answer {
+    status: u16,
+    content-range: option<string>,
+    part: option<part>,
+  }
+
+  variant received { whole, part(content-range) }
+
+  variant refusal {
+    request,
+    /// What a field is refused for.
+    unit, malformed, number, backwards, beyond, too-many,
+    /// What an answer is refused for.
+    partial, whole, unsatisfiable, status, content-range, other-part,
+    /// A kind this version of the package has no case for.
+    other(string),
+  }
+
+  /// `at` is the byte of a field it is about.
+  record failure { kind: refusal, message: string, at: option<u32> }
+
+  /// The value of a `Range` that asks for `ranges`.
+  write-range: func(ranges: list<byte-range>) -> result<string, failure>;
+
+  /// The value of a `Range`, read.
+  read-range: func(field: string) -> result<ranges, failure>;
+
+  /// The value of a `Content-Range`, read.
+  read-content-range: func(field: string) -> result<content-range, failure>;
+
+  /// How a server answers a request for a whole of `length` bytes. Of the
+  /// request's headers its `Range` alone is read, so no other is handed
+  /// over: one may be a credential.
+  answer-range: func(method: string, headers: list<tuple<string, string>>, length: u64) -> result<answer, failure>;
+
+  /// Holds what came back to `asked`, the value of the `Range` that was
+  /// sent, where one was. Of the headers the `Content-Range` alone is read.
+  received-range: func(asked: option<string>, status: u16, headers: list<tuple<string, string>>) -> result<received, failure>;
+}

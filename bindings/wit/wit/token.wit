@@ -1,0 +1,112 @@
+/// Short signed tokens for a purpose, and one-time codes.
+///
+/// `now` is milliseconds since the Unix epoch; every other instant and every
+/// length of time is whole seconds. The random bytes are the host's.
+interface token {
+  use secret.{secret};
+
+  variant refusal {
+    request,
+    malformed, unknown-key, wrong-algorithm, bad-signature, wrong-purpose,
+    wrong-issuer, wrong-audience, not-yet-valid, expired, already-used,
+    bad-key-id, weak-key, wrong-key, bad-purpose, bad-lasts, bad-subject,
+    bad-issuer, bad-audience, bad-time, bad-hash, bad-digits, bad-code,
+    bad-kept, bad-secret, bad-step, bad-label, crypto, unrandom,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// A key's material: its JWK, or the PEM of a private key.
+  variant material { jwk(borrow<secret>), pem(borrow<secret>) }
+
+  record key { id: string, material: material }
+
+  record minting {
+    signing: key,
+    purpose: string,
+    lasts: u64,
+    subject: option<string>,
+    issuer: option<string>,
+    audience: option<string>,
+    now: s64,
+  }
+
+  record minted {
+    token: secret,
+    /// What is kept of it.
+    hash: string,
+    issued: s64,
+    expires: s64,
+  }
+
+  record reading {
+    keys: list<key>,
+    purpose: string,
+    leeway: option<u64>,
+    issuer: option<string>,
+    audience: option<string>,
+    now: s64,
+    token: borrow<secret>,
+    /// Whether its spending was written, for a token that is good once.
+    written: option<bool>,
+  }
+
+  record claims {
+    key-id: string,
+    purpose: string,
+    issued: s64,
+    expires: s64,
+    subject: option<string>,
+    issuer: option<string>,
+    hash: string,
+    until: s64,
+  }
+
+  record drawn { token: secret, hash: string }
+
+  /// What a one-time code is for.
+  record coding {
+    /// The key codes are kept under, an `oct` JWK.
+    key: borrow<secret>,
+    digits: option<u32>,
+    purpose: string,
+    subject: string,
+  }
+
+  record coded { code: secret, kept: string }
+
+  /// A TOTP secret, its base32 text, and how many digits its codes have.
+  record totp { secret: borrow<secret>, digits: option<u32> }
+
+  /// A token minted, its nonce drawn from `random`, 16 bytes.
+  mint: func(minting: minting, random: list<u8>) -> result<minted, failure>;
+
+  /// What a token claims, read under the keys it may be signed with.
+  read-token: func(reading: reading) -> result<claims, failure>;
+
+  /// A token of 32 random bytes alone.
+  random: func(random: list<u8>) -> result<drawn, failure>;
+
+  /// The hash of a token.
+  hash: func(token: borrow<secret>) -> result<string, failure>;
+
+  /// Whether a token is the one `written`, a kept hash, is of.
+  holds: func(token: borrow<secret>, written: string) -> result<bool, failure>;
+
+  /// A code drawn from `random`, up to 32 bytes.
+  code-mint: func(coding: coding, random: list<u8>) -> result<coded, failure>;
+
+  /// The form a code is kept in.
+  code-kept: func(coding: coding, code: borrow<secret>) -> result<string, failure>;
+
+  /// Whether the code presented is the one kept.
+  code-holds: func(coding: coding, kept: string, presented: borrow<secret>) -> result<bool, failure>;
+
+  /// The code of a step of 30 seconds since the Unix epoch.
+  totp-code: func(totp: totp, step: u64) -> result<secret, failure>;
+
+  /// The step the code presented holds at, past `after` where one is given.
+  totp-check: func(totp: totp, now: s64, presented: borrow<secret>, after: option<u64>) -> result<option<u64>, failure>;
+}

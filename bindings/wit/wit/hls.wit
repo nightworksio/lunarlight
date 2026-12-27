@@ -1,0 +1,120 @@
+/// HLS playlists (RFC 8216): one read within limits, every address in it
+/// found and resolved, and the playlist written again with addresses
+/// replaced and every other byte as it was.
+interface hls {
+  use secret.{text};
+
+  /// The bounds of a reader. One left out is the reader's own.
+  record limits {
+    /// The bytes of the playlist.
+    bytes: option<u32>,
+    lines: option<u32>,
+    /// The bytes every variable's value written out comes to.
+    expanded: option<u32>,
+  }
+
+  /// What a playlist is read with.
+  record reading {
+    /// Where the playlist was fetched from, which every relative address in
+    /// it is resolved against. One that is signed carries a credential.
+    address: option<text>,
+    /// The variables of the multivariant playlist it was reached from.
+    imported: option<list<tuple<string, string>>>,
+    limits: limits,
+  }
+
+  enum playlist-kind { media, multivariant }
+
+  /// A tag, with its value as it is written. Of an attribute's value the
+  /// variables are replaced, and its quotes are there where it is quoted.
+  record tag {
+    line: u32,
+    name: string,
+    value: option<string>,
+    attributes: list<tuple<string, string>>,
+  }
+
+  enum role { segment, %variant, attribute }
+
+  /// An address of the playlist. A signed one is here with its signature,
+  /// so a host logs none.
+  record address {
+    line: u32,
+    role: role,
+    /// The tag it is in, and the attribute of it.
+    tag: option<string>,
+    attribute: option<string>,
+    /// What `rewrite` replaces.
+    written: string,
+    /// The same, with its variables replaced.
+    reference: string,
+    /// What it stands for, where there is an address to resolve it against.
+    resolved: option<string>,
+  }
+
+  enum skip-reason {
+    blank, comment, tag-case, unknown-tag, required-attribute, skipped-variant,
+  }
+
+  record skipped { line: u32, reason: skip-reason }
+
+  record playlist {
+    kind: playlist-kind,
+    version: option<u64>,
+    tags: list<tag>,
+    addresses: list<address>,
+    skipped: list<skipped>,
+    /// The variables it defines.
+    variables: list<tuple<string, string>>,
+  }
+
+  /// An attribute's value by each type it reads as, with none where it is
+  /// not of that type.
+  record typed-value {
+    quoted: option<string>,
+    %list: option<list<string>>,
+    enumerated: option<string>,
+    integer: option<u64>,
+    /// The digits of a hexadecimal sequence, and its bytes.
+    hex: option<string>,
+    hex-bytes: option<list<u8>>,
+    /// The text that writes a decimal number, which keeps its last digit.
+    float: option<string>,
+    signed-float: option<string>,
+    /// A width and a height.
+    resolution: option<tuple<u64, u64>>,
+  }
+
+  variant refusal {
+    request,
+    too-large, too-many-lines, too-expanded, encoding, byte-order-mark,
+    control-character, not-a-playlist, bad-tag, bad-attributes,
+    repeated-attribute, repeated-tag, mixed-kinds, variant-without-address,
+    unquoted-address, empty-address, bad-define, repeated-variable,
+    undefined-variable, unimported-variable, missing-query-parameter,
+    bad-query-parameter, relative-base, bad-replacement,
+    /// A kind this version of the package has no case for.
+    other(string),
+  }
+
+  /// The line it is about, counted from one, and the byte it is at. It
+  /// quotes nothing of the playlist.
+  record failure {
+    kind: refusal,
+    message: string,
+    line: option<u32>,
+    at: option<u32>,
+  }
+
+  /// The playlist `bytes` are.
+  read: func(bytes: list<u8>, reading: reading) -> result<playlist, failure>;
+
+  /// The playlist written again. `replace` has an item for each address
+  /// `read` answers, in their order: the new one, or none for one that is
+  /// kept as it is written.
+  rewrite: func(bytes: list<u8>, reading: reading, replace: list<option<text>>) -> result<string, failure>;
+
+  /// The value of an attribute, by each type it reads as; none where the
+  /// text is no attribute's value.
+  value: func(value: string) -> option<typed-value>;
+}

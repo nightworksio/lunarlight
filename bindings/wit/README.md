@@ -1,0 +1,56 @@
+# lunarlight-wit
+
+Bindings: the engines of Lunarlight as a WebAssembly component, for every
+language and host that speaks WIT.
+
+The world is in `wit/`: an interface for each component
+`lunarlight-bridge` carries, with a record, a variant or a resource for
+each value. What each function does and refuses is written there. This
+crate is the glue between it and the bridge, which holds every decision.
+
+A credential is a `secret`, a resource nothing shows, which leaves
+through `expose` alone. A redactor, a verified delivery, a tracer and
+whatever else has a life is a resource too, and its memory is freed when
+its handle is dropped.
+
+## The questions an engine asks
+
+An engine may need what only the host can answer: whether a delivery was
+seen before, or what a name stands for. The world imports nothing for
+it, so a component is composed with no store and no resolver it does not
+use. A function that may ask answers a variant, `done` with its result
+or `asks` with a resource that says what it asks. Its `answer` takes it on
+to the next, and a resource that is dropped ends what it asked for.
+
+## A fault
+
+No engine panics on purpose. One that does traps, as WebAssembly cannot
+unwind, and its host ends the instance: nothing it held can be used
+again. What the panic said is written nowhere.
+
+## Building it
+
+`just wit` builds the component and answers every vector through it. The
+component is the example `lunarlight_component`, which exports what this
+crate implements: the code wit-bindgen writes for an export holds
+`unsafe`, which this crate forbids, and which is then the example's.
+
+```sh
+cargo build --release -p lunarlight-wit --example lunarlight_component --target wasm32-wasip2
+```
+
+It exists on `wasm32-wasip2` alone: anywhere else this crate is empty, so
+a workspace that names it builds.
+
+## Versions
+
+The WIT package has a version of its own, `nightworksio:lunarlight@0.1.0`.
+`wit/world.wit` says what breaks it, a field more in a record among it,
+and `carried.versions` which version of each engine a component holds.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.

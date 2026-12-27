@@ -24,8 +24,8 @@
 #   version in Cargo.lock.
 # - `workerd`: a Worker run inside workerd, under Miniflare (workerd.sh).
 # - `deno`: a module run in Deno.
-# - `wasmtime`: a component for wasm32-wasip2 served by wasmtime
-#   (wasmtime.sh).
+# - `wasmtime`: a component for wasm32-wasip2 run by wasmtime, composed
+#   with the caller it is tested by where it has one (wasmtime.sh).
 # - `spin`: a component for wasm32-wasip2 served by Spin, with its cron
 #   trigger, over a Postgres server: LUNARLIGHT_TEST_POSTGRES's, or one
 #   mutants.sh starts in Docker.
@@ -235,4 +235,34 @@ files = [
     "bindings/wasm/src/js/token.rs",
     "bindings/wasm/src/js/webauthn.rs",
     "bindings/wasm/src/js/webhook.rs",
+]
+
+# The glue between the types of the WIT world and `lunarlight-bridge`, whose
+# branches are the bridge's; the arch suite caps each file of it too.
+[[crate]]
+package = "lunarlight-wit"
+tests = "wasmtime"
+files = [
+    "bindings/wit/src/bound.rs",
+    "bindings/wit/src/carried.rs",
+    "bindings/wit/src/cassette.rs",
+    "bindings/wit/src/cloudevents.rs",
+    "bindings/wit/src/crossing.rs",
+    "bindings/wit/src/doctor.rs",
+    "bindings/wit/src/egress.rs",
+    "bindings/wit/src/hls.rs",
+    "bindings/wit/src/http.rs",
+    "bindings/wit/src/locale.rs",
+    "bindings/wit/src/messageformat.rs",
+    "bindings/wit/src/problem.rs",
+    "bindings/wit/src/redact.rs",
+    "bindings/wit/src/schedule.rs",
+    "bindings/wit/src/secret.rs",
+    "bindings/wit/src/session.rs",
+    "bindings/wit/src/shapes.rs",
+    "bindings/wit/src/statement.rs",
+    "bindings/wit/src/token.rs",
+    "bindings/wit/src/trace.rs",
+    "bindings/wit/src/webauthn.rs",
+    "bindings/wit/src/webhook.rs",
 ]

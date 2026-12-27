@@ -1,0 +1,55 @@
+//! `cloudevents`, over the component.
+
+use lunarlight_encoding::encode_base64;
+use serde_json::{Value, json};
+
+use super::{Failure, failed, lean, typed};
+use crate::caller::nightworksio::lunarlight::cloudevents as wit;
+
+impl From<wit::Failure> for Failure {
+    fn from(failure: wit::Failure) -> Self {
+        let detail = json!({ "attribute": failure.attribute, "event": failure.event });
+        failed(&failure.kind, failure.message, |_| detail)
+    }
+}
+
+/// The parts of `event`, as the bridge writes them.
+fn parts(event: &wit::Event) -> Value {
+    let mut parts = lean(serde_json::to_value(event).unwrap());
+    if parts["extensions"] == json!({}) {
+        parts.as_object_mut().unwrap().remove("extensions");
+    }
+    parts
+}
+
+pub fn received(headers: &str, body: &[u8], limits: &str) -> Result<String, Failure> {
+    let headers: Vec<(String, String)> = serde_json::from_str(headers).unwrap();
+    let limits: wit::Limits = typed(limits, &[]).unwrap();
+    let arrived = wit::received(&headers, body, limits)?;
+    let events: Vec<Value> = arrived.events.iter().map(parts).collect();
+    Ok(json!({ "mode": arrived.mode, "events": events }).to_string())
+}
+
+pub fn message(mode: &str, events: &str) -> Result<String, Failure> {
+    let mode: wit::Mode = serde_json::from_value(mode.into()).unwrap();
+    let events: Vec<wit::Event> = typed(events, &[]).unwrap();
+    let sent = wit::message(mode, &events)?;
+    Ok(json!({ "headers": sent.headers, "body": encode_base64(&sent.body) }).to_string())
+}
+
+/// An event that is checked is answered as it was handed over, its data as
+/// the text it was.
+#[test]
+fn an_event_is_checked() {
+    let event =
+        json!({ "id": "7f3a", "source": "/orders", "type": "placed", "data": { "json": "{ }" } });
+    let event: wit::Event = typed(&event.to_string(), &[]).unwrap();
+    let checked = wit::checked(&event).unwrap();
+    assert!(matches!(checked.data, Some(wit::Data::Json(text)) if text == "{ }"));
+    let nameless = wit::Event {
+        id: String::new(),
+        ..event
+    };
+    let refused = wit::checked(&nameless).unwrap_err();
+    assert_eq!(refused.attribute.as_deref(), Some("id"));
+}

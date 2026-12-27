@@ -1,0 +1,221 @@
+/// A webhook's delivery verified and signed, and the tokens of a push and of
+/// a sign-in checked.
+///
+/// Every instant is RFC 3339's text: a component reads no clock.
+interface webhook {
+  use secret.{secret, text};
+
+  enum hash { sha1, sha256 }
+
+  enum encoding { hex, base64 }
+
+  /// A signature over the body alone.
+  record body-scheme { header: string, prefix: string, hash: hash, encoding: encoding }
+
+  /// A signature over a time and the body, its signatures named `label`, or
+  /// `v1` where it is none.
+  record stamped-scheme { header: string, label: option<string> }
+
+  /// A token that is presented, and signs nothing.
+  record token-scheme { header: string }
+
+  variant scheme { body(body-scheme), stamped(stamped-scheme), token(token-scheme) }
+
+  /// Whose delivery it is: a vendor of the catalogue, or a scheme of one's
+  /// own.
+  variant sender { vendor(string), scheme(scheme) }
+
+  record key { secret: borrow<secret>, id: option<string> }
+
+  /// What a delivery is sent to, for a vendor that signs them too.
+  record target { method: string, url: string }
+
+  record delivery {
+    sender: sender,
+    headers: list<tuple<string, text>>,
+    keys: list<key>,
+    now: string,
+    /// The seconds a signed time may be from `now`, in place of the
+    /// scheme's own: a finite number, as the bound below is.
+    tolerance: option<f64>,
+    /// The most signatures it may carry.
+    most-signatures: option<f64>,
+    target: option<target>,
+  }
+
+  /// A token pushed with a delivery, and what it is held to.
+  record pushed {
+    headers: list<tuple<string, text>>,
+    /// The issuer's keys, the JSON text it publishes.
+    jwks: string,
+    audience: string,
+    email: string,
+    /// The names the issuer calls itself by, or none for Google's.
+    issuers: option<list<string>>,
+    now: string,
+  }
+
+  /// `jwt` is a bearer token, which need name neither `sub` nor `iat`.
+  enum profile { id-token, jwt }
+
+  /// The rules an ID token is held to. Lengths of time are whole seconds.
+  record rules {
+    issuers: list<string>,
+    audiences: list<string>,
+    profile: profile,
+    party: option<string>,
+    nonce: option<borrow<secret>>,
+    access-token: option<borrow<secret>>,
+    code: option<borrow<secret>>,
+    require-hashes: bool,
+    /// The algorithms it may be signed with, as JWS names them.
+    algorithms: option<list<string>>,
+    leeway: option<u64>,
+    max-age: option<u64>,
+    lifetime: option<u64>,
+    fewest-rsa-bits: option<u64>,
+    /// The other claims, each named once, with the pattern its value has to
+    /// match.
+    claims: list<tuple<string, string>>,
+    now: string,
+  }
+
+  /// The issuer of a token that was screened, and the key it names.
+  record screened { issuer: string, key-id: option<string> }
+
+  enum cloud { public, us-government }
+
+  /// A delivery Microsoft's Bot Framework sent.
+  record activity {
+    headers: list<tuple<string, text>>,
+    jwks: string,
+    cloud: cloud,
+    app-id: string,
+    channel: string,
+    now: string,
+  }
+
+  /// The ids of a key set's keys that are endorsed for a channel, none for
+  /// one that names none, and of those published for others alone.
+  record endorsement { endorsed: list<option<string>>, passed-over: list<string> }
+
+  /// Why a time is not accepted.
+  enum timing {
+    expired, not-yet, issued-ahead, backward, too-long, no-expiry, no-issue,
+    not-whole,
+  }
+
+  variant refusal {
+    request,
+    /// Each of these names the header or the claim it is about.
+    missing(string), repeated(string), malformed(string),
+    wrong-signature,
+    outside-tolerance(timing),
+    replayed, unidentified,
+    /// The store did not keep the delivery.
+    unkept(string),
+    no-key, unusable-key, unknown-key, unaddressed, algorithm, critical,
+    unfit-key, wrong-issuer, wrong-audience, wrong-account, wrong-nonce,
+    stale-sign-in,
+    wrong-claim(string),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  /// Why a delivery is refused, in words that quote no value of it.
+  record failure { kind: refusal, message: string }
+
+  enum proof { signed, presented }
+
+  record proven {
+    /// The scheme it was checked under, `openid` for a token.
+    scheme: string,
+    proof: proof,
+    id: option<string>,
+    until: option<string>,
+  }
+
+  /// What accepting a delivery once comes to: it is done, or it asks the
+  /// host's store.
+  variant once { done(result<verified, failure>), asks(insertion) }
+
+  variant release { done(result<_, failure>), asks(removal) }
+
+  /// Asks the store to remember a delivery, looking and remembering in one
+  /// step.
+  resource insertion {
+    id: func() -> string;
+    until: func() -> string;
+
+    /// Goes on with whether the id is new, or with the kind of the store's
+    /// failure, in lower-case letters, digits and `_`.
+    answer: static func(insertion: insertion, new: result<bool, string>) -> once;
+  }
+
+  /// Asks the store to forget a delivery.
+  resource removal {
+    id: func() -> string;
+    answer: static func(removal: removal, forgotten: result<_, string>) -> release;
+  }
+
+  /// A delivery that is its sender's.
+  resource verified {
+    proven: func() -> proven;
+
+    /// The delivery, unless the store was told of it before, remembered
+    /// until `until`.
+    once: func(until: string) -> once;
+
+    /// Forgets a delivery whose handling failed.
+    release: func() -> release;
+  }
+
+  /// An ID token that was checked.
+  resource id-token {
+    issuer: func() -> string;
+    subject: func() -> option<string>;
+    claim: func(name: string) -> option<string>;
+    verified: func() -> verified;
+  }
+
+  /// A key a delivery is signed with: a shared one, or the PEM of a private
+  /// one.
+  variant sending-key { secret(borrow<secret>), pem(borrow<secret>) }
+
+  record signing {
+    sender: sender,
+    key: sending-key,
+    key-id: option<string>,
+    at: string,
+    /// The delivery's own id, for a scheme that signs one.
+    id: option<string>,
+    target: option<target>,
+  }
+
+  variant unsigned {
+    request,
+    presented, wrong-key, unusable-key, unaddressed, no-id, no-key-id, time,
+    encoding, label, unwritable,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record signing-failure { kind: unsigned, message: string }
+
+  /// The vendors of the catalogue.
+  vendors: func() -> list<string>;
+  verify: func(delivery: delivery, body: list<u8>) -> result<verified, failure>;
+  verify-token: func(pushed: pushed) -> result<verified, failure>;
+  check-jwks: func(jwks: list<u8>) -> result<_, failure>;
+  check-id-token: func(token: borrow<secret>, jwks: string, rules: rules) -> result<id-token, failure>;
+
+  /// A token held to its rules with no key, which proves nothing: for a host
+  /// that fetches the issuer's keys for each token.
+  screen-id-token: func(token: borrow<secret>, rules: rules) -> result<screened, failure>;
+  is-token-algorithm: func(name: string) -> bool;
+  check-bot-framework: func(activity: activity) -> result<id-token, failure>;
+  bot-framework-endorsement: func(jwks: list<u8>, channel: string) -> result<endorsement, failure>;
+
+  /// The headers that sign a delivery as its vendor would.
+  sign: func(signing: signing, body: list<u8>) -> result<list<tuple<string, string>>, signing-failure>;
+}

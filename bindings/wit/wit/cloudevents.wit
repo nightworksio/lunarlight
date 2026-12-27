@@ -1,0 +1,69 @@
+/// An event as CloudEvents 1.0 writes one, in JSON, as a batch and over HTTP.
+interface cloudevents {
+  /// The data of an event.
+  variant data {
+    /// The text of a value of JSON.
+    json(string),
+    text(string),
+    bytes(list<u8>),
+  }
+
+  variant extension { boolean(bool), integer(s32), text(string) }
+
+  record event {
+    id: string,
+    source: string,
+    %type: string,
+    datacontenttype: option<string>,
+    dataschema: option<string>,
+    subject: option<string>,
+    time: option<string>,
+    extensions: list<tuple<string, extension>>,
+    data: option<data>,
+  }
+
+  /// How much is read, each bound its default where it is left out.
+  record limits {
+    bytes: option<u32>,
+    depth: option<u32>,
+    extensions: option<u32>,
+    events: option<u32>,
+  }
+
+  enum mode { binary, structured, batched }
+
+  /// The events of a message: one, unless its mode is `batched`.
+  record arrived { mode: mode, events: list<event> }
+
+  record sent { headers: list<tuple<string, string>>, body: list<u8> }
+
+  variant refusal {
+    request,
+    json, repeated, too-large, too-deep, too-many-extensions, too-many-events,
+    not-an-event, not-a-batch, mode, missing, empty, spec-version, name,
+    %type, characters, escape, uri, media-type, time, data, both-data, base64,
+    charset,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure {
+    kind: refusal,
+    message: string,
+    /// The attribute it is about.
+    attribute: option<string>,
+    /// The place of its event in a batch.
+    event: option<u32>,
+  }
+
+  /// The events of a message. Its headers are those of the event alone, each
+  /// that starts with `ce-` and `Content-Type`: another is passed over, and
+  /// may carry a credential.
+  received: func(headers: list<tuple<string, string>>, body: list<u8>, limits: limits) -> result<arrived, failure>;
+
+  /// The event, each part held to its rule.
+  checked: func(event: event) -> result<event, failure>;
+
+  /// The message that carries `events`, one unless `mode` is `batched`.
+  message: func(mode: mode, events: list<event>) -> result<sent, failure>;
+}

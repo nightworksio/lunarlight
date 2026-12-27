@@ -1,0 +1,100 @@
+[package]
+name = "lunarlight-wit"
+description = "The engines of Lunarlight as a WebAssembly component, for every language and host that speaks WIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# The component carries every engine, as its world exports each, so no
+# feature takes one out. The bridge's vector runners, which `tests/vectors`
+# runs through the component, are each behind the feature of their engine.
+[features]
+default = [
+  "cassette",
+  "cloudevents",
+  "doctor",
+  "egress",
+  "hls",
+  "http",
+  "locale",
+  "messageformat",
+  "messageformat-dates",
+  "messageformat-lists",
+  "messageformat-numbers",
+  "problem",
+  "redact",
+  "schedule",
+  "session",
+  "statement",
+  "token",
+  "trace",
+  "webauthn",
+  "webhook",
+  "webhook-id-token",
+  "webhook-sign",
+  "zones",
+]
+cassette = []
+cloudevents = []
+doctor = []
+egress = []
+hls = []
+http = []
+locale = []
+messageformat = []
+messageformat-dates = ["messageformat"]
+messageformat-lists = ["messageformat"]
+messageformat-numbers = ["messageformat"]
+problem = []
+redact = []
+schedule = []
+session = []
+statement = []
+token = []
+trace = []
+webauthn = []
+webhook = []
+webhook-id-token = ["webhook"]
+webhook-sign = ["webhook"]
+zones = ["schedule"]
+
+# The component itself, for a host to run. wit-bindgen's code for an export
+# holds `unsafe`, which is the crate's that exports it.
+[[example]]
+name = "lunarlight_component"
+crate-type = ["cdylib"]
+
+# What only a component is built of: anywhere else the crate is empty.
+[target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+# The surface every engine is reached through.
+lunarlight-bridge = { workspace = true, features = ["default", "fast-patterns"] }
+# Bytes in the JSON the bridge reads and answers, which are base64 there.
+lunarlight-encoding.workspace = true
+# How a value of the world's types is written as that JSON and read from it.
+# A number keeps its last digit, and a value is as deep as an engine reads
+# one, which bounds it.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json = { workspace = true, features = ["float_roundtrip", "unbounded_depth"] }
+wit-bindgen.workspace = true
+# What writes 0 over the random bytes and the answers that hold a credential.
+zeroize.workspace = true
+
+[dev-dependencies]
+# What the bridge's runners read a time with, and the URI of a TOTP secret.
+jiff.workspace = true
+lunarlight-encoding.workspace = true
+lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
+lunarlight-token.workspace = true
+serde_json.workspace = true
+
+# The bridge's runners, which cargo-machete does not read as this crate's,
+# name these.
+[package.metadata.cargo-machete]
+ignored = ["jiff", "lunarlight-token"]
+
+[lints]
+workspace = true

@@ -1,0 +1,141 @@
+/// Language tags, the ranges someone asks for, `Accept-Language`, and how
+/// systems spell a language.
+interface locale {
+  /// The parts of a tag.
+  record parts {
+    /// The whole, in its own case.
+    tag: string,
+    language: option<string>,
+    extlang: option<string>,
+    script: option<string>,
+    region: option<string>,
+    variants: list<string>,
+    extensions: option<string>,
+    private-use: option<string>,
+  }
+
+  enum direction { ltr, rtl }
+
+  /// A word a language addresses its reader with.
+  record address-word {
+    word: string,
+    exact: bool,
+    ambiguous: bool,
+    ambiguous-at-start: bool,
+  }
+
+  record address-words { formal: list<address-word>, informal: list<address-word> }
+
+  /// What is known of how a language addresses its reader. `unknown` says no
+  /// list is held, and nothing of the language.
+  variant addressing { words(address-words), one-way, unknown }
+
+  enum address { formal, informal }
+
+  /// A word of a text that addresses its reader, at the bytes of its UTF-8
+  /// from `start` to `end`, the end not included.
+  record address-mark {
+    address: address,
+    word: string,
+    ambiguous: bool,
+    start: u32,
+    end: u32,
+  }
+
+  variant address-marks { words(list<address-mark>), one-way, unknown }
+
+  /// A system that spells a language its own way.
+  enum spelling { posix, android, underscored, bcp47 }
+
+  variant refusal {
+    request,
+    too-long, not-utf8,
+    /// Each of these is of a part of the tag.
+    malformed(string), repeated(string), unregistered(string),
+    unspellable(string), no-likely-subtags(string),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// A well-formed language tag (RFC 5646), such as `nl-BE`.
+  resource tag {
+    parse: static func(text: list<u8>) -> result<tag, failure>;
+
+    /// The language a name is the English or the own name of.
+    named: static func(name: list<u8>) -> option<tag>;
+
+    text: func() -> string;
+    parts: func() -> parts;
+
+    /// The one form of the tags that mean the same.
+    canonical: func() -> tag;
+
+    /// Asks the IANA registry whether each subtag exists.
+    validate: func() -> result<_, failure>;
+
+    /// The tag with the script and region it leaves out.
+    maximize: func() -> result<tag, failure>;
+
+    /// The shortest tag that `maximize` gives the same tag for.
+    minimize: func() -> result<tag, failure>;
+
+    english-name: func() -> option<string>;
+    own-name: func() -> option<string>;
+    direction: func() -> direction;
+    addressing: func() -> addressing;
+
+    /// The words of `text` that address its reader, in their order.
+    address-marks: func(text: string) -> address-marks;
+  }
+
+  /// What someone asks for: a tag, or a pattern of one.
+  resource range {
+    parse: static func(text: list<u8>) -> result<range, failure>;
+
+    /// The range that asks for `tag` and what is more specific than it.
+    of: static func(tag: borrow<tag>) -> range;
+
+    text: func() -> string;
+    matches: func(tag: borrow<tag>) -> bool;
+  }
+
+  /// What an `Accept-Language` header asks for.
+  resource accept-language {
+    /// The header's value read, which is never refused: an entry that cannot
+    /// be read, and every entry past the first 32, is passed over.
+    read: static func(header: list<u8>) -> accept-language;
+
+    /// The ranges asked for, the most wanted first.
+    ranges: func() -> list<string>;
+
+    /// The ranges that are not acceptable.
+    refused: func() -> list<string>;
+
+    /// The place in `available` of the tag that is best.
+    lookup: func(available: list<string>) -> result<option<u32>, failure>;
+  }
+
+  /// Whether `code` is a code of ISO 639-1, in any case.
+  is-iso639-one: func(code: list<u8>) -> bool;
+
+  /// `text`, and what is left each time a subtag is dropped from its end.
+  shortened: func(text: string) -> list<string>;
+
+  /// The places of the `available` tags any of `ranges` matches.
+  filter: func(ranges: list<string>, available: list<string>) -> result<list<u32>, failure>;
+
+  /// The place of the one available tag that is best for `ranges`.
+  lookup: func(ranges: list<string>, available: list<string>) -> result<option<u32>, failure>;
+
+  /// The tags to look for, most specific first.
+  fallbacks: func(tags: list<string>) -> result<list<string>, failure>;
+
+  read-spelled: func(spelling: spelling, text: list<u8>) -> result<tag, failure>;
+
+  /// The language `text` spells, and the system that wrote it.
+  read-any-spelled: func(text: list<u8>) -> result<tuple<tag, spelling>, failure>;
+
+  write-spelled: func(spelling: spelling, tag: borrow<tag>) -> result<string, failure>;
+}

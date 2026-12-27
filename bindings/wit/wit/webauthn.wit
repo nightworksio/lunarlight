@@ -1,0 +1,69 @@
+/// A passkey registered and signed in with, on the server.
+///
+/// A configuration, a ceremony, a record, the browser's options and its
+/// response are each JSON of a schema that is not this package's: WebAuthn's
+/// own, which the browser reads and writes, or the text a caller keeps and
+/// hands back byte for byte. So each is text.
+interface webauthn {
+  variant refusal {
+    request,
+    configuration, rp-id, app-id, android-apps, origins, top-origins,
+    algorithms, formats, roots, status-list, models, lifetime, user, listed,
+    random,
+    %record, app-key, response, ceremony, expired, not-allowed, user-handle,
+    client-data, %type, challenge, origin, cross-origin, top-origin,
+    attestation-object, assertion, authenticator-data, rp-id-hash,
+    user-present, user-verified, backup-state, backup-eligible, id,
+    algorithm, public-key, unsupported-format, format-not-allowed,
+    attestation-statement, certificate, attestation-certificate, aaguid,
+    environment, attestation-algorithm, pub-area, attested-key, key-id,
+    cert-info, nonce, key-description, software, security-level,
+    root-of-trust, android-app, attestation-signature, revoked,
+    models-expired, model, model-status, chain, no-root, signature, counter,
+    unverifiable,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// The person a passkey is registered for.
+  record user { id: list<u8>, name: string, display-name: string }
+
+  /// A ceremony begun: the options the browser is handed, and the ceremony
+  /// the caller keeps until it answers.
+  record begun { options: string, ceremony: string }
+
+  record registered {
+    %record: string,
+    user-verified: bool,
+    extensions: option<list<u8>>,
+  }
+
+  record authenticated {
+    /// The record brought up to date, to keep in place of the one handed.
+    %record: string,
+    user-verified: bool,
+    counter-regressed: bool,
+    extensions: option<list<u8>>,
+  }
+
+  /// Whether a configuration describes a relying party that can hold.
+  configuration: func(configuration: string) -> result<_, failure>;
+
+  /// A registration begun at `now`, in milliseconds since the Unix epoch,
+  /// its challenge drawn from `random`, 32 bytes of the host's.
+  begin-registration: func(configuration: string, now: s64, user: user, excluded: list<string>, random: list<u8>) -> result<begun, failure>;
+
+  begin-authentication: func(configuration: string, now: s64, allowed: list<string>, random: list<u8>) -> result<begun, failure>;
+
+  finish-registration: func(configuration: string, ceremony: string, response: string, now: s64) -> result<registered, failure>;
+
+  finish-authentication: func(configuration: string, ceremony: string, response: string, %record: string, now: s64) -> result<authenticated, failure>;
+
+  /// A credential record read, and written again.
+  %record: func(json: string) -> result<string, failure>;
+
+  /// A ceremony read, and written again.
+  ceremony: func(json: string) -> result<string, failure>;
+}

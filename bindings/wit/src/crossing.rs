@@ -1,0 +1,302 @@
+//! What every interface shares: a value of the world's types written as the
+//! JSON the bridge reads, the secrets it holds lent beside it, and what the
+//! bridge answers read back.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use lunarlight_bridge::{Failure, secret};
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value, json};
+
+use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
+pub(crate) use crate::quiet::quiet;
+use crate::secret::Held;
+
+thread_local! {
+    /// The secrets of the value being written, or of the answer being read,
+    /// each at the place the JSON names it by. A component runs one call at
+    /// a time, and each writes or reads its own from the first.
+    static PLACED: RefCell<Vec<Rc<secret::Secret>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// As deep as a request is written. The bridge reads none as deep as this,
+/// and refuses it: written all the same, a deeper one would exhaust the
+/// component's stack, and the trap would end the instance.
+pub(crate) const DEEPEST: usize = 128;
+
+/// A secret is written as its place among those the call lends.
+impl Serialize for SecretBorrow<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let held = Rc::clone(&self.get::<Held>().0);
+        let place = PLACED.with_borrow_mut(|placed| {
+            placed.push(held);
+            placed.len().saturating_sub(1)
+        });
+        place.serialize(serializer)
+    }
+}
+
+/// No JSON the bridge answers holds a secret a call was lent.
+impl<'de> Deserialize<'de> for SecretBorrow<'_> {
+    fn deserialize<D: Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
+        Err(D::Error::custom("a secret that is lent is never answered"))
+    }
+}
+
+/// No request holds a secret the component answered: it lends one.
+impl Serialize for Secret {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_none()
+    }
+}
+
+/// A secret the bridge answers by its place, as a handle of its own.
+impl<'de> Deserialize<'de> for Secret {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let place = usize::deserialize(deserializer)?;
+        PLACED
+            .with_borrow(|placed| placed.get(place).map(Rc::clone))
+            .map(|held| Self::new(Held(held)))
+            .ok_or_else(|| D::Error::custom("the answer names a secret that is not there"))
+    }
+}
+
+/// A request of the bridge's: its JSON, and the secrets it names by their
+/// place.
+pub(crate) struct Request {
+    pub(crate) json: Value,
+    lent: Vec<Rc<secret::Secret>>,
+}
+
+impl Request {
+    /// The request `value` is, with nothing where a value has none.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where a document in it is not JSON,
+    /// a number is not finite, or a name is given twice.
+    pub(crate) fn of(value: &impl Serialize) -> Result<Self, Failure> {
+        quiet();
+        PLACED.with_borrow_mut(Vec::clear);
+        let json = serde_json::to_value(value);
+        // Taken before a refusal too: a secret kept here would outlive the
+        // handle its host drops.
+        let lent = PLACED.take();
+        // What `shapes` refuses with quotes nothing of the value.
+        let json = json.map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+        Ok(Self {
+            json: bare(json),
+            lent,
+        })
+    }
+
+    /// The same, saying `value` under `name` as well.
+    pub(crate) fn with(mut self, name: &str, value: impl Into<Value>) -> Self {
+        if let Value::Object(fields) = &mut self.json {
+            fields.insert(name.to_owned(), value.into());
+        }
+        self
+    }
+
+    /// Has the field `name` stand under `renamed`.
+    pub(crate) fn renamed(&mut self, name: &str, renamed: &str) {
+        if let Value::Object(fields) = &mut self.json
+            && let Some(field) = fields.remove(name)
+        {
+            fields.insert(renamed.to_owned(), field);
+        }
+    }
+
+    /// Has the field `name` stand in the object `owner`, under `renamed`.
+    pub(crate) fn within(&mut self, owner: &str, name: &str, renamed: &str) {
+        let Value::Object(fields) = &mut self.json else {
+            return;
+        };
+        let field = fields.remove(name);
+        if let (Some(field), Some(Value::Object(owner))) = (field, fields.get_mut(owner)) {
+            owner.insert(renamed.to_owned(), field);
+        }
+    }
+
+    /// Its JSON, as the bridge reads it.
+    pub(crate) fn text(&self) -> String {
+        self.json.to_string()
+    }
+
+    /// The secrets it names, lent to the call.
+    pub(crate) fn secrets(&self) -> Vec<&secret::Secret> {
+        self.lent.iter().map(Rc::as_ref).collect()
+    }
+}
+
+/// `value` without the fields that hold nothing: the bridge takes a field
+/// left out for its default, wherever it is.
+fn bare(value: Value) -> Value {
+    match value {
+        Value::Object(fields) => fields
+            .into_iter()
+            .filter(|(_, field)| !field.is_null())
+            .map(|(name, field)| (name, bare(field)))
+            .collect(),
+        Value::Array(items) => items.into_iter().map(bare).collect(),
+        other => other,
+    }
+}
+
+/// What the bridge answered as the JSON `text`, read as a type of the world.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `unanswered` where it is of another shape, which is
+/// a fault of this crate's and quotes nothing of the answer.
+pub(crate) fn answered<T: DeserializeOwned>(text: &str) -> Result<T, Failure> {
+    // An answer holds a value as deep as the engine reads one, which is
+    // bounded there.
+    let mut reader = serde_json::Deserializer::from_str(text);
+    reader.disable_recursion_limit();
+    T::deserialize(&mut reader).map_err(|_| unread())
+}
+
+/// The same, where the answer names `secrets` by their place.
+///
+/// # Errors
+///
+/// As [`answered`].
+pub(crate) fn answered_with<T: DeserializeOwned>(
+    text: &str,
+    secrets: &[secret::Secret],
+) -> Result<T, Failure> {
+    PLACED.set(secrets.iter().cloned().map(Rc::new).collect());
+    let read = answered(text);
+    PLACED.with_borrow_mut(Vec::clear);
+    read
+}
+
+/// The fields of an object the bridge answered, each read as a type of the
+/// world on its own.
+pub(crate) struct Answer(Map<String, Value>);
+
+impl Answer {
+    /// The fields of the object `text` writes.
+    ///
+    /// # Errors
+    ///
+    /// As [`answered`].
+    pub(crate) fn of(text: &str) -> Result<Self, Failure> {
+        answered(text).map(Self)
+    }
+
+    /// The field `name`, or nothing where it is not there, as `T`.
+    ///
+    /// # Errors
+    ///
+    /// As [`answered`].
+    pub(crate) fn field<T: DeserializeOwned>(&mut self, name: &str) -> Result<T, Failure> {
+        let field = self.0.remove(name).unwrap_or_default();
+        serde_json::from_value(field).map_err(|_| unread())
+    }
+
+    /// The text at `name`, which is a secret, as a handle.
+    ///
+    /// # Errors
+    ///
+    /// As [`answered`].
+    pub(crate) fn secret(&mut self, name: &str) -> Result<Secret, Failure> {
+        self.field(name).map(held)
+    }
+}
+
+/// The secret whose value is `text`, as a handle.
+pub(crate) fn held(text: String) -> Secret {
+    Secret::new(Held(Rc::new(secret::Secret::of_text(text, None))))
+}
+
+/// The value of the secret `lent`, as the text it is.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it is not UTF-8.
+pub(crate) fn exposed<'a>(lent: &SecretBorrow<'a>) -> Result<&'a str, Failure> {
+    std::str::from_utf8(lent.get::<Held>().0.expose())
+        .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))
+}
+
+/// That an answer is of a shape the world has no type for.
+pub(crate) fn unread() -> Failure {
+    Failure::new(
+        Failure::UNANSWERED,
+        "the engine answered what the world has no type for",
+    )
+}
+
+/// The kind `failure` is of, as a variant of the world: the case that holds
+/// what it is `about` where there is one, the case of its name alone, and
+/// `other` where the world has neither.
+pub(crate) fn kind<K: DeserializeOwned>(
+    failure: &Failure,
+    about: Option<Value>,
+    other: fn(String) -> K,
+) -> K {
+    about
+        .and_then(|about| serde_json::from_value(json!({ failure.kind: about })).ok())
+        .or_else(|| serde_json::from_value(failure.kind.into()).ok())
+        .unwrap_or_else(|| other(failure.kind.to_owned()))
+}
+
+/// Has a failure of the bridge's be a `$failure` of the world's, a record of
+/// its kind, a case of `$refusal` that holds what else the failure says, or
+/// nothing, and its message.
+macro_rules! refused {
+    ($failure:ident, $refusal:ident) => {
+        impl From<lunarlight_bridge::Failure> for $failure {
+            fn from(failure: lunarlight_bridge::Failure) -> Self {
+                let says = !failure.detail.is_empty();
+                let about = says.then(|| failure.detail.clone().into());
+                Self {
+                    kind: $crate::crossing::kind(&failure, about, $refusal::Other),
+                    message: failure.message,
+                }
+            }
+        }
+    };
+}
+
+/// The number at `name` of what `failure` says, where it says one.
+pub(crate) fn number(failure: &Failure, name: &str) -> Option<u32> {
+    let number = failure.detail.get(name)?.as_u64()?;
+    u32::try_from(number).ok()
+}
+
+/// The text at `name` of what `failure` says, where it says one.
+pub(crate) fn text(failure: &Failure, name: &str) -> Option<String> {
+    Some(failure.detail.get(name)?.as_str()?.to_owned())
+}
+
+/// `items`, texts or pairs of them, as the JSON list the bridge reads.
+pub(crate) fn listed(items: &impl Serialize) -> String {
+    json!(items).to_string()
+}
+
+/// What a port of the host's answered, as the bridge's question loop reads
+/// it.
+pub(crate) fn ported(answer: Result<impl Serialize, String>) -> String {
+    match answer {
+        Ok(answer) => json!({ "ok": answer }),
+        Err(kind) => json!({ "error": kind }),
+    }
+    .to_string()
+}
+
+/// `count` as the world counts, or the most it counts to: a component's
+/// memory holds no more of anything.
+pub(crate) fn counted(count: usize) -> u32 {
+    count.try_into().unwrap_or(u32::MAX)
+}
+
+/// `count` of the world as a length, which holds it on every machine a
+/// component runs on.
+pub(crate) fn length(count: u32) -> usize {
+    usize::try_from(count).unwrap_or(usize::MAX)
+}

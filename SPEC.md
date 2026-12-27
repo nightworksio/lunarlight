@@ -289,7 +289,7 @@ moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lamb
 moth derive  moth-derive
 umbrella     lunarlight
 bindings     .0 bridge
-             .1 php (ext-lunarlight) · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
+             .1 php (ext-lunarlight) · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm) · wit
 harnesses    fuzz · redact-probe
 tools        check · shots · bundle · ask
 ```
@@ -423,9 +423,9 @@ layer's feature.
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
 above it. They may use any component and the `lunarlight` crate, and none
-uses them. `php`, `c`, `python` and `wasm` reach every engine through
-`bridge`, the surface of JSON and bytes that a binding to any language is
-a layer over, and stand a rank above it.
+uses them. `php`, `c`, `python`, `wasm` and `wit` reach every engine
+through `bridge`, the surface of JSON and bytes that a binding to any
+language is a layer over, and stand a rank above it.
 
 Above the harnesses, the tools: programs a project that builds on
 Lunarlight runs, made of components (`check`, `shots`,
@@ -605,6 +605,8 @@ in every language.
   it.
 - **The module.** It cannot unwind, so a panic there traps, and a
   TypeScript package throws its `Fault` for the trap.
+- **The component.** It traps as the module does, and its host ends the
+  instance. Its panic hook writes nothing.
 - **The extension.** It throws an `Error` whose message is that one. Each
   handler it writes catches a panic itself, and the `Error` ext-php-rs
   throws for a panic it catches in a handler of its own is said again in
@@ -713,6 +715,26 @@ it.
 - Its vectors are the bridge's own runners, answered through the C ABI:
   each request lent as a C caller lends it and each answer read back from
   what the library handed over.
+
+#### WIT: `bindings/wit`
+
+- `lunarlight-wit` is the engines the bridge carries as a WebAssembly
+  component for `wasm32-wasip2`, for a host or an application of any
+  language that speaks WIT, Spin, wasmCloud and wasmtime among them. Its
+  world is the package `nightworksio:lunarlight`, an interface for each
+  component, and it imports nothing of the kit's.
+- What crosses is typed: a record, a variant for the kinds of a failure,
+  and a resource where a value has a life. A `secret` is a resource nothing
+  prints, lent as a borrow and read with `expose` alone. A text that is
+  JSON itself, an event's data or an issuer's keys, crosses as its text,
+  since WIT has no type that holds itself.
+- A port only the host can answer is a step: a call answers `done` or
+  `asks`, whose resource says what it asks and takes the answer.
+- The WIT package has a version of its own, and `world.wit` says what
+  breaks it. A test holds the world to the bridge: a module or a function
+  of the bridge's with no counterpart fails, unless a list says why.
+- Its vectors are the bridge's own runners, built into a component that
+  imports the world, composed with this one and run under wasmtime.
 
 #### Python: `bindings/python` + `packages/python`
 

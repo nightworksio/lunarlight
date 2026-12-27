@@ -1,0 +1,108 @@
+/// A problem's document and exit code, and the waits of a retry.
+interface problem {
+  enum severity { advisory, warning, error, critical }
+
+  /// Where a problem stands with respect to being put right.
+  enum state { actionable, guided, remediable, unknown, suppressed }
+
+  /// What a step came to.
+  enum came { done, skipped, failed, not-reached }
+
+  /// A code as a registry declares it.
+  record declared {
+    code: string,
+    status: u16,
+    title: string,
+    docs: string,
+    severity: severity,
+    /// What a process that ends on it exits with, or none for 1.
+    exit: option<u8>,
+    /// What the code means, whatever happened.
+    means: option<string>,
+  }
+
+  /// Something else to do. Any credential in `place`, where it is done, is
+  /// withheld from the document.
+  record remedy { action: string, place: option<string> }
+
+  /// A step of the work a problem ended part-way.
+  record step {
+    name: string,
+    came: came,
+    /// A word of the application's own that says why.
+    because: option<string>,
+    /// Whether going back does not undo what it did.
+    lasting: bool,
+  }
+
+  record problem {
+    declared: declared,
+    /// The URL of the registry's index.
+    index: string,
+    what: string,
+    means: string,
+    todo: string,
+    /// What is told whoever runs the service, and is no part of the document.
+    detail: option<string>,
+    retry-after-ms: option<u64>,
+    state: state,
+    /// Where what there is to do is done.
+    todo-at: option<string>,
+    /// What else there is to do, the most likely first.
+    remedies: list<remedy>,
+    /// The steps of the work it ended, in their order.
+    steps: list<step>,
+    /// Whether the document says that there is a detail, and not what.
+    marking-detail: bool,
+    /// The extension members, each a name and the JSON text of its value.
+    members: list<tuple<string, string>>,
+  }
+
+  variant refusal {
+    request,
+    name, reserved, repeated, too-many, too-long, too-deep, json,
+    out-of-range,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string }
+
+  /// A problem's document, RFC 9457's, as its JSON text, and its exit code.
+  record written { document: string, exit: u8 }
+
+  record said-once {
+    code: string,
+    what: string,
+    times: u32,
+    /// How often it came, in words, where it came more than once.
+    said: option<string>,
+  }
+
+  /// The waits between tries.
+  record backoff { first-ms: u64, longest-ms: u64, jitter: bool }
+
+  record again {
+    /// The wait before trying again, or none where there is no other try.
+    wait-ms: option<u64>,
+    /// How the failure reads after the attempts so far.
+    said: option<string>,
+  }
+
+  /// The document of the first of `chain`, each of the rest the cause of the
+  /// one before it: a record cannot hold one of its own type, so a problem
+  /// and its causes are a list.
+  document: func(chain: list<problem>) -> result<written, failure>;
+
+  /// Problems each said once, in the order they first came. Each is a chain,
+  /// as `document` takes one.
+  folded: func(problems: list<list<problem>>) -> result<list<said-once>, failure>;
+
+  /// Whether what is declared about a code explains it, and its exit is a
+  /// failure's.
+  explained: func(declared: declared) -> result<bool, failure>;
+
+  /// What a retry comes to after `attempt` of its `attempts`, spread by
+  /// `draw`, two random bytes, where its waits have jitter.
+  retry: func(attempts: u32, backoff: option<backoff>, attempt: u32, draw: option<u64>) -> result<again, failure>;
+}

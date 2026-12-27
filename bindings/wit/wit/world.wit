@@ -1,0 +1,61 @@
+/// The engines of Lunarlight as interfaces of the component model, one for
+/// each component, so an application in any language that is built into a
+/// component, or that runs one, calls them with values of its own types.
+///
+/// Every type says what a value is: a record for what has parts, a variant
+/// for what is one of several, a resource for what has a life. A value of
+/// JSON is text where it is any value at all, such as the value a redactor
+/// cleans or the key set an issuer publishes: a WIT type holds no value of
+/// its own type, so none can say one.
+///
+/// A credential a host hands over crosses as a `secret` of the interface of
+/// that name. None is answered as text, but where it is part of a text that
+/// is asked for: the signed address of a playlist, or a playlist written
+/// again with one.
+///
+/// # Versions
+///
+/// The package has a version of its own, which says what a component built
+/// against it can still call. These break it, and take the next minor
+/// version while it is 0.x, and the next major one from 1.0.0:
+///
+/// - a name that is taken out or named otherwise;
+/// - a function that takes or answers another type;
+/// - a field more in a record, or a case more in a variant or an enum: each
+///   is another type to the component model, for whoever takes it and
+///   whoever gives it.
+///
+/// A new interface, a new function and a new resource break nothing, and
+/// take the next patch version while it is 0.x, and the next minor one from
+/// 1.0.0. So a kind an engine learns between two versions of the package is
+/// answered as `other`, by its name, until a version has a case for it.
+package nightworksio:lunarlight@0.1.0;
+
+/// Every component `lunarlight-bridge` carries.
+world lunarlight {
+  export carried;
+  export secret;
+  export cassette;
+  export cloudevents;
+  export doctor;
+  export egress;
+  export hls;
+  export http;
+  export locale;
+  export messageformat;
+  export problem;
+  export redact;
+  export schedule;
+  export session;
+  export statement;
+  export token;
+  export trace;
+  export webauthn;
+  export webhook;
+}
+
+/// What the component carries.
+interface carried {
+  /// Each component, and each part of one, by its name, with its version.
+  versions: func() -> list<tuple<string, string>>;
+}

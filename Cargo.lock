@@ -4633,6 +4633,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-wit"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-bridge",
+ "lunarlight-encoding",
+ "lunarlight-testkit",
+ "lunarlight-token",
+ "serde",
+ "serde_json",
+ "wit-bindgen 0.64.1",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-workflow"
 version = "0.0.0"
 dependencies = [

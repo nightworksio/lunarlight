@@ -1,0 +1,138 @@
+/// A bank's export read, whichever format it is in, and its self-check.
+interface statement {
+  /// A format that is read.
+  enum format {
+    camt052, camt053, camt054, mt940, coda, paypal-csv, asn-csv, ing-nl-csv,
+    n26-csv, revolut-csv,
+  }
+
+  /// The limits that are lowered or raised, each its default where it is
+  /// left out.
+  record limits {
+    bytes: option<u64>,
+    line: option<u64>,
+    lines: option<u64>,
+    field: option<u64>,
+    cells: option<u64>,
+    file-cells: option<u64>,
+    entries: option<u64>,
+    depth: option<u64>,
+  }
+
+  /// What a file is read with.
+  record options {
+    /// The format it is read as, or none for the one it is detected to be.
+    format: option<format>,
+    /// The year it is read in, which settles a year of two digits: a
+    /// component reads no clock.
+    year: s64,
+    limits: limits,
+  }
+
+  /// An amount of one currency, in whole minor units, positive where it
+  /// came in.
+  record money { minor: s64, currency: string }
+
+  record account { number: string, currency: option<string> }
+
+  /// The days a statement covers, each `YYYY-MM-DD`.
+  record period { %from: string, to: string }
+
+  record balance { amount: money, date: string }
+
+  enum direction { credit, debit }
+
+  record counterparty {
+    name: option<string>,
+    account: option<string>,
+    bic: option<string>,
+  }
+
+  /// One movement on the account.
+  record entry {
+    booked: string,
+    value-date: option<string>,
+    amount: money,
+    direction: direction,
+    /// What the account itself moved by, where the file states it apart.
+    settled: option<money>,
+    counterparty: option<counterparty>,
+    remittance: option<string>,
+    end-to-end-id: option<string>,
+    bank-reference: option<string>,
+    kind: option<string>,
+    /// What the file states that no other field holds, by its name.
+    raw: list<tuple<string, string>>,
+  }
+
+  record counted { count: u32 }
+
+  record lines { lines: list<u32> }
+
+  /// What a reader noticed besides.
+  variant remark {
+    closing-unreadable,
+    not-booked(counted),
+    orphaned(counted),
+    unsettled(lines),
+    unreadable(lines),
+  }
+
+  record statement {
+    account: option<account>,
+    id: option<string>,
+    sequence: option<string>,
+    period: option<period>,
+    opening: option<balance>,
+    closing: option<balance>,
+    entries: list<entry>,
+    remarks: list<remark>,
+  }
+
+  /// Why a statement could not be checked against itself.
+  enum unchecked { no-opening, no-closing, currencies, out-of-range }
+
+  record unbalanced { difference: money }
+
+  /// Whether a statement adds up. One that does not is read all the same.
+  variant check {
+    balanced,
+    unchecked(unchecked),
+    unbalanced(unbalanced),
+  }
+
+  record statements {
+    format: format,
+    statements: list<statement>,
+    /// The check of each statement, in their order.
+    checks: list<check>,
+  }
+
+  variant refusal {
+    /// The options name a year or a limit no reader takes.
+    request,
+    too-large, line-too-long, too-many-lines, field-too-long, too-many-cells,
+    too-many-file-cells, too-many-entries, too-deep, unreadable, not-text,
+    dtd, entity, not-this-format, malformed, bad-total, bad-amount,
+    amount-out-of-range, bad-date, bad-currency, bad-direction, no-account,
+    no-currency, no-date, missing-column, duplicate-column, ragged-row,
+    unknown-event, unsupported-language,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  /// Why a file was not read, in words that quote nothing of it.
+  record failure { kind: refusal, message: string }
+
+  /// The format `bytes` are in, without reading the whole file.
+  detect: func(bytes: list<u8>) -> option<format>;
+
+  /// Every format, in the order `detect` tries them.
+  formats: func() -> list<format>;
+
+  /// The options checked as `read-statements` checks them, with no file.
+  check-options: func(options: options) -> result<_, failure>;
+
+  /// Every statement of the file, and the check of each.
+  read-statements: func(bytes: list<u8>, options: options) -> result<statements, failure>;
+}

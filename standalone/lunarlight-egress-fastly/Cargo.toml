@@ -31,6 +31,8 @@ unimplemented = "deny"
 # can fire only on what a macro of another crate writes; the main workspace
 # allows it for the code `wit_bindgen::generate!` writes.
 same_length_and_capacity = "allow"
+# The same of a type that macro derives `Deserialize` for.
+unsafe_derive_deserialize = "allow"
 
 [package]
 name = "lunarlight-egress-fastly"

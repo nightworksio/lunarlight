@@ -1,0 +1,110 @@
+/// Where a connection may be made, judged by a policy before it is made.
+interface egress {
+  use secret.{secret, text, answered-text, misdirected};
+
+  /// Where a connection may lead: `names-unchecked` judges what the host is
+  /// written as alone, and `internal-allowed` lets it lead anywhere.
+  enum outward { only, names-unchecked, internal-allowed }
+
+  /// What becomes of a special-use name such as `printer.local`.
+  enum special-use { refused, looked-up }
+
+  record rules {
+    outward: outward,
+    /// The only hosts a connection may lead to, or none for any.
+    hosts: option<list<string>>,
+    special-use: special-use,
+    /// The hosts of one label a connection may lead to wherever they are.
+    one-label: list<string>,
+    /// This host's own addresses, which no connection leads back to.
+    %own: list<string>,
+  }
+
+  record dial {
+    host: string,
+    port: u16,
+    tls: bool,
+    /// Whether its secrets may be written before it is secured.
+    cleartext: bool,
+    /// The addresses it is held to already.
+    held: option<list<string>>,
+  }
+
+  /// The opening of a WebSocket.
+  record handshake {
+    url: text,
+    headers: list<tuple<string, text>>,
+    /// Whether it may be sent with no TLS.
+    cleartext: bool,
+    held: option<list<string>>,
+  }
+
+  /// A dial as it may be made: to these addresses and nothing else, or
+  /// wherever the host leads where the policy holds it to none.
+  record dialled { host: string, addresses: option<list<string>> }
+
+  record opened { url: answered-text, addresses: option<list<string>> }
+
+  /// Why an entry of a list of hosts is none.
+  record misnamed { place: u32, reason: string, at: u32 }
+
+  variant refusal {
+    request,
+    not-a-host(misnamed),
+    host, port,
+    nameless, addressed, unresolved, nowhere, internal, special-use,
+    one-label, unlisted, cleartext, %own,
+    /// A secret it carries is bound to other hosts.
+    misdirected(misdirected),
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  /// Why a connection is not made, in words that name no address, and no
+  /// host but the one a secret would have gone to.
+  record failure { kind: refusal, message: string }
+
+  /// What a judgement comes to: it is done, or it asks what a name stands
+  /// for.
+  variant dialing {
+    done(result<dialled, failure>),
+    asks(dialing-lookup),
+  }
+
+  variant opening {
+    done(result<opened, failure>),
+    asks(opening-lookup),
+  }
+
+  /// A judgement that waits for the addresses of a name. Dropped, it ends.
+  resource dialing-lookup {
+    host: func() -> string;
+
+    /// Goes on with every address the name stands for, or with the kind of
+    /// the resolver's failure, in lower-case letters, digits and `_`.
+    answer: static func(lookup: dialing-lookup, addresses: result<list<string>, string>) -> dialing;
+  }
+
+  resource opening-lookup {
+    host: func() -> string;
+    answer: static func(lookup: opening-lookup, addresses: result<list<string>, string>) -> opening;
+  }
+
+  /// A policy, made once and asked of each connection.
+  resource policy {
+    new: static func(rules: rules) -> result<policy, failure>;
+
+    /// Judges a dial whose protocol writes the secrets `writes` once it is
+    /// open, each held to the hosts it is bound to before a name is looked up.
+    /// A plain dial writes them once it is secured, unless `cleartext` says
+    /// that it writes them before. One that is written before TLS starts
+    /// without that is not caught: refusing every plain dial would refuse
+    /// `STARTTLS` with it.
+    dialing: func(dial: dial, writes: list<borrow<secret>>) -> dialing;
+
+    opening: func(handshake: handshake) -> opening;
+  }
+
+  /// The ranges a policy refuses as internal, in CIDR notation.
+  internal-ranges: func() -> list<string>;
+}

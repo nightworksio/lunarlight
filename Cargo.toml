@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/bridge", "bindings/c", "bindings/wasm"]
+members = ["crates/*", "bindings/bridge", "bindings/c", "bindings/wasm", "bindings/wit"]
 # Every workspace of its own that lunarlight-arch's table lists stands apart
 # from this one (ADR-0006). The fuzz harness builds on nightly with a
 # sanitizer and must not inherit the lints below, since reaching a panic is
@@ -497,6 +497,10 @@ unimplemented = "deny"
 # the bindings build each list and string the host hands over with the same
 # length and capacity, which is what the host's allocation has.
 same_length_and_capacity = "allow"
+# The same of a type that macro derives `Deserialize` for: its unsafe methods
+# are the macro's own, for a case's number on the wire, and none is on a type
+# this workspace writes.
+unsafe_derive_deserialize = "allow"
 
 [profile.dev]
 debug = "line-tables-only"

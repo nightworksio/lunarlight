@@ -226,6 +226,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-c",
             "lunarlight-python",
             "lunarlight-wasm",
+            "lunarlight-wit",
             "lunarlight",
             "lunarlight-fuzz",
             "lunarlight-redact-probe",
@@ -566,7 +567,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
     assert_eq!(ranked(Layer::MothFeatures), [("moth-mcp", 1)]);
     assert_eq!(
         ranked(Layer::Bindings),
-        [("php", 1), ("c", 1), ("python", 1), ("wasm", 1)]
+        [("php", 1), ("c", 1), ("python", 1), ("wasm", 1), ("wit", 1)]
     );
     let elsewhere: Vec<&str> = COMPONENTS
         .iter()
