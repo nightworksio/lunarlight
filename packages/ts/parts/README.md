@@ -24,11 +24,20 @@ list.row('row-2001'); // { id, role: 'option', 'aria-posinset': '2002', tabindex
 // The row that has the focus is taken away, and its neighbour gets it.
 const left = rows.filter((key) => key !== 'row-2001');
 list.change(left, 40_000).moved?.key; // 'row-2002'
+
+// The page is left and come back to, and the list is made anew.
+const mark = list.mark({ top: 40_000, height: 600 });
+const anew = new List('messages', 'listbox', left, { guess: 20 });
+anew.resume(mark, 600).top; // 40000, with 'row-2002' the active one
 ```
 
 - `List` keeps which row is active and how high each is by the row's key.
   Drawing, walking and measuring cost the same in a list of any length, up
   to `MOST_ROWS`.
+- A `Mark` is a plain value that JSON writes, and `markOf` reads what was
+  kept, or answers nothing where it is no mark. `resume` puts the row that
+  was active where it stood before any is measured, or its neighbour where it
+  is gone.
 - `settle` answers where the focus goes after an action, by a `Plan`: the
   first of the places the caller names that is in the page.
 - `dialogAttributes`, `Tabs`, `region` with `Notices`, and

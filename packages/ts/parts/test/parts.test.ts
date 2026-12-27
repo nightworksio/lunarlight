@@ -15,6 +15,7 @@ import {
     MOST_DRAWN,
     MOST_HEIGHT,
     MOST_ROWS,
+    type Mark,
     Notices,
     PartsError,
     ROLES,
@@ -26,11 +27,13 @@ import {
     dialogAttributes,
     fieldAttributes,
     id,
+    markOf,
     region,
     settle,
     stepOf,
     written,
 } from '../src/index.ts';
+import { MOST_NUMBER } from '../src/mark.ts';
 import { AGAIN } from '../src/notice.ts';
 
 /** The rows `a`, `b`, `c` and so on, as many as `text` has letters, each ten high. */
@@ -225,6 +228,142 @@ test('a row that is gone hands it to its neighbour', () => {
     expect(named.change(['x', ''], 0).moved?.key).toBe('x');
     const idle = listed('ab').change([], 0);
     expect(idle).toEqual({ top: 0, moved: undefined, emptied: false });
+});
+
+/** A mark of the rows `text`, each ten high, scrolled `into` the first. */
+function marked(
+    active: string | undefined,
+    at: number,
+    first: number,
+    into: number,
+    text: string,
+): Mark {
+    return { active, at, first, into, rows: Array.from(text, (key) => ({ key, height: 10 })) };
+}
+
+test('a list says where a person is in it', () => {
+    const list = listed('abcdefghij');
+    const at = (top: number, height: number): Mark => list.mark({ top, height, beyond: 900 });
+    expect(at(23, 25)).toEqual(marked(undefined, 0, 2, 3, 'cde'));
+    list.go('i');
+    expect(at(20, 20)).toEqual(marked('i', 8, 2, 0, 'cd'));
+    expect(at(20, 21)).toEqual(marked('i', 8, 2, 0, 'cde'));
+    expect(at(60, 0)).toEqual(marked('i', 8, 6, 0, 'g'));
+    expect(at(900, 25)).toEqual(marked('i', 8, 9, 810, 'j'));
+    expect(at(-5, 25).into).toBe(0);
+    list.measure('c', 900);
+    expect(at(15, 25).rows).toEqual([
+        { key: 'b', height: 10 },
+        { key: 'c', height: 900 },
+    ]);
+    const keys = Array.from({ length: 2_000 }, (_, row) => String(row));
+    const low = new List('l', 'list', keys, { guess: 0 });
+    const drawn = low.mark({ top: 7, height: 1_000 }).rows;
+    expect([drawn.length, drawn[0]?.key]).toEqual([MOST_DRAWN, '7']);
+});
+
+test('a list made anew is come back to before a row is measured', () => {
+    const keys = Array.from({ length: 5_000 }, (_, row) => String(row));
+    const left = new List('l', 'list', keys, { guess: 20 });
+    // Rows of unlike heights, from 20 to 109.
+    for (const [row, key] of keys.entries()) {
+        left.measure(key, 20 + ((row * 37) % 90));
+    }
+    left.go('4991');
+    const top = (left.top('4991') ?? 0) - 311;
+    // As an application keeps it, and reads it again.
+    const kept = JSON.stringify(left.mark({ top, height: 600 }));
+    const mark = markOf(JSON.parse(kept)) ?? marked(undefined, 0, 0, 0, '');
+    expect(mark.rows.length).toBeLessThan(20);
+
+    const anew = new List('l', 'list', keys, { guess: 20 });
+    const back = anew.resume(mark, 600);
+    expect([back.moved, back.emptied, anew.active]).toEqual([undefined, false, '4991']);
+    expect(anew.top('4991')).toBe(back.top + 311);
+    expect(anew.mark({ top: back.top, height: 600 })).toEqual(mark);
+    const then = left.draw({ top, height: 600 });
+    const { first, end, kept: held } = anew.draw({ top: back.top, height: 600 });
+    expect([first, end, held]).toEqual([then.first, then.end, undefined]);
+    // There is room below for the row to stand there.
+    expect(back.top + 600).toBeLessThanOrEqual(anew.height);
+});
+
+test('a neighbour stands where a row that is gone stood', () => {
+    const back = (text: string, mark: Mark, height = 25): unknown => {
+        const { top, moved, emptied } = listed(text).resume(mark, height);
+        return [top, moved?.key, emptied];
+    };
+    const stood = marked('e', 4, 3, 4, 'def');
+    expect(back('abcdefghij', stood)).toEqual([34, undefined, false]);
+    expect(back('abcdfghij', stood)).toEqual([34, 'f', false]);
+    // With none after it, and with none of them there.
+    expect(back('abcdghij', stood)).toEqual([24, 'd', false]);
+    expect(back('abcghijk', stood)).toEqual([34, 'h', false]);
+    expect(back('ab', stood)).toEqual([0, 'b', false]);
+    expect(back('a', stood)).toEqual([0, 'a', false]);
+    expect(back('', stood)).toEqual([0, undefined, true]);
+    expect(back('', marked(undefined, 0, 0, 0, ''))).toEqual([0, undefined, false]);
+    // Partly past the top of the view, which another in its place is not.
+    const past = marked('d', 3, 3, 4, 'def');
+    expect(back('abcdefghij', past)).toEqual([34, undefined, false]);
+    expect(back('abcefghijk', past)).toEqual([30, 'e', false]);
+    expect(back('xabcefghij', past)).toEqual([40, 'e', false]);
+    const none = marked(undefined, 0, 3, 4, 'def');
+    expect(back('abcefghijk', none)).toEqual([30, undefined, false]);
+    // Out of view, where the rows that were in it are kept.
+    const away = marked('b', 1, 5, 4, 'fgh');
+    expect(back('abcdefghij', away)).toEqual([54, undefined, false]);
+    expect(back('acdefghijk', away)).toEqual([44, 'c', false]);
+    expect(back('fgh', marked('b', 9, 0, 4, 'fgh'))).toEqual([4, 'h', false]);
+    const low = marked('e', 4, 2, 0, 'cdefg');
+    expect(back('abcd', low)).toEqual([10, 'd', false]);
+    expect(back('efghij', low)).toEqual([0, undefined, false]);
+    // In a view too low for the place it stood at.
+    expect(back('abcdefghij', low, 21)).toEqual([20, undefined, false]);
+    expect(back('abcdefghij', low, 20)).toEqual([30, undefined, false]);
+    expect(back('abcdefghij', low, 5)).toEqual([40, undefined, false]);
+});
+
+test('what is no mark is not read as one', () => {
+    const mark = {
+        active: 'a',
+        at: MOST_NUMBER,
+        first: 0,
+        into: 4,
+        rows: [{ key: 'a', height: 2 }],
+    };
+    expect(markOf(mark)).toEqual(mark);
+    const none = { at: 0, first: 0, into: 0, rows: [] };
+    expect(markOf(none)).toEqual({ ...none, active: undefined });
+    for (const other of [
+        null,
+        undefined,
+        7,
+        'mark',
+        {},
+        { ...mark, active: 7 },
+        { ...mark, active: null },
+        { ...mark, at: '1' },
+        { ...mark, at: MOST_NUMBER + 1 },
+        { ...mark, first: 1.5 },
+        { ...mark, into: -1 },
+        { ...mark, rows: 'ab' },
+        { ...mark, rows: [7] },
+        { ...mark, rows: [null] },
+        { ...mark, rows: [...mark.rows, { key: 'b' }] },
+        { ...mark, rows: [{ key: 'b', height: Number.NaN }] },
+        { ...mark, rows: [{ key: 1, height: 2 }] },
+    ]) {
+        expect(markOf(other)).toBeUndefined();
+    }
+});
+
+test('a mark with no active row leaves none active', () => {
+    const list = listed('abcdefghij');
+    list.go('c');
+    const back = list.resume(marked(undefined, 0, 3, 4, 'def'), 25);
+    expect(back).toEqual({ top: 34, moved: undefined, emptied: false });
+    expect(list.active).toBeUndefined();
 });
 
 test('a list keeps the rows it was given, whatever becomes of theirs', () => {

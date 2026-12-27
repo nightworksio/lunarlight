@@ -91,6 +91,27 @@ export interface Changed {
     readonly emptied: boolean;
 }
 
+/**
+ * Where a person was in a list, to come back to in one that is made anew, as after the page was left
+ * and returned to. It is a plain value that JSON writes and reads, and small enough to keep beside an
+ * entry of a browser's history: it names the rows that were in view and no other but the active one.
+ */
+export interface Mark {
+    /** The key of the active row, where one was. It need not have been in view. */
+    readonly active?: string | undefined;
+    /** The place that row had, and nought where none was active. */
+    readonly at: number;
+    /** The place of the first row that was in view. */
+    readonly first: number;
+    /** How far that row was scrolled past the top of the view. */
+    readonly into: number;
+    /**
+     * Each row that was in view, in their order. By their heights they stand as they stood before
+     * any is measured again, and near the end of a list there is room below them for that.
+     */
+    readonly rows: readonly { readonly key: string; readonly height: number }[];
+}
+
 /** How a list is, beside its rows. */
 export interface ListOptions {
     /** How high a row is taken to be until it is measured. */
@@ -115,6 +136,27 @@ function rowsOf(keys: readonly string[]): ReadonlyMap<string, number> {
         throw new PartsError('many');
     }
     return placesOf(keys);
+}
+
+/** A row by its place, and whether it is the one that was looked for. */
+interface Heir {
+    readonly at: number;
+    readonly itself: boolean;
+}
+
+/**
+ * Who takes the place of the row at `at` of `keys` among the rows `places`, and whether it is that
+ * row itself: it, or the next after it that is there, or else the nearest before it.
+ */
+function heirOf(
+    keys: readonly string[],
+    at: number,
+    places: ReadonlyMap<string, number>,
+): Heir | undefined {
+    const inOrder = [...keys.slice(at), ...keys.slice(0, at).reverse()];
+    const heir = inOrder.find((key) => places.has(key));
+    const to = heir === undefined ? undefined : places.get(heir);
+    return to === undefined ? undefined : { at: to, itself: heir === keys[at] };
 }
 
 /**
@@ -334,10 +376,10 @@ export class List {
             }),
         );
         const seen = this.#heights.at(top);
-        const stays = this.#heir(seen, places);
+        const stays = heirOf(this.#keys, seen, places);
         const into = stays?.itself === true ? top - this.#heights.before(seen) : 0;
         const active = this.#active;
-        const heir = active === undefined ? undefined : this.#heir(active, places);
+        const heir = active === undefined ? undefined : heirOf(this.#keys, active, places);
 
         this.#keys = [...keys];
         this.#places = places;
@@ -351,18 +393,75 @@ export class List {
         };
     }
 
+    /** Where the person is, while `view` is what is seen of the list. */
+    mark(view: View): Mark {
+        const first = this.#heights.at(view.top);
+        const last = this.#heights.at(view.top + Math.max(view.height - 1, 0));
+        return {
+            active: this.active,
+            at: this.#active ?? 0,
+            first,
+            into: Math.max(view.top - this.#heights.before(first), 0),
+            rows: this.#keys
+                .slice(first, Math.min(last + 1, first + MOST_DRAWN))
+                .map((key, row) => ({ key, height: this.#heights.of(first + row) })),
+        };
+    }
+
     /**
-     * Who takes the place of the row at `at` among the rows `places`, and whether it is that row
-     * itself: it, or the next after it that is there, or else the nearest before it.
+     * Comes back to `mark` in this list, of which `height` is seen: the row that was active is so
+     * again, and where it was in view it stands where it stood in it. Where it was not, the first row
+     * that was in view does. The answer's `top` is where the list is to be scrolled to before it is
+     * drawn, and no row needs to be measured first.
+     *
+     * Where the row is gone, or filtered out, the next after it that was in view takes its place, or
+     * else the nearest before it, as in {@link change}; and where none of those is there, the row
+     * that is now where it was in the list, or the last. In a view too low for the place it stood at,
+     * the row is at the end of it.
+     *
+     * The rows are to be in the list by then: one that has none yet answers that it is `emptied`, and
+     * the mark is to be given again once it has.
      */
-    #heir(
-        at: number,
-        places: ReadonlyMap<string, number>,
-    ): { readonly at: number; readonly itself: boolean } | undefined {
-        const inOrder = [...this.#keys.slice(at), ...this.#keys.slice(0, at).reverse()];
-        const heir = inOrder.find((key) => places.has(key));
-        const to = heir === undefined ? undefined : places.get(heir);
-        return to === undefined ? undefined : { at: to, itself: heir === this.#keys[at] };
+    resume(mark: Mark, height: number): Changed {
+        for (const row of mark.rows) {
+            this.measure(row.key, row.height);
+        }
+        this.#active = undefined;
+        const active = mark.active;
+        const last = this.#keys.length - 1;
+        if (last < 0) {
+            return { top: 0, moved: undefined, emptied: active !== undefined };
+        }
+        const keys = mark.rows.map((row) => row.key);
+        const within = active === undefined ? -1 : keys.indexOf(active);
+        const held = Math.max(within, 0);
+        const heir = heirOf(keys, held, this.#places) ?? {
+            at: Math.min(mark.first + held, last),
+            itself: false,
+        };
+        const top = this.#stands(mark, held, heir, height);
+        if (active === undefined) {
+            return { top, moved: undefined, emptied: false };
+        }
+        const own = this.place(active);
+        const elsewhere = { at: own ?? Math.min(mark.at, last), itself: own !== undefined };
+        const to = within < 0 ? elsewhere : heir;
+        const moved = this.#activate(to.at);
+        return { top, moved: to.itself ? undefined : moved, emptied: false };
+    }
+
+    /**
+     * How far the list is scrolled for `heir` to stand where the row `held` of `mark` stood, in a
+     * view that is `height` high. Another row in its place is seen from its own top.
+     */
+    #stands(mark: Mark, held: number, heir: Heir, height: number): number {
+        const above = mark.rows.slice(0, held).reduce((sum, row) => sum + row.height, 0);
+        // How far down the view the row stood; below nought, how far past its top.
+        const stood = above - mark.into;
+        const down = heir.itself ? stood : Math.max(stood, 0);
+        const end = Math.max(height - this.#heights.of(heir.at), 0);
+        const top = this.#heights.before(heir.at) - (stood >= height ? end : down);
+        return Math.max(Math.min(top, this.height - height), 0);
     }
 
     /** The attributes of the list's own element. A plain list has no line in ARIA. */

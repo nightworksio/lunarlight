@@ -14,11 +14,13 @@ export {
     MOST_DRAWN,
     MOST_HEIGHT,
     MOST_ROWS,
+    type Mark,
     type Move,
     ROLES,
     type Role,
     type View,
 } from './list.ts';
+export { markOf } from './mark.ts';
 export { Notices, URGENCIES, type Urgency, region } from './notice.ts';
 export { type Plan, settle } from './plan.ts';
 export { AXES, type Axis, KEYS, type Key, STEPS, type Step, stepOf } from './step.ts';

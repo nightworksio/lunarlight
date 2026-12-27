@@ -23,6 +23,7 @@ import {
     type Key,
     Leaving,
     List,
+    type Mark,
     type Move,
     Notices,
     PartsError,
@@ -83,6 +84,22 @@ function moved(to: Move | undefined): unknown {
     return to ?? null;
 }
 
+/** The mark a vector writes as `given`. */
+function markOf(given: unknown): Mark {
+    const known = ['active', 'at', 'first', 'into', 'rows'];
+    const { active, at, first, into, rows: seen } = fields(given, known);
+    return {
+        active: active === null ? undefined : text(active),
+        at: number(at),
+        first: number(first),
+        into: number(into),
+        rows: list(seen).map((row) => {
+            const { key, height } = fields(row, ['key', 'height']);
+            return { key: text(key), height: number(height) };
+        }),
+    };
+}
+
 function changed(all: List, given: unknown): unknown {
     const { rows: keys, top } = fields(given, ['rows', 'top']);
     try {
@@ -118,6 +135,14 @@ function listStep(all: List, [word, given]: readonly [string, unknown]): unknown
             return all.reveal(view(given)) ?? null;
         case 'change':
             return changed(all, given);
+        case 'mark': {
+            const mark = all.mark(view(given));
+            return { ...mark, active: mark.active ?? null };
+        }
+        case 'resume': {
+            const back = all.resume(markOf(of()['mark']), number(of()['height']));
+            return { ...back, moved: moved(back.moved) };
+        }
         case 'row':
             return attributes(all.row(text(given)));
         case 'attributes':
