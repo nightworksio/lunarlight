@@ -28,7 +28,7 @@ from typing import Any, Final, NamedTuple, TypeAlias, cast, final
 import lunarlight_native
 from lunarlight.redact import Keys, Shape
 from lunarlight.secret import Lent, Secret, SecretText, instant, without_credentials
-from lunarlight_native import Failed, Failure, Fault, whole
+from lunarlight_native import Failed, Failure, Fault, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -172,6 +172,7 @@ class Body:
     scrubbed: bool = False
     omitted: str | None = None
 
+    @shown
     def __repr__(self) -> str:
         return f"Body(held={_length(self.held)}, scrubbed={self.scrubbed}, omitted={self.omitted!r})"
 
@@ -186,6 +187,7 @@ class Asked:
     headers: tuple[tuple[str, str], ...]
     body: Body
 
+    @shown
     def __repr__(self) -> str:
         return f"Asked({self.method} {without_credentials(self.url)}, {_named(self.headers)}, {self.body!r})"
 
@@ -199,6 +201,7 @@ class Answered:
     headers: tuple[tuple[str, str], ...]
     body: Body
 
+    @shown
     def __repr__(self) -> str:
         return f"Answered({self.status}, {_named(self.headers)}, {self.body!r})"
 
@@ -398,6 +401,7 @@ class Request:
     body: bytes = b""
     sealed: bool = False
 
+    @shown
     def __repr__(self) -> str:
         url = without_credentials(SecretText.of(self.url).redacted())
         return f"Request({self.method} {url}, {_named(self.headers)}, body={_length(self.body)}, sealed={self.sealed})"
@@ -426,6 +430,7 @@ class Response:
     headers: Sequence[tuple[str, str]] = ()
     body: bytes | None = b""
 
+    @shown
     def __repr__(self) -> str:
         return f"Response({self.status}, {_named(self.headers)}, body={_length(self.body)})"
 

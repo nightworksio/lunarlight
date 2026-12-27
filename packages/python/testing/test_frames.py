@@ -16,17 +16,22 @@ import re
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
+from enum import Enum
 from types import FunctionType, ModuleType
 from typing import Any
 
 import pytest
 
 from lunarlight.cassette import Recorder, Replay, Request, Response, Scrub
+from lunarlight.cloudevents import Event
 from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.egress import Egress, Opened
+from lunarlight.locale import Range, Tag
+from lunarlight.messageformat import Number, PluralForms
 from lunarlight.problem import Came, Declared, Problem, Remedy, Step, document, folded
-from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
+from lunarlight.redact import Gate, Learned, Redactor, Shape, spellings, spellings_in_either_case
 from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
+from lunarlight.statement import Options
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
 from lunarlight.webhook import (
     IdTokenRules,
@@ -271,3 +276,46 @@ def test_a_frame_that_holds_a_value_is_seen() -> None:
     seen = held_in_frames(lambda: Secret.of(VALUE), VALUE, frozenset())
     assert "lunarlight.secret._secret.Secret.of: value" in seen
     assert "lunarlight.secret._secret.Secret.__init__: value" in seen
+
+
+MADE: dict[str, Callable[[], object]] = {
+    "cloudevents.Event": lambda: Event(id="1", source="/s", type="t"),
+    "locale.Range": lambda: Range.parse("nl-*"),
+    "locale.Tag": lambda: Tag.parse("nl-NL"),
+    "messageformat.Number": lambda: Number(1),
+    "messageformat.PluralForms": lambda: PluralForms.parse("nplurals=2; plural=n != 1;"),
+    "redact.Shape": lambda: Shape("ticket", "T-[0-9]+"),
+    "secret.Bound": lambda: Bound(["api.example"]),
+    "statement.Options": lambda: Options(year=2026),
+}
+"""What is made of no secret and shows itself."""
+
+
+@pytest.mark.parametrize("name", MADE)
+def test_what_is_not_made_yet_is_shown_at_every_line(name: str) -> None:
+    assert repr(MADE[name]()).startswith(name.split(".")[1])
+    assert held_in_frames(MADE[name], VALUE) == set()
+
+
+def test_what_a_refused_call_was_making_says_that_it_is_not_made() -> None:
+    assert repr(Shape.__new__(Shape)) == "Shape(not made)"
+    assert repr(Secret.__new__(Secret)) == "Secret(not made)"
+
+
+def shows_itself(made: type) -> bool:
+    """Whether ``made`` writes a ``repr`` of its own: not one a dataclass or a
+    named tuple is given, nor an enum's, whose members are whole."""
+    if "__repr__" not in vars(made) or issubclass(made, tuple | Enum):
+        return False
+    written: Any = inspect.unwrap(vars(made)["__repr__"])
+    # What a dataclass is given is compiled from a text, of no file.
+    return bool(written.__code__.co_filename != "<string>")
+
+
+@pytest.mark.parametrize("name", PACKAGES)
+def test_no_class_raises_where_it_is_shown_before_it_is_made(name: str) -> None:
+    package = importlib.import_module(f"lunarlight.{name}")
+    for one in package.__all__:
+        found = getattr(package, one)
+        if inspect.isclass(found) and shows_itself(found):
+            assert repr(found.__new__(found)) == f"{one}(not made)"

@@ -11,6 +11,7 @@ from typing import Any, Final, NamedTuple, TypeAlias, final
 
 from lunarlight.secret import Bound, Secret
 from lunarlight_native import _native as native
+from lunarlight_native import shown
 
 from ._endpoint import SIGNALS, Signal
 from ._refused import ExportError, Unanswered, called
@@ -96,6 +97,7 @@ class Export:
         self.body = held.body()
         self.most = request["most"]
 
+    @shown
     def __repr__(self) -> str:
         return f"Export({self.records} {self.signal} to {self.host})"
 

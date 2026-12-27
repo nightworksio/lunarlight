@@ -12,12 +12,13 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping
+from functools import wraps
 from typing import Any, Final, NamedTuple, TypeVar
 
 from lunarlight_native import _native
 from lunarlight_native._native import Failure
 
-__all__ = ["VERSION", "Failed", "Failure", "Fault", "asked", "carried", "error", "failed", "require", "whole"]
+__all__ = ["VERSION", "Failed", "Failure", "Fault", "asked", "carried", "error", "failed", "require", "shown", "whole"]
 
 VERSION: Final = "0.0.0"
 """The version of this build. A package refuses a build of another version."""
@@ -43,6 +44,30 @@ class Fault(RuntimeError):
     """The library broke off where it panicked: a fault of its own, which no
     input should cause, and which is reported rather than taken down with
     the process."""
+
+
+_Shown = TypeVar("_Shown")
+"""A type of a package that shows itself."""
+
+
+def shown(written: Callable[[_Shown], str]) -> Callable[[_Shown], str]:
+    """The ``__repr__`` ``written``, of an object that may be asked before it
+    is whole: it then says its type and that it is not made.
+
+    A constructor that refuses leaves its object among the locals of its
+    frame, and a reporter that shows those asks each for its ``repr``. One
+    that raised for want of an attribute not set yet would take the place of
+    the refusal, as ``traceback`` lets it in Python 3.11.
+    """
+
+    @wraps(written)
+    def told(held: _Shown) -> str:
+        try:
+            return written(held)
+        except AttributeError:
+            return f"{type(held).__name__}(not made)"
+
+    return told
 
 
 _Refusal = TypeVar("_Refusal", bound=Exception)

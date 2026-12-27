@@ -155,6 +155,7 @@ class Declared:
     exit: int = 1
     means: str | None = None
 
+    @lunarlight_native.shown
     def __repr__(self) -> str:
         return f"Declared({self.code})"
 
@@ -184,6 +185,7 @@ class Remedy:
     action: str
     place: str | None = None
 
+    @lunarlight_native.shown
     def __repr__(self) -> str:
         return "Remedy()" if self.place is None else "Remedy(place)"
 
@@ -207,6 +209,7 @@ class Step:
     because: str | None = None
     lasting: bool = False
 
+    @lunarlight_native.shown
     def __repr__(self) -> str:
         return f"Step({self.came.value if isinstance(self.came, Came) else '?'})"
 
@@ -250,6 +253,7 @@ class Problem:
     marking_detail: bool = False
     members: Sequence[tuple[str, str]] = ()
 
+    @lunarlight_native.shown
     def __repr__(self) -> str:
         shown = [self.declared.code]
         if self.detail is not None:

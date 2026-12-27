@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Final, final
 
 from lunarlight_native import _native as native
+from lunarlight_native import shown
 
 from ._refused import called
 
@@ -51,6 +52,7 @@ class TraceState:
     def __str__(self) -> str:
         return ",".join(f"{key}={value}" for key, value in self._members)
 
+    @shown
     def __repr__(self) -> str:
         return f"TraceState({[key for key, _ in self._members]!r})"
 
@@ -94,6 +96,7 @@ class SpanContext:
         headers: list[list[str]] = json.loads(native.trace_carried(written_context(self)))
         return [(name, value) for name, value in headers]
 
+    @shown
     def __repr__(self) -> str:
         return (
             f"SpanContext(trace_id={self.trace_id!r}, span_id={self.span_id!r}, "

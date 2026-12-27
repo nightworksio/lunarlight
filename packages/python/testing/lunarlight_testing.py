@@ -272,15 +272,16 @@ def held_in_frames(call: Callable[[], object], value: str, makers: frozenset[str
 
     def watch(frame: FrameType, event: str, argument: object) -> Any:
         made = f"{frame.f_globals.get('__name__', '')}.{frame.f_code.co_qualname}"
-        if not made.startswith(("lunarlight.", "lunarlight_native.")) or made in makers:
+        if not made.startswith(("lunarlight.", "lunarlight_native.")):
             return None
         for name, held in frame.f_locals.copy().items():
-            try:
-                shown = repr(held)
-            except AttributeError:
-                # What is not whole yet, as a secret in its own making.
+            if name == "self" and frame.f_code.co_filename == "<string>":
+                # What a dataclass's own `__init__` has made so far: it sets the
+                # fields alone and refuses nothing, so no reporter asks it.
                 continue
-            if value in shown:
+            # Each is asked, in the frames of a maker too: a `repr` that raises
+            # there would take the place of the error a reporter is showing.
+            if value in repr(held) and made not in makers:
                 found.add(f"{made}: {name}")
         return watch
 

@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, _native
+from lunarlight_native import Failure, Fault, _native, shown
 
 __all__ = ["VERSION", "Options", "Read", "Unreadable", "detect", "format", "formats", "read"]
 
@@ -99,6 +99,7 @@ class Options:
             raise _raised(failure) from None
         self._written = text
 
+    @shown
     def __repr__(self) -> str:
         return f"Options({self._written})"
 

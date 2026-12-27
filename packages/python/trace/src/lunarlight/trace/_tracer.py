@@ -10,7 +10,7 @@ from typing import Any, ClassVar, Final, Literal, final
 
 from lunarlight.redact import Redactor
 from lunarlight_native import _native as native
-from lunarlight_native import whole
+from lunarlight_native import shown, whole
 
 from ._attributes import Attributes, Value, written_attributes
 from ._context import SpanContext, read_context, written_context
@@ -49,6 +49,7 @@ class Status:
         """``unset``, ``ok`` or ``error``."""
         return self._written if isinstance(self._written, str) else "error"
 
+    @shown
     def __repr__(self) -> str:
         return f"Status({self.code})"
 
@@ -140,6 +141,7 @@ class Tracer(Settles):
         """
         return self._flushed(self._native, math.ceil(self.pending() / self._batch), self.take, send)
 
+    @shown
     def __repr__(self) -> str:
         return f"Tracer({self.counts()!r}, pending={self.pending()})"
 
@@ -193,5 +195,6 @@ class Span:
     def __exit__(self, *raised: object) -> None:
         self.end()
 
+    @shown
     def __repr__(self) -> str:
         return f"Span({self.context!r}, recording={self.is_recording()})"

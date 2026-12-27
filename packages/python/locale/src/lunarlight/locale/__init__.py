@@ -23,7 +23,7 @@ from enum import StrEnum
 from typing import Any, Final, TypeVar, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure
+from lunarlight_native import Failed, Failure, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -153,6 +153,7 @@ class Tag:
     def __str__(self) -> str:
         return self._text
 
+    @shown
     def __repr__(self) -> str:
         return f"Tag({self._text!r})"
 
@@ -287,6 +288,7 @@ class Range:
     def __str__(self) -> str:
         return self._text
 
+    @shown
     def __repr__(self) -> str:
         return f"Range({self._text!r})"
 

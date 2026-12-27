@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Final, NamedTuple, Self, TypeAlias, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, _native
+from lunarlight_native import Failure, Fault, _native, shown
 
 __all__ = [
     "BATCH_JSON",
@@ -117,6 +117,7 @@ class Json:
     def __init__(self, text: str) -> None:
         self.text = text
 
+    @shown
     def __repr__(self) -> str:
         return f"Json({len(self.text)} characters)"
 
@@ -259,6 +260,7 @@ class Event:
             return base64.b64decode(held["base64"])
         return held.get("text")
 
+    @shown
     def __repr__(self) -> str:
         others = [name for name in self._parts if name not in ("id", "type", "extensions", "data")]
         names = ", ".join([*others, *self.extensions])
@@ -315,6 +317,7 @@ class Message:
             raise _raised(failure) from None
         return cls([(name, value) for name, value in sent["headers"]], base64.b64decode(sent["body"]))
 
+    @shown
     def __repr__(self) -> str:
         return f"Message(headers={[name for name, _ in self.headers]}, body={len(self.body)} bytes)"
 

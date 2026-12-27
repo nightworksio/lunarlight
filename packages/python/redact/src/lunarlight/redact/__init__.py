@@ -33,7 +33,7 @@ from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.secret import REDACTED, Lent, Secret, SecretText, instant
-from lunarlight_native import Failed, Failure, Fault, whole
+from lunarlight_native import Failed, Failure, Fault, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -258,6 +258,7 @@ class Shape:
         """What the report counts what it takes out by."""
         return self._name
 
+    @shown
     def __repr__(self) -> str:
         return f"Shape({self._name!r})"
 
@@ -520,6 +521,7 @@ class Checked:
     def __str__(self) -> str:
         return self._text
 
+    @shown
     def __repr__(self) -> str:
         return f"Checked({self._text!r})"
 

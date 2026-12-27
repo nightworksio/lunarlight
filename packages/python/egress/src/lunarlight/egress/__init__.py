@@ -28,7 +28,7 @@ from typing import Any, Final, NoReturn, TypeAlias, cast, final
 
 import lunarlight_native
 from lunarlight.secret import Lent, Misdirected, MisdirectedKind, Secret, SecretText, without_credentials
-from lunarlight_native import Failed, Failure, Fault
+from lunarlight_native import Failed, Failure, Fault, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -163,6 +163,7 @@ class Opened:
     url: SecretText
     addresses: tuple[str, ...] | None
 
+    @shown
     def __repr__(self) -> str:
         return f"Opened({without_credentials(self.url.redacted())}, addresses={self.addresses})"
 

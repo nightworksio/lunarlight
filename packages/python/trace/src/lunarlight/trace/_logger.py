@@ -9,6 +9,7 @@ from typing import Final, Literal, final
 
 from lunarlight.redact import Redactor
 from lunarlight_native import _native as native
+from lunarlight_native import shown
 
 from ._attributes import Attributes, written_attributes
 from ._context import SpanContext, written_context
@@ -95,5 +96,6 @@ class Logger(Settles):
         """
         return self._flushed(self._native, math.ceil(self.pending() / self._batch), self.take, send)
 
+    @shown
     def __repr__(self) -> str:
         return f"Logger({self.counts()!r}, pending={self.pending()})"

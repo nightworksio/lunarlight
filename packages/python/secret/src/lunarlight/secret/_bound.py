@@ -21,7 +21,7 @@ from enum import StrEnum
 from typing import NoReturn, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, whole
+from lunarlight_native import Failed, Failure, shown, whole
 from lunarlight_native import _native as native
 
 
@@ -223,6 +223,7 @@ class Bound:
     def __hash__(self) -> int:
         return hash((self._hosts, self._plain))
 
+    @shown
     def __repr__(self) -> str:
         return f"Bound({list(self._hosts)!r}){'.over_plain()' if self._plain else ''}"
 

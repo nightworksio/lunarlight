@@ -9,6 +9,7 @@ from typing import Final, Literal, final
 
 from lunarlight.redact import Redactor
 from lunarlight_native import _native as native
+from lunarlight_native import shown
 
 from ._attributes import Attributes, written_attributes
 from ._endpoint import Endpoint
@@ -123,6 +124,7 @@ class Meter(Settles):
         started."""
         return self._native.prometheus(self._clock())
 
+    @shown
     def __repr__(self) -> str:
         return f"Meter({self._temporality}, {self.counts()!r})"
 
@@ -149,6 +151,7 @@ class Counter:
         written = json.dumps(written_attributes(attributes))
         called(lambda: self._native.add(value, written))
 
+    @shown
     def __repr__(self) -> str:
         return f"Counter({self.name!r})"
 
@@ -170,5 +173,6 @@ class Histogram:
         written = json.dumps(written_attributes(attributes))
         called(lambda: self._native.record(float(value), written))
 
+    @shown
     def __repr__(self) -> str:
         return f"Histogram({self.name!r})"

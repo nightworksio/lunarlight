@@ -9,6 +9,7 @@ from typing import Any, Final, Literal, final
 
 from lunarlight.secret import Lent, Secret
 from lunarlight_native import _native as native
+from lunarlight_native import shown
 
 from ._refused import called
 
@@ -90,11 +91,9 @@ class Endpoint:
         """The host its address names, without its port."""
         return self._native.host()
 
+    @shown
     def __repr__(self) -> str:
-        # One that is refused is a local of the frame the refusal comes from,
-        # and is shown with it, before the engine has read its host.
-        host = self.host if hasattr(self, "_native") else "refused"
-        return f"Endpoint({self._encoding}, {host})"
+        return f"Endpoint({self._encoding}, {self.host})"
 
     def __reduce__(self) -> Any:
         raise TypeError("an Endpoint holds secrets, and is not pickled")

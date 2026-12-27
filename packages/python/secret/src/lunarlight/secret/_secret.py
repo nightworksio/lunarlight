@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Final, NoReturn, final
 
-from lunarlight_native import whole
+from lunarlight_native import shown, whole
 
 from ._bound import Bound, Carried, Misdirected, misdirected
 
@@ -75,6 +75,7 @@ class _Redacted:
         """How it is shown: every subclass says."""
         raise NotImplementedError
 
+    @shown
     def __repr__(self) -> str:
         return self.redacted()
 

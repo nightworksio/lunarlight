@@ -40,7 +40,7 @@ from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.secret import HoldsSecret, Secret, instant
-from lunarlight_native import Failed, Failure, Fault, whole
+from lunarlight_native import Failed, Failure, Fault, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -366,6 +366,7 @@ class Scheme:
         """A token presented in ``header``, compared with the key."""
         return cls._of({"kind": "token", "header": header})
 
+    @shown
     def __repr__(self) -> str:
         return f"Scheme({self._written!r})"
 
@@ -436,6 +437,7 @@ class Verified:
         signed a time."""
         return _read_instant(self._proven["until"])
 
+    @shown
     def __repr__(self) -> str:
         return f"Verified(scheme={self.scheme!r}, proof={self.proof!r}, id={self.id!r})"
 
@@ -697,6 +699,7 @@ class IdToken:
         found: str | None = self._native.claim(name)
         return found
 
+    @shown
     def __repr__(self) -> str:
         return f"IdToken(issuer={self.issuer!r}, subject={self.subject!r})"
 

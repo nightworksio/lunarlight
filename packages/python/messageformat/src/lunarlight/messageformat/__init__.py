@@ -19,7 +19,7 @@ from types import MappingProxyType
 from typing import Any, Final, NamedTuple, NotRequired, Protocol, TypedDict, final, runtime_checkable
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault
+from lunarlight_native import Failed, Failure, Fault, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -192,6 +192,7 @@ class Number:
     def __str__(self) -> str:
         return self._text
 
+    @shown
     def __repr__(self) -> str:
         return f"Number({self._text!r})"
 
@@ -760,5 +761,6 @@ class PluralForms:
         no others."""
         return self._native.written()
 
+    @shown
     def __repr__(self) -> str:
         return f"PluralForms({self._native.written()!r})"
