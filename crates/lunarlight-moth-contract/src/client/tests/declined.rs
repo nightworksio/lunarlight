@@ -30,7 +30,7 @@ fn each_client_answers_with_what_a_request_is_declined_with_and_a_problem_is_an_
             &rust,
             [
                 "        match answer_.status {\n            _ if problem_(&answer_) => Err(refused_(answer_, &[Refusal::NoteLocked])),\n            200 => ",
-                "409 => ::serde_json::from_slice(&answer_.body).map(SaveNoteAnswer::Conflict).map_err(Error::Json),",
+                "409 => ::serde_json::from_slice(&answer_.body).map(SaveNoteAnswer::Conflict).map_err(Error::from),",
                 "    /// Answered on `409`.\n    Conflict(super::types::Note),",
                 "fn problem_(answer: &Answer) -> bool {",
             ],

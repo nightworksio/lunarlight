@@ -45,7 +45,7 @@ fn the_rust_client_takes_a_slice_and_answers_a_vec_of_a_list_s_type() {
     assert!(rust.contains("pub enum ReplaceNotesAnswer {"));
     assert!(rust.contains("    Ok(Vec<super::types::Note>),\n"));
     assert!(rust.contains("    Accepted,\n"));
-    assert!(rust.contains("200 => ::serde_json::from_slice(&answer_.body).map(ReplaceNotesAnswer::Ok).map_err(Error::Json),"));
+    assert!(rust.contains("200 => ::serde_json::from_slice(&answer_.body).map(ReplaceNotesAnswer::Ok).map_err(Error::from),"));
     assert!(rust.contains("pub async fn draw_all(&self, body: &[super::types::Shape]) -> Result<Vec<super::types::Shape>, Error<T::Error>> {"));
     // One value is taken by reference and answered as itself.
     assert!(rust.contains("pub async fn write_note(&self, draft: &str, body: &super::types::NewNote) -> Result<super::types::Note, Error<T::Error>> {"));

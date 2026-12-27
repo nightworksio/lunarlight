@@ -168,7 +168,7 @@ pub enum Error<E> {
     /// body, a problem as RFC 9457 writes one.
     Status(Answer),
     /// A body was not written, or an answer not read, as JSON of its type.
-    Json(::serde_json::Error),
+    Json(JsonFault),
     /// The service refused the request with a problem of a code the
     /// operation names, and its answer.
     Refused(Refusal, Answer),
@@ -179,13 +179,51 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
         match self {
             Self::Transport(error) => write!(f, "the request was not sent: {error}"),
             Self::Status(answer) => write!(f, "the service answered {}", answer.status),
-            Self::Json(error) => write!(f, "the body is not JSON of its type: {error}"),
+            Self::Json(fault) => write!(f, "{fault}"),
             Self::Refused(refusal, _) => write!(f, "the service refused the request: {}", refusal.code()),
         }
     }
 }
 
 impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}
+
+/// Where and how a body is not JSON of its type. It says nothing of what the
+/// body holds, which may be a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JsonFault {
+    /// Whether it is no JSON, ends too soon or is not of its type.
+    pub kind: ::serde_json::error::Category,
+    /// The line it is in, from 1, or 0 where it has no place, as that of a
+    /// body that was not written has none.
+    pub line: usize,
+    /// The column it is at, from 1, or 0 as its line is.
+    pub column: usize,
+}
+
+impl ::std::fmt::Display for JsonFault {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str(match self.kind {
+            ::serde_json::error::Category::Io => "the body cannot be read",
+            ::serde_json::error::Category::Syntax => "the body is no JSON",
+            ::serde_json::error::Category::Data => "the body is not JSON of its type",
+            ::serde_json::error::Category::Eof => "the body ends too soon",
+        })?;
+        if self.line == 0 {
+            return Ok(());
+        }
+        write!(f, ", at line {} column {}", self.line, self.column)
+    }
+}
+
+impl<E> From<::serde_json::Error> for Error<E> {
+    fn from(error: ::serde_json::Error) -> Self {
+        Self::Json(JsonFault {
+            kind: error.classify(),
+            line: error.line(),
+            column: error.column(),
+        })
+    }
+}
 
 /// The service's operations, each sent through the transport it holds,
 /// and with the credential it holds but a public one.
@@ -325,7 +363,7 @@ impl<T: Transport> Client<T> {
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
-        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+        ::serde_json::from_slice(&answer_.body).map_err(Error::from)
     }
 
     /// # Errors
@@ -335,8 +373,8 @@ impl<T: Transport> Client<T> {
         let mut target_ = String::new();
         target_.push_str("/notes");
         query_(&mut target_, &[("draft", &[draft])]);
-        ::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;
-        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
+        ::serde::Serialize::serialize(body, super::finite::FiniteBody)?;
+        let body_ = ::serde_json::to_vec(body)?;
         let request_ = Request {
             method: "POST",
             route: "/notes",
@@ -350,7 +388,7 @@ impl<T: Transport> Client<T> {
         if !(200..300).contains(&answer_.status) {
             return Err(refused_(answer_, &[Refusal::NoteTaken]));
         }
-        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+        ::serde_json::from_slice(&answer_.body).map_err(Error::from)
     }
 
     /// # Errors
@@ -384,8 +422,8 @@ impl<T: Transport> Client<T> {
         target_.push_str("/shapes/");
         target_.push_str(&encoded_(name));
         target_.push_str(":draw");
-        ::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;
-        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
+        ::serde::Serialize::serialize(body, super::finite::FiniteBody)?;
+        let body_ = ::serde_json::to_vec(body)?;
         let request_ = Request {
             method: "PUT",
             route: "/shapes/{name}:draw",
@@ -422,7 +460,7 @@ impl<T: Transport> Client<T> {
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
-        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+        ::serde_json::from_slice(&answer_.body).map_err(Error::from)
     }
 
     /// # Errors
@@ -445,10 +483,10 @@ impl<T: Transport> Client<T> {
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         match answer_.status {
             _ if problem_(&answer_) => Err(refused_(answer_, &[Refusal::NoteShipped, Refusal::NoteGone])),
-            200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),
-            202 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Accepted).map_err(Error::Json),
+            200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::from),
+            202 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Accepted).map_err(Error::from),
             204 => Ok(ArchiveNoteAnswer::NoContent),
-            409 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Conflict).map_err(Error::Json),
+            409 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Conflict).map_err(Error::from),
             _ => Err(refused_(answer_, &[Refusal::NoteShipped, Refusal::NoteGone])),
         }
     }
@@ -473,7 +511,7 @@ impl<T: Transport> Client<T> {
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
-        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+        ::serde_json::from_slice(&answer_.body).map_err(Error::from)
     }
 
     /// # Errors
@@ -523,7 +561,7 @@ impl<T: Transport> Client<T> {
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
-        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+        ::serde_json::from_slice(&answer_.body).map_err(Error::from)
     }
 
     /// # Errors
@@ -532,8 +570,8 @@ impl<T: Transport> Client<T> {
     pub async fn replace_notes(&self, body: &[super::types::NewNote]) -> Result<ReplaceNotesAnswer, Error<T::Error>> {
         let mut target_ = String::new();
         target_.push_str("/notebook");
-        ::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;
-        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
+        ::serde::Serialize::serialize(body, super::finite::FiniteBody)?;
+        let body_ = ::serde_json::to_vec(body)?;
         let request_ = Request {
             method: "PUT",
             route: "/notebook",
@@ -545,7 +583,7 @@ impl<T: Transport> Client<T> {
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         match answer_.status {
-            200 => ::serde_json::from_slice(&answer_.body).map(ReplaceNotesAnswer::Ok).map_err(Error::Json),
+            200 => ::serde_json::from_slice(&answer_.body).map(ReplaceNotesAnswer::Ok).map_err(Error::from),
             202 => Ok(ReplaceNotesAnswer::Accepted),
             _ => Err(Error::Status(answer_)),
         }
@@ -631,7 +669,7 @@ impl<T: Transport> Client<T> {
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
-        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+        ::serde_json::from_slice(&answer_.body).map_err(Error::from)
     }
 }
 

@@ -44,13 +44,21 @@ class ClientError(Exception):
     where it is not a success, and the refusal its `code` says, where the
     operation names it."""
 
+    __slots__ = ("_body",)
+
     def __init__(
         self, status: int, body: bytes, message: str, refusal: _enum.Enum | None = None
     ) -> None:
         super().__init__(message)
         self.status = status
-        self.body = body
         self.refusal = refusal
+        self._body = body
+
+    @property
+    def body(self) -> bytes:
+        """Its body, which neither `repr` nor `vars` shows: it may hold a
+        credential."""
+        return self._body
 
     def invalid(self) -> tuple[list[tuple[str, str]], bool] | None:
         """The places of the request's body that are off its type, where the
@@ -85,7 +93,9 @@ class Client:
 
 /// The client of a guarded contract, after the client's doc; its `repr`
 /// leaves the credential out.
-const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential: str | None = None) -> None:
+const GUARDED: &str = r#"    __slots__ = ("_credential", "_transport")
+
+    def __init__(self, transport: Transport, credential: str | None = None) -> None:
         self._transport = transport
         self._credential = credential
 
@@ -124,17 +134,31 @@ class Streams(Transport, _typing.Protocol):
         ...
 
 
-@_dataclasses.dataclass(frozen=True)
 class Opened:
     """An answer whose body the transport hands over unread, as it streams
     it."""
 
-    status: int
-    """Its status, a success."""
-    headers: dict[str, str]
-    """Each of its headers, by its name in lower case."""
-    body: object
-    """Its body, as the transport streams it."""
+    __slots__ = ("_body", "_headers", "_status")
+
+    def __init__(self, status: int, headers: dict[str, str], body: object) -> None:
+        self._status = status
+        self._headers = headers
+        self._body = body
+
+    @property
+    def status(self) -> int:
+        """Its status, a success."""
+        return self._status
+
+    @property
+    def headers(self) -> dict[str, str]:
+        """Each of its headers, by its name in lower case."""
+        return self._headers
+
+    @property
+    def body(self) -> object:
+        """Its body, as the transport streams it."""
+        return self._body
 
     def __repr__(self) -> str:
         """Its status and its headers by name: a header's value or the body
@@ -189,10 +213,11 @@ const EVENTS: &str = r#"class Events[E]:
         """The data of one event, read as JSON of its type."""
         try:
             return _read(self._hint, _json.loads(data))
-        except (ValueError, _Unfit) as error:
-            raise ClientError(
-                self.opened.status, data.encode(), "the event is not of its type"
-            ) from error
+        except (ValueError, _Unfit):
+            # What the reader says may quote the event, so the error raised
+            # below follows no other.
+            pass
+        raise ClientError(self.opened.status, data.encode(), "the event is not of its type")
 
 
 def _events(
@@ -213,21 +238,38 @@ def _events(
 
 /// What a client of an operation that answers with a file in memory
 /// writes, after its client.
-const DOWNLOAD: &str = r#"@_dataclasses.dataclass(frozen=True)
+const DOWNLOAD: &str = r#"_Bytes = bytes
+
+
 class Download:
     """A file the service answered with, held in memory."""
 
-    name: str | None
-    """Its name, as its `content-disposition` gives it, where it does."""
-    content_type: str | None
-    """Its content type, where the answer says it."""
-    bytes: bytes
-    """Its bytes."""
+    __slots__ = ("_bytes", "_content_type", "_name")
+
+    def __init__(self, name: str | None, content_type: str | None, bytes: _Bytes) -> None:
+        self._name = name
+        self._content_type = content_type
+        self._bytes = bytes
+
+    @property
+    def name(self) -> str | None:
+        """Its name, as its `content-disposition` gives it, where it does."""
+        return self._name
+
+    @property
+    def content_type(self) -> str | None:
+        """Its content type, where the answer says it."""
+        return self._content_type
+
+    @property
+    def bytes(self) -> _Bytes:
+        """Its bytes."""
+        return self._bytes
 
     def __repr__(self) -> str:
         """Its name, its content type and how many bytes it has."""
-        named = f"name={self.name!r}, content_type={self.content_type!r}"
-        return f"Download({named}, bytes={len(self.bytes)})"
+        named = f"name={self._name!r}, content_type={self._content_type!r}"
+        return f"Download({named}, bytes={len(self._bytes)})"
 
 
 def _download(
@@ -406,8 +448,11 @@ def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
         return None
     try:
         return _read(hint, _json.loads(answer))
-    except (ValueError, _Unfit) as error:
-        raise ClientError(status, answer, "the answer is not of its type") from error
+    except (ValueError, _Unfit):
+        # What the reader says may quote the answer, so the error raised below
+        # follows no other.
+        pass
+    raise ClientError(status, answer, "the answer is not of its type")
 
 def _headed(
     accept: str, body: object, credentialed: dict[str, str] | None

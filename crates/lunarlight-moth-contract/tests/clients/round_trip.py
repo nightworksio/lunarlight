@@ -1,13 +1,14 @@
 """The notes client in Python, run over a transport that answers as each
 call below says: what it sends, and the types it reads back."""
 
+import dataclasses
 import json
 import re
 import sys
 
 sys.path.insert(0, sys.argv[1])
 
-from contract import Client, ClientError, Download, Events, IdempotencyKey, Refusal, types  # noqa: E402
+from contract import Client, ClientError, Download, Events, IdempotencyKey, Opened, Refusal, types  # noqa: E402
 
 
 class Fake:
@@ -172,6 +173,7 @@ try:
     events.read('{"text": 3}')
 except ClientError as error:
     assert str(error) == "the event is not of its type", error
+    assert error.__cause__ is None and error.__context__ is None, "the reader's own words follow the error"
 else:
     raise AssertionError("an event not of its type was read")
 for status, refusal in ((410, Refusal.NOTE_GONE), (404, None)):
@@ -192,13 +194,16 @@ filing = Fake(
 )
 filed = Client(filing, "s3cret")
 download = filed.export_note("n")
-assert download == Download("n\u00f6te.txt", "text/plain", b"a note"), download
+assert (download.name, download.content_type, download.bytes) == ("n\u00f6te.txt", "text/plain", b"a note"), download
 assert repr(download) == "Download(name='n\u00f6te.txt', content_type='text/plain', bytes=6)", repr(download)
 assert filing.sent[0][2]["accept"] == "*/*", filing.sent[0]
 opened = filed.download_note("n")
 assert (opened.file_name, opened.content_type, opened.body) == ("plain.txt", "text/plain", b"a stream"), opened
 assert repr(opened) == "Opened(status=200, headers=['content-type', 'content-disposition'])", repr(opened)
-assert "s3cret" not in repr(ClientError(500, b"s3cret", "off")), "an error prints its body"
+off = ClientError(500, b"s3cret", "off")
+assert off.body == b"s3cret" and "s3cret" not in repr(off) + repr(vars(off)), "an error prints its body"
+for holder in (Client(filing, "s3cret"), Download(None, None, b"s3cret"), Opened(200, {"x-token": "s3cret"}, b"s3cret")):
+    assert not hasattr(holder, "__dict__") and not dataclasses.is_dataclass(holder), f"{type(holder)} shows what it holds"
 try:
     filed.export_note("n")
 except ClientError as error:
@@ -227,6 +232,7 @@ for what in ("one note", "a list that holds what is no note"):
         listed.list_notes()
     except ClientError as error:
         assert str(error) == "the answer is not of its type", error
+        assert error.__cause__ is None and error.__context__ is None, "the reader's own words follow the error"
     else:
         raise AssertionError(f"{what} was read as a list of notes")
 status, kept = listed.replace_notes(body=[types.NewNote(text="x"), types.NewNote(text="y")])
@@ -238,7 +244,7 @@ assert listing.sent[5][3] == b"[]", listing.sent[5]
 
 picturing = Fake([(200, b"\x89PNG", {"content-type": "image/png"})])
 picture = Client(picturing, "s3cret").show_picture("n 1")
-assert picture == Download(None, "image/png", b"\x89PNG"), picture
+assert (picture.name, picture.content_type, picture.bytes) == (None, "image/png", b"\x89PNG"), picture
 assert picturing.sent[0][:2] == ("GET", "/notes/n%201/picture"), picturing.sent[0]
 assert picturing.sent[0][2] == {"accept": "image/png", "x-token": "s3cret"}, picturing.sent[0]
 

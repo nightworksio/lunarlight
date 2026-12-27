@@ -342,7 +342,11 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
     );
     for radius in [f64::NAN, f64::INFINITY] {
         let refused = answered(client.draw("c", &circle(radius))).unwrap();
-        assert!(matches!(refused, Err(rust::Error::Json(_))), "{refused:?}");
+        let Err(rust::Error::Json(fault)) = refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!((fault.line, fault.column), (0, 0));
+        assert_eq!(fault.to_string(), "the body is not JSON of its type");
     }
     assert_eq!(client.transport.sent.lock().unwrap().len(), 4);
 
@@ -905,7 +909,14 @@ fn the_rust_client_prints_no_body_no_header_s_value_and_no_target() {
         text: "given".to_owned(),
     };
     let unread = answered(client.write_note("given", &new)).unwrap();
-    assert!(matches!(unread, Err(rust::Error::Json(_))), "{unread:?}");
+    let said = format!("{unread:?}");
+    let Err(error) = unread else {
+        panic!("{said}");
+    };
+    assert_eq!(
+        error.to_string(),
+        "the body is not JSON of its type, at line 1 column 2"
+    );
     let sent = client
         .transport
         .sent

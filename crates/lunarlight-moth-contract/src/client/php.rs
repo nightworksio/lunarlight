@@ -42,13 +42,25 @@ const REFUSED_ERROR: &str = r"/**
  */
 final class ClientError extends \RuntimeException
 {
+    /** Its body, which nothing that prints or exports the error shows. */
+    private readonly \SensitiveParameterValue $body;
+
     public function __construct(
         public readonly int $status,
-        public readonly string $body,
+        #[\SensitiveParameter]
+        string $body,
         string $message,
         public readonly ?Refusal $refusal = null,
     ) {
         parent::__construct($message);
+        $this->body = new \SensitiveParameterValue($body);
+    }
+
+    /** Its body. */
+    public function body(): string
+    {
+        $body = $this->body->getValue();
+        return is_string($body) ? $body : '';
     }
 
     /**
@@ -62,7 +74,7 @@ final class ClientError extends \RuntimeException
         return [
             'message' => $this->getMessage(),
             'status' => $this->status,
-            'body' => strlen($this->body),
+            'body' => strlen($this->body()),
             'refusal' => $this->refusal,
         ];
     }
@@ -74,7 +86,7 @@ final class ClientError extends \RuntimeException
      *
      * @param list<Refusal> $named
      */
-    public static function refused(int $status, string $body, array $named): self
+    public static function refused(int $status, #[\SensitiveParameter] string $body, array $named): self
     {
         $problem = json_decode($body, true);
         $code = is_array($problem) ? ($problem['code'] ?? null) : null;
@@ -94,12 +106,24 @@ const CLIENT_ERROR: &str = r"/**
  */
 final class ClientError extends \RuntimeException
 {
+    /** Its body, which nothing that prints or exports the error shows. */
+    private readonly \SensitiveParameterValue $body;
+
     public function __construct(
         public readonly int $status,
-        public readonly string $body,
+        #[\SensitiveParameter]
+        string $body,
         string $message,
     ) {
         parent::__construct($message);
+        $this->body = new \SensitiveParameterValue($body);
+    }
+
+    /** Its body. */
+    public function body(): string
+    {
+        $body = $this->body->getValue();
+        return is_string($body) ? $body : '';
     }
 
     /**
@@ -113,7 +137,7 @@ final class ClientError extends \RuntimeException
         return [
             'message' => $this->getMessage(),
             'status' => $this->status,
-            'body' => strlen($this->body),
+            'body' => strlen($this->body()),
         ];
     }";
 
@@ -129,7 +153,7 @@ const INVALID_READER: &str = r"    /**
      */
     public function invalid(): ?array
     {
-        $problem = json_decode($this->body);
+        $problem = json_decode($this->body());
         if (!$problem instanceof \stdClass) {
             return null;
         }
@@ -278,12 +302,16 @@ fn opening(client: &mut Writer, carrier: Option<&Carrier>) {
     );
     client.line("final readonly class Client");
     client.open("{");
+    client.doc("Its credential, which nothing that prints or exports the client shows.");
+    client.line("private ?\\SensitiveParameterValue $credential;");
+    client.blank();
     client.open("public function __construct(");
     client.line("private Transport $transport,");
     client.line("#[\\SensitiveParameter]");
-    client.line("private ?string $credential = null,");
+    client.line("?string $credential = null,");
     client.dedent();
     client.open(") {");
+    client.line("$this->credential = $credential === null ? null : new \\SensitiveParameterValue($credential);");
     client.close("}");
     client.blank();
     client.line(DEBUG_INFO);
@@ -291,8 +319,9 @@ fn opening(client: &mut Writer, carrier: Option<&Carrier>) {
     client.doc("The header of the credential, where the client holds one.\n\n@return array<string, string>");
     client.line("private function _credentialed(): array");
     client.open("{");
+    client.line("$credential = $this->credential?->getValue();");
     client.line(&format!(
-        "return $this->credential === null ? [] : [{} => {}$this->credential];",
+        "return is_string($credential) ? [{} => {}$credential] : [];",
         literal(Language::Php, carrier.header_name()),
         if carrier.is_bearer() {
             "'Bearer ' . "

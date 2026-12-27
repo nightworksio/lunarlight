@@ -14,8 +14,10 @@ use super::{Answered, Call, HEADER, Piece, Source, going, keyed, literal, named,
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
+mod fault;
 mod finite;
 
+use fault::FAULT;
 use finite::FINITE;
 
 /// What `client.rs` holds before its operations: the request, the answer,
@@ -141,7 +143,7 @@ pub enum Error<E> {
     /// body, a problem as RFC 9457 writes one.
     Status(Answer),
     /// A body was not written, or an answer not read, as JSON of its type.
-    Json(::serde_json::Error),
+    Json(JsonFault),
 }
 
 impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
@@ -149,7 +151,7 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
         match self {
             Self::Transport(error) => write!(f, "the request was not sent: {error}"),
             Self::Status(answer) => write!(f, "the service answered {}", answer.status),
-            Self::Json(error) => write!(f, "the body is not JSON of its type: {error}"),
+            Self::Json(fault) => write!(f, "{fault}"),
         }
     }
 }
@@ -158,7 +160,7 @@ impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E
 
 /// The variant of the error that ends its list, after which a refusal's
 /// is written.
-const JSON_VARIANT: &str = "    Json(::serde_json::Error),";
+const JSON_VARIANT: &str = "    Json(JsonFault),";
 
 /// The variant of the error of a refusal.
 const REFUSED_VARIANT: &str = r"    /// The service refused the request with a problem of a code the
@@ -167,8 +169,7 @@ const REFUSED_VARIANT: &str = r"    /// The service refused the request with a p
 
 /// What the error says of a body that is not JSON of its type, after which
 /// what it says of a refusal is written.
-const JSON_SAID: &str =
-    r#"            Self::Json(error) => write!(f, "the body is not JSON of its type: {error}"),"#;
+const JSON_SAID: &str = r#"            Self::Json(fault) => write!(f, "{fault}"),"#;
 
 /// What the error says of a refusal.
 const REFUSED_SAID: &str = r#"            Self::Refused(refusal, _) => write!(f, "the service refused the request: {}", refusal.code()),"#;
@@ -610,6 +611,8 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: bool, keys: 
         writer.line(OPENING);
     }
     writer.blank();
+    writer.line(FAULT);
+    writer.blank();
     let Some(carrier) = carrier else {
         writer.line(CLIENT);
         return;
@@ -877,10 +880,8 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, key
 fn request(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, keys: bool) {
     let operation = call.operation;
     let body = if operation.body.is_some() {
-        writer.line(
-            "::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;",
-        );
-        writer.line("let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;");
+        writer.line("::serde::Serialize::serialize(body, super::finite::FiniteBody)?;");
+        writer.line("let body_ = ::serde_json::to_vec(body)?;");
         "Some(body_)"
     } else {
         "None"
@@ -940,7 +941,7 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
         writer.line(&format!("return Err({failed});"));
         writer.close("}");
         if single.answer.is_some() {
-            writer.line("::serde_json::from_slice(&answer_.body).map_err(Error::Json)");
+            writer.line("::serde_json::from_slice(&answer_.body).map_err(Error::from)");
         } else {
             writer.line("Ok(())");
         }
@@ -954,7 +955,7 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
     for answered in &call.answers {
         let variant = format!("{answers}::{}", variant(answered));
         let read = if answered.answer.is_some() {
-            format!("::serde_json::from_slice(&answer_.body).map({variant}).map_err(Error::Json)")
+            format!("::serde_json::from_slice(&answer_.body).map({variant}).map_err(Error::from)")
         } else {
             format!("Ok({variant})")
         };

@@ -148,7 +148,7 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
     ));
     assert!(client.contains("query_(&mut target_, &[(\"draft\", &[draft])]);"));
     assert!(client.contains(
-        "::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;\n        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;"
+        "::serde::Serialize::serialize(body, super::finite::FiniteBody)?;\n        let body_ = ::serde_json::to_vec(body)?;"
     ));
     assert!(text(&files, "finite.rs").contains("pub(super) struct FiniteBody;"));
     assert!(client.contains("            method: \"POST\",\n            route: \"/notes\",\n            accept: \"application/json\",\n            target: target_,\n            body: Some(body_),\n"));
@@ -678,7 +678,7 @@ fn each_client_answers_an_operation_of_several_successes_with_its_status() {
     let written = text(&rust, "client.rs");
     for line in [
         "pub async fn archive_note(&self, id: &str) -> Result<ArchiveNoteAnswer, Error<T::Error>> {",
-        "200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),",
+        "200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::from),",
         "204 => Ok(ArchiveNoteAnswer::NoContent),",
         "_ => Err(Error::Status(answer_)),",
         "pub enum ArchiveNoteAnswer {",
@@ -861,10 +861,10 @@ fn typescript_php_and_python_put_the_credential_in_the_headers_they_send() {
     let php = written(Language::Php, Carrier::header("X-Token"));
     assert!(php.contains("#[\\SensitiveParameter]"));
     assert!(php.contains("'credential' => $this->credential === null ? null : '[REDACTED]',"));
-    assert!(php.contains("['x-token' => $this->credential]"));
+    assert!(php.contains("is_string($credential) ? ['x-token' => $credential] : [];"));
     assert!(php.contains("['accept' => 'application/json'] + $this->_credentialed()"));
     let bearer = written(Language::Php, Carrier::bearer());
-    assert!(bearer.contains("['authorization' => 'Bearer ' . $this->credential]"));
+    assert!(bearer.contains("['authorization' => 'Bearer ' . $credential]"));
     let python = written(Language::Python, Carrier::header("X-Token"));
     assert!(python.contains(
         "def __init__(self, transport: Transport, credential: str | None = None) -> None:"

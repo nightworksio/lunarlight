@@ -136,7 +136,7 @@ fn a_client_that_tells_refusals_apart_reads_the_places_a_422_names_too() {
     let files = written(Language::Php);
     let plain = text(&files, "ClientError.php");
     assert!(plain.contains(&format!(
-        "            'body' => strlen($this->body),\n        ];\n{reader}"
+        "            'body' => strlen($this->body()),\n        ];\n{reader}"
     )));
     assert!(plain.contains(end));
 }

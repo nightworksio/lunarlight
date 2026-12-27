@@ -97,6 +97,9 @@ interface Streams extends Transport
 pub(super) const OPENED: &str = r"/** An answer whose body the transport hands over unread, as it streams it. */
 final class Opened
 {
+    /** Its headers and its body, which nothing that prints or exports it shows. */
+    private readonly \SensitiveParameterValue $held;
+
     /**
      * @param int $status Its status, a success.
      * @param array<string, string> $headers Each of its headers, by its name in lower case.
@@ -104,9 +107,35 @@ final class Opened
      */
     public function __construct(
         public readonly int $status,
-        public readonly array $headers,
-        public readonly mixed $body,
+        #[\SensitiveParameter]
+        array $headers,
+        #[\SensitiveParameter]
+        mixed $body,
     ) {
+        $this->held = new \SensitiveParameterValue([$headers, $body]);
+    }
+
+    /**
+     * Each of its headers, by its name in lower case.
+     *
+     * @return array<string, string>
+     */
+    public function headers(): array
+    {
+        return $this->held()[0];
+    }
+
+    /** Its body, as the transport streams it. */
+    public function body(): mixed
+    {
+        return $this->held()[1];
+    }
+
+    /** @return array{array<string, string>, mixed} */
+    private function held(): array
+    {
+        /** @var array{array<string, string>, mixed} */
+        return $this->held->getValue();
     }
 
     /**
@@ -119,20 +148,20 @@ final class Opened
     {
         return [
             'status' => $this->status,
-            'headers' => array_keys($this->headers),
+            'headers' => array_keys($this->headers()),
         ];
     }
 
     /** Its content type, where the answer says it. */
     public function contentType(): ?string
     {
-        return Headers::of($this->headers, 'content-type');
+        return Headers::of($this->headers(), 'content-type');
     }
 
     /** The name of the file its body is, as its `content-disposition` gives it, where it does. */
     public function fileName(): ?string
     {
-        return Headers::fileName($this->headers);
+        return Headers::fileName($this->headers());
     }
 }";
 
@@ -140,6 +169,9 @@ final class Opened
 pub(super) const DOWNLOAD: &str = r"/** A file the service answered with, held in memory. */
 final class Download
 {
+    /** Its bytes, which nothing that prints or exports it shows. */
+    private readonly \SensitiveParameterValue $bytes;
+
     /**
      * @param string|null $name Its name, as its `content-disposition` gives it, where it does.
      * @param string|null $contentType Its content type, where the answer says it.
@@ -148,8 +180,17 @@ final class Download
     public function __construct(
         public readonly ?string $name,
         public readonly ?string $contentType,
-        public readonly string $bytes,
+        #[\SensitiveParameter]
+        string $bytes,
     ) {
+        $this->bytes = new \SensitiveParameterValue($bytes);
+    }
+
+    /** Its bytes. */
+    public function bytes(): string
+    {
+        $bytes = $this->bytes->getValue();
+        return is_string($bytes) ? $bytes : '';
     }
 
     /**
@@ -163,7 +204,7 @@ final class Download
         return [
             'name' => $this->name,
             'contentType' => $this->contentType,
-            'bytes' => strlen($this->bytes),
+            'bytes' => strlen($this->bytes()),
         ];
     }
 }";

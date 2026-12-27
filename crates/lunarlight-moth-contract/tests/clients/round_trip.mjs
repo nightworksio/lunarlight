@@ -165,7 +165,7 @@ answers.push(
       "content-disposition": "attachment; filename=\"plain.txt\"; filename*=UTF-8''n%C3%B6te.txt",
     },
   ],
-  [200, "a stream", { "content-type": "text/plain", "content-disposition": 'attachment; filename="plain.txt"' }],
+  [200, "a stream", { "content-type": "text/plain", "content-length": "8", "content-disposition": 'attachment; filename="plain.txt"' }],
   [404, ""],
 );
 const download = await client.exportNote("n");
@@ -189,6 +189,9 @@ for (const [shown, secret] of [
   assert.ok(!printed.includes(secret), printed);
 }
 assert.equal(new ClientError(500, "s3cret").body, "s3cret");
+// Each says how long what it hides is, where that is known.
+assert.deepEqual([new ClientError(500, "s3cret").bodyLength, download.length, opened.length], [6, 6, 8]);
+assert.ok(inspect(download).includes("length: 6"), inspect(download));
 await assert.rejects(client.exportNote("n"), (error) => error instanceof ClientError && error.status === 404);
 
 answers.push(

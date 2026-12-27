@@ -10,6 +10,7 @@ use Contract\ClientError;
 use Contract\Download;
 use Contract\Events;
 use Contract\IdempotencyKey;
+use Contract\Opened;
 use Contract\Refusal;
 use Contract\Streams;
 use Contract\Transport;
@@ -201,8 +202,8 @@ $streaming = new Fake([[200, "data: {\"text\": \"a\"}\n\n"], [410, '{"code": "NO
 $streamed = new Client($streaming, 's3cret');
 $events = $streamed->followNote('n 1');
 holds($events instanceof Events, 'a stream was not handed over');
-holds($events->opened->status === 200 && $events->opened->body === "data: {\"text\": \"a\"}\n\n", 'the stream was not handed over unread');
-holds($events->opened->headers === ['content-type' => 'text/event-stream'], 'the headers of the stream were not handed over');
+holds($events->opened->status === 200 && $events->opened->body() === "data: {\"text\": \"a\"}\n\n", 'the stream was not handed over unread');
+holds($events->opened->headers() === ['content-type' => 'text/event-stream'], 'the headers of the stream were not handed over');
 [$method, $target, $headers, $body] = $streaming->sent[0];
 holds([$method, $target, $body] === ['GET', '/notes/n%201/events', null], "the stream was asked for at {$target}");
 holds($headers === ['accept' => 'text/event-stream', 'x-token' => 's3cret'], 'the stream was asked for with other headers');
@@ -233,10 +234,21 @@ holds($download == new Download("n\u{f6}te.txt", 'text/plain', 'a note'), 'the f
 holds($download->__debugInfo() === ['name' => "n\u{f6}te.txt", 'contentType' => 'text/plain', 'bytes' => 6], 'the file is dumped as ' . print_r($download, true));
 holds($filing->sent[0][2]['accept'] === '*/*', 'the file was asked for as another media type');
 $opened = $filed->downloadNote('n');
-holds([$opened->fileName(), $opened->contentType(), $opened->body] === ['plain.txt', 'text/plain', 'a stream'], 'the streamed file was not handed over with its name');
+holds([$opened->fileName(), $opened->contentType(), $opened->body()] === ['plain.txt', 'text/plain', 'a stream'], 'the streamed file was not handed over with its name');
 holds($opened->__debugInfo() === ['status' => 200, 'headers' => ['content-type', 'content-disposition']], 'the streamed file is dumped as ' . print_r($opened, true));
 $dumped = (new ClientError(500, 's3cret', 'off'))->__debugInfo();
 holds($dumped === ['message' => 'off', 'status' => 500, 'body' => 6, 'refusal' => null], 'an error is dumped as ' . var_export($dumped, true));
+holds($download->bytes() === 'a note' && (new ClientError(500, 's3cret', 'off'))->body() === 's3cret', 'what is hidden is not handed over');
+foreach ([
+    's3cret' => [new ClientError(500, 's3cret', 'off'), new Opened(200, ['x-token' => 's3cret'], 's3cret'), new Download(null, null, 's3cret'), new Client($filing, 's3cret')],
+] as $secret => $holders) {
+    foreach ($holders as $holder) {
+        // The transport of a client keeps what it sent, which is the test's own.
+        $parts = array_filter((array) $holder, static fn (mixed $part): bool => !$part instanceof Fake);
+        $shown = print_r($parts, true) . json_encode($holder) . ($holder instanceof Client ? '' : print_r($holder, true) . var_export($holder, true));
+        holds(!str_contains($shown, $secret), $holder::class . ' is exported as ' . $shown);
+    }
+}
 try {
     $filed->exportNote('n');
     throw new RuntimeException('an answer of 404 was taken');

@@ -45,6 +45,8 @@ export interface Invalid {
 export class ClientError extends Error {
   /** Its status. */
   readonly status: number;
+  /** How long its body is, in UTF-16 code units. */
+  readonly bodyLength: number;
   /** Its body, which nothing prints: it may hold a credential. */
   readonly #body: string;
 
@@ -52,6 +54,7 @@ export class ClientError extends Error {
     super(message);
     this.name = "ClientError";
     this.status = status;
+    this.bodyLength = body.length;
     this.#body = body;
   }
 
@@ -201,6 +204,8 @@ export class Opened {
   readonly contentType: string | undefined;
   /** The name of the file its body is, as its `content-disposition` gives it, where it does. */
   readonly fileName: string | undefined;
+  /** How many bytes its body has as it is sent, where its `content-length` says it. */
+  readonly length: number | undefined;
   readonly #answer: Response;
 
   /** The answer `answer`, its body unread. */
@@ -208,6 +213,8 @@ export class Opened {
     this.status = answer.status;
     this.contentType = answer.headers.get("content-type") ?? undefined;
     this.fileName = _fileName(answer.headers);
+    const length = answer.headers.get("content-length") ?? "";
+    this.length = /^\d+$/u.test(length) ? Number(length) : undefined;
     this.#answer = answer;
   }
 
@@ -262,12 +269,15 @@ export class Download {
   readonly name: string | undefined;
   /** Its content type, where the answer says it. */
   readonly contentType: string | undefined;
+  /** How many bytes it has. */
+  readonly length: number;
   readonly #bytes: Uint8Array;
 
   /** The file `name` of the type `contentType`, of `bytes`. */
   constructor(name: string | undefined, contentType: string | undefined, bytes: Uint8Array) {
     this.name = name;
     this.contentType = contentType;
+    this.length = bytes.length;
     this.#bytes = bytes;
   }
 
@@ -342,6 +352,8 @@ const CLIENT_ERROR: &str = r#"/**
 export class ClientError extends Error {
   /** Its status. */
   readonly status: number;
+  /** How long its body is, in UTF-16 code units. */
+  readonly bodyLength: number;
   /** Its body, which nothing prints: it may hold a credential. */
   readonly #body: string;
 
@@ -349,6 +361,7 @@ export class ClientError extends Error {
     super(message);
     this.name = "ClientError";
     this.status = status;
+    this.bodyLength = body.length;
     this.#body = body;
   }
 
@@ -371,6 +384,8 @@ const REFUSED_ERROR: &str = r#"/**
 export class ClientError extends Error {
   /** Its status. */
   readonly status: number;
+  /** How long its body is, in UTF-16 code units. */
+  readonly bodyLength: number;
   /** Its body, which nothing prints: it may hold a credential. */
   readonly #body: string;
   /** The refusal its problem's `code` says, where the operation names it. */
@@ -385,6 +400,7 @@ export class ClientError extends Error {
     super(message);
     this.name = "ClientError";
     this.status = status;
+    this.bodyLength = body.length;
     this.#body = body;
     this.refusal = refusal;
   }
