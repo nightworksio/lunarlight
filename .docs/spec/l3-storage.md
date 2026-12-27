@@ -124,11 +124,12 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   versionstamp it read, and tried again at once, as often as `Attempts`
   says, where another writer came first. Nothing waits (that is `pace`'s),
   so a record many writers change at once fails as `Contended`. A write
-  the store did not answer is read back: where it landed it stands, and
-  where the key is unchanged it is made again. A write made again that
-  then loses to another writer fails as the first did, because what came
-  first may be the first write itself, landing late, and its change is
-  never asked for twice.
+  the store did not answer is read back, and made again where the key is
+  at the versionstamp it was made at. Anything else fails as `Unsettled`: the
+  write may lie beneath another writer's, and a value that is the one sent
+  may be another's, as two that count write alike. So a change is made once
+  or not at all. A `Limiter` counts such a request again and gives nothing
+  back twice, which errs on the side of the limit.
 - `Lease` (the `lease` feature, off by default) is a lock held for a
   while at one key of a `Kv`, for work that outlives a process, written
   only through its conditional write, so of the runners that ask at once
