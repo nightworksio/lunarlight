@@ -13,6 +13,9 @@
 //! - `fires/…`: `input` is `{ "cron", "zone", "after", "count" }`, and
 //!   `expect` is `{ "ok": [ … ] }`, the first `count` instants the
 //!   expression fires at after `after`, read on the zone's wall clock.
+//! - `interval/…`: `input` is `{ "minutes", "after", "count" }`, and
+//!   `expect` is `{ "ok": [ … ] }`, the first `count` instants after `after`
+//!   that are a whole number of those minutes from the Unix epoch.
 //! - `quiet/…`: `input` is `{ "window", "zone", "at" }`, a window and a list
 //!   of instants. `expect` is `{ "ok": [ { "holds", "start", "end" }, … ] }`:
 //!   for each instant, whether the window holds it, and the stretch of the
@@ -31,7 +34,8 @@
 //! An error is its kind: `too_long`, `fields`, `shortcut`, `name`,
 //! `special`, `value`, `out_of_bounds`, `backwards`, `step` and `never` for
 //! an expression; `window`, `time`, `no_width` and `too_long` for a window;
-//! and those and `days` and `always` for a weekly window.
+//! those and `days` and `always` for a weekly window; and `interval` for an
+//! interval.
 //! `name`, `special`, `value`, `out_of_bounds`, `backwards` and `step` are
 //! about a field, which the vector names beside the kind:
 //! `{ "error": "out_of_bounds", "field": "hour" }`, the field one of
@@ -52,7 +56,8 @@
 //! answered by placing each part on each day as instants so, and joining
 //! every stretch of every part on instants, apart from the crate's joining
 //! on the wall clock; whether a window holds the whole week was counted
-//! minute by minute. `Pacific/Apia` has a Friday no one lived.
+//! minute by minute. An `interval/` case was answered by trying each second
+//! after `after` in turn for one the minutes divide. `Pacific/Apia` has a Friday no one lived.
 
 #[cfg(test)]
 mod runner {
@@ -60,7 +65,7 @@ mod runner {
     use jiff::civil::DateTime;
     use jiff::tz::TimeZone;
     use lunarlight_schedule::{
-        Cron, Error, Field, Gap, Quiet, Schedule, Stretch, Weekly, instant as placed,
+        Cron, Error, Field, Gap, Interval, Quiet, Schedule, Stretch, Weekly, instant as placed,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -77,6 +82,14 @@ mod runner {
     struct Fires {
         cron: String,
         zone: String,
+        after: String,
+        count: usize,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Every {
+        minutes: u32,
         after: String,
         count: usize,
     }
@@ -145,6 +158,18 @@ mod runner {
         }
     }
 
+    fn interval(input: Json) -> Json {
+        let input: Every = serde_json::from_value(input).unwrap();
+        match Interval::minutes(input.minutes) {
+            Ok(interval) => {
+                let times = interval.fires(instant(&input.after)).take(input.count);
+                let times: Vec<String> = times.map(|at| at.to_string()).collect();
+                json!({ "ok": times })
+            }
+            Err(error) => refused(error),
+        }
+    }
+
     /// For each instant of `at`, whether a window holds it, and the stretch
     /// it is in or comes before, as `stretch` and `holds` answer them.
     fn stretches(
@@ -204,6 +229,7 @@ mod runner {
         match case.split('/').next() {
             Some("cron") => cron(input),
             Some("fires") => fires(input),
+            Some("interval") => interval(input),
             Some("quiet") => quiet(input),
             Some("weekly") => weekly(input),
             Some("instant") => wall(input),

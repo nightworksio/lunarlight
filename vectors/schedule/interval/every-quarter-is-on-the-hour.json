@@ -1,0 +1,17 @@
+{
+  "component": "schedule",
+  "case": "interval/every-quarter-is-on-the-hour",
+  "input": {
+    "minutes": 15,
+    "after": "2026-01-01T00:10:00Z",
+    "count": 4
+  },
+  "expect": {
+    "ok": [
+      "2026-01-01T00:15:00Z",
+      "2026-01-01T00:30:00Z",
+      "2026-01-01T00:45:00Z",
+      "2026-01-01T01:00:00Z"
+    ]
+  }
+}

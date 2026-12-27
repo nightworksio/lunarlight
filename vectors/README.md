@@ -254,7 +254,7 @@ validator, and is written from the row.
 | `queue` | the head of `crates/lunarlight-queue/tests/vectors.rs` | the directories: `envelope/sent/`, `envelope/read/` or `envelope/letter/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `gate`, `alike` or `learned` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
-| `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `quiet/`, `weekly/` or `instant/` |
+| `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `interval/`, `quiet/`, `weekly/` or `instant/` |
 | `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `every/`, `format/`, `model/` or `compare/` |
 | `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `redaction/`, `expired/`, `bound/read/` or `bound/sent/` |
 | `session` | [`session/README.md`](session/README.md) | the directories: `id/`, `key/`, `standing/` or `site/` |

@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "interval/past-a-year",
+  "input": {
+    "minutes": 525601,
+    "after": "2026-01-01T00:00:00Z",
+    "count": 1
+  },
+  "expect": {
+    "error": "interval"
+  }
+}

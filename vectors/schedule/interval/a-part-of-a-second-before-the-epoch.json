@@ -1,0 +1,14 @@
+{
+  "component": "schedule",
+  "case": "interval/a-part-of-a-second-before-the-epoch",
+  "input": {
+    "minutes": 7,
+    "after": "1969-12-31T23:59:59.500Z",
+    "count": 1
+  },
+  "expect": {
+    "ok": [
+      "1970-01-01T00:00:00Z"
+    ]
+  }
+}
