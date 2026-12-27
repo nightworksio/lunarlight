@@ -90,6 +90,11 @@ pull request of its own or a stack of them.
       making a directory, listing names and directories, the time a file
       changed, creating one only where none is and holding it open, and
       unpacking a tar archive beneath a root.
+- [x] **P9.197 `testkit`: `FakeFiles` fails by the path, and another writer
+      comes between.** (agent: `lunarlight-extractor`, S) The reads or the
+      writes of one path fail, once or always, or every write does, until
+      `mend`; and `after_read` runs another writer between a read and what
+      follows from it. Any clone sees the same.
 - [ ] **P9.136 A lock across processes.** (agent: `lunarlight-extractor`,
       M) A claim file that says who holds it, a claim whose process is
       gone taken over, and a wait for a turn.
