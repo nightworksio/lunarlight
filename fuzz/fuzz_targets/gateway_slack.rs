@@ -89,9 +89,24 @@ impl Http for Opens {
     }
 }
 
+/// The turns a driven session takes beyond those its frames ask for.
+const SPARE: usize = 16;
+
+/// The most turns a driven session takes, however many frames it receives.
+const MOST: usize = 256;
+
 /// The session of `draws` carried by a driver over sockets that receive
 /// `frames`, acknowledging each envelope, for a day of fake time at most.
+///
+/// Once the frames are spent every turn is one more connection lost to
+/// silence, so it takes two turns for each frame and `SPARE` beyond them,
+/// which lets the wait between connections grow to its longest.
 fn driven(draws: Vec<u8>, limits: Limits, frames: VecDeque<Option<String>>) {
+    let turns = frames
+        .len()
+        .saturating_mul(2)
+        .saturating_add(SPARE)
+        .min(MOST);
     let settings = Settings::new().limits(limits);
     let session = Session::new(Secret::new("fuzz-token"), settings, FakeRandom::of(draws))
         .expect("the token is one a header carries");
@@ -100,7 +115,7 @@ fn driven(draws: Vec<u8>, limits: Limits, frames: VecDeque<Option<String>>) {
     let sockets = Frames(Arc::new(Mutex::new(frames)));
     let mut driven = Driven::new(session, sockets, Opens, &clock, &timer);
     let run = async {
-        for _ in 0..256 {
+        for _ in 0..turns {
             match driven.next().await {
                 Ok(Event::Envelope(envelope)) => {
                     let acknowledged = driven.acknowledge(envelope.id(), None).await;
