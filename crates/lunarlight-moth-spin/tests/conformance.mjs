@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { REGION, s3 } from "../../lunarlight-files-s3/tests/s3.mjs";
 import { checked } from "../../lunarlight-files-s3/tests/stand_in.mjs";
-import { conform, hello, overHttp, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, hello, leaving, overHttp, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const built = execFileSync(
   "cargo",
@@ -66,7 +66,7 @@ try {
   const { port, gone } = await started(up, (port) => hello(overHttp(port)));
   // The stand-in is held to what S3 refuses before the host is held to it.
   const failures = await checked();
-  said([...failures, ...(await Promise.race([asked(port, { unwinds: false }), gone]))]);
+  said([...failures, ...(await Promise.race([asked(port, { unwinds: false, leave: leaving(port, log) }), gone]))]);
 } finally {
   host?.kill();
   bucket.end();
