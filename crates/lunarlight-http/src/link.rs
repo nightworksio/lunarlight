@@ -33,11 +33,21 @@ const SHOWN: &[&str] = &["hreflang", "media", "rel", "rev", "title", "title*", "
 /// caller has those. It is held as a secret, because a service that links to
 /// the next page of a listing often signs that link. Its `Debug` shows it
 /// redacted.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Link {
     target: SecretText,
     relations: Vec<String>,
     parameters: Vec<(String, SecretText)>,
+}
+
+impl fmt::Debug for Link {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Link")
+            .field("target", &self.target.without_credentials())
+            .field("relations", &self.relations)
+            .field("parameters", &self.parameters)
+            .finish()
+    }
 }
 
 impl Link {
@@ -428,7 +438,7 @@ impl std::error::Error for NextPageError {
 /// [`Response::next_page_as_written`](crate::Response::next_page_as_written)
 /// reads it: one to follow, or the `next` link handed back as it was
 /// written, for the caller to refuse in its own words.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum NextPage {
     /// The next page's URL, resolved against the page and at its origin,
     /// given as [`Response::next_page`](crate::Response::next_page) gives
@@ -443,6 +453,22 @@ pub enum NextPage {
         /// Why its target is not followed.
         why: Untaken,
     },
+}
+
+impl fmt::Debug for NextPage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::At(url) => f
+                .debug_tuple("At")
+                .field(&url.without_credentials())
+                .finish(),
+            Self::Untaken { link, why } => f
+                .debug_struct("Untaken")
+                .field("link", link)
+                .field("why", why)
+                .finish(),
+        }
+    }
 }
 
 /// Why the target of a `next` link read as written is not followed.

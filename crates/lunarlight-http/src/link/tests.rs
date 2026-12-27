@@ -197,6 +197,10 @@ fn a_target_and_a_parameter_that_may_be_signed_are_held_as_secrets() {
     assert!(!debugged.contains("=abc"), "{debugged}");
     assert!(debugged.contains("text/html"), "{debugged}");
     assert!(debugged.contains("next"), "{debugged}");
+    assert!(
+        debugged.starts_with("Link { target: \"[REDACTED]\""),
+        "{debugged}"
+    );
     for (name, shown) in [
         ("rel", true),
         ("type", true),

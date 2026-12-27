@@ -692,6 +692,8 @@ fn the_next_page_as_written_is_followed_as_the_strict_one_is() {
         signed.redacted(),
         "https://r.example[REDACTED:a URL the service led to]"
     );
+    let at = NextPage::At(SecretText::plain("https://r.example/x?sig=abc"));
+    assert_eq!(format!("{at:?}"), r#"At("https://r.example/x?[REDACTED]")"#);
 }
 
 #[test]
@@ -733,6 +735,8 @@ fn a_next_page_as_written_it_cannot_take_is_handed_back_with_why() {
     assert!(link.is("next"));
     // The link keeps its target a secret.
     assert!(!format!("{link:?}").contains("/x"));
+    let shown = format!("Untaken {{ link: {link:?}, why: Elsewhere(None) }}");
+    assert_eq!(format!("{:?}", NextPage::Untaken { link, why }), shown);
 }
 
 #[test]
