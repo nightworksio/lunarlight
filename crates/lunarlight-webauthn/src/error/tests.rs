@@ -2,7 +2,7 @@ use std::error::Error as _;
 
 use lunarlight_crypto::x509::{Certificate, ChainError, X509Error};
 use lunarlight_crypto::{Algorithm, PublicKey, Reason};
-use lunarlight_said::Says as _;
+use lunarlight_said::Argument;
 
 use super::*;
 
@@ -150,10 +150,10 @@ fn a_certificate_or_a_chain_that_was_refused_says_its_own_reason() {
     );
 }
 
-/// What a key, a certificate or the verifier said is for the log, and in
-/// nothing that leaves for whoever reads the error in another language.
+/// What a key, a certificate or the verifier said is a message of its own
+/// for the log, and in nothing that leaves for whoever sent the passkey.
 #[test]
-fn each_kind_says_its_id_and_the_words_passed_on_are_private() {
+fn each_kind_says_its_id_and_the_refusal_passed_on_is_private() {
     for (kind, name) in KINDS {
         assert_eq!(kind.said().id(), format!("webauthn.kind.{name}"));
         assert_eq!(Error::new(kind).said().id(), kind.said().id());
@@ -162,4 +162,23 @@ fn each_kind_says_its_id_and_the_words_passed_on_are_private() {
         Error::chain(ChainError::Unsigned).said().json(),
         r#"{"id":"webauthn.because","arguments":{"what":{"id":"webauthn.kind.chain","arguments":{}},"reason":null}}"#
     );
+    let unread = KeyError::from(Reason::Invalid);
+    let refused = CryptoError::Refused { name: None };
+    for (error, reason) in [
+        (Error::chain(ChainError::Unsigned), "crypto.chain.unsigned"),
+        (
+            Error::certificate(X509Error::Malformed),
+            "crypto.certificate.malformed",
+        ),
+        (Error::key(unread), "crypto.unread"),
+        (Error::unverifiable(refused), "crypto.failure.refused"),
+    ] {
+        let said = error.said();
+        assert_eq!(said.id(), "webauthn.because");
+        let within = said.arguments()[1].argument();
+        assert!(
+            matches!(within, Argument::Said(within) if within.id() == reason),
+            "{reason}"
+        );
+    }
 }

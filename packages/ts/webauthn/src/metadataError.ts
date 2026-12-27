@@ -2,7 +2,13 @@
 
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
-import type { Message, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+import {
+    type Message,
+    type Said,
+    type Says,
+    type Sentence,
+    messageOf,
+} from '@nightworksio/lunarlight-said';
 
 import * as explained from './explained.ts';
 import * as messages from './messages.ts';
@@ -75,8 +81,10 @@ function saying(kind: MetadataKind, { status, mostBytes, chain, cause }: Told): 
     if (status !== undefined) {
         return messages.partStatus(answered, status);
     }
-    const beneath = chain ?? cause;
-    return beneath instanceof Error ? messages.because(answered, beneath.message) : answered;
+    if (chain !== undefined) {
+        return messages.because(answered, messageOf(chain));
+    }
+    return cause instanceof Error ? messages.becauseUnanswered(answered, cause.message) : answered;
 }
 
 /**
@@ -98,7 +106,7 @@ export class MetadataError extends Error implements Explain, Says {
      * revocation list could not be had.
      */
     readonly chain: x509.ChainError | undefined;
-    /** What it says in no language, the words of what it passes on private in it. */
+    /** What it says in no language, the refusal it passes on private in it. */
     readonly said: Said;
     readonly #message: Message;
 

@@ -474,12 +474,22 @@ pub(crate) const fn kind_unverifiable() -> Message<'static> {
     Message::plain("webauthn.kind.unverifiable", "the verifier would not check the signature")
 }
 
-/// What is one of the messages above it. The reason is the words of the library that read the key or the certificate, or checked the signature, in English.
+/// What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused.
 ///
 /// `webauthn.because`
-pub(crate) fn because<'m>(what: &'m dyn Says, reason: &'m str) -> Message<'m> {
+pub(crate) fn because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
     let english = format!("{what}: {reason}");
     Message::new("webauthn.because", english)
+        .public("what", what.said())
+        .private("reason", reason.said())
+}
+
+/// What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English.
+///
+/// `webauthn.because_unanswered`
+pub(crate) fn because_unanswered<'m>(what: &'m dyn Says, reason: &'m str) -> Message<'m> {
+    let english = format!("{what}: {reason}");
+    Message::new("webauthn.because_unanswered", english)
         .public("what", what.said())
         .private("reason", reason)
 }

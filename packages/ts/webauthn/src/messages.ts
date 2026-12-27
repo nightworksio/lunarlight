@@ -609,12 +609,24 @@ export function kindUnverifiable(): said.Message {
 }
 
 /**
- * What is one of the messages above it. The reason is the words of the library that read the key or the certificate, or checked the signature, in English.
+ * What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused.
  *
  * `webauthn.because`
  */
-export function because(what: said.Message, reason: string): said.Message {
-    return new said.Message('webauthn.because', `${what.english}: ${reason}`, [
+export function because(what: said.Message, reason: said.Message): said.Message {
+    return new said.Message('webauthn.because', `${what.english}: ${reason.english}`, [
+        said.publicly('what', said.nested(what.said)),
+        said.privately('reason', said.nested(reason.said)),
+    ]);
+}
+
+/**
+ * What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English.
+ *
+ * `webauthn.because_unanswered`
+ */
+export function becauseUnanswered(what: said.Message, reason: string): said.Message {
+    return new said.Message('webauthn.because_unanswered', `${what.english}: ${reason}`, [
         said.publicly('what', said.nested(what.said)),
         said.privately('reason', said.text(reason)),
     ]);

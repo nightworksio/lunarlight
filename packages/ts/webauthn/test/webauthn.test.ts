@@ -566,10 +566,13 @@ test('an AAGUID is written as a UUID in lower case alone', () => {
     expect(fromUuid('00112233445566778899aabbccddeeff')).toBeUndefined();
 });
 
-test('the words of what a refusal passes on are private in what it says', () => {
+test('the refusal one passes on is private in what it says', () => {
     const error = new WebAuthnError('chain', new x509.ChainError('no_root'));
     expect(JSON.parse(JSON.stringify(error.said))).toEqual({
         id: 'webauthn.because',
         arguments: { what: { id: 'webauthn.kind.chain', arguments: {} }, reason: null },
+    });
+    expect(error.said.given[1]?.argument).toMatchObject({
+        value: { id: 'crypto.chain.no_root' },
     });
 });

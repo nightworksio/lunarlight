@@ -342,6 +342,11 @@ message = "{$what}: {$reason}"
 state = "draft"
 source = "48b30790ef6a87d7"
 
+[because_unanswered]
+message = "{$what}: {$reason}"
+state = "draft"
+source = "48b30790ef6a87d7"
+
 [metadata.unanswered]
 message = "de metadataservice heeft niet geantwoord"
 state = "draft"

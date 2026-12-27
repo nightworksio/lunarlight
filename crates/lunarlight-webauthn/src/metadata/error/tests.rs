@@ -2,7 +2,7 @@ use std::error::Error as _;
 use std::time::Duration;
 
 use lunarlight_http::HttpError;
-use lunarlight_said::Says as _;
+use lunarlight_said::{Argument, Says as _};
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -53,6 +53,10 @@ fn a_chain_or_a_service_that_refused_says_its_own_reason() {
         format!("{}: {said}", MetadataKind::Chain)
     );
     assert_eq!(error.source().unwrap().to_string(), said);
+    assert!(matches!(
+        error.said().arguments()[1].argument(),
+        Argument::Said(within) if within.id() == "crypto.chain.revocation_unknown"
+    ));
     let wait = Some(Duration::from_secs(60));
     let error = MetadataError::answered(ServiceAnswer::of(429).waiting(wait));
     assert_eq!(error.reason(), MetadataKind::Answered);
@@ -76,6 +80,6 @@ fn a_chain_or_a_service_that_refused_says_its_own_reason() {
     );
     assert_eq!(
         error.said().json(),
-        r#"{"id":"webauthn.because","arguments":{"what":{"id":"webauthn.metadata.unanswered","arguments":{}},"reason":null}}"#
+        r#"{"id":"webauthn.because_unanswered","arguments":{"what":{"id":"webauthn.metadata.unanswered","arguments":{}},"reason":null}}"#
     );
 }

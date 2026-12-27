@@ -3,7 +3,7 @@
 
 use lunarlight_crypto::x509::{ChainError, X509Error};
 use lunarlight_crypto::{CryptoError, KeyError};
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Says};
 
 use crate::messages;
 
@@ -512,10 +512,14 @@ impl Error {
     /// The reason, then the key's or the verifier's own account of it.
     fn message(&self) -> Message<'static> {
         let said = self.kind.message();
-        match self.cause() {
-            Some(cause) => messages::because(&said, &cause.to_string()).into_owned(),
-            None => said,
-        }
+        let reason: &dyn Says = match &self.cause {
+            Some(Cause::Key(error)) => error,
+            Some(Cause::Crypto(error)) => error,
+            Some(Cause::Certificate(error)) => error,
+            Some(Cause::Chain(error)) => error,
+            None => return said,
+        };
+        messages::because(&said, reason).into_owned()
     }
 }
 

@@ -3,7 +3,13 @@
 
 import { CryptoError, KeyError, x509 } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
-import type { Message, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+import {
+    type Message,
+    type Said,
+    type Says,
+    type Sentence,
+    messageOf,
+} from '@nightworksio/lunarlight-said';
 
 import * as explained from './explained.ts';
 import * as messages from './messages.ts';
@@ -234,14 +240,14 @@ export class WebAuthnError extends Error implements Explain, Says {
      */
     readonly chain: x509.ChainError | undefined;
 
-    /** What it says in no language, the words of what it passes on private in it. */
+    /** What it says in no language, the refusal it passes on private in it. */
     readonly said: Said;
     readonly #message: Message;
 
     /** @internal */
     constructor(kind: Kind, cause?: Cause) {
         const what = SAID[kind]();
-        const message = cause === undefined ? what : messages.because(what, cause.message);
+        const message = cause === undefined ? what : messages.because(what, messageOf(cause));
         super(message.english, { cause });
         this.said = message.said;
         this.#message = message;
