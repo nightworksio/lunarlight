@@ -135,7 +135,8 @@ serde = "1"
 [workspace]
 members = ["."]
 
-# `markdown::parse`, in every combination of its syntaxes and front matter.
+# What each target asks is said at the head of its own file.
+
 [[bin]]
 name = "markdown_parse"
 path = "fuzz_targets/markdown_parse.rs"
@@ -143,7 +144,6 @@ test = false
 doc = false
 bench = false
 
-# `markdown::FrontMatter`: its fields read, and one of them written again.
 [[bin]]
 name = "markdown_front_matter"
 path = "fuzz_targets/markdown_front_matter.rs"
@@ -151,8 +151,6 @@ test = false
 doc = false
 bench = false
 
-# `markdown::chat`: Markdown and literal text written for every kind of
-# profile.
 [[bin]]
 name = "markdown_chat"
 path = "fuzz_targets/markdown_chat.rs"
@@ -160,7 +158,6 @@ test = false
 doc = false
 bench = false
 
-# `markdown::chat`: a text cut into parts that each fit, by every measure.
 [[bin]]
 name = "markdown_chunk"
 path = "fuzz_targets/markdown_chunk.rs"
@@ -168,7 +165,6 @@ test = false
 doc = false
 bench = false
 
-# `markdown::html`: HTML from anyone read into Markdown, text and one line.
 [[bin]]
 name = "markdown_html"
 path = "fuzz_targets/markdown_html.rs"
@@ -176,8 +172,6 @@ test = false
 doc = false
 bench = false
 
-# `feed::read` over RSS, Atom and JSON Feed, with and without an address,
-# its links whole web addresses and its texts trimmed.
 [[bin]]
 name = "feed_read"
 path = "fuzz_targets/feed_read.rs"
@@ -185,9 +179,6 @@ test = false
 doc = false
 bench = false
 
-# `gateway::discord::Session` handed any frames, closes and times in any
-# order, holding to what it sends, closes and connects to, and the same
-# session driven over sockets that receive them.
 [[bin]]
 name = "gateway_discord"
 path = "fuzz_targets/gateway_discord.rs"
@@ -195,9 +186,6 @@ test = false
 doc = false
 bench = false
 
-# `gateway::slack::Session` handed any answers, frames, closes and times in
-# any order, holding to where it connects and what it acknowledges, and the
-# same session driven over sockets that receive them.
 [[bin]]
 name = "gateway_slack"
 path = "fuzz_targets/gateway_slack.rs"
@@ -205,9 +193,6 @@ test = false
 doc = false
 bench = false
 
-# `hls::read` over either kind of playlist, with and without an address and
-# variables to import, every address where it says, and every rewrite read
-# back as the playlist it was.
 [[bin]]
 name = "hls_read"
 path = "fuzz_targets/hls_read.rs"
@@ -215,7 +200,6 @@ test = false
 doc = false
 bench = false
 
-# `json::parse`, held to `serde_json`, with every span within the text.
 [[bin]]
 name = "json_parse"
 path = "fuzz_targets/json_parse.rs"
@@ -223,8 +207,6 @@ test = false
 doc = false
 bench = false
 
-# Every edit of `json`, on a value the input picks, giving a text that reads
-# again and says what was asked.
 [[bin]]
 name = "json_edit"
 path = "fuzz_targets/json_edit.rs"
@@ -232,8 +214,6 @@ test = false
 doc = false
 bench = false
 
-# Any text read as JSON-RPC requests and answers, each refusal within the
-# text and answered, and each request written again reading as itself.
 [[bin]]
 name = "json_rpc"
 path = "fuzz_targets/json_rpc.rs"
@@ -241,8 +221,6 @@ test = false
 doc = false
 bench = false
 
-# `redact::Stream`, fed the text in arbitrary pieces, against `Redactor::text`
-# over the whole of it.
 [[bin]]
 name = "redact_stream"
 path = "fuzz_targets/redact_stream.rs"
@@ -250,7 +228,6 @@ test = false
 doc = false
 bench = false
 
-# Every `statement` reader, and the one that detects the format first.
 [[bin]]
 name = "statement_read"
 path = "fuzz_targets/statement_read.rs"
@@ -258,8 +235,6 @@ test = false
 doc = false
 bench = false
 
-# `webhook::verify` for every vendor of the catalogue, with and without the
-# address the delivery was sent to.
 [[bin]]
 name = "webhook_verify"
 path = "fuzz_targets/webhook_verify.rs"
@@ -267,8 +242,6 @@ test = false
 doc = false
 bench = false
 
-# `openid::Rules::check` of a token the target signs, of the fuzzer's
-# header, claims, rules and time, held to what the rules ask.
 [[bin]]
 name = "webhook_id_token"
 path = "fuzz_targets/webhook_id_token.rs"
@@ -276,8 +249,6 @@ test = false
 doc = false
 bench = false
 
-# `token`'s `Keys::read` of a text nobody signed, and of a token minted
-# from the fuzzer's purpose, life, subject, nonce and time.
 [[bin]]
 name = "token_read"
 path = "fuzz_targets/token_read.rs"
@@ -285,10 +256,6 @@ test = false
 doc = false
 bench = false
 
-# `webauthn`'s readers of any authenticator data, attestation object,
-# response, ceremony, record and configuration, and any registration,
-# sign-in, App Attest attestation and assertion, and Android key
-# attestation checked against a verifier that takes every signature.
 [[bin]]
 name = "webauthn_read"
 path = "fuzz_targets/webauthn_read.rs"
@@ -296,8 +263,6 @@ test = false
 doc = false
 bench = false
 
-# `ci`'s readers of any workflow, `uses:`, token a variable holds, CI's
-# answer to a request for one, and answer of the results service.
 [[bin]]
 name = "cbor_read"
 path = "fuzz_targets/cbor_read.rs"
@@ -305,8 +270,6 @@ test = false
 doc = false
 bench = false
 
-# `chat`: any post written for each vendor within its bounds, and any
-# answer read.
 [[bin]]
 name = "chat_post"
 path = "fuzz_targets/chat_post.rs"
@@ -314,8 +277,6 @@ test = false
 doc = false
 bench = false
 
-# `chat`: any bytes read as a delivery of each service an inbox takes,
-# vouched for as the service vouches for one.
 [[bin]]
 name = "chat_inbox"
 path = "fuzz_targets/chat_inbox.rs"
@@ -330,8 +291,6 @@ test = false
 doc = false
 bench = false
 
-# `webpush`'s readers of any endpoint, subscription and answer, and the
-# request of any message.
 [[bin]]
 name = "webpush_read"
 path = "fuzz_targets/webpush_read.rs"
@@ -339,7 +298,6 @@ test = false
 doc = false
 bench = false
 
-# `egress::outward::literal` and the judgement of a host, alone and in a URL.
 [[bin]]
 name = "outward_literal"
 path = "fuzz_targets/outward_literal.rs"
@@ -347,8 +305,6 @@ test = false
 doc = false
 bench = false
 
-# `egress::Tunnels::read` over any bytes a proxy receives, every tunnel read
-# again from its head alone and judged, and every refusal's answer.
 [[bin]]
 name = "egress_tunnel"
 path = "fuzz_targets/egress_tunnel.rs"
@@ -356,8 +312,6 @@ test = false
 doc = false
 bench = false
 
-# `csv`'s reading of any bytes, with each of its choices, and every table
-# read written back as itself.
 [[bin]]
 name = "csv_read"
 path = "fuzz_targets/csv_read.rs"
@@ -365,9 +319,6 @@ test = false
 doc = false
 bench = false
 
-# `directive`'s reading of any text for any tool, and any comments
-# resolved: each reach within the file's lines, every region ended at most
-# once.
 [[bin]]
 name = "directive_read"
 path = "fuzz_targets/directive_read.rs"
@@ -375,9 +326,6 @@ test = false
 doc = false
 bench = false
 
-# `gitconfig`'s reading of any text, within its limits and a small one,
-# every setting reached again by its name, every include put in its place,
-# and a remote's URL read for where it points.
 [[bin]]
 name = "gitconfig_read"
 path = "fuzz_targets/gitconfig_read.rs"
@@ -385,8 +333,6 @@ test = false
 doc = false
 bench = false
 
-# `ical`'s reading of any bytes, within the default limits or small ones,
-# and every calendar and event read written back as itself.
 [[bin]]
 name = "ical_read"
 path = "fuzz_targets/ical_read.rs"
@@ -394,7 +340,6 @@ test = false
 doc = false
 bench = false
 
-# `lines`' Decoding of any bytes, with each of its choices.
 [[bin]]
 name = "lines_decode"
 path = "fuzz_targets/lines_decode.rs"
@@ -402,8 +347,6 @@ test = false
 doc = false
 bench = false
 
-# `ip`'s reader of an address and of a range, each written back and read
-# again, every range around an address holding it, and whether it is public.
 [[bin]]
 name = "ip_read"
 path = "fuzz_targets/ip_read.rs"
@@ -411,9 +354,6 @@ test = false
 doc = false
 bench = false
 
-# `prose::kind` asked what any text is under any thresholds: one answer
-# however often it is asked, the same for the bytes it reads alone, and the
-# thresholds deciding between prose and other only.
 [[bin]]
 name = "prose_kind"
 path = "fuzz_targets/prose_kind.rs"
@@ -421,7 +361,6 @@ test = false
 doc = false
 bench = false
 
-# Every key reader of `crypto`, each key it reads written back and read again.
 [[bin]]
 name = "crypto_keys"
 path = "fuzz_targets/crypto_keys.rs"
@@ -429,8 +368,6 @@ test = false
 doc = false
 bench = false
 
-# The names a certificate bears and an authority's name constraints, any of
-# the first held to any of the second.
 [[bin]]
 name = "crypto_names"
 path = "fuzz_targets/crypto_names.rs"
@@ -438,8 +375,6 @@ test = false
 doc = false
 bench = false
 
-# A PKCS#12 bundle read within its bounds, from any bytes and past a MAC
-# that holds, so that what is inside one is reached.
 [[bin]]
 name = "crypto_pkcs12"
 path = "fuzz_targets/crypto_pkcs12.rs"
@@ -447,8 +382,6 @@ test = false
 doc = false
 bench = false
 
-# `signature::message::Presented::find` over any `Signature-Input` and
-# `Signature`, what it finds written back and found again.
 [[bin]]
 name = "signature_input"
 path = "fuzz_targets/signature_input.rs"
@@ -456,8 +389,6 @@ test = false
 doc = false
 bench = false
 
-# `signature::cavage::Presented::read` over any `Signature` header, what it
-# reads written back and read again, and the reader of `Digest`.
 [[bin]]
 name = "signature_cavage"
 path = "fuzz_targets/signature_cavage.rs"
@@ -465,8 +396,6 @@ test = false
 doc = false
 bench = false
 
-# `yaml::read` and `yaml::read_all`: what is read is within its bounds however
-# the aliases multiply, every place is within the text, and the two agree.
 [[bin]]
 name = "yaml_read"
 path = "fuzz_targets/yaml_read.rs"
@@ -474,8 +403,6 @@ test = false
 doc = false
 bench = false
 
-# `messageformat::PluralForms`: a value or a PO header read, written back,
-# evaluated for counts and matched with the categories of a language.
 [[bin]]
 name = "messageformat_plural_forms"
 path = "fuzz_targets/messageformat_plural_forms.rs"
@@ -483,8 +410,6 @@ test = false
 doc = false
 bench = false
 
-# `messageformat::Message::parse` in both syntaxes, and what it reads
-# checked, compared and written.
 [[bin]]
 name = "messageformat_parse"
 path = "fuzz_targets/messageformat_parse.rs"
@@ -492,8 +417,6 @@ test = false
 doc = false
 bench = false
 
-# `messageformat::Pseudo::write` in both syntaxes: what is written reads
-# back with the arguments and the markup of its source, once and twice.
 [[bin]]
 name = "messageformat_pseudo"
 path = "fuzz_targets/messageformat_pseudo.rs"
@@ -501,9 +424,6 @@ test = false
 doc = false
 bench = false
 
-# `messageformat::placeholder` in every syntax, each placeholder read back
-# alone from its own bytes, and compared; and the same text as a plain
-# message of Laravel, with what it covers of a locale's categories.
 [[bin]]
 name = "messageformat_placeholders"
 path = "fuzz_targets/messageformat_placeholders.rs"
@@ -511,8 +431,6 @@ test = false
 doc = false
 bench = false
 
-# Every reader of `locale`: a tag, a range, an `Accept-Language` header and
-# the other systems' spellings of a language.
 [[bin]]
 name = "locale_read"
 path = "fuzz_targets/locale_read.rs"
@@ -520,8 +438,6 @@ test = false
 doc = false
 bench = false
 
-# The words of address `locale` finds in any text, for every language that
-# has them and for the tag the text starts with.
 [[bin]]
 name = "locale_address"
 path = "fuzz_targets/locale_address.rs"
@@ -529,8 +445,6 @@ test = false
 doc = false
 bench = false
 
-# `glob::Glob` read and matched, against a matcher worked out from its
-# definition.
 [[bin]]
 name = "glob_match"
 path = "fuzz_targets/glob_match.rs"
@@ -538,7 +452,6 @@ test = false
 doc = false
 bench = false
 
-# `http::Challenge::parse` over a `WWW-Authenticate` field.
 [[bin]]
 name = "http_challenge"
 path = "fuzz_targets/http_challenge.rs"
@@ -546,8 +459,6 @@ test = false
 doc = false
 bench = false
 
-# `http::HostName::new` over any text, held to the grammar and to what a URL
-# parser reads as the same name.
 [[bin]]
 name = "http_host"
 path = "fuzz_targets/http_host.rs"
@@ -555,8 +466,6 @@ test = false
 doc = false
 bench = false
 
-# `http::multipart::Multipart::read` over any bytes as a form in parts,
-# held to its limits and to the place of each refusal.
 [[bin]]
 name = "http_multipart"
 path = "fuzz_targets/http_multipart.rs"
@@ -564,8 +473,6 @@ test = false
 doc = false
 bench = false
 
-# `sse::Parser` fed in any chunks gives one answer, and a `sse::Frame` reads
-# back as the event it was written as.
 [[bin]]
 name = "sse_feed"
 path = "fuzz_targets/sse_feed.rs"
@@ -573,9 +480,6 @@ test = false
 doc = false
 bench = false
 
-# `socket::frame::Frames` reads any bytes a server sends the same however
-# they are cut, within its bound and nothing after a close, and a frame
-# written reads back as itself.
 [[bin]]
 name = "socket_frames"
 path = "fuzz_targets/socket_frames.rs"
@@ -583,8 +487,6 @@ test = false
 doc = false
 bench = false
 
-# A cron expression and a quiet window read from any text, and the instants
-# and the stretches they give, on zones whose clocks change.
 [[bin]]
 name = "schedule_read"
 path = "fuzz_targets/schedule_read.rs"
@@ -592,8 +494,6 @@ test = false
 doc = false
 bench = false
 
-# Any text read as a schema, any value held to one it took, and the types
-# read from it compared with themselves.
 [[bin]]
 name = "schema_check"
 path = "fuzz_targets/schema_check.rs"
@@ -601,8 +501,6 @@ test = false
 doc = false
 bench = false
 
-# Every edit of `yaml`, at a path the document has, giving a text that reads
-# again, holds what was written and changes no other value.
 [[bin]]
 name = "yaml_edit"
 path = "fuzz_targets/yaml_edit.rs"
@@ -610,8 +508,6 @@ test = false
 doc = false
 bench = false
 
-# The `.env`, INI and PHP readers and editors of `config`, its regions and
-# its marker, each read back as what it wrote.
 [[bin]]
 name = "config_edit"
 path = "fuzz_targets/config_edit.rs"
@@ -619,10 +515,6 @@ test = false
 doc = false
 bench = false
 
-# The reader, the editor and the string writer of `toml`: a file read back
-# as what was written, a value where the file says it is, any text written
-# as a string that reads back, and any byte of any text read as where a TOML
-# reader refused it.
 [[bin]]
 name = "toml_edit"
 path = "fuzz_targets/toml_edit.rs"
@@ -630,8 +522,6 @@ test = false
 doc = false
 bench = false
 
-# Every reader of `version`, and the order it gives held to what an order is;
-# any text read as a dependency bot's title, and its bump read again.
 [[bin]]
 name = "version_read"
 path = "fuzz_targets/version_read.rs"
@@ -639,8 +529,6 @@ test = false
 doc = false
 bench = false
 
-# `oauth::Token::read`, `oauth::Metadata::read` and what an API reads of its
-# tokens, over any answer.
 [[bin]]
 name = "oauth_read"
 path = "fuzz_targets/oauth_read.rs"
@@ -648,8 +536,6 @@ test = false
 doc = false
 bench = false
 
-# `codeowners::Codeowners` read as each forge reads it, and the owners of
-# paths asked of it.
 [[bin]]
 name = "codeowners_read"
 path = "fuzz_targets/codeowners_read.rs"
@@ -657,8 +543,6 @@ test = false
 doc = false
 bench = false
 
-# `oci::Reference::parse`, with a digest and a platform, each read again as
-# itself.
 [[bin]]
 name = "oci_reference"
 path = "fuzz_targets/oci_reference.rs"
@@ -666,8 +550,6 @@ test = false
 doc = false
 bench = false
 
-# `mail::Replies` over any bytes cut anywhere, a dialogue handed them, and
-# `mail::deliver` over a connection that sends them.
 [[bin]]
 name = "mail_reply"
 path = "fuzz_targets/mail_reply.rs"
@@ -675,9 +557,6 @@ test = false
 doc = false
 bench = false
 
-# `mail`'s readers of an address, a mailbox and a message id, each read
-# again as itself, a mailbox written in a header field, and an attachment
-# named and typed by any text.
 [[bin]]
 name = "mail_address"
 path = "fuzz_targets/mail_address.rs"
@@ -685,8 +564,6 @@ test = false
 doc = false
 bench = false
 
-# `mail::vendors::Api::read` over any answer of each provider, with any
-# status.
 [[bin]]
 name = "mail_vendors"
 path = "fuzz_targets/mail_vendors.rs"
@@ -694,8 +571,6 @@ test = false
 doc = false
 bench = false
 
-# An actor's, a key's and an activity's documents, a WebFinger answer and
-# NodeInfo, read from whatever a server sends.
 [[bin]]
 name = "activitypub_read"
 path = "fuzz_targets/activitypub_read.rs"
@@ -703,8 +578,6 @@ test = false
 doc = false
 bench = false
 
-# `forge`'s flows, reading any answer of each forge to each call, with any
-# `Link` to a next page.
 [[bin]]
 name = "forge_read"
 path = "fuzz_targets/forge_read.rs"
@@ -712,9 +585,6 @@ test = false
 doc = false
 bench = false
 
-# `forge`'s webhook deliveries: any headers named as a forge's event, read
-# as each forge's or as one named, and any body read as the event they name,
-# within any limits.
 [[bin]]
 name = "forge_event"
 path = "fuzz_targets/forge_event.rs"
@@ -722,8 +592,6 @@ test = false
 doc = false
 bench = false
 
-# `registry`'s flows, reading any answer of each registry to a package's
-# versions, read back or not, its branches and a namespace's listing.
 [[bin]]
 name = "registry_read"
 path = "fuzz_targets/registry_read.rs"
@@ -731,8 +599,6 @@ test = false
 doc = false
 bench = false
 
-# `llm`'s reader, taking any answer of each provider with any status and
-# the headers a refusal is read with.
 [[bin]]
 name = "llm_read"
 path = "fuzz_targets/llm_read.rs"
@@ -740,8 +606,6 @@ test = false
 doc = false
 bench = false
 
-# `llm`'s schema reader over any JSON, and any answer checked against a
-# schema it took.
 [[bin]]
 name = "llm_schema"
 path = "fuzz_targets/llm_schema.rs"
@@ -749,8 +613,6 @@ test = false
 doc = false
 bench = false
 
-# `backoff::Breaker` read from any JSON a store holds, and taken through any
-# run of admissions and settlings, never holding two trials at once.
 [[bin]]
 name = "backoff_breaker"
 path = "fuzz_targets/backoff_breaker.rs"
@@ -758,10 +620,6 @@ test = false
 doc = false
 bench = false
 
-# `units`' reader of a size, under each meaning of a bare letter, and each
-# size it reads written in both systems to every number of places and read
-# back as near as they hold; the same text read as a length of time and as
-# a rate, each written and read back as itself.
 [[bin]]
 name = "units_read"
 path = "fuzz_targets/units_read.rs"
@@ -769,11 +627,6 @@ test = false
 doc = false
 bench = false
 
-# `aws::secrets`, `aws::s3` and `aws::lambda`: any answer of Secrets Manager
-# read with its named values, a secret never shown; any listing of a
-# bucket's keys, going on after its last name; any event read as a request of
-# Lambda's payload 2.0, written again and read as itself; and any body
-# written as a response and read back.
 [[bin]]
 name = "aws_read"
 path = "fuzz_targets/aws_read.rs"
@@ -781,9 +634,6 @@ test = false
 doc = false
 bench = false
 
-# `xml::parse` with any of its options, in XML and in HTML: every part where
-# it says, a text and a value written again through `Escape` read back, and
-# any text escaped read back as itself.
 [[bin]]
 name = "xml_parse"
 path = "fuzz_targets/xml_parse.rs"
@@ -791,9 +641,6 @@ test = false
 doc = false
 bench = false
 
-# `xml::Reader` with any of its options, in XML and in HTML: events end to
-# end, elements in pairs within the depth, an error given again, `parse` of
-# the same mind, and any element read whole with `complete`.
 [[bin]]
 name = "xml_read"
 path = "fuzz_targets/xml_read.rs"
@@ -801,9 +648,6 @@ test = false
 doc = false
 bench = false
 
-# `ident::Phone::read_in` over any text under any plan of dialling: every
-# number within E.164's bound, read again as itself, and every refusal by
-# the kind its text calls for.
 [[bin]]
 name = "ident_phone"
 path = "fuzz_targets/ident_phone.rs"
@@ -811,8 +655,6 @@ test = false
 doc = false
 bench = false
 
-# `crawl`'s reading of any text as a robots.txt, every path answered within
-# its bounds, and of any bytes as a sitemap, written back as its entries.
 [[bin]]
 name = "crawl_read"
 path = "fuzz_targets/crawl_read.rs"
@@ -820,10 +662,6 @@ test = false
 doc = false
 bench = false
 
-# `jsonld`'s reading of any text as a page, within the default options or
-# small ones, every block and node within its bounds, any text read as a
-# duration and written back as itself, and any JSON written into a script
-# found again as its one block.
 [[bin]]
 name = "jsonld_read"
 path = "fuzz_targets/jsonld_read.rs"
@@ -831,9 +669,6 @@ test = false
 doc = false
 bench = false
 
-# `mcp`'s session against any messages in any order, in each revision:
-# every reply JSON on one line, no more questions held than the limits
-# take, each ticket answered once, and no phase gone back.
 [[bin]]
 name = "mcp_receive"
 path = "fuzz_targets/mcp_receive.rs"
@@ -841,8 +676,6 @@ test = false
 doc = false
 bench = false
 
-# `mcp`'s stdio lines however an input is cut, within the bound, and a
-# message written as a line read back as itself.
 [[bin]]
 name = "mcp_stdio"
 path = "fuzz_targets/mcp_stdio.rs"
@@ -850,8 +683,6 @@ test = false
 doc = false
 bench = false
 
-# `mcp`'s judging of any request over HTTP, and its reading of any session
-# id, event id and stream state, each written back as it was read.
 [[bin]]
 name = "mcp_http"
 path = "fuzz_targets/mcp_http.rs"
@@ -859,10 +690,6 @@ test = false
 doc = false
 bench = false
 
-# `tar`'s reading of any bytes as an archive within the default limits and
-# small ones, every path below its directory and every bound held, and of
-# entries written as an archive, read as themselves and, changed, as any
-# bytes.
 [[bin]]
 name = "tar_read"
 path = "fuzz_targets/tar_read.rs"
@@ -870,8 +697,6 @@ test = false
 doc = false
 bench = false
 
-# `claim`'s reading of any bytes as the file of a claim, each that is one
-# written back as it was, and any claims watched for their silence.
 [[bin]]
 name = "claim_read"
 path = "fuzz_targets/claim_read.rs"
@@ -879,9 +704,6 @@ test = false
 doc = false
 bench = false
 
-# `gzip`'s reading of any bytes within the default limits and small ones,
-# no more read out than a bound gives, and of a member packed from any
-# bytes, read as them and, changed, as any bytes.
 [[bin]]
 name = "gzip_read"
 path = "fuzz_targets/gzip_read.rs"
@@ -889,8 +711,6 @@ test = false
 doc = false
 bench = false
 
-# `gzip`'s writer over any pieces, flushed anywhere: read again as what went
-# in, the same however it was cut, and no longer than it says.
 [[bin]]
 name = "gzip_write"
 path = "fuzz_targets/gzip_write.rs"
@@ -898,10 +718,6 @@ test = false
 doc = false
 bench = false
 
-# `translate`'s readers, taking any answer of each service with any status
-# and the headers it is read with: a translation of each text with its
-# kept parts as they were written, a glossary DeepL holds, or a refusal of
-# what came back.
 [[bin]]
 name = "translate_read"
 path = "fuzz_targets/translate_read.rs"
@@ -909,10 +725,6 @@ test = false
 doc = false
 bench = false
 
-# `unicode::grapheme` over any text: the ends of its clusters rising to its
-# length, each on a boundary of a character and none between a CR and its
-# LF, the clusters together the whole text, and a text cut where a cluster
-# ends read as its two parts are.
 [[bin]]
 name = "unicode_graphemes"
 path = "fuzz_targets/unicode_graphemes.rs"
@@ -920,10 +732,6 @@ test = false
 doc = false
 bench = false
 
-# `browser::Shots` handed any frames, closes and times in any order, in
-# both protocols, holding to what it sends, to each page handed over once
-# and to the bounds of a page that was shot, and the same run driven over
-# a socket that receives them.
 [[bin]]
 name = "browser_shots"
 path = "fuzz_targets/browser_shots.rs"
@@ -931,9 +739,6 @@ test = false
 doc = false
 bench = false
 
-# `merge`'s merge of any three maps and any three texts, each held to the
-# laws of a merge: itself over itself, a change of one side alone, and the
-# sides swapped.
 [[bin]]
 name = "merge_laws"
 path = "fuzz_targets/merge_laws.rs"
@@ -941,10 +746,6 @@ test = false
 doc = false
 bench = false
 
-# The readers of `http` that take a field or a part of a URL a stranger
-# wrote: a cookie and a jar, a `Link`, a structured field, a range, a media
-# type, a path template, a form, an escape and a reference, each within its
-# bounds and what its writer writes read back as itself.
 [[bin]]
 name = "http_fields"
 path = "fuzz_targets/http_fields.rs"
@@ -952,8 +753,6 @@ test = false
 doc = false
 bench = false
 
-# `url::Url::parse` and `join` over any text: what is read is written one
-# way, each part where its place says, and a login never shown.
 [[bin]]
 name = "url_parse"
 path = "fuzz_targets/url_parse.rs"
@@ -961,8 +760,6 @@ test = false
 doc = false
 bench = false
 
-# `idna`'s `to_ascii` and `to_unicode` under any options, each read again as
-# itself, its host check under any rules, an A-label, Punycode and NFC.
 [[bin]]
 name = "idna_to_ascii"
 path = "fuzz_targets/idna_to_ascii.rs"
@@ -970,8 +767,6 @@ test = false
 doc = false
 bench = false
 
-# `trace`'s readers of a `traceparent`, a `tracestate` and a request's
-# headers, each written back and read as itself, and of a gRPC answer.
 [[bin]]
 name = "trace_context"
 path = "fuzz_targets/trace_context.rs"
@@ -979,8 +774,6 @@ test = false
 doc = false
 bench = false
 
-# `cloudevents`' readers of an event, of a batch and of a message, each event
-# read written back in every mode and read as itself.
 [[bin]]
 name = "cloudevents_read"
 path = "fuzz_targets/cloudevents_read.rs"
@@ -988,11 +781,6 @@ test = false
 doc = false
 bench = false
 
-# `facts`' readers of Blade, PHP, Vue, JavaScript and TypeScript over any
-# text: every location within the source between two characters, on its
-# line and at its column, every fact that names another naming one that
-# is there, and every directive of a tool on a fact that starts where it
-# covers.
 [[bin]]
 name = "facts_read"
 path = "fuzz_targets/facts_read.rs"
