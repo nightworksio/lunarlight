@@ -62,8 +62,10 @@ const (
 
 // Declared is a code as a registry declares it: the Code, the HTTP Status
 // it answers with, its Title and the Docs that say what to do, the Index
-// it is in, its Severity, [Error] where it is empty, and the Exit a process
-// that ends on it exits with, 1 where it is nil.
+// it is in, its Severity, [Error] where it is empty, the Exit a process
+// that ends on it exits with, 1 where it is nil, and what a problem with it
+// Means for its reader, whatever happened in particular, empty where its
+// Docs alone say it.
 type Declared struct {
 	Code     string
 	Status   uint16
@@ -72,6 +74,7 @@ type Declared struct {
 	Index    string
 	Severity Severity
 	Exit     *uint8
+	Means    string
 }
 
 // written is the declaration as the engine reads one.
@@ -86,6 +89,9 @@ func (d Declared) written() map[string]any {
 	if d.Exit != nil {
 		written["exit"] = *d.Exit
 	}
+	if d.Means != "" {
+		written["means"] = d.Means
+	}
 	return written
 }
 
@@ -97,11 +103,66 @@ type Member struct {
 	Value json.RawMessage
 }
 
+// State is where a problem stands with respect to being put right, as every
+// language spells it.
+type State string
+
+// The states.
+const (
+	// Actionable is of what the reader can put right, where they read of
+	// it: what a problem is unless it says otherwise.
+	Actionable State = "actionable"
+	// Guided is of what the reader has to act on somewhere else.
+	Guided State = "guided"
+	// Remediable is of what its own raiser can put right, once told to.
+	Remediable State = "remediable"
+	// Unknown is of what nobody knows how to put right.
+	Unknown State = "unknown"
+	// Suppressed is of what the reader said that they know of.
+	Suppressed State = "suppressed"
+)
+
+// Remedy is one thing to do about a problem: the Action, and the Place it is
+// done, a command, a page or a setting for the reader to see, empty where it
+// names none. Any credential in the place is withheld.
+type Remedy struct {
+	Action string `json:"action"`
+	Place  string `json:"place,omitempty"`
+}
+
+// Came is what a step came to, as every language spells it.
+type Came string
+
+// What a step comes to.
+const (
+	Done    Came = "done"
+	Skipped Came = "skipped"
+	Failed  Came = "failed"
+	// NotReached is of a step that one before it kept from being begun.
+	NotReached Came = "not_reached"
+)
+
+// Step is one step of the work a problem ended part-way: its Name, what it
+// Came to, Because of what a word of the application's own says, empty where
+// none does, and whether what it did is Lasting, as going back does not undo
+// it.
+type Step struct {
+	Name    string `json:"name"`
+	Came    Came   `json:"came"`
+	Because string `json:"because,omitempty"`
+	Lasting bool   `json:"lasting,omitempty"`
+}
+
 // Problem is a problem: its code as Declared, What happened, what it
 // Means, and what there is to do about it, with the Detail for whoever
 // runs the service, the wait RetryAfter it is worth trying again, its
 // Cause, and the Members its document writes after its own, in their
 // order, each left out where it is empty or nil.
+//
+// State is where it stands, TodoAt where what to do is done, Remedies what
+// else there is to do, the most likely first, and Steps what each step of
+// the work it ended came to. With MarkingDetail its document says that it
+// has a Detail, where it has one.
 type Problem struct {
 	Declared   Declared
 	What       string
@@ -111,6 +172,12 @@ type Problem struct {
 	RetryAfter *time.Duration
 	Cause      *Problem
 	Members    []Member
+
+	State         State
+	TodoAt        string
+	Remedies      []Remedy
+	Steps         []Step
+	MarkingDetail bool
 }
 
 // written is the problem as the engine reads one.
@@ -124,6 +191,21 @@ func (p Problem) written() map[string]any {
 	}
 	if p.Cause != nil {
 		written["cause"] = p.Cause.written()
+	}
+	if p.State != "" {
+		written["state"] = p.State
+	}
+	if p.TodoAt != "" {
+		written["todo_at"] = p.TodoAt
+	}
+	if len(p.Remedies) > 0 {
+		written["remedies"] = p.Remedies
+	}
+	if len(p.Steps) > 0 {
+		written["steps"] = p.Steps
+	}
+	if p.MarkingDetail {
+		written["marking_detail"] = true
 	}
 	if len(p.Members) > 0 {
 		// The value goes as a text, and not as the JSON it is: read as a
@@ -142,8 +224,8 @@ func (p Problem) written() map[string]any {
 type Documented struct {
 	// Document is RFC 9457's, with the members the crate writes: `type`,
 	// `title`, `status`, `detail` (what happened), `code`, `means`, the one
-	// that says what to do, `severity`, `retry_after` and `cause` where it
-	// has them, and then the problem's Members. A problem's Detail is no
+	// that says what to do, `severity`, `state`, `retry_after`, `remedies`,
+	// `steps`, `detail_withheld` and `cause` where it has them, and then the problem's Members. A problem's Detail is no
 	// member of it: it is for whoever runs the service. It is the crate's
 	// own text, its escapes and the order of its members as every language
 	// writes them.

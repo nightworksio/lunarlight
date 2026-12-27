@@ -31,6 +31,11 @@ order. One the document does not take is an error of the kind that says
 why: `name`, `reserved`, `repeated`, `too_many`, `too_long`, `too_deep` or
 `json`.
 
+`State`, `TodoAt`, `Remedies` and `Steps` say where a problem stands, where
+what to do is done, what else there is to do, and what each step of the work
+it ended came to. `MarkingDetail` has the document say that there is a
+`Detail`. Each is in the document only where it says something.
+
 `Explained` answers whether a `Declared` code explains itself, as the
 crate's `codes!` refuses to compile one that does not: a code is declared
 once, for as long as the process runs, and a problem whose code does not

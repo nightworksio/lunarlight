@@ -37,6 +37,7 @@ func declared(given map[string]any) problem.Declared {
 	made := problem.Declared{
 		Code: text(given, "code"), Status: uint16(status), Title: text(given, "title"), Docs: text(given, "docs"),
 		Index: text(given, "index"), Severity: problem.Severity(text(given, "severity")),
+		Means: text(given, "means"),
 	}
 	if exit, ok := whole(given, "exit"); ok {
 		code := uint8(exit)
@@ -51,6 +52,22 @@ func written(given map[string]any) problem.Problem {
 		Declared: declared(vectors.Object(given["declared"])),
 		What:     text(given, "what"), Means: text(given, "means"), Todo: text(given, "todo"),
 		Detail: text(given, "detail"),
+		State:  problem.State(text(given, "state")), TodoAt: text(given, "todo_at"),
+	}
+	made.MarkingDetail, _ = given["marking_detail"].(bool)
+	remedies, _ := given["remedies"].([]any)
+	for _, one := range remedies {
+		remedy := vectors.Object(one)
+		made.Remedies = append(made.Remedies, problem.Remedy{Action: text(remedy, "action"), Place: text(remedy, "place")})
+	}
+	steps, _ := given["steps"].([]any)
+	for _, one := range steps {
+		step := vectors.Object(one)
+		lasting, _ := step["lasting"].(bool)
+		made.Steps = append(made.Steps, problem.Step{
+			Name: text(step, "name"), Came: problem.Came(text(step, "came")),
+			Because: text(step, "because"), Lasting: lasting,
+		})
 	}
 	if millis, ok := whole(given, "retry_after_ms"); ok {
 		wait := time.Duration(millis) * time.Millisecond
