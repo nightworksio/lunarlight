@@ -81,7 +81,11 @@ signed in says it, as `SameOrigin` of `moth-auth` does: a session nobody
 looked for would read as none.
 
 What nothing names is not found, so a guard that asks for a session and does
-not say so refuses everyone.
+not say so refuses everyone. `Need::is_unasked` tells an extractor that does
+without a thing whether nobody looked for it, or it was not there. So one of
+another's that hands it the request, and does not say its wiring, lets nobody
+in by that: `SameOrigin` then refuses each change with `csrf_token` (403),
+and the log says why.
 
 ## What is not found
 

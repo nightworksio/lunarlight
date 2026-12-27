@@ -86,7 +86,9 @@ of a handler.
   `Session`, a `MaybeSession` or an `Allowed` policy of one of them, and
   that does not admit it, does not start, as no request could ever pass
   the route: the start is refused `unwired`, naming the route and the call
-  of `AppAuth` it lacks. `SameOrigin` needs neither.
+  of `AppAuth` it lacks. `SameOrigin` needs neither, and refuses each change
+  with `csrf_token` (403) where the application admits sessions and nothing
+  named the session of the request.
 - **Past the router.** A connection a host holds past the router reads
   them from its request's extensions with `Bearer::admitted` and
   `Session::admitted`, which refuse `setting` (500) where the application

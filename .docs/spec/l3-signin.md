@@ -68,6 +68,9 @@ nothing prints one.
   the ending's by the application's: a minter behind by some seconds
   has its tokens refused that long after an ending, and one ahead has
   a token of that long before an ending taken.
+- **Kinds that say more.** `bearer_ended` and a link's `token_expired` are
+  told apart from other refusals: only whoever holds a real token meets
+  them, and has to know to ask for a new one.
 - **Requests from another site.** A request of any method but `GET`,
   `HEAD`, `OPTIONS` and `TRACE` passes where its `Sec-Fetch-Site` is
   `same-origin` or `none`, and else where its `Origin` is one of the
