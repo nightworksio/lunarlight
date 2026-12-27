@@ -566,6 +566,7 @@ test.each([
     ['INPUT', 'search', false, true],
     ['input', 'checkbox', false, false],
     ['input', 'SUBMIT', false, false],
+    ['input', 'chec\u{212A}box', false, true],
     ['textarea', '', false, true],
     ['SELECT', '', false, true],
     ['button', '', false, false],

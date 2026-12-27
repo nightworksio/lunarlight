@@ -1,6 +1,6 @@
 // The keys of a shortcut: a stroke, and a sequence of them.
 
-import { holdsControl } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, lower } from '@nightworksio/lunarlight-bytes';
 
 import { ShortcutError } from './error.ts';
 import { PLATFORMS, type Platform } from './platform.ts';
@@ -106,15 +106,18 @@ export function isSingle(text: string): boolean {
     return Array.from(text).length === 1;
 }
 
-/** Whether `text` is one character without a case of its own. @internal */
+/**
+ * Whether `text` is one character without a case of its own, by Unicode's: a keyboard writes the
+ * letters of any script. @internal
+ */
 export function isSymbol(text: string): boolean {
     return isSingle(text) && text.toLowerCase() === text.toUpperCase();
 }
 
 /**
- * The key a press names `key`, as a stroke names it: a letter in lower case, whether Shift or a
- * lock wrote it large, and the space bar by name. `İ` in lower case is an `i` and its dot, and the
- * key that writes it is the `i`'s. @internal
+ * The key a press names `key`, as a stroke names it: a letter in lower case, of any script and so
+ * as Unicode has it, whether Shift or a lock wrote it large, and the space bar by name. `İ` in
+ * lower case is an `i` and its dot, and the key that writes it is the `i`'s. @internal
  */
 export function settled(key: string): string {
     if (key === ' ') {
@@ -205,7 +208,9 @@ export class Stroke {
         }
         const code = this.key.placed;
         const character = /^(?:Key|Digit|Numpad)(.)$/.exec(code)?.[1];
-        return character?.toLowerCase() ?? PLACES.get(code) ?? BESIDE.get(code) ?? code;
+        return character === undefined
+            ? (PLACES.get(code) ?? BESIDE.get(code) ?? code)
+            : lower(character);
     }
 
     /** Whether it holds nothing, or Shift alone. @internal */

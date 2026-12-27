@@ -86,8 +86,8 @@ function heldIn(stroke: Stroke, platform: Platform): readonly Modifier[] {
 }
 
 /**
- * The key `usual` as it is printed on a keyboard: a letter large. `ß` in capitals is two letters,
- * and its key shows the one.
+ * The key `usual` as it is printed on a keyboard: a letter large, of any script and so as Unicode
+ * has it. `ß` in capitals is two letters, and its key shows the one.
  */
 function large(usual: string): string {
     const capital = usual.toUpperCase();
