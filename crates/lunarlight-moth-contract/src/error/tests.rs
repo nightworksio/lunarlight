@@ -32,6 +32,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "rule",
             "retirement",
             "idempotency_key",
+            "admitted_first",
         ]
     );
     let said: Vec<String> = Kind::ALL.iter().map(ToString::to_string).collect();
@@ -60,6 +61,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the kind of the rule is not a word of its own",
             "the operation goes otherwise than its route says",
             "the operation is asked with a key otherwise than its route",
+            "the refusal of whom the application admits first is not named, or it admits nobody",
         ]
     );
 }

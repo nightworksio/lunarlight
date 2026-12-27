@@ -1,4 +1,8 @@
-use lunarlight_moth::App;
+use std::sync::Arc;
+
+use http::StatusCode;
+use lunarlight_moth::{App, Extract, Incoming, Runs, StartError, Wiring};
+use lunarlight_testkit::answered as came;
 
 use super::*;
 use crate::testing::{NewNote, Note};
@@ -124,4 +128,163 @@ fn an_application_lists_each_webhook_it_sends_beside_its_routes() {
     assert_eq!(contract.deliveries()[0].name(), "note.kept");
     let refused = App::new(()).sends(Delivery::of::<Note>(""));
     assert_eq!(refused.err().map(|error| error.kind()), Some("name"));
+}
+
+/// Whom the tests' application admits first: whoever says who they are.
+struct Known;
+
+impl<C> Extract<C> for Known {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        let known = incoming.headers().contains_key("x-known");
+        known.then_some(Self).ok_or(StatusCode::UNAUTHORIZED)
+    }
+}
+
+/// An application of a sign-in, notes and a page by its name.
+fn routed() -> App<()> {
+    App::new(())
+        .get("/sign-in", answered)
+        .unwrap()
+        .get("/notes/{id}", answered)
+        .unwrap()
+        .get("/{page}", answered)
+        .unwrap()
+}
+
+fn sign_in() -> Operation {
+    Operation::get("sign in", "/sign-in").answers::<Note>(200)
+}
+
+fn show_note() -> Operation {
+    Operation::get("show note", "/notes/{id}").answers::<Note>(200)
+}
+
+fn show_page() -> Operation {
+    Operation::get("show page", "/{page}").refuses("PAGE_GONE", 410)
+}
+
+/// The code and the status of each refusal each operation names.
+fn named(app: &App<()>) -> Vec<Vec<(&str, u16)>> {
+    let operations = app.contract().unwrap().operations().iter();
+    let refusals = operations.map(|operation| {
+        let refusals = operation.refusals().iter();
+        refusals.map(|one| (one.code(), one.status())).collect()
+    });
+    refusals.collect()
+}
+
+#[test]
+fn an_operation_a_stranger_is_refused_first_names_the_refusal() {
+    let first = |app: App<()>| {
+        app.admitting_first::<Known>(&["/sign-in"])
+            .unwrap()
+            .refusing_first("UNKNOWN", 401)
+            .unwrap()
+    };
+    let described = |app: App<()>| {
+        let app = app.describe(sign_in()).unwrap();
+        let app = app.describe(show_note()).unwrap();
+        app.describe(show_page()).unwrap()
+    };
+    // Whichever is said first, the open path alone names nothing, and a
+    // route that takes the open path among others names it.
+    for app in [described(first(routed())), first(described(routed()))] {
+        assert_eq!(
+            named(&app),
+            [
+                vec![],
+                vec![("UNKNOWN", 401)],
+                vec![("UNKNOWN", 401), ("PAGE_GONE", 410)],
+            ]
+        );
+        let contract = app.contract().unwrap();
+        let openapi = contract.openapi("Notes", "1.0.0");
+        assert_eq!(openapi.matches(r#""401": {"#).count(), 2);
+        assert_eq!(openapi.matches(r#""UNKNOWN""#).count(), 2);
+        let read = Contract::read(&openapi).unwrap();
+        for (read, own) in read.operations().iter().zip(contract.operations()) {
+            assert_eq!(read.refusals(), own.refusals(), "{}", own.name());
+        }
+    }
+}
+
+#[test]
+fn an_application_that_describes_nothing_has_no_contract_for_whom_it_admits() {
+    let app = routed().admitting_first::<Known>(&[]).unwrap();
+    let app = app.refusing_first("UNKNOWN", 401).unwrap();
+    assert!(app.contract().is_none());
+    assert_eq!(app.feature::<First>().unwrap().work(), None);
+    assert_eq!(Unnamed::default().work(), None);
+}
+
+#[test]
+fn a_refusal_of_whom_is_admitted_first_is_named_where_it_is_and_nowhere_else() {
+    let admitting = || {
+        let app = routed().describe(show_page()).unwrap();
+        app.admitting_first::<Known>(&["/sign-in"]).unwrap()
+    };
+    let refused = |app: Result<App<()>, Error>| {
+        let error = app.err().unwrap();
+        (error.reason(), error.at().to_owned())
+    };
+    let first = |at: &str| (Kind::AdmittedFirst, at.to_owned());
+    // Nobody is admitted first.
+    assert_eq!(
+        refused(routed().refusing_first("UNKNOWN", 401)),
+        first("UNKNOWN")
+    );
+    // Somebody is, and no refusal is named: a route that is open is
+    // described all the same.
+    assert_eq!(
+        refused(admitting().describe(show_note())),
+        first("GET /notes/{id}")
+    );
+    assert!(admitting().describe(sign_in()).is_ok());
+    // One code has one status, in one operation and over the contract.
+    let gone = (Kind::Conflict, "PAGE_GONE".to_owned());
+    assert_eq!(refused(admitting().refusing_first("PAGE_GONE", 401)), gone);
+    let open = routed()
+        .describe(show_note())
+        .unwrap()
+        .describe(sign_in().refuses("PAGE_GONE", 410))
+        .unwrap()
+        .admitting_first::<Known>(&["/sign-in"])
+        .unwrap();
+    assert_eq!(refused(open.refusing_first("PAGE_GONE", 401)), gone);
+    let named = admitting().refusing_first("UNKNOWN", 401).unwrap();
+    let other = named.describe(show_note().refuses("UNKNOWN", 403));
+    assert_eq!(refused(other), (Kind::Conflict, "UNKNOWN".to_owned()));
+    // A refusal is an error's.
+    let (reason, _) = refused(admitting().refusing_first("UNKNOWN", 200));
+    assert_eq!(reason, Kind::Status);
+}
+
+#[test]
+fn an_application_that_left_a_refusal_unnamed_does_not_start_whatever_was_said_first() {
+    let described = || {
+        let app = routed().describe(sign_in()).unwrap();
+        let app = app.describe(show_note()).unwrap();
+        app.describe(show_page()).unwrap()
+    };
+    let start = |app: App<()>| came(app.start(Runs::everything())).unwrap();
+    assert!(start(described()).is_ok());
+    let admitting = |app: App<()>| app.admitting_first::<Known>(&["/sign-in"]).unwrap();
+    let Err(StartError::Unnamed { routes }) = start(admitting(described())) else {
+        panic!("the routes described before it are not told");
+    };
+    assert_eq!(routes, ["GET /notes/{id}", "GET /{page}"]);
+    let named = |app: App<()>| app.refusing_first("UNKNOWN", 401).unwrap();
+    assert!(start(named(admitting(described()))).is_ok());
+    // Asked of more paths once the refusal was named, of the sign-in too.
+    let more = named(admitting(described())).admitting_first::<Known>(&[]);
+    let Err(StartError::Unnamed { routes }) = start(more.unwrap()) else {
+        panic!("the path that was open is not told");
+    };
+    assert_eq!(routes, ["GET /sign-in"]);
 }

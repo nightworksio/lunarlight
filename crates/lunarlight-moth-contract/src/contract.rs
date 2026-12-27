@@ -380,7 +380,7 @@ impl Contract {
     /// can tell apart beside those the contract names: its status is not an
     /// error's, its code holds no word, or its code is written as another's
     /// is, or named with another status.
-    fn refused(&self, operation: &Operation) -> Result<(), Error> {
+    pub(crate) fn refused(&self, operation: &Operation) -> Result<(), Error> {
         let named = self
             .operations
             .iter()

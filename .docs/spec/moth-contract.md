@@ -81,6 +81,14 @@ its model. It holds to these rules:
   operation names from any other error by the problem's `code`, and
   takes any other as before. One code keeps one status across the
   contract, and `diff` holds none of these changes to break a client.
+- An operation of a route an application admits somebody to before it looks
+  for one, as `App::admitting_first` has it, names the refusal of a
+  stranger, which `AppContract::refusing_first` gives its code and status.
+  An operation whose every path is open names none. One described where the
+  refusal is not named, and a refusal named where nobody is admitted
+  first, are each refused as `admitted_first`. An application told whom it
+  admits after its routes were described does not start until the refusal is
+  named, `unnamed`.
 - An operation of a route that is going, as `Group::retired` has it, is
   `deprecated` in the document, with `x-retirement` beside it: `since`,
   `sunset`, `successor` and `documentation`. One said to go otherwise than

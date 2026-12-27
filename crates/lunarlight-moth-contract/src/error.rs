@@ -87,11 +87,15 @@ pub enum Kind {
     /// than its route is in the application: a client would send none where
     /// it is refused for it, or think a request safe to send again.
     IdempotencyKey,
+    /// The refusal of what an application takes before it looks for a route
+    /// is not named, and an operation of a route it is taken of is described;
+    /// or it is named, and the application takes nothing first.
+    AdmittedFirst,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -114,6 +118,7 @@ impl Kind {
         Self::Rule,
         Self::Retirement,
         Self::IdempotencyKey,
+        Self::AdmittedFirst,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -142,6 +147,7 @@ impl Kind {
             Self::Rule => "rule",
             Self::Retirement => "retirement",
             Self::IdempotencyKey => "idempotency_key",
+            Self::AdmittedFirst => "admitted_first",
         }
     }
 }
@@ -171,6 +177,9 @@ impl fmt::Display for Kind {
             Self::Rule => "the kind of the rule is not a word of its own",
             Self::Retirement => "the operation goes otherwise than its route says",
             Self::IdempotencyKey => "the operation is asked with a key otherwise than its route",
+            Self::AdmittedFirst => {
+                "the refusal of whom the application admits first is not named, or it admits nobody"
+            }
         })
     }
 }

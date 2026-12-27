@@ -376,6 +376,24 @@ client tells a problem of a code its operation names from any other
 error: Rust's `Error::Refused`, and the `refusal` of the others'
 `ClientError`.
 
+Where your application asks who sent a request
+[before a route](routing.md#who-may-know-what-is-there), a stranger is
+refused on every path but the open ones. Name that refusal once, after
+`App::admitting_first`, and each operation it may answer has it:
+
+<!-- from: crates/lunarlight-moth-contract/src/app.rs -->
+
+```rust
+let app = App::new(())
+    .admitting_first::<Office>(&["/sign-in"])?
+    .refusing_first("NOT_OF_THE_OFFICE", 401)?
+```
+
+The code is one of a problem of your own, or one `App::codes` names for the
+refusal of `moth-auth`. An application that admits somebody first and names
+no refusal cannot describe a route they are asked for on, and does not start
+where it described one before, so none is left out of the document.
+
 ## A list
 
 A body or an answer may be a list, as a route that lists answers. The
