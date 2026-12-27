@@ -71,6 +71,10 @@ lunarlight-moth = { workspace = true, features = ["health"] }
 lunarlight-oauth.workspace = true
 # The key the tests' tokens are signed with.
 lunarlight-secret.workspace = true
+# The accounts the guide of sign-in shows, in a table of SQLite in memory,
+# which runs each transaction on one of tokio's blocking threads.
+lunarlight-sql.workspace = true
+lunarlight-store-sqlite.workspace = true
 # The store in memory whose next answer can fail, the clock a test moves,
 # random bytes drawn in order, the scripted answers of an authorization
 # server, where a person is reached and what they are sent, and the check
@@ -78,6 +82,7 @@ lunarlight-secret.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "signin", "store"] }
 # The tokens made in the tests.
 lunarlight-token.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

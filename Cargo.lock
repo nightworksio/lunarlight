@@ -2990,9 +2990,12 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-signin",
+ "lunarlight-sql",
  "lunarlight-store",
+ "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
+ "tokio",
 ]
 
 [[package]]
