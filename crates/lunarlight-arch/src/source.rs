@@ -16,7 +16,9 @@
 //!   `SecretText` or a type built over one of them, such as `http`'s
 //!   `Credential`, or it is a variant that holds nothing, or a value too
 //!   plain to be a credential under a name that says so: a `bool`, or a
-//!   count such as `max_tokens: u32` (the `plain` module draws that line).
+//!   count such as `max_tokens: u32` (the `plain` module draws that line);
+//!   nor over a URL held as a `SecretText`, whose plain text a derive
+//!   prints, a `?token=` in it too (the `address` module says which).
 //!
 //! What each rule cannot see is written on the function that holds it.
 
@@ -517,6 +519,7 @@ impl Scanner<'_> {
         let next = tokens.get(at + 1);
         match name {
             "struct" | "enum" | "union" if !in_test => self.built_over(tokens, at),
+            "type" if !in_test => self.alias(tokens, at),
             "unwrap" | "expect" => {
                 let called = group(next, Delimiter::Parenthesis).is_some();
                 if called && !in_test && !is_ident(previous, "fn") {
@@ -655,6 +658,10 @@ impl Scanner<'_> {
             .take_while(|tree| !is_punct(Some(tree), ';'))
             .find_map(|tree| group(Some(tree), Delimiter::Brace));
         let Some(body) = body else {
+            let held = group(tokens.get(start + 2), Delimiter::Parenthesis);
+            if let (Some(name), Some(held)) = (tokens.get(start + 1), held) {
+                self.address(name, &held);
+            }
             return;
         };
         if is_ident(keyword, "enum") {
@@ -688,6 +695,9 @@ impl Scanner<'_> {
         // A field that was just named is the same credential.
         let named = self.scan.findings.len() > before;
         let variant = name.to_string();
+        if carried.delimiter() == Delimiter::Parenthesis {
+            self.address(name, &carried_tokens);
+        }
         if credential(&variant)
             && !named
             && !holds_secret(&carried_tokens, true)
@@ -723,6 +733,7 @@ impl Scanner<'_> {
                     ),
                 );
             }
+            self.address(tree, kept);
             at = end;
         }
     }
@@ -970,6 +981,7 @@ fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
     })
 }
 
+mod address;
 mod plain;
 
 #[cfg(test)]

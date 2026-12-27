@@ -592,3 +592,48 @@ fn bytes_and_a_type_not_read_whole_are_refused_as_a_credential() {
             .collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn a_derive_over_a_url_held_as_a_text_is_a_leak() {
+    let field =
+        "#[derive(Debug)]\nstruct Asked {\n    url: SecretText,\n    title: SecretText,\n}\n";
+    assert_eq!(rules(field), [(3, Rule::Leak)]);
+    let said = scan("src/lib.rs", field, false);
+    assert_eq!(
+        said.findings.first().map(|finding| finding.what.as_str()),
+        Some(
+            "`url` holds a URL as a SecretText and its type derives Debug or Serialize, which prints its plain text; show it by SecretText::without_credentials"
+        )
+    );
+    let variant =
+        "#[derive(Debug)]\nenum Effect {\n    Connect { address: Option<SecretText> },\n}\n";
+    assert_eq!(rules(variant), [(3, Rule::Leak)]);
+    let alone = "#[derive(Debug)]\nenum Next {\n    At(SecretText),\n    Sent(SecretText),\n}\n";
+    assert_eq!(rules(alone), [(3, Rule::Leak)]);
+    let tuple =
+        "#[derive(Debug)]\nstruct Url(SecretText);\n#[derive(Debug)]\nstruct Text(SecretText);\n";
+    assert_eq!(rules(tuple), [(2, Rule::Leak)]);
+    let public = "#[derive(Debug)]\npub struct Url(SecretText);\n";
+    assert_eq!(rules(public), [(2, Rule::Leak)]);
+    let by_hand = "#[derive(Clone)]\nstruct Asked {\n    url: SecretText,\n}\n";
+    assert_eq!(rules(by_hand), []);
+}
+
+#[test]
+fn an_alias_of_a_text_that_may_be_a_url_is_a_leak() {
+    for alias in [
+        "type Address = SecretText;\n",
+        "pub type Address = lunarlight_secret::SecretText;\n",
+    ] {
+        assert_eq!(rules(alias), [(1, Rule::Leak)], "{alias}");
+    }
+    for other in [
+        "type Reader = fn(&Response) -> Option<SecretText>;\n",
+        "type Item = (String, SecretText);\n",
+        "type Name = String;\nfn read(text: SecretText) {}\n",
+        "trait Holds {\n    type Text;\n}\n",
+        "#[cfg(test)]\nmod tests {\n    type Address = SecretText;\n}\n",
+    ] {
+        assert_eq!(rules(other), [], "{other}");
+    }
+}

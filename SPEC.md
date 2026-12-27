@@ -155,7 +155,9 @@ HTTP fixtures, and `doctor` reports.
    proof. A type that holds a URL shows it by
    `SecretText::without_credentials`, never whole: a URL is where a
    credential is given as plain text by mistake, so its query is withheld
-   in every language, and whoever needs it whole asks for it by name.
+   in every language, and whoever needs it whole asks for it by name. The
+   test fails a derive over a field named as a URL that holds a
+   `SecretText`.
    A secret's bytes leave only through a method whose name starts
    with `expose`, in every language, so every place they do is found by
    its name. Outside `http`, a header whose name carries a credential's
