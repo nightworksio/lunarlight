@@ -380,3 +380,12 @@ pull request of its own or a stack of them.
       within a bound. Its end is the input's, a signal's or a closed
       output's, with a grace. What else the program prints goes to standard
       error. `stop-tokio` holds the signals, which `moth-tokio` stops by too.
+- [ ] **P9.213 `mcp`: tools with typed arguments, outside the framework.**
+      (agent: `lunarlight-extractor`, L) A tool on `mcp-tokio` is handed its
+      arguments as JSON text and its schema is written by hand, where
+      `moth-mcp` takes both from a type. `Typed` and `Described`, with their
+      errors and formats, go from `moth-contract` into a crate below Moth,
+      which the derive names. `Gives`, `Structured`, `ToolError` and `About`
+      follow to where `mcp` is reached without Moth, and an `Input` of its
+      own is read without `Extract`. `moth-contract` and `moth-mcp` hand on
+      the same names, so no application changes.
