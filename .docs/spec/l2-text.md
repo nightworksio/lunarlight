@@ -9,7 +9,7 @@ of a program told apart as prose and tokens.
 The others are in [L2 engines](l2.md), [L2 engines that speak to
 services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 
-## L2 `lunarlight-messageformat` (Rust + TS + Go + Swift, ext + c + python)
+## L2 `lunarlight-messageformat` (Rust + TS + Go + Swift + JVM, ext + c + python)
 
 - Parse, validate and format ICU MessageFormat 1 and Unicode MessageFormat 2,
   through one syntax tree and one validator.

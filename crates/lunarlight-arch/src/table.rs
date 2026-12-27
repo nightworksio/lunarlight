@@ -655,6 +655,14 @@ pub const SPEC: Spec<Layer> = Spec {
             directory: "packages/swift",
             manifest: "Component.swift",
         },
+        // A JVM package is a project of the one Gradle build, and Kotlin and
+        // Android take the same one Java does.
+        Language {
+            word: "JVM",
+            column: "JVM",
+            directory: "packages/jvm",
+            manifest: "build.gradle",
+        },
     ],
     carriers: &[
         Binding {

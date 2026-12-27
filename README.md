@@ -19,8 +19,8 @@ application ends up writing and few get right: secrets, webhooks,
 outbound requests, formats, translations, bank statements and more.
 
 The engines are Rust. The same engines answer in PHP, TypeScript,
-WebAssembly, C, Python, Go and Swift, held to one answer by shared test
-vectors.
+WebAssembly, C, Python, Go, Swift, Java and Kotlin, held to one answer by
+shared test vectors.
 
 > **Status: before 0.1.** Nothing is published yet: take the crates from
 > git and build the rest from a clone, as each language's page says.
@@ -80,6 +80,7 @@ rest from a clone; the registry commands work once 0.1.0 is released.
 | Python | `just python` | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
 | Go | `just go wasm` | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
 | Swift | `just swift engine`, then depend by path | a package for SwiftPM | [others](.docs/start/other-languages.md#swift) |
+| Java, Kotlin, Android | `just jvm`, then depend on the repository it writes | `io.nightworks.lunarlight:lunarlight-<component>` | [others](.docs/start/other-languages.md#java-kotlin-and-android) |
 
 In Rust, from git:
 

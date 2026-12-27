@@ -670,7 +670,7 @@ in [L1 names](l1-names.md), the readers of archives in
   The TypeScript package answers `vectors/schema/` with its own code,
   the pattern machine among it, and neither binding carries it.
 
-## L1 `lunarlight-schedule` (Rust + TS + Swift, ext + c)
+## L1 `lunarlight-schedule` (Rust + TS + Swift + JVM, ext + c)
 
 - `schedule` reads five-field cron expressions (numbers, `*`, ranges,
   steps and lists, Sunday as 0 or 7) and the shortcuts `@hourly`,
