@@ -90,11 +90,12 @@ class Tools(unittest.TestCase):
         # Every tool lunarlight-check runs has a build for each system that
         # has one; cargo-mutants and cargo-fuzz release none for arm64. So
         # does the wasm-bindgen `just mutants` installs on a developer's
-        # machine. The notices of a wheel for Windows are written on Windows.
+        # machine, and the wac that `just wit` composes the component with.
+        # The notices of a wheel for Windows are written on Windows.
         both = {"linux-aarch64", "darwin-aarch64"}
         self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}} | {tool: both for tool in [
             "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos",
-            "wasm-bindgen", "wasm-bindgen-test-runner"]})
+            "wasm-bindgen", "wasm-bindgen-test-runner", "wac"]})
 
     def test_the_wasm_bindgen_pinned_is_the_library_s_in_cargo_lock(self):
         # The command writes glue for the library of one version and no

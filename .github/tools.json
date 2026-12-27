@@ -216,6 +216,27 @@
       "sha256": "8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8",
       "member": "wasmtime-v{version}-x86_64-linux/wasmtime"
     },
+    "wac": {
+      "version": "0.12.1",
+      "url": "https://github.com/bytecodealliance/wac/releases/download/v{version}/wac-cli-x86_64-unknown-linux-musl",
+      "sha256": "44413a0362da713548f4d7e60aa83fc1b8053edfaaf62ddbcff3f26e6c4be308",
+      "member": "",
+      "platforms": {
+        "linux-aarch64": {
+          "url": "https://github.com/bytecodealliance/wac/releases/download/v{version}/wac-cli-aarch64-unknown-linux-musl",
+          "sha256": "6e86f0ce44c2e1689bc19ad4fb3fa6f585f9ba3ec16c5d4aa75d5994cf904ee9",
+          "member": "",
+          "from": "GitHub's digest of the asset: the release lists no checksums"
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/bytecodealliance/wac/releases/download/v{version}/wac-cli-aarch64-apple-darwin",
+          "sha256": "e7c42e62acdc65ee8a83c28810e48eb8b54394117eadf705094572f11f183ea8",
+          "member": "",
+          "from": "GitHub's digest of the asset: the release lists no checksums"
+        }
+      },
+      "why": "What composes the WIT component with the one that answers the vectors through it (bindings/wit/tests/wasmtime.mjs). The release asset is the command itself, and lists no checksums; the pin is the digest GitHub keeps of it."
+    },
     "deno": {
       "version": "2.9.9",
       "url": "https://github.com/denoland/deno/releases/download/v{version}/deno-x86_64-unknown-linux-gnu.zip",
