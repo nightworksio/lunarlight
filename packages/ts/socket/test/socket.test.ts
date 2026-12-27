@@ -141,6 +141,16 @@ describe('a handshake', () => {
         expect(inspect(handshake)).not.toContain('given');
     });
 
+    test('shows no key given as a sub-protocol', () => {
+        const handshake = new Handshake('wss://example.com/live')
+            .protocol('realtime')
+            .protocol('api-key.given');
+        expect(JSON.parse(JSON.stringify(handshake))).toMatchObject({
+            protocols: ['realtime', 'api-key.[REDACTED]'],
+        });
+        expect(handshake.protocols).toEqual(['realtime', 'api-key.given']);
+    });
+
     test('a secret scheme stays a secret when it is spelled anew', () => {
         const handshake = new Handshake(new Secret('wss://example.com/'));
         expect(handshake.web().holdsSecret()).toBe(true);

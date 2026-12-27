@@ -2,7 +2,13 @@
 // and sub-protocols, and how long a message it reads.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
-import { MOST_RESPONSE, httpRequest, isToken, misdirected } from '@nightworksio/lunarlight-http';
+import {
+    MOST_RESPONSE,
+    httpRequest,
+    isToken,
+    misdirected,
+    shownProtocols,
+} from '@nightworksio/lunarlight-http';
 import {
     type Misdirected,
     SecretText,
@@ -258,13 +264,13 @@ export class Handshake {
 
     /**
      * What it is, its URL without its credentials ({@link SecretText.withoutCredentials}) and its
-     * headers by name.
+     * headers by name, and a credential among its sub-protocols withheld.
      */
     toJSON(): object {
         return {
             url: this.url.withoutCredentials(),
             headers: this.headers.map(([name]) => name),
-            protocols: this.protocols,
+            protocols: shownProtocols(this.protocols),
             most: this.most,
             cleartext: this.cleartext,
         };
