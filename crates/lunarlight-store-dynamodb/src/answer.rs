@@ -7,10 +7,12 @@ use serde_json::Value;
 /// What DynamoDB calls an item that is not as a write expected it.
 const UNEXPECTED: &str = "ConditionalCheckFailedException";
 
-/// The errors that say it was too busy, which have the status of one that says the
-/// request is wrong.
-const TOO_BUSY: [&str; 3] = [
+/// The errors that say to ask again, which have the status of one that says the
+/// request is wrong: it was too busy, or another region of a global table was
+/// writing the same item.
+const ASK_AGAIN: [&str; 4] = [
     "ProvisionedThroughputExceededException",
+    "ReplicatedWriteConflictException",
     "RequestLimitExceeded",
     "ThrottlingException",
 ];
@@ -35,8 +37,8 @@ pub(crate) fn answered(response: &Response) -> Result<Option<Value>, StoreError>
         return Ok(None);
     }
     let said = format!("DynamoDB answered {status} {}", name.unwrap_or_default());
-    let busy = name.is_some_and(|name| TOO_BUSY.contains(&name));
-    Err(if busy || status >= 500 {
+    let passes = name.is_some_and(|name| ASK_AGAIN.contains(&name));
+    Err(if passes || status >= 500 {
         StoreError::unavailable(said.trim_end())
     } else {
         StoreError::refused(said.trim_end())
@@ -75,6 +77,11 @@ mod tests {
             (
                 400,
                 "ProvisionedThroughputExceededException",
+                FailedKind::Unavailable,
+            ),
+            (
+                400,
+                "ReplicatedWriteConflictException",
                 FailedKind::Unavailable,
             ),
             (500, "InternalServerError", FailedKind::Unavailable),
