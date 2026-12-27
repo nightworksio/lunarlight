@@ -1,0 +1,28 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/sized",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/sized",
+        "reads": [
+          "content-length"
+        ]
+      }
+    ],
+    "needs": "streaming"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-length": "6",
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "1\n2\n3\n"
+      }
+    ]
+  }
+}

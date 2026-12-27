@@ -1,0 +1,41 @@
+{
+  "component": "moth",
+  "case": "hosts/untaken/large",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/large",
+        "reads": [
+          "content-length"
+        ],
+        "untaken": true
+      },
+      {
+        "method": "GET",
+        "path": "/hello"
+      }
+    ],
+    "needs": "leaving"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-length": "16777216",
+          "content-type": "application/octet-stream"
+        },
+        "body": "",
+        "left": true
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      }
+    ]
+  }
+}
