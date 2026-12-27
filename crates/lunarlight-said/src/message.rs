@@ -120,8 +120,8 @@ impl Says for Message<'_> {
 }
 
 /// Writes the `Display` and the [`Says`] of a type from its method
-/// `message`, which takes `&self` and answers a [`Message`], so that the
-/// English and the id can only be of one message.
+/// `message`, which takes `&self` and answers a [`Message`] or a
+/// [`Sentence`](crate::Sentence), so that the English and the id can only be of one message.
 ///
 /// ```
 /// use lunarlight_said::{Message, Says};

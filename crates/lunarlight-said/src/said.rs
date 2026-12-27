@@ -130,6 +130,17 @@ impl<'a> Said<'a> {
         }
     }
 
+    /// Whether whoever reads the message may see all of it: no argument is
+    /// private or withheld, a nested message's neither.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.arguments.iter().all(|given| match &given.argument {
+            Argument::Withheld => false,
+            Argument::Said(said) => given.marking == Marking::Public && said.is_open(),
+            _ => given.marking == Marking::Public,
+        })
+    }
+
     /// The same, holding every text itself, for a value that outlives what
     /// it was made of.
     #[must_use]

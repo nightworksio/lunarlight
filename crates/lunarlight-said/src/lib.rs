@@ -17,6 +17,8 @@
 //!   leaves neither in [`Said::json`] nor in a `Debug`: a null stands in its
 //!   place, or `[withheld]`.
 //! - [`Message`] is a [`Said`] with its English, which its `Display` writes.
+//! - [`Sentence`] is a [`Message`] with no private argument, for what leaves
+//!   the program in English.
 //! - [`Says`] is what a type implements that a message can be made of, and
 //!   [`says!`] writes it, with the type's `Display`, from one method that
 //!   answers the [`Message`].
@@ -62,7 +64,9 @@ mod argument;
 mod json;
 mod message;
 mod said;
+mod sentence;
 
 pub use argument::{Argument, ByteSize, Decimal, Instant, Lasting, List, Name, Whole};
 pub use message::{Message, Says};
 pub use said::{Given, Marking, Said};
+pub use sentence::{Open, Sentence};

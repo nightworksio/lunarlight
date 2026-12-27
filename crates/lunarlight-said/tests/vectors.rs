@@ -18,6 +18,9 @@
 //!   writes each in a sentence, where a `whole` is written twice, as its
 //!   digits and grouped, as `[<text>, <text>]`; or `null` for a `decimal`
 //!   or an `instant` whose text writes none.
+//! - `open/…`: `input` is `{ "said" }`, a message. `expect` is
+//!   `{ "ok": <bool> }`, whether whoever reads it may see all of it, so
+//!   that it can leave in English.
 
 #[cfg(test)]
 mod runner {
@@ -107,6 +110,8 @@ mod runner {
         } else if case.starts_with("english/") {
             let given = input["arguments"].as_array().unwrap();
             json!({ "ok": given.iter().map(english).collect::<Vec<_>>() })
+        } else if case.starts_with("open/") {
+            json!({ "ok": said(&input["said"]).is_open() })
         } else {
             panic!("{case}: no such kind of case")
         }
