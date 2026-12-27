@@ -251,3 +251,17 @@ fn a_verifier_that_checks_no_signature_takes_no_metadata() {
             .check(&refusing, case.metadata.as_bytes(), &lists, None, case.now));
     assert_eq!(refused.unwrap_err().reason(), MetadataKind::Chain);
 }
+
+#[test]
+fn a_service_is_shown_without_the_query_of_its_url() {
+    let url = SecretText::plain("https://mds.example/?token=given");
+    let service =
+        MetadataService::new(url, "mds.example", &[root(METADATA_ROOT).unwrap()]).unwrap();
+    let shown = format!("{service:?}");
+    assert!(
+        shown.starts_with(
+            r#"MetadataService { url: "https://mds.example/?[REDACTED]", signer: "mds.example", roots: ["#
+        ),
+        "{shown}"
+    );
+}

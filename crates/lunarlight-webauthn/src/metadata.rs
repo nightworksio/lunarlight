@@ -33,6 +33,7 @@
 //!    issue from arriving keeps from it what that revokes.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -88,11 +89,23 @@ const SIGNED_UNDER: [Algorithm; 3] = [
 /// A service that publishes metadata as the FIDO Metadata Service does:
 /// where, under what name it signs, and the roots its certificate chains
 /// to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows its URL without its query.
+#[derive(Clone, PartialEq, Eq)]
 pub struct MetadataService {
     url: SecretText,
     signer: String,
     roots: Vec<Certificate>,
+}
+
+impl fmt::Debug for MetadataService {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MetadataService")
+            .field("url", &self.url.without_credentials())
+            .field("signer", &self.signer)
+            .field("roots", &self.roots)
+            .finish()
+    }
 }
 
 impl MetadataService {
