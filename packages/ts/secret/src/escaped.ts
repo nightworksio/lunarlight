@@ -14,15 +14,18 @@ export function read(text: string): string {
     return text.replace(ESCAPE, (escape) => String.fromCharCode(parseInt(escape.slice(1), 16)));
 }
 
-/** Where in `text` the character stands that is at `readAt` of what it stands for. */
-export function writtenAt(text: string, readAt: number): number {
-    let at = readAt;
-    for (const escape of text.matchAll(ESCAPE)) {
-        if (escape.index >= at) {
-            break;
-        }
-        // An escape is three characters long, and stands for one.
-        at += 2;
+/** An escape of an ASCII character where it is looked for. */
+const HERE = /%[0-7][0-9A-Fa-f]/y;
+
+/**
+ * Where in `text` the character stands that is `readAt` past the one at `from`, in what the text
+ * stands for.
+ */
+export function writtenAt(text: string, readAt: number, from = 0): number {
+    let at = from;
+    for (let left = readAt; left > 0; left -= 1) {
+        HERE.lastIndex = at;
+        at += HERE.test(text) ? 3 : 1;
     }
     return at;
 }

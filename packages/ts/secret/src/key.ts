@@ -34,23 +34,114 @@ export const KEY_PIECES: Readonly<Record<string, number | string>> = {
     SHORT,
 };
 
-const WRITTEN = new RegExp(`^[A-Za-z0-9${JOINTS}]+$`);
+/** What follows the opening of a vendor's key. */
+interface Body {
+    /** The characters beside letters and digits it may hold. */
+    readonly joints: string;
+    /** How many characters it has at the least. */
+    readonly least: number;
+}
+
+/**
+ * What the keys of a vendor open with, and what follows: that makes a key of it, though it reads as
+ * words. Fewer characters are the rest of a name, as in `hf_transfer`. The crate says where each is
+ * from.
+ */
+export const KEY_PREFIXES: Readonly<Record<string, Body>> = {
+    AIza: { joints: '_-', least: 30 },
+    AKIA: { joints: '', least: 16 },
+    ASIA: { joints: '', least: 16 },
+    'GOCSPX-': { joints: '_-', least: 10 },
+    'SG.': { joints: '._-', least: 61 },
+    cfat_: { joints: '_-', least: 40 },
+    cfk_: { joints: '_-', least: 40 },
+    cfoat_: { joints: '._-', least: 20 },
+    cfut_: { joints: '_-', least: 40 },
+    dop_v1_: { joints: '', least: 64 },
+    gho_: { joints: '', least: 20 },
+    ghp_: { joints: '', least: 20 },
+    ghr_: { joints: '', least: 20 },
+    ghs_: { joints: '', least: 20 },
+    ghu_: { joints: '', least: 20 },
+    github_pat_: { joints: '_', least: 20 },
+    'glpat-': { joints: '._-', least: 20 },
+    hf_: { joints: '', least: 34 },
+    lin_api_: { joints: '', least: 40 },
+    lin_oauth_: { joints: '', least: 40 },
+    npm_: { joints: '', least: 36 },
+    'pypi-AgEI': { joints: '_-', least: 61 },
+    rk_live_: { joints: '', least: 10 },
+    rk_test_: { joints: '', least: 10 },
+    shpat_: { joints: '', least: 32 },
+    shpca_: { joints: '', least: 32 },
+    shppa_: { joints: '', least: 32 },
+    shprt_: { joints: '', least: 32 },
+    shpss_: { joints: '', least: 32 },
+    'sk-': { joints: '', least: 32 },
+    'sk-admin-': { joints: '_-', least: 20 },
+    'sk-ant-': { joints: '_-', least: 25 },
+    'sk-proj-': { joints: '_-', least: 20 },
+    'sk-svcacct-': { joints: '_-', least: 20 },
+    sk_live_: { joints: '', least: 10 },
+    sk_test_: { joints: '', least: 10 },
+    whsec_: { joints: '+=', least: 10 },
+    'xapp-': { joints: '-', least: 10 },
+    'xoxa-': { joints: '-', least: 10 },
+    'xoxb-': { joints: '-', least: 10 },
+    'xoxe-': { joints: '-', least: 10 },
+    'xoxo-': { joints: '-', least: 10 },
+    'xoxp-': { joints: '-', least: 10 },
+    'xoxr-': { joints: '-', least: 10 },
+    'xoxs-': { joints: '-', least: 10 },
+    'ya29.': { joints: '._-', least: 10 },
+};
+
+/** A word that opens so. Of a pattern's own characters, the prefixes hold a `.` alone. */
+const PREFIXED = new RegExp(
+    `(?<![A-Za-z0-9])(?:${Object.entries(KEY_PREFIXES)
+        .map(
+            ([prefix, { joints, least }]) =>
+                `${prefix.replace('.', '[.]')}[A-Za-z0-9${joints}]{${String(least)}}`,
+        )
+        .join('|')})`,
+);
+
+/** What stands between the runs of a text, one character or more. */
+const FOREIGN = new RegExp(`[^A-Za-z0-9${JOINTS}]`);
 
 const JOINT = new RegExp(`[${JOINTS}]`);
 
 /**
- * Whether `text` reads as a key rather than as a name: long, of ASCII letters and digits with `-`,
- * `_`, `:`, `.`, `=` and `+` between them, and holding a run that is long on its own and mixes
- * letters with digits or capitals with small letters, or a capital, a small letter and a digit in
- * what is no word. A commit's hash is a name, and so is a digest after the name of its hash,
- * `sha256:…`.
+ * Whether `text` reads as a key rather than as a name: it opens a word with what a vendor's keys open
+ * with, or a run of ASCII letters and digits in it, with `-`, `_`, `:`, `.`, `=` and `+` between
+ * them, is drawn at random, or all its runs together are. Another character, a `!` or an `é`, ends a
+ * run, and hides none.
+ *
+ * `afterACommitWord` is whether forty hexadecimal digits in it are a commit's hash.
  */
-export function readsAsKey(text: string): boolean {
-    if (text.length < KEY_LENGTH || !WRITTEN.test(text)) {
+export function readsAsKey(text: string, afterACommitWord = false): boolean {
+    const runs = text.split(FOREIGN).filter((run) => run !== '');
+    return (
+        PREFIXED.test(text) ||
+        [...runs, runs.join('_')].some((run) => isDrawn(run, afterACommitWord))
+    );
+}
+
+/**
+ * Whether `run` is long, and holds a piece that is long on its own and mixes letters with digits or
+ * capitals with small letters, or a capital, a small letter and a digit in what is no word. A digest
+ * after the name of its hash, `sha256:…`, is a name.
+ */
+function isDrawn(run: string, afterACommitWord: boolean): boolean {
+    if (run.length < KEY_LENGTH) {
         return false;
     }
-    const pieces = text.split(JOINT);
-    const named = pieces.filter((piece, at) => !isHash(piece, pieces[at - 1]));
+    const pieces = run.split(JOINT);
+    const named = pieces.filter((piece, at) => {
+        const commit = afterACommitWord && piece.length === COMMIT;
+        const hashed = commit || /^(?:sha\d+|md5)$/i.test(String(pieces[at - 1]));
+        return !hashed || !/^[0-9a-f]*$/.test(piece);
+    });
     const worded = named.some((piece) => isWords(piece) && piece.length > SHORT);
     const drawn = named.filter((piece) => !isWords(piece));
     if (drawn.some((piece) => piece.length >= KEY_LENGTH)) {
@@ -62,13 +153,6 @@ export function readsAsKey(text: string): boolean {
         /[A-Z]/.test(held) &&
         /[a-z]/.test(held) &&
         (!worded || drawn.some((piece) => piece.length > SHORT))
-    );
-}
-
-/** Whether `piece` is a commit's hash, or a digest after `before`, the name of its hash. */
-function isHash(piece: string, before = ''): boolean {
-    return (
-        /^[0-9a-f]*$/.test(piece) && (piece.length === COMMIT || /^(?:sha\d+|md5)$/i.test(before))
     );
 }
 

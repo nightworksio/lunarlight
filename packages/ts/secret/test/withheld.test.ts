@@ -268,11 +268,14 @@ test('a path segment is a key where it holds letters and digits both, and in the
     for (const kept of [
         `https://host.example/${letters}`,
         `https://host.example/${digits}`,
-        // A fragment that is a place on a page is not read for a key.
-        `https://app.example/docs#/${KEY}`,
+        // A slash in a fragment opens no path, where what follows the name would go.
+        'https://app.example/docs#/tokens/given',
     ]) {
         expect(withoutCredentials(kept)).toBe(kept);
     }
+    expect(withoutCredentials(`https://app.example/docs#/${KEY}`)).toBe(
+        'https://app.example/docs#[REDACTED]',
+    );
     expect(withoutCredentials(`https://host.example/${letters}${digits}`)).toBe(
         'https://host.example/[REDACTED]',
     );

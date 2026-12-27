@@ -91,6 +91,74 @@ export function isSecret(name: string): boolean {
 export const SEGMENT_WORDS: readonly string[] = ['PASSCODE', 'PASSKEY'];
 
 /**
+ * The names of a credential, whole: after a path's segment that names a credential, what is one of
+ * these is a name too, and anything else is the credential, though it ends in such a word.
+ */
+export const KEY_NAMES: readonly string[] = [
+    'access_key',
+    'access_token',
+    'api_key',
+    'api_token',
+    'auth_key',
+    'auth_token',
+    'bearer',
+    'bearer_token',
+    'client_key',
+    'client_secret',
+    'credential',
+    'csrf_token',
+    'device_token',
+    'id_token',
+    'key',
+    'pass',
+    'passcode',
+    'passkey',
+    'passphrase',
+    'passwd',
+    'password',
+    'personal_access_token',
+    'private',
+    'private_key',
+    'pwd',
+    'refresh_token',
+    'secret',
+    'secret_key',
+    'session_token',
+    'signing_key',
+    'token',
+    'wachtwoord',
+    'webhook_secret',
+];
+
+/**
+ * The path segments after which forty hexadecimal digits are a commit's hash. Anywhere else they are
+ * as likely a token, which several code hosts write so.
+ */
+export const COMMIT_WORDS: readonly string[] = [
+    'archive',
+    'blame',
+    'blob',
+    'blobs',
+    'commit',
+    'commits',
+    'compare',
+    'diff',
+    'patch',
+    'raw',
+    'rev',
+    'revision',
+    'revisions',
+    'statuses',
+    'tree',
+    'trees',
+];
+
+/** The lists as they are compared, each spelled once. */
+const PLAIN_NAMES: ReadonlySet<string> = new Set(KEY_NAMES.map(plainName));
+const CREDENTIALS: ReadonlySet<string> = new Set([...CREDENTIAL_WORDS, ...SEGMENT_WORDS]);
+const ENDINGS: readonly string[] = CREDENTIAL_ENDINGS.map((ending) => upper(plainName(ending)));
+
+/**
  * Whether a path segment names a credential, so the segment after it is that credential: one of its
  * words does, whole. `/keys/` and `/accessTokens/` do, while `/keyboard/` and `/monkey/` only hold
  * the letters. A word is written in one case or with a capital first, and stands between digits,
@@ -105,12 +173,17 @@ export function namesAKey(segment: string): boolean {
 
 /**
  * Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`, and not a text
- * with such a word in it: after a name, `my-secret-9f2` is the credential the name announced. A
- * route's placeholder, `{key}`, is one too.
+ * that holds such a word or ends in one: after a name, `my-secret-9f2` and `hunter2token` are the
+ * credential the name announced. A route's placeholder, `{key}`, is a name too.
  */
 export function isAKeyName(text: string): boolean {
-    const raised = upper(plainName(text.replace(/^\{([^]*)\}$/, '$1')));
-    return isCredential(raised) || isCredential(raised.replace(/S$/, ''));
+    const name = plainName(text.replace(/^\{([^]*)\}$/, '$1'));
+    return PLAIN_NAMES.has(name) || PLAIN_NAMES.has(name.replace(/s$/, ''));
+}
+
+/** Whether forty hexadecimal digits after `segment` are a commit's hash. */
+export function namesACommit(segment: string): boolean {
+    return COMMIT_WORDS.includes(lower(segment));
 }
 
 /** The words of a path segment, each written in one case or with a capital first. */
@@ -125,9 +198,5 @@ export function segmentWords(segment: string): readonly string[] {
 
 /** Whether `word`, in capitals, is a credential's name or ends with one. */
 function isCredential(word: string): boolean {
-    return (
-        CREDENTIAL_WORDS.includes(word) ||
-        SEGMENT_WORDS.includes(word) ||
-        CREDENTIAL_ENDINGS.some((ending) => word.endsWith(upper(plainName(ending))))
-    );
+    return CREDENTIALS.has(word) || ENDINGS.some((ending) => word.endsWith(ending));
 }

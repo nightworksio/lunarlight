@@ -3,14 +3,15 @@ import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/luna
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
 import { readsAsKey } from './key.ts';
-import { isAKeyName, isSecret, namesAKey } from './names.ts';
+import { Logins } from './logins.ts';
+import { isAKeyName, isSecret, namesACommit, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
     hasScheme,
     hidesTheLine,
+    inGiven,
     loginWithoutScheme,
-    loginWritten,
     nameAndGiven,
     namesAField,
     parts,
@@ -24,6 +25,19 @@ import {
  * scan for it finds what any component took out.
  */
 export { REDACTED };
+
+/** What a segment of a path says of the next one. */
+interface Announced {
+    /** That it is a credential. */
+    readonly credential: boolean;
+    /** That forty hexadecimal digits in it are a commit's hash. */
+    readonly commit: boolean;
+}
+
+const NOTHING: Announced = { credential: false, commit: false };
+
+/** The segments that are none: a client takes the last two out of a path. */
+const PASSED_OVER: readonly string[] = ['', '.', '..'];
 
 /**
  * Keeps a credential out of anything an operator is shown.
@@ -187,20 +201,37 @@ export class Withholder {
      * is written.
      */
     private withoutLogins(value: string): string {
-        let shown = '';
-        let rest = value;
-        let standing = read(value);
-        for (let found = cut(standing, '://'); found !== undefined; found = cut(standing, '://')) {
-            const opens = writtenAt(rest, found[0].length + '://'.length);
-            shown += rest.slice(0, opens);
-            rest = rest.slice(opens);
-            const at = loginWritten(rest, found[1]);
-            shown += at === undefined ? '' : this.marker;
-            // Where there is no login, what is cut off is nothing.
-            standing = found[1].slice(read(rest.slice(0, at ?? 0)).length);
-            rest = rest.slice(at);
+        const standsFor = read(value);
+        const written = new Logins(value);
+        const standing = new Logins(standsFor);
+        let [shown, kept, raw, stood] = ['', 0, 0, 0];
+        for (
+            let found = standsFor.indexOf('://');
+            found >= 0;
+            found = standsFor.indexOf('://', stood)
+        ) {
+            const opens = found + '://'.length;
+            raw = writtenAt(value, opens - stood, raw);
+            stood = opens;
+            let at = written.ends(raw);
+            const ends = at === undefined ? standing.ends(stood) : undefined;
+            if (ends !== undefined) {
+                const closes = writtenAt(value, ends - stood, raw);
+                // Its segment is read up to the next address, whose own it is not.
+                const following = standsFor.indexOf('://', ends);
+                const stops =
+                    following === -1 ? value.length : writtenAt(value, following - ends, closes);
+                const segment = value.slice(raw, Math.min(stops, written.path(closes)));
+                at = inGiven(segment, closes - raw) ? undefined : closes;
+            }
+            if (at !== undefined) {
+                shown += value.slice(kept, raw) + this.marker;
+                stood += read(value.slice(raw, at)).length;
+                kept = at;
+                raw = at;
+            }
         }
-        return shown + rest;
+        return shown + value.slice(kept);
     }
 
     /**
@@ -212,29 +243,33 @@ export class Withholder {
     private withoutKeys(path: string): string {
         const ends = path.search(/[?#]/u);
         const tail = ends === -1 ? '' : path.slice(ends);
-        let afterAName = false;
+        let announced: Announced = NOTHING;
         const segments = withoutJwts(path.slice(0, path.length - tail.length), this.marker)
             .split('/')
             .map((segment) => {
                 const [name, opener, given] = nameAndGiven(segment);
-                // An empty segment is none, and stands between a name and its credential.
-                if (name === '') {
+                // An empty segment is none, nor is one a client takes out, and stands between a
+                // name and its credential.
+                if (PASSED_OVER.includes(read(name))) {
                     return segment;
                 }
                 // What follows a credential's name is the credential, whole, whatever it says, but
                 // for another name.
-                if (afterAName && !isAKeyName(name)) {
-                    afterAName = false;
+                if (announced.credential && !isAKeyName(name)) {
+                    announced = NOTHING;
                     return `${this.withheldPiece(name)}${opener}${given}`;
                 }
                 // A `/` that is percent-encoded parts a name as one does a path.
                 const shown = name.split(/(%2F)/i).map((piece, at) => {
-                    if (at % 2 === 1) {
+                    const standing = read(piece);
+                    if (at % 2 === 1 || PASSED_OVER.includes(standing)) {
                         return piece;
                     }
-                    const standing = read(piece);
-                    const keyed = (afterAName && !isAKeyName(standing)) || this.holdsKey(standing);
-                    afterAName = piece === '' ? afterAName : !keyed && namesAKey(standing);
+                    const keyed = this.isKeyed(standing, announced);
+                    announced = {
+                        credential: !keyed && namesAKey(standing),
+                        commit: !keyed && namesACommit(standing),
+                    };
                     return keyed ? this.withheldPiece(piece) : piece;
                 });
                 return `${shown.join('')}${opener}${given}`;
@@ -248,9 +283,16 @@ export class Withholder {
         return this.alreadyWithheld(read(piece)) ? piece : this.marker;
     }
 
-    /** Whether `name` reads as a key, or holds a JWT. */
-    private holdsKey(name: string): boolean {
-        return readsAsKey(name) || withoutJwts(name, this.marker) !== name;
+    /**
+     * Whether `standing`, a part of a path, is a credential, by itself or by what is `announced` in
+     * front of it.
+     */
+    private isKeyed(standing: string, announced: Announced): boolean {
+        return (
+            (announced.credential && !isAKeyName(standing)) ||
+            readsAsKey(standing, announced.commit) ||
+            withoutJwts(standing, this.marker) !== standing
+        );
     }
 
     /**

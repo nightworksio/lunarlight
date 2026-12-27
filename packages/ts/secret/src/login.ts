@@ -6,6 +6,7 @@ import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
 import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
 import { read, writtenAt } from './escaped.ts';
 import { readsAsKey } from './key.ts';
+import { Logins } from './logins.ts';
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
@@ -75,12 +76,6 @@ export function readsAsSetting(name: string, value: string): boolean {
     return namesAField(name) || words(value).length === 1;
 }
 
-/** Where in `text` the first code unit `ends` takes is, or its length where there is none. */
-function end(text: string, ends: (unit: string) => boolean): number {
-    const at = text.split('').findIndex(ends);
-    return at < 0 ? text.length : at;
-}
-
 /**
  * Where a URL carries a login in front of its host: what stands before `://`, the login, and the
  * rest from its `@` on. Read out of the authority alone, so an `@` in a path or a query is not
@@ -92,55 +87,8 @@ export function login(value: string): [string, string, string] | undefined {
         return undefined;
     }
     const [scheme, rest] = address;
-    const at = loginEnds(rest);
+    const at = new Logins(rest).ends(0);
     return at === undefined ? undefined : [scheme, rest.slice(0, at), rest.slice(at)];
-}
-
-/** Whether `unit` starts an address's path, query or fragment. */
-function opensPath(unit: string): boolean {
-    return '/?#'.includes(unit);
-}
-
-/** Whether `unit` ends a host within a word: the start of its path, query or fragment, or white space. */
-function endsHost(unit: string): boolean {
-    return opensPath(unit) || isWhite(unit);
-}
-
-/**
- * Where the login ends in what follows an address's `://`: at the `@` that closes it, or nothing
- * where the address carries none.
- *
- * Where the authority holds no `@`, an authority of `<name>:<password>` followed in the same word
- * by an `@` is a password cut short by a `/`, `?` or `#` it should have encoded, and the login runs
- * to the last `@` in front of the host. An authority without a colon is a host
- * (`https://social.example/@ana`), one whose colon is followed only by digits is a host and its
- * port (`http://localhost:3000/@vite/client`), and one that opens on `[` is an IPv6 address.
- */
-function loginEnds(rest: string): number | undefined {
-    const ends = end(rest, opensPath);
-    const authority = rest.slice(0, ends);
-    const closes = authority.lastIndexOf('@');
-    if (closes >= 0) {
-        return closes;
-    }
-    const password = cut(authority, ':')?.[1];
-    if (password === undefined || authority.startsWith('[') || /^\d*$/.test(password)) {
-        return undefined;
-    }
-    // The `@` has to stand in the same word and in front of any other address.
-    const after = cut(rest.slice(ends), '@');
-    if (after === undefined) {
-        return undefined;
-    }
-    const [between, host] = after;
-    if (between.split('').some((unit) => isWhite(unit)) || between.includes('://')) {
-        return undefined;
-    }
-    // From there the host is read as an authority is, within the word, and the last `@` in front
-    // of it is the one that closes the login: one past the first, or the first itself where there
-    // is no other, which `lastIndexOf` gives as -1.
-    const at = ends + between.length;
-    return at + 1 + host.slice(0, end(host, endsHost)).lastIndexOf('@');
 }
 
 /** An address that has a path, in the pieces a path segment is withheld between. */
@@ -176,31 +124,31 @@ export function hasScheme(url: string): boolean {
 }
 
 /**
- * Where the login ends in `rest`, which stands for `standing` and follows an address's `://`: as it
- * is written first, since a `/` that is percent-encoded is a part of a login, and then as it is
- * read, where its `@` is percent-encoded.
+ * Where the login ends in `rest`, what follows an address's `://`: as it is written first, since a
+ * `/` that is percent-encoded is a part of a login, and then as it is read, where its `@` is
+ * percent-encoded.
  */
-export function loginWritten(rest: string, standing: string): number | undefined {
-    const written = loginEnds(rest);
-    if (written !== undefined) {
-        return written;
+function loginWritten(rest: string): number | undefined {
+    const written = new Logins(rest);
+    const found = written.ends(0);
+    if (found !== undefined) {
+        return found;
     }
-    const read = loginEnds(standing);
-    if (read === undefined) {
+    const standing = new Logins(read(rest)).ends(0);
+    if (standing === undefined) {
         return undefined;
     }
-    const at = writtenAt(rest, read);
-    return inGiven(rest, at) ? undefined : at;
+    const at = writtenAt(rest, standing);
+    return inGiven(rest.slice(0, written.path(at)), at) ? undefined : at;
 }
 
 /**
- * Whether `at` is within the parameters of a segment of `address`, which are withheld as such: a
- * percent-encoded `@` there closes no login.
+ * Whether `at` is within the parameters of the last segment of `address`, which are withheld as
+ * such: a percent-encoded `@` there closes no login.
  */
-function inGiven(address: string, at: number): boolean {
+export function inGiven(address: string, at: number): boolean {
     const starts = address.slice(0, at).lastIndexOf('/') + 1;
-    const back = address.slice(at);
-    const [name] = nameAndGiven(address.slice(starts, at + end(back, opensPath)));
+    const [name] = nameAndGiven(address.slice(starts));
     return at >= starts + name.length;
 }
 
@@ -216,8 +164,8 @@ export function loginWithoutScheme(url: string): string | undefined {
     // holds no login.
     const [cut = ''] = /^[A-Za-z][A-Za-z0-9+.-]*:[/\\]+/.exec(url) ?? [];
     const rest = url.slice(cut.length);
-    const inRest = loginWritten(rest, read(rest));
-    const at = loginWritten(url, read(url)) ?? (inRest === undefined ? 0 : cut.length + inRest);
+    const inRest = loginWritten(rest);
+    const at = loginWritten(url) ?? (inRest === undefined ? 0 : cut.length + inRest);
     const login = read(url.slice(0, at));
     if (login === '' || login.startsWith('/')) {
         return undefined;

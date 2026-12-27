@@ -451,7 +451,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a path held alone and for a URL written without its scheme, each shown without
     // what a credential may be in, and for the endings a credential's name has.
     // Raised for a path read by what it stands for, and for a key told from a name by its pieces.
-    secret: 13_450,
+    // Raised for the logins of a long text found by looking at it once, and for three lists: a
+    // credential's names, the words before a commit, and what each vendor's keys open with.
+    secret: 14_750,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
