@@ -143,7 +143,9 @@ impl Sessions {
                 let limiter = Limiter::new(kv, clock, limited::below(self.below()));
                 match limiter.sweep_subject(&limit, subject).await {
                     Ok(removed) => Ok(removed),
-                    Err(RecordError::Store(error)) => Err(stored(&error)),
+                    Err(RecordError::Store(error) | RecordError::Unsettled(error)) => {
+                        Err(stored(&error))
+                    }
                     // No count, or one that is counted on right now.
                     Err(_) => Ok(false),
                 }

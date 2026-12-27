@@ -42,7 +42,7 @@ where
         Ok(verdict) => Err(SignInRefusal::Throttled {
             wait: verdict.wait(),
         }),
-        Err(RecordError::Store(error)) => Err(stored(&error)),
+        Err(RecordError::Store(error) | RecordError::Unsettled(error)) => Err(stored(&error)),
         // Every try lost to another request that counted first: those
         // are done within the second.
         Err(RecordError::Contended { .. }) => Err(SignInRefusal::Throttled {
