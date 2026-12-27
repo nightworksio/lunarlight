@@ -8,7 +8,8 @@
 // An attestation is checked in that order, after it is read whole: the chain to Apple's App
 // Attestation Root CA; the nonce, the SHA-256 of the authenticator data and of the client data's
 // hash, in the credential certificate's extension `1.2.840.113635.100.8.2`; the certificate's key
-// whose SHA-256 is the key id the app named; the RP ID hash of an App ID taken; a counter of 0;
+// whose SHA-256 is the key id, and the one the app named where it named one; the RP ID hash of an
+// App ID taken; a counter of 0;
 // the AAGUID of an environment taken; and the credential id the key id. An assertion's signature
 // is the key's, ES256 over the nonce; its RP ID hash that of the key's App ID; and its counter
 // went up. Apple's own sample, in its "Attestation object validation guide", is among the vectors.
@@ -215,8 +216,11 @@ export class AppAttest {
     }
 
     /**
-     * Checks `attestation`, the attestation object an app's `attestKey(_:clientDataHash:)` made of
-     * the key whose id is `keyId` over `clientDataHash`, at `now`, and answers the key. It is read
+     * Checks `attestation`, the attestation object an app's `attestKey(_:clientDataHash:)` made over
+     * `clientDataHash`, at `now`, and answers the key. `keyId` is the id the app named its key by,
+     * where it sent one beside the attestation, which the key Apple certified and the credential id
+     * are held to; with none, the two are held to each other, since the id is the SHA-256 of the
+     * certified key's point, and the caller keeps the id the answer names. It is read
      * before it is checked: the attestation object (`attestation_object`) of the format
      * `apple-appattest` (`unsupported_format`), its statement of `x5c` and `receipt` alone
      * (`attestation_statement`), and its authenticator data, which attests a key
@@ -229,7 +233,7 @@ export class AppAttest {
      * unchecked, so it is refused as `chain`.
      */
     async attest(
-        keyId: Uint8Array,
+        keyId: Uint8Array | undefined,
         attestation: Uint8Array,
         clientDataHash: Uint8Array,
         now: Date,
@@ -262,7 +266,8 @@ export class AppAttest {
         if (material.kind !== 'ec' || material.curve !== 'P-256') {
             return refuse('key_id');
         }
-        if (!same(sha256(material.point), keyId)) {
+        const id = sha256(material.point);
+        if (keyId !== undefined && !same(id, keyId)) {
             return refuse('key_id');
         }
         const appId =
@@ -274,7 +279,7 @@ export class AppAttest {
         const environment =
             this.#environments.find((one) => same(AAGUIDS[one], attested.aaguid)) ??
             refuse('environment');
-        if (!same(attested.id, keyId)) {
+        if (!same(attested.id, id)) {
             return refuse('key_id');
         }
         return {

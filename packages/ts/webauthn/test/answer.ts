@@ -81,7 +81,7 @@ function bytes(input: Fields, name: string): Uint8Array<ArrayBuffer> {
 async function attestation(input: Fields): Promise<unknown> {
     const check = AppAttest.fromJson(text(input['configuration']));
     const attested = await check.attest(
-        bytes(input, 'key_id'),
+        input['key_id'] === null ? undefined : bytes(input, 'key_id'),
         bytes(input, 'attestation'),
         bytes(input, 'client_data_hash'),
         moment(input),

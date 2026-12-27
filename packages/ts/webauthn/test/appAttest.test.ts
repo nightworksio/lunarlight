@@ -77,6 +77,17 @@ test('Apple’s sample is taken and answers its key', async () => {
     expect(AppKey.fromJson(attested.key.toJson())).toEqual(attested.key);
 });
 
+test('a key nobody named is the one its certificate is for', async () => {
+    const check = AppAttest.of({ appIds: [APP] });
+    const object = bytes(SAMPLE, 'attestation');
+    const now = at(1_776_800_000);
+    const unnamed = await check.attest(undefined, object, utf8('example_server_challenge'), now);
+    expect(unnamed).toEqual(await sample(check));
+    expect(unnamed.key.keyId).toEqual(bytes(SAMPLE, 'key_id'));
+    // Every other check is made all the same.
+    expect(await rejected(check.attest(undefined, object, utf8('another'), now))).toBe('nonce');
+});
+
 test('Apple’s sample is refused by the first check it fails', async () => {
     const check = AppAttest.of({ appIds: [APP] });
     const id = bytes(SAMPLE, 'key_id');

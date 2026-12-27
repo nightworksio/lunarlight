@@ -69,7 +69,7 @@ import { AppAttest, AppKey } from '@nightworksio/lunarlight-webauthn';
 
 const check = AppAttest.of({ appIds: ['ABCDE12345.com.example.app'] });
 
-// Attesting: the key id and the attestation the app's attestKey() made,
+// Attesting: the key id, or undefined where the app sent none, and the attestation its attestKey() made,
 // over the hash of a challenge this server drew and answers once.
 const attested = await check.attest(keyId, attestation, clientDataHash, new Date());
 store(attested.key.toJson());
