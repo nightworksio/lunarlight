@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use lunarlight_moth::{Body, EventStream, Publisher};
+use lunarlight_moth::{AnswerStream, Body, EventStream, Limits, Publisher, StreamBounds};
 use lunarlight_sse::Frame;
 
 use super::*;
@@ -173,6 +173,41 @@ async fn a_request_still_under_way_once_the_grace_is_over_too_is_cut() {
         assert_eq!(answered, "");
         assert_eq!(waited, Duration::from_secs(6));
         let cut = "debug a connection was cut 1000 ms after its life was over";
+        assert_eq!(said, [cut, "info stopped"]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_in_pieces_its_client_reads_nothing_of_is_cut_once_its_time_is_over() {
+    for protocols in EACH {
+        let large = |answer: AnswerStream| {
+            let pieces = answer.produced(1, |mut writer| async move {
+                for _ in 0..8 {
+                    writer.send(vec![b'a'; 65_536]).await?;
+                }
+                writer.end()
+            });
+            std::future::ready(pieces)
+        };
+        let bounds = StreamBounds::new(1 << 20, LIFE);
+        let app = App::new(()).limits(Limits::new().writing(bounds));
+        let app = app.get("/hello", large).unwrap();
+        let (mut client, server) = connected(KEEPING).await;
+        let listener = Given(VecDeque::from([Ok(server)]));
+        let reading = async {
+            // The connection stands until the answer's time is over, and is gone
+            // a moment after, though its client read nothing yet.
+            tokio::time::sleep(LIFE).await;
+            let stands = client.write_all(b"G").await.is_ok();
+            tokio::time::sleep(Duration::from_millis(1_100)).await;
+            let gone = client.write_all(b"E").await.is_err();
+            (stands, gone, answer(client).await)
+        };
+        let ((stands, gone, answered), said) =
+            asked(app, listener, terms(protocols, |_| {}), reading).await;
+        assert!(stands && gone, "{stands} {gone}");
+        assert!(!answered.ends_with("0\r\n\r\n"), "it is not whole");
+        let cut = "warning the answer broke off: its client did not take it in time";
         assert_eq!(said, [cut, "info stopped"]);
     }
 }

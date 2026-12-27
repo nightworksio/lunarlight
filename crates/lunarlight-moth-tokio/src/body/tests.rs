@@ -357,6 +357,24 @@ async fn an_answer_written_piece_by_piece_is_a_frame_each_and_keeps_its_connecti
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_answer_nobody_takes_ends_the_connection_it_has_to_itself() {
+    let app = streaming();
+    for (version, ends) in [
+        (Version::HTTP_10, true),
+        (Version::HTTP_11, true),
+        (Version::HTTP_2, false),
+    ] {
+        let carrying = carrying();
+        let (body, _) = Frames::of(&["ab", "cde"]);
+        let mut request = streamed("/copied", body);
+        *request.version_mut() = version;
+        let _answer = respond(&app, request, &carrying).await;
+        let overdue = tokio::time::timeout(SECOND * 9, carrying.holding.overdue()).await;
+        assert_eq!(overdue.is_ok(), ends, "{version:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_answer_written_piece_by_piece_is_read_whole() {
     let app = streaming();
     let (body, _) = Frames::of(&["ab", "cde"]);

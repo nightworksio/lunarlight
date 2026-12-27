@@ -127,10 +127,46 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     /// The connection is let go of as this is done: one that broke off
     /// before its `101` was sent still holds what would hand it back, and a
     /// WebSocket's work that waited for it would wait for ever.
+    ///
+    /// An answer in pieces that is still open past its own time ends the
+    /// connection it has to itself, whatever the connection is at.
     async fn run<F, E>(&self, connection: F, finish: fn(Pin<&mut F>), holding: &Holding)
     where
         F: Future<Output = Result<(), E>>,
         E: fmt::Display,
+    {
+        let lived = self.lived(connection, finish, holding);
+        let (level, line) = match first(lived, holding.overdue()).await {
+            Raced::One(Some(Ok(()))) => return,
+            Raced::One(Some(Err(error))) => (
+                Level::Debug,
+                format!("a connection ended in an error: {error}"),
+            ),
+            Raced::One(None) => (
+                Level::Debug,
+                format!(
+                    "a connection was cut {} ms after its life was over",
+                    self.terms.grace.as_millis()
+                ),
+            ),
+            Raced::Other(()) => (
+                Level::Warning,
+                "the answer broke off: its client did not take it in time".to_owned(),
+            ),
+        };
+        self.notes.write(level, &line);
+    }
+
+    /// Runs `connection` as [`run`](Self::run) says, and answers how it ended:
+    /// nothing where it was cut, its life and the grace after it over.
+    async fn lived<F, E>(
+        &self,
+        connection: F,
+        finish: fn(Pin<&mut F>),
+        holding: &Holding,
+    ) -> Option<Result<(), E>>
+    where
+        F: Future<Output = Result<(), E>>,
     {
         let mut connection = pin!(connection);
         let Terms { connections, grace } = self.terms;
@@ -138,7 +174,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             stopped(self.told.clone()),
             holding.outlived(connections.life),
         );
-        let ended = match first(connection.as_mut(), over).await {
+        match first(connection.as_mut(), over).await {
             Raced::One(ended) => Some(ended),
             Raced::Other(Raced::One(())) => {
                 finish(connection.as_mut());
@@ -151,20 +187,6 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
                     Raced::Other(()) => None,
                 }
             }
-        };
-        match ended {
-            Some(Ok(())) => {}
-            Some(Err(error)) => self.notes.write(
-                Level::Debug,
-                &format!("a connection ended in an error: {error}"),
-            ),
-            None => self.notes.write(
-                Level::Debug,
-                &format!(
-                    "a connection was cut {} ms after its life was over",
-                    grace.as_millis()
-                ),
-            ),
         }
     }
 }

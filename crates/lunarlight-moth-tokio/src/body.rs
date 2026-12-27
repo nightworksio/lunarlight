@@ -120,7 +120,10 @@ where
     let upgrade = hyper::upgrade::on(&mut request);
     let place = SecretText::plain(request.uri().path());
     let (parts, body) = request.into_parts();
-    let written = app.most_written().within();
+    let written = Written {
+        within: app.most_written().within(),
+        alone: parts.version < Version::HTTP_2,
+    };
     if app.reads_pieces(&parts) {
         let body = Asked {
             body: Box::pin(body),
@@ -128,7 +131,7 @@ where
         };
         let request = Request::from_parts(parts, body);
         let answer = app.answer_pieces(request, TokioTimer, None).await;
-        return carried(answer, carrying, upgrade, place, written);
+        return carried(answer, carrying, upgrade, place, &written);
     }
     let taken = app.taken(&parts.headers);
     // The time is asked for once the body is waited for, so a request whose
@@ -154,18 +157,27 @@ where
             refused
         }
     };
-    carried(response, carrying, upgrade, place, written)
+    carried(response, carrying, upgrade, place, &written)
+}
+
+/// How an answer written piece by piece is held to its time.
+struct Written {
+    /// How long the whole of it may take.
+    within: Duration,
+    /// Whether it has its connection to itself, as an answer has in every
+    /// version before HTTP/2: the connection then ends with its time.
+    alone: bool,
 }
 
 /// `response`, to the request at `place`, as `hyper` sends it, what it holds
 /// open carried on by `carrying`: a WebSocket over what `upgrade` hands back,
-/// and a body written piece by piece for `written` at most.
+/// and a body written piece by piece for as long as `written` says.
 fn carried(
     mut response: Response<Vec<u8>>,
     carrying: &Carrying,
     upgrade: OnUpgrade,
     place: SecretText,
-    written: Duration,
+    written: &Written,
 ) -> Response<Sent> {
     let Some(connection) = Connection::taken(&mut response) else {
         return response.map(Sent::whole);
@@ -201,9 +213,14 @@ fn carried(
             response.map(Sent::whole)
         }
         Connection::Body(pieces) => {
+            let kept = if written.alone {
+                carrying.holding.answer_within(written.within)
+            } else {
+                carrying.holding.open_within(written.within)
+            };
             let sent = Sent::Written {
                 writing: pieces.writing(TokioTimer),
-                _kept: carrying.holding.open_within(written),
+                _kept: kept,
             };
             response.map(|_| sent)
         }

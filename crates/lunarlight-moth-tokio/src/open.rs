@@ -7,6 +7,10 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+/// How long past its time an answer in pieces is given to say itself that it is
+/// late, as one does whose client still takes some of it.
+const LATE: Duration = Duration::from_secs(1);
+
 /// What a connection holds open.
 #[derive(Clone)]
 pub(crate) struct Holding(Arc<watch::Sender<Held>>);
@@ -21,6 +25,9 @@ struct Held {
     /// When the last of the bodies has taken as long as it may; none where
     /// there is no body.
     until: Option<Instant>,
+    /// When the answer that has the connection to itself is overdue; none where
+    /// there is no such answer.
+    overdue: Option<Instant>,
 }
 
 /// What a connection's end waits for.
@@ -46,8 +53,17 @@ impl Held {
 /// A stream or a body held open, until this is dropped.
 pub(crate) struct Open {
     holding: Holding,
-    /// Whether it is a body.
-    body: bool,
+    kind: Kind,
+}
+
+/// What is held open.
+#[derive(Clone, Copy)]
+enum Kind {
+    Stream,
+    /// A body, which others may share the connection with.
+    Body,
+    /// An answer in pieces that has the connection to itself.
+    Answer,
 }
 
 impl Holding {
@@ -60,7 +76,7 @@ impl Holding {
     pub(crate) fn open(&self) -> Open {
         self.0
             .send_modify(|held| held.streams = held.streams.saturating_add(1));
-        self.opened(false)
+        self.opened(Kind::Stream)
     }
 
     /// One body more, held open until it went by and for `within` at most: a
@@ -75,13 +91,44 @@ impl Holding {
             held.bodies = held.bodies.saturating_add(1);
             held.until = held.until.max(Some(until));
         });
-        self.opened(true)
+        self.opened(Kind::Body)
     }
 
-    fn opened(&self, body: bool) -> Open {
+    /// The same, of an answer in pieces that has the connection to itself, as
+    /// each has in HTTP/1.1: the connection is [`overdue`](Self::overdue) where
+    /// it is still open once its time is over.
+    pub(crate) fn answer_within(&self, within: Duration) -> Open {
+        let mut open = self.open_within(within);
+        let until = Instant::now().checked_add(within);
+        if let Some(overdue) = until.and_then(|until| until.checked_add(LATE)) {
+            self.0.send_modify(|held| held.overdue = Some(overdue));
+            open.kind = Kind::Answer;
+        }
+        open
+    }
+
+    fn opened(&self, kind: Kind) -> Open {
         Open {
             holding: self.clone(),
-            body,
+            kind,
+        }
+    }
+
+    /// Done once an answer that has the connection to itself is still open past
+    /// its time: its client takes none of it, so nobody asks what writes it for
+    /// more and nothing else ends it.
+    pub(crate) async fn overdue(&self) {
+        let mut held = self.0.subscribe();
+        loop {
+            let overdue = held.borrow_and_update().overdue;
+            let changed = held.changed();
+            if let Some(overdue) = overdue {
+                if tokio::time::timeout_at(overdue, changed).await.is_err() {
+                    return;
+                }
+            } else {
+                changed.await.ok();
+            }
         }
     }
 
@@ -112,11 +159,14 @@ impl Holding {
 impl Drop for Open {
     fn drop(&mut self) {
         self.holding.0.send_modify(|held| {
-            if self.body {
-                held.bodies = held.bodies.saturating_sub(1);
-                held.until = held.until.filter(|_| held.bodies > 0);
-            } else {
+            if matches!(self.kind, Kind::Stream) {
                 held.streams = held.streams.saturating_sub(1);
+                return;
+            }
+            held.bodies = held.bodies.saturating_sub(1);
+            held.until = held.until.filter(|_| held.bodies > 0);
+            if matches!(self.kind, Kind::Answer) {
+                held.overdue = None;
             }
         });
     }
@@ -196,5 +246,35 @@ mod tests {
         assert!(timeout(second * 600, outlived.as_mut()).await.is_err());
         drop(ever);
         assert!(poll_once(outlived).is_ready());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_open_past_its_time_is_overdue_and_no_other_body_is() {
+        let second = Duration::from_secs(1);
+        let holding = Holding::none();
+        let mut overdue = Box::pin(holding.overdue());
+        assert!(timeout(second * 9, overdue.as_mut()).await.is_err());
+        let _read = holding.open_within(second);
+        assert!(timeout(second * 9, overdue.as_mut()).await.is_err());
+        let taken = holding.answer_within(second * 4);
+        assert!(timeout(second * 4, overdue.as_mut()).await.is_err());
+        drop(taken);
+        let began = Instant::now();
+        assert!(timeout(second * 9, overdue.as_mut()).await.is_err());
+        let ever = holding.answer_within(Duration::MAX);
+        assert!(timeout(second * 9, overdue.as_mut()).await.is_err());
+        drop(ever);
+        let _left = holding.answer_within(second * 4);
+        overdue.await;
+        assert_eq!(began.elapsed(), second * 23);
+        // It is a body as any other: the connection's life waits for it.
+        let after = Holding::none();
+        let answer = after.answer_within(second * 4);
+        let began = Instant::now();
+        after.outlived(second).await;
+        assert_eq!(began.elapsed(), second * 4);
+        drop(answer);
+        after.outlived(second).await;
+        assert_eq!(began.elapsed(), second * 5);
     }
 }
