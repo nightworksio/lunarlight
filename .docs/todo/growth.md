@@ -402,15 +402,13 @@ twins and its docs, as a pull request of its own or a stack of them.
       within a bound. Its end is the input's, a signal's or a closed
       output's, with a grace. What else the program prints goes to standard
       error. `stop-tokio` holds the signals, which `moth-tokio` stops by too.
-- [ ] **P9.213 `mcp`: tools with typed arguments, outside the framework.**
-      (agent: `lunarlight-extractor`, L) A tool on `mcp-tokio` is handed its
-      arguments as JSON text and its schema is written by hand, where
-      `moth-mcp` takes both from a type. `Typed` and `Described`, with their
-      errors and formats, go from `moth-contract` into a crate below Moth,
-      which the derive names. `Gives`, `Structured`, `ToolError` and `About`
-      follow to where `mcp` is reached without Moth, and an `Input` of its
-      own is read without `Extract`. `moth-contract` and `moth-mcp` hand on
-      the same names, so no application changes.
+- [ ] **P9.213 Tools with typed arguments, outside the framework.**
+      (agent: `lunarlight-extractor`, L) `typed` is a type with its schema,
+      which `moth-contract` hands on, and `mcp`'s `typed` feature has
+      `About`, `Input`, `Gives`, `Structured` and `ToolError`, which
+      `moth-mcp` hands on. `mcp-tokio`'s `Tools` takes a function by its
+      types, and a struct derived for a program without Moth says the crate
+      of its `Typed` by `#[schema(crate = "…")]`.
 - [ ] **P9.214 `secret`: a URL is shown without its query in every
       language.** (agent: `lunarlight-extractor`, S)
       `SecretText::without_credentials` is a URL as a log shows it, held by
