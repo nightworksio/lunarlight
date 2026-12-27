@@ -88,7 +88,9 @@ assert_eq!(
 The binding is held by the types a secret reaches a request through: a
 `Credential`, a header's `SecretText`, a URL, and a body sealed from a
 `SecretText`. A client refuses a request to another host before it
-sends, and `egress` refuses a redirect that leads off the hosts.
+sends, and `egress` refuses a redirect that leads off the hosts. It
+refuses a connection too, so an application that opens its own socket
+is told no before it does.
 
 `expose` hands over the bytes, which carry no binding: a value written
 into a request by hand is held to no host.
