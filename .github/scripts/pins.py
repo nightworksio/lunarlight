@@ -339,8 +339,8 @@ def nightly_has_miri(day: str) -> bool:
     """Whether there is a nightly of `day`, and it has Miri."""
     # The status is asked for and not told by curl's exit code, which is not
     # the same for a 404 in every version of it.
-    channel, _, status = run("curl", "-sSL", "--proto", "=https", "--tlsv1.2", "--retry", "3",
-                             "--write-out", "\n%{http_code}", CHANNEL.format(day)).rpartition("\n")
+    channel, _, status = fetched(CHANNEL.format(day),
+                                 "--write-out", "\n%{http_code}").rpartition("\n")
     if status == "404":
         return False
     if status != "200":
@@ -350,6 +350,11 @@ def nightly_has_miri(day: str) -> bool:
 
 def run(*command: str) -> str:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+
+def fetched(url: str, *options: str) -> str:
+    """What `url` answers, over https alone, wherever it leads."""
+    return run("curl", "-sSL", "--proto", "=https", "--tlsv1.2", "--retry", "3", *options, url)
 
 
 def releases(repository: str) -> list[str]:
@@ -378,15 +383,14 @@ def behind() -> tuple[list[str], list[str]]:
         if current != digest:
             found.append(f"{image} {digest} has {current}")
     held = data(ROOT)
-    dates = {name: dated(name, run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3",
-                                   REGISTRIES[name].url))
+    dates = {name: dated(name, fetched(REGISTRIES[name].url, "--fail"))
              for name in sorted({item.source for item in held} & set(REGISTRIES))}
     dates |= {name: day(name, run(*changed(SOURCES[name])))
               for name in sorted({item.source for item in held} & set(SOURCES))}
     unicode = read_at(ROOT, held)
     notices = []
     if unicode:
-        latest = latest_unicode(run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3", UCD))
+        latest = latest_unicode(fetched(UCD, "--fail"))
         notices = published(unicode, latest)
     return found + stale(held, dates, releases(CLDR), unicode), notices
 
