@@ -4,6 +4,10 @@ Every table a component reads of Unicode is a file here, each at Unicode
 17.0.0, which its first line names. One script writes them all, so they
 are never of two versions.
 
+Unicode releases its data files under the
+[Unicode License v3](LICENSE.txt), and the tables are written from them in a
+form of their own.
+
 `alphabetic.txt`, `lowercase.txt`, `numeric.txt` and `white-space.txt`
 hold the classes a word is read by: Unicode's Alphabetic, Lowercase and
 White_Space, and the numbers of any kind, whose general category is `Nd`,

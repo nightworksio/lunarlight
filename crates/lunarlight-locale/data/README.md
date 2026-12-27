@@ -21,7 +21,7 @@ and from the `languages.json` of each locale of its package
 `cldr-localenames-full` 49.0.0 (the npm tarball's SHA-256 is
 `d00bafb534848f142b3645d6046be81a1094fb00e809cd2c519f5e031198ba11`). Their
 first line is CLDR's version. Unicode releases CLDR under the
-[Unicode License v3](https://www.unicode.org/license.txt).
+[Unicode License v3](LICENSE.txt).
 
 `address.txt` holds the words a language addresses its reader with.
 [Below](#the-words-of-address) is what they are taken from. It is made

@@ -63,6 +63,15 @@ class Texts(unittest.TestCase):
         self.assertEqual(text.count(HOLDER), 1)
         self.assertEqual(sha256(text.replace(HOLDER, "Copyright (c) <year> <copyright holders>")), MIT)
 
+    def test_the_notice_holds_the_text_of_what_a_package_holds(self):
+        notice = (ROOT / "NOTICE.md").read_text()
+        for path in ("crates/lunarlight-unicode/data/LICENSE.txt", "crates/lunarlight-locale/data/LICENSE.txt",
+                     "crates/lunarlight-messageformat/data/LICENSE-laravel.txt",
+                     "packages/ts/yaml/LICENSE-saphyr-parser.txt"):
+            with self.subTest(path=path):
+                text = (ROOT / path).read_text().strip("\n")
+                self.assertIn(f"```text\n{text}\n```\n", notice)
+
     def test_no_licence_and_no_notice_names_the_request(self):
         for path in tracked("*LICENSE*", "*NOTICE*"):
             with self.subTest(path=path):

@@ -41,7 +41,8 @@ script its likely subtags give.
 for a count in each locale it names. It is written by hand from
 `MessageSelector::getPluralIndex` of `illuminate/translation`, which is
 under the MIT licence and says its rules are derived from the Zend
-Framework's, under the new BSD licence.
+Framework's, under the new BSD licence. Both texts are in
+[`LICENSE-laravel.txt`](LICENSE-laravel.txt).
 
 Its first line is `laravel-message-selector` and the day
 `src/Illuminate/Translation/MessageSelector.php` of `laravel/framework`
