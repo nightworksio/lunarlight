@@ -51,6 +51,10 @@ that names only days its months never have are each refused with their own
 kind. A zone `Intl` does not know is refused with the `RangeError` `Intl`
 throws.
 
+An `Interval` is an instant every so many minutes, for what cron cannot say:
+`new Interval(90)` names each that is a whole number of ninety minutes after
+1970, so two processes name the same ones. It reads no wall clock.
+
 A `Weekly` window is quiet hours on chosen `Days`: parts joined by `;`, each
 days (`Mon` to `Sun` in any case, alone or as ranges that may run past
 Sunday, joined by `,`) and a window, or days alone for the whole of each day.
@@ -63,7 +67,7 @@ week is refused as `always`, and days that are none as `days`. `Days.of` and
 `holds` count the days as `Date#getDay` does, Sunday as 0.
 
 The package answers `vectors/schedule/`, here and inside workerd. Its budget
-is 4,600 bytes.
+is 5,100 bytes.
 
 The arithmetic beneath is public for a caller that places its own times.
 

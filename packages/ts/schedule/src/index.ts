@@ -10,6 +10,8 @@
  *
  * - {@link Cron}, a five-field expression or one of four shortcuts, within {@link MOST_BYTES}.
  * - {@link Schedule}, a `Cron` in a zone: the next instant it fires at, and every one after.
+ * - {@link Interval}, an instant every so many minutes, up to {@link MOST_MINUTES}, counted from
+ *   1970, so that every process names the same ones.
  * - {@link Quiet}, a window of `HH:MM-HH:MM` in a zone, and the {@link Stretch} an instant is in.
  * - {@link Weekly}, quiet hours on chosen {@link Days} of the week, each {@link Part} the hours of a
  *   day or the whole of it, joined into one window: `Mon-Fri 22:00-07:00; Sat-Sun` is one stretch
@@ -26,6 +28,7 @@
 export { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, seconds, weekday } from './calendar.ts';
 export { Cron, MOST_BYTES, SHORTCUTS } from './cron.ts';
 export { type Field, type Reason, ScheduleError } from './error.ts';
+export { Interval, MOST_MINUTES } from './interval.ts';
 export { Quiet, Stretch } from './quiet.ts';
 export { Schedule } from './schedule.ts';
 export { Days, Part, Weekly } from './weekly.ts';

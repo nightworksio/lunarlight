@@ -5,7 +5,9 @@ import { tables } from '../../tools/files.ts';
 import { fromSeconds, seconds, weekday } from '../src/calendar.ts';
 import {
     Cron,
+    Interval,
     MOST_BYTES,
+    MOST_MINUTES,
     Quiet,
     SHORTCUTS,
     Schedule,
@@ -32,6 +34,7 @@ function refusal(read: () => unknown): ScheduleError {
 test("the constants are the crate's", () => {
     const table = tables('schedule');
     expect(table['MOST_BYTES']).toBe(MOST_BYTES);
+    expect(table['MOST_MINUTES']).toBe(MOST_MINUTES);
     expect(table['SHORTCUTS']).toEqual(Object.entries(SHORTCUTS));
     expect(table['QUIET_DAYS_AHEAD']).toBe(DAYS_AHEAD);
 });
@@ -149,6 +152,7 @@ describe('Cron', () => {
             [new ScheduleError('no_width'), 'the window starts and ends at the same minute'],
             [new ScheduleError('days'), 'the days are not names of days joined by , and -'],
             [new ScheduleError('always'), 'the window holds every minute of the week'],
+            [new ScheduleError('interval'), 'the interval is not 1 to 525600 minutes'],
         ];
         for (const [error, message] of said) {
             expect(error.message).toBe(message);
@@ -182,6 +186,24 @@ describe('Schedule', () => {
 
     test('a zone Intl does not know is refused as Intl refuses it', () => {
         expect(() => new Schedule(Cron.parse('@daily'), 'Nowhere/Atall')).toThrow(RangeError);
+    });
+});
+
+describe('Interval', () => {
+    test('the next instant is read from the clock and is never the one asked about', () => {
+        const every = new Interval(90);
+        expect(every.minutes).toBe(90);
+        const at = utc('2026-01-01T01:30:00Z');
+        expect(every.next(new StoppedClock(utc('2026-01-01T01:29:59.999Z')))).toEqual(at);
+        expect(every.nextAfter(at)).toEqual(utc('2026-01-01T03:00:00Z'));
+        expect(new Interval(1).nextAfter(utc('9999-12-30T22:00:00Z'))).toBeUndefined();
+    });
+
+    test('an interval is a whole number of minutes, one to those of a year', () => {
+        for (const minutes of [0, -1, 1.5, MOST_MINUTES + 1, Number.NaN, Infinity]) {
+            expect(refusal(() => new Interval(minutes)).kind).toBe('interval');
+        }
+        expect([new Interval(1).minutes, new Interval(MOST_MINUTES).minutes]).toEqual([1, 525_600]);
     });
 });
 

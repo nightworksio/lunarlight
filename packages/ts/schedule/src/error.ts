@@ -18,7 +18,7 @@ export const BOUNDS: Readonly<Record<Field, readonly [number, number]>> = {
  * Why a text is not a schedule or a quiet window, by the name it has in every language:
  * `too_long`, `fields`, `shortcut`, `name`, `special`, `value`, `out_of_bounds`, `backwards`,
  * `step` and `never` for an expression, `window`, `time`, `no_width` and `too_long` for a window, and
- * those and `days` and `always` for a weekly window.
+ * those and `days` and `always` for a weekly window, and `interval` for an interval.
  */
 export type Reason =
     | 'too_long'
@@ -35,7 +35,8 @@ export type Reason =
     | 'time'
     | 'no_width'
     | 'days'
-    | 'always';
+    | 'always'
+    | 'interval';
 
 /**
  * What each reason means, naming the field it is about, with the field's bounds, and for `fields`
@@ -61,6 +62,7 @@ const SAYS: Readonly<
     no_width: () => 'the window starts and ends at the same minute',
     days: () => 'the days are not names of days joined by , and -',
     always: () => 'the window holds every minute of the week',
+    interval: () => 'the interval is not 1 to 525600 minutes',
 };
 
 /**

@@ -1,6 +1,6 @@
 // What this package answers for a case of `vectors/schedule/`, as the Rust crate's
 // `tests/vectors.rs` describes it. A case's kind is the directory its path begins with, `cron/`,
-// `fires/`, `quiet/`, `weekly/` or `instant/`, which `cases.ts` hands over as `kind`, and a case of any other
+// `fires/`, `interval/`, `quiet/`, `weekly/` or `instant/`, which `cases.ts` hands over as `kind`, and a case of any other
 // is refused rather than answered as one it resembles. A refusal about a field names it beside its
 // kind.
 
@@ -9,6 +9,7 @@ import {
     Cron,
     type Field,
     type Gap,
+    Interval,
     Quiet,
     Schedule,
     ScheduleError,
@@ -39,6 +40,8 @@ export function answer(input: Fields): unknown {
             return read(input);
         case 'fires':
             return fired(input);
+        case 'interval':
+            return every(input);
         case 'quiet':
             return windowed(input);
         case 'weekly':
@@ -64,8 +67,19 @@ function read(input: Fields): unknown {
 function fired(input: Fields): unknown {
     fields(input, ['kind', 'cron', 'zone', 'after', 'count']);
     const schedule = new Schedule(Cron.parse(text(input['cron'])), text(input['zone']));
+    return first(input, schedule);
+}
+
+/** The instants of an interval. */
+function every(input: Fields): unknown {
+    fields(input, ['kind', 'minutes', 'after', 'count']);
+    return first(input, new Interval(Number(input['minutes'])));
+}
+
+/** The first `count` instants `firing` names after `after`. */
+function first(input: Fields, firing: Interval | Schedule): string[] {
     const times: string[] = [];
-    for (const at of schedule.fires(new Date(text(input['after'])))) {
+    for (const at of firing.fires(new Date(text(input['after'])))) {
         if (times.length === input['count']) {
             break;
         }
