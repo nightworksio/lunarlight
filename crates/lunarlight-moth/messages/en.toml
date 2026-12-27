@@ -23,12 +23,12 @@ message = "no route answers the request's path"
 [refused.method_not_allowed]
 note = "The methods are names of HTTP, such as 'GET, HEAD', and stay as they are."
 message = "no route answers the request's method at its path, which answers {$methods}"
-arguments.methods = { kind = "text", shown = "public" }
+arguments.methods = { kind = "text", shown = "public", holds = "name" }
 
 [refused.parameter]
 note = "The name is of a part of the path, as the application names it."
 message = "the path's value of `{$name}` does not decode to text"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [refused.query]
 note = "The query is what follows the question mark in an address."
@@ -37,17 +37,17 @@ message = "the query is not a form whose names and values decode to text, of as 
 [refused.missing]
 note = "The query is what follows the question mark in an address, and the name is of a field of it."
 message = "the query has no value of `{$name}`"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [refused.repeated]
 note = "The query is what follows the question mark in an address, and the name is of a field of it."
 message = "the query gives `{$name}` more than once, and the handler reads one value of it"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [refused.unreadable]
 note = "The name is of a value in the request; the handler is the part of the application that answers it."
 message = "the value of `{$name}` is not one the handler reads"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [refused.text]
 note = "The body is the content of the request."
@@ -56,12 +56,12 @@ message = "the body is not UTF-8 text"
 [refused.media]
 note = "What is expected is the name of a type of content, such as 'application/json'."
 message = "the body is not said to be `{$expected}`, which the handler reads it as"
-arguments.expected = { kind = "text", shown = "public" }
+arguments.expected = { kind = "text", shown = "public", holds = "name" }
 
 [refused.json]
 note = "The fault says why, as a part of a sentence in English."
 message = "the body is not JSON the application reads: {$fault}"
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [refused.unfit]
 note = "The body is the content of the request, and the line and the column are where it first differs."
@@ -93,7 +93,7 @@ message = "the request is not a delivery the route's webhook verifies"
 [refused.unwired]
 note = "What it needs is said as a part of a sentence in English, for whoever writes the application."
 message = "the handler was not given what it takes: {$need}"
-arguments.need = { kind = "text", shown = "public" }
+arguments.need = { kind = "text", shown = "public", holds = "name" }
 
 [refused.unupgraded]
 note = "WebSocket is the name of a protocol, and 13 its version."
@@ -118,7 +118,7 @@ message = "the request's preflight asks for what the application does not let in
 [refused.rate_limited.named]
 note = "The limit is how many requests are let through in a time, by the name the application gave it."
 message = "the request is past the rate limit `{$limit}`"
-arguments.limit = { kind = "text", shown = "public" }
+arguments.limit = { kind = "text", shown = "public", holds = "name" }
 
 [refused.rate_limited.lost]
 note = "A rate limit is how many requests are let through in a time."
@@ -363,7 +363,7 @@ message = "the body is not a form whose names and values decode to text"
 [feature.form.unread]
 note = "The fault says why, as a part of a sentence in English."
 message = "the body is not a form the application reads: {$fault}"
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [feature.form.unfit]
 note = "The form is the content of the request, as a page in a browser sends one."
@@ -372,7 +372,7 @@ message = "the form's fields are not the ones the handler reads"
 [feature.form.unfit_at]
 note = "The field is named as the application names it."
 message = "the form's fields are not the ones the handler reads, at `{$field}`"
-arguments.field = { kind = "text", shown = "public" }
+arguments.field = { kind = "text", shown = "public", holds = "name" }
 
 [feature.form.what]
 note = "The form is the content of the request, as a page in a browser sends one."
@@ -397,7 +397,7 @@ message = "the request's Content-Type names no one boundary of a form in parts"
 [feature.multipart.unread]
 note = "The fault says why, as a part of a sentence in English."
 message = "the body is not a form in parts the application reads: {$fault}"
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [feature.multipart.what]
 note = "A form in parts is one that may hold files."
@@ -495,7 +495,7 @@ message = "Read it again, and send the change for the version it is."
 [feature.cache_control.detail]
 note = "The fault says what is wrong, in English. An answer may say how long it is kept."
 message = "{$fault}"
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [feature.cache_control.what]
 note = "The fault says what is wrong, in English. An answer may say how long it is kept."
