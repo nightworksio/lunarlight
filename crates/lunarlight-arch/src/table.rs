@@ -646,6 +646,15 @@ pub const SPEC: Spec<Layer> = Spec {
             directory: "packages/go",
             manifest: "doc.go",
         },
+        // A Swift module is a directory of the package with its
+        // Component.swift, which says what it is and names the component to
+        // the engine.
+        Language {
+            word: "Swift",
+            column: "Swift",
+            directory: "packages/swift",
+            manifest: "Component.swift",
+        },
     ],
     carriers: &[
         Binding {

@@ -115,10 +115,10 @@ for manifest in packages/ts/*/package.json; do
   run "ts ${component}" pnpm --dir "$package" run vectors
 done
 
-# ext-lunarlight, the Python packages and the Go module are not run here:
-# each builds against its own toolchain, so `just php-ext`, `just python
-# vectors` and `just go wasm vectors` run their vectors, each in a CI job of
-# its own.
+# ext-lunarlight, the Python packages, the Go module and the Swift package
+# are not run here: each builds against its own toolchain, so `just php-ext`,
+# `just python vectors`, `just go wasm vectors` and `just swift engine
+# vectors` run their vectors, in CI too.
 binding=bindings/wasm
 if [[ -d "$binding" && ( -z "${VECTORS_ONLY+set}" || -n "${VECTORS_ONLY// /}" ) ]]; then
   if [[ -x "${binding}/vectors.sh" ]]; then

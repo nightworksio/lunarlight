@@ -13,12 +13,13 @@ says which language carries which component.
 | PHP, for tools | `nightworksio/lunarlight` on Composer | declares the extension's classes for an analysis and an editor, and requires the extension at its own version |
 | TypeScript, Workers | `@nightworksio/lunarlight-wasm` | one WebAssembly module carrying every component it holds by default |
 | TypeScript | `@nightworksio/lunarlight-<component>` on npm | a package per component, with the module's API |
-| C, Swift, Kotlin | `lunarlight-c` | the engines as a C ABI, with its header `lunarlight.h`, and a secret as a handle |
+| C, Kotlin | `lunarlight-c` | the engines as a C ABI, with its header `lunarlight.h`, and a secret as a handle |
 | Python | `lunarlight-native`, and a typed package per component | one extension of the engines |
 | Go | `github.com/nightworksio/lunarlight-go` | a package for each component its engine carries |
+| Swift | the package in `packages/swift`, by SwiftPM | a module for each component, over the C ABI |
 
-Any language that calls C gets `lunarlight-c`, a mobile plugin's Swift or
-Kotlin among them.
+Any language that calls C gets `lunarlight-c`, a mobile plugin's Kotlin
+among them.
 
 Python's packages are `lunarlight-redact`, `lunarlight-webhook`,
 `lunarlight-statement`, `lunarlight-messageformat`, `lunarlight-locale`,
@@ -29,6 +30,11 @@ prints.
 Go's module runs the engines' WebAssembly build, which the module embeds
 and wazero runs. It builds without cgo on every platform Go does, and its
 `secret` package is Go's own.
+
+Swift's package links the C ABI as an XCFramework on iOS and macOS, and as
+a shared library on Linux. Beside what Go has it carries `hls`, `http`'s
+byte ranges and `schedule`, and an application links only what the modules
+it imports call.
 
 ## PHP: the extension alone
 

@@ -9,7 +9,7 @@
 | Rust | [start/rust.md](start/rust.md): the crates from git, features, a first program |
 | PHP | [start/php.md](start/php.md): `ext-lunarlight` with PIE, the Composer package, logs redacted |
 | TypeScript | [start/typescript.md](start/typescript.md): the packages, and the WebAssembly module |
-| WebAssembly, C, Python, Go | [start/other-languages.md](start/other-languages.md) |
+| WebAssembly, C, Python, Go, Swift | [start/other-languages.md](start/other-languages.md) |
 
 [languages.md](languages.md) says how each language carries the engines,
 and [components.md](components.md) which carries which component.

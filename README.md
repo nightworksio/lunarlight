@@ -19,7 +19,8 @@ application ends up writing and few get right: secrets, webhooks,
 outbound requests, formats, translations, bank statements and more.
 
 The engines are Rust. The same engines answer in PHP, TypeScript,
-WebAssembly, C, Python and Go, held to one answer by shared test vectors.
+WebAssembly, C, Python, Go and Swift, held to one answer by shared test
+vectors.
 
 > **Status: before 0.1.** Nothing is published yet: take the crates from
 > git and build the rest from a clone, as each language's page says.
@@ -75,9 +76,10 @@ rest from a clone; the registry commands work once 0.1.0 is released.
 | PHP | `just ext`, then load the library it prints | `pie install nightworksio/ext-lunarlight` | [PHP](.docs/start/php.md) |
 | TypeScript | `just ts types`, then depend by path | `npm install @nightworksio/lunarlight-<name>` | [TypeScript](.docs/start/typescript.md) |
 | WebAssembly | `just wasm <components>` | `@nightworksio/lunarlight-wasm` on npm | [others](.docs/start/other-languages.md#webassembly) |
-| C, Swift, Kotlin | `just c native`, with `lunarlight.h` | built from source as well | [others](.docs/start/other-languages.md#c-swift-and-kotlin) |
+| C, Kotlin | `just c native`, with `lunarlight.h` | built from source as well | [others](.docs/start/other-languages.md#c-and-kotlin) |
 | Python | `just python` | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
 | Go | `just go wasm` | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
+| Swift | `just swift engine`, then depend by path | a package for SwiftPM | [others](.docs/start/other-languages.md#swift) |
 
 In Rust, from git:
 

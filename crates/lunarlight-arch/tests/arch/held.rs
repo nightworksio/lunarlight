@@ -308,6 +308,7 @@ fn every_version_written_by_hand_is_the_workspace_s() {
         "packages/python/redact/pyproject.toml",
         "packages/python/redact/src/lunarlight/redact/__init__.py",
         "packages/go/version.go",
+        "packages/swift/Lunarlight/Version.swift",
     ] {
         assert!(
             stated.iter().any(|stated| stated.file == file),

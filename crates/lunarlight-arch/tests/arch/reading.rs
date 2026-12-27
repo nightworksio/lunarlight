@@ -614,6 +614,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         "packages/go/version.go",
         "package a\n\n// Version is the module's.\nconst Version = \"1.2.3\"\n",
     );
+    scratch.write(
+        "packages/swift/A/Version.swift",
+        "/// The version.\npublic let version = \"1.2.3\"\n",
+    );
     for built in ["dist", "node_modules/dep", ".cache", "vendor/dep"] {
         scratch.write(
             &format!("packages/ts/a/{built}/package.json"),
@@ -641,6 +645,7 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
                 "packages/python/a/src/lunarlight/a/__init__.py".to_owned(),
                 1
             ),
+            ("packages/swift/A/Version.swift".to_owned(), 2),
             ("packages/ts/a/package.json".to_owned(), 2),
             ("packages/ts/a/src/wasm.ts".to_owned(), 1),
         ]
@@ -670,6 +675,7 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
             "packages/python/a/pyproject.toml:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/python/a/pyproject.toml:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/python/a/src/lunarlight/a/__init__.py:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/swift/A/Version.swift:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/package.json:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/src/wasm.ts:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
         ]

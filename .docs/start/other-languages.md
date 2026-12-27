@@ -1,4 +1,4 @@
-# Lunarlight in WebAssembly, C, Python and Go
+# Lunarlight in WebAssembly, C, Python, Go and Swift
 
 Beside Rust, PHP and TypeScript, the engines reach any host that runs
 WebAssembly or calls C. Each answers the shared vectors, so each gives
@@ -7,9 +7,10 @@ the Rust crate's answers.
 | Language | What you take | What it carries |
 |---|---|---|
 | JavaScript hosts | `@nightworksio/lunarlight-wasm` | `redact`, `webhook` and `statement`, as one module |
-| C, Swift, Kotlin | `lunarlight-c` and `lunarlight.h` | the engines as a C ABI |
+| C, Kotlin | `lunarlight-c` and `lunarlight.h` | the engines as a C ABI |
 | Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `trace`, `cloudevents`, and `secret` of Python's own |
 | Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, `cloudevents`, and `secret` of Go's own |
+| Swift | `packages/swift`, by SwiftPM | what Go has, `hls`, `http`'s byte ranges and `schedule`, and `secret` of Swift's own |
 
 ## WebAssembly
 
@@ -27,7 +28,7 @@ just wasm redact,webhook
 [bindings/wasm](../../bindings/wasm/README.md) lists each feature and the
 size budget each is held to.
 
-## C, Swift and Kotlin
+## C and Kotlin
 
 `lunarlight-c` is the engines as a C ABI, with the header cbindgen
 writes, `lunarlight.h`. What crosses is pointers and lengths, and a
@@ -39,8 +40,8 @@ functions of its own.
 just c write    # writes bindings/c/lunarlight.h again
 ```
 
-A NativePHP or other mobile plugin reaches the engines through it, in
-Swift or Kotlin. [bindings/c](../../bindings/c/README.md) lists each
+An application or a mobile plugin written in Kotlin reaches the engines
+through it. [bindings/c](../../bindings/c/README.md) lists each
 feature and what it carries.
 
 ## Python
@@ -81,3 +82,26 @@ go get github.com/nightworksio/lunarlight-go
 it as `[REDACTED]`, and `Expose` alone reads it. Until 0.1.0,
 `just go wasm vectors` builds the engine and runs the tests. See
 [packages/go](../../packages/go/README.md).
+
+## Swift
+
+One package for SwiftPM, a module per component, for iOS 16, macOS 13 and
+Linux. On Apple's systems it links the engines as an XCFramework, and an
+application carries only what the modules it imports call.
+
+Nothing is published yet. Until 0.1.0, build the engine in a clone, which
+needs Xcode on a Mac, and depend on the package by its path:
+
+```sh
+just swift engine
+```
+
+```swift
+.package(path: "../lunarlight/packages/swift")
+```
+
+`Secret` is Swift's own: `print`, `dump`, an interpolation and the debugger
+show it as `[REDACTED]`, and `expose()` alone reads it. A module throws the
+component's own errors, and awaits what only the application can answer,
+such as a name looked up. See
+[packages/swift](../../packages/swift/README.md).

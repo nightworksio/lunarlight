@@ -63,6 +63,8 @@ lunarlight/
     python/<component>/   PyPI packages (uv workspace)
     go/                   github.com/nightworksio/lunarlight-go: a package
                           per component over the C ABI's wasm32 module
+  packages/swift/<component>/  the Swift package, a module per component over
+                          the C ABI
   vectors/<component>/    shared JSON test vectors
   vectors/README.md run.sh  the vector format, each component's kinds, and a
                           runner's contract; the runner behind `just vectors`
@@ -74,7 +76,7 @@ lunarlight/
   .github/                workflows (check-release, check-wrappers, ci,
                           codeql, fuzz, kit, kit-php, kit-rust, kit-ts,
                           locale-sizes, php, pins, python, red, release, scorecard,
-                          security, sonar, trend, whole), the
+                          security, sonar, swift, trend, whole), the
                           scripts they share with the justfile, and the
                           tools' pins (tools.json)
   examples/ci/            the projects the kit is held to, and their twins

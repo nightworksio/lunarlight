@@ -339,7 +339,20 @@ language at once.
       rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.
 - [ ] **P6.9 Swift** (agent: `lunarlight-languages`). `lunarlight-c` as an
       XCFramework (iOS, iOS simulator, macOS) and `packages/swift`, published
-      through a Package.swift where SwiftPM can read it. Size: M.
+      through a Package.swift where SwiftPM can read it. Size: M. Left: the
+      release. SwiftPM reads a tag and a `Package.swift` at the top of a
+      repository, and this one's top is not a Swift package.
+  - [ ] Owner: where it is published from. Recommended: a repository of its
+        own, `lunarlight-swift`, as Go's module has, which a release writes
+        what `swift.sh package` makes to, tags `<version>` and attaches the
+        zip of the engine to, with a deploy key of an environment. A
+        `Package.swift` at this repository's top would have every
+        application clone the whole of it.
+  - [ ] Then: the two jobs of `release.yml`, on a Mac and pushing from
+        0.1.0, with `swift` among the train's registries.
+  - [ ] Owner: Linux from a release. SwiftPM 6.2 takes a static library for
+        Linux in an artifact bundle, and the package builds with 6.0.
+        Recommended: iOS and macOS alone until a server asks for it.
 - [ ] **P6.10 The proof components through the bridge** (agent:
       `lunarlight-bindings`). `doctor` (report and its renderers), `cassette`
       (reader, replay matching, and the recorder's leak gate, with the host's
@@ -752,8 +765,8 @@ The owner's answers of 2026-12-18 (Q-release):
 - [ ] The release branch's ruleset: the train's App alone pushes to it,
       as the `tag` job takes a release commit from the App's bot alone.
 - [ ] Vectors green in every implementation (Rust, the bridge and the
-      C ABI, the PHP extension, the Python packages, the Go module, the TS
-      packages and the wasm build), and fuzzers run 1h each without a
+      C ABI, the PHP extension, the Python packages, the Go module, the
+      Swift package, the TS packages and the wasm build), and fuzzers run 1h each without a
       finding.
 - [ ] Cut `v0.1.0` with the train as a GitHub release. The release puts
       both licences and `NOTICE.md` into each crate, Composer and npm
