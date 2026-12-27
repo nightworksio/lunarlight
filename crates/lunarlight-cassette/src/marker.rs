@@ -48,7 +48,7 @@ impl<'t> Marked<'t> {
 
 /// The longest name a marker has, in characters. A text full of markers that do
 /// not end is not read to its end for each of them.
-pub(crate) const MOST_MARKER_CHARS: usize = 128;
+pub(crate) use lunarlight_http::withheld::MOST_MARKER_CHARS;
 
 /// `text` with what `change` makes of each piece around its markers.
 pub(crate) fn outside(text: &str, mut change: impl FnMut(&str) -> String) -> String {
@@ -73,9 +73,7 @@ fn named(after: &str) -> Option<&str> {
 }
 
 /// Whether `text` is a marker and nothing else.
-pub(crate) fn alone(text: &str) -> bool {
-    Marked::new(text).around == ["", ""]
-}
+pub(crate) use lunarlight_http::withheld::is_marker as alone;
 
 /// Whether `asked` is what `recorded` says, where a marker says nothing: it
 /// stands for any text, so a replay needs none of the secrets.

@@ -5,11 +5,12 @@
 //! value, and the bounds of a scrub.
 
 use lunarlight_http::UnansweredKind;
+use lunarlight_http::withheld::HEADERS;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::cassette::FAILURES;
-use crate::credentials::{HEADERS, TELLING};
+use crate::credentials::TELLING;
 use crate::json::{NAMED, NAMING};
 use crate::marker::MOST_MARKER_CHARS;
 use crate::scrub::{KEPT, MOST_BODY_BYTES, SHORTEST_FROM_URL};
