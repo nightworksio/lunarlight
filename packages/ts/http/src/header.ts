@@ -7,7 +7,13 @@
 // sends one byte of it, so the same request would go out as different bytes. So one is refused
 // here, where it is given, and a request carrying one is not sent.
 
-import { RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type HeaderFault,
+    headerFault,
+    receivedHeaderFault,
+    RefusedAt,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { misdirected } from './bound.ts';
@@ -15,7 +21,7 @@ import type { HttpRequest } from './flow.ts';
 import { HttpError } from './unanswered.ts';
 
 /** What makes a header one that cannot be written as one header, by its name in every language. */
-export type HeaderKind = 'name' | 'value';
+export type HeaderKind = HeaderFault['kind'];
 
 const SAYS: Readonly<Record<HeaderKind, string>> = {
     name: "a header's name is a token of RFC 9110",
@@ -65,9 +71,7 @@ export class HeaderError extends RefusedAt<HeaderKind> {
  * byte, so its place is its byte.
  */
 export function unwritable(name: string, value: string): HeaderError | undefined {
-    // The leftmost of a space or a tab first, a character that is neither printable ASCII nor a
-    // space or a tab, or a space or a tab last.
-    return faultOf(name, value, /(?:^[ \t])|[^\t\x20-\x7e]|(?:[ \t]$)/);
+    return refusalOf(headerFault(name, value));
 }
 
 /**
@@ -81,22 +85,12 @@ export function unwritable(name: string, value: string): HeaderError | undefined
  * counted in UTF-8.
  */
 export function malformed(name: string, value: string): HeaderError | undefined {
-    // The leftmost of a space or a tab first, a control character but a tab, or a space or a tab
-    // last.
-    return faultOf(name, value, /(?:^[ \t])|[\0-\x08\x0a-\x1f\x7f]|(?:[ \t]$)/);
+    return refusalOf(receivedHeaderFault(name, value));
 }
 
-/**
- * The first fault of the header `name: value`: a name that is no token, or the leftmost character of
- * the value `refused` finds.
- */
-function faultOf(name: string, value: string, refused: RegExp): HeaderError | undefined {
-    const named = name === '' ? 0 : /[^!#$%&'*+\-.^_`|~0-9A-Za-z]/.exec(name)?.index;
-    if (named !== undefined) {
-        return new HeaderError('name', named);
-    }
-    const at = refused.exec(value)?.index;
-    return at === undefined ? undefined : new HeaderError('value', utf8(value.slice(0, at)).length);
+/** `fault` as the error this package says it as. */
+function refusalOf(fault: HeaderFault | undefined): HeaderError | undefined {
+    return fault && new HeaderError(fault.kind, fault.at);
 }
 
 /**
