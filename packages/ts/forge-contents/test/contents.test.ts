@@ -158,7 +158,13 @@ test("a file's bytes answered as bytes are read as they are", () => {
     reading.start();
     const step = reading.answer({ status: 200, headers: [], body: new Uint8Array([0, 255]) });
     const found = step.act === 'done' ? step.found : undefined;
-    expect(found === 'unchanged' ? undefined : found?.content()).toEqual(new Uint8Array([0, 255]));
+    expect(found?.content()).toEqual(new Uint8Array([0, 255]));
+});
+
+test("a file's bytes are read again by any client, and found unchanged", async () => {
+    const reading = raw(Api.codeberg().repository('acme/app'), 'a.bin').conditional('"7"');
+    const unchanged: HttpResponse = { status: 304, headers: [], body: '' };
+    expect(await reading.run(() => Promise.resolve(unchanged))).toBe('unchanged');
 });
 
 test("what a caller changes in a file's bytes, or in the bytes it was answered, is not the file's", () => {
@@ -166,7 +172,7 @@ test("what a caller changes in a file's bytes, or in the bytes it was answered, 
     reading.start();
     const answered = new Uint8Array([1, 2]);
     const step = reading.answer({ status: 200, headers: [], body: answered });
-    const found = step.act === 'done' && step.found !== 'unchanged' ? step.found : undefined;
+    const found = step.act === 'done' ? step.found : undefined;
     answered.fill(0);
     found?.content().fill(0);
     expect(found?.content()).toEqual(new Uint8Array([1, 2]));

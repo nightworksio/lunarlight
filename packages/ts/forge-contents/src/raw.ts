@@ -65,9 +65,10 @@ export type RawRead = Raw | 'unchanged';
 
 /**
  * The flow that reads a file's bytes as they are: them, or nothing where there is no such file,
- * reference or repository, or none the token is shown.
+ * reference or repository, or none the token is shown. That they are unchanged is an answer of
+ * {@link ReadRaw.conditional}'s flow alone.
  */
-export class ReadRaw implements Flow<RawRead | undefined> {
+export class ReadRaw implements Flow<Raw | undefined> {
     readonly #forge: Forge;
     readonly #request: HttpRequest;
 
@@ -80,10 +81,11 @@ export class ReadRaw implements Flow<RawRead | undefined> {
     /**
      * The same read, of the bytes alone where they are not those the forge answered `etag` with: an
      * `If-None-Match`, which every forge answers `304` where they are, and which is left out where
-     * no header can carry it.
+     * no header can carry it. A `304` to a request that carries none is refused, as the forge then
+     * said that nothing changed since nothing.
      */
-    conditional(etag: string): ReadRaw {
-        return new ReadRaw(this.#forge, new Validators(etag).asked(this.#request));
+    conditional(etag: string): RereadRaw {
+        return new RereadRaw(this, new Validators(etag));
     }
 
     start(): HttpRequest {
@@ -91,16 +93,49 @@ export class ReadRaw implements Flow<RawRead | undefined> {
     }
 
     /** @throws {ForgeError} where the forge refuses, or answers more than the request reads: `too_long` */
-    answer(response: HttpResponse): Step<RawRead | undefined> {
+    answer(response: HttpResponse): Step<Raw | undefined> {
         if (response.status === 404) {
             return { act: 'done', found: undefined };
-        }
-        if (response.status === 304) {
-            return { act: 'done', found: 'unchanged' };
         }
         const body = checkedBody(this.#forge, response);
         const content = typeof body === 'string' ? utf8(body) : body.slice();
         return { act: 'done', found: new Raw(content, Validators.of(response).etag) };
+    }
+
+    /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<Raw | undefined> {
+        return run(this, send);
+    }
+}
+
+/**
+ * The flow that reads a file's bytes again, as {@link ReadRaw.conditional} makes it: them, or that
+ * they are as they were, or nothing where there is no such file, reference or repository, or none
+ * the token is shown.
+ */
+export class RereadRaw implements Flow<RawRead | undefined> {
+    readonly #read: ReadRaw;
+    /** The `ETag` they were answered with, where a header can carry it. */
+    readonly #held: Validators;
+
+    /** @internal */
+    constructor(read: ReadRaw, held: Validators) {
+        this.#read = read;
+        this.#held = held;
+    }
+
+    start(): HttpRequest {
+        return this.#held.asked(this.#read.start());
+    }
+
+    /**
+     * @throws {ForgeError} as {@link ReadRaw.answer} says, and where the forge answers `304` to a
+     *   request that carried no `ETag`: `answered`
+     */
+    answer(response: HttpResponse): Step<RawRead | undefined> {
+        return this.#held.unchanged(response)
+            ? { act: 'done', found: 'unchanged' }
+            : this.#read.answer(response);
     }
 
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */

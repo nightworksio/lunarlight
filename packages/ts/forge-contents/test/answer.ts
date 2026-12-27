@@ -206,7 +206,9 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             const read = fields(value, ['path', 'reference', 'etag']);
             const reading = raw(asked, nullable(read['path']) ?? '', nullable(read['reference']));
             const etag = nullable(read['etag']);
-            return writing(etag === undefined ? reading : reading.conditional(etag), rawWritten);
+            return etag === undefined
+                ? writing(reading, rawWritten)
+                : writing(reading.conditional(etag), rawWritten);
         }
         case 'file_at': {
             const read = fields(value, ['path', 'reference']);
