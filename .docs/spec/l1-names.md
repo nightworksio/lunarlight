@@ -146,6 +146,8 @@ The other written forms are in [L1 formats](l1-formats.md).
   it finds.
 - The error explains itself behind `problem`. Vectors under
   `vectors/ident/`, which the TypeScript package answers too.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L1 `lunarlight-url` (Rust + TS)
 

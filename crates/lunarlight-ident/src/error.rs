@@ -1,6 +1,8 @@
 //! Why a text is not the identifier it was read as.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// The identifiers this crate reads, each by the name a caller and a vector
 /// know it by.
@@ -63,18 +65,20 @@ impl Scheme {
 }
 
 /// What one is called in a sentence: `an IBAN`, `a Dutch postcode`.
-impl fmt::Display for Scheme {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Gtin => "a GTIN",
-            Self::Iban => "an IBAN",
-            Self::Vat => "an EU VAT number",
-            Self::Kvk => "a KvK number",
-            Self::Postcode => "a Dutch postcode",
-            Self::Phone => "a phone number",
-        })
+impl Scheme {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Gtin => messages::scheme_gtin(),
+            Self::Iban => messages::scheme_iban(),
+            Self::Vat => messages::scheme_vat(),
+            Self::Kvk => messages::scheme_kvk(),
+            Self::Postcode => messages::scheme_postcode(),
+            Self::Phone => messages::scheme_phone(),
+        }
     }
 }
+
+lunarlight_said::says!(Scheme);
 
 /// What is wrong with a text, in the order the checks are made: the first
 /// that fails is the one named.
@@ -146,23 +150,23 @@ impl Kind {
 
 /// What is wrong, without which identifier: `its check digits do not
 /// hold`.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLong => "the text is longer than any is written",
-            Self::Character => "it holds a character none is written with",
-            Self::Empty => "it holds nothing but spaces and separators",
-            Self::Country => "its country's code is not one that has them",
-            Self::Length => "it has more or fewer characters than one has",
-            Self::Form => "a character is not of the kind its place takes",
-            Self::Unissued => "a part of it is one that is never given out",
-            Self::Check => "its check digits do not hold",
-            Self::National => {
-                "it is not written in international form, and is no national number where it is read"
-            }
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLong => messages::kind_too_long(),
+            Self::Character => messages::kind_character(),
+            Self::Empty => messages::kind_empty(),
+            Self::Country => messages::kind_country(),
+            Self::Length => messages::kind_length(),
+            Self::Form => messages::kind_form(),
+            Self::Unissued => messages::kind_unissued(),
+            Self::Check => messages::kind_check(),
+            Self::National => messages::kind_national(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a text is not the identifier it was read as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -201,11 +205,13 @@ impl Error {
 }
 
 /// `not an IBAN: its check digits do not hold`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "not {}: {}", self.scheme, self.kind)
+impl Error {
+    fn message(&self) -> Message<'_> {
+        messages::refused(&self.scheme, &self.kind)
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

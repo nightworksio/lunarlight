@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # The days of a month, which a birth date in a personal number is held to.
 lunarlight-calendar.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables

@@ -118,6 +118,9 @@ mod error;
 mod gtin;
 mod iban;
 mod kvk;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod phone;
 mod postcode;
 #[cfg(feature = "problem")]
@@ -135,3 +138,12 @@ pub use phone::{Dialling, MOST_PREFIX_DIGITS, PHONE_SEPARATORS, Phone, TRUNK_DIG
 pub use postcode::{POSTCODE_UNISSUED, Postcode};
 pub use text::{MOST_BYTES, SEPARATORS, SPACES, eleven_test, mod_97_10, real_date};
 pub use vat::{Country, Vat};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused identifier into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

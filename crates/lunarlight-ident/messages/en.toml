@@ -1,0 +1,120 @@
+# Why a text is not the identifier it was read as, such as the number of a bank
+# account or a postcode.
+
+# Which identifier, as it is called within the sentence below.
+
+[scheme.gtin]
+note = "A GTIN is the number under a barcode. It ends the first half of `refused`."
+message = "a GTIN"
+
+[scheme.iban]
+note = "An IBAN is the number of a bank account. It ends the first half of `refused`."
+message = "an IBAN"
+
+[scheme.vat]
+note = "A VAT number is the one a business pays its tax under. It ends the first half of `refused`."
+message = "an EU VAT number"
+
+[scheme.kvk]
+note = "A `KvK` number is given by the Dutch Chamber of Commerce. It ends the first half of `refused`."
+message = "a KvK number"
+
+[scheme.postcode]
+note = "A postcode is a part of an address. It ends the first half of `refused`."
+message = "a Dutch postcode"
+
+[scheme.phone]
+note = "It ends the first half of `refused`."
+message = "a phone number"
+
+# What is wrong with it, the second half.
+
+[kind.too_long]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown."
+message = "the text is longer than any is written"
+
+[kind.character]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown."
+message = "it holds a character none is written with"
+
+[kind.empty]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown."
+message = "it holds nothing but spaces and separators"
+
+[kind.country]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown. Some begin with the letters of a country."
+message = "its country's code is not one that has them"
+
+[kind.length]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown."
+message = "it has more or fewer characters than one has"
+
+[kind.form]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown. A letter is where a digit goes, say."
+message = "a character is not of the kind its place takes"
+
+[kind.unissued]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown. It is written as one, and no such one exists."
+message = "a part of it is one that is never given out"
+
+[kind.check]
+note = "An identifier is a number or a code such as an IBAN, a VAT number or a postcode; it is not shown. Check digits are worked out from the others, so that a mistake is seen."
+message = "its check digits do not hold"
+
+[kind.national]
+note = "It is said of a phone number; one in international form begins with a plus sign."
+message = "it is not written in international form, and is no national number where it is read"
+
+# The whole of it.
+
+[refused]
+note = "What it is not is one of the messages under `scheme`, and why one of those under `kind`."
+message = "not {$scheme}: {$fault}"
+arguments.scheme = { kind = "message", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.gtin]
+note = "A GTIN is the number under a barcode."
+message = "The GTIN is not valid."
+
+[explained.what.iban]
+note = "An IBAN is the number of a bank account."
+message = "The IBAN is not valid."
+
+[explained.what.vat]
+note = "A VAT number is the one a business pays its tax under."
+message = "The VAT number is not valid."
+
+[explained.what.kvk]
+note = "A `KvK` number is given by the Dutch Chamber of Commerce."
+message = "The KvK number is not valid."
+
+[explained.what.postcode]
+note = "A postcode is a part of an address."
+message = "The postcode is not valid."
+
+[explained.what.phone]
+note = "It is that of a person or a business."
+message = "The phone number is not valid."
+
+[explained.means]
+note = "It is said of the identifier."
+message = "It was not taken, and nothing was done with it."
+
+[explained.todo.check]
+note = "It is said to whoever typed the identifier."
+message = "Check it against where it is written: a character is most likely mistyped, or two are swapped."
+
+[explained.todo.country]
+note = "The identifier begins with the letters of a country, such as NL."
+message = "Check the country's letters it starts with."
+
+[explained.todo.national]
+note = "It is said of a phone number; the calling code of a country is such as 31."
+message = "Write it in international form, with + and the country's calling code."
+
+[explained.todo.other]
+note = "It is said to whoever typed the identifier."
+message = "Give it as it is written where it comes from, its letters and digits and nothing else."

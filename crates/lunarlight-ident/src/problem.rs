@@ -2,35 +2,38 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that an identifier was not read: nothing was kept or
-/// sent with it.
-const UNTAKEN: &str = "It was not taken, and nothing was done with it.";
+use crate::{Error, Kind, Scheme, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            Kind::Check | Kind::Unissued => {
-                "Check it against where it is written: a character is most likely mistyped, or two are swapped."
-            }
-            Kind::Country => "Check the country's letters it starts with.",
-            Kind::National => {
-                "Write it in international form, with + and the country's calling code."
-            }
+            Kind::Check | Kind::Unissued => messages::explained_todo_check(),
+            Kind::Country => messages::explained_todo_country(),
+            Kind::National => messages::explained_todo_national(),
             Kind::TooLong | Kind::Character | Kind::Empty | Kind::Length | Kind::Form => {
-                "Give it as it is written where it comes from, its letters and digits and nothing else."
+                messages::explained_todo_other()
             }
         };
-        let what = format!("The {} is not valid.", self.scheme().called());
-        Problem::new(code, what, UNTAKEN, todo).with_detail(&self.to_string())
+        let what = match self.scheme() {
+            Scheme::Gtin => messages::explained_what_gtin(),
+            Scheme::Iban => messages::explained_what_iban(),
+            Scheme::Vat => messages::explained_what_vat(),
+            Scheme::Kvk => messages::explained_what_kvk(),
+            Scheme::Postcode => messages::explained_what_postcode(),
+            Scheme::Phone => messages::explained_what_phone(),
+        };
+        Problem::saying(code, &what, &messages::explained_means(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
     use crate::{Gtin, Iban, Phone, Vat};
+
+    const UNTAKEN: &str = "It was not taken, and nothing was done with it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -74,5 +77,27 @@ mod tests {
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
+    }
+
+    #[test]
+    fn each_scheme_is_explained_by_its_name_and_each_kind_says_its_id() {
+        for scheme in Scheme::ALL {
+            let problem = Error::new(scheme, Kind::Check).explain(NO_NUMBER);
+            assert_eq!(
+                problem.what(),
+                format!("The {} is not valid.", scheme.called())
+            );
+            assert_eq!(
+                scheme.said().id(),
+                format!("ident.scheme.{}", scheme.name())
+            );
+        }
+        for kind in Kind::ALL {
+            assert_eq!(kind.said().id(), format!("ident.kind.{}", kind.name()));
+        }
+        assert_eq!(
+            Error::new(Scheme::Iban, Kind::Check).said().json(),
+            r#"{"id":"ident.refused","arguments":{"scheme":{"id":"ident.scheme.iban","arguments":{}},"fault":{"id":"ident.kind.check","arguments":{}}}}"#
+        );
     }
 }

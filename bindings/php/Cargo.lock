@@ -1569,6 +1569,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-calendar",
  "lunarlight-problem",
+ "lunarlight-said",
 ]
 
 [[package]]
