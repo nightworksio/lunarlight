@@ -42,6 +42,13 @@ let components: [Target] = [
     component("Webhook", in: "webhook", over: ["Secret"]),
 ]
 
+/// The tests: the vectors every language answers, and what they do not say.
+let tests = Target.testTarget(
+    name: "LunarlightTests",
+    dependencies: ["Lunarlight"] + components.map { .byName(name: $0.name) },
+    path: "tests"
+)
+
 let package = Package(
     name: "lunarlight",
     platforms: [.iOS(.v16), .macOS(.v13)],
@@ -54,5 +61,5 @@ let package = Package(
             path: "Lunarlight",
             linkerSettings: [.linkedLibrary("lunarlight_c", .when(platforms: [.linux]))]
         ),
-    ] + components
+    ] + components + [tests]
 )
