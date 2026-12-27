@@ -1825,6 +1825,7 @@ dependencies = [
  "lunarlight-chat",
  "lunarlight-ci",
  "lunarlight-claim",
+ "lunarlight-claim-std",
  "lunarlight-client",
  "lunarlight-clock",
  "lunarlight-cloudevents",
@@ -2221,6 +2222,20 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-claim-std"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-claim",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-files",
+ "lunarlight-files-std",
+ "lunarlight-rand",
+ "lunarlight-testkit",
+ "rustix",
 ]
 
 [[package]]

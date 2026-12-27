@@ -1,6 +1,7 @@
 {
   "ADAPTERS": {
     "aws-lambda": "aws",
+    "claim-std": "claim",
     "crypto-native": "crypto",
     "crypto-rustcrypto": "crypto",
     "crypto-webcrypto": "crypto",
@@ -156,6 +157,7 @@
     "chat": 2,
     "ci": 0,
     "claim": 1,
+    "claim-std": 2,
     "client": 0,
     "clock": 1,
     "cloudevents": 3,

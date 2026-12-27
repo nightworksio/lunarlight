@@ -1,0 +1,149 @@
+//! Claims between real processes: each test runs its own binary again as the
+//! processes that contend, over a directory of the host.
+
+#[cfg(test)]
+mod processes {
+    use std::future::{Future, ready};
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command, Stdio};
+    use std::time::Duration;
+
+    use lunarlight_claim::{Claim, ClaimError, Held, Taken};
+    use lunarlight_claim_std::Marks;
+    use lunarlight_clock::Timer;
+    use lunarlight_files::Below;
+    use lunarlight_files_std::Directory;
+    use lunarlight_rand::SystemRandom;
+    use lunarlight_testkit::{Scratch, answered};
+
+    /// The variable that tells a process of these tests where it contends.
+    const WHERE: &str = "LUNARLIGHT_CLAIM_TEST";
+
+    /// What a process says once it holds the claim.
+    const HOLDS: &str = "it holds the claim";
+
+    /// How many processes take turns, and how many turns each takes.
+    const PROCESSES: usize = 4;
+    const TURNS: usize = 25;
+
+    /// The claim the processes contend for.
+    type Contended = Claim<Directory, Sleeps, Marks<SystemRandom>>;
+
+    /// A timer that holds its thread, as a command with no runtime waits.
+    struct Sleeps;
+
+    impl Timer for Sleeps {
+        fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
+            std::thread::sleep(duration);
+            ready(())
+        }
+    }
+
+    /// The claim below `root`, whose holder is judged by its process alone:
+    /// its lifetime outlasts the test.
+    fn claim(root: &Path) -> Contended {
+        Claim::new(
+            Directory::new(root),
+            Sleeps,
+            Marks::new(root.join("marks"), SystemRandom),
+            Below::new("claims/count").unwrap(),
+            Duration::from_hours(1),
+        )
+        .unwrap()
+        .looking_every(Duration::from_millis(1))
+    }
+
+    /// The claim, once it is had. On Windows a file another process has open
+    /// may be refused for a moment, which is asked again.
+    fn taken(claim: &Contended, who: &str) -> Held {
+        for _ in 0..1_000 {
+            match answered(claim.wait(who, Duration::from_mins(1))).unwrap() {
+                Ok(Taken::Held(held)) => return held,
+                Err(ClaimError::Files(_)) if cfg!(windows) => {}
+                other => panic!("{who} did not get its turn: {other:?}"),
+            }
+        }
+        panic!("{who} was refused too often");
+    }
+
+    /// This binary run again, for `test` alone, contending below `root`.
+    fn process(test: &str, root: &Path) -> Child {
+        Command::new(std::env::current_exe().unwrap())
+            .args([&format!("processes::{test}"), "--exact", "--nocapture"])
+            .env(WHERE, root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap()
+    }
+
+    fn contends() -> Option<PathBuf> {
+        std::env::var_os(WHERE).map(PathBuf::from)
+    }
+
+    /// Each process reads a number and writes it back one higher, which
+    /// loses a turn as soon as two of them do it at once.
+    #[test]
+    fn processes_take_turns_and_no_two_at_once() {
+        if let Some(root) = contends() {
+            let claim = claim(&root);
+            let count = root.join("count");
+            for _ in 0..TURNS {
+                let held = taken(&claim, "one of several");
+                let read: usize = std::fs::read_to_string(&count).unwrap().parse().unwrap();
+                std::thread::yield_now();
+                std::fs::write(&count, (read + 1).to_string()).unwrap();
+                let released = answered(claim.release(held)).unwrap();
+                assert!(cfg!(windows) || released == Ok(true), "{released:?}");
+            }
+            return;
+        }
+        let made = Scratch::new("lunarlight-claim-std-turns").unwrap();
+        made.write("count", "0").unwrap();
+        let running: Vec<Child> = (0..PROCESSES)
+            .map(|_| process("processes_take_turns_and_no_two_at_once", made.path()))
+            .collect();
+        for process in running {
+            let ended = process.wait_with_output().unwrap();
+            let said = String::from_utf8_lossy(&ended.stdout);
+            assert!(ended.status.success(), "{said}");
+        }
+        let count = std::fs::read_to_string(made.path().join("count")).unwrap();
+        assert_eq!(count, (PROCESSES * TURNS).to_string());
+
+        // Each turn had a number of its own, and the last is the highest.
+        let standing = answered(claim(made.path()).standing()).unwrap();
+        let (fence, _) = standing.unwrap().unwrap();
+        assert!(
+            fence.get() >= u64::try_from(PROCESSES * TURNS).unwrap(),
+            "{fence}"
+        );
+    }
+
+    #[test]
+    fn the_claim_of_a_process_that_is_killed_is_taken_over_and_no_sooner() {
+        if let Some(root) = contends() {
+            let _held = taken(&claim(&root), "the one that is killed");
+            writeln!(std::io::stdout(), "{HOLDS}").unwrap();
+            // Until it is killed, or whoever ran it is gone.
+            std::io::stdin().read_line(&mut String::new()).unwrap();
+            return;
+        }
+        let made = Scratch::new("lunarlight-claim-std-killed").unwrap();
+        let mut killed = process(
+            "the_claim_of_a_process_that_is_killed_is_taken_over_and_no_sooner",
+            made.path(),
+        );
+        let said = BufReader::new(killed.stdout.take().unwrap()).lines();
+        let holds = said.map_while(Result::ok).any(|line| line.ends_with(HOLDS));
+        assert!(holds, "the process ended before it had the claim");
+
+        let claim = claim(made.path());
+        let busy = answered(claim.wait("the next", Duration::from_millis(20))).unwrap();
+        assert!(matches!(busy, Ok(Taken::Busy { .. })), "{busy:?}");
+        killed.kill().unwrap();
+        killed.wait().unwrap();
+        assert_eq!(taken(&claim, "the next").fence().get(), 2);
+    }
+}

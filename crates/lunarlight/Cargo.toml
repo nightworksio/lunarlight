@@ -48,6 +48,7 @@ default = [
   "files-s3",
   "files-r2",
   "files-forge",
+  "claim-std",
 ]
 # A layer turns on its core crates. The layers below come in only as those
 # crates name them, and an adapter only by its own feature.
@@ -185,6 +186,7 @@ cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
 claim = ["dep:lunarlight-claim"]
+claim-std = ["dep:lunarlight-claim-std"]
 client = ["dep:lunarlight-client"]
 clock = ["dep:lunarlight-clock"]
 cloudevents = ["dep:lunarlight-cloudevents"]
@@ -444,6 +446,7 @@ lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-chat = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-claim = { workspace = true, optional = true }
+lunarlight-claim-std = { workspace = true, optional = true }
 lunarlight-client = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-cloudevents = { workspace = true, optional = true }

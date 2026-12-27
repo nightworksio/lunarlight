@@ -115,6 +115,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             "lunarlight-files-s3",
             "lunarlight-files-r2",
             "lunarlight-files-forge",
+            "lunarlight-claim-std",
             "lunarlight-arch",
         ]
     );
@@ -526,6 +527,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("files-r2", 1),
             ("files-forge", 1),
             ("claim", 1),
+            ("claim-std", 2),
             ("queue", 3),
             ("sql", 3),
             ("workflow", 1),

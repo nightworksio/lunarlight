@@ -12,6 +12,10 @@
 # itself answers: a link, a junction, a link that points at nothing, a name
 # that is a device's or a stream's.
 #
+# lunarlight-claim-std tells by a lock on a file whether a process lives, and
+# Windows' locks are other calls than Unix's. Its tests run processes that
+# take turns at one claim, and end one that holds it.
+#
 # lunarlight-open starts another program there to open a page. No test of
 # its opens a browser.
 set -euo pipefail
@@ -19,6 +23,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 crates=(
+  lunarlight-claim-std
   lunarlight-files-std
   lunarlight-open
 )

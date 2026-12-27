@@ -265,6 +265,7 @@ L3 edges     .0 egress · pace · store · files · open
                 mailer · signin
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite · signin-mailer
+                claim-std
              .3 store-d1 · store-deno-kv · store-durable-object · queue
                 sql
              .4 webhook-sender
@@ -450,7 +451,7 @@ Each layer's components are described in a file of their own:
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
-  `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `queue`,
+  `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`, `queue`,
   `sql`, `workflow`, `mailer`, `signin`,
   `signin-mailer`, `webhook-sender`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
@@ -839,7 +840,7 @@ binding, package, vector and tool lives.
 - `lunarlight-files-std`'s tests and clippy run on Windows too, in `ci`'s
   `windows` job, where a change reaches the crate or one it builds from: its
   walk of a directory off Unix is held there to what Windows itself answers.
-  `lunarlight-open`'s run there beside them.
+  `lunarlight-open`'s and `lunarlight-claim-std`'s run there beside them.
 - The gate is the kit's reusable workflows, which any project calls pinned by
   commit; `kit.yml` holds each to `examples/ci` and to twins that each break one
   tier at the step that checks it. The release train, `kit-train.yml`, is one of

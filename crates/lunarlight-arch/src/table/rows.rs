@@ -636,6 +636,13 @@ pub(super) const ROWS: &[Component] = &[
     // `files`' port, a rank below it. A waiter counts time by `clock`'s
     // timer alone.
     at(1, core("lunarlight-claim", Layer::Edges)),
+    // Whether the holder of a claim lives, told by a lock on a file of the
+    // host's. Its processes contend over `files-std` in its tests, a rank
+    // below it as the claim is.
+    at(
+        2,
+        adapter("lunarlight-claim-std", Layer::Edges, "lunarlight-claim"),
+    ),
     // Messages of an application's own type, tried again by the rule `pace`
     // decides failed work by, and marked as done in `store`'s keys and
     // values or kept in a table of its SQL. Its table is tested over SQLite,

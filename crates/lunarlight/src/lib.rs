@@ -432,3 +432,6 @@ pub use lunarlight_files_r2 as files_r2;
 
 #[cfg(feature = "files-forge")]
 pub use lunarlight_files_forge as files_forge;
+
+#[cfg(feature = "claim-std")]
+pub use lunarlight_claim_std as claim_std;
