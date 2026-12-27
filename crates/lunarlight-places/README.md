@@ -20,6 +20,8 @@ refusal, which whoever is refused then fills. It is written here once.
   is none.
 - `Seldom`: how often a line that comes up again and again is due, once
   a minute, and how many times it came up since.
+- `given_up`: whether an accept failed as its own client gave up on
+  it, after which the next is accepted at once.
 
 What is counted is the caller's to choose: a connection, a request that
 is under way, a stream. So is what a client that is refused is told, and

@@ -18,6 +18,8 @@
 //!   is none.
 //! - [`Seldom`]: how often a line that comes up again and again is due, once
 //!   a minute, and how many times it came up since.
+//! - [`given_up`]: whether an accept failed as its own client gave up on
+//!   it, after which the next is accepted at once.
 //!
 //! What is counted is the caller's to choose: a connection, a request that
 //! is under way, a stream. So is what a client that is refused is told, and
@@ -55,8 +57,10 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod accept;
 mod clients;
 mod seldom;
 
+pub use accept::given_up;
 pub use clients::{Clients, Crowded, Full, PerClient, Seat};
 pub use seldom::Seldom;
