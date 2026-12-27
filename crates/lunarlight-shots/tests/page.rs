@@ -37,7 +37,7 @@ const WITHIN: Duration = Duration::from_secs(20);
 const FOCUS: &str = "document.activeElement.id";
 
 /// The parts of the page Tab stops at, in their order.
-const STOPS: [&str; 11] = [
+const STOPS: [&str; 13] = [
     "turn",
     "filter",
     "rows-1",
@@ -45,6 +45,8 @@ const STOPS: [&str; 11] = [
     "tabs-one",
     "tabs-one_panel",
     "name",
+    "invite",
+    "copy",
     "text",
     "save",
     "link",
@@ -528,6 +530,59 @@ fn a_text_that_is_not_saved_is_asked_about() {
             "location.href",
             &json!("about:blank"),
         );
+    });
+}
+
+/// Has the browser grant or deny the page the permission `name`.
+fn permit(page: &mut Page, name: &str, setting: &str) {
+    let origin = now(page, name, "location.origin");
+    let asked = json!({ "permission": { "name": name }, "setting": setting, "origin": origin });
+    page.ask("Browser.setPermission", &asked)
+        .unwrap_or_else(|why| panic!("{name} {setting}: {why}"));
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn a_link_is_copied_or_selected_for_the_person_to_copy() {
+    // What came of it, what is selected of the field, and what has the focus.
+    const COPIED: &str = "(() => {
+        const field = document.getElementById('invite');
+        const selected = field.value.slice(field.selectionStart, field.selectionEnd);
+        return [document.getElementById('copy-state').textContent, selected,
+            document.activeElement.id];
+    })()";
+    const LINK: &str = "https://example.com/join";
+    const CLIPBOARD: &str = "navigator.clipboard.readText()";
+    on_the_page("copy", |page| {
+        // A tab nobody looks at has no focus of its own.
+        let focused = json!({ "enabled": true });
+        page.ask("Emulation.setFocusEmulationEnabled", &focused)
+            .unwrap();
+        permit(page, "clipboard-read", "granted");
+        permit(page, "clipboard-write", "granted");
+        reach(page, "copy");
+        // Tab selects a field's text as it comes to it.
+        let nothing = "document.getElementById('invite').setSelectionRange(0, 0)";
+        now(page, "the link", nothing);
+        press(page, "the copy", &["Enter"]);
+        let copied = json!(["copied", "", "copy"]);
+        comes(page, "the link that is copied", COPIED, &copied);
+        assert_eq!(now(page, "the clipboard", CLIPBOARD), LINK);
+
+        now(page, "another text", "navigator.clipboard.writeText('-')");
+        permit(page, "clipboard-write", "denied");
+        press(page, "the copy that is refused", &["Enter"]);
+        let refused = json!(["refused", LINK, "invite"]);
+        comes(page, "the link that is refused", COPIED, &refused);
+        assert_eq!(now(page, "the clipboard", CLIPBOARD), "-");
+
+        // As on a page that came by plain http from another machine.
+        let none = "Object.defineProperty(navigator, 'clipboard', { value: undefined }), 0";
+        now(page, "no clipboard", none);
+        now(page, "the link", nothing);
+        press(page, "the link", &["Tab", "Enter"]);
+        let missing = json!(["missing", LINK, "invite"]);
+        comes(page, "the link with no clipboard", COPIED, &missing);
     });
 }
 
