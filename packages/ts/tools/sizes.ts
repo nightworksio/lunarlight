@@ -248,7 +248,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the addresses checked to read back; UTF-8 and the refusal on its line are `bytes`', a
     // reference resolved and a query decoded `http`'s, the lines `lines`' and the address held
     // as a secret `secret`'s.
-    hls: 5_900,
+    hls: 6_300,
     // What a label may hold: `unicode`'s tables for IDNA2008, near 12,200 of it, and the
     // characters UTS #46's mapping keeps, near 4,900, with the rules of a U-label, the joiners, the
     // Bidi rule and Normalization Form C, near 2,600. It holds no character the mapping writes as

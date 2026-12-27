@@ -98,6 +98,10 @@ test('each kind says what it means and its limit, and never what the playlist sa
     }
     for (const [kind, says] of KINDS.slice(3)) {
         const error = new PlaylistError(kind, bytes, 8);
+        expect(JSON.parse(JSON.stringify(error.said))).toEqual({
+            id: 'lines.on_line',
+            arguments: { line: error.line, fault: { id: `hls.kind.${kind}`, arguments: {} } },
+        });
         expect([error.limit, error.message]).toEqual([undefined, `line 2: ${says}`]);
     }
     expect(KINDS.map(([kind]) => kind)).toHaveLength(23);

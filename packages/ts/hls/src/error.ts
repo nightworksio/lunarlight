@@ -1,7 +1,10 @@
 // Why a text is not a playlist this package reads, or an address not rewritten, by the name each
 // reason has in every language, and the words the Rust crate says it in.
 
-import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
+import { Refusal, onLine } from '@nightworksio/lunarlight-lines';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /** Why a text is not a playlist this package reads, or an address not rewritten. */
 export type Kind =
@@ -33,39 +36,38 @@ export type Kind =
  * What each kind says, with the limit it passed where it has one, in the order the Rust crate
  * declares them.
  */
-const WORDS: Readonly<Record<Kind, (limit: number) => string>> = {
-    too_large: (limit) => `the playlist is longer than ${numbered(limit, 'byte', 'bytes')}`,
-    too_many_lines: (limit) => `the playlist has more than ${numbered(limit, 'line', 'lines')}`,
-    too_expanded: (limit) =>
-        `the playlist's variables add more than ${numbered(limit, 'byte', 'bytes')} to it`,
-    encoding: () => 'the playlist is not UTF-8',
-    byte_order_mark: () => 'the playlist opens with a byte order mark',
-    control_character: () => 'the playlist holds a control character',
-    not_a_playlist: () => 'the text does not open with #EXTM3U',
-    bad_tag: () => "the tag's value is not in its form",
-    bad_attributes: () => "the tag's attribute list is not well formed",
-    repeated_attribute: () => 'the tag names an attribute twice',
-    repeated_tag: () => 'the tag may appear only once',
-    mixed_kinds: () => 'the playlist mixes multivariant and media playlist tags',
-    variant_without_address: () => 'the variant is not followed by its address',
-    unquoted_address: () => 'the address is not a quoted string',
-    empty_address: () => 'the address is empty',
-    bad_define: () => 'the variable is not defined as RFC 8216 asks',
-    repeated_variable: () => 'the variable is defined twice',
-    undefined_variable: () => 'the variable is not defined before it',
-    unimported_variable: () => 'the variable is not in the multivariant playlist',
-    missing_query_parameter: () => "the playlist's address has no value for the parameter",
-    bad_query_parameter: () => "the parameter's value cannot be a variable's",
-    relative_base: () => "the playlist's address has no scheme",
-    bad_replacement: () => 'the new address would not read back as itself',
+const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
+    too_large: messages.kindTooLarge,
+    too_many_lines: messages.kindTooManyLines,
+    too_expanded: messages.kindTooExpanded,
+    encoding: () => messages.kindEncoding(),
+    byte_order_mark: () => messages.kindByteOrderMark(),
+    control_character: () => messages.kindControlCharacter(),
+    not_a_playlist: () => messages.kindNotAPlaylist(),
+    bad_tag: () => messages.kindBadTag(),
+    bad_attributes: () => messages.kindBadAttributes(),
+    repeated_attribute: () => messages.kindRepeatedAttribute(),
+    repeated_tag: () => messages.kindRepeatedTag(),
+    mixed_kinds: () => messages.kindMixedKinds(),
+    variant_without_address: () => messages.kindVariantWithoutAddress(),
+    unquoted_address: () => messages.kindUnquotedAddress(),
+    empty_address: () => messages.kindEmptyAddress(),
+    bad_define: () => messages.kindBadDefine(),
+    repeated_variable: () => messages.kindRepeatedVariable(),
+    undefined_variable: () => messages.kindUndefinedVariable(),
+    unimported_variable: () => messages.kindUnimportedVariable(),
+    missing_query_parameter: () => messages.kindMissingQueryParameter(),
+    bad_query_parameter: () => messages.kindBadQueryParameter(),
+    relative_base: () => messages.kindRelativeBase(),
+    bad_replacement: () => messages.kindBadReplacement(),
 };
 
 /**
  * Every kind, in the order the Rust crate declares them, with what it says where the limit it
  * passed is 0.
  */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS).map(
-    ([kind, says]) => [kind as Kind, says(0)],
+export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
+    ([kind, message]) => [kind as Kind, message(0).english],
 );
 
 /**
@@ -76,14 +78,18 @@ export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS)
  * `at` is the byte the line, tag, value or reference that is wrong starts at, where the text passes
  * a limit, or the first byte that is not UTF-8. A base that has no scheme is at 0.
  */
-export class PlaylistError extends RefusedOnLine<Kind> {
+export class PlaylistError extends Refusal<Kind> implements Says {
     override readonly name = 'PlaylistError';
     /** The limit passed, for `too_large`, `too_many_lines` and `too_expanded`. */
     readonly limit: number | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: Kind, bytes: Uint8Array, at: number, limit?: number) {
-        super(kind, WORDS[kind](limit ?? 0), bytes, at, 'newline');
+        const fault = SAID[kind](limit ?? 0);
+        super(kind, fault.english, bytes, at, 'newline');
         this.limit = limit;
+        this.said = onLine(this.line, fault).said;
     }
 }
