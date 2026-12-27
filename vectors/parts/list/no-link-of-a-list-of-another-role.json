@@ -1,0 +1,23 @@
+{
+  "component": "parts",
+  "case": "list/no-link-of-a-list-of-another-role",
+  "input": {
+    "id": "l",
+    "role": "list",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b"
+    ],
+    "steps": [
+      {
+        "link": "a"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null
+    ]
+  }
+}

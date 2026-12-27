@@ -1,0 +1,241 @@
+{
+  "component": "parts",
+  "case": "list/shift-chooses-the-rows-walked-over",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+    ],
+    "several": true,
+    "steps": [
+      "attributes",
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "go": "b"
+      },
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "End",
+          "page": 25
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "PageUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "row": "a"
+      },
+      {
+        "row": "b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": "l",
+        "role": "listbox",
+        "aria-orientation": "vertical",
+        "aria-multiselectable": "true"
+      },
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
+      },
+      [
+        "a"
+      ],
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      [
+        "a",
+        "b",
+        "c"
+      ],
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      [
+        "a",
+        "b"
+      ],
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
+      },
+      [
+        "a"
+      ],
+      {
+        "past": "start"
+      },
+      [
+        "a"
+      ],
+      {
+        "to": {
+          "key": "h",
+          "id": "l-h",
+          "focus": true
+        }
+      },
+      [
+        "a"
+      ],
+      {
+        "to": {
+          "key": "e",
+          "id": "l-e",
+          "focus": true
+        }
+      },
+      [
+        "a",
+        "e",
+        "f",
+        "g",
+        "h"
+      ],
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "e",
+          "id": "l-e",
+          "focus": true
+        }
+      },
+      [
+        "a",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h"
+      ],
+      {
+        "role": "option",
+        "aria-posinset": "1",
+        "aria-setsize": "8",
+        "id": "l-a",
+        "tabindex": "-1",
+        "aria-selected": "true"
+      },
+      {
+        "role": "option",
+        "aria-posinset": "2",
+        "aria-setsize": "8",
+        "id": "l-b",
+        "tabindex": "-1",
+        "aria-selected": "false"
+      }
+    ]
+  }
+}

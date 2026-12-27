@@ -1,0 +1,144 @@
+{
+  "component": "parts",
+  "case": "list/one-is-chosen-at-a-time",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "steps": [
+      "attributes",
+      {
+        "toggle": "b"
+      },
+      {
+        "toggle": "c"
+      },
+      "chosen",
+      {
+        "row": "b"
+      },
+      {
+        "row": "c"
+      },
+      {
+        "toggle": "c"
+      },
+      "chosen",
+      {
+        "go": "a"
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "step_choosing": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      "chosen",
+      {
+        "step_choosing": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      "chosen",
+      {
+        "step_choosing": {
+          "step": "last",
+          "page": 25
+        }
+      },
+      {
+        "step_choosing": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      "chosen"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": "l",
+        "role": "listbox",
+        "aria-orientation": "vertical",
+        "aria-multiselectable": null
+      },
+      null,
+      null,
+      [
+        "c"
+      ],
+      {
+        "role": "option",
+        "aria-posinset": "2",
+        "aria-setsize": "4",
+        "id": "l-b",
+        "tabindex": "-1",
+        "aria-selected": "false"
+      },
+      {
+        "role": "option",
+        "aria-posinset": "3",
+        "aria-setsize": "4",
+        "id": "l-c",
+        "tabindex": "-1",
+        "aria-selected": "true"
+      },
+      null,
+      [],
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      null,
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      [
+        "b"
+      ],
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      [
+        "c"
+      ],
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      {
+        "past": "end"
+      },
+      [
+        "d"
+      ]
+    ]
+  }
+}

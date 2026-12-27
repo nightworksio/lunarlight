@@ -105,7 +105,8 @@
       {
         "id": "l",
         "role": "listbox",
-        "aria-orientation": "vertical"
+        "aria-orientation": "vertical",
+        "aria-multiselectable": null
       }
     ]
   }

@@ -50,21 +50,26 @@
         "focus": true
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
       },
       {
-        "key": "b",
-        "id": "l-b",
-        "focus": true
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
       },
       null,
       null,
       {
         "id": "l",
         "role": "listbox",
-        "aria-orientation": "horizontal"
+        "aria-orientation": "horizontal",
+        "aria-multiselectable": null
       }
     ]
   }

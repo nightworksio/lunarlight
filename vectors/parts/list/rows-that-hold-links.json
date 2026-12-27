@@ -1,0 +1,91 @@
+{
+  "component": "parts",
+  "case": "list/rows-that-hold-links",
+  "input": {
+    "id": "l",
+    "role": "links",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c"
+    ],
+    "steps": [
+      "attributes",
+      {
+        "row": "a"
+      },
+      {
+        "link": "a"
+      },
+      {
+        "go": "b"
+      },
+      {
+        "link": "a"
+      },
+      {
+        "row": "b"
+      },
+      {
+        "link": "b"
+      },
+      {
+        "link": "x"
+      },
+      {
+        "choose": "b"
+      },
+      {
+        "row": "b"
+      },
+      {
+        "is_chosen": "b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": "l",
+        "role": "list",
+        "aria-orientation": null
+      },
+      {
+        "role": "listitem",
+        "aria-posinset": "1",
+        "aria-setsize": "3"
+      },
+      {
+        "id": "l-a",
+        "tabindex": "0"
+      },
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "id": "l-a",
+        "tabindex": "-1"
+      },
+      {
+        "role": "listitem",
+        "aria-posinset": "2",
+        "aria-setsize": "3"
+      },
+      {
+        "id": "l-b",
+        "tabindex": "0"
+      },
+      null,
+      null,
+      {
+        "role": "listitem",
+        "aria-posinset": "2",
+        "aria-setsize": "3"
+      },
+      true
+    ]
+  }
+}

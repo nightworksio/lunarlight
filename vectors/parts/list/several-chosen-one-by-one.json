@@ -1,0 +1,106 @@
+{
+  "component": "parts",
+  "case": "list/several-chosen-one-by-one",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "several": true,
+    "steps": [
+      {
+        "toggle": "a"
+      },
+      {
+        "toggle": "c"
+      },
+      "chosen",
+      {
+        "toggle": "a"
+      },
+      "chosen",
+      {
+        "go": "b"
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "toggle": "b"
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "choose": "b"
+      },
+      "chosen",
+      {
+        "choose": null
+      },
+      "chosen"
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      [
+        "a",
+        "c"
+      ],
+      null,
+      [
+        "c"
+      ],
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      null,
+      [
+        "c"
+      ],
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      [
+        "c",
+        "d"
+      ],
+      null,
+      [
+        "b"
+      ],
+      null,
+      []
+    ]
+  }
+}

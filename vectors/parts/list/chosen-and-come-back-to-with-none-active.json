@@ -1,0 +1,93 @@
+{
+  "component": "parts",
+  "case": "list/chosen-and-come-back-to-with-none-active",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "several": true,
+    "steps": [
+      {
+        "go": "b"
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": null,
+            "at": 0,
+            "first": 0,
+            "into": 0,
+            "rows": [
+              {
+                "key": "a",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "top": 0,
+        "moved": null,
+        "emptied": false
+      },
+      [
+        "b",
+        "c"
+      ],
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
+      },
+      [
+        "a",
+        "b",
+        "c"
+      ]
+    ]
+  }
+}

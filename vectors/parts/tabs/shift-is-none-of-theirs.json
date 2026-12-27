@@ -1,0 +1,54 @@
+{
+  "component": "parts",
+  "case": "tabs/shift-is-none-of-theirs",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b"
+    ],
+    "activation": "automatic",
+    "axis": "horizontal",
+    "direction": "ltr",
+    "steps": [
+      {
+        "press": {
+          "key": "ArrowRight",
+          "shift": true
+        }
+      },
+      {
+        "press": {
+          "key": "Enter",
+          "shift": true
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowRight",
+          "shift": false
+        }
+      },
+      {
+        "tab": "b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "focus": "t-b",
+        "shown": "b"
+      },
+      {
+        "id": "t-b",
+        "role": "tab",
+        "aria-selected": "true",
+        "aria-controls": "t-b_panel",
+        "tabindex": "0"
+      }
+    ]
+  }
+}

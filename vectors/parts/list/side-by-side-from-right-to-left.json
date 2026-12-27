@@ -49,24 +49,32 @@
         "focus": true
       },
       {
-        "key": "c",
-        "id": "l-c",
-        "focus": true
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
       },
       {
-        "key": "b",
-        "id": "l-b",
-        "focus": true
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
       },
       {
-        "key": "c",
-        "id": "l-c",
-        "focus": true
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
       }
     ]
   }

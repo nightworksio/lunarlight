@@ -28,14 +28,14 @@
   "expect": {
     "ok": [
       {
-        "key": "c",
-        "id": "l-c",
-        "focus": true
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
       },
       {
-        "key": "c",
-        "id": "l-c",
-        "focus": true
+        "past": "end"
       }
     ]
   }

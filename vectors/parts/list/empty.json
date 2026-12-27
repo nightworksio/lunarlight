@@ -37,7 +37,9 @@
   },
   "expect": {
     "ok": [
-      null,
+      {
+        "past": "end"
+      },
       {
         "first": 0,
         "end": 0,

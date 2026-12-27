@@ -1,0 +1,53 @@
+{
+  "component": "parts",
+  "case": "list/links-that-are-pointed-at",
+  "input": {
+    "id": "l",
+    "role": "links",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b"
+    ],
+    "focus": "pointed",
+    "steps": [
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "link": "a"
+      },
+      {
+        "row": "a"
+      },
+      "holder"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": false
+        }
+      },
+      {
+        "id": "l-a",
+        "tabindex": null
+      },
+      {
+        "role": "listitem",
+        "aria-posinset": "1",
+        "aria-setsize": "2"
+      },
+      {
+        "aria-controls": "l",
+        "aria-activedescendant": "l-a"
+      }
+    ]
+  }
+}

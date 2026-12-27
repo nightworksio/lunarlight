@@ -125,69 +125,83 @@
   "expect": {
     "ok": [
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
       },
       {
-        "key": "b",
-        "id": "l-b",
-        "focus": true
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "past": "start"
       },
       {
-        "key": "c",
-        "id": "l-c",
-        "focus": true
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
       },
       {
-        "key": "e",
-        "id": "l-e",
-        "focus": true
+        "to": {
+          "key": "e",
+          "id": "l-e",
+          "focus": true
+        }
       },
       {
-        "key": "b",
-        "id": "l-b",
-        "focus": true
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
       },
       {
-        "key": "j",
-        "id": "l-j",
-        "focus": true
+        "to": {
+          "key": "j",
+          "id": "l-j",
+          "focus": true
+        }
       },
       {
-        "key": "j",
-        "id": "l-j",
-        "focus": true
+        "past": "end"
       },
       {
-        "key": "j",
-        "id": "l-j",
-        "focus": true
+        "past": "end"
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
       },
       {
-        "key": "b",
-        "id": "l-b",
-        "focus": true
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": true
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
       },
       null,
       null,

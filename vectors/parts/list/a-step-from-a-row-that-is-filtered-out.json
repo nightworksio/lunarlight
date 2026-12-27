@@ -1,0 +1,334 @@
+{
+  "component": "parts",
+  "case": "list/a-step-from-a-row-that-is-filtered-out",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "b",
+      "c",
+      "f"
+    ],
+    "steps": [
+      {
+        "step_from": {
+          "from": "d",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "next",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "d",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "previous",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "d",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "page_on",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "d",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "page_back",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "d",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "first",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "d",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "last",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "a",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "previous",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "a",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "next",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "g",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "next",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "g",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "previous",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "c",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "next",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "c",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "previous",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "x",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "next",
+          "page": 10
+        }
+      },
+      {
+        "step_from": {
+          "from": "e",
+          "order": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "step": "page_back",
+          "page": 10
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "to": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        }
+      },
+      {
+        "past": "start"
+      },
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "past": "end"
+      },
+      {
+        "to": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      }
+    ]
+  }
+}

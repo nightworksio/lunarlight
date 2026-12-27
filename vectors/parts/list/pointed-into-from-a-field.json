@@ -62,9 +62,11 @@
         "kept": null
       },
       {
-        "key": "a",
-        "id": "l-a",
-        "focus": false
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": false
+        }
       },
       {
         "aria-controls": "l",

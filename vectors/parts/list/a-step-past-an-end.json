@@ -1,0 +1,172 @@
+{
+  "component": "parts",
+  "case": "list/a-step-past-an-end",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c"
+    ],
+    "steps": [
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageUp",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "Home",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "End",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "End",
+          "page": 25
+        }
+      },
+      {
+        "step": {
+          "step": "next",
+          "page": 0
+        }
+      },
+      {
+        "step": {
+          "step": "previous",
+          "page": 0
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 25
+        }
+      },
+      {
+        "change": {
+          "rows": [],
+          "top": 0
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "Home",
+          "page": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
+      },
+      {
+        "past": "start"
+      },
+      {
+        "past": "start"
+      },
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "past": "end"
+      },
+      {
+        "past": "end"
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "past": "end"
+      },
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "top": 0,
+        "moved": null,
+        "emptied": true
+      },
+      {
+        "past": "end"
+      },
+      {
+        "past": "start"
+      }
+    ]
+  }
+}

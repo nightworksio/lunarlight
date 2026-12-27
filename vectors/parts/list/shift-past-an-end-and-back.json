@@ -1,0 +1,120 @@
+{
+  "component": "parts",
+  "case": "list/shift-past-an-end-and-back",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "several": true,
+    "steps": [
+      {
+        "go": "d"
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "go": "c"
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "d",
+        "id": "l-d",
+        "focus": true
+      },
+      {
+        "past": "end"
+      },
+      [],
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      {
+        "past": "end"
+      },
+      {
+        "past": "end"
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      [
+        "c"
+      ],
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      [
+        "b",
+        "c"
+      ]
+    ]
+  }
+}

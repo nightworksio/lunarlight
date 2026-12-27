@@ -84,14 +84,18 @@
         "kept": null
       },
       {
-        "key": "2501",
-        "id": "l-2501",
-        "focus": true
+        "to": {
+          "key": "2501",
+          "id": "l-2501",
+          "focus": true
+        }
       },
       {
-        "key": "2531",
-        "id": "l-2531",
-        "focus": true
+        "to": {
+          "key": "2531",
+          "id": "l-2531",
+          "focus": true
+        }
       },
       {
         "at": 4999,

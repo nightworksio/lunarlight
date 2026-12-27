@@ -1,0 +1,195 @@
+{
+  "component": "parts",
+  "case": "list/several-chosen-and-filtered",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "several": true,
+    "steps": [
+      {
+        "go": "b"
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25,
+          "shift": true
+        }
+      },
+      {
+        "change": {
+          "rows": [
+            "f",
+            "d",
+            "b",
+            "a"
+          ],
+          "top": 0
+        }
+      },
+      "chosen",
+      {
+        "is_chosen": "c"
+      },
+      {
+        "is_chosen": "a"
+      },
+      {
+        "is_chosen": "x"
+      },
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25,
+          "shift": true
+        }
+      },
+      "chosen",
+      {
+        "resume": {
+          "mark": {
+            "active": "b",
+            "at": 2,
+            "first": 0,
+            "into": 0,
+            "rows": [
+              {
+                "key": "f",
+                "height": 10
+              },
+              {
+                "key": "d",
+                "height": 10
+              },
+              {
+                "key": "b",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      "chosen",
+      {
+        "step_choosing": {
+          "step": "last",
+          "page": 25
+        }
+      },
+      "chosen",
+      {
+        "change": {
+          "rows": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f"
+          ],
+          "top": 0
+        }
+      },
+      "chosen"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        }
+      },
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      {
+        "top": 30,
+        "moved": null,
+        "emptied": false
+      },
+      [
+        "d",
+        "b"
+      ],
+      true,
+      false,
+      false,
+      {
+        "to": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        }
+      },
+      [
+        "f",
+        "d",
+        "b"
+      ],
+      {
+        "top": 0,
+        "moved": null,
+        "emptied": false
+      },
+      [
+        "f",
+        "d",
+        "b"
+      ],
+      {
+        "to": {
+          "key": "a",
+          "id": "l-a",
+          "focus": true
+        }
+      },
+      [
+        "f",
+        "d",
+        "b",
+        "a"
+      ],
+      {
+        "top": 50,
+        "moved": null,
+        "emptied": false
+      },
+      [
+        "a",
+        "b",
+        "c",
+        "d",
+        "f"
+      ]
+    ]
+  }
+}
