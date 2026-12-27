@@ -425,9 +425,16 @@
   ],
   "WITHHELD": {
     "ADDRESSES": [
+      "azure-asyncoperation",
       "content-location",
+      "destination",
       "location",
+      "operation-location",
       "referer"
+    ],
+    "ADDRESS_LAST_WORDS": [
+      "uri",
+      "url"
     ],
     "HEADERS": [
       "api-key",
@@ -445,8 +452,14 @@
       "x-vault-token"
     ],
     "NAMED": [
-      "openticket-identifier",
-      "x-gotify-key"
+      "openticket-identifier"
+    ],
+    "OPEN_KEYS": [
+      "cache-key",
+      "idempotency-key",
+      "public-key",
+      "sec-websocket-key",
+      "surrogate-key"
     ]
   }
 }

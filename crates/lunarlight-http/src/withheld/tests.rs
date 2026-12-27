@@ -92,12 +92,16 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "X-Mytoken",
         "X-Pass",
         "X-Db-Pwd",
+        "Ocp-Apim-Subscription-Key",
+        "X-Functions-Key",
+        "DD-APPLICATION-KEY",
     ] {
         assert!(withholds(name), "{name}");
     }
     for name in [
         "Idempotency-Key",
         "Sec-WebSocket-Key",
+        "X-Surrogate-Key",
         "X-Tokens",
         "X-Bypass",
         "X-Token-Count",

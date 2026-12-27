@@ -79,8 +79,10 @@ fn the_tables_are_the_constants() {
             "CREDENTIAL_KINDS": credentials,
             "WITHHELD": {
                 "ADDRESSES": crate::withheld::ADDRESSES,
+                "ADDRESS_LAST_WORDS": crate::withheld::ADDRESS_LAST_WORDS,
                 "HEADERS": crate::withheld::HEADERS,
                 "NAMED": crate::withheld::NAMED,
+                "OPEN_KEYS": crate::withheld::OPEN_KEYS,
             },
             "FORM": {
                 "MOST_BYTES": form::Limits::new().most_bytes(),
