@@ -1,0 +1,323 @@
+{
+  "component": "facts",
+  "case": "blade/attribute-php",
+  "input": {
+    "language": "blade",
+    "source": "<p a=\"b <?= __(\"c?>\") ?>\" d='<?php echo f(/* ?> */ $g); ?>' h=<?= $i ?> j=\"<?php k(); ?>l\" m=\"<? n() ?>\">o</p>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "a",
+              "value": {
+                "at": [
+                  5,
+                  25,
+                  1,
+                  6
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      6,
+                      8,
+                      1,
+                      7
+                    ],
+                    "text": {
+                      "pieces": [
+                        "b "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      12,
+                      21,
+                      1,
+                      13
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "d",
+              "value": {
+                "at": [
+                  28,
+                  59,
+                  1,
+                  29
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      40,
+                      54,
+                      1,
+                      41
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "h",
+              "value": {
+                "at": [
+                  62,
+                  71,
+                  1,
+                  63
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      66,
+                      68,
+                      1,
+                      67
+                    ],
+                    "is": "name"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "j",
+              "value": {
+                "at": [
+                  74,
+                  90,
+                  1,
+                  75
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      75,
+                      88,
+                      1,
+                      76
+                    ],
+                    "is": "other"
+                  },
+                  {
+                    "at": [
+                      88,
+                      89,
+                      1,
+                      89
+                    ],
+                    "text": {
+                      "pieces": [
+                        "l"
+                      ],
+                      "quote": "bare"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "m",
+              "value": {
+                "at": [
+                  93,
+                  104,
+                  1,
+                  94
+                ],
+                "text": {
+                  "pieces": [
+                    "<? n() ?>"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            0,
+            105,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  15,
+                  20,
+                  1,
+                  16
+                ],
+                "text": {
+                  "pieces": [
+                    "c?>"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            12,
+            21,
+            1,
+            13
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  51,
+                  53,
+                  1,
+                  52
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            40,
+            54,
+            1,
+            41
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "at": [
+            81,
+            84,
+            1,
+            82
+          ],
+          "kind": "function",
+          "name": "k"
+        }
+      ],
+      "comments": [
+        {
+          "at": [
+            42,
+            50,
+            1,
+            43
+          ],
+          "kind": "block",
+          "text": " ?> "
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            6,
+            8,
+            1,
+            7
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            15,
+            20,
+            1,
+            16
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c?>"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            88,
+            89,
+            1,
+            89
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 3
+          },
+          "text": {
+            "pieces": [
+              "l"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            93,
+            104,
+            1,
+            94
+          ],
+          "position": {
+            "call": 0,
+            "index": 4
+          },
+          "text": {
+            "pieces": [
+              "<? n() ?>"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            105,
+            106,
+            1,
+            106
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "o"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

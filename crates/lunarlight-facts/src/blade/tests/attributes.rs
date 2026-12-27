@@ -235,3 +235,96 @@ fn a_close_is_searched_for_again_only_past_the_one_that_was_found() {
     assert_eq!(reader.next_close(0, "}}"), Some(2));
     assert_eq!(reader.next_close(8, "}}"), None);
 }
+
+#[test]
+fn a_block_of_php_in_an_element_s_attribute_is_what_it_echoes() {
+    for (block, value) in [
+        ("<?= $b ?>", "$b"),
+        ("<?=$b;?>", "$b"),
+        ("<?= $b // c\n?>", "$b"),
+        ("<?php echo $b; ?>", "$b"),
+        ("<?PHP\nECHO($b) ?>", "$b"),
+        ("<?= 'c' . $b ?>", "'c', $b"),
+        (
+            "<?= f(\"?>\", '\"', /* ?> */ $b) ?>",
+            "f(\"?>\", '\"', /* ?> */ $b)",
+        ),
+    ] {
+        for (open, close) in [("\"", "\""), ("'", "'"), ("", "")] {
+            let source = format!("<p a={open}x{block}y{close} z>");
+            let facts = read(&source);
+            assert_eq!(first(&source).0, format!("+[x, {value}, y]"), "{source}");
+            let element = facts.calls.first().unwrap();
+            assert_eq!(element.arguments.len(), 2, "{source}");
+            assert_eq!((facts.errors, shown(&source)), (vec![], vec![]), "{source}");
+        }
+    }
+}
+
+#[test]
+fn a_block_that_echoes_no_one_value_is_a_part_of_no_kind() {
+    for block in [
+        "<?php f(); ?>",
+        "<?php ?>",
+        "<?= ?>",
+        "<?php echo $a, $b; ?>",
+        "<?php echo $a; echo $b; ?>",
+        "<?php echoes($a); ?>",
+        "<?php if ($a): ?>",
+        "<?php endif; ?>",
+    ] {
+        let source = format!("<p a=\"x {block}\" z>");
+        assert_eq!(first(&source).0, format!("+[x , {block}]"));
+        let facts = read(&source);
+        let value = &facts
+            .calls
+            .first()
+            .unwrap()
+            .arguments
+            .first()
+            .unwrap()
+            .value;
+        let Kind::Joined(parts) = &value.kind else {
+            panic!("{value:?}")
+        };
+        assert_eq!(parts.last().unwrap().kind, Kind::Other, "{block}");
+        assert_eq!(facts.errors, [], "{block}");
+    }
+    let source = "<p a=\"<?php f(g()); ?>\">";
+    let called = [function("f", "f(g())"), function("g", "g()")];
+    assert_eq!(first(source).1, called);
+    // One that is never closed runs to the end.
+    assert_eq!(errors("<p a=\"<?= $b\">"), [("syntax", "<p")]);
+}
+
+#[test]
+fn a_block_of_php_in_a_component_s_attribute_is_text_but_for_blade_s_own_echo() {
+    let source = "<x-a b=\"c <?php echo f($d); ?>\" e=\"<?= g() ?>\" h='<?php echo $i ?>' />";
+    let facts = read(source);
+    let element = facts.calls.first().unwrap();
+    let values: Vec<_> = (element.arguments.iter())
+        .map(|given| shape(source, &given.value))
+        .collect();
+    assert_eq!(
+        values,
+        ["+[c , f($d)]", "\"<?= g() ?>\"", "'<?php echo $i ?>'"]
+    );
+    assert_eq!(calls(source).split_off(1), [function("f", "f($d)")]);
+    assert_eq!(facts.errors, []);
+    // Blade finds no component in a tag with PHP in a value without quotes.
+    let (value, calls) = first("<x-a b=<?= f('a b') ?> c />");
+    assert_eq!(value, "+[f('a b')]");
+    assert_eq!(calls, [function("f", "f('a b')")]);
+}
+
+#[test]
+fn php_starts_and_ends_where_its_own_tokens_say() {
+    let source =
+        "a<?php f('?>', \"?>\", /* ?> */ g()); // h ?>b<? i() ?>c<?phpx d<?PHP\nj();?>\n k";
+    let names: Vec<_> = calls(source).into_iter().map(|(_, name, _)| name).collect();
+    assert_eq!(names, ["f", "g", "j"]);
+    assert_eq!(shown(source), ["a", "b<? i() ?>c<?phpx d", "\n k"]);
+    // `<?` alone is text in an attribute too.
+    let short = "<p a=\"<? f() ?>\">";
+    assert_eq!(first(short), ("\"<? f() ?>\"".to_owned(), vec![]));
+}

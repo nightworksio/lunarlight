@@ -33,6 +33,8 @@
 " x-text=\"@js(__(\"a\"))\""
 " b=@json($c)"
 " title=\"{!! $a !!}\""
+" c=\"<?= f(\"?>\"); ?>\""
+" c=\"<?php echo $a; ?>\""
 "<x-alert :type=\"$type\" title=\"A\">"
 "</x-alert>"
 "<x-slot:head>"

@@ -204,7 +204,7 @@ impl<'template> Reader<'template> {
             self.doubled(at)
         } else if rest.starts_with('@') && at >= self.plain && !self.word(at.wrapping_sub(1)) {
             self.directive(at)
-        } else if rest.starts_with("<?php") || rest.starts_with("<?=") {
+        } else if code::opens(rest) {
             self.inline_php(at)
         } else if rest.starts_with("<x-") || rest.starts_with("<x:") {
             self.element(at, true)
@@ -229,9 +229,7 @@ impl<'template> Reader<'template> {
     /// Reads the PHP of `<?php … ?>` or `<?= … ?>` at `at`.
     fn inline_php(&mut self, at: usize) -> usize {
         self.shown(at);
-        let end = self
-            .find(at, "?>")
-            .map_or(self.source.len(), |end| end.saturating_add(2));
+        let end = code::closed(self.source, at).unwrap_or(self.source.len());
         let part = self.php(at..end, "", "");
         self.merge(part, None);
         self.resume(end)

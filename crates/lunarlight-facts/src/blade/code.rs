@@ -2,7 +2,7 @@
 //!
 //! The arguments of a directive are PHP, and so is what says where they end:
 //! a bracket or a quote in a string or in a comment is text. PHP's own tokens
-//! tell the two apart, as they do for Blade.
+//! tell the two apart, as they do for Blade, and so do they in a block of PHP.
 
 use php_lexer::{Lexer, TokenKind};
 
@@ -22,6 +22,36 @@ pub(super) fn closing(source: &str, open: usize) -> Option<usize> {
             _ => false,
         })
         .map(|(_, at)| at)
+}
+
+/// Whether a block of PHP starts at the head of `rest`, as PHP finds one:
+/// `<?=`, or `<?php` in any case with a blank or nothing after it.
+///
+/// `<?` alone is one only where the server's `short_open_tag` says so, which
+/// no template tells, so it is text.
+pub(super) fn opens(rest: &str) -> bool {
+    let named = rest.get(..5);
+    let after = rest.as_bytes().get(5);
+    rest.starts_with("<?=")
+        || (named.is_some_and(|named| named.eq_ignore_ascii_case("<?php"))
+            && after.is_none_or(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n')))
+}
+
+/// The byte after the `?>` that closes the block of PHP at `at`. One in a
+/// string or in `/* … */` closes nothing.
+pub(super) fn closed(source: &str, at: usize) -> Option<usize> {
+    let echoes = source.get(at..).is_some_and(|rest| rest.starts_with("<?="));
+    let start = at.saturating_add(if echoes { 3 } else { 5 });
+    let mut lexer = Lexer::new_at(source, start);
+    loop {
+        let token = lexer.next_token();
+        match token.kind {
+            TokenKind::Eof => return None,
+            // The line end after it is in the token too.
+            TokenKind::CloseTag => return Some((token.span.start as usize).saturating_add(2)),
+            _ => {}
+        }
+    }
 }
 
 /// Where the `as` is in the `list as item` of a loop, which starts at `from`

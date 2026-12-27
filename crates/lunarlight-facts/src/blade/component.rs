@@ -8,6 +8,7 @@
 //! |---|---|
 //! | `name="text"` | `name`, the text |
 //! | `name="a {{ $b }}"`, `name="a {!! $b !!}"` | `name`, joined of the text and the PHP |
+//! | `name="a <?= $b ?>"` of an element | `name`, joined of the text and what the PHP echoes |
 //! | `name="a @js($b)"` of an element | `name`, joined of the text and the call of the directive |
 //! | `name` | `name`, `true` |
 //! | `:name="php"` of a component | `name`, the PHP |
@@ -28,16 +29,20 @@
 //! `<input @checked($on)>`, and so is PHP: they are no attributes.
 //!
 //! The attributes of a component are taken before any directive is compiled,
-//! so one in a value there is text, and only an echo is PHP. This is
-//! `ComponentTagCompiler`'s way in Laravel 9 to 13.
+//! so one in a value there is text, and only an echo is PHP. `<?= $b ?>` is
+//! text there too, as Blade writes the value into a string of PHP; where the
+//! component is a view without a class, what it writes is no PHP at all and
+//! the template does not run. `<?php echo $b; ?>` is an echo where it is
+//! written just so, since that is what Blade compiles its own echoes to. This
+//! is `ComponentTagCompiler`'s way in Laravel 9 to 13.
 
 use std::ops::Range;
 
-use super::code::closing;
+use super::code::{self, closing};
 use super::{Reader, Target, known};
 use crate::markup::blank;
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, Kind, Position, Quote, Text, Value};
+use crate::{Argument, Call, CallKind, Facts, Kind, Position, Quote, Text, Value};
 
 /// What is at a place in the value of an attribute.
 enum Written {
@@ -45,6 +50,14 @@ enum Written {
     Text(usize),
     /// What Blade compiles, up to this byte, and the values it gives.
     Blade(usize, Vec<Value>),
+}
+
+/// `value`, or the values it joins: what is joined is joined of none that is.
+fn values(value: Value) -> Vec<Value> {
+    match value.kind {
+        Kind::Joined(values) => values,
+        _ => vec![value],
+    }
 }
 
 impl Reader<'_> {
@@ -113,7 +126,7 @@ impl Reader<'_> {
     /// does in any other. Without arguments, the directive is an attribute.
     fn in_tag(&mut self, at: usize, component: bool) -> Option<usize> {
         let rest = self.source.get(at..).unwrap_or_default();
-        if rest.starts_with("<?php") || rest.starts_with("<?=") {
+        if code::opens(rest) {
             self.text = at;
             return Some(self.inline_php(at));
         }
@@ -284,6 +297,10 @@ impl Reader<'_> {
     /// by a pattern whose values end at their quote.
     fn value(&mut self, call: usize, first: usize, component: bool) -> (Value, usize) {
         let (start, ends) = self.opened(first);
+        // The pattern of a component's tag has no `<` in a value without
+        // quotes, so a tag with PHP in one is no component's.
+        let rest = self.source.get(start..).unwrap_or_default();
+        let component = component && (start > first || !code::opens(rest));
         let limit = if component {
             self.until(start, ends)
         } else {
@@ -292,7 +309,7 @@ impl Reader<'_> {
         let mut parts = None;
         let (mut text, mut at) = (start, start);
         let end = loop {
-            at = self.until(at, |byte| ends(byte) || matches!(byte, b'{' | b'@'));
+            at = self.until(at, |byte| ends(byte) || matches!(byte, b'{' | b'@' | b'<'));
             let byte = self.source.as_bytes().get(at);
             if byte.is_none_or(|byte| ends(*byte)) {
                 break at;
@@ -354,7 +371,7 @@ impl Reader<'_> {
     }
 
     /// Reads what is at `at` in the value the element at `call` is given next,
-    /// where a `{` or an `@` is. An echo ends before `limit`.
+    /// where a `{`, an `@` or a `<` is. An echo ends before `limit`.
     fn written(&mut self, call: usize, at: usize, limit: usize, component: bool) -> Written {
         let rest = self.source.get(at..).unwrap_or_default();
         let next = at.saturating_add(1);
@@ -365,14 +382,8 @@ impl Reader<'_> {
                 let after = end.map(|end| (end, end.saturating_add(close.len())));
                 return match after.filter(|(_, after)| *after <= limit) {
                     Some((end, after)) => {
-                        let values = match self.bound(call, start..end, true) {
-                            Value {
-                                kind: Kind::Joined(values),
-                                ..
-                            } => values,
-                            value => vec![value],
-                        };
-                        Written::Blade(after, values)
+                        let value = self.bound(call, start..end, true);
+                        Written::Blade(after, values(value))
                     }
                     None => Written::Text(start),
                 };
@@ -382,6 +393,9 @@ impl Reader<'_> {
             if escaped.is_some_and(|rest| rest.starts_with(open)) {
                 return Written::Text(start.saturating_add(1));
             }
+        }
+        if code::opens(rest) {
+            return self.block(call, at, limit, component);
         }
         // A component's attributes are taken before a directive is compiled.
         if component || !rest.starts_with('@') {
@@ -415,11 +429,82 @@ impl Reader<'_> {
         Written::Blade(after, value.into_iter().collect())
     }
 
+    /// Reads the block of PHP at `at` in the value the element at `call` is
+    /// given next: the value it echoes, or one of no kind where it echoes
+    /// none, or more than one.
+    ///
+    /// Blade writes a component's attributes as PHP of its own, where a block
+    /// is text in a string. It takes its own echoes out of that string by the
+    /// text it compiles them to, and so any other written just so.
+    fn block(&mut self, call: usize, at: usize, limit: usize, component: bool) -> Written {
+        if component {
+            let (open, close) = ("<?php echo ", "; ?>");
+            let rest = self.source.get(at..).unwrap_or_default();
+            let start = at.saturating_add(open.len());
+            let end = rest
+                .starts_with(open)
+                .then(|| self.next_close(start, close));
+            let after = end.flatten();
+            let after = after.map(|end| (end, end.saturating_add(close.len())));
+            return match after.filter(|(_, after)| *after <= limit) {
+                Some((end, after)) => {
+                    let value = self.bound(call, start..end, true);
+                    Written::Blade(after, values(value))
+                }
+                None => Written::Text(at.saturating_add(1)),
+            };
+        }
+        let after = code::closed(self.source, at).unwrap_or(self.source.len());
+        if let Some(echoed) = self.echoed(at..after) {
+            // A line end closes a comment at the end of what is echoed.
+            let part = self.php(echoed.clone(), "<?php __blade((", "\n));?>");
+            if part.errors.is_empty() {
+                let value = self.given_next(call, part, echoed, true);
+                return Written::Blade(after, values(value));
+            }
+        }
+        // A block may be half of a statement that another one ends, `<?php if
+        // ($a): ?>`, so what is unread of one alone is no error.
+        let mut part = self.php(at..after, "", "");
+        part.errors.clear();
+        self.merge(part, None);
+        let value = Value {
+            at: self.template.locate(at..after),
+            kind: Kind::Other,
+        };
+        Written::Blade(after, vec![value])
+    }
+
+    /// What the block of PHP at `block` echoes, where that is all it does.
+    fn echoed(&self, block: Range<usize>) -> Option<Range<usize>> {
+        let written = self.source.get(block.clone())?;
+        let written = written.strip_suffix("?>").unwrap_or(written);
+        let code = if let Some(code) = written.strip_prefix("<?=") {
+            code
+        } else {
+            let code = written.get("<?php".len()..)?.trim_ascii_start();
+            let (echo, code) = code.split_at_checked("echo".len())?;
+            let named = echo.eq_ignore_ascii_case("echo");
+            let goes_on = code.starts_with(|byte: char| byte == '_' || byte.is_alphanumeric());
+            (named && !goes_on).then_some(code)?
+        };
+        let end = written.trim_end_matches(|byte: char| byte == ';' || byte.is_ascii_whitespace());
+        let start = written.len().saturating_sub(code.len());
+        let at = |byte: usize| block.start.saturating_add(byte);
+        (start < end.len()).then(|| at(start)..at(end.len()))
+    }
+
     /// What the PHP at `code` is, as the argument the element at `call` is
     /// given next. With `partial`, it is part of that argument.
     fn bound(&mut self, call: usize, code: Range<usize>, partial: bool) -> Value {
-        let index = self.next_index(call);
         let part = self.php(code.clone(), "<?php __blade((", "));?>");
+        self.given_next(call, part, code, partial)
+    }
+
+    /// Keeps the facts of `part`, the PHP at `code`, and answers what it is as
+    /// [`bound`](Self::bound) does.
+    fn given_next(&mut self, call: usize, part: Facts, code: Range<usize>, partial: bool) -> Value {
+        let index = self.next_index(call);
         let target = Target {
             call,
             index: Some(index),

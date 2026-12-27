@@ -135,7 +135,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - A template is read as `BladeCompiler` of Laravel 9 to 13 compiles it. A
   directive in an element's attribute is one, a part of the joined value, and
   ends by its parentheses whichever quotes they hold. A component's attributes
-  are taken before directives are compiled, so there one is text.
+  are taken before directives are compiled, so there one is text, and so is
+  `<?= … ?>`. PHP ends where its own tokens say, and `<?` alone is text.
 - One model for every language: calls with their callee, arguments and
   location; declarations, a function's with its parameters; attributes and
   decorators; string literals with their syntactic position; returns and

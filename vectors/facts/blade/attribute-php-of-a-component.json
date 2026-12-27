@@ -1,0 +1,141 @@
+{
+  "component": "facts",
+  "case": "blade/attribute-php-of-a-component",
+  "input": {
+    "language": "blade",
+    "source": "<x-a b=\"c <?php echo f($d); ?>\" e=\"<?= g() ?>\" />"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "b",
+              "value": {
+                "at": [
+                  7,
+                  31,
+                  1,
+                  8
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      8,
+                      10,
+                      1,
+                      9
+                    ],
+                    "text": {
+                      "pieces": [
+                        "c "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      21,
+                      26,
+                      1,
+                      22
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "e",
+              "value": {
+                "at": [
+                  34,
+                  46,
+                  1,
+                  35
+                ],
+                "text": {
+                  "pieces": [
+                    "<?= g() ?>"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            0,
+            49,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "x-a"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  23,
+                  25,
+                  1,
+                  24
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            21,
+            26,
+            1,
+            22
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            8,
+            10,
+            1,
+            9
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            34,
+            46,
+            1,
+            35
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "<?= g() ?>"
+            ],
+            "quote": "double"
+          }
+        }
+      ]
+    }
+  }
+}
