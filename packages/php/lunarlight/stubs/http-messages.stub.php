@@ -218,8 +218,9 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * The request as HTTP writes it, each secret redacted, its body shown by its length, or in
-         * full where `with_body` says so and it is not sealed: for a dry run.
+         * The request as HTTP writes it, each secret redacted, its URL without its credentials and
+         * its body shown by its length. Where `with_body` says so it shows the URL's query, and the
+         * body in full unless it is sealed: for a dry run, and not for a log.
          */
         public function shown(bool $with_body = false): string
         {

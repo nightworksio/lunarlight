@@ -97,6 +97,14 @@ final class HttpAnswersTest extends TestCase
         self::assertSame('application/json', $open->headers()->get('Content-Type')?->expose());
     }
 
+    public function testAPlainCredentialInAUrlIsShownByADryRunAlone(): void
+    {
+        $request = new Request(Method::Get, 'https://api.example/v1?token=given');
+
+        self::assertSame('GET https://api.example/v1?[REDACTED]', $request->shown());
+        self::assertSame('GET https://api.example/v1?token=given', $request->shown(true));
+    }
+
     public function testARequestAsksOnlyForAChangeSinceTheValidatorsItCarries(): void
     {
         $request = new Request(Method::Get, 'https://api.example/feed')
