@@ -214,7 +214,7 @@ func boundInTurn(held secret.Secret, listed any) (secret.Secret, error) {
 	return held, nil
 }
 
-// piece is one piece of the text of a vector of whole/.
+// piece is one piece of the text of a vector of whole/ or address/.
 func piece(one any) (secret.Segment, error) {
 	given := vectors.Object(one)
 	if _, plain := given["plain"]; plain {
@@ -238,6 +238,30 @@ func piece(one any) (secret.Segment, error) {
 	return secret.Of(held), err
 }
 
+// textOf is the text of the pieces listed.
+func textOf(listed any) (secret.Text, error) {
+	ones, _ := listed.([]any)
+	pieces := make([]secret.Segment, 0, len(ones))
+	for _, one := range ones {
+		read, err := piece(one)
+		if err != nil {
+			return secret.Text{}, err
+		}
+		pieces = append(pieces, read)
+	}
+	return secret.TextOf(pieces...), nil
+}
+
+// shownOf is what is shown of the URL of a vector of address/.
+func shownOf(given map[string]any) (any, error) {
+	values, err := fields(given, "address")
+	if err != nil {
+		return nil, err
+	}
+	text, err := textOf(values[0])
+	return map[string]any{"ok": text.WithoutCredentials()}, err
+}
+
 // whole is the secret the text of a vector of whole/ is as a whole, or, with
 // derived, the one of that value made from it, and whether any rendering of
 // it shows its value.
@@ -246,16 +270,10 @@ func whole(given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	listed, _ := values[0].([]any)
-	pieces := make([]secret.Segment, 0, len(listed))
-	for _, one := range listed {
-		read, err := piece(one)
-		if err != nil {
-			return nil, err
-		}
-		pieces = append(pieces, read)
+	text, err := textOf(values[0])
+	if err != nil {
+		return nil, err
 	}
-	text := secret.TextOf(pieces...)
 	held := text.Whole()
 	if derived, again := values[1].(string); again {
 		held = text.Derived(derived)
@@ -324,6 +342,8 @@ func answer(name string, given map[string]any) (any, error) {
 		return boundSent(given)
 	case "whole":
 		return whole(given)
+	case "address":
+		return shownOf(given)
 	case "setting":
 		values, err := fields(given, "name")
 		if err != nil {

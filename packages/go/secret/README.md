@@ -83,6 +83,9 @@ keeps of a secret it writes into bytes. An error of `Misdirected` that is
 no `*Misdirected` is the engine failing to read the host, and the secret is
 not sent then either.
 
+`Text.WithoutCredentials()` is a URL as a log shows it: no secret, no login
+and no query, whether a piece was called plain or not.
+
 `Text.Whole()` is a whole text as one secret, and `Text.Derived(value)` a
 secret of another value made from one, such as a URL spelled again. Either
 goes where the text may, under the name of the one bound secret in it, or of

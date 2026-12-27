@@ -318,6 +318,21 @@ func (t Text) RedactedWith(standIn func(Secret) string) string {
 	return redacted.String()
 }
 
+// WithoutCredentials is the text of a URL as a log or an error shows it:
+// each secret as the bare marker, and then every place a URL can carry a
+// credential in withheld, as [WithoutCredentials] withholds them: the whole
+// query, the login in front of the host, a fragment of parameters and a
+// path segment that is a key.
+//
+// A piece is plain because the caller called it so, and a URL is where a
+// credential is called so by mistake. So a type that holds a URL shows it
+// by this, and [Text.Redacted], which writes every plain piece as it is, is
+// for a text that is no URL. No secret is written by its name: API_TOKEN in
+// a path would read as announcing the segment after it.
+func (t Text) WithoutCredentials() string {
+	return WithoutCredentials(t.RedactedWith(func(Secret) string { return Redacted }))
+}
+
 // Secrets is the secrets of the text, in their order.
 func (t Text) Secrets() []Secret {
 	var secrets []Secret
