@@ -683,13 +683,30 @@ mod runner {
         found.collect()
     }
 
+    /// The placeholders of `text` in `style`, or as Laravel's of an
+    /// application that passes `keys` where a vector says them.
+    fn found(
+        style: Style,
+        keys: Option<&[&str]>,
+        text: &str,
+    ) -> Result<Vec<Placeholder>, PlaceholderError> {
+        match keys {
+            Some(keys) => placeholder::laravel_with(text, keys),
+            None => style.find(text),
+        }
+    }
+
     /// What is wrong with a translation's placeholders, each its kind, what
     /// it refers to and its place.
-    fn mismatches(style: Style, source: &str, translation: &str) -> Value {
-        let asked = style.find(source).unwrap();
-        let given = style.find(translation).unwrap();
-        let found = style.compare(&asked, &given).into_iter();
+    fn mismatches(style: Style, keys: Option<&[&str]>, source: &str, translation: &str) -> Value {
+        let asked = found(style, keys, source).unwrap();
+        let given = found(style, keys, translation).unwrap();
+        let found = match keys {
+            Some(keys) => placeholder::compare_laravel_with(&asked, &given, keys),
+            None => style.compare(&asked, &given),
+        };
         found
+            .into_iter()
             .map(|mismatch| {
                 let [kind, value] = refers(&mismatch.placeholder);
                 let Span { start, end } = mismatch.span;
@@ -705,11 +722,16 @@ mod runner {
         };
         let read = |text: &str| Message::parse(text, syntax).unwrap();
         let style = || Style::named(input["style"].as_str().unwrap()).unwrap();
+        let keys: Option<Vec<&str>> = input.get("keys").map(|keys| {
+            let keys = keys.as_array().unwrap().iter();
+            keys.map(|key| key.as_str().unwrap()).collect()
+        });
+        let keys = keys.as_deref();
         let (asked, given) = input
             .as_object()
             .unwrap()
             .iter()
-            .find(|(key, _)| !["syntax", "style", "delimiters"].contains(&key.as_str()))
+            .find(|(key, _)| !["syntax", "style", "delimiters", "keys"].contains(&key.as_str()))
             .unwrap();
         match asked.as_str() {
             "parse" => texts(given, |text| parse(text, syntax)),
@@ -751,7 +773,7 @@ mod runner {
                         delimiters[0].as_str().unwrap(),
                         delimiters[1].as_str().unwrap(),
                     ),
-                    None => style().find(text),
+                    None => found(style(), keys, text),
                 })
             }),
             "placeholder_lenient" => texts(given, marks),
@@ -779,7 +801,7 @@ mod runner {
             }),
             "placeholder_compare" => each(given, |source, translations| {
                 texts(translations, |translation| {
-                    mismatches(style(), source, translation)
+                    mismatches(style(), keys, source, translation)
                 })
             }),
             other => panic!("{other} is nothing to ask"),

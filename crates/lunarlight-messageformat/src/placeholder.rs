@@ -187,7 +187,10 @@ impl Style {
     /// translation of `source`, both read in this syntax: what
     /// [`compare_laravel`] finds for Laravel, which replaces a key and
     /// leaves the text written against it, and what [`compare`] finds for
-    /// every other syntax, whose placeholders end where they say.
+    /// every other syntax, whose placeholders end where they say. A caller
+    /// that knows the keys a Laravel application passes has
+    /// [`compare_laravel_with`] for it: no other syntax has any use for
+    /// them, so they are not asked for here.
     #[must_use]
     pub fn compare(self, source: &[Placeholder], translation: &[Placeholder]) -> Vec<Mismatch> {
         match self {
@@ -293,7 +296,48 @@ pub fn mf2(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// A message longer than [`MOST_BYTES`], or with more than
 /// [`MOST_PLACEHOLDERS`] placeholders.
 pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    laravel::read(text)
+    laravel::read(text, &[])
+}
+
+/// The placeholders of a Laravel message whose application passes `keys`,
+/// the names of what it hands to `__()` or `trans_choice()`.
+///
+/// Only the application knows where a placeholder ends, since Laravel
+/// replaces a key wherever it stands after a colon and leaves what follows
+/// it. With `n` passed, `:nmin` is the placeholder `:n`, and `min` is text
+/// after its span:
+///
+/// - Each key is found as it is, in capitals and with a capital first, after
+///   any colon, and the longest is taken where several are. That is what
+///   `makeReplacements` of Laravel 8.70 and later does with `strtr`; those
+///   before it replace one key at a time, the longest first.
+/// - The name is the key as it was passed, whatever characters it has, so
+///   `first-name` and `0` are found too. The format is `upper` or `first`
+///   where the key is written so and was not passed so.
+/// - Where no key stands, the message is read as [`laravel`] reads it. With
+///   no keys the two are the same.
+///
+/// `trans_choice()` passes `count` by itself, so it is one of the keys of a
+/// message that is chosen by a count. A key whose value is a closure is none
+/// of them: Laravel 11 and later write it for `<name>…</name>` and not for
+/// `:name`. An empty key is passed over.
+///
+/// ```
+/// use lunarlight_messageformat::placeholder;
+///
+/// let text = "Took :nmin, :Name";
+/// let found = placeholder::laravel_with(text, &["n", "name"])?;
+/// assert_eq!(&text[found[0].span.clone()], ":n");
+/// assert_eq!(&text[found[1].span.clone()], ":Name");
+/// assert_eq!(found[1].format, "first");
+/// # Ok::<(), placeholder::PlaceholderError>(())
+/// ```
+///
+/// # Errors
+///
+/// As [`laravel`]'s.
+pub fn laravel_with(text: &str, keys: &[&str]) -> Result<Vec<Placeholder>, PlaceholderError> {
+    laravel::read(text, keys)
 }
 
 /// What is wrong with `translation`'s placeholders as those of a
@@ -316,9 +360,10 @@ pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// So `:seconds` and `:secondsс` agree, as `:nmin` and `:nм` do, and
 /// `:name` and `:n` do not, nor `:n` and `:nmin`: nothing but the
 /// application's keys says whether `min` is text, so a translation that
-/// writes ASCII letters against a key is still found. What passes
-/// unfound is a key cut short with text of another script against it,
-/// `:nм` for `:name`.
+/// writes ASCII letters against a key is still found, and
+/// [`compare_laravel_with`] is for a caller that knows the keys. What
+/// passes unfound is a key cut short with text of another script against
+/// it, `:nм` for `:name`.
 ///
 /// ```
 /// use lunarlight_messageformat::placeholder::{self, MismatchKind};
@@ -334,7 +379,54 @@ pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// ```
 #[must_use]
 pub fn compare_laravel(source: &[Placeholder], translation: &[Placeholder]) -> Vec<Mismatch> {
-    laravel::compare(source, translation)
+    compare_laravel_with(source, translation, &[])
+}
+
+/// What is wrong with `translation`'s placeholders as those of a
+/// translation of `source`, where the application passes `keys`: what
+/// [`compare_laravel`] finds, with each placeholder that begins with one of
+/// the keys named by the longest it begins with, as [`laravel_with`] finds
+/// it. With no keys the two are the same.
+///
+/// So `:nm`, `:nmin` and `:nt` agree where `n` is passed, and `:n` for
+/// `:name` is still found where `name` is. A key that neither message has
+/// changes nothing. The placeholders are those of [`laravel`] or of
+/// [`laravel_with`]: the answers differ in how far a span reaches, and
+/// [`laravel`] does not find a key with a character no name in prose has,
+/// such as `first-name`.
+///
+/// Pass every key the application does. A caller that reads them from code
+/// may know them only in part, and a key it does not know is then:
+///
+/// - compared as [`compare_laravel`] compares it, where it begins with none
+///   of the keys, so one that is missing is found;
+/// - taken for the key it begins with otherwise. With `n` passed and `name`
+///   not, `:name` is `n` and text, and `:nom` in its place passes unfound,
+///   since nothing tells the two from `:nmin` and `:nm`. A caller that is
+///   not sure of the keys of a message has [`compare_laravel`], which finds
+///   it.
+///
+/// ```
+/// use lunarlight_messageformat::placeholder::{self, MismatchKind};
+///
+/// let source = placeholder::laravel("Took :nm")?;
+/// let translation = placeholder::laravel("Duurde :nmin")?;
+/// let found = placeholder::compare_laravel_with(&source, &translation, &["n"]);
+/// assert!(found.is_empty());
+///
+/// let source = placeholder::laravel("Hello :name")?;
+/// let cut = placeholder::laravel("Hallo :n")?;
+/// let found = placeholder::compare_laravel_with(&source, &cut, &["name"]);
+/// assert_eq!(found[0].kind, MismatchKind::Missing);
+/// # Ok::<(), placeholder::PlaceholderError>(())
+/// ```
+#[must_use]
+pub fn compare_laravel_with(
+    source: &[Placeholder],
+    translation: &[Placeholder],
+    keys: &[&str],
+) -> Vec<Mismatch> {
+    laravel::compare(source, translation, keys)
 }
 
 /// The placeholders of a Mustache template: `{{name}}`, `{{{name}}}`,

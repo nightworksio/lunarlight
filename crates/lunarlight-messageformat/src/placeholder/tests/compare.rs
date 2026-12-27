@@ -207,3 +207,116 @@ fn every_other_syntax_is_compared_by_its_names_whole() {
     assert_eq!(compare_laravel(&asked, &[]), compare(&asked, &[]));
     assert_eq!(compare_laravel(&asked, &asked), Vec::new());
 }
+
+/// What `compare_laravel_with` finds between two messages of an application
+/// that passes `keys`, as `mismatches` writes it. Both ways of reading the
+/// messages say the same.
+fn known(keys: &[&str], source: &str, translation: &str) -> Vec<String> {
+    let find = |asked: &[Placeholder], given: &[Placeholder]| -> Vec<String> {
+        compare_laravel_with(asked, given, keys)
+            .iter()
+            .map(|mismatch| format!("{} {:?}", mismatch.kind.name(), mismatch.placeholder))
+            .collect()
+    };
+    let read = |text: &str| laravel(text).unwrap();
+    let read_with = |text: &str| laravel_with(text, keys).unwrap();
+    let found = find(&read(source), &read(translation));
+    let found_with = find(&read_with(source), &read_with(translation));
+    assert_eq!(found, found_with, "{source} {translation}");
+    found
+}
+
+#[test]
+fn a_laravel_placeholder_is_the_longest_key_it_begins_with() {
+    for (keys, source, translation) in [
+        (&["n"][..], ":nm", ":nmin"),
+        (&["n"][..], ":nh", ":nt"),
+        (&["n"][..], ":n", ":Nmin"),
+        (&["seconds"][..], ":secondss", ":SECONDSs"),
+        (&["seconds"][..], ":Secondsx", ":secondsс"),
+        // A key that begins with another is its own, in either order.
+        (&["n", "name"][..], ":names of :nm", ":nmin of :namen"),
+        (&["name", "n"][..], ":names of :nm", ":nmin of :namen"),
+        // A key neither message has changes nothing, and nor does an empty one.
+        (&["other", ""][..], ":name", ":name"),
+        (&["имя"][..], ":имяx", ":Имяy"),
+    ] {
+        assert_eq!(
+            known(keys, source, translation),
+            Vec::<String>::new(),
+            "{keys:?} {source} {translation}"
+        );
+    }
+}
+
+#[test]
+fn a_laravel_key_that_is_missing_is_found_whatever_is_passed() {
+    let cut = ["missing Named(\"name\")", "unknown Named(\"n\")"];
+    assert_eq!(known(&["name"], ":name", ":n"), cut);
+    assert_eq!(known(&["n", "name"], ":name", ":nom"), cut);
+    // Its text of another script hides it no more once it is known.
+    assert_eq!(known(&[], ":name", ":nм"), Vec::<String>::new());
+    assert_eq!(known(&["name"], ":name", ":nм"), cut);
+    // One that is not known is compared by its name.
+    assert_eq!(
+        known(&["n"], ":count", ":cout"),
+        ["missing Named(\"count\")", "unknown Named(\"cout\")"]
+    );
+    assert_eq!(
+        known(&["n"], ":n :n", ":nmin"),
+        ["other_count Named(\"n\")"]
+    );
+    // A key passed in capitals is none written small.
+    assert_eq!(
+        known(&["N"], ":N", ":n"),
+        ["missing Named(\"N\")", "unknown Named(\"n\")"]
+    );
+    // What passes unfound: a key that is not known and begins with one that is.
+    assert_eq!(known(&["n"], ":name", ":nom"), Vec::<String>::new());
+}
+
+#[test]
+fn a_laravel_key_that_is_passed_is_found_after_any_colon() {
+    let found = |keys: &[&str], text: &str| -> Vec<String> {
+        laravel_with(text, keys)
+            .unwrap()
+            .iter()
+            .map(|one| format!("{} {:?} {}", &text[one.span.clone()], one.kind, one.format))
+            .collect()
+    };
+    assert_eq!(
+        found(&["n"], ":nmin :Nmin :other"),
+        [
+            ":n Named(\"n\") ",
+            ":N Named(\"n\") upper",
+            ":other Named(\"other\") "
+        ]
+    );
+    assert_eq!(
+        found(&["name"], ":Names :NAMES :nAME"),
+        [
+            ":Name Named(\"name\") first",
+            ":NAME Named(\"name\") upper",
+            ":nAME Named(\"nAME\") "
+        ]
+    );
+    // Where prose has none: after a letter, a digit or another colon.
+    assert_eq!(
+        found(&["n", "0", "first-name"], "a:n 1:0 ::n :first-name: done"),
+        [
+            ":n Named(\"n\") ",
+            ":0 Named(\"0\") ",
+            ":n Named(\"n\") ",
+            ":first-name Named(\"first-name\") "
+        ]
+    );
+    // A key that holds a colon is read past it.
+    assert_eq!(found(&["a:b", "b"], ":a:b"), [":a:b Named(\"a:b\") "]);
+    // An empty key replaces a lone colon, which is no placeholder.
+    assert_eq!(found(&[""], "Note: :a"), [":a Named(\"a\") "]);
+    // Of two keys with a form alike, the later has it, as in Laravel's array.
+    assert_eq!(found(&["n", "N"], ":N"), [":N Named(\"N\") "]);
+    assert_eq!(found(&["N", "n"], ":N"), [":N Named(\"n\") upper"]);
+    let long = "x".repeat(MOST_BYTES + 1);
+    assert_eq!(laravel_with(&long, &["n"]).unwrap_err().kind(), "too_long");
+}

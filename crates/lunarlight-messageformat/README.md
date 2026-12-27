@@ -27,8 +27,9 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
 - `placeholder` reads the placeholders of the other syntaxes catalogs
   write messages in (Laravel, Mustache, i18next, vue-i18n, `printf`,
   Android, Apple and Python's two), each with its bytes, and holds a
-  translation's to its source's. An Android string is read as its
-  resource writes it, or as the text its escapes give.
+  translation's to its source's. Laravel's are compared by the keys the
+  application passes, where the caller knows them. An Android string is
+  read as its resource writes it, or as the text its escapes give.
   `placeholder::lenient` reads a text of no known syntax for what any
   of them reads, and its tags. It is Rust alone: the PHP extension and
   the TypeScript package do not carry it.

@@ -56,7 +56,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   holds a translation's to its source's; it is Rust alone. `Style::compare`
   holds Laravel's by their keys, since Laravel replaces a key and leaves
   the text against it: `:nм` is the key `n` and text, and so is `:nmin`
-  beside it. `android` reads
+  beside it. `laravel_with` and `compare_laravel_with` are told the keys an
+  application passes, so `:nmin` is `n` and text wherever `n` is passed; a
+  key they are not told is compared as without them, unless it begins with
+  one they are. `android` reads
   a string resource with its escapes and quotes, and `android_text` the text
   they give, for a caller that has read them.
 - `messageformat::laravel` has the forms Laravel's translator chooses
