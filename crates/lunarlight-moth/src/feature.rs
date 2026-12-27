@@ -84,7 +84,7 @@ struct Said {
 
 /// The members a problem document writes itself, of a code or of none,
 /// which no member of a feature crate's is named as.
-const RESERVED: [&str; 12] = [
+const RESERVED: [&str; 13] = [
     "type",
     "title",
     "status",
@@ -97,6 +97,7 @@ const RESERVED: [&str; 12] = [
     "severity",
     "retry_after",
     "cause",
+    "message",
 ];
 
 /// Whether `name` names a member of a problem document as every language
