@@ -494,4 +494,4 @@ assert_eq!(decode_base64("Zg"), None);
 
 `crypto` and `http` write and read through it. See the
 [crate README](../../crates/lunarlight-encoding/README.md),
-[the spec](../spec/l0.md) and [`vectors/encoding`](../../vectors/encoding).
+[the spec](../spec/l0-text.md) and [`vectors/encoding`](../../vectors/encoding).

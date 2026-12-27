@@ -541,7 +541,7 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::Base,
             label: "L0 base",
-            files: &[".docs/spec/l0.md"],
+            files: &[".docs/spec/l0.md", ".docs/spec/l0-text.md"],
         },
         Part {
             layer: Layer::Values,

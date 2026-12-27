@@ -1,0 +1,193 @@
+# Lunarlight — specification, L0 text
+
+Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
+and says what a component of each may use. These are what a text is read
+and written by: a domain name in any script, bytes written in text, and
+the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
+
+## L0 `lunarlight-idna`
+
+- A domain name in any script, as IDNA reads it, for every component
+  that reads one: `schema` a host name held to IDNA2008, `url` a URL's
+  host read as a browser reads it. IDNA2008 (RFC 5890 to 5893) says
+  what a registered name holds: `u_label` is a label in any script as
+  RFC 5891 takes one, `a_label` the U-label an `xn--` label writes, and
+  `bidi_domain` whether a name has a label written right to left, which
+  holds each label to the Bidi rule. UTS #46 says how a name a person
+  typed is read: `to_ascii` and `to_unicode` map it, fold its case and
+  width, normalise it to NFC and check each label by the `Options` a
+  caller asks. `Options::new()` is a browser's (the Bidi rule and the
+  joiners' rules checked, nontransitional, no rule of hyphens, of STD3's
+  characters or of DNS's lengths) and `Options::strict()` adds the
+  three. `punycode::encode` and `decode` are RFC 3492's, and `nfc` and
+  `is_nfc` Normalization Form C, which both read.
+- `host` is the one check of a host's name in ASCII, RFC 1123's
+  grammar, that `http`'s `HostName`, `crypto`'s `Named::dns`, `mail`'s
+  `is_host_name` and `webauthn`'s relying party's id are held to:
+  labels of 1 to `MOST_LABEL_BYTES` (63) letters, digits and hyphens with
+  no hyphen at an edge, at most `MOST_BYTES` (253), and a last label that
+  is no number a URL parser reads as an address (`is_number`: all digits,
+  or `0x` and hex digits). `check(text, Rules)` names the first `Fault`
+  and the byte it is at; `Rules::new()` is the grammar alone,
+  `rooted()` takes one dot of the root, and `wildcard()` a first label
+  `*` with another after it. `is_host_name` is `check` by `Rules::new()`.
+  Its TypeScript copy is `hostNameFault` in the internal `bytes` package.
+- Every property is read at Unicode 17.0.0 (`UNICODE`, which is
+  `unicode`'s), by `unicode`'s tables: IDNA2008's derived property, the
+  joining types, the Bidi classes and the compositions of NFC, and
+  UTS #46's mapping table, its statuses without STD3's.
+- The TypeScript package holds the checks and no mapping: `uLabel`,
+  `aLabel`, `bidiDomain` and `keptAsAscii`, whether `to_ascii` by
+  `Options::new()` gives a host name of ASCII back as it is written,
+  which is all `secret` asks of a host on a list. It holds its copies of
+  `unicode`'s `idna.txt` and of `uts46.txt` without its `mapped` line to
+  the files, and `schema`'s and `secret`'s packages read through it.
+- A refusal is an `Error` of one kind (`disallowed`, `punycode`,
+  `hyphen`, `mark`, `normalization`, `joiner`, `bidi`, `std3`,
+  `length`, `too_long`) and quotes nothing of the name. A label is held
+  to `MOST_LABEL_CHARACTERS` (4096) before a rule that reads the whole
+  label for each of its characters reads it, so a long name costs time
+  in its length. `problem` explains the error behind its `idna` feature.
+- One dependency, `unicode`, a rank below it in its own layer (SPEC
+  2.2). Its answers are `url`'s vectors of a host,
+  `vectors/url/wpt/host/`, which hold UTS #46's own test file, and the
+  host names of its callers' vectors,
+  `vectors/http/host/`, `vectors/mail/host/`,
+  `vectors/crypto/x509/make/` and `vectors/webauthn/configuration/`.
+
+## L0 `lunarlight-encoding`
+
+- Bytes written as text and read back, for every component that writes
+  or reads a key, a signature, a digest, a body or a part of a URL:
+  base64, hexadecimal and percent-encoding, each in one place. Each
+  spelling has a function of its own name and no setting, so a caller
+  cannot ask for one and be given another.
+- Base64 (RFC 4648) in four spellings, each read back by its twin alone:
+  `encode_base64` and `decode_base64`, the standard alphabet with its
+  padding; `encode_base64_unpadded` and `decode_base64_unpadded`,
+  without it; `encode_base64url` and `decode_base64url`, the URL-safe
+  alphabet without padding; `encode_base64url_padded` and
+  `decode_base64url_padded`, with it. A strict reader refuses another
+  alphabet, a space or a line end, padding that is missing or not asked
+  for, and a bit set past the last byte, so a value has one text.
+- `encode_base64_bcrypt` and `decode_base64_bcrypt` write and read
+  bcrypt's own base64 as strictly: `.` and `/` before the letters and
+  the digits, without padding, as `crypto` writes a bcrypt hash.
+- `decode_base64_into` and `decode_base64url_into` read into the
+  caller's buffer and answer how many bytes, `encode_base64_onto`
+  writes after a text, and `encoded_base64_length` and
+  `decoded_base64_room` count the room first.
+- `decode_base64_lenient` is the one reader that takes more than an
+  encoder writes, for a text nobody here wrote: the standard alphabet
+  with its padding whole, in part or missing, and with bits set past
+  the last byte. It refuses everything else a strict reader does:
+  another alphabet, a space or a line end, padding anywhere but at the
+  end, and a length no bytes have.
+- Hexadecimal: `encode_hex` in lower case and `encode_hex_upper` in
+  upper; `decode_hex` in either case; `decode_hex_lower` and
+  `decode_hex_lower_into` in lower case alone, for a value with one
+  spelling. Each reads and writes a digit in the same time whatever it
+  is, through `base16ct`. `hex_digit` is one digit's value, for a reader
+  of escapes, and branches on it.
+- `percent::encode` keeps the bytes a `Kept` set names and escapes
+  every other in upper-case hex (RFC 3986, section 2.1).
+  `Kept::UNRESERVED` is letters, digits and `-._~`; `Kept::FORM` is a
+  form's, with `*-._`; `with` keeps more, and never a byte past ASCII.
+  A set that keeps `%` keeps an escape as it is written and escapes a
+  `%` that starts none. `percent::form` writes a space as `+`.
+- `percent::decode` reads an escape in either case as its byte and
+  anything else as itself. `write_escape` and `unescape` are the one
+  escape, for `url`'s sets and `crawl`'s normal form, whose rules of
+  what to escape are their own.
+- `crypto` and `http` export the same functions under their own names,
+  and the decoder that refuses a `%` that starts no escape,
+  `decode_text`, is `http`'s.
+- Dependencies: `base64` and `base16ct`. Vectors under
+  `vectors/encoding/`: `base64/encode/`, `base64/decode/`,
+  `base64/decode-into/`, `base64/lenient/`, `hex/encode/`,
+  `hex/decode/`, `percent/encode/`, `percent/form/` and
+  `percent/decode/`. The sets `KEPT_UNRESERVED` and `KEPT_FORM` are in
+  its `tables.json`.
+- The TypeScript package `@nightworksio/lunarlight-encoding` is its
+  twin and answers every vector: `base64`, `base64Unpadded`,
+  `base64url` and `base64urlPadded` with a `from…` reader for each,
+  `fromBase64Into` and `fromBase64urlInto`, `fromLenientBase64`, `hex`,
+  `hexUpper`, `fromHex`, `fromLowerHex`, `hexDigit`, `percentEncode`,
+  `percentForm`, `percentDecode`, `percentEscape` and `unescaped`. It
+  is below every layer, as `bytes` is, and needs no package.
+  The helpers that count or lend memory (`encode_base64_onto`,
+  `encoded_base64_length`, `decoded_base64_room`,
+  `decode_hex_lower_into`) are Rust's alone.
+- PHP has no class of its own for it: `Crypto\Encoding` and
+  `Http\Percent` hand on the spellings the extension carries, and its
+  tests answer the vectors of those.
+
+## L0 `lunarlight-unicode` (Rust only)
+
+- What Unicode says of a character, from one set of tables, for every
+  component that asks: `secret` the classes a word is read by, `codegen`
+  whether a character is a letter, a number or a combining mark, `idna`
+  what IDNA's rules read of a label's characters, `locale` what a word
+  is made of and a capital's small letter, and `prose` whether a text
+  holds letters or digits. Every table is at one version of Unicode,
+  17.0.0 (`UNICODE`), so two components never read a character by two.
+- `is_alphabetic`, `is_lowercase` and `is_white_space` are Unicode's
+  Alphabetic, Lowercase and White_Space; `is_numeric` is the general
+  categories Nd, Nl and No; `is_alphanumeric` is a letter or a number.
+  They are what Rust's `char` answers by the Unicode of its toolchain,
+  here at the one version, so a twin in another language answers alike.
+- `is_mark` is whether a character's general category is Mn, Mc or Me,
+  which Rust's standard library does not say.
+- `is_word_character` is whether a character is of a word, where a text
+  is looked through for whole words: its general category is L, M, N, Pc
+  or Cf, but for the zero width space. `small_letter` is the small letter
+  of a capital that has one of a single character, so `İ` has none: a
+  word is found in any case by it, and nothing is folded.
+- `grapheme` says where each extended grapheme cluster of a text ends,
+  by UAX #29's rules GB1 to GB999 at the one version, GB9c's conjuncts
+  among them: what a reader takes for one character. `ends` gives each
+  end as a number of bytes of the text and `clusters` each cluster;
+  `count` is how many there are, and `end_of` where the first so many
+  end, `None` where the text holds fewer and 0 for none, which is where
+  a text held to a limit is cut.
+- A text is read once, a character at a time, with a few words of state
+  whatever its length, and nothing is allocated: the character before,
+  whether the regional indicators so far are an odd number, and how far
+  a sequence of emoji and a conjunct have come. Every text has an
+  answer.
+- `columns` is how many columns of a terminal a text takes: two for a
+  character whose East_Asian_Width is Wide or Fullwidth and for one drawn
+  as an emoji by U+FE0F, none for a mark over another, a format character
+  and the jamo a leading one takes into its block, and one for any other.
+  Where terminals differ, as on a family of emoji, the larger is counted.
+- `idna::Tables::get()` answers what IDNA2008 reads of a character a
+  label may hold, under IDNA2008 or once UTS #46 has mapped it:
+  `is_pvalid` (RFC 5892's derived property), `is_mark` (a mark such a
+  label may hold), `bidi` (a `Bidi`: the classes RFC 5893's rule names,
+  and `Other`), `joining` (a `Joining`), `script` (`Greek`, `Hebrew`,
+  `Hiragana`, `Katakana` or `Han`), `class` (the canonical combining
+  class), and `composed` and `decomposed` (NFC's canonical compositions,
+  both ways). Of a character no label holds it answers as of one that
+  has none of them.
+- `uts46::Mapping::get().status` is what UTS #46's mapping does to a
+  character, a `Status`: `Valid`, `Ignored`, `Mapped` to other
+  characters, `Deviation` (kept or mapped, by the processing) or
+  `Disallowed`. STD3's statuses are left out: the reader of a name
+  holds that rule.
+- The tables are the files of `data/`: `alphabetic.txt`,
+  `lowercase.txt`, `numeric.txt`, `white-space.txt`, `marks.txt`,
+  `graphemes.txt`, `width.txt`, `idna.txt` and `uts46.txt`, each read the
+  first time it is asked for. `grapheme-break-test.txt` holds every test Unicode
+  publishes of UAX #29's rules, and the crate's tests run each.
+- `data/regenerate.py` writes them all from files of the Unicode
+  Character Database and UTS #46's mapping table, each held to its
+  SHA-256 at the one version, and the copy of a file that a package in
+  another language reads. `tables.json` holds `UNICODE`, and
+  `.github/scripts/pins.py` holds the version each file names to the
+  script's, and says when a newer Unicode is out.
+- No dependencies. `vectors/unicode/graphemes/` holds where the
+  clusters of a text end, in bytes of UTF-8, for an implementation in
+  any language, and `columns/` how wide a text is; its other answers are those of the components that read
+  through it, `vectors/secret/`, `vectors/codegen/scope/` and
+  `vectors/url/wpt/host/` among them. The fuzz target
+  `unicode_graphemes` holds the ends of any text to what they promise.

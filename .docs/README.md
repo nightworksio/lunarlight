@@ -235,6 +235,7 @@ links each layer's page:
 | Page | What it describes |
 |---|---|
 | [l0.md](spec/l0.md) | L0, the base |
+| [l0-text.md](spec/l0-text.md) | L0, what a text is read by |
 | [l1.md](spec/l1.md) | L1, the values |
 | [l1-formats.md](spec/l1-formats.md) | L1, the formats |
 | [l1-names.md](spec/l1-names.md) | L1, versions, identifiers and URLs |

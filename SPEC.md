@@ -429,7 +429,8 @@ tests are written with, in its tests, and none uses it.
 
 Each layer's components are described in a file of their own:
 
-- [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
+- [L0 base](.docs/spec/l0.md) and [what a text is read
+  by](.docs/spec/l0-text.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
   `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written

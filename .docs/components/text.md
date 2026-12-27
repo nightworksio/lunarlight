@@ -366,4 +366,4 @@ assert_eq!(uts46::Mapping::get().status('A'), uts46::Status::Mapped(&['a']));
 
 `secret`, `codegen`, `idna` and `locale` read characters through it. See the
 [crate README](../../crates/lunarlight-unicode/README.md) and
-[the spec](../spec/l0.md).
+[the spec](../spec/l0-text.md).
