@@ -45,15 +45,12 @@ pub(super) fn closed(source: &str, at: usize) -> Option<usize> {
     let echoes = source.get(at..).is_some_and(|rest| rest.starts_with("<?="));
     let start = at.saturating_add(if echoes { 3 } else { 5 });
     let mut lexer = Lexer::new_at(source, start);
-    loop {
-        let token = lexer.next_token();
-        match token.kind {
-            TokenKind::Eof => return None,
-            // The line end after it is in the token too.
-            TokenKind::CloseTag => return Some((token.span.start as usize).saturating_add(2)),
-            _ => {}
-        }
-    }
+    // A token is a byte at least, so there are no more of them than bytes.
+    let close = (start..source.len())
+        .map_while(|_| Some(lexer.next_token()).filter(|token| token.kind != TokenKind::Eof))
+        .find(|token| token.kind == TokenKind::CloseTag)?;
+    // The line end after it is in the token too.
+    Some((close.span.start as usize).saturating_add(2))
 }
 
 /// The code between the tags of the block of PHP at `block`, and how PHP writes

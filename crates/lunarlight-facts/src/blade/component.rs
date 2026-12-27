@@ -463,7 +463,8 @@ impl Reader<'_> {
         Written::Blade(after, vec![value])
     }
 
-    /// What the block of PHP at `block` echoes, where that is all it does.
+    /// What the block of PHP at `block` echoes, where that is all it does. It
+    /// is nothing where nothing follows the `echo`, which PHP does not read.
     fn echoed(&self, block: Range<usize>) -> Option<Range<usize>> {
         let written = self.source.get(block.clone())?;
         let written = written.strip_suffix("?>").unwrap_or(written);
@@ -479,7 +480,7 @@ impl Reader<'_> {
         let end = written.trim_end_matches(|byte: char| byte == ';' || byte.is_ascii_whitespace());
         let start = written.len().saturating_sub(code.len());
         let at = |byte: usize| block.start.saturating_add(byte);
-        (start < end.len()).then(|| at(start)..at(end.len()))
+        Some(at(start)..at(end.len()))
     }
 
     /// What the PHP at `code` is, as the argument the element at `call` is

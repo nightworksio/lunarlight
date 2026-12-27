@@ -153,9 +153,11 @@ fn what_is_no_directive_in_an_attribute_is_text() {
         .collect();
     assert_eq!(names, ["@click", "x-on:click.away"]);
     // What follows the text of an unknown directive is read.
-    let (value, calls) = first("<p a=\"@media (x y) @js($b)\">");
-    assert_eq!(value, "+[@media (x y) , @js($b)]");
-    assert_eq!(calls, [directive("js", "@js($b)")]);
+    for blank in [" ", ""] {
+        let (value, calls) = first(&format!("<p a=\"@media (x y){blank}@js($b)\">"));
+        assert_eq!(value, format!("+[@media (x y){blank}, @js($b)]"));
+        assert_eq!(calls, [directive("js", "@js($b)")]);
+    }
 }
 
 #[test]
@@ -292,6 +294,11 @@ fn a_block_that_echoes_no_one_value_is_a_part_of_no_kind() {
     let source = "<p a=\"<?php f(g()); ?>\">";
     let called = [function("f", "f(g())"), function("g", "g()")];
     assert_eq!(first(source).1, called);
+    for block in ["<?= ?>", "<?=;?>", "<?php echo; ?>"] {
+        let source = format!("<p a=\"x {block}\" z>");
+        assert_eq!(first(&source).0, format!("+[x , {block}]"));
+        assert!(!errors(&source).is_empty(), "{block}");
+    }
     // One that is never closed runs to the end.
     let unclosed = errors("<p a=\"<?= $b\">");
     assert_eq!(unclosed.last(), Some(&("syntax", "<p")));

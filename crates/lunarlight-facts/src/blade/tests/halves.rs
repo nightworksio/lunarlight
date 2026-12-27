@@ -22,6 +22,8 @@ fn what_a_block_takes_from_the_others_is_written_around_it() {
         ("else:", "if (1):", "endif;"),
         ("endif;", "if (1):", ""),
         ("if ($a): else:", "", "endif;"),
+        ("if ($a): f(); endif;", "", ""),
+        ("if ($a): while ($b): endwhile;", "", "endif;"),
         ("while ($a):", "", "endwhile;"),
         ("endwhile;", "while (1):", ""),
         ("for (;;):", "", "endfor;"),
@@ -37,6 +39,8 @@ fn what_a_block_takes_from_the_others_is_written_around_it() {
         ("default: f(); }", "switch (1) { case 1:", ""),
         ("default: f(); endswitch;", "switch (1): case 1:", ""),
         ("if ($a) {", "", "}"),
+        ("if ($a) { f(); }", "", ""),
+        ("$a = [1]; if ($b):", "", "endif;"),
         ("}", "{", ""),
         ("} else {", "if (1) {", "}"),
         ("} elseif ($a) {", "if (1) {", "}"),
@@ -66,6 +70,7 @@ fn what_a_block_takes_from_the_others_is_written_around_it() {
         ("if ($a) { endif;", "", "}"),
         ("f(] }", "", ""),
         ("f())", "", ""),
+        ("f()]", "", ""),
     ] {
         let expected = (before.to_owned(), code, after.to_owned());
         assert_eq!(around(code), [expected], "{code}");
@@ -91,6 +96,22 @@ fn what_follows_a_closure_that_was_given_to_a_call_is_a_part_of_its_own() {
             vec![
                 ("{", "}", ""),
                 ("__blade( __blade( 0", ") . f([function () {", "} ] ) );"),
+            ],
+        ),
+        // The `;` of a closure does not end the call it is given to, and that
+        // of the statement does.
+        (
+            "}, function () { f(); }, $a);",
+            vec![
+                ("{", "}", ""),
+                ("__blade( 0", ", function () { f(); }, $a);", ""),
+            ],
+        ),
+        (
+            "}); $a = function () {",
+            vec![
+                ("{", "}", ""),
+                ("__blade( 0", "); $a = function () {", "};"),
             ],
         ),
         (
@@ -129,6 +150,15 @@ fn a_call_that_is_in_no_block_is_none_and_its_strings_are_of_nothing() {
         .collect();
     let given = Position::Argument { call: 1, index: 0 };
     assert_eq!(positions, [Position::Output, given, Position::Other]);
+}
+
+#[test]
+fn a_method_of_what_a_call_in_another_block_gives_is_a_call() {
+    let source = "<?php f(function () { ?>a<?php })->g('b'); ?>";
+    let names: Vec<_> = calls(source).into_iter().map(|(_, name, _)| name).collect();
+    assert_eq!(names, ["f", "g"]);
+    let given = Position::Argument { call: 1, index: 0 };
+    assert_eq!(read(source).strings[1].position, given);
 }
 
 #[test]
