@@ -6,17 +6,17 @@
 [refused.missing]
 note = "What is a header or a field of the delivery, by the name the vendor gives it."
 message = "the delivery carries no {$what}"
-arguments.what = { kind = "text", shown = "public" }
+arguments.what = { kind = "text", shown = "public", holds = "name" }
 
 [refused.repeated]
 note = "What is a header or a field of the delivery, by the name the vendor gives it."
 message = "the delivery carries {$what} more than once"
-arguments.what = { kind = "text", shown = "public" }
+arguments.what = { kind = "text", shown = "public", holds = "name" }
 
 [refused.malformed]
 note = "What is a header or a field of the delivery, by the name the vendor gives it."
 message = "the delivery's {$what} is not in its form"
-arguments.what = { kind = "text", shown = "public" }
+arguments.what = { kind = "text", shown = "public", holds = "name" }
 
 [refused.wrong_signature]
 note = "A key checks the signature a delivery carries."
@@ -91,7 +91,7 @@ message = "the token says the user signed in longer ago than is accepted"
 [refused.wrong_claim]
 note = "A claim is a thing the token says, by its name in the token, such as sub."
 message = "the token carries no accepted value of the claim {$what}"
-arguments.what = { kind = "text", shown = "public" }
+arguments.what = { kind = "text", shown = "public", holds = "name" }
 
 # What a delivery's time is, the end of the sentence that begins with 'the
 # delivery's time is not accepted: it'.
@@ -131,7 +131,7 @@ message = "says a time that is not a whole number of seconds from 1970"
 [seen.failed]
 note = "The words are those of the store of accepted deliveries, such as a database."
 message = "{$reason}"
-arguments.reason = { kind = "text", shown = "private" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
 # Why a delivery of the program's own could not be signed. A scheme is how a
 # vendor signs its deliveries.
