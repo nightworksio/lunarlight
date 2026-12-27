@@ -1,6 +1,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::SeqCst;
-use std::task::{Context, Waker};
+
+use lunarlight_testkit::poll_once;
 
 use super::*;
 use crate::notice::Unsent;
@@ -84,8 +85,7 @@ impl Tested {
 
 /// Whether `work` is done once it was asked again.
 fn asked(work: &mut Boxed<'static, ()>) -> bool {
-    let mut context = Context::from_waker(Waker::noop());
-    work.as_mut().poll(&mut context).is_ready()
+    poll_once(work.as_mut()).is_ready()
 }
 
 #[test]
