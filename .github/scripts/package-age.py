@@ -22,13 +22,15 @@ GitHub has reviewed it: a fix the audit asks for would be refused here until
 then. A version is printed with the advisories it fixes.
 
 Each lockfile is read by its name, as advisories.sh reads them: Cargo.lock,
-pnpm-lock.yaml, package-lock.json, composer.lock, uv.lock and go.sum. One
-of a kind no reader here knows fails the run, and nothing under vectors/ is
-one. Only what a public registry serves is asked for: a crate of the
+pnpm-lock.yaml, package-lock.json, composer.lock, uv.lock, go.sum and
+Gradle's verification-metadata.xml, which lists every file a build may take.
+One of a kind no reader here knows fails the run, and nothing under vectors/
+is one. Only what a public registry serves is asked for: a crate of the
 workspace, a linked or editable package and a path repository have no
 release, and their names never leave the machine. A crate from a git
 source is deny.toml's to allow. Go's proxy answers with the time of the
-version's commit, the nearest it knows to a publication.
+version's commit, the nearest it knows to a publication. Maven Central
+answers no time of its own in JSON, so deps.dev is asked, which reads it.
 
 A registry that does not answer, or answers what cannot be read, fails the
 run and is named: an age nobody could ask is not an age that passed. Each
@@ -58,8 +60,8 @@ TRIES = 3
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 NPM = "https://registry.npmjs.org/"
 PYPI = "https://pypi.org/simple"
-# What names a lockfile, as advisories.sh lists them, and Go's.
-LOCKFILES = ["*.lock", "*-lock.json", "*-lock.yaml", "*.lockb", "go.sum"]
+# What names a lockfile, as advisories.sh lists them, Go's and Gradle's.
+LOCKFILES = ["*.lock", "*-lock.json", "*-lock.yaml", "*.lockb", "go.sum", "verification-metadata.xml"]
 # A line of pnpm-lock.yaml that starts an entry of a section, and a key of
 # its `packages`: a name, scoped or not, and a version.
 ENTRY = re.compile(r" {2}\S")
@@ -128,10 +130,20 @@ def go(text: str) -> set[tuple[str, str]]:
     return found
 
 
+def gradle(text: str) -> set[tuple[str, str]]:
+    """Each component a jar is listed of. One listed for its metadata alone,
+    a parent of another's, runs nothing."""
+    if "<verification-metadata" not in text:
+        raise ValueError("it is no verification metadata")
+    components = re.findall(r'(?s)<component group="([^"]+)" name="([^"]+)" version="([^"]+)">(.*?)</component>', text)
+    return {(f"{group}:{name}", version) for group, name, version, files in components if '.jar">' in files}
+
+
 # A lockfile's reader and the ecosystem OSV knows its packages by, by its
 # name.
 KINDS = {"Cargo.lock": (cargo, "crates.io"), "pnpm-lock.yaml": (pnpm, "npm"), "package-lock.json": (npm, "npm"),
-         "composer.lock": (composer, "Packagist"), "uv.lock": (uv, "PyPI"), "go.sum": (go, "Go")}
+         "composer.lock": (composer, "Packagist"), "uv.lock": (uv, "PyPI"), "go.sum": (go, "Go"),
+         "verification-metadata.xml": (gradle, "Maven")}
 
 
 def lockfiles(paths: list[str]) -> list[str]:
@@ -302,6 +314,10 @@ class Registry:
             case "Go":
                 info = self.answer(f"https://proxy.golang.org/{escaped(name)}/@v/{escaped(version)}.info")
                 return member(info, "Time")
+            case "Maven":
+                found = self.answer(f"https://api.deps.dev/v3/systems/maven/packages/{quote(name, safe='')}/versions/"
+                                    f"{quote(version, safe='')}")
+                return member(found, "publishedAt")
         raise KeyError(ecosystem)
 
     def published(self, ecosystem: str, name: str, version: str) -> datetime.datetime:

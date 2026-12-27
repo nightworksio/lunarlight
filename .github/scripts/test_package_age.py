@@ -39,9 +39,9 @@ def cargo_lock(*packages: tuple) -> str:
 class Lockfiles(unittest.TestCase):
     def test_each_kind_is_found_wherever_it_lies_and_nothing_else(self):
         paths = ["b/Cargo.lock", "Cargo.lock", "a/pnpm-lock.yaml", "x/package-lock.json", "p/composer.lock",
-                 "py/uv.lock", "g/go.sum", "go.sum", "README.md", "src/lock.rs", "Cargo.toml", "a/go.summary", ""]
+                 "py/uv.lock", "g/go.sum", "go.sum", "j/gradle/verification-metadata.xml", "README.md", "src/lock.rs", "Cargo.toml", "a/go.summary", ""]
         self.assertEqual(age.lockfiles(paths), ["Cargo.lock", "a/pnpm-lock.yaml", "b/Cargo.lock", "g/go.sum",
-                                                "go.sum", "p/composer.lock", "py/uv.lock", "x/package-lock.json"])
+                                                "go.sum", "j/gradle/verification-metadata.xml", "p/composer.lock", "py/uv.lock", "x/package-lock.json"])
 
     def test_a_vector_named_as_a_lockfile_is_none(self):
         self.assertEqual(age.lockfiles(["vectors/config/Cargo.lock", "vectors/yarn.lock", "x/vectors/Cargo.lock"]),
@@ -59,7 +59,8 @@ class Lockfiles(unittest.TestCase):
         found = age.lockfiles(tracked.splitlines())
         self.assertLessEqual({"Cargo.lock", "fuzz/Cargo.lock", "bindings/php/Cargo.lock", "packages/ts/pnpm-lock.yaml",
                               "bindings/php/tests/composer.lock", "packages/python/uv.lock", "packages/go/go.sum",
-                              ".github/workerd/package-lock.json"}, set(found))
+                              ".github/workerd/package-lock.json",
+                              "packages/jvm/gradle/verification-metadata.xml"}, set(found))
         for path in found:
             with self.subTest(path=path):
                 self.assertTrue(age.read(path, (ROOT / path).read_text()))
@@ -136,6 +137,17 @@ class Readers(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "is no `<module> <version> <hash>` of go.sum"):
                     age.go(line + "\n")
 
+    def test_gradle_takes_each_component_a_jar_is_listed_of(self):
+        def component(name: str, *files: str) -> str:
+            return (f'<component group="org.a" name="{name}" version="1.2.0">'
+                    + "".join(f'<artifact name="{name}-1.2.0.{file}">\n<sha256 value="x"/>\n</artifact>'
+                              for file in files) + "</component>\n")
+        text = ("<verification-metadata>\n" + component("b", "jar", "pom") + component("parent", "pom")
+                + component("c", "module", "jar") + "</verification-metadata>\n")
+        self.assertEqual(age.gradle(text), {("org.a:b", "1.2.0"), ("org.a:c", "1.2.0")})
+        with self.assertRaisesRegex(ValueError, "it is no verification metadata"):
+            age.gradle("<project/>")
+
     def test_a_lockfile_is_read_by_its_name_and_one_that_cannot_be_is_named(self):
         self.assertEqual(age.read("a/b/Cargo.lock", cargo_lock(("x", "1.0.0", REGISTRY))), {("x", "1.0.0")})
         self.assertEqual(age.read("go.sum", "m v1.0.0 h1:x=\n"), {("m", "v1.0.0")})
@@ -151,7 +163,8 @@ class Readers(unittest.TestCase):
     def test_each_kind_names_the_ecosystem_osv_knows_it_by(self):
         self.assertEqual({name: ecosystem for name, (_, ecosystem) in age.KINDS.items()},
                          {"Cargo.lock": "crates.io", "pnpm-lock.yaml": "npm", "package-lock.json": "npm",
-                          "composer.lock": "Packagist", "uv.lock": "PyPI", "go.sum": "Go"})
+                          "composer.lock": "Packagist", "uv.lock": "PyPI", "go.sum": "Go",
+                          "verification-metadata.xml": "Maven"})
 
 
 class Added(unittest.TestCase):
@@ -271,7 +284,9 @@ class Registries(unittest.TestCase):
                 ("PyPI", "a", "1.0.0", "https://pypi.org/pypi/a/1.0.0/json",
                  {"urls": [{"upload_time_iso_8601": "2026-12-20T11:00:00Z"}, {"upload_time_iso_8601": day}]}),
                 ("Go", "example.com/Az/b", "v1.2.0-RC", "https://proxy.golang.org/example.com/!az/b/@v/v1.2.0-!r!c.info",
-                 {"Time": "2026-12-20T10:00:00Z"})]:
+                 {"Time": "2026-12-20T10:00:00Z"}),
+                ("Maven", "org.a:b", "1.2.0",
+                 "https://api.deps.dev/v3/systems/maven/packages/org.a%3Ab/versions/1.2.0", {"publishedAt": day})]:
             with self.subTest(ecosystem=ecosystem, name=name):
                 network = Network({url: answer})
                 self.assertEqual(network.registry().published(ecosystem, name, version), expected)
@@ -301,6 +316,8 @@ class Registries(unittest.TestCase):
                 ("PyPI", "a", "1.0.0", "https://pypi.org/pypi/a/1.0.0/json", {"urls": []}),
                 ("PyPI", "a", "1.0.0", "https://pypi.org/pypi/a/1.0.0/json", {"urls": [{}]}),
                 ("Go", "m", "v1.0.0", "https://proxy.golang.org/m/@v/v1.0.0.info", {"Version": "v1.0.0"}),
+                ("Maven", "g:a", "1.0.0",
+                 "https://api.deps.dev/v3/systems/maven/packages/g%3Aa/versions/1.0.0", {"isDefault": True}),
                 ("Hex", "a", "1.0.0", "https://example.com", {})]:
             with self.subTest(ecosystem=ecosystem, answer=answer):
                 registry = Network({url: answer}).registry()
