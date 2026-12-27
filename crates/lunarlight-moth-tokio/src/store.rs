@@ -5,7 +5,7 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use lunarlight_store::{Answer, Dialect, DynSql, Sql, Statement, StoreError};
+use lunarlight_store::{Answer, Current, Dialect, DynSql, Sql, Statement, StoreError};
 use lunarlight_store_postgres::Postgres;
 use lunarlight_store_sqlite::Sqlite;
 
@@ -43,7 +43,7 @@ impl Store {
     }
 
     /// The database `sql` is.
-    fn over(sql: impl Sql + Send + 'static) -> Self {
+    fn over(sql: impl Sql + Current + Send + 'static) -> Self {
         Self { sql: Arc::new(sql) }
     }
 }
@@ -57,6 +57,9 @@ impl fmt::Debug for Store {
             .finish_non_exhaustive()
     }
 }
+
+/// Each backend is, or none is opened.
+impl Current for Store {}
 
 impl Sql for Store {
     fn dialect(&self) -> Dialect {
