@@ -58,6 +58,7 @@ export {
     CREDENTIAL_WORDS,
     WHOLE_WORDS,
     isSecret,
+    namesAKey,
     plainName,
 } from './names.ts';
 export {
