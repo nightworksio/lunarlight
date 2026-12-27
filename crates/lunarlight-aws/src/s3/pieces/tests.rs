@@ -70,6 +70,7 @@ fn a_piece_is_every_byte_that_was_asked_for_of_the_version_that_was() {
         (206, "bytes 2-4/9", "cd"),
         (206, "bytes 2-4/9", "cdef"),
         (206, "bytes 2-3/4", "cd"),
+        (206, "bytes 2-3/4", "cde"),
         (206, "bytes 3-5/9", "def"),
         (206, "", "cde"),
         (200, "bytes 2-4/9", "cde"),
