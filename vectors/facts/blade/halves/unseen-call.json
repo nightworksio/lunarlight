@@ -1,0 +1,250 @@
+{
+  "component": "facts",
+  "case": "blade/halves/unseen-call",
+  "input": {
+    "language": "blade",
+    "source": "<?php f(function () { ?>a<?php }, 'b', function () { ?>c<?php }); ?>\n<?php f(g(function () { ?>d<?php }, h('e'), ['i']), name: 'j'); ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  8,
+                  22,
+                  1,
+                  9
+                ],
+                "is": "function"
+              }
+            }
+          ],
+          "at": [
+            6,
+            22,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  77,
+                  93,
+                  2,
+                  9
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            75,
+            93,
+            2,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  79,
+                  93,
+                  2,
+                  11
+                ],
+                "is": "function"
+              }
+            }
+          ],
+          "at": [
+            77,
+            93,
+            2,
+            9
+          ],
+          "kind": "function",
+          "name": "g"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  107,
+                  110,
+                  2,
+                  39
+                ],
+                "text": {
+                  "pieces": [
+                    "e"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            105,
+            111,
+            2,
+            37
+          ],
+          "kind": "function",
+          "name": "h"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            8,
+            22,
+            1,
+            9
+          ],
+          "kind": "function"
+        },
+        {
+          "at": [
+            39,
+            53,
+            1,
+            40
+          ],
+          "kind": "function"
+        },
+        {
+          "at": [
+            79,
+            93,
+            2,
+            11
+          ],
+          "kind": "function"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            24,
+            25,
+            1,
+            25
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            34,
+            37,
+            1,
+            35
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            55,
+            56,
+            1,
+            56
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            95,
+            96,
+            2,
+            27
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            107,
+            110,
+            2,
+            39
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            114,
+            117,
+            2,
+            46
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "i"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            127,
+            130,
+            2,
+            59
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "j"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

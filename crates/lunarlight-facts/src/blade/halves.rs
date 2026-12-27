@@ -11,7 +11,12 @@ use std::ops::Range;
 
 use php_lexer::TokenKind;
 
+use super::MARKER;
 use super::code::tokens;
+use crate::{Call, Facts, Position};
+
+/// How a call that is not in the block is opened: one of [`MARKER`].
+const UNSEEN: &str = "__blade(";
 
 /// A part of a block, and what is written around it so that it is whole by
 /// itself.
@@ -83,6 +88,30 @@ pub(super) fn of(code: &str) -> Vec<Half> {
     }
     reading.part(code.len());
     reading.parts
+}
+
+/// Takes the calls that stand for ones not in the block out of the `facts` of
+/// the part at `start`. What is given to one is an argument of nothing that
+/// can be named, so a string there is [`Position::Other`].
+pub(super) fn unnamed(facts: &mut Facts, start: usize) {
+    // A part of such a call starts with a `,` or what closes it, so none of
+    // the template's own calls is there.
+    let unseen = |call: &Call| call.at.start == start && call.name.as_deref() == Some(MARKER);
+    let mut next = 0_usize;
+    let mut places = Vec::with_capacity(facts.calls.len());
+    for call in &facts.calls {
+        let kept = !unseen(call);
+        places.push(kept.then_some(next));
+        next = next.saturating_add(usize::from(kept));
+    }
+    facts.calls.retain(|call| !unseen(call));
+    for literal in &mut facts.strings {
+        if let Position::Argument { call, index } = literal.position {
+            let place = places.get(call).copied().flatten();
+            literal.position =
+                place.map_or(Position::Other, |call| Position::Argument { call, index });
+        }
+    }
 }
 
 /// For each of `kinds` that is a `(`, the token after the `)` that closes it.
@@ -167,10 +196,9 @@ impl Reading {
             TokenKind::RightBracket if self.open.last() == Some(&Open::Within("]")) => {
                 self.open.pop();
             }
-            // Of the call a part starts in. An `array(…)` takes what a call
-            // does, and is none.
+            // Of the call a part starts in.
             TokenKind::RightParen if self.given && self.open.is_empty() => {
-                self.before.push("array(");
+                self.before.push(UNSEEN);
             }
             TokenKind::RightBracket if self.given && self.open.is_empty() => self.before.push("["),
             TokenKind::Semicolon if self.open.is_empty() => self.given = false,
@@ -299,8 +327,13 @@ impl Reading {
     /// Ends the part that is read at the byte `end`, where the next one starts.
     fn part(&mut self, end: usize) {
         let mut before = std::mem::take(&mut self.before);
+        let mut open = std::mem::take(&mut self.open);
+        // Another closure is given to the call, which a later block closes.
+        if self.given && matches!(open.first(), Some(Open::Closure | Open::Within(_))) {
+            before.push(UNSEEN);
+            open.insert(0, Open::Within(")"));
+        }
         before.reverse();
-        let open = std::mem::take(&mut self.open);
         let within = |open: Option<&Open>| matches!(open, Some(Open::Within(_)));
         let mut after = String::new();
         // `?>` ends a statement, so no other block closes a parenthesis.

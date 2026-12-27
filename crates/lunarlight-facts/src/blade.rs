@@ -51,8 +51,9 @@
 //! PHP does not read of it then is an error. Whether the others do open or
 //! close it is not told: an `endif` without an `if` is no error, and neither
 //! is a `break` outside of a loop. What follows a closure that was given to a
-//! call in another block, `<?php }, $a); ?>`, has no error at all, as the call
-//! is not known.
+//! call in another block, `<?php }, 'a'); ?>`, has no error at all, as the call
+//! is not known. A string that is given to that call is
+//! [`Other`](crate::Position::Other), as no call in the facts holds it.
 //!
 //! A `@` after a letter, a digit or `_` starts no directive, so an address is
 //! text. Something that is opened and never closed is an error, and runs to
@@ -277,6 +278,9 @@ impl<'template> Reader<'template> {
             facts
                 .errors
                 .retain(|error| part.known && error.code != ELSEWHERE);
+            if !part.known {
+                halves::unnamed(&mut facts, start);
+            }
             self.merge(facts, None);
             written = "";
         }

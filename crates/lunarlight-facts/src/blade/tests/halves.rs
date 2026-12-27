@@ -78,20 +78,31 @@ fn what_follows_a_closure_that_was_given_to_a_call_is_a_part_of_its_own() {
     for (code, parts) in [
         (
             "f(); }, $a); g();",
-            vec![("{", "f(); }", ""), ("array( 0", ", $a); g();", "")],
+            vec![("{", "f(); }", ""), ("__blade( 0", ", $a); g();", "")],
         ),
-        ("}]);", vec![("{", "}", ""), ("array( [ 0", "]);", "")]),
-        ("}); }", vec![("{", "}", ""), ("{ array( 0", "); }", "")]),
+        ("}]);", vec![("{", "}", ""), ("__blade( [ 0", "]);", "")]),
+        ("}); }", vec![("{", "}", ""), ("{ __blade( 0", "); }", "")]),
         (
             "}, function () {",
-            vec![("{", "}", ""), ("0", ", function () {", "};")],
+            vec![("{", "}", ""), ("__blade( 0", ", function () {", "} );")],
+        ),
+        (
+            "}) . f([function () {",
+            vec![
+                ("{", "}", ""),
+                ("__blade( __blade( 0", ") . f([function () {", "} ] ) );"),
+            ],
+        ),
+        (
+            "})) {",
+            vec![("{", "}", ""), ("__blade( __blade( 0", ")) {", "}")],
         ),
         (
             "}, $a); }); if ($b):",
             vec![
                 ("{", "}", ""),
-                ("{ array( 0", ", $a); }", ""),
-                ("array( 0", "); if ($b):", "endif;"),
+                ("{ __blade( 0", ", $a); }", ""),
+                ("__blade( 0", "); if ($b):", "endif;"),
             ],
         ),
     ] {
@@ -106,6 +117,18 @@ fn what_follows_a_closure_that_was_given_to_a_call_is_a_part_of_its_own() {
     let names: Vec<_> = calls(source).into_iter().map(|(_, name, _)| name).collect();
     assert_eq!(names, ["f", "g", "h", "i", "j", "l"]);
     assert_eq!(errors(source), []);
+}
+
+#[test]
+fn a_call_that_is_in_no_block_is_none_and_its_strings_are_of_nothing() {
+    let source = "<?php f(function () { ?>a<?php }, __blade('b'), c: 'd'); ?>";
+    let names: Vec<_> = calls(source).into_iter().map(|(_, name, _)| name).collect();
+    assert_eq!(names, ["f", "__blade"]);
+    let positions: Vec<_> = (read(source).strings.iter())
+        .map(|literal| literal.position)
+        .collect();
+    let given = Position::Argument { call: 1, index: 0 };
+    assert_eq!(positions, [Position::Output, given, Position::Other]);
 }
 
 #[test]
