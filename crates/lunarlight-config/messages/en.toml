@@ -1,0 +1,300 @@
+# Why a file of settings is not read, or not changed.
+
+# What is wrong with a file or a change to it, in one sentence.
+
+[kind.too_large]
+note = "The file holds settings, as an application or a person writes them."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file is longer than {$limit :integer useGrouping=never} byte}}
+* {{the file is longer than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many_lines]
+note = "The file holds settings, as an application or a person writes them."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file has more than {$limit :integer useGrouping=never} line}}
+* {{the file has more than {$limit :integer useGrouping=never} lines}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.line_break]
+note = "The file holds settings, as an application or a person writes them."
+message = "what is written into one line holds a line end"
+
+[kind.key]
+note = "A key is the name of a setting. A section is a group of them."
+message = "the format cannot write the key or the section"
+
+[kind.path]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "the format cannot name the path"
+
+[kind.no_path]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "the path names no value"
+
+[kind.mismatch]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "the path steps into a value of another kind"
+
+[kind.not_scalar]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "the path names what is no single value"
+
+[kind.key_exists]
+note = "A key is the name of a setting. A table is a group of settings."
+message = "the table has that key already"
+
+[kind.marks]
+note = "A region is a part of a file the application keeps, between two lines called its marks."
+message = "the marks could be read as each other or as nothing"
+
+[kind.body]
+note = "A region is a part of a file the application keeps, between two lines called its marks."
+message = "the region's body holds a line that starts as a mark"
+
+[kind.unclosed]
+note = "The file holds settings, as an application or a person writes them."
+message = "a quote nothing closes would take the value written"
+
+[kind.nested]
+note = "INI is a way to write settings as text."
+message = "a list within a list has no place in an INI file"
+
+# Why a PHP file is refused, in one sentence.
+
+[php.refused]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "the file is not PHP as it is read here"
+
+[php.too_deep]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "arrays are nested too deep"
+
+[php.no_array]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "the file returns no array written in it"
+
+[php.expression]
+note = "PHP is a language, and the file one of its programs that returns settings. An expression is code that works out a value."
+message = "an expression is kept, and never written"
+
+# Why an XML file is refused, in one sentence.
+
+[xml.doctype]
+note = "XML is a way to write settings as text, in elements within each other. A document type says what the elements of a file may be."
+message = "a document type is not read"
+
+[xml.entity]
+note = "XML is a way to write settings as text, in elements within each other. An entity is a name for a character, such as `&amp;`."
+message = "an entity is not one of the five XML defines"
+
+[xml.too_deep]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "elements are nested too deep"
+
+[xml.no_root]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "the file has no element"
+
+[xml.malformed]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "the file is not XML"
+
+[xml.unwritable]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "the value holds a character XML cannot hold"
+
+# or a reader's own.
+
+[placed]
+note = "The column is the place of the character on its line, counted from 1."
+message = "line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}: {$fault}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[placed_setting]
+note = "The setting is named by the keys that lead to it, such as server.port."
+message = "line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}, setting {$setting}: {$fault}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+arguments.setting = { kind = "text", shown = "private", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[setting]
+note = "The setting is named by the keys that lead to it, such as server.port."
+message = "setting {$setting}: {$fault}"
+arguments.setting = { kind = "text", shown = "private", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.larger]
+note = "The file holds settings, as an application or a person writes them."
+message = "The file is larger than this application takes."
+
+[explained.line_break.what]
+note = "The file holds settings, as an application or a person writes them."
+message = "A value holds a line end, which the file holds no value across."
+
+[explained.line_break.todo]
+note = "The file holds settings, as an application or a person writes them."
+message = "Write the value on one line."
+
+[explained.key.what]
+note = "The file holds settings, as an application or a person writes them."
+message = "The setting's name cannot be written in this file."
+
+[explained.key.todo]
+note = "The file holds settings, as an application or a person writes them."
+message = "Name the setting as the file's own settings are named."
+
+[explained.path.what]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "The path names no place this kind of file has."
+
+[explained.path.todo]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "Check the path against the kind of file it is asked of."
+
+[explained.no_path.what]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "The path names no setting the file has."
+
+[explained.no_path.todo]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "Check the path against the file, or add the setting where it is missing."
+
+[explained.mismatch.what]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "The path goes through a setting of another kind than it names."
+
+[explained.mismatch.todo]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "Check each step of the path against what the file holds there."
+
+[explained.not_scalar.what]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "The path names a part of the file that holds more than one value."
+
+[explained.not_scalar.todo]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "Name one of the values it holds, or take the part out by hand."
+
+[explained.key_exists.what]
+note = "The file holds settings, as an application or a person writes them."
+message = "The file has that setting already."
+
+[explained.key_exists.todo]
+note = "The file holds settings, as an application or a person writes them."
+message = "Set the setting that is there, or add one of another name."
+
+[explained.marks.what]
+note = "A region is a part of a file the application keeps, between two lines called its marks."
+message = "The marks of the region or the file could be taken for each other."
+
+[explained.marks.todo]
+note = "A region is a part of a file the application keeps, between two lines called its marks."
+message = "Give each mark text of its own, on one line."
+
+[explained.body.what]
+note = "A region is a part of a file the application keeps, between two lines called its marks."
+message = "What would go into the region holds a line that starts as one of its marks."
+
+[explained.body.todo]
+note = "A region is a part of a file the application keeps, between two lines called its marks."
+message = "Take that line out of what is written into the region."
+
+[explained.nested.what]
+note = "The file holds settings, as an application or a person writes them."
+message = "A list within a list has no place in the file."
+
+[explained.nested.todo]
+note = "The file holds settings, as an application or a person writes them. A key is the name of a setting."
+message = "Write the list's items as a list of text, or each under a key of its own."
+
+[explained.unclosed.what]
+note = "The file holds settings, as an application or a person writes them."
+message = "A setting in the file opens a quote that nothing closes."
+
+[explained.unclosed.todo]
+note = "The file holds settings, as an application or a person writes them."
+message = "Close the quote, or take the setting out, and set the value again."
+
+[explained.php.expression.what]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "The value holds code, which is never written into the file."
+
+[explained.php.expression.todo]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "Write the code into the file by hand, or set a text or an array."
+
+[explained.php.no_array.what]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "The file returns no array that is written in it."
+
+[explained.php.no_array.todo]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "Write the settings as an array the file returns."
+
+[explained.php.too_deep.what]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "The file's arrays are nested deeper than this application reads."
+
+[explained.php.too_deep.todo]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "Move the deepest settings into an array of their own."
+
+[explained.php.refused.what]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "The file is not PHP as this application reads it."
+
+[explained.php.refused.todo]
+note = "PHP is a language, and the file one of its programs that returns settings."
+message = "Correct the file at that place, as PHP writes it."
+
+[explained.xml.doctype.what]
+note = "XML is a way to write settings as text, in elements within each other. A document type says what the elements of a file may be."
+message = "The file has a document type, which this application never reads."
+
+[explained.xml.doctype.todo]
+note = "XML is a way to write settings as text, in elements within each other. An entity is a name for a text."
+message = "Take the document type out, and write out what its entities stand for."
+
+[explained.xml.entity.what]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "The file names a character by a name XML does not define."
+
+[explained.xml.entity.todo]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "Write the character itself, or as a number such as &#160;."
+
+[explained.xml.too_deep.what]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "The file's elements are nested deeper than this application reads."
+
+[explained.xml.too_deep.todo]
+note = "The file holds settings, as an application or a person writes them."
+message = "Move the deepest settings nearer to the top of the file."
+
+[explained.xml.malformed.what]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "The file is not XML."
+
+[explained.xml.malformed.todo]
+note = "XML is a way to write settings as text, in elements within each other."
+message = "Correct the file at that place, as XML is written."
+
+[explained.xml.unwritable.what]
+note = "XML is a way to write settings as text, in elements within each other. A control character is one that is not shown."
+message = "The value holds a control character, which XML has no way to write."
+
+[explained.xml.unwritable.todo]
+note = "The file holds settings, as an application or a person writes them."
+message = "Take the character out of the value."

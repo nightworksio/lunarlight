@@ -990,6 +990,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-said",
  "lunarlight-toml",
  "lunarlight-xml",
  "lunarlight-yaml",

@@ -11,14 +11,15 @@
 //! starts with `@` is an attribute of the element before it,
 //! `config.server.@name`. No name of XML starts with a digit or `@`.
 
-use std::fmt;
 use std::ops::Range;
 
+use lunarlight_said::Message;
 use lunarlight_xml::{
     Attribute, Document, Element, Escape, LineEnd, Node, Options, Quote, is_space, parse,
 };
 
 use crate::lined::{line_end, lines};
+use crate::messages;
 use crate::path::index;
 use crate::{Error, Kind, Limits};
 
@@ -75,18 +76,20 @@ impl Reason {
     }
 }
 
-impl fmt::Display for Reason {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Doctype => "a document type is not read",
-            Self::Entity => "an entity is not one of the five XML defines",
-            Self::TooDeep => "elements are nested too deep",
-            Self::NoRoot => "the file has no element",
-            Self::Malformed => "the file is not XML",
-            Self::Unwritable => "the value holds a character XML cannot hold",
-        })
+impl Reason {
+    pub(crate) const fn message(self) -> Message<'static> {
+        match self {
+            Self::Doctype => messages::xml_doctype(),
+            Self::Entity => messages::xml_entity(),
+            Self::TooDeep => messages::xml_too_deep(),
+            Self::NoRoot => messages::xml_no_root(),
+            Self::Malformed => messages::xml_malformed(),
+            Self::Unwritable => messages::xml_unwritable(),
+        }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 /// The value at `path` as text: an attribute's value, or the text of an
 /// element, nothing for one that holds elements.

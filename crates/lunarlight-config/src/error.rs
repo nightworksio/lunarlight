@@ -5,6 +5,9 @@ use std::fmt;
 use std::ops::Range;
 
 use lunarlight_lines::{Ends, Lines, Place, Unit};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong.
 ///
@@ -122,32 +125,34 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    /// What is wrong, as the reader of the file's own format says it where
+    /// that refused the file.
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit: 1 } => f.write_str("the file is longer than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the file is longer than {limit} bytes"),
-            Self::TooManyLines { limit: 1 } => f.write_str("the file has more than 1 line"),
-            Self::TooManyLines { limit } => write!(f, "the file has more than {limit} lines"),
-            Self::LineBreak => f.write_str("what is written into one line holds a line end"),
-            Self::Key => f.write_str("the format cannot write the key or the section"),
-            Self::Path => f.write_str("the format cannot name the path"),
-            Self::NoPath => f.write_str("the path names no value"),
-            Self::Mismatch => f.write_str("the path steps into a value of another kind"),
-            Self::NotScalar => f.write_str("the path names what is no single value"),
-            Self::KeyExists => f.write_str("the table has that key already"),
-            Self::Marks => f.write_str("the marks could be read as each other or as nothing"),
-            Self::Body => f.write_str("the region's body holds a line that starts as a mark"),
-            Self::Unclosed => f.write_str("a quote nothing closes would take the value written"),
-            Self::Nested => f.write_str("a list within a list has no place in an INI file"),
-            Self::Yaml(kind) => kind.fmt(f),
-            Self::Toml(kind) => kind.fmt(f),
-            Self::Php(reason) => reason.fmt(f),
-            Self::Json(kind) => kind.fmt(f),
-            Self::Xml(reason) => reason.fmt(f),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::LineBreak => messages::kind_line_break(),
+            Self::Key => messages::kind_key(),
+            Self::Path => messages::kind_path(),
+            Self::NoPath => messages::kind_no_path(),
+            Self::Mismatch => messages::kind_mismatch(),
+            Self::NotScalar => messages::kind_not_scalar(),
+            Self::KeyExists => messages::kind_key_exists(),
+            Self::Marks => messages::kind_marks(),
+            Self::Body => messages::kind_body(),
+            Self::Unclosed => messages::kind_unclosed(),
+            Self::Nested => messages::kind_nested(),
+            Self::Yaml(kind) => Message::of(&kind).into_owned(),
+            Self::Toml(kind) => Message::of(&kind).into_owned(),
+            Self::Php(reason) => reason.message(),
+            Self::Json(kind) => Message::of(&kind).into_owned(),
+            Self::Xml(reason) => reason.message(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a file was not read or not changed, and where: where the file is
 /// the reason, its byte, line and column; and where it is about one
@@ -341,25 +346,40 @@ impl Error {
     /// assert_eq!(error.with_path().to_string(), "setting A.B: the format cannot name the path");
     /// ```
     #[must_use]
-    pub fn with_path(&self) -> impl fmt::Display + '_ {
-        WithPath(self)
+    pub fn with_path(&self) -> Message<'static> {
+        let Some(steps) = &self.path else {
+            return self.message();
+        };
+        let (path, fault) = (Dotted(steps).to_string(), self.kind.message());
+        match (self.line(), self.column) {
+            (Some(line), Some(column)) => {
+                messages::placed_setting(line, column, &path, &fault).into_owned()
+            }
+            _ => messages::setting(&path, &fault).into_owned(),
+        }
+    }
+
+    /// `line 3, column 5: the file has more than 2 lines`, or the kind alone
+    /// where no place in the file is the reason. The key path is not written:
+    /// it names a setting of the file, and [`with_path`](Self::with_path)
+    /// writes it.
+    fn message(&self) -> Message<'static> {
+        let fault = self.kind.message();
+        match self.line().zip(self.column) {
+            Some((line, column)) => messages::placed(line, column, &fault).into_owned(),
+            None => fault,
+        }
     }
 }
 
-/// An error's message with the key path of its setting.
-struct WithPath<'e>(&'e Error);
+lunarlight_said::says!(Error);
 
-impl fmt::Display for WithPath<'_> {
+/// A key path as [`path::dotted`](crate::path::dotted) reads it back.
+struct Dotted<'e>(&'e [String]);
+
+impl fmt::Display for Dotted<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let error = self.0;
-        let Some(path) = &error.path else {
-            return error.fmt(f);
-        };
-        if let (Some(place), Some(column)) = (&error.place, error.column) {
-            write!(f, "{place}, column {column}, ")?;
-        }
-        f.write_str("setting ")?;
-        for (index, step) in path.iter().enumerate() {
+        for (index, step) in self.0.iter().enumerate() {
             if index > 0 {
                 f.write_str(".")?;
             }
@@ -370,7 +390,7 @@ impl fmt::Display for WithPath<'_> {
                 write!(f, "{character}")?;
             }
         }
-        write!(f, ": {}", error.kind)
+        Ok(())
     }
 }
 
@@ -384,18 +404,6 @@ fn column(text: &str, ends: Ends, at: usize) -> usize {
     Lines::with_ends(text, ends)
         .position(at, Unit::Char)
         .map_or(1, |position| position.column)
-}
-
-/// `line 3, column 5: the file has more than 2 lines`, or the kind alone
-/// where no place in the file is the reason. The key path is not written:
-/// it names a setting of the file, and [`Error::with_path`] writes it.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match (&self.place, self.column) {
-            (Some(place), Some(column)) => write!(f, "{place}, column {column}: {}", self.kind),
-            _ => self.kind.fmt(f),
-        }
-    }
 }
 
 /// The kind, the byte, the line, the column and how many steps the key
@@ -434,7 +442,26 @@ impl From<lunarlight_toml::Error> for Error {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says;
+
     use super::*;
+
+    /// Holds each of `kinds` to its name, its sentence and its message's id.
+    fn named_and_said(kinds: &[(Kind, &str, &str)]) {
+        for &(kind, name, says) in kinds {
+            assert_eq!(kind.name(), name);
+            assert_eq!(kind.to_string(), says);
+            let crates = match kind {
+                Kind::Yaml(_) => "yaml",
+                Kind::Toml(_) => "toml",
+                Kind::Json(_) => "json",
+                _ => "config",
+            };
+            let said = Says::said(&kind);
+            assert!(said.id().starts_with(crates), "{name}: {said:?}");
+            assert!(said.id().ends_with(name), "{name}: {said:?}");
+        }
+    }
 
     #[test]
     fn every_kind_has_its_name_and_says_what_it_means() {
@@ -534,10 +561,7 @@ mod tests {
                 "a key is written twice",
             ),
         ];
-        for (kind, name, says) in kinds {
-            assert_eq!(kind.name(), name);
-            assert_eq!(kind.to_string(), says);
-        }
+        named_and_said(&kinds);
     }
 
     #[test]
@@ -685,5 +709,15 @@ mod tests {
         // The message and `Debug` still keep it unwritten.
         assert!(!asked.to_string().contains("setting"));
         assert!(!format!("{asked:?}").contains("a.b"));
+        assert_eq!(
+            Says::said(&placed.with_path()).json(),
+            r#"{"id":"config.placed_setting","arguments":{"line":1,"column":3,"setting":null,"fault":{"id":"config.kind.unclosed","arguments":{}}}}"#
+        );
+        assert_eq!(
+            Says::said(&placed).json(),
+            r#"{"id":"config.placed","arguments":{"line":1,"column":3,"fault":{"id":"config.kind.unclosed","arguments":{}}}}"#
+        );
+        assert_eq!(Says::said(&asked.with_path()).id(), "config.setting");
+        assert_eq!(Says::said(&asked).id(), "config.kind.path");
     }
 }

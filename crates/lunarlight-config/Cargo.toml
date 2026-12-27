@@ -28,6 +28,8 @@ lunarlight-json.workspace = true
 # Where each line of a file is, and the line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A TOML file, read and edited with its comments and layout kept, and a
 # TOML reader's refusal read into the place of its setting.
 lunarlight-toml.workspace = true

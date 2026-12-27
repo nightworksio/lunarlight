@@ -20,7 +20,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
+
 use crate::lined::lines;
+use crate::messages;
 use crate::path::steps;
 use crate::{Error, Limits};
 
@@ -73,16 +76,18 @@ impl Reason {
     }
 }
 
-impl fmt::Display for Reason {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Refused => "the file is not PHP as it is read here",
-            Self::TooDeep => "arrays are nested too deep",
-            Self::NoArray => "the file returns no array written in it",
-            Self::Expression => "an expression is kept, and never written",
-        })
+impl Reason {
+    pub(crate) const fn message(self) -> Message<'static> {
+        match self {
+            Self::Refused => messages::php_refused(),
+            Self::TooDeep => messages::php_too_deep(),
+            Self::NoArray => messages::php_no_array(),
+            Self::Expression => messages::php_expression(),
+        }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 /// A value of a PHP file's array.
 #[derive(Clone, PartialEq, Eq)]

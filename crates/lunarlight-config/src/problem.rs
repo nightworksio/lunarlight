@@ -1,154 +1,159 @@
 //! A file that was not read or not changed, explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind};
-
-/// What it means that a file passes a limit: as it is read, and as a
-/// change would write it.
-const LARGER: &str = file::larger(Held::ReadAndWritten);
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             // The YAML reader words its own refusals, an edit's among them,
             // and so do the TOML reader and the JSON reader.
-            Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
-            Kind::Toml(kind) => return kind.explain(code).with_detail(&self.to_string()),
-            Kind::Json(kind) => return kind.explain(code).with_detail(&self.to_string()),
+            Kind::Yaml(kind) => return kind.explain(code).detailed(self),
+            Kind::Toml(kind) => return kind.explain(code).detailed(self),
+            Kind::Json(kind) => return kind.explain(code).detailed(self),
             Kind::TooLarge { .. } | Kind::TooManyLines { .. } => (
-                "The file is larger than this application takes.",
-                LARGER,
-                SPLIT,
+                messages::explained_larger(),
+                said::larger(Held::ReadAndWritten),
+                said::split(),
             ),
             Kind::LineBreak => (
-                "A value holds a line end, which the file holds no value across.",
-                UNCHANGED,
-                "Write the value on one line.",
+                messages::explained_line_break_what(),
+                said::unchanged(),
+                messages::explained_line_break_todo(),
             ),
             Kind::Key => (
-                "The setting's name cannot be written in this file.",
-                UNCHANGED,
-                "Name the setting as the file's own settings are named.",
+                messages::explained_key_what(),
+                said::unchanged(),
+                messages::explained_key_todo(),
             ),
             Kind::Path => (
-                "The path names no place this kind of file has.",
-                UNCHANGED,
-                "Check the path against the kind of file it is asked of.",
+                messages::explained_path_what(),
+                said::unchanged(),
+                messages::explained_path_todo(),
             ),
             Kind::NoPath => (
-                "The path names no setting the file has.",
-                UNCHANGED,
-                "Check the path against the file, or add the setting where it is missing.",
+                messages::explained_no_path_what(),
+                said::unchanged(),
+                messages::explained_no_path_todo(),
             ),
             Kind::Mismatch => (
-                "The path goes through a setting of another kind than it names.",
-                UNCHANGED,
-                "Check each step of the path against what the file holds there.",
+                messages::explained_mismatch_what(),
+                said::unchanged(),
+                messages::explained_mismatch_todo(),
             ),
             Kind::NotScalar => (
-                "The path names a part of the file that holds more than one value.",
-                UNCHANGED,
-                "Name one of the values it holds, or take the part out by hand.",
+                messages::explained_not_scalar_what(),
+                said::unchanged(),
+                messages::explained_not_scalar_todo(),
             ),
             Kind::KeyExists => (
-                "The file has that setting already.",
-                UNCHANGED,
-                "Set the setting that is there, or add one of another name.",
+                messages::explained_key_exists_what(),
+                said::unchanged(),
+                messages::explained_key_exists_todo(),
             ),
             Kind::Marks => (
-                "The marks of the region or the file could be taken for each other.",
-                UNCHANGED,
-                "Give each mark text of its own, on one line.",
+                messages::explained_marks_what(),
+                said::unchanged(),
+                messages::explained_marks_todo(),
             ),
             Kind::Body => (
-                "What would go into the region holds a line that starts as one of its marks.",
-                UNCHANGED,
-                "Take that line out of what is written into the region.",
+                messages::explained_body_what(),
+                said::unchanged(),
+                messages::explained_body_todo(),
             ),
             Kind::Nested => (
-                "A list within a list has no place in the file.",
-                UNCHANGED,
-                "Write the list's items as a list of text, or each under a key of its own.",
+                messages::explained_nested_what(),
+                said::unchanged(),
+                messages::explained_nested_todo(),
             ),
             Kind::Php(reason) => php(reason),
             Kind::Xml(reason) => xml(reason),
             Kind::Unclosed => (
-                "A setting in the file opens a quote that nothing closes.",
-                UNCHANGED,
-                "Close the quote, or take the setting out, and set the value again.",
+                messages::explained_unclosed_what(),
+                said::unchanged(),
+                messages::explained_unclosed_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 /// What a refusal of a PHP file means: one that is not read is left as
 /// it is, and so is one an expression was to be written into.
-const fn php(reason: crate::php::Reason) -> (&'static str, &'static str, &'static str) {
+const fn php(
+    reason: crate::php::Reason,
+) -> (Sentence<'static>, Sentence<'static>, Sentence<'static>) {
     use crate::php::Reason as Php;
     match reason {
         Php::Expression => (
-            "The value holds code, which is never written into the file.",
-            UNCHANGED,
-            "Write the code into the file by hand, or set a text or an array.",
+            messages::explained_php_expression_what(),
+            said::unchanged(),
+            messages::explained_php_expression_todo(),
         ),
         Php::NoArray => (
-            "The file returns no array that is written in it.",
-            UNREAD,
-            "Write the settings as an array the file returns.",
+            messages::explained_php_no_array_what(),
+            said::unread(),
+            messages::explained_php_no_array_todo(),
         ),
         Php::TooDeep => (
-            "The file's arrays are nested deeper than this application reads.",
-            UNREAD,
-            "Move the deepest settings into an array of their own.",
+            messages::explained_php_too_deep_what(),
+            said::unread(),
+            messages::explained_php_too_deep_todo(),
         ),
         Php::Refused => (
-            "The file is not PHP as this application reads it.",
-            UNREAD,
-            "Correct the file at that place, as PHP writes it.",
+            messages::explained_php_refused_what(),
+            said::unread(),
+            messages::explained_php_refused_todo(),
         ),
     }
 }
 
 /// What a refusal of an XML file means, or of a value to write into one.
-const fn xml(reason: crate::xml::Reason) -> (&'static str, &'static str, &'static str) {
+const fn xml(
+    reason: crate::xml::Reason,
+) -> (Sentence<'static>, Sentence<'static>, Sentence<'static>) {
     use crate::xml::Reason as Xml;
     match reason {
         Xml::Doctype => (
-            "The file has a document type, which this application never reads.",
-            UNREAD,
-            "Take the document type out, and write out what its entities stand for.",
+            messages::explained_xml_doctype_what(),
+            said::unread(),
+            messages::explained_xml_doctype_todo(),
         ),
         Xml::Entity => (
-            "The file names a character by a name XML does not define.",
-            UNREAD,
-            "Write the character itself, or as a number such as &#160;.",
+            messages::explained_xml_entity_what(),
+            said::unread(),
+            messages::explained_xml_entity_todo(),
         ),
         Xml::TooDeep => (
-            "The file's elements are nested deeper than this application reads.",
-            UNREAD,
-            "Move the deepest settings nearer to the top of the file.",
+            messages::explained_xml_too_deep_what(),
+            said::unread(),
+            messages::explained_xml_too_deep_todo(),
         ),
         Xml::NoRoot | Xml::Malformed => (
-            "The file is not XML.",
-            UNREAD,
-            "Correct the file at that place, as XML is written.",
+            messages::explained_xml_malformed_what(),
+            said::unread(),
+            messages::explained_xml_malformed_todo(),
         ),
         Xml::Unwritable => (
-            "The value holds a control character, which XML has no way to write.",
-            UNCHANGED,
-            "Take the character out of the value.",
+            messages::explained_xml_unwritable_what(),
+            said::unchanged(),
+            messages::explained_xml_unwritable_todo(),
         ),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, UNCHANGED, UNREAD};
+
     use super::*;
     use crate::ini::Value;
     use crate::{Dotenv, Format, Ini, Limits, Regions, Toml, path, toml};
+
+    const LARGER: &str = file::larger(Held::ReadAndWritten);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

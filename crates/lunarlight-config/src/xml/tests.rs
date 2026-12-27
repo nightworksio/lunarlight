@@ -238,6 +238,17 @@ fn a_file_that_does_not_read_is_refused_by_why() {
         Reason::Unwritable.to_string(),
         "the value holds a character XML cannot hold"
     );
+    let ids = [
+        (Reason::Doctype, "config.xml.doctype"),
+        (Reason::Entity, "config.xml.entity"),
+        (Reason::TooDeep, "config.xml.too_deep"),
+        (Reason::NoRoot, "config.xml.no_root"),
+        (Reason::Malformed, "config.xml.malformed"),
+        (Reason::Unwritable, "config.xml.unwritable"),
+    ];
+    for (reason, id) in ids {
+        assert_eq!(lunarlight_said::Says::said(&reason).id(), id);
+    }
 }
 
 #[test]

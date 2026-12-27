@@ -158,6 +158,9 @@ mod json;
 mod limits;
 mod lined;
 mod ours;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 pub mod path;
 pub mod php;
 #[cfg(feature = "problem")]
@@ -179,3 +182,13 @@ pub use ours::{Marker, Standing};
 pub use path::Format;
 pub use php::Php;
 pub use region::Regions;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says
+/// why a file of settings is not read, or not changed, in its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

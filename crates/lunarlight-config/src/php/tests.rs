@@ -89,6 +89,11 @@ fn each_reason_has_a_name_and_says_what_is_wrong() {
             ),
         ]
     );
+    let ids = reasons.map(|reason| lunarlight_said::Says::said(&reason).id().to_owned());
+    assert_eq!(
+        ids,
+        ["refused", "too_deep", "no_array", "expression"].map(|id| format!("config.php.{id}"))
+    );
 }
 
 #[test]
