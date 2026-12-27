@@ -38,6 +38,10 @@ fn a_size_that_is_refused_says_what_a_page_holds() {
         NoPage.to_string(),
         "a page holds at least one key, and no more than 1000 of them"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&NoPage).json(),
+        r#"{"id":"store.page","arguments":{"most":1000}}"#
+    );
 }
 
 #[test]

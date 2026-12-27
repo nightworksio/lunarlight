@@ -1,0 +1,15 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "store"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+explained = ["problem"]
+"explained.lifetime" = ["lease"]
+"explained.room" = ["pieces"]
+lifetime = ["lease"]
+room = ["pieces"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

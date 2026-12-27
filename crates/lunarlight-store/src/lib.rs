@@ -137,6 +137,9 @@ mod lease;
 #[cfg(feature = "limit")]
 mod limit;
 mod memory;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod migrate;
 pub mod names;
 #[cfg(feature = "once")]
@@ -182,3 +185,12 @@ pub use said::{Column, Said, Unreadable};
 pub use seal::Sealed;
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};
 pub use sql_kv::SqlKv;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a store did not do what it was asked into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

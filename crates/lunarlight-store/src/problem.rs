@@ -3,69 +3,67 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{FailedKind, StoreError};
+use crate::messages;
 use crate::migrate::MigrateError;
 
 impl Explain for StoreError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.failed() {
             FailedKind::Unavailable => (
-                "The store could not be reached.",
-                "What was being written may or may not have been kept.",
-                "Check that the store is running and reachable from here, then read what it holds.",
+                messages::explained_unavailable_what(),
+                messages::explained_unavailable_means(),
+                messages::explained_unavailable_todo(),
             ),
             FailedKind::Refused => (
-                "The store refused what it was asked.",
-                "Nothing was written.",
-                "Check that the program and the store's layout belong together.",
+                messages::explained_refused_what(),
+                messages::explained_refused_means(),
+                messages::explained_refused_todo(),
             ),
             FailedKind::Unaddressed => (
-                "The store's address could not be read.",
-                "Nothing was asked of the store, so nothing was written.",
-                "Check the address the program is given for its store.",
+                messages::explained_unaddressed_what(),
+                messages::explained_unaddressed_means(),
+                messages::explained_unaddressed_todo(),
             ),
             FailedKind::Foreign => (
-                "What is kept where the store looked is not the store's.",
-                "It was not read as a value, and was left as it is.",
-                "Look at what another wrote there, then move it away or give the store a place of its own.",
+                messages::explained_foreign_what(),
+                messages::explained_foreign_means(),
+                messages::explained_foreign_todo(),
             ),
             FailedKind::Standby => (
-                "The store's server follows another, and may answer what was there before.",
-                "Nothing was asked of it, so nothing was written.",
-                "Give the program the address of the server that takes writes.",
+                messages::explained_standby_what(),
+                messages::explained_standby_means(),
+                messages::explained_standby_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(self.reason())
+        Problem::saying(code, &what, &means, &todo).with_detail(self.reason())
     }
 }
-
-/// What it means that a database is not laid out as the program knows it.
-const MEANS: &str = "The program does not start on a database laid out for another.";
 
 impl Explain for MigrateError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Unread(_) => (
-                "Which migrations ran could not be read.",
-                "Check that the database is running, and that this login may read its tables.",
+                messages::explained_migrate_unread_what(),
+                messages::explained_migrate_unread_todo(),
             ),
             Self::Foreign => (
-                "The list of migrations that ran is not one.",
-                "Check that this is the right database, and give the program one of its own.",
+                messages::explained_migrate_foreign_what(),
+                messages::explained_migrate_foreign_todo(),
             ),
             Self::Replaced { .. } => (
-                "Another migration ran in the place of one of these.",
-                "Put the migrations that ran back in their order, and add new ones after them.",
+                messages::explained_migrate_replaced_what(),
+                messages::explained_migrate_replaced_todo(),
             ),
             Self::Newer { .. } => (
-                "A newer program laid the database out.",
-                "Run that program, or a later one.",
+                messages::explained_migrate_newer_what(),
+                messages::explained_migrate_newer_todo(),
             ),
             Self::Failed { .. } => (
-                "A migration failed.",
-                "Read why below, put it right, and start the program again.",
+                messages::explained_migrate_failed_what(),
+                messages::explained_migrate_failed_todo(),
             ),
         };
-        Problem::new(code, what, MEANS, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_migrate_means(), &todo).detailed(self)
     }
 }
 
@@ -74,13 +72,13 @@ impl Explain for MigrateError {
 /// so nothing was read.
 impl Explain for crate::page::NoPage {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A page of keys could not be asked for at the size given.",
-            "No page was asked for, so nothing was read.",
-            "Ask for a page of at least one key, and of no more than a page holds.",
+            &messages::explained_page_what(),
+            &messages::explained_page_means(),
+            &messages::explained_page_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -89,13 +87,13 @@ impl Explain for crate::page::NoPage {
 #[cfg(feature = "lease")]
 impl Explain for crate::lease::NoLifetime {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A lease could not be made for the lifetime given.",
-            "Nothing was taken, so the work it was to guard is not started.",
-            "Give the lease a lifetime longer than none, and shorter than a clock can count.",
+            &messages::explained_lifetime_what(),
+            &messages::explained_lifetime_means(),
+            &messages::explained_lifetime_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -105,13 +103,13 @@ impl Explain for crate::lease::NoLifetime {
 #[cfg(feature = "pieces")]
 impl Explain for crate::pieced::NoRoom {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A store of pieces could not be made for the sizes given.",
-            "No store was made, so nothing was written.",
-            "Give each piece room for a head, and keep a value in at least one piece.",
+            &messages::explained_room_what(),
+            &messages::explained_room_means(),
+            &messages::explained_room_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 

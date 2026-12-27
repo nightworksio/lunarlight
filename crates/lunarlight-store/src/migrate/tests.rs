@@ -323,6 +323,10 @@ fn each_error_has_a_kind_and_reads_as_a_sentence() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("store.migrate.{kind}")
+        );
         assert_eq!(error.source().is_some(), caused, "{said}");
     }
 }

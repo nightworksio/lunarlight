@@ -5,8 +5,10 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
+use crate::messages;
 use crate::said::Said;
 
 /// What a store's error came from, shared by its clones.
@@ -302,24 +304,20 @@ impl fmt::Debug for StoreError {
     }
 }
 
-impl fmt::Display for StoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let reason = &self.reason;
+impl StoreError {
+    fn message(&self) -> Message<'_> {
+        let reason = self.reason();
         match self.failed {
-            FailedKind::Unavailable => write!(f, "the store could not be reached: {reason}"),
-            FailedKind::Refused => write!(f, "the store refused: {reason}"),
-            FailedKind::Unaddressed => {
-                write!(f, "the store's address could not be read: {reason}")
-            }
-            FailedKind::Foreign => {
-                write!(f, "what is kept there is not the store's: {reason}")
-            }
-            FailedKind::Standby => {
-                write!(f, "the store's server is not the one written to: {reason}")
-            }
+            FailedKind::Unavailable => messages::failed_unavailable(reason),
+            FailedKind::Refused => messages::failed_refused(reason),
+            FailedKind::Unaddressed => messages::failed_unaddressed(reason),
+            FailedKind::Foreign => messages::failed_foreign(reason),
+            FailedKind::Standby => messages::failed_standby(reason),
         }
     }
 }
+
+lunarlight_said::says!(StoreError);
 
 impl Error for StoreError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
@@ -375,6 +373,15 @@ mod tests {
             standby.to_string(),
             "the store's server is not the one written to: it is in recovery"
         );
+        for error in [away, refused, unaddressed, foreign, standby] {
+            assert_eq!(
+                lunarlight_said::Says::said(&error).json(),
+                format!(
+                    r#"{{"id":"store.failed.{}","arguments":{{"reason":null}}}}"#,
+                    error.kind()
+                )
+            );
+        }
     }
 
     #[test]

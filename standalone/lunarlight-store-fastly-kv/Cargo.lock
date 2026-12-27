@@ -500,6 +500,7 @@ dependencies = [
  "lunarlight-backoff",
  "lunarlight-clock",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
  "serde_json",
 ]

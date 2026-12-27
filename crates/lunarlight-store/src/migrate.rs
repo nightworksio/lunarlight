@@ -1,8 +1,9 @@
 //! Bringing a database to the layout a program knows.
 
-use std::fmt;
+use lunarlight_said::Message;
 
 use crate::error::StoreError;
+use crate::messages;
 use crate::sql::{Sql, Statement, Value};
 
 /// Makes the table the migrations that ran are written down in. Its name is
@@ -91,35 +92,23 @@ impl MigrateError {
     }
 }
 
-impl fmt::Display for MigrateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl MigrateError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unread(error) => {
-                write!(f, "which migrations ran could not be read: {error}")
-            }
-            Self::Foreign => f.write_str(
-                "the table lunarlight_migrations does not hold a list of migrations that ran",
-            ),
-            Self::Replaced { number, name, ran } => write!(
-                f,
-                "migration {number} is \"{name}\" here, and \"{ran}\" ran in its place"
-            ),
-            Self::Newer { ran: 1, known } => write!(
-                f,
-                "1 migration ran and this program knows {known}; run the newer program"
-            ),
-            Self::Newer { ran, known } => write!(
-                f,
-                "{ran} migrations ran and this program knows {known}; run the newer program"
-            ),
+            Self::Unread(error) => messages::migrate_unread(error),
+            Self::Foreign => messages::migrate_foreign(),
+            Self::Replaced { number, name, ran } => messages::migrate_replaced(*number, name, ran),
+            Self::Newer { ran, known } => messages::migrate_newer(*ran, *known),
             Self::Failed {
                 number,
                 name,
                 error,
-            } => write!(f, "migration {number}, \"{name}\", failed: {error}"),
+            } => messages::migrate_failed(*number, name, error),
         }
     }
 }
+
+lunarlight_said::says!(MigrateError);
 
 impl std::error::Error for MigrateError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

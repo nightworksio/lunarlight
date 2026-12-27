@@ -34,6 +34,7 @@ use std::num::NonZeroUsize;
 use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
+use crate::messages;
 use crate::names;
 
 /// What a cursor's text has between the name of its prefix and the name of
@@ -86,15 +87,7 @@ impl NoPage {
     }
 }
 
-impl fmt::Display for NoPage {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "a page holds at least one key, and no more than {} of them",
-            PageSize::MOST
-        )
-    }
-}
+lunarlight_said::says!(NoPage => messages::page(PageSize::MOST));
 
 impl Error for NoPage {}
 

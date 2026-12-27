@@ -25,9 +25,10 @@
 //! assert_eq!(Address::read(&unknown), Err(Unaddressed::Unknown));
 //! ```
 
-use std::fmt;
-
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
+
+use crate::messages;
 
 /// The variable a database's address is read from, as most hosts of a
 /// process name it.
@@ -121,21 +122,19 @@ impl Unaddressed {
     }
 }
 
-/// Why, as the end of a sentence whose beginning names the secret.
-impl fmt::Display for Unaddressed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unknown => {
-                "names no database this host opens: it begins postgres://, postgresql:// or sqlite:"
-            }
-            Self::NoPath => {
-                "names no SQLite database: sqlite: is followed by its path or its label"
-            }
-            Self::Options => "names a SQLite database with options after a `?`, which are not read",
-            Self::Memory => "names a database in memory, which this host keeps none of",
-        })
+impl Unaddressed {
+    /// Why, as the end of a sentence whose beginning names the secret.
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unknown => messages::address_unknown(),
+            Self::NoPath => messages::address_no_path(),
+            Self::Options => messages::address_options(),
+            Self::Memory => messages::address_memory(),
+        }
     }
 }
+
+lunarlight_said::says!(Unaddressed);
 
 #[cfg(test)]
 mod tests {
@@ -210,5 +209,16 @@ mod tests {
             Unaddressed::Memory.to_string(),
             "names a database in memory, which this host keeps none of"
         );
+        for why in [
+            Unaddressed::Unknown,
+            Unaddressed::NoPath,
+            Unaddressed::Options,
+            Unaddressed::Memory,
+        ] {
+            assert_eq!(
+                lunarlight_said::Says::said(&why).id(),
+                format!("store.address.{}", why.name())
+            );
+        }
     }
 }

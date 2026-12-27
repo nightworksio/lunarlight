@@ -57,6 +57,7 @@ use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
 use crate::kv::{Kv, Versionstamp};
+use crate::messages;
 
 /// The first line of every lease's value, which tells a lease from anything
 /// else kept at its key, and its version from a later one.
@@ -148,13 +149,7 @@ impl NoLifetime {
     }
 }
 
-impl fmt::Display for NoLifetime {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            "a lease holds for more than no time, and for less than a lifetime a clock can count",
-        )
-    }
-}
+lunarlight_said::says!(NoLifetime => messages::lifetime());
 
 impl std::error::Error for NoLifetime {}
 

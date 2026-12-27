@@ -1,0 +1,267 @@
+# Why a store did not do what it was asked.
+
+# Which side failed, and why.
+
+[failed.unavailable]
+note = "The store is where the application keeps what it knows, such as a database. The reason is what the store or its driver said, in English."
+message = "the store could not be reached: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[failed.refused]
+note = "The store is where the application keeps what it knows, such as a database. The reason is what the store or its driver said, in English."
+message = "the store refused: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[failed.unaddressed]
+note = "The store is where the application keeps what it knows, such as a database. The reason is what the store or its driver said, in English."
+message = "the store's address could not be read: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[failed.foreign]
+note = "The store is where the application keeps what it knows, such as a database. The reason is what the store or its driver said, in English."
+message = "what is kept there is not the store's: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[failed.standby]
+note = "The store is where the application keeps what it knows, such as a database. The reason is what the store or its driver said, in English. A server that follows another takes no writes."
+message = "the store's server is not the one written to: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# Why a record was not read or changed.
+
+[record.unsettled]
+note = "A record is what the store keeps under one key. The reason is one of the messages under `failed`."
+message = "it is not known whether the record was changed: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[record.unreadable]
+note = "A record is what the store keeps under one key. The reason is what read it said, in English."
+message = "what the store holds is not a record of the type asked for: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[record.unwritable]
+note = "A record is what the store keeps under one key. The reason is what wrote it said, in English."
+message = "the record cannot be written as bytes: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[record.contended]
+note = "A record is what the store keeps under one key."
+message = """
+.input {$attempts :integer useGrouping=never}
+.match $attempts
+1 {{the record kept changing: its {$attempts :integer useGrouping=never} try lost to another writer}}
+* {{the record kept changing: each of {$attempts :integer useGrouping=never} tries, made one after the other without waiting, lost to another writer}}
+"""
+arguments.attempts = { kind = "whole", shown = "public" }
+
+# Why a database was not brought to the layout a program knows.
+
+[migrate.unread]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. The reason is one of the messages under `failed`."
+message = "which migrations ran could not be read: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[migrate.foreign]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. `lunarlight_migrations` is the name of a table."
+message = "the table lunarlight_migrations does not hold a list of migrations that ran"
+
+[migrate.replaced]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. The two names are of migrations."
+message = "migration {$number :integer useGrouping=never} is \"{$name}\" here, and \"{$ran}\" ran in its place"
+arguments.number = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.ran = { kind = "text", shown = "private", holds = "name" }
+
+[migrate.newer]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = """
+.input {$ran :integer useGrouping=never}
+.match $ran
+1 {{{$ran :integer useGrouping=never} migration ran and this program knows {$known :integer useGrouping=never}; run the newer program}}
+* {{{$ran :integer useGrouping=never} migrations ran and this program knows {$known :integer useGrouping=never}; run the newer program}}
+"""
+arguments.ran = { kind = "whole", shown = "public" }
+arguments.known = { kind = "whole", shown = "public" }
+
+[migrate.failed]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. The reason is one of the messages under `failed`."
+message = "migration {$number :integer useGrouping=never}, \"{$name}\", failed: {$reason}"
+arguments.number = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# What a caller chose that the store does not take.
+
+[page]
+note = "A page is a part of a long list of keys."
+message = "a page holds at least one key, and no more than {$most :integer useGrouping=never} of them"
+arguments.most = { kind = "whole", shown = "public" }
+
+[lifetime]
+note = "A lease lets one program at a time do some work, for a while."
+message = "a lease holds for more than no time, and for less than a lifetime a clock can count"
+
+[room]
+note = "The store keeps a long value as several short pieces, and a head that says which."
+message = "a piece holds at least the {$least :integer useGrouping=never} bytes of a head, and a value is kept in at least one piece"
+arguments.least = { kind = "whole", shown = "public" }
+
+# Why an address names no database.
+
+[address.unknown]
+note = "It is the end of a sentence that begins with the name of a setting, which holds the address of a database."
+message = "names no database this host opens: it begins postgres://, postgresql:// or sqlite:"
+
+[address.no_path]
+note = "It is the end of a sentence that begins with the name of a setting, which holds the address of a database."
+message = "names no SQLite database: sqlite: is followed by its path or its label"
+
+[address.options]
+note = "It is the end of a sentence that begins with the name of a setting, which holds the address of a database."
+message = "names a SQLite database with options after a `?`, which are not read"
+
+[address.memory]
+note = "It is the end of a sentence that begins with the name of a setting, which holds the address of a database."
+message = "names a database in memory, which this host keeps none of"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unavailable.what]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "The store could not be reached."
+
+[explained.unavailable.means]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "What was being written may or may not have been kept."
+
+[explained.unavailable.todo]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Check that the store is running and reachable from here, then read what it holds."
+
+[explained.refused.what]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "The store refused what it was asked."
+
+[explained.refused.means]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Nothing was written."
+
+[explained.refused.todo]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Check that the program and the store's layout belong together."
+
+[explained.unaddressed.what]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "The store's address could not be read."
+
+[explained.unaddressed.means]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Nothing was asked of the store, so nothing was written."
+
+[explained.unaddressed.todo]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Check the address the program is given for its store."
+
+[explained.foreign.what]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "What is kept where the store looked is not the store's."
+
+[explained.foreign.means]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "It was not read as a value, and was left as it is."
+
+[explained.foreign.todo]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Look at what another wrote there, then move it away or give the store a place of its own."
+
+[explained.standby.what]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "The store's server follows another, and may answer what was there before."
+
+[explained.standby.means]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Nothing was asked of it, so nothing was written."
+
+[explained.standby.todo]
+note = "The store is where the application keeps what it knows, such as a database."
+message = "Give the program the address of the server that takes writes."
+
+[explained.migrate.means]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "The program does not start on a database laid out for another."
+
+[explained.migrate.unread.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Which migrations ran could not be read."
+
+[explained.migrate.unread.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Check that the database is running, and that this login may read its tables."
+
+[explained.migrate.foreign.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "The list of migrations that ran is not one."
+
+[explained.migrate.foreign.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Check that this is the right database, and give the program one of its own."
+
+[explained.migrate.replaced.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Another migration ran in the place of one of these."
+
+[explained.migrate.replaced.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Put the migrations that ran back in their order, and add new ones after them."
+
+[explained.migrate.newer.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A newer program laid the database out."
+
+[explained.migrate.newer.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Run that program, or a later one."
+
+[explained.migrate.failed.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A migration failed."
+
+[explained.migrate.failed.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Read why below, put it right, and start the program again."
+
+[explained.page.what]
+note = "A page is a part of a long list of keys."
+message = "A page of keys could not be asked for at the size given."
+
+[explained.page.means]
+note = "A page is a part of a long list of keys."
+message = "No page was asked for, so nothing was read."
+
+[explained.page.todo]
+note = "A page is a part of a long list of keys."
+message = "Ask for a page of at least one key, and of no more than a page holds."
+
+[explained.lifetime.what]
+note = "A lease lets one program at a time do some work, for a while."
+message = "A lease could not be made for the lifetime given."
+
+[explained.lifetime.means]
+note = "A lease lets one program at a time do some work, for a while."
+message = "Nothing was taken, so the work it was to guard is not started."
+
+[explained.lifetime.todo]
+note = "A lease lets one program at a time do some work, for a while."
+message = "Give the lease a lifetime longer than none, and shorter than a clock can count."
+
+[explained.room.what]
+note = "The store keeps a long value as several short pieces, and a head that says which."
+message = "A store of pieces could not be made for the sizes given."
+
+[explained.room.means]
+note = "The store keeps a long value as several short pieces, and a head that says which."
+message = "No store was made, so nothing was written."
+
+[explained.room.todo]
+note = "The store keeps a long value as several short pieces, and a head that says which."
+message = "Give each piece room for a head, and keep a value in at least one piece."

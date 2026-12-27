@@ -426,6 +426,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   database, refused where nothing follows or options follow a `?`. The
   address is read from a `Secret` and never quoted: why one names no
   database is told by its name alone.
+- What each refusal says is a message of the crate's catalog. The words of
+  a driver or a record are private in it. `StoreError::said` is what the
+  driver said, and `lunarlight_said::Says` what the error says.
 
 ## L3 `lunarlight-cache` (Rust only)
 

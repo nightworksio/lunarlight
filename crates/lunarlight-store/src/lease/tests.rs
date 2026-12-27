@@ -52,6 +52,8 @@ fn no_lifetime_says_why() {
         "a lease holds for more than no time, and for less than a lifetime a clock can count"
     );
     assert_eq!(NoLifetime.kind(), "no_lifetime");
+    let said = lunarlight_said::Says::said(&NoLifetime);
+    assert_eq!(said.id(), "store.lifetime");
 }
 
 #[test]

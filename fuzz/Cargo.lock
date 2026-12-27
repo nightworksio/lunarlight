@@ -1698,6 +1698,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
 ]
 

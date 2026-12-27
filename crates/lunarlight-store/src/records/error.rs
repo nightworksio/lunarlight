@@ -2,10 +2,12 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
 use super::Attempts;
 use crate::error::StoreError;
+use crate::messages;
 
 /// Why a record and bytes do not fit each other.
 ///
@@ -85,30 +87,19 @@ impl From<StoreError> for RecordError {
     }
 }
 
-impl fmt::Display for RecordError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl RecordError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Store(error) => error.fmt(f),
-            Self::Unsettled(error) => {
-                write!(f, "it is not known whether the record was changed: {error}")
-            }
-            Self::Unreadable(unfit) => write!(
-                f,
-                "what the store holds is not a record of the type asked for: {unfit}"
-            ),
-            Self::Unwritable(unfit) => {
-                write!(f, "the record cannot be written as bytes: {unfit}")
-            }
-            Self::Contended { attempts } if attempts.get() == 1 => {
-                f.write_str("the record kept changing: its 1 try lost to another writer")
-            }
-            Self::Contended { attempts } => write!(
-                f,
-                "the record kept changing: each of {attempts} tries, made one after the other without waiting, lost to another writer"
-            ),
+            Self::Store(error) => Message::of(error),
+            Self::Unsettled(error) => messages::record_unsettled(error),
+            Self::Unreadable(unfit) => messages::record_unreadable(unfit.reason()),
+            Self::Unwritable(unfit) => messages::record_unwritable(unfit.reason()),
+            Self::Contended { attempts } => messages::record_contended(attempts.get()),
         }
     }
 }
+
+lunarlight_said::says!(RecordError);
 
 impl std::error::Error for RecordError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -179,6 +170,15 @@ mod tests {
             once.to_string(),
             "the record kept changing: its 1 try lost to another writer"
         );
+        for (error, id) in [
+            (error, "store.failed.unavailable"),
+            (unsettled, "store.record.unsettled"),
+            (unreadable, "store.record.unreadable"),
+            (unwritable, "store.record.unwritable"),
+            (contended, "store.record.contended"),
+        ] {
+            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
+        }
     }
 
     #[test]

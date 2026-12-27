@@ -39,6 +39,7 @@ use lunarlight_rand::Random;
 use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::messages;
 use crate::page::{Cursor, Page, PageSize};
 
 /// The last part of the key a head is kept at.
@@ -128,14 +129,7 @@ impl NoRoom {
     }
 }
 
-impl fmt::Display for NoRoom {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "a piece holds at least the {SPLIT_HEAD} bytes of a head, and a value is kept in at least one piece"
-        )
-    }
-}
+lunarlight_said::says!(NoRoom => messages::room(SPLIT_HEAD));
 
 impl std::error::Error for NoRoom {}
 
