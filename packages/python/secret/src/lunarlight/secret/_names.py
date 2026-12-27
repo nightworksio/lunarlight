@@ -128,7 +128,13 @@ def names_a_key(segment: str) -> bool:
     that credential: one of its words does, whole. ``/keys/`` and
     ``/accessTokens/`` do, ``/keyboard/`` and ``/monkey/`` only hold the
     letters."""
-    return any(_is_credential(word) for word in _WORD.findall(segment))
+    return any(_is_credential(word) for word in segment_words(segment))
+
+
+def segment_words(segment: str) -> list[str]:
+    """The words of a path segment, each written in one case or with a
+    capital first."""
+    return _WORD.findall(segment)
 
 
 def _is_credential(word: str) -> bool:

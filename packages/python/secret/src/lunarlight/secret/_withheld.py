@@ -29,6 +29,16 @@ from . import _names as names
 from ._secret import REDACTED, Secret, _Redacted
 from ._unicode import WHITE, trimmed, words
 
+_SHORT: Final = 3
+"""The most characters of a piece that says nothing of what it stands in:
+``Q4``, ``v2`` and ``3D`` are in titles, and a key is cut as short. The words
+of a name are as long on the average at the least."""
+
+_MOST_NUMBER: Final = 4
+"""The most digits of a number that ends words written together."""
+
+_KINDS: Final = ("digit", "capital", "small")
+
 KEY_LENGTH: Final = 20
 """The shortest run that reads as a key where it stands as a path segment of
 its own: longer than any word or version a path is built from, and shorter
@@ -57,11 +67,20 @@ _OPENING: Final = "eyJ"
 _SHORTEST_HEADER: Final = 14
 _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 _HEX: Final = frozenset("0123456789abcdefABCDEF")
-_KEYED: Final = re.compile(r"[A-Za-z0-9]+")
-_JOINED: Final = re.compile(r"[A-Za-z0-9_:-]+")
+_KEYED: Final = re.compile(r"[A-Za-z0-9_:.=+-]+")
+_JOINT: Final = re.compile(r"[_:.=+-]")
+_NUMBERED: Final = re.compile(r"([A-Za-z]*)([0-9]*)")
+_SCHEME_CUT: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[/\\]+")
+_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
+_DIGEST: Final = re.compile(r"[0-9a-f]+")
+_HASH: Final = re.compile(r"sha[0-9]+|md5", re.IGNORECASE)
+_VERSION: Final = re.compile(r"v?[0-9]+(?:\.[0-9A-Za-z+-]+)*")
+_ADDRESS: Final = re.compile(r"[0-9]+(?:\.[0-9]+){3}")
 _SCHEMED: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
-_OPENER: Final = re.compile(r";|%3[Ff]")
+_OPENER: Final = re.compile(r";|%3[BbFf]|%23")
 _EQUALS: Final = re.compile(r"=|%3[Dd]")
+_ESCAPE: Final = re.compile(r"%[0-7][0-9A-Fa-f]")
+_SLASH: Final = re.compile(r"(/|%2[Ff])")
 
 
 def _run(text: str, at: int) -> int:
@@ -193,6 +212,22 @@ def _find(text: str, wanted: Callable[[str], bool], start: int = 0) -> int:
     return len(text)
 
 
+def _read(text: str) -> str:
+    """What ``text`` stands for: each percent-encoded ASCII character as the
+    character, once, so ``%253A`` is ``%3A``. Everything a rule of an address
+    asks for is ASCII, so any other escape stays as it is written."""
+    return _ESCAPE.sub(lambda escape: chr(int(escape.group()[1:], 16)), text)
+
+
+def _written_at(text: str, read_at: int) -> int:
+    """Where in ``text`` the character stands that is at ``read_at`` of what
+    it stands for."""
+    at = 0
+    for _ in range(read_at):
+        at += 1 if _ESCAPE.match(text, at) is None else 3
+    return at
+
+
 def login_ends(rest: str) -> int | None:
     """Where the login ends in what follows an address's ``://``: at the
     ``@`` that closes it, or nothing where the address carries none.
@@ -239,23 +274,63 @@ def login(value: str) -> Login | None:
     return None if at is None else Login(scheme, rest[:at], rest[at:])
 
 
+def _login_written(rest: str, read: str) -> int | None:
+    """Where the login ends in ``rest``, which stands for ``read``: as it is
+    written first, since a ``/`` that is percent-encoded is a part of a
+    login."""
+    at = login_ends(rest)
+    if at is not None:
+        return at
+    at = login_ends(read)
+    if at is None:
+        return None
+    at = _written_at(rest, at)
+    return None if _in_given(rest, at) else at
+
+
 def _login_without_scheme(url: str) -> str | None:
     """What follows the login of a URL written without its scheme, from its
     ``@`` on. A text that opens with a ``/`` is a path, whose ``@`` is its
-    own."""
-    at = url[: _find(url, lambda character: character in "?#")].rfind("@")
-    return None if at < 0 or url.startswith("/") else url[at:]
+    own, and so is an ``@`` past the first ``/``, as in
+    ``packages/@scope/name``. A version after it makes a package of what
+    stands in front, ``name@1.2.3``, unless that holds a ``:``."""
+    at = _login_written(url, _read(url))
+    cut = _SCHEME_CUT.match(url)
+    if at is None and cut is not None:
+        # A scheme with a slash too few, `https:/<login>@host`.
+        at = _login_written(url[cut.end() :], _read(url[cut.end() :]))
+        at = None if at is None else cut.end() + at
+    if at is None or at == 0:
+        return None
+    login = _read(url[:at])
+    host = _read(url[at:])[1:]
+    host = host[: _find(host, lambda character: character in "/?#")]
+    versioned = _VERSION.fullmatch(host) is not None and _ADDRESS.fullmatch(host) is None
+    return None if login.startswith("/") or (versioned and ":" not in login) else url[at:]
 
 
 def _name_and_given(segment: str) -> tuple[str, str, str]:
     """A path segment's name, what opens the parameters it is given, and
-    those: from the first ``;``, or ``?`` that is percent-encoded, where a
-    ``=`` stands somewhere after it. Without them the name is the whole
-    segment and the rest is empty."""
+    those: from the first ``;``, or ``;``, ``?`` or ``#`` that is
+    percent-encoded, where a ``=`` stands somewhere after it, or where a key
+    stands after such a ``#``. Without them the name is the whole segment and
+    the rest is empty."""
     opener = _OPENER.search(segment)
-    if opener is None or _EQUALS.search(segment, opener.end()) is None:
+    if opener is None:
         return segment, "", ""
-    return segment[: opener.start()], opener.group(), segment[opener.end() :]
+    opens, given = opener.group(), segment[opener.end() :]
+    if _EQUALS.search(given) is None and not (opens == "%23" and _reads_as_key(_read(given))):
+        return segment, "", ""
+    return segment[: opener.start()], opens, given
+
+
+def _in_given(address: str, at: int) -> bool:
+    """Whether ``at`` is within the parameters of a segment of ``address``,
+    which are withheld as such: an escaped ``@`` there closes no login."""
+    starts = address.rfind("/", 0, at) + 1
+    ends = _find(address, lambda character: character in "/?#", at)
+    name, _, _ = _name_and_given(address[starts:ends])
+    return at >= starts + len(name)
 
 
 def _within_path(value: str, shown: Callable[[str], str]) -> str:
@@ -269,28 +344,62 @@ def _within_path(value: str, shown: Callable[[str], str]) -> str:
     return f"{scheme}://{authority}/{shown(path)}"
 
 
-def _reads_as_key(segment: str) -> bool:
-    """Whether a path segment reads as a key: long, and of ASCII letters and
-    digits alone and holding both, or :func:`_mixed`."""
-    return _mixed(segment) or (
-        _KEYED.fullmatch(segment) is not None
-        and len(segment) >= KEY_LENGTH
-        and any(character.isdigit() for character in segment)
-        and any(not character.isdigit() for character in segment)
-    )
+def _reads_as_key(text: str) -> bool:
+    """Whether ``text`` reads as a key rather than as a name: long, of ASCII
+    letters and digits with ``-``, ``_``, ``:``, ``.``, ``=`` and ``+``
+    between them, and holding
+
+    - a run that is long on its own, and mixes letters with digits or capitals
+      with small letters, or
+    - a capital, a small letter and a digit, in what is no word.
+
+    A name is told by its pieces: a title, a slug, a date and a version are
+    made of words and numbers. A commit's hash is a name, and so is a digest
+    after the name of its hash, ``sha256:…``."""
+    if len(text) < KEY_LENGTH or _KEYED.fullmatch(text) is None:
+        return False
+    kinds: set[str] = set()
+    worded = keyed = False
+    before = ""
+    for piece in _JOINT.split(text):
+        digest = _HASH.fullmatch(before) is not None and _DIGEST.fullmatch(piece) is not None
+        before = piece
+        if piece == "" or digest or _COMMIT.fullmatch(piece) is not None:
+            continue
+        if _is_words(piece):
+            worded = worded or len(piece) > _SHORT
+            continue
+        held = {_kind(character) for character in piece}
+        if len(piece) >= KEY_LENGTH:
+            return True
+        keyed = keyed or len(piece) > _SHORT
+        kinds |= held
+    return len(kinds) == len(_KINDS) and (keyed or not worded)
 
 
-def _mixed(text: str) -> bool:
-    """Whether ``text`` is a key by the letters it mixes: long, with an
-    upper-case letter, a lower-case one and a digit, and between them ``-``,
-    ``_`` and ``:`` at the most, as the token of a chat's webhook and a bot's
-    ``bot<id>:<token>`` are. A slug, a date, a UUID and a hash are written in
-    one case."""
-    return (
-        len(text) >= KEY_LENGTH
-        and _JOINED.fullmatch(text) is not None
-        and all(re.search(kind, text) is not None for kind in ("[A-Z]", "[a-z]", "[0-9]"))
-    )
+def _is_words(piece: str) -> bool:
+    """Whether ``piece`` is a number, a word in one case or with a capital
+    first, or words written together, ``getUserById2``: those are three
+    letters long on the average at the least, and what is drawn at random
+    changes case sooner."""
+    numbered = _NUMBERED.fullmatch(piece)
+    if numbered is None:
+        return False
+    letters, number = numbered.groups()
+    if letters == "" or number == "":
+        return letters == "" or _joined(letters) or len(names.segment_words(letters)) == 1
+    return len(number) <= _MOST_NUMBER and _joined(letters)
+
+
+def _joined(letters: str) -> bool:
+    """Whether ``letters``, of both cases, are words written together."""
+    cased = {_kind(character) for character in letters}
+    return len(cased) > 1 and len(letters) >= _SHORT * len(names.segment_words(letters))
+
+
+def _kind(character: str) -> str:
+    """Whether ``character`` is a digit, a capital or a small letter."""
+    return "digit" if character <= "9" else "capital" if character <= "Z" else "small"
 
 
 def _lines(text: str) -> list[str]:
@@ -424,7 +533,8 @@ class Withholder:
         """The value with what follows its ``#`` withheld where it holds a
         parameter or a key."""
         address, _, fragment = value.partition("#")
-        if "=" in fragment or _mixed(fragment):
+        fragment = _read(fragment)
+        if "=" in fragment or _reads_as_key(fragment):
             return f"{address}#{self._marker}"
         return value
 
@@ -433,39 +543,52 @@ class Withholder:
 
     def _without_logins(self, value: str) -> str:
         """The value with the login in front of every host in it withheld,
-        whole: a token can be the name."""
+        whole: a token can be the name. An address inside another's path may
+        be percent-encoded, and so may the ``@`` that closes a login, so each
+        is found in what the value stands for, and what is not withheld is
+        kept as it is written."""
         shown: list[str] = []
-        rest = value
-        while True:
-            before, found, after = rest.partition("://")
-            if not found:
-                break
-            shown.append(f"{before}://")
-            at = login_ends(after)
-            if at is None:
-                rest = after
-            else:
+        rest, read = value, _read(value)
+        while (found := read.find("://")) >= 0:
+            opens = _written_at(rest, found + 3)
+            shown.append(rest[:opens])
+            rest, read = rest[opens:], read[found + 3 :]
+            at = _login_written(rest, read)
+            if at is not None:
                 shown.append(self._marker)
-                rest = after[at:]
+                rest, read = rest[at:], read[len(_read(rest[:at])) :]
         shown.append(rest)
         return "".join(shown)
 
     def _without_keys(self, path: str) -> str:
         """``path``, with its query and its fragment, with every segment
         that is a key withheld: one after a segment that names a credential,
-        and one that is long and dense enough to read as a key on its own."""
+        and one that is long and dense enough to read as a key on its own. A
+        segment is read by what it stands for, so ``bot<id>%3A<token>`` is
+        the key ``bot<id>:<token>`` is, and is withheld as it is written."""
         ends = _find(path, lambda character: character in "?#")
         after_a_name = False
         segments: list[str] = []
         for segment in self._without_tokens(path[:ends]).split("/"):
             name, opener, given = _name_and_given(segment)
-            named = names.names_a_key(name)
-            keyed = (after_a_name and not named) or _reads_as_key(name)
-            after_a_name = named
-            withheld = keyed and name != "" and not self._already_withheld(name)
-            shown = self._marker if withheld else name
-            segments.append(f"{shown}{opener}{given}")
+            # What follows a credential's name is the credential, whole. In any
+            # other name, a `/` that is percent-encoded parts it as one does a
+            # path.
+            after = after_a_name and not names.names_a_key(name)
+            pieces = [name] if after else _SLASH.split(name)
+            for at in range(0, len(pieces), 2):
+                piece = _read(pieces[at])
+                named = names.names_a_key(piece)
+                keyed = after or (after_a_name and not named) or self._holds_key(piece)
+                after_a_name = named and not after
+                if keyed and piece != "" and not self._already_withheld(piece):
+                    pieces[at] = self._marker
+            segments.append(f"{''.join(pieces)}{opener}{given}")
         return f"{'/'.join(segments)}{path[ends:]}"
+
+    def _holds_key(self, name: str) -> bool:
+        """Whether ``name`` reads as a key, or holds a JWT."""
+        return _reads_as_key(name) or self._without_tokens(name) != name
 
     def _without_given(self, path: str) -> str:
         """``path``, with its query and its fragment, with the parameters of
