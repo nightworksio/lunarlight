@@ -447,56 +447,50 @@
 //! `sample` it prints. RSA over SHA-1 is OpenSSL's signature with RFC 7515
 //! A.2's key. The COSE keys named after RFC 9052 are its appendix C.7.1's;
 //! the others are RFC 7515's, RFC 8037's and RFC 6979's keys written as
-//! COSE, and ML-DSA keys OpenSSL made for these vectors, whose private
-//! halves were not kept, which `key/public/` reads as OpenSSL writes them.
-//! Every COSE key, every `SubjectPublicKeyInfo` a COSE key is answered as,
-//! and every answer of `der/` was worked out by Python from the rules
-//! above, and the SPKI of the RFCs' keys are byte for byte OpenSSL's. The
-//! certificates of `x509/` and `x5c/` were written byte by byte for these
-//! vectors and signed by OpenSSL, with keys made for them whose private
-//! halves were not kept, but for three that are real: the roots Apple and
-//! the Internet Security Research Group publish, `apple-root-ca-g3`,
-//! `isrg-root-x1` and `isrg-root-x2`. What `x509/read/` answers was worked
-//! out by Python from the rules above, and its serial numbers and dates are
-//! OpenSSL's wherever OpenSSL reads the certificate. Each chain that holds
-//! also holds for `openssl verify`, but four, by rules of their own here: a
-//! certificate holds through its last second, as RFC 5280 counts it; a root
-//! the caller gives anchors whatever its own dates, as RFC 5280 gives a
-//! trust anchor none; each certificate is signed by the next, the last
-//! included, where OpenSSL puts a root of its name in its place; and of two
-//! roots of one name, the one that signed the chain anchors it. Each that
-//! is refused, OpenSSL refuses too, but where it is refused by a rule
-//! OpenSSL does not keep: RSA over SHA-1, RSASSA-PSS and an RSA key shorter
-//! than 2048 bits, which sign nothing here; a key's certificate that is a
-//! root alone; the algorithms the caller accepts; and of name constraints,
-//! ones RFC 5280 has no authority write, a wildcard over an excluded host
-//! and a name two readers take two ways, which OpenSSL lets through. Of
-//! the chains held to revocation lists, OpenSSL takes one of the first two
-//! lists of an issuer and does not ask the other, and takes a list that
-//! says it holds a part of the certificates for the part it names. The
-//! lists of `x509/list/` were written byte by byte by Python too, but for
-//! the one GlobalSign publishes for its root R46. The
-//! certificates of `x509/make/` and `x509/issue/`
-//! were written byte by byte by Python from the rules above, and signed by
-//! OpenSSL with RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC
-//! 6979's nonces; `openssl verify` takes each as its own root, but where
-//! its dates do not hold. The bundles of `pkcs12/` were written by Python
-//! from RFC 7292 and RFC 8018, with OpenSSL's AES-256-CBC, and each is read
-//! back whole by `openssl pkcs12`, as is each of `pkcs12-read/` that reads:
-//! those named after OpenSSL and those of its choices it wrote itself, and
-//! the others were laid out by Python around what its `enc` encrypted. The keys of `drawn/` are RFC 8032's
-//! first seed, RFC 6979's keys of appendices A.2.5 and A.2.6, and the
-//! least and the greatest scalar of each curve, each written, with its
-//! point and its public half, by `openssl pkey` from the scalar or the seed
-//! alone. The HMACs of `hmac/` are RFC 4231's, over SHA-256, SHA-384 and
-//! SHA-512, and RFC 2202's over SHA-1, with the cases of no message, a
-//! key of one zero byte and text outside ASCII worked out by Python's
-//! `hmac`. The tokens of `x5c/` were signed
-//! by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of `password/`
-//! was made outside this crate: bcrypt's by PHP's `crypt`, Argon2id's by
-//! OpenSSL's `ARGON2ID` and, where it takes the parameters (one lane and a
-//! salt of 16 bytes), by libsodium's `crypto_pwhash` as well, the two
-//! agreeing, and Qt's by Python's `hashlib.pbkdf2_hmac`; the cases named
+//! COSE, and ML-DSA keys OpenSSL made for these vectors, whose private halves
+//! were not kept, which `key/public/` reads as OpenSSL writes them. Every COSE
+//! key, every `SubjectPublicKeyInfo` a COSE key is answered as, and every
+//! answer of `der/` was worked out by Python from the rules above, and the
+//! SPKI of the RFCs' keys are byte for byte OpenSSL's. The certificates of
+//! `x509/` and `x5c/` were written byte by byte for these vectors and signed
+//! by OpenSSL, with keys that were not kept, but for three that are real: the
+//! roots Apple and the Internet Security Research Group publish,
+//! `apple-root-ca-g3`, `isrg-root-x1` and `isrg-root-x2`. What `x509/read/`
+//! answers was worked out by Python from the rules above, and its serial
+//! numbers and dates are OpenSSL's wherever OpenSSL reads the certificate.
+//! Each chain that holds also holds for `openssl verify`, but four, by rules
+//! of their own here: a certificate holds through its last second, as RFC 5280
+//! counts it; a root the caller gives anchors whatever its own dates, as RFC
+//! 5280 gives a trust anchor none; each certificate is signed by the next, the
+//! last included, where OpenSSL puts a root of its name in its place; and of
+//! two roots of one name, the one that signed the chain anchors it. Each that
+//! is refused, OpenSSL refuses too, but where it is refused by a rule OpenSSL
+//! does not keep: RSA over SHA-1, RSASSA-PSS and an RSA key shorter than 2048
+//! bits, which sign nothing here; a key's certificate that is a root alone;
+//! the algorithms the caller accepts; and of name constraints, ones RFC 5280
+//! has no authority write, a wildcard over an excluded host and a name two
+//! readers take two ways, which OpenSSL lets through. Of an issuer's two
+//! revocation lists OpenSSL asks one, and it takes a list of a part of the
+//! certificates. Python wrote the lists too, but `GlobalSign`'s. Python wrote
+//! the certificates of `x509/make/` and `x509/issue/`, signed by OpenSSL with
+//! RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC 6979's nonces;
+//! `openssl verify` takes each as its own root, but where its dates do not
+//! hold. Python wrote the bundles of `pkcs12/` from RFC 7292 and RFC 8018,
+//! with OpenSSL's AES-256-CBC, and each is read back by `openssl pkcs12`, as
+//! is each of `pkcs12-read/` that reads: those named after OpenSSL and those
+//! of its choices it wrote itself, and the others were laid out by Python
+//! around what its `enc` encrypted. `drawn/`'s keys are RFC 8032's first seed,
+//! RFC 6979's keys of appendices A.2.5 and A.2.6, and the least and the
+//! greatest scalar of each curve, each written, with its point and its public
+//! half, by `openssl pkey` from the scalar or the seed alone. The HMACs of
+//! `hmac/` are RFC 4231's, over SHA-256, SHA-384 and SHA-512, and RFC 2202's
+//! over SHA-1, with the cases of no message, a key of one zero byte and text
+//! outside ASCII worked out by Python's `hmac`. The tokens of `x5c/` were
+//! signed by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of
+//! `password/` was made outside this crate: bcrypt's by PHP's `crypt`,
+//! Argon2id's by OpenSSL's `ARGON2ID` and, where it takes the parameters (one
+//! lane and a salt of 16 bytes), by libsodium's `crypto_pwhash` as well, the
+//! two agreeing, and Qt's by Python's `hashlib.pbkdf2_hmac`; the cases named
 //! `made-by-php` are PHP's `password_hash`, with a salt of its own.
 
 #[cfg(test)]
