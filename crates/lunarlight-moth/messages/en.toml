@@ -59,9 +59,10 @@ message = "the body is not said to be `{$expected}`, which the handler reads it 
 arguments.expected = { kind = "text", shown = "public", holds = "name" }
 
 [refused.json]
-note = "The fault says why, as a part of a sentence in English."
-message = "the body is not JSON the application reads: {$fault}"
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
+note = "The fault is a message of its own, which says why."
+message = "the body is not JSON the application reads: line {$line :integer useGrouping=never}: {$fault}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
 
 [refused.unfit]
 note = "The body is the content of the request, and the line and the column are where it first differs."
@@ -89,11 +90,6 @@ message = "the handler's answer cannot be written as JSON"
 [refused.unverified]
 note = "A webhook is where another service delivers its events, each signed."
 message = "the request is not a delivery the route's webhook verifies"
-
-[refused.unwired]
-note = "What it needs is said as a part of a sentence in English, for whoever writes the application."
-message = "the handler was not given what it takes: {$need}"
-arguments.need = { kind = "text", shown = "public", holds = "name" }
 
 [refused.unupgraded]
 note = "WebSocket is the name of a protocol, and 13 its version."
@@ -361,9 +357,9 @@ note = "The form is the content of the request, as a page in a browser sends one
 message = "the body is not a form whose names and values decode to text"
 
 [feature.form.unread]
-note = "The fault says why, as a part of a sentence in English."
+note = "The fault is a message of its own, which says why."
 message = "the body is not a form the application reads: {$fault}"
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
 
 [feature.form.unfit]
 note = "The form is the content of the request, as a page in a browser sends one."
@@ -395,9 +391,9 @@ note = "Content-Type is the name of a header and boundary of a part of it, and s
 message = "the request's Content-Type names no one boundary of a form in parts"
 
 [feature.multipart.unread]
-note = "The fault says why, as a part of a sentence in English."
+note = "The fault is a message of its own, which says why."
 message = "the body is not a form in parts the application reads: {$fault}"
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
 
 [feature.multipart.what]
 note = "A form in parts is one that may hold files."
@@ -491,11 +487,6 @@ message = "Nothing was changed: what it names is not the version the request say
 [feature.precondition.todo]
 note = "The request changes something only where nobody else changed it since it was read."
 message = "Read it again, and send the change for the version it is."
-
-[feature.cache_control.detail]
-note = "The fault says what is wrong, in English. An answer may say how long it is kept."
-message = "{$fault}"
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [feature.cache_control.what]
 note = "The fault says what is wrong, in English. An answer may say how long it is kept."

@@ -292,7 +292,7 @@ impl From<CacheControlError> for Refusal {
         FeatureRefusal::new(refused, "cache_control", StatusCode::INTERNAL_SERVER_ERROR)
             .because(Some(refused.kind()))
             .saying(
-                messages::feature_cache_control_detail(&refused.to_string()),
+                refused.message(),
                 [
                     messages::feature_cache_control_what(),
                     messages::feature_cache_control_means(),

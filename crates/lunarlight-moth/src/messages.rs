@@ -110,12 +110,14 @@ pub(crate) fn refused_media(expected: &str) -> Sentence<'_> {
         .public("expected", expected)
 }
 
-/// The fault says why, as a part of a sentence in English.
+/// The fault is a message of its own, which says why.
 ///
 /// `moth.refused.json`
-pub(crate) fn refused_json(fault: &str) -> Sentence<'_> {
-    let english = format!("the body is not JSON the application reads: {fault}");
+pub(crate) fn refused_json<'m>(line: impl Into<Whole>, fault: &'m Sentence<'m>) -> Sentence<'m> {
+    let line: Whole = line.into();
+    let english = format!("the body is not JSON the application reads: line {line}: {fault}");
     Sentence::new("moth.refused.json", english)
+        .public("line", line)
         .public("fault", fault)
 }
 
@@ -168,15 +170,6 @@ pub(crate) const fn refused_unwritten() -> Sentence<'static> {
 #[cfg(feature = "webhook")]
 pub(crate) const fn refused_unverified() -> Sentence<'static> {
     Sentence::plain("moth.refused.unverified", "the request is not a delivery the route's webhook verifies")
-}
-
-/// What it needs is said as a part of a sentence in English, for whoever writes the application.
-///
-/// `moth.refused.unwired`
-pub(crate) fn refused_unwired(need: &str) -> Sentence<'_> {
-    let english = format!("the handler was not given what it takes: {need}");
-    Sentence::new("moth.refused.unwired", english)
-        .public("need", need)
 }
 
 /// WebSocket is the name of a protocol, and 13 its version.
@@ -310,10 +303,10 @@ pub(crate) const fn feature_form_undecoded() -> Sentence<'static> {
     Sentence::plain("moth.feature.form.undecoded", "the body is not a form whose names and values decode to text")
 }
 
-/// The fault says why, as a part of a sentence in English.
+/// The fault is a message of its own, which says why.
 ///
 /// `moth.feature.form.unread`
-pub(crate) fn feature_form_unread(fault: &str) -> Sentence<'_> {
+pub(crate) fn feature_form_unread<'m>(fault: &'m Sentence<'m>) -> Sentence<'m> {
     let english = format!("the body is not a form the application reads: {fault}");
     Sentence::new("moth.feature.form.unread", english)
         .public("fault", fault)
@@ -370,10 +363,10 @@ pub(crate) const fn feature_multipart_unbounded() -> Sentence<'static> {
     Sentence::plain("moth.feature.multipart.unbounded", "the request's Content-Type names no one boundary of a form in parts")
 }
 
-/// The fault says why, as a part of a sentence in English.
+/// The fault is a message of its own, which says why.
 ///
 /// `moth.feature.multipart.unread`
-pub(crate) fn feature_multipart_unread(fault: &str) -> Sentence<'_> {
+pub(crate) fn feature_multipart_unread<'m>(fault: &'m Sentence<'m>) -> Sentence<'m> {
     let english = format!("the body is not a form in parts the application reads: {fault}");
     Sentence::new("moth.feature.multipart.unread", english)
         .public("fault", fault)
@@ -545,16 +538,6 @@ pub(crate) const fn feature_precondition_means() -> Sentence<'static> {
 #[cfg(feature = "caching")]
 pub(crate) const fn feature_precondition_todo() -> Sentence<'static> {
     Sentence::plain("moth.feature.precondition.todo", "Read it again, and send the change for the version it is.")
-}
-
-/// The fault says what is wrong, in English. An answer may say how long it is kept.
-///
-/// `moth.feature.cache_control.detail`
-#[cfg(feature = "caching")]
-pub(crate) fn feature_cache_control_detail(fault: &str) -> Sentence<'_> {
-    let english = String::from(fault);
-    Sentence::new("moth.feature.cache_control.detail", english)
-        .public("fault", fault)
 }
 
 /// The fault says what is wrong, in English. An answer may say how long it is kept.

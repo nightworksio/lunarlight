@@ -172,9 +172,7 @@ impl FormRefused {
     fn message(self) -> Sentence<'static> {
         match self {
             Self::Undecoded => messages::feature_form_undecoded(),
-            Self::Unread { fault } => {
-                messages::feature_form_unread(&fault.to_string()).into_owned()
-            }
+            Self::Unread { fault } => messages::feature_form_unread(&fault.message()).into_owned(),
             Self::Unfit { field: Some(field) } => messages::feature_form_unfit_at(field),
             Self::Unfit { field: None } => messages::feature_form_unfit(),
         }
@@ -311,7 +309,7 @@ impl MultipartRefused {
         match self {
             Self::Unbounded => messages::feature_multipart_unbounded(),
             Self::Unread { fault } => {
-                messages::feature_multipart_unread(&fault.to_string()).into_owned()
+                messages::feature_multipart_unread(&fault.message()).into_owned()
             }
         }
     }

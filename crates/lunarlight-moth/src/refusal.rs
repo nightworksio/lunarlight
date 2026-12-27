@@ -280,6 +280,9 @@ impl Refusal {
     /// Its sentence as a message, which can be put into the language of
     /// whoever sent the request: that of a feature crate's refusal where its
     /// crate gave one.
+    ///
+    /// [`Self::Unwired`] has none: what a handler takes is named by whoever
+    /// wrote it, for whoever wires the application, in English.
     #[must_use]
     pub fn sentence(&self) -> Option<Sentence<'_>> {
         Some(match self {
@@ -295,7 +298,9 @@ impl Refusal {
             Self::Unreadable { name } => messages::refused_unreadable(name),
             Self::Text => messages::refused_text(),
             Self::Media { expected } => messages::refused_media(expected),
-            Self::Json { fault } => messages::refused_json(&fault.to_string()).into_owned(),
+            Self::Json { fault } => {
+                messages::refused_json(fault.line(), &fault.reason().message()).into_owned()
+            }
             Self::Unfit { line, column } => messages::refused_unfit(*line, *column),
             Self::TooLarge { most } => messages::refused_too_large(*most),
             Self::Late => messages::refused_late(),
@@ -303,7 +308,7 @@ impl Refusal {
             Self::Unwritten => messages::refused_unwritten(),
             #[cfg(feature = "webhook")]
             Self::Unverified { .. } => messages::refused_unverified(),
-            Self::Unwired { need } => messages::refused_unwired(&need.to_string()).into_owned(),
+            Self::Unwired { .. } => return None,
             Self::Unupgraded => messages::refused_unupgraded(),
             Self::Handshake => messages::refused_handshake(),
             Self::Misdirected => messages::refused_misdirected(),
@@ -381,6 +386,9 @@ impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Feature { refused } => fmt::Display::fmt(refused, f),
+            Self::Unwired { need } => {
+                write!(f, "the handler was not given what it takes: {need}")
+            }
             own => own
                 .sentence()
                 .map_or(Ok(()), |sentence| fmt::Display::fmt(&sentence, f)),

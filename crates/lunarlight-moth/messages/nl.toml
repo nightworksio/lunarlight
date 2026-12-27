@@ -66,9 +66,9 @@ state = "draft"
 source = "fa226665d3e3b2e6"
 
 [refused.json]
-message = "de body is geen JSON die de applicatie leest: {$fault}"
+message = "de body is geen JSON die de applicatie leest: regel {$line :integer useGrouping=never}: {$fault}"
 state = "draft"
-source = "7764bdf0a20b4971"
+source = "588f8dc99c2946ff"
 
 [refused.unfit]
 message = "de JSON van de body is niet het document dat wordt gelezen, op regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}"
@@ -99,11 +99,6 @@ source = "f46f86d3f1fbd167"
 message = "het verzoek is geen levering die de webhook van de route kan verifiëren"
 state = "draft"
 source = "000781916bd5da9f"
-
-[refused.unwired]
-message = "er ontbrak iets dat nodig is om te antwoorden: {$need}"
-state = "draft"
-source = "f28ea5dd80031250"
 
 [refused.unupgraded]
 message = "het verzoek vraagt niet om een WebSocket van versie 13, die de route spreekt"
@@ -594,11 +589,6 @@ source = "8d4884e370c5dfb6"
 message = "Lees het opnieuw, en stuur de wijziging voor de versie die er is."
 state = "draft"
 source = "9454bc58c926f148"
-
-[feature.cache_control.detail]
-message = "{$fault}"
-state = "draft"
-source = "18110e7d5112fab7"
 
 [feature.cache_control.what]
 message = "De applicatie kon niet zeggen hoe haar antwoord wordt bewaard."
