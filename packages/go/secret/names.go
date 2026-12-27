@@ -14,6 +14,17 @@ var (
 	secretHeaders   = []string{"AUTHORIZATION", "PROXY-AUTHORIZATION", "COOKIE", "SET-COOKIE"}
 )
 
+// namingWords is the words that name a credential where a path segment holds
+// one whole, beside the credential words and the endings.
+var namingWords = []string{"PASSCODE", "PASSKEY"}
+
+// credentialEndings is what the name of a credential ends with, whatever it
+// is for.
+var credentialEndings = []string{
+	"_password", "_passwd", "_pwd", "_wachtwoord", "_passphrase", "_secret", "_token", "_api_key", "_access_key",
+	"_auth_key", "_private_key", "_secret_key", "_signing_key",
+}
+
 // CredentialWords is the words that name a credential itself: a setting
 // called by one is secret, and a path segment after one is the credential
 // it names.
@@ -135,11 +146,60 @@ func readsAsSetting(name, value string) bool {
 }
 
 // namesAKey answers whether a path segment names a credential, so the
-// segment after it is that credential.
+// segment after it is that credential: one of its words does, whole.
+// `/keys/` and `/accessTokens/` do, while `/keyboard/` and `/monkey/` only
+// hold the letters.
 func namesAKey(segment string) bool {
-	raised := upper(segment)
-	return slices.ContainsFunc(credentialWords, func(word string) bool { return strings.Contains(raised, word) })
+	return slices.ContainsFunc(segmentWords(segment), func(word string) bool {
+		raised := upper(word)
+		return isCredential(raised) || isCredential(strings.TrimSuffix(raised, "S"))
+	})
 }
+
+// isCredential answers whether word, in capitals, is a credential's name or
+// ends with one.
+func isCredential(word string) bool {
+	return slices.Contains(credentialWords, word) || slices.Contains(namingWords, word) ||
+		slices.ContainsFunc(credentialEndings, func(ending string) bool {
+			return strings.HasSuffix(word, upper(PlainName(ending)))
+		})
+}
+
+// segmentWords is the words of a path segment, each written in one case or
+// with a capital first: what stands between digits, separators and changes
+// of case, so `APIKeys2` is `API` and `Keys`. A letter outside ASCII is part
+// of a word, and has no case here.
+func segmentWords(segment string) []string {
+	var found []string
+	for at := 0; at < len(segment); {
+		small := at
+		for small < len(segment) && isCapital(segment[small]) {
+			small++
+		}
+		ends := small
+		for ends < len(segment) && isSmall(segment[ends]) {
+			ends++
+		}
+		if small-at > 1 && ends > small {
+			// The last capital opens the next word.
+			ends = small - 1
+		}
+		if ends == at {
+			at++
+			continue
+		}
+		found = append(found, segment[at:ends])
+		at = ends
+	}
+	return found
+}
+
+// isCapital answers whether a byte of a segment's word is a capital.
+func isCapital(b byte) bool { return 'A' <= b && b <= 'Z' }
+
+// isSmall answers whether a byte of a segment's word is of a letter that is
+// no capital.
+func isSmall(b byte) bool { return 'a' <= b && b <= 'z' || b >= 0x80 }
 
 // words is the words of text, between runs of white space as Unicode says.
 func words(text string) []string {

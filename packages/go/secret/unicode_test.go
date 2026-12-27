@@ -30,6 +30,22 @@ func heldRanges(holds func(rune) bool) []string {
 	return written
 }
 
+// The words a path segment is read by are the crate's.
+func TestTheWordsOfASegmentAreTheCrates(t *testing.T) {
+	for _, one := range []struct {
+		crate, key string
+		own        []string
+	}{
+		{"secret", "SEGMENT_WORDS", namingWords},
+		{"redact", "CREDENTIAL_ENDINGS", credentialEndings},
+	} {
+		crates, ok := vectors.Texts(vectors.Tables(t, one.crate)[one.key])
+		if !ok || !slices.Equal(one.own, crates) {
+			t.Errorf("%s is %v, and the crate's %v", one.key, one.own, crates)
+		}
+	}
+}
+
 // Every code point is alphabetic, lowercase, a number and white space
 // exactly where the crate's Rust says, whatever Unicode the Go that runs
 // this knows.
