@@ -118,12 +118,13 @@ to a build, so on an older one every call that needs the engine is refused
 as a `fault`.
 
 The build refuses a class or a method API 29 has not, in the packages and in
-what they take. CI compiles them with `d8`, as an application's build does, and answers the
-vectors on emulators of API 29, 33 and 35, in rounds, as Android compiles
-what has run for a while.
+what they take. CI compiles them with `d8`, as an application's build does,
+and answers the vectors on emulators of API 29, 33 and 35, in rounds, as
+Android compiles what has run for a while.
 
-Those emulators are x86_64. A phone's arm64, a device of another maker, and
-an application shrunk with R8, are not proven there.
+An application shrunk with R8, in full mode, needs no rule for them: CI
+answers the vectors so on API 35. Those emulators are x86_64. A phone's arm64
+and a device of another maker are not proven there.
 
 A call a day is made of takes, on an emulator of API 29 and of 35, once the
 runtime has compiled what it runs:
@@ -144,6 +145,12 @@ engine takes 1.3 MiB of it at rest and the full one 2.5. A playlist of 1 MB,
 or as much JSON of small objects, grows its engine to 48 MiB, and 1 MB of
 plain text to 9. There is no room for 4 MB of such JSON, or for 16 MB of
 text, which is a `fault`.
+
+[ADR-0016](../../.docs/adr/0016-the-jvm-runs-the-engines-as-bytecode.md) says
+why the engine is bytecode and no native library, with the measure of both.
+For Java servers: Endive can split the largest methods of it, which halves
+the time of a playlist on Java 11 and 25. It calls that experimental, so it
+is off.
 
 An application carries an engine whole, whichever of its components it
 uses. `just jvm package` says how large each jar is.
