@@ -2,8 +2,8 @@
 
 What the parts of a page do for a person who has no mouse, or does not see
 them: a long list walked by keys, a dialog, tabs, a notice, a field, an
-answer asked for while a person types, and a text that is not saved. It has
-no look, and names no browser type and no framework.
+answer asked for while a person types, a text that is not saved, and one that
+is copied. It has no look, and names no browser type and no framework.
 
 It answers as the Rust crate `lunarlight-parts` does, and the shared vectors
 in `vectors/parts` hold both to that.
@@ -47,6 +47,10 @@ anew.resume(mark, 600).top; // 40000, with 'row-2002' the active one
   to drop, and passes over an answer that comes too late. It sends nothing.
 - `Leaving` answers what becomes of a link, of back and of closing the tab
   while something is not saved.
+- `copy(window, text, field)` puts a text on the clipboard. Where it cannot it
+  selects the field for the person to copy by hand, and answers why:
+  `missing`, `refused`, `gesture`, `unfocused` or `failed`. Call it in the
+  listener of the press. A secret is handed over by its `expose`.
 
 Attributes are an object. One that is `undefined` is an attribute the
 element is to lose:

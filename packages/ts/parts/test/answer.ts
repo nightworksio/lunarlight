@@ -35,11 +35,13 @@ import {
     type Urgency,
     type View,
     type Way,
+    byHand,
     dialogAttributes,
     fieldAttributes,
     id,
     region,
     settle,
+    uncopied,
     written,
 } from '../src/index.ts';
 
@@ -295,6 +297,8 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     field: ['id', 'helped', 'wrong', 'required'],
     asking: ['pause_ms', 'steps'],
     leaving: ['steps'],
+    copying: ['asked'],
+    'by-hand': ['elements'],
 };
 
 /** What this package answers for `given`, by its kind. */
@@ -359,6 +363,26 @@ export function answer(given: Fields): unknown {
         case 'leaving': {
             const leaving = new Leaving();
             return steps(input).map((step) => leaveStep(leaving, step));
+        }
+        case 'copying': {
+            return list(input['asked']).map((one) => {
+                const asked = fields(one, ['there', 'focused', 'gesture', 'thrown']);
+                const gesture = asked['gesture'];
+                return uncopied(
+                    {
+                        there: asked['there'] === true,
+                        focused: asked['focused'] === true,
+                        gesture: typeof gesture === 'boolean' ? gesture : undefined,
+                    },
+                    text(asked['thrown']),
+                );
+            });
+        }
+        case 'by-hand': {
+            return list(input['elements']).map((one) => {
+                const element = fields(one, ['tag', 'type']);
+                return byHand(text(element['tag']), text(element['type']));
+            });
         }
         default:
             throw new TypeError(`no kind of case ${kind}`);

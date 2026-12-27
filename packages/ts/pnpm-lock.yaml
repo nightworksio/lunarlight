@@ -873,7 +873,11 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
-  parts: {}
+  parts:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
   problem:
     dependencies:

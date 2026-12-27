@@ -1,5 +1,15 @@
 export { Asking, type Does, STATES, type State } from './asking.ts';
 export { type Attributes, id } from './attribute.ts';
+export { type Copied, type CopyField, type CopyPage, copy, select } from './copy.ts';
+export {
+    BY_HAND,
+    type ByHand,
+    type Copying,
+    UNCOPIED,
+    type Uncopied,
+    byHand,
+    uncopied,
+} from './copying.ts';
 export { type Dialog, dialogAttributes } from './dialog.ts';
 export { type Kind, PartsError } from './error.ts';
 export { type Field, type FieldAttributes, fieldAttributes } from './field.ts';
