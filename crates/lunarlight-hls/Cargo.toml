@@ -22,6 +22,8 @@ lunarlight-http.workspace = true
 # The lines of a playlist, and the line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The address a playlist was fetched from, which may carry a credential in
 # its query, as a signed address often does.
 lunarlight-secret.workspace = true

@@ -2906,6 +2906,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde",

@@ -5,6 +5,8 @@ fn held(kinds: &[(Kind, &str, &str)]) {
     for &(kind, name, message) in kinds {
         assert_eq!(kind.name(), name);
         assert_eq!(kind.to_string(), message);
+        let id = format!("hls.kind.{name}");
+        assert_eq!(lunarlight_said::Says::said(&kind).id(), id);
         let error = Error::new(kind, "#EXTM3U\nx", 8);
         assert_eq!(error.kind(), name);
         assert_eq!(error.reason(), kind);

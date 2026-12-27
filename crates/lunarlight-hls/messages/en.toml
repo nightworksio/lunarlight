@@ -1,0 +1,160 @@
+# Why a playlist is not read, or an address in it not rewritten. A playlist is a
+# text file in the form HLS that lists the parts of a stream.
+
+# What is wrong with a playlist, or with a new address for it, in one sentence.
+
+[kind.too_large]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the playlist is longer than {$limit :integer useGrouping=never} byte}}
+* {{the playlist is longer than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many_lines]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the playlist has more than {$limit :integer useGrouping=never} line}}
+* {{the playlist has more than {$limit :integer useGrouping=never} lines}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_expanded]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A variable is a name in the playlist that stands for a text."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the playlist's variables add more than {$limit :integer useGrouping=never} byte to it}}
+* {{the playlist's variables add more than {$limit :integer useGrouping=never} bytes to it}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.encoding]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. UTF-8 is the name of an encoding."
+message = "the playlist is not UTF-8"
+
+[kind.byte_order_mark]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A byte order mark is an invisible character that says how a text is encoded."
+message = "the playlist opens with a byte order mark"
+
+[kind.control_character]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A control character is one that is not shown."
+message = "the playlist holds a control character"
+
+[kind.not_a_playlist]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. `#EXTM3U` is what each one starts with."
+message = "the text does not open with #EXTM3U"
+
+[kind.bad_tag]
+note = "A tag is a line of the playlist that starts with `#EXT`."
+message = "the tag's value is not in its form"
+
+[kind.bad_attributes]
+note = "A tag is a line of the playlist that starts with `#EXT`. An attribute is a name in it with a value."
+message = "the tag's attribute list is not well formed"
+
+[kind.repeated_attribute]
+note = "A tag is a line of the playlist that starts with `#EXT`. An attribute is a name in it with a value."
+message = "the tag names an attribute twice"
+
+[kind.repeated_tag]
+note = "A tag is a line of the playlist that starts with `#EXT`."
+message = "the tag may appear only once"
+
+[kind.mixed_kinds]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A multivariant playlist lists other playlists, and a media playlist the parts of a stream."
+message = "the playlist mixes multivariant and media playlist tags"
+
+[kind.variant_without_address]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A variant is the stream in one quality."
+message = "the variant is not followed by its address"
+
+[kind.unquoted_address]
+note = "An address is a URL in the playlist."
+message = "the address is not a quoted string"
+
+[kind.empty_address]
+note = "An address is a URL in the playlist."
+message = "the address is empty"
+
+[kind.bad_define]
+note = "A variable is a name in the playlist that stands for a text. RFC 8216 is the standard for playlists."
+message = "the variable is not defined as RFC 8216 asks"
+
+[kind.repeated_variable]
+note = "A variable is a name in the playlist that stands for a text."
+message = "the variable is defined twice"
+
+[kind.undefined_variable]
+note = "A variable is a name in the playlist that stands for a text."
+message = "the variable is not defined before it"
+
+[kind.unimported_variable]
+note = "A variable is a name in the playlist that stands for a text. A multivariant playlist lists other playlists, and defines variables for them."
+message = "the variable is not in the multivariant playlist"
+
+[kind.missing_query_parameter]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. The parameter is a name after the `?` of its URL."
+message = "the playlist's address has no value for the parameter"
+
+[kind.bad_query_parameter]
+note = "A variable is a name in the playlist that stands for a text. The parameter is a name after the `?` of a URL."
+message = "the parameter's value cannot be a variable's"
+
+[kind.relative_base]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A scheme is what a URL starts with, such as `https`."
+message = "the playlist's address has no scheme"
+
+[kind.bad_replacement]
+note = "An address is a URL in the playlist."
+message = "the new address would not read back as itself"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.unread]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = "The playlist cannot be read."
+
+[explained.what.not_a_playlist]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = "The address does not answer with an HLS playlist."
+
+[explained.what.media]
+note = "A media playlist lists the parts of a stream."
+message = "The media playlist cannot be read."
+
+[explained.what.unwritten]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = "The playlist cannot be rewritten."
+
+[explained.means.unwritten]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = "The playlist was not rewritten, and nothing of it was served."
+
+[explained.todo.larger]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. The limit is one of the application."
+message = "Check that the address is the playlist you meant, or raise the limit if it is."
+
+[explained.todo.not_a_playlist]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound."
+message = "Check that the address is the stream's playlist, and not a page or an error."
+
+[explained.todo.unimported_variable]
+note = "A variable is a name in the playlist that stands for a text. A multivariant playlist lists other playlists, and defines variables for them."
+message = "Read it with the variables of the multivariant playlist it was reached from."
+
+[explained.todo.query_parameter]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A parameter is a name after the `?` of its URL."
+message = "Read it with the address it was fetched from, the parameters it names included."
+
+[explained.todo.relative_base]
+note = "A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A scheme is what a URL starts with, such as `https`."
+message = "Give the whole address the playlist was fetched from, with its scheme."
+
+[explained.todo.bad_replacement]
+note = "An address is a URL in the playlist. A variable is a name in the playlist that stands for a text."
+message = "Give each address a replacement that is one line of text with no quote, control character or variable in it."

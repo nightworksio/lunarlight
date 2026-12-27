@@ -1,9 +1,10 @@
 //! Why a text is not a playlist this crate reads, or an address not
 //! rewritten, and where.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a playlist, or with an address it was to be
 /// rewritten with. None of them holds a part of the playlist, as no
@@ -124,53 +125,37 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit: 1 } => f.write_str("the playlist is longer than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the playlist is longer than {limit} bytes"),
-            Self::TooManyLines { limit: 1 } => f.write_str("the playlist has more than 1 line"),
-            Self::TooManyLines { limit } => {
-                write!(f, "the playlist has more than {limit} lines")
-            }
-            Self::TooExpanded { limit: 1 } => {
-                f.write_str("the playlist's variables add more than 1 byte to it")
-            }
-            Self::TooExpanded { limit } => write!(
-                f,
-                "the playlist's variables add more than {limit} bytes to it"
-            ),
-            Self::Encoding => f.write_str("the playlist is not UTF-8"),
-            Self::ByteOrderMark => f.write_str("the playlist opens with a byte order mark"),
-            Self::ControlCharacter => f.write_str("the playlist holds a control character"),
-            Self::NotAPlaylist => f.write_str("the text does not open with #EXTM3U"),
-            Self::BadTag => f.write_str("the tag's value is not in its form"),
-            Self::BadAttributes => f.write_str("the tag's attribute list is not well formed"),
-            Self::RepeatedAttribute => f.write_str("the tag names an attribute twice"),
-            Self::RepeatedTag => f.write_str("the tag may appear only once"),
-            Self::MixedKinds => {
-                f.write_str("the playlist mixes multivariant and media playlist tags")
-            }
-            Self::VariantWithoutAddress => {
-                f.write_str("the variant is not followed by its address")
-            }
-            Self::UnquotedAddress => f.write_str("the address is not a quoted string"),
-            Self::EmptyAddress => f.write_str("the address is empty"),
-            Self::BadDefine => f.write_str("the variable is not defined as RFC 8216 asks"),
-            Self::RepeatedVariable => f.write_str("the variable is defined twice"),
-            Self::UndefinedVariable => f.write_str("the variable is not defined before it"),
-            Self::UnimportedVariable => {
-                f.write_str("the variable is not in the multivariant playlist")
-            }
-            Self::MissingQueryParameter => {
-                f.write_str("the playlist's address has no value for the parameter")
-            }
-            Self::BadQueryParameter => f.write_str("the parameter's value cannot be a variable's"),
-            Self::RelativeBase => f.write_str("the playlist's address has no scheme"),
-            Self::BadReplacement => f.write_str("the new address would not read back as itself"),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::TooExpanded { limit } => messages::kind_too_expanded(limit),
+            Self::Encoding => messages::kind_encoding(),
+            Self::ByteOrderMark => messages::kind_byte_order_mark(),
+            Self::ControlCharacter => messages::kind_control_character(),
+            Self::NotAPlaylist => messages::kind_not_a_playlist(),
+            Self::BadTag => messages::kind_bad_tag(),
+            Self::BadAttributes => messages::kind_bad_attributes(),
+            Self::RepeatedAttribute => messages::kind_repeated_attribute(),
+            Self::RepeatedTag => messages::kind_repeated_tag(),
+            Self::MixedKinds => messages::kind_mixed_kinds(),
+            Self::VariantWithoutAddress => messages::kind_variant_without_address(),
+            Self::UnquotedAddress => messages::kind_unquoted_address(),
+            Self::EmptyAddress => messages::kind_empty_address(),
+            Self::BadDefine => messages::kind_bad_define(),
+            Self::RepeatedVariable => messages::kind_repeated_variable(),
+            Self::UndefinedVariable => messages::kind_undefined_variable(),
+            Self::UnimportedVariable => messages::kind_unimported_variable(),
+            Self::MissingQueryParameter => messages::kind_missing_query_parameter(),
+            Self::BadQueryParameter => messages::kind_bad_query_parameter(),
+            Self::RelativeBase => messages::kind_relative_base(),
+            Self::BadReplacement => messages::kind_bad_replacement(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line ends at `\n`.
 impl Reason for Kind {
