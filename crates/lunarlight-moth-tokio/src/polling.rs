@@ -1,15 +1,14 @@
-//! The queues kept in a table of the database, polled from a timer.
+//! The queues a process keeps itself, polled from a timer.
 
 use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_clock::{Clock, Timer};
+use lunarlight_clock::Timer;
 use lunarlight_moth::Level;
 use lunarlight_port::{Raced, first};
-use lunarlight_queue::{Queues, SqlQueue};
-use lunarlight_store::Sql;
+use lunarlight_queue::{Backlog, Queues};
 
 use crate::notes::Notes;
 use crate::task::isolated;
@@ -20,20 +19,19 @@ use crate::task::isolated;
 /// batch, as more are due.
 ///
 /// A poll is not cut by `stop`: the messages it claimed are handled and
-/// settled, and no other poll begins. A poll that fails, the database gone
+/// settled, and no other poll begins. A poll that fails, its store gone
 /// for a while, is noted and tried again after the pause; one whose
 /// consumer panicked is noted, and the message it held is due again once
 /// its claim is over, its try counted, as one whose consumer stopped is.
-pub(crate) async fn poll<S, C, T>(
-    queue: Arc<SqlQueue<S, C>>,
+pub(crate) async fn poll<B, T>(
+    queue: Arc<B>,
     queues: Arc<Queues>,
     timer: &T,
     pause: Duration,
     stop: impl Future<Output = ()>,
     notes: &Notes,
 ) where
-    S: Sql + Send + 'static,
-    C: Clock + Send + 'static,
+    B: Backlog + Send + ?Sized + 'static,
     T: Timer,
 {
     let mut stop = pin!(stop);
@@ -71,4 +69,5 @@ pub(crate) async fn poll<S, C, T>(
 }
 
 #[cfg(test)]
+#[cfg(feature = "host")]
 mod tests;

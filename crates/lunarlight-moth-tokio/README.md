@@ -146,8 +146,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   and `HostError`, why it did not open or serve.
 - `Server`, a process that opens nothing: it serves a request, a stream,
   a WebSocket and a scheduled job as `Host` does, where
-  `listen_address` says or on any other address, and refuses
-  an application that consumes a queue.
+  `listen_address` says or on any other address. It polls the queues it
+  is handed, in a key-value store or in its memory, and refuses an
+  application that consumes a queue where it is handed none.
 - `Queued`, a sink for the application's lines that writes them on a
   thread of its own, and loses those its output does not take in time.
 
@@ -170,7 +171,7 @@ architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
 for the choice of HTTP/1.1 or HTTP/2 by a connection's first bytes.
 
 It names `moth`, `moth-queue`, whose consumers it says it runs, `queue`,
-whose table it polls, and the kit's native adapters, `files-std` among
+whose table or other backlog it polls, and the kit's native adapters, `files-std` among
 them.
 
 ## Moth

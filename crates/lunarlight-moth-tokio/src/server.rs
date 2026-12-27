@@ -7,7 +7,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Hold, Line, Runs};
+use lunarlight_moth::{App, Hold, Level, Line, Runs};
+use lunarlight_moth_queue::{AppQueues as _, Consumers};
+use lunarlight_queue::{Backlog, DynBacklog};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use tokio::net::TcpListener;
@@ -17,10 +19,16 @@ use crate::connections::{Connections, GRACE, Terms};
 use crate::error::HostError;
 use crate::jobs;
 use crate::notes::Notes;
+use crate::polling;
 use crate::serve::{self, Background};
+use crate::task::stopped;
+use crate::timer::TokioTimer;
+
+/// The line a server writes as it starts over queues a stop empties.
+const FORGETS: &str = "the queues are kept in memory: a stop loses every message they hold, those set aside among them";
 
 /// A native process that serves an application and opens nothing for it: no
-/// database, no egress and no queue.
+/// database, no egress and no queue but the one it is [handed](Self::queue).
 ///
 /// It serves a request, a stream, a WebSocket and a scheduled job as a
 /// `Host` does, its connections held by the same [`Connections`]. What the
@@ -45,6 +53,8 @@ use crate::serve::{self, Background};
 /// ```
 pub struct Server {
     terms: Terms,
+    /// What it polls, and how long it waits after a poll that found little.
+    queue: Option<(Arc<dyn DynBacklog + Send>, Duration)>,
     notes: Notes,
 }
 
@@ -75,6 +85,7 @@ impl Server {
                 connections: Connections::new(),
                 grace: GRACE,
             },
+            queue: None,
             notes: Notes::new(),
         }
     }
@@ -93,6 +104,35 @@ impl Server {
     #[must_use]
     pub fn grace(mut self, grace: Duration) -> Self {
         self.terms.grace = grace;
+        self
+    }
+
+    /// The same, polling `queue` for the messages of the queues the
+    /// application consumes, at once again where a poll took a whole batch and
+    /// after `pause` otherwise. The application sends with a clone of it that
+    /// its context holds.
+    ///
+    /// It is a queue in a key-value store the program opened, or one in its
+    /// memory, whose messages a stop loses: a line at `warning` says so as the
+    /// server starts.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_clock::SystemClock;
+    /// use lunarlight_moth_tokio::Server;
+    /// use lunarlight_queue::KvQueue;
+    ///
+    /// let queue = KvQueue::in_memory(SystemClock, Duration::from_secs(60))?;
+    /// let server = Server::new().queue(Arc::new(queue), Duration::from_secs(1));
+    /// # drop(server);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn queue<B: Backlog + Send + 'static>(mut self, queue: Arc<B>, pause: Duration) -> Self {
+        let queue: Arc<dyn DynBacklog + Send> = queue;
+        self.queue = Some((queue, pause));
         self
     }
 
@@ -138,9 +178,10 @@ impl Server {
     ///
     /// The application is given this machine's source of random bytes for
     /// its requests' ids and started, its start steps run; its scheduled
-    /// jobs are fired at the instants their schedules fire; and each
-    /// connection is served as [`Connections`] says. Once `stop` is done,
-    /// no connection is accepted and no job begins, and what is under way
+    /// jobs are fired at the instants their schedules fire; the queue the
+    /// server was handed is polled and each message handed to its consumer;
+    /// and each connection is served as [`Connections`] says. Once `stop` is
+    /// done, no connection is accepted, no job or poll begins, and what is under way
     /// is given its grace. The process's panics are written where the
     /// server's lines are, through the application's redactor, once it
     /// started.
@@ -148,23 +189,41 @@ impl Server {
     /// # Errors
     ///
     /// [`HostError::Start`] where the application did not start, one that
-    /// consumes a queue among them: with no database there is none to poll,
-    /// and a consumer nothing is handed to would be found out by the
-    /// messages that pile up. Nothing is served then.
+    /// consumes a queue among them where the server was handed none to poll: a
+    /// consumer nothing is handed to would be found out by the messages that
+    /// pile up. Nothing is served then.
     pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
         self,
         app: App<C, K>,
         listener: TcpListener,
         stop: impl Future<Output = ()>,
     ) -> Result<(), HostError> {
-        let Self { terms, notes } = self;
+        let Self {
+            terms,
+            queue,
+            notes,
+        } = self;
         let app = app.random(SystemRandom).clock(SystemClock);
-        let runs = Runs::nothing().jobs().afterwards().streams();
-        let app = app.start(runs).await;
-        let app = Arc::new(app.map_err(HostError::Start)?);
+        let mut runs = Runs::nothing().jobs().afterwards().streams();
+        if let Some((queue, _)) = &queue {
+            runs = runs.feature::<Consumers>();
+            if !queue.lasts() {
+                notes.write(Level::Warning, FORGETS);
+            }
+        }
+        let mut app = app.start(runs).await.map_err(HostError::Start)?;
         notes.panics(&app);
+        let queues = app.take_queues();
+        let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
-        let tasks = jobs::spawned(&app, &told, &notes);
+        let mut tasks = jobs::spawned(&app, &told, &notes);
+        if let (Some((queue, pause)), Some(queues)) = (queue, queues) {
+            let (told, notes) = (told.clone(), notes.clone());
+            tasks.spawn(async move {
+                let queues = Arc::new(queues);
+                polling::poll(queue, queues, &TokioTimer, pause, stopped(told), &notes).await;
+            });
+        }
         let background = Background { tasks, stopping };
         serve::listening(app, listener, stop, background, terms, &notes).await;
         Ok(())

@@ -37,8 +37,8 @@ pub enum HostError {
     /// The application did not start: a start step of its own failed, or
     /// the one that lays the queues' table out; a route of it takes what
     /// nothing gives; or it keeps what this process does not run, as the
-    /// consumers of its queues where a [`Server`](crate::Server) has no
-    /// database to poll.
+    /// consumers of its queues where a [`Server`](crate::Server) was handed
+    /// no queue to poll.
     Start(StartError),
 }
 
