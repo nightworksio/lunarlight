@@ -54,6 +54,23 @@ let twice = folded([closed.clone(), closed]);
 assert_eq!(twice[0].said().as_deref(), Some("this happened 2 times"));
 ```
 
+A problem that ended some work part-way says what each step came to, so a
+program reads what cannot be undone. It may also say where it stands, by a
+`State`, and what else there is to try, each a `Remedy`:
+
+<!-- from: crates/lunarlight-problem/src/problem.rs -->
+
+```rust
+let problem = Problem::new(ACME_E0001, "The order was not sent.", "m", "t").with_steps([
+    Step::new("charge", Came::Done).lasting(),
+    Step::new("label", Came::Failed).because("unreachable"),
+    Step::new("mail", Came::NotReached),
+]);
+```
+
+An application whose clients read another form than a problem document
+implements `Wire`, and hands it to what answers its requests.
+
 In PHP, an application's exception implements `Explain`:
 
 <!-- from: bindings/php/tests/ProblemClassesTest.php -->

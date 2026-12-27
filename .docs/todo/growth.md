@@ -142,9 +142,11 @@ pull request of its own or a stack of them.
 ## Problems, keys and proofs
 
 - [ ] **P9.145 `problem`: a state, several remedies, steps, and what a
-      code itself means.** (agent: `lunarlight-extractor`, L) With them,
-      a mark for a detail withheld, and a wire form an application
-      chooses.
+      code itself means.** (agent: `lunarlight-extractor`, L) `Remedy`,
+      `Step` and `State`, each remedy and step a sentence of its own or a
+      text, `Code::means`, `marking_detail` for a detail withheld, and
+      `Wire`, the form an application chooses, which `moth`'s `App::wire`
+      takes. In Rust, TypeScript, PHP, Go and C, with vectors.
 - [x] **P9.146 `webauthn`: the FIDO Metadata Service, and roots for each
       model.** (agent: `lunarlight-extractor`, L) `Models` holds an
       attestation to the roots of the model it names and refuses one
