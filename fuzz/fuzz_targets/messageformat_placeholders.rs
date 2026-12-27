@@ -19,6 +19,11 @@
 //! the same syntax give each mismatch a place within the text it is about,
 //! as many whichever of the two is the source, by the rule of every syntax
 //! and by that of its own.
+//! With the first words of the text for the keys an application passes, Laravel's
+//! placeholders are in their order and none overlaps another, compared with
+//! themselves they differ in nothing, and with those of the half of the text
+//! in as many whichever of the two is the source. With no keys they are read
+//! and compared as they are without.
 //! Read leniently, the text gives marks in its order, none overlapping
 //! another, each within it on the boundaries of its characters.
 //! Read as i18next with its first two characters for the delimiters of a
@@ -40,8 +45,8 @@
 use libfuzzer_sys::fuzz_target;
 use lunarlight_messageformat::laravel::{self, Choice, ChoiceFinding, Condition, Extent};
 use lunarlight_messageformat::placeholder::{
-    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare, i18next_with,
-    lenient,
+    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare, compare_laravel,
+    compare_laravel_with, i18next_with, laravel_with, lenient,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -83,6 +88,7 @@ fuzz_target!(|data: &[u8]| {
         half -= 1;
     }
     let other = &text[..half];
+    passed(text, other);
     if let Some(given) = read(other, style.find(other)) {
         for mismatches in [compare(&found, &given), style.compare(&found, &given)] {
             for mismatch in mismatches {
@@ -106,6 +112,36 @@ fuzz_target!(|data: &[u8]| {
         );
     }
 });
+
+/// Laravel's placeholders of `text` and `other`, for an application that
+/// passes the first words of `text`.
+fn passed(text: &str, other: &str) {
+    let plain = Style::Laravel.find(text);
+    assert_eq!(laravel_with(text, &[]), plain);
+    let keys: Vec<&str> = text.split_whitespace().take(3).collect();
+    let (Some(asked), Some(given)) = (
+        read(text, laravel_with(text, &keys)),
+        read(other, laravel_with(other, &keys)),
+    ) else {
+        return;
+    };
+    let mut end = 0;
+    for placeholder in &asked {
+        let span = placeholder.span.clone();
+        assert!(end <= span.start && span.start < span.end, "{span:?}");
+        assert!(text[span.clone()].starts_with(':'), "{span:?}");
+        end = span.end;
+    }
+    assert!(compare_laravel_with(&asked, &asked, &keys).is_empty());
+    assert_eq!(
+        compare_laravel_with(&asked, &given, &keys).len(),
+        compare_laravel_with(&given, &asked, &keys).len()
+    );
+    assert_eq!(
+        compare_laravel_with(&asked, &given, &[]),
+        compare_laravel(&asked, &given)
+    );
+}
 
 /// The placeholders that were read, after a refusal, if any, was found to
 /// be in its place and to say its reason.
