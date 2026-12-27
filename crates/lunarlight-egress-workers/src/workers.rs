@@ -78,6 +78,11 @@ async fn dialed(
 ) -> Result<Box<dyn DynStream>, HttpError> {
     let place = dial.place();
     let failed = |unanswered, why: &str| HttpError::new(unanswered, &place, why);
+    // `Egress` asks this too, and a dial made without it is held to its
+    // secrets' hosts all the same, as a handshake is.
+    if let Some(refused) = dial.misdirects() {
+        return Err(HttpError::misdirecting(&place, refused));
+    }
     if let Some(why) = undialable(&dial) {
         return Err(failed(UnansweredKind::Refused, why));
     }
