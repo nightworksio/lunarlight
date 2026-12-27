@@ -36,6 +36,9 @@ import {
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { keptAsAscii } from '@nightworksio/lunarlight-idna';
 import { Address } from '@nightworksio/lunarlight-ip';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * What is wrong with a text that is no host on a list, by its name in every language: a fault of
@@ -46,18 +49,19 @@ import { Address } from '@nightworksio/lunarlight-ip';
  */
 export type HostFault = HostNameFault | 'address' | 'unreached';
 
-/** What each fault that is not a name's says, as a sentence without its full stop. */
-const SAYS: Readonly<Record<'address' | 'unreached', string>> = {
-    address: 'the host is not written as an address is',
-    unreached: 'the host has an A-label no client reaches',
-};
-
 /**
  * What is wrong with a text refused for `fault`, as a sentence without its full stop and without
  * the byte it is at. A name's fault is said in the host name's own words.
  */
-function says(fault: HostFault): string {
-    return fault === 'address' || fault === 'unreached' ? SAYS[fault] : hostNameSays(fault);
+function says(fault: HostFault): Message {
+    switch (fault) {
+        case 'address':
+            return messages.hostAddress();
+        case 'unreached':
+            return messages.hostUnreached();
+        default:
+            return messages.hostName(hostNameSays(fault));
+    }
 }
 
 /**
@@ -70,7 +74,7 @@ export class HostError extends RefusedAt<HostFault> {
 
     /** @internal */
     constructor(kind: HostFault, at: number) {
-        super(kind, says(kind), at);
+        super(kind, says(kind).english, at);
     }
 }
 
@@ -184,7 +188,7 @@ function addressOf(text: string): Address | undefined {
  * and not what the entry says: an entry that is not a host may be a whole URL, and a URL may carry
  * a credential.
  */
-export class BoundError extends Error {
+export class BoundError extends Error implements Says {
     override readonly name = 'BoundError';
     /** The kind of the error, the name it has in every language. It has one; `reason` says what is wrong. */
     readonly kind = 'not_a_host';
@@ -197,12 +201,14 @@ export class BoundError extends Error {
      * name, the byte the host name's check names; otherwise 0, where the host begins.
      */
     readonly at: number;
+    /** What it says in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(place: number, reason: HostFault, at: number) {
-        super(
-            `host number ${place} a secret is bound to is not a name or an address on its own: ${says(reason)}, at byte ${at}`,
-        );
+        const message = messages.boundNotAHost(place, says(reason), at);
+        super(message.english);
+        this.said = message.said;
         this.place = place;
         this.reason = reason;
         this.at = at;
@@ -220,7 +226,7 @@ export type MisdirectedKind = 'hostless' | 'unlisted' | 'plain';
  * matched in, and holds no value: a secret's name is what it is shown as wherever it would be, and
  * a host is what a resolver is asked for in the open.
  */
-export class Misdirected {
+export class Misdirected implements Says {
     /**
      * Why the secret is not sent: `hostless`, where the request's URL has no host that every reader
      * of it finds, or one that is not written as a name or an address is; `unlisted`, where the
@@ -236,24 +242,30 @@ export class Misdirected {
      * not shown.
      */
     readonly host: string | undefined;
-    readonly #said: string;
+    readonly #message: Message;
 
     /** @internal */
     constructor(
         kind: MisdirectedKind,
         secretName: string | undefined,
         host: string | undefined,
-        said: string,
+        refusal: Message,
     ) {
         this.kind = kind;
         this.secretName = secretName;
         this.host = host;
-        this.#said = secretName === undefined ? said : `${said}, in the secret ${secretName}`;
+        this.#message =
+            secretName === undefined ? refusal : messages.misdirectedNamed(refusal, secretName);
     }
 
     /** Why the secret is not sent, as a sentence without its full stop: the secret's name and the host, and no value. */
     toString(): string {
-        return this.#said;
+        return this.#message.english;
+    }
+
+    /** What it says in no language. */
+    get said(): Said {
+        return this.#message.said;
     }
 }
 
@@ -377,30 +389,15 @@ export class Bound {
     ): Misdirected | undefined {
         const read = host === undefined ? undefined : hostOrFault(host);
         if (!(read instanceof Host)) {
-            return new Misdirected(
-                'hostless',
-                name,
-                undefined,
-                'a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds',
-            );
+            return new Misdirected('hostless', name, undefined, messages.misdirectedHostless());
         }
         const to = read.toString();
         if (!this.#lists(read)) {
-            return new Misdirected(
-                'unlisted',
-                name,
-                to,
-                `a secret bound to hosts goes to no other, and ${to} is not one of them`,
-            );
+            return new Misdirected('unlisted', name, to, messages.misdirectedUnlisted(to));
         }
         return secure || this.#plain
             ? undefined
-            : new Misdirected(
-                  'plain',
-                  name,
-                  to,
-                  `a secret bound to hosts goes over https alone, and the request to ${to} is plain http`,
-              );
+            : new Misdirected('plain', name, to, messages.misdirectedPlain(to));
     }
 
     /** Whether `host` is one of the hosts. */

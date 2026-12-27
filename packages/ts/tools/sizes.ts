@@ -442,7 +442,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `bytes`', what an A-label writes `idna`'s and an address `ip`'s.
     // Raised for the tables a word is read by, Unicode's Alphabetic and Lowercase and its numbers,
     // the crate's own: near 6,500 of it, and the two patterns made of them.
-    secret: 11_000,
+    // Raised for the id and the arguments of each refusal.
+    secret: 11_600,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,

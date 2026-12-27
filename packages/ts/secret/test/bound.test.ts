@@ -441,3 +441,17 @@ test('a vector of bound hosts is answered by its shape, as workerd asks it', () 
     expect(() => answer({ hosts: [], more: 1 })).toThrow('does not know how to answer more');
     expect(() => answer({ bound: [], more: 1 })).toThrow('does not know how to answer more');
 });
+
+test('a refusal says the message it is made of', () => {
+    const secret = Secret.named('API_KEY', VALUE).onlyTo(['api.example']);
+    expect(JSON.stringify(secret.misdirected('evil.example', true)?.said)).toBe(
+        '{"id":"secret.misdirected.named","arguments":{"refusal":' +
+            '{"id":"secret.misdirected.unlisted","arguments":{"host":"evil.example"}},' +
+            '"name":"API_KEY"}}',
+    );
+    const refused = thrown(() => Bound.of(['api.example', '']));
+    expect(refused instanceof BoundError && JSON.stringify(refused.said)).toBe(
+        '{"id":"secret.bound.not_a_host","arguments":{"place":2,"fault":' +
+            '{"id":"secret.host.name","arguments":{"fault":"the host name is empty"}},"at":0}}',
+    );
+});
