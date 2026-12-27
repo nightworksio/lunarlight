@@ -44,7 +44,7 @@
             "private": null
           }
         ],
-        "counted": null,
+        "counted": 3,
         "etag": null,
         "last_modified": null,
         "whole": true
