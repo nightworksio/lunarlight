@@ -47,6 +47,8 @@ use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
+#[cfg(feature = "signin")]
+mod accounts;
 #[cfg(feature = "crypto")]
 mod crypto;
 #[cfg(feature = "files")]
@@ -73,6 +75,8 @@ mod staged;
 
 #[doc(inline)]
 pub use crate::suite;
+#[cfg(feature = "signin")]
+pub use accounts::{accounts_conformance, first_password};
 #[cfg(feature = "crypto")]
 pub use crypto::{
     box_sealer_conformance, key_agreement_conformance, push_sealer_conformance, sealer_conformance,

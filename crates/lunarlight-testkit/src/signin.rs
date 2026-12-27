@@ -12,8 +12,9 @@ use crate::awaited::awaited;
 use crate::held::Held;
 
 /// An [`Accounts`] in memory: each account it is asked to add is
-/// `account-1`, `account-2` and on, one to an address. It can be told to
-/// fail.
+/// `account-1`, `account-2` and on, one to an address. It passes
+/// [`accounts_conformance`](crate::conformance::accounts_conformance) as an
+/// application's own do. It can be told to fail.
 #[derive(Debug, Default)]
 pub struct FakeAccounts {
     held: Held<Book>,
