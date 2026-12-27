@@ -22,6 +22,9 @@ const DISCARDED: &str =
 const FORGOTTEN: &str =
     "DELETE FROM lunarlight_queue WHERE queue = ?1 AND state = 'done' AND settled_at < ?2";
 
+const CLEARED: &str = "DELETE FROM lunarlight_queue WHERE queue = ?1 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'done' AND visible_at < ?2 AND settled_at < ?2 ORDER BY visible_at LIMIT 2)";
+const CLEARED_POSTGRES: &str = "DELETE FROM lunarlight_queue WHERE queue = $1 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'done' AND visible_at < $2 AND settled_at < $2 ORDER BY visible_at LIMIT 2 FOR UPDATE SKIP LOCKED)";
+
 /// A clock a thousand seconds past the epoch.
 fn clock() -> FakeClock {
     let clock = FakeClock::default();
@@ -172,6 +175,33 @@ fn a_verdict_is_written_where_the_claim_still_holds() {
             )],
         ]
     );
+    sql.finish().unwrap();
+}
+
+#[test]
+fn a_message_that_is_done_lets_go_of_what_was_done_long_ago() {
+    let delivery = Delivery::new(id("n-1"), "{}", 1);
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .answering([(DONE, Answer::changed(0)), (CLEARED, Answer::changed(2))])
+        .answering([(DONE, Answer::changed(1))]);
+    let while_of = |seconds| queue(&sql).remembering(Duration::from_secs(seconds));
+    // The answer is the verdict's own, whatever was let go of.
+    let settled = now(while_of(999).settle(&mail(), &delivery, &Verdict::Done));
+    assert_eq!(settled, Ok(false));
+    let bound = vec!["mail".into(), Value::Integer(1_000)];
+    assert_eq!(sql.sent()[0][1], Statement::change(CLEARED, bound));
+    // Nothing was done before the clock began.
+    let settled = now(while_of(1_000).settle(&mail(), &delivery, &Verdict::Done));
+    assert_eq!(settled, Ok(true));
+    sql.finish().unwrap();
+}
+
+#[test]
+fn postgres_waits_for_nobody_to_let_go_of_what_was_done() {
+    let sql = ScriptedSql::new(Dialect::Postgres);
+    let cleared = queue(&sql).cleared(&mail(), 86_400_001).unwrap();
+    assert_eq!(cleared.sql, CLEARED_POSTGRES);
+    assert_eq!(cleared.params[1], Value::Integer(1), "a day is remembered");
     sql.finish().unwrap();
 }
 
@@ -377,7 +407,7 @@ fn a_message_is_claimed_for_a_while_that_is_more_than_none() {
     let least = SqlQueue::new(&sql, clock(), Duration::from_millis(1)).unwrap();
     assert_eq!(
         format!("{least:?}"),
-        "SqlQueue { visibility: 1, batch: 10, .. }"
+        "SqlQueue { visibility: 1, remembered: 86400000, batch: 10, .. }"
     );
     sql.finish().unwrap();
 }

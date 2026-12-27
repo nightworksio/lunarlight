@@ -38,7 +38,10 @@
 //!
 //! A message whose work is done keeps its row, without its message, so
 //! that the same id sent again is not taken for a new message, until it
-//! is let go of. A message set aside keeps its row with its message and
+//! is let go of. Each message that is done lets go of the two oldest that
+//! were done longer ago than the queue remembers, in the transaction that
+//! says so, so the table keeps no more of them than are done in that while,
+//! and an older table empties as it is used. A message set aside keeps its row with its message and
 //! its reason, until it is taken up again or let go of.
 
 use std::fmt;
@@ -93,6 +96,10 @@ const fn passing_over(dialect: Dialect) -> &'static str {
         Dialect::Postgres => " FOR UPDATE SKIP LOCKED",
     }
 }
+
+/// How many rows of messages done long ago a message that is done lets go of:
+/// more than the one it leaves, so that what is over grows less.
+const LET_GO: u32 = 2;
 
 /// `duration` in whole milliseconds, held to the largest integer every
 /// host carries exactly.
@@ -180,6 +187,7 @@ pub struct SqlQueue<S, C> {
     sql: S,
     clock: C,
     visibility: i64,
+    remembered: i64,
     batch: u32,
 }
 
@@ -188,6 +196,7 @@ impl<S, C> fmt::Debug for SqlQueue<S, C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SqlQueue")
             .field("visibility", &self.visibility)
+            .field("remembered", &self.remembered)
             .field("batch", &self.batch)
             .finish_non_exhaustive()
     }
@@ -218,7 +227,9 @@ impl std::error::Error for NoVisibility {}
 impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// The queue in the table `lunarlight_queue` of `sql`, its time read
     /// from `clock`, each message claimed for `visibility` and ten in each
-    /// batch. Nothing is asked of the database until the queue is used;
+    /// batch. The id of one that is done is remembered for a day, so that one
+    /// sent again is known: see [`remembering`](Self::remembering). Nothing is
+    /// asked of the database until the queue is used;
     /// [`lay_out`](Self::lay_out) makes the table.
     ///
     /// # Errors
@@ -233,6 +244,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             sql,
             clock,
             visibility,
+            remembered: millis(Duration::from_hours(24)),
             batch: 10,
         })
     }
@@ -242,6 +254,19 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     #[must_use]
     pub fn batch(mut self, most: u32) -> Self {
         self.batch = most.max(1);
+        self
+    }
+
+    /// The same, remembering the id of a message that is done for `wanted`: one
+    /// sent again under it in that while is not kept, and one sent after it may
+    /// be a new message.
+    ///
+    /// The queue lets go of older ones itself, some with each message that is
+    /// done. [`forget`](Self::forget) lets go of all of them at once. With
+    /// [`Duration::MAX`] they are kept until it is called.
+    #[must_use]
+    pub fn remembering(mut self, wanted: Duration) -> Self {
+        self.remembered = millis(wanted);
         self
     }
 
@@ -397,7 +422,30 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                 )
             }
         };
-        Ok(changed(&self.sql, written, params).await? > 0)
+        let mut statements = vec![Statement::change(written, params)];
+        if matches!(verdict, Verdict::Done) {
+            statements.extend(self.cleared(queue, now));
+        }
+        // The first is the verdict's, whatever was let go of beside it.
+        let answers = self.sql.transaction(statements).await?;
+        Ok(Answer::first(answers).changed > 0)
+    }
+
+    /// The statement that lets go of the oldest rows of `queue` whose work was
+    /// done longer before `now` than is remembered, or none where nothing can
+    /// have been.
+    ///
+    /// The index of what is due finds them: a row that is done keeps the end of
+    /// its last claim, which is near the instant it was done at.
+    fn cleared(&self, queue: &QueueName, now: i64) -> Option<Statement> {
+        let before = now.saturating_sub(self.remembered);
+        let (name, at) = (self.at(1), self.at(2));
+        let cleared = format!(
+            "DELETE FROM lunarlight_queue WHERE queue = {name} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'done' AND visible_at < {at} AND settled_at < {at} ORDER BY visible_at LIMIT {LET_GO}{})",
+            passing_over(self.sql.dialect())
+        );
+        let params = vec![queue.as_str().into(), Value::Integer(before)];
+        (before > 0).then(|| Statement::change(cleared, params))
     }
 
     /// The queues whose name begins with `start` that have a message due, at
