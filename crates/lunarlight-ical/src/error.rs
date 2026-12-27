@@ -2,6 +2,11 @@
 
 use std::fmt;
 
+use lunarlight_lines::on_line;
+use lunarlight_said::Message;
+
+use crate::messages;
+
 /// What is wrong with a calendar file, or with a calendar to be written.
 ///
 /// None holds a part of the file: a value may be anything its author wrote,
@@ -105,61 +110,55 @@ impl Kind {
             Self::Control => "control",
         }
     }
+}
 
-    /// The limit the file passed, for a kind that is one.
-    const fn most(self) -> Option<usize> {
+impl Kind {
+    /// What is wrong, without where or how much: `a line is longer than is
+    /// read`.
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { most }
-            | Self::LineTooLong { most }
-            | Self::TooManyComponents { most }
-            | Self::TooManyProperties { most }
-            | Self::TooManyParams { most }
-            | Self::TooDeep { most } => Some(most),
-            _ => None,
+            Self::TooLarge { .. } => messages::kind_too_large(),
+            Self::LineTooLong { .. } => messages::kind_line_too_long(),
+            Self::TooManyComponents { .. } => messages::kind_too_many_components(),
+            Self::TooManyProperties { .. } => messages::kind_too_many_properties(),
+            Self::TooManyParams { .. } => messages::kind_too_many_params(),
+            Self::TooDeep { .. } => messages::kind_too_deep(),
+            Self::NotText => messages::kind_not_text(),
+            Self::Syntax => messages::kind_syntax(),
+            Self::Unclosed => messages::kind_unclosed(),
+            Self::Mismatched => messages::kind_mismatched(),
+            Self::Outside => messages::kind_outside(),
+            Self::Empty => messages::kind_empty(),
+            Self::NotCalendar => messages::kind_not_calendar(),
+            Self::Several => messages::kind_several(),
+            Self::Value => messages::kind_value(),
+            Self::EndAndDuration => messages::kind_end_and_duration(),
+            Self::Zone => messages::kind_zone(),
+            Self::Year => messages::kind_year(),
+            Self::Name => messages::kind_name(),
+            Self::Control => messages::kind_control(),
         }
     }
 
-    /// What the limit counts, for a kind that is one, as one and as many,
-    /// so that a message says `1 level` and `2 levels`.
-    const fn units(self) -> [&'static str; 2] {
-        match self {
-            Self::TooManyComponents { .. } => ["component", "components"],
-            Self::TooManyProperties { .. } => ["property", "properties"],
-            Self::TooManyParams { .. } => ["value", "values"],
-            Self::TooDeep { .. } => ["level", "levels"],
-            _ => ["byte", "bytes"],
-        }
+    /// What is wrong, and the limit the file passed for a kind that is one:
+    /// `, which is 2 levels`.
+    fn within(self) -> Message<'static> {
+        let what = self.message();
+        let what = match self {
+            Self::TooLarge { most } | Self::LineTooLong { most } => {
+                messages::part_bytes(&what, most)
+            }
+            Self::TooManyComponents { most } => messages::part_components(&what, most),
+            Self::TooManyProperties { most } => messages::part_properties(&what, most),
+            Self::TooManyParams { most } => messages::part_values(&what, most),
+            Self::TooDeep { most } => messages::part_levels(&what, most),
+            _ => return what,
+        };
+        what.into_owned()
     }
 }
 
-/// What is wrong, without where or how much: `a line is longer than is
-/// read`.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLarge { .. } => "the file is larger than is read",
-            Self::LineTooLong { .. } => "a line is longer than is read",
-            Self::TooManyComponents { .. } => "the file has more components than are read",
-            Self::TooManyProperties { .. } => "the file has more properties than are read",
-            Self::TooManyParams { .. } => "the file has more parameter values than are read",
-            Self::TooDeep { .. } => "components nest deeper than is read",
-            Self::NotText => "a line is not UTF-8",
-            Self::Syntax => "a line is not a content line",
-            Self::Unclosed => "a component is not ended",
-            Self::Mismatched => "an END ends no component begun",
-            Self::Outside => "a property is outside every component",
-            Self::Empty => "the file holds no calendar",
-            Self::NotCalendar => "a component outside every other is not a VCALENDAR",
-            Self::Several => "the file holds more than one calendar",
-            Self::Value => "a value cannot be read or written as its type",
-            Self::EndAndDuration => "an event has both an end and a duration",
-            Self::Zone => "a time zone is neither defined nor known",
-            Self::Year => "a time is outside the years 0 to 9999",
-            Self::Name => "a name is not letters, digits and -",
-            Self::Control => "a value holds a control character",
-        })
-    }
-}
+lunarlight_said::says!(Kind);
 
 /// Why a calendar was refused, and where.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -210,20 +209,18 @@ impl Error {
     }
 }
 
-/// `line 3: a line is longer than is read, which is 4096 bytes`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(line) = self.line {
-            write!(f, "line {line}: ")?;
-        }
-        write!(f, "{}", self.kind)?;
-        match (self.kind.most(), self.kind.units()) {
-            (Some(1), [one, _]) => write!(f, ", which is 1 {one}"),
-            (Some(most), [_, many]) => write!(f, ", which is {most} {many}"),
-            (None, _) => Ok(()),
+impl Error {
+    /// `line 3: a line is longer than is read, which is 4096 bytes`.
+    fn message(&self) -> Message<'static> {
+        let what = self.kind.within();
+        match self.line {
+            Some(line) => on_line(line, &what).into_owned(),
+            None => what,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 /// The kind and the line, each a field of its own, as a log reads them.
 impl fmt::Debug for Error {
@@ -293,6 +290,13 @@ mod tests {
         for (kind, unit) in counted {
             assert!(Error::whole(kind).to_string().ends_with(unit), "{kind}");
         }
-        assert_eq!(Kind::Value.most(), None);
+        assert_eq!(
+            Error::whole(Kind::Value).to_string(),
+            "a value cannot be read or written as its type"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::on(Kind::TooDeep { most: 6 }, 3)).json(),
+            r#"{"id":"lines.on_line","arguments":{"line":3,"fault":{"id":"ical.part.levels","arguments":{"what":{"id":"ical.kind.too_deep","arguments":{}},"most":6}}}}"#
+        );
     }
 }

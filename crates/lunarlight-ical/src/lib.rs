@@ -213,6 +213,9 @@ mod expand;
 mod freebusy;
 mod limits;
 mod line;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
@@ -241,3 +244,12 @@ pub use text::{escaped, unescaped};
 pub use tree::{Component, Param, Property};
 pub use value::{Duration, Period, When};
 pub use vtimezone::time_zone;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused calendar into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -1,0 +1,179 @@
+# Why a calendar file is not read or not written. It holds a calendar in
+# components, such as an event, and each component holds properties.
+
+# What is wrong, without where or how much.
+
+[kind.too_large]
+note = "A calendar file holds a calendar and its events, a property on each line."
+message = "the file is larger than is read"
+
+[kind.line_too_long]
+note = "A calendar file holds a calendar and its events, a property on each line."
+message = "a line is longer than is read"
+
+[kind.too_many_components]
+note = "A component is a part of a calendar file, such as an event, and holds properties."
+message = "the file has more components than are read"
+
+[kind.too_many_properties]
+note = "A component is a part of a calendar file, such as an event, and holds properties."
+message = "the file has more properties than are read"
+
+[kind.too_many_params]
+note = "A parameter says more of a property, such as the time zone of a time."
+message = "the file has more parameter values than are read"
+
+[kind.too_deep]
+note = "A component is a part of a calendar file, such as an event, and holds properties."
+message = "components nest deeper than is read"
+
+[kind.not_text]
+note = "A calendar file holds a calendar and its events, a property on each line. UTF-8 is the name of an encoding."
+message = "a line is not UTF-8"
+
+[kind.syntax]
+note = "A calendar file holds a calendar and its events, a property on each line. The standard calls such a line a content line."
+message = "a line is not a content line"
+
+[kind.unclosed]
+note = "A component is a part of a calendar file, such as an event, and holds properties."
+message = "a component is not ended"
+
+[kind.mismatched]
+note = "A component is a part of a calendar file, such as an event, and holds properties. END is the word the file ends one with."
+message = "an END ends no component begun"
+
+[kind.outside]
+note = "A component is a part of a calendar file, such as an event, and holds properties."
+message = "a property is outside every component"
+
+[kind.empty]
+note = "A calendar file holds a calendar and its events, a property on each line."
+message = "the file holds no calendar"
+
+[kind.not_calendar]
+note = "A component is a part of a calendar file, such as an event, and holds properties. VCALENDAR is the word the file names a calendar by."
+message = "a component outside every other is not a VCALENDAR"
+
+[kind.several]
+note = "A calendar file holds a calendar and its events, a property on each line."
+message = "the file holds more than one calendar"
+
+[kind.value]
+note = "A value is what a property holds, such as a date."
+message = "a value cannot be read or written as its type"
+
+[kind.end_and_duration]
+note = "It is said of an event in a calendar."
+message = "an event has both an end and a duration"
+
+[kind.zone]
+note = "A time zone is such as Europe/Amsterdam."
+message = "a time zone is neither defined nor known"
+
+[kind.year]
+note = "It is said of a time in a calendar."
+message = "a time is outside the years 0 to 9999"
+
+[kind.name]
+note = "It is the name of a component, a property or a parameter."
+message = "a name is not letters, digits and -"
+
+[kind.control]
+note = "A control character is one that is not shown."
+message = "a value holds a control character"
+
+# How much of it is read, each part a sentence that begins with the one before.
+
+[part.bytes]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} byte}}
+* {{{$what}, which is {$most :integer useGrouping=never} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.components]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} component}}
+* {{{$what}, which is {$most :integer useGrouping=never} components}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.properties]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} property}}
+* {{{$what}, which is {$most :integer useGrouping=never} properties}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.values]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} value}}
+* {{{$what}, which is {$most :integer useGrouping=never} values}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.levels]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} level}}
+* {{{$what}, which is {$most :integer useGrouping=never} levels}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.read]
+note = "A calendar file holds a calendar and its events, a property on each line."
+message = "The calendar file cannot be read."
+
+[explained.write]
+note = "A calendar file holds a calendar and its events, a property on each line."
+message = "The calendar cannot be written."
+
+[explained.unwritten]
+note = "It is what follows from the calendar not being written."
+message = "No calendar file was written."
+
+[explained.todo.not_text]
+note = "UTF-8 is the name of an encoding, which a program asks for when it saves a file."
+message = "Save the calendar as UTF-8, and send it again."
+
+[explained.todo.calendar]
+note = "It is said to whoever sent the file."
+message = "Check that it is the calendar file you meant, holding one calendar."
+
+[explained.todo.name]
+note = "A component is a part of a calendar file, such as an event, and holds properties."
+message = "Name each component, property and parameter with letters, digits and -."
+
+[explained.todo.zone]
+note = "A VTIMEZONE is the component that describes a time zone, and stays as it is."
+message = "Define the zone in the file with a VTIMEZONE, or name one the time zone database has."
+
+[explained.todo.year]
+note = "It is said of a time in a calendar."
+message = "Give a time between the years 0 and 9999."
+
+[explained.todo.control]
+note = "A control character is one that is not shown, and to escape it is to write it as other characters."
+message = "Take the control characters out of the value, or write it as a text, which escapes them."

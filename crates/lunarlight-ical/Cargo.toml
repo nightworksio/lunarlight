@@ -19,7 +19,11 @@ problem = ["dep:lunarlight-problem"]
 jiff.workspace = true
 # A date counted in days from 1970 and back, and a month's days.
 lunarlight-calendar.workspace = true
+# A line a fault is on, named as every reader names one.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A wall-clock time placed in a zone, the times the clocks skip read as RFC
 # 5545 reads them.
 lunarlight-schedule.workspace = true

@@ -1,15 +1,9 @@
 //! A calendar that cannot be read or written, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that a file passes a limit.
-const LARGER: &str = file::larger(Held::Read);
-
-/// What it means that a calendar was not written: nothing of it is.
-const UNWRITTEN: &str = "No calendar file was written.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -19,60 +13,65 @@ impl Explain for Error {
             | Kind::TooManyComponents { .. }
             | Kind::TooManyProperties { .. }
             | Kind::TooManyParams { .. }
-            | Kind::TooDeep { .. } => (READ, LARGER, SPLIT),
+            | Kind::TooDeep { .. } => (
+                messages::explained_read(),
+                said::larger(Held::Read),
+                said::split(),
+            ),
             Kind::NotText => (
-                READ,
-                UNREAD,
-                "Save the calendar as UTF-8, and send it again.",
+                messages::explained_read(),
+                said::unread(),
+                messages::explained_todo_not_text(),
             ),
             Kind::Empty | Kind::NotCalendar | Kind::Several => (
-                READ,
-                UNREAD,
-                "Check that it is the calendar file you meant, holding one calendar.",
+                messages::explained_read(),
+                said::unread(),
+                messages::explained_todo_calendar(),
             ),
             Kind::Name => (
-                WRITE,
-                UNWRITTEN,
-                "Name each component, property and parameter with letters, digits and -.",
+                messages::explained_write(),
+                messages::explained_unwritten(),
+                messages::explained_todo_name(),
             ),
             Kind::Zone => (
-                READ,
-                UNREAD,
-                "Define the zone in the file with a VTIMEZONE, or name one the time zone database has.",
+                messages::explained_read(),
+                said::unread(),
+                messages::explained_todo_zone(),
             ),
             Kind::Year => (
-                WRITE,
-                UNWRITTEN,
-                "Give a time between the years 0 and 9999.",
+                messages::explained_write(),
+                messages::explained_unwritten(),
+                messages::explained_todo_year(),
             ),
             Kind::Control => (
-                WRITE,
-                UNWRITTEN,
-                "Take the control characters out of the value, or write it as a text, which escapes them.",
+                messages::explained_write(),
+                messages::explained_unwritten(),
+                messages::explained_todo_control(),
             ),
             Kind::Syntax
             | Kind::Unclosed
             | Kind::Mismatched
             | Kind::Outside
             | Kind::Value
-            | Kind::EndAndDuration => (READ, UNREAD, REPAIR),
+            | Kind::EndAndDuration => (messages::explained_read(), said::unread(), said::repair()),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
-/// What it is that a file was refused.
-const READ: &str = "The calendar file cannot be read.";
-
-/// What it is that a calendar was refused for writing.
-const WRITE: &str = "The calendar cannot be written.";
-
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, REPAIR, SPLIT, UNREAD};
+
     use super::*;
     use jiff::Timestamp;
 
     use crate::{Calendar, Event, Limits, Property, Window};
+
+    const UNWRITTEN: &str = "No calendar file was written.";
+    const READ: &str = "The calendar file cannot be read.";
+    const WRITE: &str = "The calendar cannot be written.";
+    const LARGER: &str = file::larger(Held::Read);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

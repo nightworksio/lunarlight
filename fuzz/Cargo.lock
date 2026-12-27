@@ -1311,6 +1311,8 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-calendar",
+ "lunarlight-lines",
+ "lunarlight-said",
  "lunarlight-schedule",
 ]
 
