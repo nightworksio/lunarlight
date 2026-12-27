@@ -1169,6 +1169,9 @@ importers:
 
   url:
     dependencies:
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

@@ -2,8 +2,10 @@
 // it by the same standard, with the parts the Rust crate `lunarlight-url` holds told apart where
 // the platform's API runs them together, and its login and query withheld wherever it is shown.
 
+import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { REDACTED, inspectedAsRedacted, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
+import { platformInvalid } from './messages.ts';
 import { SPECIAL_SCHEMES } from './tables.ts';
 
 /** What a URL's host is, as the crate's `Host` tells them apart. */
@@ -16,13 +18,17 @@ export interface Host {
 }
 
 /** Why a text is no URL. The platform says no more than that, so neither does this. */
-export class UrlError extends Error {
+export class UrlError extends Error implements Says {
     override readonly name = 'UrlError';
     /** The kind of refusal: the platform tells no two apart. */
     readonly kind = 'invalid';
+    /** What it says, in no language. */
+    readonly said: Said;
 
     constructor() {
-        super('the text is no URL');
+        const message = platformInvalid();
+        super(message.english);
+        this.said = message.said;
     }
 }
 

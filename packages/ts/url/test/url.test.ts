@@ -72,6 +72,7 @@ test('a URL is joined against its base', () => {
     expect(() => Url.parse('no scheme')).toThrow('the text is no URL');
     const error = new UrlError();
     expect([error.name, error.kind]).toEqual(['UrlError', 'invalid']);
+    expect(error.said.id).toBe('url.platform.invalid');
 });
 
 test('a login is shown by nothing but what exposes it', () => {

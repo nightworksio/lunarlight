@@ -42,6 +42,11 @@ message = "de poort is geen getal van 0 tot en met 65535"
 state = "draft"
 source = "bc7ec46f4d109235"
 
+[platform.invalid]
+message = "de tekst is geen URL"
+state = "draft"
+source = "dc94f5eee5403427"
+
 [explained.what]
 message = "Een URL kon niet worden gelezen."
 state = "draft"
