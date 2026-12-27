@@ -8,9 +8,11 @@ use lunarlight_locale::Tag;
 use lunarlight_messageformat::{FindingKind as Compared, Message, Syntax};
 use lunarlight_said::Marking;
 
-use crate::fit::{fits, uses};
+use crate::fit::{fits, introduced, uses};
 use crate::settings::within;
-use crate::{Catalog, Declared, Entry, SETTINGS, SOURCE, State, Translated, Translation};
+use crate::{
+    ArgumentKind, Catalog, Declared, Entry, Holds, SETTINGS, SOURCE, State, Translated, Translation,
+};
 
 /// Something about a catalog someone should look at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -29,6 +31,13 @@ pub enum FindingKind {
     /// The message writes an argument with a function for another kind of
     /// one.
     MisusedArgument,
+    /// The message declares a text and does not say whose it is, so a
+    /// sentence of our own could be handed over as one and stay in English
+    /// in every language.
+    UnsaidText,
+    /// The message shows somebody else's words and does not introduce them,
+    /// so they read as its own.
+    BareWords,
     /// The message is one a stranger reads in English, and declares an
     /// argument that is private.
     PrivateInSentence,
@@ -65,6 +74,8 @@ impl FindingKind {
             Self::UndeclaredArgument => "undeclared_argument",
             Self::UnusedArgument => "unused_argument",
             Self::MisusedArgument => "misused_argument",
+            Self::UnsaidText => "unsaid_text",
+            Self::BareWords => "bare_words",
             Self::PrivateInSentence => "private_in_sentence",
             Self::OtherArguments => "other_arguments",
             Self::UnknownGroup => "unknown_group",
@@ -254,6 +265,16 @@ impl<'c> Checked<'c> {
                 self.find(FindingKind::PrivateInSentence, SOURCE, id, what);
             }
         }
+        for declared in entry.arguments() {
+            let text = matches!(declared.kind(), ArgumentKind::Text | ArgumentKind::List);
+            if text && declared.holds().is_none() {
+                let what = format!(
+                    "${} is a text, and says neither that it holds a name nor somebody else's words; a sentence of our own is a message",
+                    declared.name()
+                );
+                self.find(FindingKind::UnsaidText, SOURCE, id, what);
+            }
+        }
         let english = "en".parse::<Tag>().ok();
         let Some(message) = self.read(SOURCE, id, entry.message(), english.as_ref()) else {
             return;
@@ -280,6 +301,7 @@ impl<'c> Checked<'c> {
             }
         }
         self.misused(SOURCE, entry, &message);
+        self.bare(SOURCE, entry, &message);
         self.english.insert(id, message);
     }
 
@@ -298,6 +320,23 @@ impl<'c> Checked<'c> {
                     function.name
                 );
                 self.find(FindingKind::MisusedArgument, file, entry.id(), what);
+            }
+        }
+    }
+
+    /// Finds each of somebody else's words that `message` shows as if they
+    /// were its own. Words nobody is shown need no introduction.
+    fn bare(&mut self, file: &str, entry: &Entry, message: &Message) {
+        let shown = |declared: &&Declared| {
+            declared.holds() == Some(Holds::Words) && declared.marking() == Marking::Public
+        };
+        for declared in entry.arguments().iter().filter(shown) {
+            if !introduced(message, declared.name()) {
+                let what = format!(
+                    "${} is somebody else's words, and no colon or quote introduces them",
+                    declared.name()
+                );
+                self.find(FindingKind::BareWords, file, entry.id(), what);
             }
         }
     }
@@ -370,6 +409,7 @@ impl<'c> Checked<'c> {
                 self.find(FindingKind::OtherArguments, file, id, what);
             }
             self.misused(file, entry, &message);
+            self.bare(file, entry, &message);
         }
         let source = entry.source();
         if translated.source() != source {

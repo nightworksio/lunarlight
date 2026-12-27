@@ -27,12 +27,17 @@ is not what its messages are written as.
    each word that is a name is, for somebody who does not read the code.
 2. Declare each argument with its kind and with `shown`. A text a stranger
    sent, a path on the machine and another service's words are `private`;
-   a name of the program's own is `public`.
-3. Run `cargo run -p lunarlight-check -- messages --write`.
-4. Give the error a method `message(&self) -> Message<'_>` that calls the
+   a name of the program's own is `public`. A text says what it `holds`: a
+   `name`, or the `words` of somebody else, which the message introduces by a
+   colon or in quotes.
+3. Give a sentence of our own as a message, of the kind `message`. As a text
+   it would stay in English in every language, so an argument that says
+   neither is refused.
+4. Run `cargo run -p lunarlight-check -- messages --write`.
+5. Give the error a method `message(&self) -> Message<'_>` that calls the
    functions, and `lunarlight_said::says!(TheError);`, which writes its
    `Display` and its `Says`.
-5. Explain it with `Problem::saying`, and give the error itself to
+6. Explain it with `Problem::saying`, and give the error itself to
    `detailed`.
 
 A problem's document writes its three texts in English for whoever called,

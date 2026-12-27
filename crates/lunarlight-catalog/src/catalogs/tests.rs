@@ -26,7 +26,12 @@ fn catalog(prefix: &str, english: &str, arguments: &str, others: &[(&str, &str, 
 }
 
 fn argument(name: &str, kind: &str) -> String {
-    format!("arguments.{name} = {{ kind = \"{kind}\", shown = \"public\" }}")
+    let holds = if matches!(kind, "text" | "list") {
+        ", holds = \"name\""
+    } else {
+        ""
+    };
+    format!("arguments.{name} = {{ kind = \"{kind}\", shown = \"public\"{holds} }}")
 }
 
 /// What `said` is in the language `tag`, and which language that is.

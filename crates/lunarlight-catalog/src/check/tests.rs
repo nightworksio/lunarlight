@@ -97,6 +97,26 @@ fn a_function_for_another_kind_is_found_in_each_language() {
     );
 }
 
+#[test]
+fn a_function_is_held_to_the_kind_it_writes() {
+    let of = |kind: &str| format!("arguments.n = {{ kind = \"{kind}\", shown = \"public\" }}");
+    let priced = english("{$n :percent}", &of("decimal"));
+    assert_eq!(found("", &priced, None), Vec::<String>::new());
+    for (kind, function) in [
+        ("decimal", "date"),
+        ("message", "string"),
+        ("bytes", "integer"),
+    ] {
+        let text = english(&format!("{{$n :{function}}}"), &of(kind));
+        assert_eq!(
+            found("", &text, None),
+            [format!(
+                "misused_argument en.toml: acme.a: $n is a {kind}, which :{function} does not write"
+            )]
+        );
+    }
+}
+
 /// A variant is looked into as a message is, however many there are.
 #[test]
 fn a_function_for_another_kind_is_found_in_each_variant() {
@@ -127,6 +147,15 @@ fn a_translation_has_the_arguments_and_the_markup_of_its_english() {
 }
 
 #[test]
+fn a_translation_that_cannot_be_read_is_found_in_its_file() {
+    let said = found("", &english("{$n}", COUNT), Some(&dutch("{$n", "{$n}")));
+    assert_ne!(said, Vec::<String>::new());
+    for one in said {
+        assert!(one.starts_with("bad_message nl.toml: acme.a: "), "{one}");
+    }
+}
+
+#[test]
 fn what_is_left_to_translate_is_no_fault() {
     let two = "[a]\nnote = \"n\"\nmessage = \"open\"\n[b]\nnote = \"n\"\nmessage = \"m\"\n";
     let nl = "[a]\nmessage = \"open\"\nstate = \"draft\"\nsource = \"old\"\n";
@@ -150,6 +179,8 @@ fn what_is_left_to_translate_is_no_fault() {
         FindingKind::UndeclaredArgument,
         FindingKind::UnusedArgument,
         FindingKind::MisusedArgument,
+        FindingKind::UnsaidText,
+        FindingKind::BareWords,
         FindingKind::PrivateInSentence,
         FindingKind::OtherArguments,
         FindingKind::UnknownGroup,
@@ -159,8 +190,9 @@ fn what_is_left_to_translate_is_no_fault() {
         FindingKind::UnknownId,
         FindingKind::Unwritable,
     ];
-    assert_eq!(faults.map(FindingKind::is_fault), [true; 13]);
+    assert_eq!(faults.map(FindingKind::is_fault), [true; 15]);
     assert_eq!(FindingKind::Unwritable.name(), "unwritable");
+    assert_eq!(FindingKind::DroppedId.name(), "dropped_id");
 }
 
 #[test]
@@ -225,9 +257,49 @@ fn a_finding_is_read_by_its_parts() {
 }
 
 #[test]
+fn a_text_says_whose_it_is() {
+    let nobody = english(
+        "{$n}",
+        "arguments.n = { kind = \"text\", shown = \"public\" }",
+    );
+    assert_eq!(
+        found("", &nobody, None),
+        [
+            "unsaid_text en.toml: acme.a: $n is a text, and says neither that it holds a name nor somebody else's words; a sentence of our own is a message"
+        ]
+    );
+    let words = "arguments.n = { kind = \"text\", shown = \"public\", holds = \"words\" }";
+    assert_eq!(
+        found("", &english("{$n}", words), None),
+        [
+            "bare_words en.toml: acme.a: $n is somebody else's words, and no colon or quote introduces them"
+        ]
+    );
+}
+
+/// Words within a plural, and after markup, are held to it too.
+#[test]
+fn words_are_introduced_wherever_they_are_shown() {
+    let declared = "arguments.n = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\
+                    arguments.m = { kind = \"whole\", shown = \"public\" }";
+    let plural = |other: &str| {
+        format!(".input {{$m :integer}}\n.match $m\none {{{{it: {{$n}}}}}}\n* {{{{{other}}}}}")
+    };
+    for (other, kinds) in [
+        ("they: {$n}", 0),
+        ("they {$n}", 1),
+        ("they: {#b}{$n}{/b}", 0),
+        ("they {#b}{$n}{/b}", 1),
+    ] {
+        let text = english(&plural(other), declared);
+        assert_eq!(found("", &text, None).len(), kinds, "{other}");
+    }
+}
+
+#[test]
 fn a_sentence_has_no_private_argument() {
-    let declared = "arguments.n = { kind = \"text\", shown = \"private\" }\n\
-                    arguments.m = { kind = \"text\", shown = \"public\" }";
+    let declared = "arguments.n = { kind = \"text\", shown = \"private\", holds = \"name\" }\n\
+                    arguments.m = { kind = \"text\", shown = \"public\", holds = \"name\" }";
     let text = english("{$n} {$m}", declared);
     assert_eq!(
         found("sentences = [\"a\"]\n", &text, None),

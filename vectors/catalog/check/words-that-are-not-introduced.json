@@ -1,0 +1,35 @@
+{
+  "component": "catalog",
+  "case": "check/words-that-are-not-introduced",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[alone]\nnote = \"n\"\nmessage = '{$said}'\narguments.said = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\n[colon]\nnote = \"n\"\nmessage = 'it answered: {$said}'\narguments.said = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\n[quote]\nnote = \"n\"\nmessage = 'it answered “{$said}”'\narguments.said = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\n[quoted]\nnote = \"n\"\nmessage = 'it answered {$said :lunarlight:quoted}'\narguments.said = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\n[once]\nnote = \"n\"\nmessage = 'it answered: {$said}, or {$said}'\narguments.said = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\n[private]\nnote = \"n\"\nmessage = '{$said}'\narguments.said = { kind = \"text\", shown = \"private\", holds = \"words\" }\n\n[translated]\nnote = \"n\"\nmessage = 'it said: {$said}'\narguments.said = { kind = \"text\", shown = \"public\", holds = \"words\" }\n\n",
+      "nl.toml": "[alone]\nmessage = '{$said}'\nstate = \"reviewed\"\nsource = \"2b1c7367c82b6cf6\"\n\n[colon]\nmessage = 'het antwoordde : {$said}'\nstate = \"reviewed\"\nsource = \"efe983f9acdba463\"\n\n[quote]\nmessage = 'het antwoordde „{$said}”'\nstate = \"reviewed\"\nsource = \"7cd64f36cdd1092c\"\n\n[quoted]\nmessage = 'het antwoordde {$said :lunarlight:quoted}'\nstate = \"reviewed\"\nsource = \"e0a3b0f4ef829322\"\n\n[once]\nmessage = 'het antwoordde: {$said}'\nstate = \"reviewed\"\nsource = \"47a035b397352c39\"\n\n[private]\nmessage = '{$said}'\nstate = \"reviewed\"\nsource = \"2b1c7367c82b6cf6\"\n\n[translated]\nmessage = '{$said} is gezegd'\nstate = \"reviewed\"\nsource = \"90b15321c762c09e\"\n\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "bare_words",
+        "file": "en.toml",
+        "id": "acme.alone"
+      },
+      {
+        "kind": "bare_words",
+        "file": "en.toml",
+        "id": "acme.once"
+      },
+      {
+        "kind": "bare_words",
+        "file": "nl.toml",
+        "id": "acme.alone"
+      },
+      {
+        "kind": "bare_words",
+        "file": "nl.toml",
+        "id": "acme.translated"
+      }
+    ]
+  }
+}

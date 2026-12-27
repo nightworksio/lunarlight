@@ -1,0 +1,24 @@
+{
+  "component": "catalog",
+  "case": "check/a-text-of-nobody",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"n\"\nmessage = 'not read: {$fault}'\narguments.fault = { kind = \"text\", shown = \"public\" }\n\n[b]\nnote = \"n\"\nmessage = '{$list} are gone'\narguments.list = { kind = \"list\", shown = \"private\" }\n\n[c]\nnote = \"n\"\nmessage = '{$name} is gone'\narguments.name = { kind = \"text\", shown = \"public\", holds = \"name\" }\n\n[d]\nnote = \"n\"\nmessage = '{$n} are gone'\narguments.n = { kind = \"whole\", shown = \"public\" }\n\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "unsaid_text",
+        "file": "en.toml",
+        "id": "acme.a"
+      },
+      {
+        "kind": "unsaid_text",
+        "file": "en.toml",
+        "id": "acme.b"
+      }
+    ]
+  }
+}

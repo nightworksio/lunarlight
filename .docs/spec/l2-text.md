@@ -158,6 +158,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   English, a date or a currency, is refused and not written otherwise.
 - `:lunarlight:quoted` writes a text in double quotes with what hides in
   it escaped, as Rust's `Debug` does.
+- A text says whose it is, by `holds`: a `name`, the same in every language,
+  or somebody else's `words`, which a colon or a quote introduces wherever
+  they are shown. `check` finds one that says neither, and words that are
+  bare. A sentence of our own is an argument of the kind `message`.
 - `Catalogs` holds the messages of several catalogs, a later one's in the
   place of an earlier one's of the same id, and refuses one with a fault.
   `render` puts a `Said` into a language: that one, what is left of it as

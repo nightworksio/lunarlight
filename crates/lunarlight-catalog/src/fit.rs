@@ -61,3 +61,39 @@ pub(crate) fn used(expression: &Expression) -> Option<(&str, Option<&Function>)>
 pub(crate) fn fits(kind: ArgumentKind, function: &Function) -> bool {
     functions(kind).contains(&function.name.as_str())
 }
+
+/// Whether each place `message` writes the argument `name` introduces it: by
+/// a colon before it or a quote it opens in, or as [`QUOTED`] writes it.
+pub(crate) fn introduced(message: &Message, name: &str) -> bool {
+    let mut waiting = vec![message.pattern()];
+    while let Some(pattern) = waiting.pop() {
+        let mut before = "";
+        for part in pattern {
+            let text = std::mem::take(&mut before);
+            match part {
+                Part::Text(written) => before = &written.text,
+                Part::Expression(expression) => {
+                    if let Some((written, function)) = used(expression)
+                        && written == name
+                        && function.is_none_or(|function| function.name != QUOTED)
+                        && !text.trim_end().ends_with(OPENING)
+                    {
+                        return false;
+                    }
+                }
+                Part::Select(select) => {
+                    waiting.extend(select.variants.iter().map(|variant| &*variant.pattern));
+                }
+                Part::Markup(_) => before = text,
+            }
+        }
+    }
+    true
+}
+
+/// What the text before somebody else's words ends in: a colon, as wide as
+/// Chinese and Japanese write it too, or a quote that opens.
+const OPENING: [char; 12] = [
+    ':', '\u{ff1a}', '"', '\'', '`', '\u{201c}', '\u{201e}', '\u{2018}', '\u{201a}', '\u{ab}',
+    '\u{bb}', '\u{300c}',
+];

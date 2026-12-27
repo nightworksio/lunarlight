@@ -72,6 +72,10 @@ fn a_message_that_is_not_written_so_is_refused_at_its_line() {
             "en.toml:1: a.B: this is no name of a part of an id or of an argument",
         ),
         (
+            "[a.bC]\nnote = \"n\"\nmessage = \"m\"",
+            "en.toml:1: a.bC: this is no name of a part of an id or of an argument",
+        ),
+        (
             "[a.note]\nnote = \"n\"\nmessage = \"m\"",
             "en.toml:1: a.note: this is no name of a part of an id or of an argument",
         ),
@@ -86,6 +90,10 @@ fn a_message_that_is_not_written_so_is_refused_at_its_line() {
         (
             "[a]\nnote = \"n\"\nmessage = \"m\"\narguments.b = { kind = \"text\", shown = \"yes\" }",
             "en.toml:4: a.arguments.b.shown: the word is none of those its key takes",
+        ),
+        (
+            "[a]\nnote = \"n\"\nmessage = \"m\"\narguments.b = { kind = \"text\", shown = \"public\", holds = \"mine\" }",
+            "en.toml:4: a.arguments.b.holds: the word is none of those its key takes",
         ),
         // No argument is left unmarked.
         (

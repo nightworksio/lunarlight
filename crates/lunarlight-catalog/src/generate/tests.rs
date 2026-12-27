@@ -12,9 +12,14 @@ const RUST: &str = "[[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n";
 
 /// Why no code is written for one message with an argument `x` of `kind`.
 fn refused(message: &str, kind: &str) -> String {
+    let holds = if kind == "text" {
+        ", holds = \"name\""
+    } else {
+        ""
+    };
     let english = format!(
         "[a]\nnote = \"n\"\nmessage = '''{message}'''\n\
-         arguments.x = {{ kind = \"{kind}\", shown = \"public\" }}\n"
+         arguments.x = {{ kind = \"{kind}\", shown = \"public\"{holds} }}\n"
     );
     let found = catalog(RUST, &english).code().unwrap_err();
     let [one] = &found[..] else {

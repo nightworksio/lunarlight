@@ -106,7 +106,8 @@ mod tests {
                 "en.toml:3: a.message: the value is of another type than its key takes",
             ]
         );
-        let [_, means, _, detail] = said(&[("catalog.toml", "prefix = \n")], limits);
+        let [what, means, _, detail] = said(&[("catalog.toml", "prefix = \n")], limits);
+        assert_eq!(what, "The file is not TOML as this application reads it.");
         assert_eq!(means, "Nothing in the file was read.");
         assert_eq!(
             detail,
