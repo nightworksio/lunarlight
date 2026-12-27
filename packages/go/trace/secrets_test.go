@@ -117,3 +117,60 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 		}
 	}
 }
+
+// Go's own client sends the export, and may be led elsewhere by its answer.
+func TestAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(t *testing.T) {
+	url, err := secret.NewNamed("COLLECTOR_URL", address).OnlyTo(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := secret.NewBound(host, "cdn.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := secret.NewNamed("COLLECTOR_KEY", "Bearer "+token).BoundTo(hosts.OverPlain())
+	endpoint, err := trace.JSONEndpoint(url, trace.SecretHeader{Name: "authorization", Value: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer endpoint.Close()
+	tracer, err := trace.NewTracer("notes", endpoint, redactor(), trace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tracer.Close()
+	span, err := tracer.Begin("GET /notes", trace.Server, nil)
+	if err != nil || span == nil {
+		t.Fatalf("no span was begun: %v", err)
+	}
+	if err := span.End(); err != nil {
+		t.Fatal(err)
+	}
+	export, err := tracer.Take()
+	if err != nil || export == nil {
+		t.Fatalf("nothing was taken: %v", err)
+	}
+	sameSecret(t, "address", url, export.URL())
+	for _, header := range export.Headers() {
+		if header.Name == "authorization" {
+			sameSecret(t, "authorization", key, header.Value.Secrets()[0])
+		}
+	}
+}
+
+// sameSecret fails t where handed is not given, by its value, its name and
+// the hosts it is bound to.
+func sameSecret(t *testing.T, what string, given, handed secret.Secret) {
+	t.Helper()
+	name, _ := given.Name()
+	if other, named := handed.Name(); !named || other != name {
+		t.Errorf("the export's %s is named %q", what, other)
+	}
+	bound, _ := given.Bound()
+	if other, tied := handed.Bound(); !tied || !other.Equal(bound) {
+		t.Errorf("the export's %s is %v", what, other)
+	}
+	if handed.Expose() != given.Expose() {
+		t.Errorf("the export's %s has another value", what)
+	}
+}

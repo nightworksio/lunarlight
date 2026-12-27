@@ -128,7 +128,9 @@ fn a_rule_of_a_connection_or_a_session_is_never_null() {
     });
     let judge = egress::Egress::new("{}").unwrap();
     let dial = json!({ "host": "192.88.99.10", "port": 443, "tls": true });
-    never_null("a dial", &dial, &["held"], |dial| done(judge.dialing(dial)));
+    never_null("a dial", &dial, &["held"], |dial| {
+        done(judge.dialing(dial, &[]))
+    });
     let opened = json!({ "url": "wss://192.88.99.10/" });
     never_null(
         "a handshake",

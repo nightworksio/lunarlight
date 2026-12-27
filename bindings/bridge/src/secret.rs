@@ -31,6 +31,13 @@
 //! host's own, which hold their own binding, asks the engine what a list
 //! of hosts says and which host a request goes to, so every language takes
 //! and refuses the same entries.
+//!
+//! They cross beside the value ([`Secret::bound_to`]) to every operation that
+//! says a host may connect or send. The host sends what it was let send, so
+//! the engine is the last that can refuse a secret to a host it is not bound
+//! to. The refusal is a [`Failure`] of kind `misdirected`, whose detail is the
+//! `reason`, `hostless`, `unlisted` or `plain`, the name of the `secret` and
+//! the `host` it would have gone to, each `null` where there is none.
 
 use std::fmt;
 
@@ -91,6 +98,74 @@ impl Secret {
         }
     }
 
+    /// The same secret, sent only to `hosts`, over plain `http` too where
+    /// `plain`, and only where what it was bound to before lets it go too.
+    ///
+    /// # Errors
+    ///
+    /// As [`hosts`].
+    pub fn bound_to<S: AsRef<str>>(self, hosts: &[S], plain: bool) -> Result<Self, Failure> {
+        let hosts = bound(hosts)?;
+        let bound = if plain { hosts.over_plain() } else { hosts };
+        Ok(Self(self.0.bound_to(bound)))
+    }
+
+    /// The same secret, bound to the hosts the JSON list of texts at `hosts`
+    /// writes, as [`bound_to`](Self::bound_to) binds it: how a binding that
+    /// hands a list over as one text does.
+    ///
+    /// # Errors
+    ///
+    /// As [`listed`].
+    pub fn bound_to_listed(self, hosts: &str, plain: bool) -> Result<Self, Failure> {
+        let given: Vec<String> = failure::read(hosts)?;
+        self.bound_to(&given, plain)
+    }
+
+    /// The hosts it is bound to, in the order [`hosts`] lists
+    /// them, and whether it goes to them over plain `http` too, where it is
+    /// bound to any.
+    #[must_use]
+    pub fn bound(&self) -> Option<(Vec<String>, bool)> {
+        self.0.bound().map(|bound| {
+            let hosts = bound.hosts().map(ToString::to_string).collect();
+            (hosts, bound.takes_plain())
+        })
+    }
+
+    /// What [`bound`](Self::bound) answers, as JSON, `{ "hosts", "plain" }`:
+    /// for a binding that hands it back as one text.
+    #[must_use]
+    pub fn bound_written(&self) -> Option<String> {
+        let (hosts, plain) = self.bound()?;
+        Some(failure::written(
+            &serde_json::json!({ "hosts": hosts, "plain": plain }),
+        ))
+    }
+
+    /// The whole of `text` as one secret, bound to where all of it may go,
+    /// under the name of the one secret in it.
+    #[cfg(feature = "trace")]
+    pub(crate) fn of_whole(text: &lunarlight_secret::SecretText) -> Self {
+        let mut secrets = text.secrets();
+        let name = match (secrets.next(), secrets.next()) {
+            (Some(only), None) => only.name(),
+            _ => None,
+        };
+        let whole: lunarlight_secret::Secret<Vec<u8>> =
+            lunarlight_secret::Secret::named_if(name, text.expose().as_bytes());
+        Self(match text.bound() {
+            Some(bound) => whole.bound_to(bound),
+            None => whole,
+        })
+    }
+
+    /// The crate's own, for what keeps its name and its hosts.
+    #[cfg(feature = "egress")]
+    pub(crate) const fn held(&self) -> &lunarlight_secret::Secret<Vec<u8>> {
+        &self.0
+    }
+
     /// What the configuration calls it, where it has a name.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -112,15 +187,16 @@ impl Secret {
         self.0.redacted()
     }
 
-    /// Whether `other` has the same name, the same value and the same
-    /// expiry. The values are compared in time that does not depend on where
+    /// Whether `other` has the same name, the same value, the same expiry and
+    /// the same hosts. The values are compared in time that does not depend on where
     /// they differ, so the time taken says nothing of either.
     #[must_use]
     pub fn same(&self, other: &Self) -> bool {
         self == other
     }
 
-    /// The secret as one held in a text, with its name and when it expires.
+    /// The secret as one held in a text, with its name, its hosts and when it
+    /// expires.
     ///
     /// # Errors
     ///
@@ -143,6 +219,21 @@ impl Secret {
             Some(expires) => text.with_expires(expires),
             None => text,
         })
+    }
+}
+
+/// A secret of the crate's, whole: for a binding whose secrets are the crate's
+/// own, so that its name, its expiry and its hosts all cross.
+impl From<lunarlight_secret::Secret<Vec<u8>>> for Secret {
+    fn from(secret: lunarlight_secret::Secret<Vec<u8>>) -> Self {
+        Self(secret)
+    }
+}
+
+/// The secret as the crate's, whole.
+impl From<Secret> for lunarlight_secret::Secret<Vec<u8>> {
+    fn from(secret: Secret) -> Self {
+        secret.0
     }
 }
 
@@ -206,13 +297,27 @@ pub fn lent(held: &[Secret]) -> Vec<&Secret> {
 /// the fault is at as `at`. Its message says the same and nothing of the
 /// entry, which may be a URL that carries a credential.
 pub fn hosts<S: AsRef<str>>(hosts: &[S]) -> Result<Vec<String>, Failure> {
-    let bound = lunarlight_secret::Bound::new(hosts).map_err(|error| {
+    Ok(bound(hosts)?.hosts().map(ToString::to_string).collect())
+}
+
+/// `hosts` as what a secret is bound to, refused as [`hosts`] says.
+fn bound<S: AsRef<str>>(hosts: &[S]) -> Result<lunarlight_secret::Bound, Failure> {
+    lunarlight_secret::Bound::new(hosts).map_err(|error| {
         Failure::new(error.kind(), error)
             .with("place", error.place())
             .with("reason", error.reason().name())
             .with("at", error.at())
-    })?;
-    Ok(bound.hosts().map(ToString::to_string).collect())
+    })
+}
+
+/// The failure of a secret that would go where it may not: its kind is
+/// `misdirected`, and it names the secret and the host and never the value.
+#[cfg(any(feature = "egress", feature = "trace"))]
+pub(crate) fn misdirected(refusal: &lunarlight_secret::Misdirected) -> Failure {
+    Failure::new("misdirected", refusal)
+        .with("reason", refusal.kind())
+        .with("secret", refusal.secret())
+        .with("host", refusal.host())
 }
 
 /// The hosts the JSON list of texts at `hosts` writes, as [`hosts`] reads
@@ -391,6 +496,54 @@ mod tests {
         assert!(!one.same(&Secret::new(b"other", Some("A"))));
         assert!(!one.same(&Secret::new(KEY, Some("B"))));
         assert!(!one.same(&Secret::new(KEY, None)));
+    }
+
+    #[test]
+    fn a_secret_carries_the_hosts_it_is_bound_to_and_is_narrowed_by_more() {
+        let key = || Secret::new(KEY, Some("API_KEY"));
+        let here = key()
+            .bound_to(&["API.example", "cdn.example"], true)
+            .unwrap();
+        assert!(!here.same(&key()), "its hosts are a part of it");
+        let listed = key().bound_to_listed(r#"["cdn.example", "api.example"]"#, true);
+        assert!(here.same(&listed.unwrap()));
+        let goes = |secret: &Secret, host: &str, secure: bool| {
+            secret.0.misdirected(Some(host), secure).is_none()
+        };
+        assert!(goes(&here, "api.example", false));
+        assert!(!goes(&here, "evil.example", true));
+        let narrowed = here
+            .bound_to(&["api.example", "evil.example"], false)
+            .unwrap();
+        assert!(goes(&narrowed, "api.example", true));
+        assert!(!goes(&narrowed, "api.example", false));
+        assert!(!goes(&narrowed, "cdn.example", true));
+        assert!(!goes(&narrowed, "evil.example", true));
+
+        let refused = key()
+            .bound_to(&["https://u:p@a.example"], false)
+            .unwrap_err();
+        assert_eq!(refused.kind, "not_a_host");
+        assert_eq!(
+            key().bound_to_listed("{}", false).unwrap_err().kind,
+            "request"
+        );
+        let whole = lunarlight_secret::Secret::named("API_KEY", KEY);
+        assert!(Secret::from(whole.clone()).same(&key()));
+        assert_eq!(lunarlight_secret::Secret::from(key()), whole);
+    }
+
+    #[test]
+    fn a_secret_says_the_hosts_it_is_bound_to_and_nothing_where_it_is_not() {
+        let key = Secret::new(KEY, Some("API_KEY"));
+        assert_eq!((key.bound(), key.bound_written()), (None, None));
+        let nowhere = key.clone().bound_to::<&str>(&[], false).unwrap();
+        assert_eq!(nowhere.bound(), Some((Vec::new(), false)));
+        let here = key.bound_to(&["cdn.example", "API.example"], true).unwrap();
+        assert_eq!(
+            here.bound_written().unwrap(),
+            r#"{"hosts":["api.example","cdn.example"],"plain":true}"#
+        );
     }
 
     #[test]

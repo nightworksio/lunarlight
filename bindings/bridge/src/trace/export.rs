@@ -9,7 +9,7 @@ use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
-use crate::secret::{Secret, Written, text, whole};
+use crate::secret::{Secret, Written, misdirected, text, whole};
 
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries. Its address and
@@ -48,7 +48,10 @@ impl Endpoint {
     ///
     /// A [`Failure`] of kind `request` where `given` is not JSON of that
     /// shape, names an encoding or a signal there is not, or a secret the
-    /// call was not handed, or one that is not UTF-8.
+    /// call was not handed, or one that is not UTF-8; and of kind
+    /// `misdirected`, whose detail says which secret, where one of them is
+    /// bound to other hosts than the collector's. The host sends each export
+    /// itself, so an endpoint nothing may be sent to is refused as it is made.
     pub fn new(given: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
         let given: Given = read(given)?;
         let encoding = Encoding::ALL
@@ -76,6 +79,9 @@ impl Endpoint {
         };
         for (name, place) in given.headers {
             endpoint = endpoint.header(&name, whole(secrets, place)?);
+        }
+        if let Some(refusal) = endpoint.misdirected() {
+            return Err(misdirected(&refusal));
         }
         Ok(Self { endpoint })
     }
@@ -127,7 +133,7 @@ impl Export {
         let mut held = |value: &SecretText| -> Json {
             if value.holds_secret() {
                 let place = secrets.len();
-                secrets.push(Secret::of_text(value.expose().as_str().to_owned(), None));
+                secrets.push(Secret::of_whole(value));
                 json!([{ "secret": place }])
             } else {
                 json!(value.expose().as_str())
@@ -171,7 +177,9 @@ impl Export {
         written(&self.request)
     }
 
-    /// The secrets the request names by their place.
+    /// The secrets the request names by their place, each under its name and
+    /// bound to the hosts it was: whoever sends the request may be led
+    /// elsewhere by its answer.
     #[must_use]
     pub fn secrets(&self) -> &[Secret] {
         &self.secrets

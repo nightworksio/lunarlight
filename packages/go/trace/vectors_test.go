@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/redact"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -599,6 +600,61 @@ func redactor() *redact.Redactor {
 	return made
 }
 
+// secretOf is the secret value, under the name and bound to the hosts bound says,
+// or under none and to nothing where it is nil.
+func secretOf(value string, bound any) (secret.Secret, error) {
+	given, ok := bound.(map[string]any)
+	if !ok {
+		return secret.New(value), nil
+	}
+	name, _ := given["name"].(string)
+	listed, _ := vectors.Texts(given["hosts"])
+	hosts, err := secret.NewBound(listed...)
+	if err != nil {
+		return secret.Secret{}, err
+	}
+	if given["plain"] == true {
+		hosts = hosts.OverPlain()
+	}
+	return secret.NewNamed(name, value).BoundTo(hosts), nil
+}
+
+// endpointOf is the host of a collector, or that a secret of it is bound
+// elsewhere.
+func endpointOf(given map[string]any) (any, error) {
+	address, _ := given["url"].(string)
+	url, err := secretOf(address, given["url_bound"])
+	if err != nil {
+		return nil, err
+	}
+	key, err := secretOf("Bearer tok-4f9a", given["key_bound"])
+	if err != nil {
+		return nil, err
+	}
+	header := trace.SecretHeader{Name: "authorization", Value: key}
+	var made *trace.Endpoint
+	switch encoding, _ := given["encoding"].(string); encoding {
+	case "json":
+		made, err = trace.JSONEndpoint(url, header)
+	case "protobuf":
+		made, err = trace.ProtobufEndpoint(url, header)
+	case "grpc":
+		signal, _ := given["signal"].(string)
+		made, err = trace.GRPCEndpoint(url, trace.Signal(signal), header)
+	default:
+		return nil, fmt.Errorf("no encoding %s", encoding)
+	}
+	var said *lunarlight.Error
+	if errors.As(err, &said) {
+		return map[string]any{"error": said.Kind()}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer made.Close()
+	return map[string]any{"ok": map[string]any{"host": made.Host()}}, nil
+}
+
 // refused is the kind err refuses with, where it is a traceparent's or a
 // tracestate's.
 func refused(err error) (string, bool) {
@@ -678,6 +734,8 @@ func answer(name string, given map[string]any) (any, error) {
 	case "answers":
 		taken, err := answers(given)
 		return map[string]any{"ok": taken}, err
+	case "endpoint":
+		return endpointOf(given)
 	default:
 		return nil, fmt.Errorf("%s is no kind of case trace answers", name)
 	}
@@ -692,7 +750,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		answered, err := answer(one.Name, given)
 		return expected, answered, err
 	})
-	if ran != 137 {
-		t.Fatalf("vectors/trace holds 137 vectors, and %d were read", ran)
+	if ran != 144 {
+		t.Fatalf("vectors/trace holds 144 vectors, and %d were read", ran)
 	}
 }

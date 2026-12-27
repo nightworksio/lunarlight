@@ -204,6 +204,33 @@ fn a_tracer_holds_no_more_bytes_than_it_is_told() {
 }
 
 #[test]
+fn an_endpoint_whose_secret_is_bound_elsewhere_is_refused_as_it_is_made() {
+    let [url, key] = secrets();
+    let key = Secret::new(key.expose(), Some("COLLECTOR_KEY"));
+    let given = r#"{ "encoding": "json", "url": "https://collector.example/v1/traces", "headers": [["authorization", 1]] }"#;
+    let bound = |host: &str| key.clone().bound_to(&[host], false).unwrap();
+    let here = bound("collector.example");
+    let made = Endpoint::new(given, &[&url, &here]).unwrap();
+    // The host sends the export, and is handed the key as it was bound.
+    let logger = Logger::new(r#"{ "service": "notes" }"#, &made, &redactor()).unwrap();
+    logger
+        .emit(r#"{ "severity": "info", "body": "hello" }"#, 1.0)
+        .unwrap();
+    let export = logger.take().unwrap();
+    assert_eq!(
+        export.secrets()[0].expose(),
+        b"https://collector.example/v1/traces"
+    );
+    assert!(export.secrets()[1].same(&here));
+    let there = bound("other.example");
+    let refused = Endpoint::new(given, &[&url, &there]).unwrap_err();
+    assert_eq!(refused.kind, "misdirected");
+    assert_eq!(refused.detail["secret"], "COLLECTOR_KEY");
+    assert_eq!(refused.detail["host"], "collector.example");
+    assert!(!format!("{refused:?}").contains(TOKEN));
+}
+
+#[test]
 fn a_span_says_what_it_is_until_it_ends() {
     let described = r#"{
         "service": "notes",

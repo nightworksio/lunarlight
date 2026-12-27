@@ -4,11 +4,11 @@
 use std::ptr;
 
 use lunarlight_c::secret::{
-    LunarlightSecret, LunarlightSecrets, lunarlight_secret_free, lunarlight_secret_new,
-    lunarlight_secret_with_expires,
+    LunarlightSecret, LunarlightSecrets, lunarlight_secret_bound_to, lunarlight_secret_free,
+    lunarlight_secret_new, lunarlight_secret_with_expires,
 };
 
-use super::{Owned, called};
+use super::{Failure, Owned, called};
 
 /// A secret's value, held as the library's handle.
 pub struct Secret(pub Owned<LunarlightSecret>);
@@ -31,6 +31,25 @@ impl Secret {
             lunarlight_secret_with_expires(self.0.lent(), expires, out, failure)
         });
         Self(Owned::new(made.unwrap(), lunarlight_secret_free))
+    }
+}
+
+impl Secret {
+    pub fn bound_to_listed(self, hosts: &str, plain: bool) -> Result<Self, Failure> {
+        called(|out, failure| {
+            // SAFETY: the list is lent for the call.
+            unsafe {
+                lunarlight_secret_bound_to(
+                    self.0.lent(),
+                    hosts.as_ptr(),
+                    hosts.len(),
+                    plain,
+                    out,
+                    failure,
+                )
+            }
+        })
+        .map(|made| Self(Owned::new(made, lunarlight_secret_free)))
     }
 }
 

@@ -116,9 +116,9 @@ fn a_task_refuses_a_null_and_frees_one() {
 #[test]
 fn a_secret_refuses_a_null_and_frees_one() {
     use lunarlight_c::secret::{
-        lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_name,
-        lunarlight_secret_new, lunarlight_secret_redacted, lunarlight_secret_same,
-        lunarlight_secret_with_expires,
+        lunarlight_secret_bound, lunarlight_secret_bound_to, lunarlight_secret_expose,
+        lunarlight_secret_free, lunarlight_secret_name, lunarlight_secret_new,
+        lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
     };
 
     use super::surface::secret::Secret;
@@ -129,7 +129,18 @@ fn a_secret_refuses_a_null_and_frees_one() {
     });
     let secret = Secret::new(b"hunter2", None);
     unplaced(|failure| lunarlight_secret_with_expires(secret.0.lent(), 1.0, None, failure));
+    unplaced(|failure| {
+        // SAFETY: the list is lent for the call.
+        unsafe {
+            lunarlight_secret_bound_to(secret.0.lent(), b"[]".as_ptr(), 2, false, None, failure)
+        }
+    });
+    unheld("the secret", |out, failure| {
+        // SAFETY: the list is lent for the call.
+        unsafe { lunarlight_secret_bound_to(None, b"[]".as_ptr(), 2, false, out, failure) }
+    });
     unplaced(|failure| lunarlight_secret_name(secret.0.lent(), None, failure));
+    unplaced(|failure| lunarlight_secret_bound(secret.0.lent(), None, failure));
     unplaced(|failure| lunarlight_secret_expose(secret.0.lent(), None, failure));
     unplaced(|failure| lunarlight_secret_redacted(secret.0.lent(), None, failure));
     unplaced(|failure| lunarlight_secret_same(secret.0.lent(), secret.0.lent(), None, failure));
@@ -138,6 +149,9 @@ fn a_secret_refuses_a_null_and_frees_one() {
     });
     unheld("the secret", |out, failure| {
         lunarlight_secret_name(None, out, failure)
+    });
+    unheld("the secret", |out, failure| {
+        lunarlight_secret_bound(None, out, failure)
     });
     unheld("the secret", |out, failure| {
         lunarlight_secret_expose(None, out, failure)

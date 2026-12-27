@@ -19,12 +19,16 @@ fn a_policy_refuses_a_null_and_frees_one() {
     let mut task = Out::uninit();
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_egress_dialing(None, NOTHING, 0, None, Some(&mut task), failure) }
+        unsafe {
+            lunarlight_egress_dialing(None, NOTHING, 0, NO_SECRETS, None, Some(&mut task), failure)
+        }
     });
     let mut out = Out::uninit();
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_egress_dialing(None, NOTHING, 0, Some(&mut out), None, failure) }
+        unsafe {
+            lunarlight_egress_dialing(None, NOTHING, 0, NO_SECRETS, Some(&mut out), None, failure)
+        }
     });
     let mut task = Out::uninit();
     unplaced(|failure| {
@@ -46,7 +50,9 @@ fn a_policy_refuses_a_null_and_frees_one() {
     let mut task = Out::uninit();
     unheld("the policy", |out, failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_egress_dialing(None, NOTHING, 0, out, Some(&mut task), failure) }
+        unsafe {
+            lunarlight_egress_dialing(None, NOTHING, 0, NO_SECRETS, out, Some(&mut task), failure)
+        }
     });
     let mut task = Out::uninit();
     unheld("the policy", |out, failure| {

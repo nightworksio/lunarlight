@@ -25,15 +25,17 @@ impl Egress {
         .map(|made| Self(Owned::new(made, lunarlight_egress_free)))
     }
 
-    pub fn dialing(&self, dial: &str) -> Step<String> {
+    pub fn dialing(&self, dial: &str, secrets: &[&Secret]) -> Step<String> {
+        let handles = handles(secrets);
         stepped(
             |out, task, failure| {
-                // SAFETY: the dial is lent for the call.
+                // SAFETY: the dial and the handles are lent for the call.
                 unsafe {
                     lunarlight_egress_dialing(
                         self.0.lent(),
                         dial.as_ptr(),
                         dial.len(),
+                        lent(&handles),
                         out,
                         task,
                         failure,

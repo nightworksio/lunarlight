@@ -164,7 +164,7 @@ func due(function string, handle *native.Handle, now time.Time) (bool, error) {
 // taken is the export the engine's function named takes of handle, lent
 // args before where it is written: nil where there is nothing to send.
 func taken(function string, handle *native.Handle, args func(f *native.Frame) []native.Arg) (*Export, error) {
-	export, err := native.Run(component, func(f *native.Frame) (*Export, error) {
+	handed, err := native.Run(component, func(f *native.Frame) (*handedOver, error) {
 		lent := append([]native.Arg{f.Handle(handle)}, args(f)...)
 		if _, err := f.Call(function, append(lent, f.OutHandle())...); err != nil {
 			return nil, err
@@ -178,7 +178,10 @@ func taken(function string, handle *native.Handle, args func(f *native.Frame) []
 	if err != nil {
 		return nil, raised(err)
 	}
-	return export, nil
+	if handed == nil {
+		return nil, nil
+	}
+	return handed.made()
 }
 
 // nothing lends no arguments.

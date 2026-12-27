@@ -26,18 +26,27 @@
 //! any total, are not written: they hold a connection or a request that is
 //! made, which the host makes, and the check judges only where it may be.
 //!
-//! A connection is judged as a dial, `{ "host", "port", "tls", "held" }`,
-//! or as a WebSocket's handshake, `{ "url", "headers", "cleartext",
-//! "held" }`, whose URL is a text and whose headers are `[name, text]`
-//! pairs, each text plain or in pieces, a credential among them, such as
-//! the `?token=` of a URL, a secret handle; `held` is the addresses it is
-//! held to already, left out where it is held to none. What passed answers `{ "host" | "url",
+//! A connection is judged as a dial, `{ "host", "port", "tls", "cleartext",
+//! "held" }`, beside the secrets its protocol writes once it is open, or as a
+//! WebSocket's handshake, `{ "url", "headers", "cleartext", "held" }`, whose
+//! URL is a text and whose headers are `[name, text]` pairs, each text plain
+//! or in pieces, a credential among them, such as the `?token=` of a URL, a
+//! secret handle; `held` is the addresses it is held to already, left out
+//! where it is held to none. What passed answers `{ "host" | "url",
 //! "addresses" }`: the host or the URL as the connection is made to it, so
 //! every client reads the same host in it, and the addresses it may be made
 //! to and nothing else, or `null` where the policy holds it to none. A URL
 //! is answered as it was handed in: plain where it holds no secret, and
 //! otherwise in pieces, each secret by its place, so none crosses back as
 //! text.
+//!
+//! Each secret a connection carries is held to the hosts it is bound to before
+//! any name is looked up, so a host that makes the connection itself has
+//! nothing of that left to ask. A dial that opens plain writes its secrets
+//! once it is secured, unless `cleartext`, which may be left out for `false`,
+//! says that it writes them before. A host that writes one before TLS starts
+//! without saying so is not caught: refusing every plain dial would refuse
+//! `STARTTLS` with it.
 //!
 //! Where a name is looked up, the host's resolver is asked:
 //!
@@ -50,7 +59,9 @@
 //! `{ "error": "<kind>" }` where it could not be looked up. A refusal is a
 //! [`Failure`] of the dial's own kind, `host` or `port`, or of what the
 //! policy refuses it for: `nameless`, `addressed`, `unresolved`, `nowhere`,
-//! `internal`, `special_use`, `one_label`, `unlisted`, `cleartext` or `own`.
+//! `internal`, `special_use`, `one_label`, `unlisted`, `cleartext`, `own` or
+//! `misdirected`, whose detail says which secret, as [`crate::secret`] writes
+//! it.
 //!
 //! [`internal_ranges`] answers the ranges a policy refuses as internal, a
 //! JSON list of them in CIDR notation, for a host to show or to write into
@@ -60,7 +71,8 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use lunarlight_egress::{
-    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, SpecialUse, Unresolved, outward,
+    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, SpecialUse, Unresolved,
+    outward::{self, Inward},
 };
 use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
@@ -70,7 +82,7 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
 use crate::object::read_object;
-use crate::secret::{Secret, Written, text};
+use crate::secret::{Secret, Written, misdirected, text};
 use crate::task::{Desk, Step, suspended};
 
 /// A policy as a host writes one.
@@ -130,6 +142,8 @@ struct Dialed {
     host: String,
     port: u16,
     tls: bool,
+    #[serde(default)]
+    cleartext: bool,
     #[serde(default, deserialize_with = "never_null")]
     held: Option<Vec<IpAddr>>,
 }
@@ -177,15 +191,17 @@ impl Egress {
     }
 
     /// The dial `dial` writes, as the policy lets it be made: `{ "host",
-    /// "addresses" }`. A name is looked up by the host's resolver, which is
-    /// asked as a question.
+    /// "addresses" }`, its protocol writing each of `secrets` once it is open.
+    /// A name is looked up by the host's resolver, which is asked as a
+    /// question.
     ///
     /// It is done with a [`Failure`] of kind `host` or `port` where the dial
     /// is none a connection is made to, of the kind the policy refuses it
-    /// for, and of kind `request` where `dial` is not JSON of its shape or
-    /// the resolver's answer cannot be read.
+    /// for, `misdirected` among them where a secret is bound to other hosts,
+    /// and of kind `request` where `dial` is not JSON of its shape or the
+    /// resolver's answer cannot be read.
     #[must_use]
-    pub fn dialing(&self, dial: &str) -> Step<String> {
+    pub fn dialing(&self, dial: &str, secrets: &[&Secret]) -> Step<String> {
         let given: Dialed = match read(dial) {
             Ok(given) => given,
             Err(failure) => return Step::Done(Err(failure)),
@@ -200,15 +216,18 @@ impl Egress {
             Err(refused) => return Step::Done(Err(Failure::new(refused.kind(), refused))),
         };
         dial.addresses = given.held;
+        if given.cleartext {
+            dial = dial.cleartext_allowed();
+        }
+        for secret in secrets {
+            dial = dial.writing(secret.held());
+        }
         let desk = Arc::new(Desk::default());
         let judge = Judge::new((), Asked(Arc::clone(&desk)), self.0.clone());
         suspended(desk, async move {
-            // The host is told the kind, and words that name no address
-            // and no host.
-            let dial = judge
-                .dialing(dial)
-                .await
-                .map_err(|why| Failure::new(why.kind(), why))?;
+            // The host is told the kind, and words that name no address,
+            // and no host but the one a secret would have gone to.
+            let dial = judge.dialing(dial).await.map_err(|why| refused(&why))?;
             Ok(written(
                 &json!({ "host": dial.host(), "addresses": shown(dial.addresses.as_deref()) }),
             ))
@@ -223,9 +242,10 @@ impl Egress {
     ///
     /// It is done with a [`Failure`] of the kind the policy refuses it for,
     /// `cleartext` among them where a socket that is not secured would send
-    /// a secret in its handshake, and of kind `request` where `handshake` is
-    /// not JSON of its shape, names a secret it was not handed, or the
-    /// resolver's answer cannot be read.
+    /// a secret in its handshake and `misdirected` where one is bound to
+    /// other hosts, and of kind `request` where `handshake` is not JSON of
+    /// its shape, names a secret it was not handed, or the resolver's answer
+    /// cannot be read.
     ///
     /// [`dialing`]: Self::dialing
     #[must_use]
@@ -241,12 +261,20 @@ impl Egress {
             let sent = judge
                 .opening(handshake)
                 .await
-                .map_err(|why| Failure::new(why.kind(), why))?;
+                .map_err(|why| refused(&why))?;
             Ok(written(&json!({
                 "url": pieces(&sent.url, &handed),
                 "addresses": shown(sent.addresses.as_deref()),
             })))
         })
+    }
+}
+
+/// Why the policy lets no connection be made, as a host is told it.
+fn refused(why: &Inward) -> Failure {
+    match why {
+        Inward::Misdirected(refusal) => misdirected(refusal),
+        _ => Failure::new(why.kind(), why),
     }
 }
 
@@ -361,7 +389,7 @@ mod tests {
     fn a_dial_is_held_to_the_addresses_its_name_stands_for() {
         let standard = policy(&json!({}));
         let dial = json!({ "host": "api.out-there", "port": 443, "tls": true });
-        let task = asked(standard.dialing(&dial.to_string()));
+        let task = asked(standard.dialing(&dial.to_string(), &[]));
         assert_eq!(
             task.question(),
             r#"{"call":"addresses","host":"api.out-there","port":"resolver"}"#
@@ -369,7 +397,7 @@ mod tests {
         let resolved = task.answer(r#"{ "ok": ["192.88.99.10", "2000::7"] }"#);
         let addresses = looked_up(resolved, "").map(|answer| answer["addresses"].clone());
         assert_eq!(addresses, Ok(json!(["192.88.99.10", "2000::7"])));
-        let dialed = |answer: &str| looked_up(standard.dialing(&dial.to_string()), answer);
+        let dialed = |answer: &str| looked_up(standard.dialing(&dial.to_string(), &[]), answer);
         assert_eq!(
             dialed(r#"{ "ok": ["10.0.0.7"] }"#).unwrap_err().kind,
             "internal"
@@ -393,44 +421,44 @@ mod tests {
     #[test]
     fn a_dial_the_policy_need_not_look_up_asks_nothing() {
         let internal = json!({ "host": "10.0.0.7", "port": 25, "tls": false });
-        let refused = done(policy(&json!({})).dialing(&internal.to_string())).unwrap_err();
+        let refused = done(policy(&json!({})).dialing(&internal.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "internal");
         let anywhere = policy(&json!({ "outward": "internal_allowed" }));
         assert_eq!(
-            done(anywhere.dialing(&internal.to_string())),
+            done(anywhere.dialing(&internal.to_string(), &[])),
             Ok(r#"{"addresses":null,"host":"10.0.0.7"}"#.to_owned())
         );
         let unchecked = policy(&json!({ "outward": "names_unchecked" }));
         let named = json!({ "host": "api.out-there", "port": 25, "tls": false });
-        assert!(done(unchecked.dialing(&named.to_string())).is_ok());
+        assert!(done(unchecked.dialing(&named.to_string(), &[])).is_ok());
         let special = json!({ "host": "printer.local", "port": 631, "tls": false });
-        let refused = done(policy(&json!({})).dialing(&special.to_string())).unwrap_err();
+        let refused = done(policy(&json!({})).dialing(&special.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "special_use");
         let looked = policy(&json!({ "special_use": "looked_up" }));
-        let asks = looked.dialing(&special.to_string());
+        let asks = looked.dialing(&special.to_string(), &[]);
         assert!(matches!(asks, Step::Asks(_)));
         let near = json!({ "host": "db", "port": 5432, "tls": false });
-        let refused = done(policy(&json!({})).dialing(&near.to_string())).unwrap_err();
+        let refused = done(policy(&json!({})).dialing(&near.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "one_label");
         let labelled = policy(&json!({ "one_label": ["db"] }));
         let dialed = looked_up(
-            labelled.dialing(&near.to_string()),
+            labelled.dialing(&near.to_string(), &[]),
             r#"{ "ok": ["10.0.0.7"] }"#,
         );
         assert_eq!(dialed.unwrap()["addresses"], json!(["10.0.0.7"]));
         let own = policy(&json!({ "outward": "internal_allowed", "own": ["10.0.0.7"] }));
-        let refused = done(own.dialing(&internal.to_string())).unwrap_err();
+        let refused = done(own.dialing(&internal.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "own");
         let listed = policy(&json!({ "hosts": ["api.example"] }));
-        let refused = done(listed.dialing(&named.to_string())).unwrap_err();
+        let refused = done(listed.dialing(&named.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "unlisted");
         let port = json!({ "host": "api.example", "port": 0, "tls": false });
-        let refused = done(listed.dialing(&port.to_string())).unwrap_err();
+        let refused = done(listed.dialing(&port.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "port");
         let host = json!({ "host": "a b", "port": 1, "tls": true });
-        let refused = done(listed.dialing(&host.to_string())).unwrap_err();
+        let refused = done(listed.dialing(&host.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "host");
-        assert_eq!(done(listed.dialing("{}")).unwrap_err().kind, "request");
+        assert_eq!(done(listed.dialing("{}", &[])).unwrap_err().kind, "request");
     }
 
     #[test]
@@ -486,6 +514,45 @@ mod tests {
             answer,
             Ok(json!({ "url": "wss://api.out-there/chat", "addresses": ["192.88.99.10"] }))
         );
+    }
+
+    #[test]
+    fn a_secret_bound_elsewhere_is_refused_and_named_before_a_name_is_looked_up() {
+        let standard = policy(&json!({}));
+        let token = |hosts: &[&str]| {
+            let token = Secret::new(b"tok-4f9a", Some("GATEWAY_TOKEN"));
+            token.bound_to(hosts, false).unwrap()
+        };
+        let here = json!({ "host": "api.out-there", "port": 465, "tls": true }).to_string();
+        let handshake = json!({
+            "url": "wss://api.out-there/",
+            "headers": [["authorization", [{ "secret": 0 }]]],
+        })
+        .to_string();
+        let listed = token(&["api.out-there"]);
+        assert!(matches!(standard.dialing(&here, &[&listed]), Step::Asks(_)));
+        assert!(matches!(
+            standard.opening(&handshake, &[&listed]),
+            Step::Asks(_)
+        ));
+        let other = token(&["cdn.out-there"]);
+        for step in [
+            standard.dialing(&here, &[&listed, &other]),
+            standard.opening(&handshake, &[&other]),
+        ] {
+            let refused = done(step).unwrap_err();
+            assert_eq!(refused.kind, "misdirected");
+            assert_eq!(
+                Value::Object(refused.detail.clone()),
+                json!({ "reason": "unlisted", "secret": "GATEWAY_TOKEN", "host": "api.out-there" })
+            );
+            assert!(!format!("{refused:?}").contains("tok-4f9a"), "{refused:?}");
+        }
+        let plain = |cleartext: bool| json!({ "host": "api.out-there", "port": 25, "tls": false, "cleartext": cleartext });
+        let later = standard.dialing(&plain(false).to_string(), &[&listed]);
+        assert!(matches!(later, Step::Asks(_)));
+        let refused = done(standard.dialing(&plain(true).to_string(), &[&listed])).unwrap_err();
+        assert_eq!(refused.detail["reason"], "plain");
     }
 
     #[test]

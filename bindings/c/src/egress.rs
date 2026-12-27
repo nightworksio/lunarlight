@@ -46,7 +46,13 @@ pub unsafe extern "C" fn lunarlight_egress_new(
 
 /// The dial the JSON at `dial` writes, as the policy lets it be made:
 /// `DONE` with `{ "host", "addresses" }` written to `out`, or `ASKS` with
-/// the task that waits for the host's resolver written to `task`.
+/// the task that waits for the host's resolver written to `task`. `secrets`
+/// are those the host writes once the connection is open, lent for the call:
+/// a dial that would take one where it is not bound to is refused with kind
+/// `misdirected`, before a name is looked up. A plain dial writes them once it
+/// is secured, unless its `cleartext` says that it writes them before. A host
+/// that writes one before TLS starts without saying so is not caught: refusing
+/// every plain dial would refuse `STARTTLS` with it.
 ///
 /// # Safety
 ///
@@ -56,6 +62,7 @@ pub unsafe extern "C" fn lunarlight_egress_dialing(
     egress: Option<&LunarlightEgress>,
     dial: *const u8,
     dial_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
@@ -66,7 +73,9 @@ pub unsafe extern "C" fn lunarlight_egress_dialing(
         let egress = held(egress, "the policy")?;
         // SAFETY: the caller lends `dial_len` bytes at `dial`.
         let dial = unsafe { text(dial, dial_len) }?;
-        task::stepped(out, task, || egress.0.dialing(dial))
+        // SAFETY: the caller lends the handles of `secrets`.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        task::stepped(out, task, || egress.0.dialing(dial, &secrets))
     })
 }
 
@@ -75,7 +84,9 @@ pub unsafe extern "C" fn lunarlight_egress_dialing(
 /// place among the handles of `secrets`, which are lent for the call:
 /// `DONE` with `{ "url", "addresses" }` written to `out`, the URL plain or
 /// in pieces with each secret by its place, or `ASKS` with the task that
-/// waits for the host's resolver written to `task`.
+/// waits for the host's resolver written to `task`. One that carries a secret
+/// bound to other hosts is refused with kind `misdirected`, before a name is
+/// looked up.
 ///
 /// # Safety
 ///

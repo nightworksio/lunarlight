@@ -70,6 +70,37 @@ func resolver(names map[string]any) egress.Resolver {
 	}
 }
 
+// token is the secret a connection carries, under the name and bound to the
+// hosts bound says, or under none and to nothing where it is nil.
+func token(bound map[string]any) (secret.Secret, error) {
+	if bound == nil {
+		return secret.New("tok-4f9a"), nil
+	}
+	name, _ := bound["name"].(string)
+	hosts, err := secret.NewBound(texts(bound["hosts"])...)
+	if err != nil {
+		return secret.Secret{}, err
+	}
+	if bound["plain"] == true {
+		hosts = hosts.OverPlain()
+	}
+	return secret.NewNamed(name, "tok-4f9a").BoundTo(hosts), nil
+}
+
+// refusal is what a vector says of err, which refuses for kind: a secret that
+// may not go there is refused by its name in bound, and why.
+func refusal(kind string, err error, bound map[string]any) (any, error) {
+	var said *lunarlight.Error
+	if kind != "misdirected" || !errors.As(err, &said) {
+		return map[string]any{"error": kind}, nil
+	}
+	detail := said.Detail()
+	if detail["secret"] != bound["name"] {
+		return nil, fmt.Errorf("the refusal names %v and not %v", detail["secret"], bound["name"])
+	}
+	return map[string]any{"error": kind, "reason": detail["reason"]}, nil
+}
+
 // answer is what this package answers for the vector of name.
 func answer(name string, given map[string]any) (any, error) {
 	kind, _, _ := strings.Cut(name, "/")
@@ -84,19 +115,24 @@ func answer(name string, given map[string]any) (any, error) {
 	defer judge.Close()
 	resolve := resolver(vectors.Object(given["names"]))
 	held := texts(given["held"])
+	bound, _ := given["bound"].(map[string]any)
+	carried, err := token(bound)
+	if err != nil {
+		return nil, err
+	}
 	var passed egress.Passed
 	switch kind {
 	case "dial":
 		host, _ := given["host"].(string)
 		port, _ := vectors.Int(given["port"])
 		tls, _ := given["tls"].(bool)
-		passed, err = judge.Dialing(egress.Dial{Host: host, Port: uint16(port), TLS: tls, Held: held}, resolve)
+		passed, err = judge.Dialing(egress.Dial{Host: host, Port: uint16(port), TLS: tls, Cleartext: given["cleartext"] == true, Writes: []secret.Secret{carried}, Held: held}, resolve)
 	case "handshake":
 		url, _ := given["url"].(string)
 		cleartext, _ := given["cleartext"].(bool)
 		var headers []egress.Header
 		if given["signed"] == true {
-			headers = append(headers, egress.Header{Name: "authorization", Value: secret.TextOf(secret.Of(secret.New("tok-4f9a")))})
+			headers = append(headers, egress.Header{Name: "authorization", Value: secret.TextOf(secret.Of(carried))})
 		}
 		handshake := egress.Handshake{URL: secret.TextOf(secret.Plain(url)), Headers: headers, Cleartext: cleartext, Held: held}
 		passed, err = judge.Opening(handshake, resolve)
@@ -105,7 +141,7 @@ func answer(name string, given map[string]any) (any, error) {
 	}
 	var refused *egress.RefusedError
 	if errors.As(err, &refused) {
-		return map[string]any{"error": refused.Kind()}, nil
+		return refusal(refused.Kind(), err, bound)
 	}
 	if errors.Is(err, lunarlight.ErrRequest) {
 		return map[string]any{"error": lunarlight.Request}, nil

@@ -386,6 +386,31 @@ fn a_recording_longer_than_a_file_is_read_is_refused_as_its_format() {
     assert_eq!(recorder.cassette().unwrap_err().kind, "format");
 }
 
+/// The host sends what a recorder hands it, so a secret bound to other hosts
+/// is refused before it is asked.
+#[test]
+fn a_request_that_takes_a_bound_secret_elsewhere_is_refused_before_the_host_is_asked() {
+    let recorder = recorder(&json!({}), &[]);
+    let signed = json!({
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [["authorization", [{ "secret": 0 }]]],
+    })
+    .to_string();
+    let token = |host: &str| {
+        let token = Secret::new(TOKEN, Some("API_TOKEN"));
+        token.bound_to(&[host], false).unwrap()
+    };
+    let refused = done(recorder.send(&signed, &[&token("cdn.example")])).unwrap_err();
+    assert_eq!(refused.kind, "refused");
+    assert!(
+        refused.message.contains("in the secret API_TOKEN"),
+        "{refused}"
+    );
+    assert!(recorder.host.taken().is_none());
+    drop(asked(recorder.send(&signed, &[&token("api.example")])));
+}
+
 #[test]
 fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
     let recorder = recorder(&json!({}), &[]);

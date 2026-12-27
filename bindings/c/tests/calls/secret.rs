@@ -3,7 +3,8 @@
 use std::ptr;
 
 use lunarlight_c::secret::{
-    LunarlightSecret, lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_host,
+    LunarlightSecret, lunarlight_secret_bound, lunarlight_secret_bound_to,
+    lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_host,
     lunarlight_secret_hosts, lunarlight_secret_name, lunarlight_secret_new,
     lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
 };
@@ -92,11 +93,63 @@ fn a_secret_that_carries_its_expiry_is_a_handle_of_its_own_and_shown_as_any() {
     assert_eq!(said(&declined(refused)), ("request", "the secret is null"));
 }
 
+/// The hosts `secret` is bound to, as JSON, where it is bound to any.
+fn hosts_of(secret: &Owned<LunarlightSecret>) -> Option<String> {
+    let bound = called(|out, failure| lunarlight_secret_bound(secret.lent(), out, failure));
+    surface::text_or_none(bound.unwrap())
+}
+
+/// `secret`, bound to the hosts the JSON list `hosts` writes.
+fn bound(
+    secret: &Owned<LunarlightSecret>,
+    hosts: &[u8],
+) -> Result<Owned<LunarlightSecret>, Failure> {
+    let made = called(|out, failure| {
+        // SAFETY: the list is lent for the call.
+        unsafe {
+            lunarlight_secret_bound_to(
+                secret.lent(),
+                hosts.as_ptr(),
+                hosts.len(),
+                false,
+                out,
+                failure,
+            )
+        }
+    });
+    made.map(|made| Owned::new(made, lunarlight_secret_free))
+}
+
+#[test]
+fn a_secret_that_is_bound_to_hosts_is_a_handle_of_its_own_and_shown_as_any() {
+    let one = made(b"hunter2", Some("A"));
+    let here = bound(&one, br#"["api.example"]"#).unwrap();
+    assert_eq!(exposed(&here), b"hunter2");
+    assert_eq!(redacted(&here), "[REDACTED:A]");
+    assert_eq!(hosts_of(&one), None);
+    assert_eq!(
+        hosts_of(&here).as_deref(),
+        Some(r#"{"hosts":["api.example"],"plain":false}"#)
+    );
+    assert!(!same(&one, &here), "its hosts are a part of it");
+    assert!(same(&here, &bound(&one, br#"["API.example."]"#).unwrap()));
+    let refused = bound(&one, br#"["https://u:hunter3@api.example"]"#).map(drop);
+    let refused = declined(refused);
+    assert_eq!(refused.kind, "not_a_host");
+    assert!(!refused.message.contains("hunter3"), "{}", refused.message);
+    let unread = bound(&one, NOT_UTF8).map(drop);
+    assert_eq!(
+        said(&declined(unread)),
+        ("request", "the text is not UTF-8")
+    );
+}
+
 #[test]
 fn a_secret_that_is_not_there_is_refused_and_names_nothing() {
     let one = made(b"hunter2", None);
     for refused in [
         called(|out, failure| lunarlight_secret_name(None, out, failure)).map(drop),
+        called(|out, failure| lunarlight_secret_bound(None, out, failure)).map(drop),
         called(|out, failure| lunarlight_secret_expose(None, out, failure)).map(drop),
         called(|out, failure| lunarlight_secret_redacted(None, out, failure)).map(drop),
         called(|out, failure| lunarlight_secret_same(None, one.lent(), out, failure)).map(drop),

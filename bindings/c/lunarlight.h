@@ -490,7 +490,13 @@ enum LunarlightStatus lunarlight_egress_new(const uint8_t *policy,
 
 // The dial the JSON at `dial` writes, as the policy lets it be made:
 // `DONE` with `{ "host", "addresses" }` written to `out`, or `ASKS` with
-// the task that waits for the host's resolver written to `task`.
+// the task that waits for the host's resolver written to `task`. `secrets`
+// are those the host writes once the connection is open, lent for the call:
+// a dial that would take one where it is not bound to is refused with kind
+// `misdirected`, before a name is looked up. A plain dial writes them once it
+// is secured, unless its `cleartext` says that it writes them before. A host
+// that writes one before TLS starts without saying so is not caught: refusing
+// every plain dial would refuse `STARTTLS` with it.
 //
 // # Safety
 //
@@ -498,6 +504,7 @@ enum LunarlightStatus lunarlight_egress_new(const uint8_t *policy,
 enum LunarlightStatus lunarlight_egress_dialing(const struct LunarlightEgress *egress,
                                                 const uint8_t *dial,
                                                 size_t dial_len,
+                                                struct LunarlightSecrets secrets,
                                                 struct LunarlightBuffer *out,
                                                 struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
@@ -507,7 +514,9 @@ enum LunarlightStatus lunarlight_egress_dialing(const struct LunarlightEgress *e
 // place among the handles of `secrets`, which are lent for the call:
 // `DONE` with `{ "url", "addresses" }` written to `out`, the URL plain or
 // in pieces with each secret by its place, or `ASKS` with the task that
-// waits for the host's resolver written to `task`.
+// waits for the host's resolver written to `task`. One that carries a secret
+// bound to other hosts is refused with kind `misdirected`, before a name is
+// looked up.
 //
 // # Safety
 //
@@ -1653,11 +1662,39 @@ enum LunarlightStatus lunarlight_secret_with_expires(const struct LunarlightSecr
                                                      struct LunarlightSecret **out,
                                                      struct LunarlightFailure *failure);
 
+// The same secret, sent only to the hosts the JSON list of texts at `hosts`
+// writes, over plain `http` too where `plain`, handed as a handle of its
+// own: `secret` is still the host's after. A secret bound before goes only
+// where both let it, and one bound to no hosts goes nowhere. An entry that is
+// no host on its own is refused as `lunarlight_secret_hosts` refuses it.
+//
+// A host binds each handle it lends as its own secret is bound: a call that
+// says a connection may be made or a request sent refuses, with kind
+// `misdirected`, one that would take the secret anywhere else.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_secret_bound_to(const struct LunarlightSecret *secret,
+                                                 const uint8_t *hosts,
+                                                 size_t hosts_len,
+                                                 bool plain,
+                                                 struct LunarlightSecret **out,
+                                                 struct LunarlightFailure *failure);
+
 // What the configuration calls the secret, or the buffer that holds
 // nothing where it has no name.
 enum LunarlightStatus lunarlight_secret_name(const struct LunarlightSecret *secret,
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
+
+// The hosts the secret is bound to, `{ "hosts", "plain" }`, `plain` whether
+// it goes to them over plain `http` too, or the buffer that holds nothing
+// where it is bound to none. A host that is handed a secret holds its own to
+// the same hosts.
+enum LunarlightStatus lunarlight_secret_bound(const struct LunarlightSecret *secret,
+                                              struct LunarlightBuffer *out,
+                                              struct LunarlightFailure *failure);
 
 // The value, for the code that sends it and nothing else: whatever is done
 // with what it answers, writing it to a log included, is done by a caller
@@ -1672,9 +1709,9 @@ enum LunarlightStatus lunarlight_secret_redacted(const struct LunarlightSecret *
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
-// Whether `secret` and `other` have the same name, the same value and the
-// same expiry. The values are compared in time that does not depend on
-// where they differ, so the time taken says nothing of either.
+// Whether `secret` and `other` have the same name, the same value, the same
+// expiry and the same hosts. The values are compared in time that does not
+// depend on where they differ, so the time taken says nothing of either.
 enum LunarlightStatus lunarlight_secret_same(const struct LunarlightSecret *secret,
                                              const struct LunarlightSecret *other,
                                              bool *out,

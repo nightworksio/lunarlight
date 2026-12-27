@@ -17,14 +17,27 @@ import (
 const free = "lunarlight_secret_free"
 
 // handle is held as the library's secret handle, made for the call and
-// freed at the frame's End, carrying when it expires where it does.
+// freed at the frame's End, carrying when it expires and the hosts it is
+// bound to where it does: the engine says a host may connect, so it refuses
+// one the secret may not go to.
 func handle(f *native.Frame, held secret.Secret) uint32 {
-	made := bare(f, held)
+	made := bound(f, bare(f, held), held)
 	expires, timed := held.Expires()
 	if !timed || f.Failed() {
 		return made
 	}
 	status, err := f.Call("lunarlight_secret_with_expires", native.Arg{uint64(made)}, f.F64(millis(expires)), f.OutHandle())
+	return f.Owned(status, err, free)
+}
+
+// bound is the handle made, of held, bound to the hosts held is, or made
+// itself where it is bound to none.
+func bound(f *native.Frame, made uint32, held secret.Secret) uint32 {
+	hosts, tied := held.Bound()
+	if !tied || f.Failed() {
+		return made
+	}
+	status, err := f.Call("lunarlight_secret_bound_to", native.Arg{uint64(made)}, f.JSON(hosts.Hosts()), f.Bool(hosts.TakesPlain()), f.OutHandle())
 	return f.Owned(status, err, free)
 }
 

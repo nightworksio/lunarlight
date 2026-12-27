@@ -63,8 +63,8 @@ fn a_dial_and_a_handshake_are_judged_as_the_bridge_judges_them() {
     let judged = Judged::new(POLICY).unwrap();
     for host in ["api.out-there", "a_b.out-there", "127.0.0.1"] {
         let dial = json!({ "host": host, "port": 443, "tls": true }).to_string();
-        let dialed = through(egress.dialing(&dial));
-        assert_eq!(dialed, bridged(judged.dialing(&dial)), "{host}");
+        let dialed = through(egress.dialing(&dial, &[]));
+        assert_eq!(dialed, bridged(judged.dialing(&dial, &[])), "{host}");
     }
     let token = Secret::new(TOKEN, None);
     let held = Held::new(TOKEN, None);
@@ -82,6 +82,41 @@ fn a_dial_and_a_handshake_are_judged_as_the_bridge_judges_them() {
     assert_eq!(Egress::new("{}").err(), Judged::new("{}").err());
 }
 
+/// Each language's secret is bound on its own side, so what the handle was told
+/// is all that holds it here.
+#[test]
+fn a_secret_whose_handle_is_bound_elsewhere_is_refused_and_named() {
+    let egress = Egress::new(POLICY).unwrap();
+    let bound = |hosts: &str| {
+        let token = Secret::new(TOKEN, Some("GATEWAY_TOKEN"));
+        token.bound_to_listed(hosts, false).unwrap()
+    };
+    let dial = json!({ "host": "api.out-there", "port": 465, "tls": true }).to_string();
+    let handshake = json!({
+        "url": "wss://api.out-there/",
+        "headers": [["authorization", [{ "secret": 0 }]]],
+    })
+    .to_string();
+    let here = bound(r#"["api.out-there"]"#);
+    assert!(through(egress.dialing(&dial, &[&here])).1.is_ok());
+    assert!(through(egress.opening(&handshake, &[&here])).1.is_ok());
+    let there = bound(r#"["cdn.out-there"]"#);
+    for step in [
+        egress.dialing(&dial, &[&here, &there]),
+        egress.opening(&handshake, &[&there]),
+    ] {
+        let (asked, refused) = through(step);
+        assert!(asked.is_empty(), "{asked:?}");
+        let refused = declined(refused);
+        assert_eq!(refused.kind, "misdirected");
+        assert_eq!(
+            serde_json::Value::Object(refused.detail),
+            json!({ "reason": "unlisted", "secret": "GATEWAY_TOKEN", "host": "api.out-there" })
+        );
+        assert!(!refused.message.contains("tok-4f9a"), "{}", refused.message);
+    }
+}
+
 #[test]
 fn the_ranges_refused_are_the_bridge_s() {
     assert_eq!(internal_ranges(), judged_ranges());
@@ -91,11 +126,11 @@ fn the_ranges_refused_are_the_bridge_s() {
 fn a_task_given_up_on_is_freed_and_one_answered_wrong_is_refused() {
     let egress = Egress::new(POLICY).unwrap();
     let dial = json!({ "host": "api.out-there", "port": 443, "tls": true });
-    let Step::Asks(task) = egress.dialing(&dial.to_string()) else {
+    let Step::Asks(task) = egress.dialing(&dial.to_string(), &[]) else {
         panic!("a name is looked up by the host's resolver");
     };
     drop(task);
-    let Step::Asks(task) = egress.dialing(&dial.to_string()) else {
+    let Step::Asks(task) = egress.dialing(&dial.to_string(), &[]) else {
         panic!("a name is looked up by the host's resolver");
     };
     let Step::Done(refused) = task.answer("[]") else {
@@ -120,6 +155,7 @@ fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
                     None,
                     dial.as_ptr(),
                     dial.len(),
+                    none,
                     out,
                     Some(&mut task),
                     failure,
@@ -154,6 +190,7 @@ fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
                 egress.0.lent(),
                 dial.as_ptr(),
                 dial.len(),
+                none,
                 None,
                 Some(&mut asks),
                 failure,
@@ -182,6 +219,7 @@ fn a_text_that_is_not_utf8_is_refused() {
                     egress.0.lent(),
                     NOT_UTF8.as_ptr(),
                     2,
+                    lent(&handles),
                     out,
                     Some(&mut dialed),
                     failure,

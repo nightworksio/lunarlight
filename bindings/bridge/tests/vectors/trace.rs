@@ -236,6 +236,37 @@ fn answers(input: &Value) -> Value {
     json!({ "ok": taken.unwrap() })
 }
 
+/// The secret `value`, under the name and bound to the hosts `bound` says, or
+/// under none and to nothing where it is `null`.
+fn held(value: &str, bound: &Value) -> Secret {
+    if bound.is_null() {
+        return Secret::new(value.as_bytes(), None);
+    }
+    let secret = Secret::new(value.as_bytes(), bound["name"].as_str());
+    let hosts = bound["hosts"].to_string();
+    secret
+        .bound_to_listed(&hosts, bound["plain"] == true)
+        .unwrap()
+}
+
+/// The host of a collector, or that a secret of it is bound elsewhere.
+fn collector(input: &Value) -> Value {
+    let url = held(input["url"].as_str().unwrap(), &input["url_bound"]);
+    let key = held("Bearer tok-4f9a", &input["key_bound"]);
+    let mut given = json!({
+        "encoding": input["encoding"],
+        "url": [{ "secret": 0 }],
+        "headers": [["authorization", 1]],
+    });
+    if let Some(signal) = input["signal"].as_str() {
+        given["signal"] = json!(signal);
+    }
+    match Endpoint::new(&given.to_string(), &[&url, &key]) {
+        Ok(made) => json!({ "ok": { "host": made.host() } }),
+        Err(failure) => json!({ "error": failure.kind }),
+    }
+}
+
 /// The answer the bridge gives the vector of `case`, in the shape of its
 /// `expect`.
 fn answer(case: &str, input: &Value) -> Value {
@@ -251,6 +282,7 @@ fn answer(case: &str, input: &Value) -> Value {
         Some("metrics") => metrics(case, input),
         Some("logs") => logs(case, input),
         Some("answers") => answers(input),
+        Some("endpoint") => collector(input),
         _ => panic!("{case} is no kind of case trace answers"),
     }
 }
@@ -262,5 +294,5 @@ fn every_trace_vector_is_answered_through_the_bridge() {
         (vector.expect, answer)
     })
     .unwrap();
-    assert_eq!(ran, 137, "vectors/trace holds 137 vectors");
+    assert_eq!(ran, 144, "vectors/trace holds 144 vectors");
 }

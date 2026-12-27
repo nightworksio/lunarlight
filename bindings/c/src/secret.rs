@@ -13,7 +13,9 @@
 //! The hosts a secret is bound to are no secret, and are read as text: a
 //! host whose secrets hold their own binding asks what a list of hosts
 //! says and which host a request goes to, so every language takes and
-//! refuses the same entries.
+//! refuses the same entries. It says them of the handle as well
+//! ([`lunarlight_secret_bound_to`]), so that whatever answers that a
+//! connection may be made refuses one that would take the secret elsewhere.
 
 use std::mem::MaybeUninit;
 
@@ -88,6 +90,38 @@ pub extern "C" fn lunarlight_secret_with_expires(
     })
 }
 
+/// The same secret, sent only to the hosts the JSON list of texts at `hosts`
+/// writes, over plain `http` too where `plain`, handed as a handle of its
+/// own: `secret` is still the host's after. A secret bound before goes only
+/// where both let it, and one bound to no hosts goes nowhere. An entry that is
+/// no host on its own is refused as `lunarlight_secret_hosts` refuses it.
+///
+/// A host binds each handle it lends as its own secret is bound: a call that
+/// says a connection may be made or a request sent refuses, with kind
+/// `misdirected`, one that would take the secret anywhere else.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_secret_bound_to(
+    secret: Option<&LunarlightSecret>,
+    hosts: *const u8,
+    hosts_len: usize,
+    plain: bool,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        let secret = held(secret, "the secret")?;
+        // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
+        let hosts = unsafe { text(hosts, hosts_len) }?;
+        let bound = secret.0.clone().bound_to_listed(hosts, plain)?;
+        Ok(handed(out, LunarlightSecret(bound)))
+    })
+}
+
 /// What the configuration calls the secret, or the buffer that holds
 /// nothing where it has no name.
 #[unsafe(no_mangle)]
@@ -100,6 +134,23 @@ pub extern "C" fn lunarlight_secret_name(
         let out = place(out)?;
         let secret = held(secret, "the secret")?;
         Ok(answered_or_none(out, secret.0.name()))
+    })
+}
+
+/// The hosts the secret is bound to, `{ "hosts", "plain" }`, `plain` whether
+/// it goes to them over plain `http` too, or the buffer that holds nothing
+/// where it is bound to none. A host that is handed a secret holds its own to
+/// the same hosts.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_bound(
+    secret: Option<&LunarlightSecret>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        let secret = held(secret, "the secret")?;
+        Ok(answered_or_none(out, secret.0.bound_written()))
     })
 }
 
@@ -134,9 +185,9 @@ pub extern "C" fn lunarlight_secret_redacted(
     })
 }
 
-/// Whether `secret` and `other` have the same name, the same value and the
-/// same expiry. The values are compared in time that does not depend on
-/// where they differ, so the time taken says nothing of either.
+/// Whether `secret` and `other` have the same name, the same value, the same
+/// expiry and the same hosts. The values are compared in time that does not
+/// depend on where they differ, so the time taken says nothing of either.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_secret_same(
     secret: Option<&LunarlightSecret>,

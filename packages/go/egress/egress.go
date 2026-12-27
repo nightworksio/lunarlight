@@ -72,7 +72,10 @@ type Policy struct {
 }
 
 // RefusedError is a connection the policy does not let be made, by its
-// kind.
+// kind. One of kind `misdirected` would take a secret bound to other hosts
+// there: the detail of the [*lunarlight.Error] it unwraps to is the `reason`,
+// which is a [secret.MisdirectedKind], the name of the `secret` and the
+// `host`, and never the value.
 type RefusedError struct {
 	said  *lunarlight.Error
 	cause error
@@ -236,11 +239,19 @@ func (said passed) read(secrets []secret.Secret) (Passed, error) {
 
 // Dial is a connection to Host at Port, over TLS where TLS, held to the
 // addresses Held already, or to none where it is nil.
+//
+// Writes is every secret written over it once it is open, each held to the
+// hosts it is bound to. A connection that opens plain writes them once it is
+// secured, unless Cleartext says that it writes them before. One written
+// before TLS starts without Cleartext is not caught: refusing every plain
+// dial would refuse STARTTLS with it.
 type Dial struct {
-	Host string
-	Port uint16
-	TLS  bool
-	Held []string
+	Host      string
+	Port      uint16
+	TLS       bool
+	Cleartext bool
+	Writes    []secret.Secret
+	Held      []string
 }
 
 // Header is a header of a handshake, whose Value may carry a credential.
@@ -287,11 +298,7 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 		return native.Marshal(map[string][]string{"ok": append([]string{}, addresses...)})
 	}
 	passed, err := native.Run(component, func(f *native.Frame) (Passed, error) {
-		args := []native.Arg{f.Handle(e.handle), f.JSON(request)}
-		if secrets != nil {
-			args = append(args, lend.Secrets(f, secrets))
-		}
-		status, err := f.Call(name, append(args, f.OutBuffer(), f.OutTask())...)
+		status, err := f.Call(name, f.Handle(e.handle), f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer(), f.OutTask())
 		if err != nil {
 			return Passed{}, err
 		}
@@ -308,18 +315,20 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 
 // Dialing is the dial, as the policy lets it be made, with every name it
 // looks up answered by resolve. It refuses one the policy does not let be
-// made with a [*RefusedError].
+// made, and one that would take a secret it writes where the secret is not
+// bound to, with a [*RefusedError].
 func (e *Egress) Dialing(dial Dial, resolve Resolver) (Passed, error) {
-	request := map[string]any{"host": dial.Host, "port": dial.Port, "tls": dial.TLS}
+	request := map[string]any{"host": dial.Host, "port": dial.Port, "tls": dial.TLS, "cleartext": dial.Cleartext}
 	if dial.Held != nil {
 		request["held"] = dial.Held
 	}
-	return e.lookedUp("lunarlight_egress_dialing", request, nil, resolve)
+	return e.lookedUp("lunarlight_egress_dialing", request, dial.Writes, resolve)
 }
 
 // Opening is the handshake, as the policy lets it be sent, with every name
 // it looks up answered by resolve. It refuses one the policy does not let
-// be sent with a [*RefusedError].
+// be sent, and one that carries a secret bound to other hosts, with a
+// [*RefusedError].
 func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) {
 	secrets := []secret.Secret{}
 	headers := make([][2]any, 0, len(handshake.Headers))

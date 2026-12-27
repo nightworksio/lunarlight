@@ -57,6 +57,19 @@ macro_rules! looked_up {
     }};
 }
 
+/// The secret a connection carries, under the name and bound to the hosts
+/// `bound` says, or under none and to nothing where it is `null`.
+fn token(bound: &Value) -> Secret {
+    if bound.is_null() {
+        return Secret::new(b"tok-4f9a", None);
+    }
+    let token = Secret::new(b"tok-4f9a", bound["name"].as_str());
+    let hosts = bound["hosts"].to_string();
+    token
+        .bound_to_listed(&hosts, bound["plain"] == true)
+        .unwrap()
+}
+
 /// The object `described` as a request of the bridge, without each member a
 /// vector says is not there by writing null.
 fn stated(mut described: Value) -> String {
@@ -75,18 +88,19 @@ fn answer(kind: &str, input: &Value) -> Value {
     let egress = Egress::new(&stated(input["policy"].clone())).unwrap();
     let names = &input["names"];
     let held = input["held"].clone();
+    let token = token(&input["bound"]);
     let judged = match kind {
         "dial" => {
             let dial = json!({
                 "host": input["host"],
                 "port": input["port"],
                 "tls": input["tls"],
+                "cleartext": input["cleartext"] == true,
                 "held": held,
             });
-            looked_up!(egress.dialing(&stated(dial)), names)
+            looked_up!(egress.dialing(&stated(dial), &[&token]), names)
         }
         "handshake" => {
-            let token = Secret::new(b"tok-4f9a", None);
             let signed = input["signed"] == true;
             let headers = if signed {
                 json!([["authorization", [{ "secret": 0 }]]])
@@ -105,6 +119,10 @@ fn answer(kind: &str, input: &Value) -> Value {
     };
     match judged {
         Ok(text) => json!({ "ok": serde_json::from_str::<Value>(&text).unwrap() }),
+        Err(failure) if failure.kind == "misdirected" => {
+            assert_eq!(failure.detail["secret"], input["bound"]["name"]);
+            json!({ "error": failure.kind, "reason": failure.detail["reason"] })
+        }
         Err(failure) => json!({ "error": failure.kind }),
     }
 }

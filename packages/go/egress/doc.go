@@ -6,5 +6,6 @@
 // A refusal is a [*RefusedError], by the kind every language shares: the
 // dial's own, `host` or `port`, or what the policy refuses it for,
 // `nameless`, `addressed`, `unresolved`, `nowhere`, `internal`,
-// `special_use`, `unlisted`, `cleartext` or `own`.
+// `special_use`, `one_label`, `unlisted`, `cleartext`, `own` or, where a
+// secret it carries is bound to other hosts, `misdirected`.
 package egress

@@ -29,6 +29,11 @@ type SecretHeader struct {
 // it is written, and the headers each request to it carries. The whole
 // address and every header's value are secrets, which the engine holds:
 // it shows its encoding and its host alone, wherever it is shown.
+//
+// One whose address or header is bound to other hosts than the collector's
+// is refused as it is made, with a [*lunarlight.Error] of kind `misdirected`
+// that names the secret and the host: an export goes to whoever sends it
+// with all it carries.
 type Endpoint struct {
 	handle   *native.Handle
 	encoding Encoding
@@ -145,7 +150,9 @@ type ExportHeader struct {
 // Export is records taken from a tracer, a meter or a logger, written as
 // the request that sends them: its address a secret, and each header that
 // holds a secret a text of it. It shows what and how many it sends, and
-// its host, wherever it is shown.
+// its host, wherever it is shown. Each secret has its name and the hosts it
+// was bound to, so a client that is led elsewhere can refuse to take it
+// there.
 type Export struct {
 	signal  Signal
 	records int
@@ -167,10 +174,66 @@ type request struct {
 	Most    *int                 `json:"most"`
 }
 
+// handedOver is an export as the engine handed it over: what it sends, and
+// the request that sends it, its secrets not yet a [secret.Secret] each.
+type handedOver struct {
+	export  *Export
+	said    request
+	secrets []crossed
+}
+
+// made is the export, each secret its request names under its name and
+// bound to the hosts it was: whoever sends it may be led elsewhere by its
+// answer. A list of hosts is read by the engine, so it is made once the
+// call that took the export has ended.
+func (h *handedOver) made() (*Export, error) {
+	secrets := make([]secret.Secret, 0, len(h.secrets))
+	for _, one := range h.secrets {
+		held, err := one.secret()
+		if err != nil {
+			return nil, err
+		}
+		secrets = append(secrets, held)
+	}
+	return h.export, h.export.read(h.said, secrets)
+}
+
+// crossed is a secret as the engine handed it over.
+type crossed struct {
+	value string
+	name  string
+	named bool
+	bound *hostsOf
+}
+
+// hostsOf is the hosts a secret is bound to, as the engine writes them.
+type hostsOf struct {
+	Hosts []string `json:"hosts"`
+	Plain bool     `json:"plain"`
+}
+
+// secret is the secret, with its name and its hosts.
+func (c crossed) secret() (secret.Secret, error) {
+	held := secret.New(c.value)
+	if c.named {
+		held = secret.NewNamed(c.name, c.value)
+	}
+	if c.bound == nil {
+		return held, nil
+	}
+	hosts, err := secret.NewBound(c.bound.Hosts...)
+	if err != nil {
+		return secret.Secret{}, err
+	}
+	if c.bound.Plain {
+		hosts = hosts.OverPlain()
+	}
+	return held.BoundTo(hosts), nil
+}
+
 // exported is the export the engine handed as held, which it frees: each
-// secret its request names exposed into a secret.Secret, and nothing of it
-// left in the engine.
-func exported(f *native.Frame, held *native.Handle) (*Export, error) {
+// secret its request names exposed, and nothing of it left in the engine.
+func exported(f *native.Frame, held *native.Handle) (*handedOver, error) {
 	defer f.Free(held)
 	export := &Export{}
 	if _, err := f.Call("lunarlight_trace_export_signal", f.Handle(held), f.OutStr()); err != nil {
@@ -214,11 +277,11 @@ func exported(f *native.Frame, held *native.Handle) (*Export, error) {
 	if err := f.TakeJSON(&said); err != nil {
 		return nil, err
 	}
-	return export, export.read(said, secrets)
+	return &handedOver{export: export, said: said, secrets: secrets}, nil
 }
 
 // exposed is each secret the export held names, in its place.
-func exposed(f *native.Frame, held *native.Handle) ([]secret.Secret, error) {
+func exposed(f *native.Frame, held *native.Handle) ([]crossed, error) {
 	if _, err := f.Call("lunarlight_trace_export_secrets", f.Handle(held), f.OutSize()); err != nil {
 		return nil, err
 	}
@@ -226,7 +289,7 @@ func exposed(f *native.Frame, held *native.Handle) ([]secret.Secret, error) {
 	if err != nil {
 		return nil, err
 	}
-	secrets := make([]secret.Secret, 0, count)
+	secrets := make([]crossed, 0, count)
 	for place := range count {
 		if _, err := f.Call("lunarlight_trace_export_secret", f.Handle(held), f.U32(place), f.OutHandle()); err != nil {
 			return nil, err
@@ -235,18 +298,47 @@ func exposed(f *native.Frame, held *native.Handle) ([]secret.Secret, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, err = f.Call("lunarlight_secret_expose", f.Handle(lent), f.OutBuffer())
+		one, err := cross(f, lent)
 		f.Free(lent)
 		if err != nil {
 			return nil, err
 		}
-		value, err := f.TakeText()
-		if err != nil {
-			return nil, err
-		}
-		secrets = append(secrets, secret.New(value))
+		secrets = append(secrets, one)
 	}
 	return secrets, nil
+}
+
+// cross is the secret lent, with its name and the hosts it is bound to.
+func cross(f *native.Frame, lent *native.Handle) (crossed, error) {
+	name, named, err := optional(f, "lunarlight_secret_name", lent)
+	if err != nil {
+		return crossed{}, err
+	}
+	written, tied, err := optional(f, "lunarlight_secret_bound", lent)
+	if err != nil {
+		return crossed{}, err
+	}
+	var bound *hostsOf
+	if tied {
+		bound = &hostsOf{}
+		if err := native.Unmarshal([]byte(written), bound); err != nil {
+			return crossed{}, err
+		}
+	}
+	if _, err := f.Call("lunarlight_secret_expose", f.Handle(lent), f.OutBuffer()); err != nil {
+		return crossed{}, err
+	}
+	value, err := f.TakeText()
+	return crossed{value: value, name: name, named: named, bound: bound}, err
+}
+
+// optional is what the engine's function named says of the secret lent, and
+// whether it says anything.
+func optional(f *native.Frame, function string, lent *native.Handle) (string, bool, error) {
+	if _, err := f.Call(function, f.Handle(lent), f.OutBuffer()); err != nil {
+		return "", false, err
+	}
+	return f.TakeOptional()
 }
 
 // read is the request said, its secrets those secrets.
