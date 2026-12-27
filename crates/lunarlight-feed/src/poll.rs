@@ -31,7 +31,7 @@ use jiff::Timestamp;
 use lunarlight_http::base::{LED, has_login, led};
 use lunarlight_http::{
     After, Cursor, Flow, HttpError, Method, Polled, ReadBack, Request, Response, Stamped, Step,
-    UnansweredKind, status,
+    UnansweredKind,
 };
 use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
@@ -53,8 +53,9 @@ pub const ACCEPT: &str = "application/atom+xml, application/rss+xml, application
 pub enum PollError {
     /// A page is no feed read here, as the [`Error`] says.
     Unread(Error),
-    /// The server answered a page with no success, of this status: the
-    /// first page's answer that nothing changed is none.
+    /// The server answered a page with no success, of this status. The first
+    /// page's answer that nothing changed is none where the cursor holds
+    /// validators to ask with, and is one, a `304`, where it holds none.
     Refused(u16),
     /// Nothing answered the request for a page, as the client says.
     Unanswered(UnansweredKind),
@@ -142,7 +143,8 @@ impl Found {
 /// answered, as [`Found`] holds them.
 ///
 /// Its first request asks the feed's address only for what changed since
-/// the cursor's validators, and a `304` finds nothing, the cursor kept.
+/// the cursor's validators, and a `304` finds nothing, the cursor kept;
+/// where it holds none, a `304` is refused.
 /// Each page after is the one the last names [next](crate::Feed::next),
 /// followed only at the address's own origin: a next page elsewhere ends
 /// the read, cut, as a credential the caller sends with the address is not
@@ -296,7 +298,7 @@ impl Flow for Poll {
         if first {
             self.date = response.date();
         }
-        if first && response.status == status::NOT_MODIFIED {
+        if self.read.unchanged(&response) {
             self.read.page(&response, &[]);
             return Ok(self.done());
         }

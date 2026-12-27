@@ -196,6 +196,11 @@ fn an_answer_that_nothing_changed_finds_nothing_and_keeps_the_cursor() {
     assert!(!found.changed());
     assert!(!found.cut());
     assert_eq!(found.cursor(), &before);
+    // Where the cursor holds nothing to ask with, nobody asked for it.
+    let mut first = Poll::new(ADDRESS, Cursor::default(), 4);
+    first.start();
+    let refused = first.answer(response(304, &[], ""));
+    assert!(matches!(refused, Err(PollError::Refused(304))));
     // A later page that says so is refused.
     let poll = Poll::new(ADDRESS, seen(&["x"]), 4);
     let first = ok(&atom(&["c"], Some("?page=2")));
