@@ -279,6 +279,60 @@ fn give_up(page: &mut Page) {
 
 #[test]
 #[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn a_page_that_is_come_back_to_is_where_it_was_left() {
+    // The row Tab reaches, and how far down the list's view it stands.
+    const AT: &str = "(() => {
+        const row = document.querySelector('#rows > [tabindex=\"0\"]');
+        const top = document.getElementById('scroller').getBoundingClientRect().top;
+        return [row.id, Math.round(row.getBoundingClientRect().top - top)];
+    })()";
+    // A page that was made anew has no mark that was put on the one before.
+    const ANEW: &str = "['left' in window, \
+         document.querySelectorAll('#rows > [tabindex=\"0\"]').length]";
+    on_the_page("back", |page| {
+        reach(page, "rows-1");
+        press(
+            page,
+            "the list",
+            &["End", "PageUp", "ArrowUp", "ArrowUp", "ArrowDown"],
+        );
+        is_seen(page, "the row the page is left at");
+        let left = now(page, "the row the page is left at", AT);
+        let row = left[0].as_str().unwrap().to_owned();
+        let place: u32 = row["rows-".len()..].parse().unwrap();
+        assert!((4_900..5_000).contains(&place), "{row} is not near the end");
+
+        for way in ["back", "a reload"] {
+            now(page, way, "window.left = true");
+            if way == "back" {
+                page.go("about:blank").unwrap();
+                let history = page.ask("Page.getNavigationHistory", &json!({})).unwrap();
+                let current = history["currentIndex"].as_u64().unwrap();
+                let before = usize::try_from(current).unwrap() - 1;
+                let entry = json!({ "entryId": history["entries"][before]["id"] });
+                page.ask("Page.navigateToHistoryEntry", &entry).unwrap();
+            } else {
+                page.ask("Page.reload", &json!({})).unwrap();
+            }
+            page.event("Page.frameNavigated")
+                .unwrap_or_else(|why| panic!("{way}: {why}"));
+            let part = format!("the page after {way}");
+            comes(page, &part, ANEW, &json!([false, 1]));
+            comes(page, &format!("the list after {way}"), AT, &left);
+            let part = format!("the rows after {way}");
+            comes(page, &part, &misplaced(5_000), &json!([[], 1]));
+            reach(page, &row);
+            is_seen(page, &part);
+            comes(page, &format!("Tab after {way}"), AT, &left);
+        }
+        press(page, "the list", &["ArrowDown"]);
+        let next = format!("rows-{}", place + 1);
+        comes(page, "the row after it", FOCUS, &json!(next));
+    });
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
 fn a_dialog_gives_the_focus_back_and_a_row_that_is_gone_to_its_neighbour() {
     const DIALOG: &str = "[document.getElementById('sure').open, document.activeElement.id]";
     const NOTICE: &str = "document.getElementById('notices').textContent.trim()";
