@@ -19,14 +19,15 @@ components of the kit. `moth-locale` joins them to an application.
 - **When.** `App::readers` asks once, before the request is routed or held to
   a guard, so whatever refuses it is told in that language too.
 - **A handler** takes a `Language`: its tag, its direction, and `say`, which
-  puts a `Sentence` into it. An application whose handler takes one and that
+  puts a `Sentence` into it and names the language it is then in. `together`
+  puts several into one. An application whose handler takes one and that
   has no `Languages` does not start.
 - **A refusal and a problem** made of messages are
-  [told](moth-requests.md#the-language-of-an-answer) by the pipeline. One
-  whose words the language does not have is in English, and its
-  `Content-Language` says so.
+  [told](moth-requests.md#the-language-of-an-answer) by the pipeline.
 - **Caches.** An answer that was written by the language names in its `Vary`
   the headers that were asked to find it, and none where the path settled it.
+- **Entity tags.** A page of several languages has a tag for each, which
+  `Language::etag` makes of the one the application has.
 - **A mail** a handler sends is worded by the same `say`. A notice of
   `signin`'s is worded by the application's one `Wording`, in one language.
 

@@ -23,9 +23,10 @@ fn catalogs() -> Catalogs {
         ("nl.toml", dutch.as_str()),
     ];
     let own = Catalog::read(files, Limits::new()).unwrap();
-    let core = Catalog::read(lunarlight_moth::MESSAGES, Limits::new()).unwrap();
-    let catalogs = Catalogs::new().drafts();
-    catalogs.with(&core).unwrap().with(&own).unwrap()
+    let core = lunarlight_moth::CATALOGS.map(|files| Catalog::read(files, Limits::new()).unwrap());
+    let own = Catalogs::new().drafts().with(&own).unwrap();
+    core.iter()
+        .fold(own, |catalogs, core| catalogs.with(core).unwrap())
 }
 
 fn tag(text: &str) -> Tag {
@@ -129,9 +130,10 @@ fn the_first_source_that_names_a_language_settles_it() {
 
 async fn hello(language: Language) -> Response {
     let hello = Sentence::plain("acme.hello", "Hello");
-    let text = format!("{} {}", language.tag(), language.say(&hello));
+    let told = language.say(&hello);
+    let text = format!("{} {}", language.tag(), told.text);
     let mut response = Response::new(text.into_bytes());
-    response.headers_mut().extend(language.header());
+    response.headers_mut().extend(told.header());
     response
 }
 
@@ -163,7 +165,7 @@ fn a_handler_answers_in_the_language_it_is_handed() {
         ("he", "he שלום", "he"),
         ("fr", "en Hello", "en"),
         // It is offered, and the message is not in it.
-        ("pt-BR", "pt-BR Hello", "pt-BR"),
+        ("pt-BR", "pt-BR Hello", "en"),
     ] {
         let answer = asked(host.get("/hello"), language);
         answer.body(text.as_bytes()).unwrap();
@@ -211,4 +213,12 @@ fn a_language_says_which_way_it_is_written() {
     let _ = languages().by(Source::Path).reader(&mut parts);
     let asking = parts.extensions.get::<Arc<Asking>>().unwrap();
     assert_eq!(asking.language().direction(), Direction::Rtl);
+}
+
+/// Whoever sends a request of the path `/{tag}`.
+pub(crate) fn reading(tag: &str) -> Arc<Asking> {
+    let request = Request::get(format!("/{tag}")).body(()).unwrap();
+    let (mut parts, ()) = request.into_parts();
+    let _ = languages().by(Source::Path).reader(&mut parts);
+    Arc::clone(parts.extensions.get().unwrap())
 }

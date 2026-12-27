@@ -647,6 +647,9 @@ mod test_host;
 mod testing;
 mod unread;
 mod unserved;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod titles;
 #[cfg(feature = "socket")]
 mod upgrade;
 mod watch;
@@ -671,7 +674,7 @@ pub use events::{
     EventStream, Events, HEARTBEAT, MOST_EVENT, MOST_WAITING, Publisher, Unsent, Writing,
 };
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
-pub use feature::FeatureRefusal;
+pub use feature::{FeatureRefusal, MemberRefused};
 pub use file::{File, FileAsked, FileError, Written};
 pub use form::{Form, FormRefused, Multipart, MultipartRefused};
 pub use group::Group;
@@ -712,7 +715,7 @@ pub use param::{Param, Parameter};
 pub use peer::{Encrypted, Peer};
 pub use pipeline::{Limits, Stage};
 pub use proxies::{ProxiesError, TrustedProxies};
-pub use reader::{Reader, Readers, Told};
+pub use reader::{Reader, Readers, Told, told};
 pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;

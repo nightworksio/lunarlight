@@ -116,6 +116,13 @@ impl<A> Cached<A> {
     }
 
     /// The same, of the version `revision`, in place of any said before.
+    ///
+    /// An answer told in several languages is another version in each, and
+    /// its entity tag has to be another too: `Vary` keeps a cache from
+    /// showing one to a reader of another, and not from taking a `304` for
+    /// the one as leave to use the other. `Language::etag` of
+    /// `lunarlight-moth-locale` puts the language into a tag, and a tag of
+    /// the body, [`etag_of_body`](Self::etag_of_body), is another already.
     #[must_use]
     pub fn version(mut self, revision: Revision) -> Self {
         self.revision = revision;

@@ -8,18 +8,30 @@ use serde_json::Value;
 
 use super::*;
 use crate::answer::Response;
+use crate::testing::header;
 use crate::{Cors, FeatureRefusal, Refusal};
 
-/// Readers whose language is the request's `Accept-Language`, whole: `nl`
-/// has every message but the one of the id `gone`, and `fr` none.
+/// Readers whose languages are the request's `Accept-Language`, as they are
+/// written: `nl` and `nl-BE` have every message but the one of the id
+/// `gone`, which `nl-BE` alone lacks where `near`, and `fr` has none.
 struct Asked {
     gone: &'static str,
+    near: bool,
 }
 
 struct Asking {
-    language: String,
+    languages: Vec<String>,
     gone: &'static str,
+    near: bool,
     told: AtomicBool,
+}
+
+/// Readers who lack no message.
+fn all() -> Asked {
+    Asked {
+        gone: "",
+        near: false,
+    }
 }
 
 impl Readers for Asked {
@@ -27,25 +39,28 @@ impl Readers for Asked {
         let asked = request.headers.get("accept-language");
         let language = asked.and_then(|value| value.to_str().ok());
         Arc::new(Asking {
-            language: language.unwrap_or("en").to_owned(),
+            languages: language
+                .unwrap_or("fr")
+                .split(", ")
+                .map(str::to_owned)
+                .collect(),
             gone: self.gone,
+            near: self.near,
             told: AtomicBool::new(false),
         })
     }
 }
 
 impl Reader for Asking {
-    fn told(&self, said: &Said<'_>) -> Option<Told> {
-        if self.language != "nl" {
-            return None;
-        }
+    fn languages(&self) -> Vec<String> {
+        self.languages.clone()
+    }
+
+    fn told(&self, said: &Said<'_>, language: &str) -> Option<String> {
         self.told.store(true, Ordering::Relaxed);
-        // One that is not there is told in another language.
-        let language = if said.id() == self.gone { "en" } else { "nl" };
-        Some(Told {
-            text: format!("<{}>", said.id()),
-            language: language.to_owned(),
-        })
+        let gone = said.id() == self.gone && (!self.near || language == "nl-BE");
+        let known = language.starts_with("nl") && !gone;
+        known.then(|| format!("<{language}: {}>", said.id()))
     }
 
     fn varies(&self) -> Option<&str> {
@@ -69,35 +84,61 @@ fn answered(app: &App<()>, method: &str, path: &str, language: &str) -> Response
     }
 }
 
-fn header(response: &Response, name: http::HeaderName) -> Option<&str> {
-    response
-        .headers()
-        .get(name)
-        .map(|value| value.to_str().unwrap())
-}
-
 fn document(response: &Response) -> Value {
     serde_json::from_slice(response.body()).unwrap()
 }
 
 #[test]
 fn a_refusal_is_told_in_the_language_of_its_reader() {
-    let app = App::new(()).readers(Asked { gone: "" });
+    let app = App::new(()).readers(all());
     let dutch = answered(&app, "GET", "/none", "nl");
-    assert_eq!(document(&dutch)["detail"], "<moth.refused.not_found>");
+    assert_eq!(document(&dutch)["detail"], "<nl: moth.refused.not_found>");
     let id = &document(&dutch)["message"]["detail"]["id"];
     assert_eq!(id, "moth.refused.not_found");
+    assert_eq!(document(&dutch)["title"], "<nl: moth.title.not_found>");
     assert_eq!(header(&dutch, CONTENT_LANGUAGE), Some("nl"));
     assert_eq!(header(&dutch, VARY), Some("Accept-Language"));
     // A reader of none of the languages reads the English, as each does of
     // an application that knows none.
-    for app in [&app, &App::new(())] {
+    let readers = (&app, Some("Accept-Language"));
+    for (app, varies) in [readers, (&App::new(()), None)] {
         let english = answered(app, "GET", "/none", "fr");
         let detail = &document(&english)["detail"];
         assert_eq!(detail, "no route answers the request's path");
         assert_eq!(header(&english, CONTENT_LANGUAGE), None);
-        assert_eq!(header(&english, VARY), None);
+        assert_eq!(header(&english, VARY), varies);
     }
+}
+
+/// Both sentences are in `nl`, and the reader asked for `nl-BE` before it.
+#[test]
+fn a_refusal_is_told_whole_in_the_nearest_language_that_has_all_of_it() {
+    for gone in ["moth.title.not_found", "moth.refused.not_found"] {
+        let app = App::new(()).readers(Asked { gone, near: true });
+        let response = answered(&app, "GET", "/none", "nl-BE, nl");
+        let told = document(&response);
+        assert_eq!(told["title"], "<nl: moth.title.not_found>");
+        assert_eq!(told["detail"], "<nl: moth.refused.not_found>");
+        assert_eq!(header(&response, CONTENT_LANGUAGE), Some("nl"));
+    }
+    let app = App::new(()).readers(all());
+    let response = answered(&app, "GET", "/none", "nl-BE, nl");
+    assert_eq!(header(&response, CONTENT_LANGUAGE), Some("nl-BE"));
+}
+
+/// The name of 418 is no message, so the whole is in no one language.
+#[test]
+fn a_title_that_is_no_message_leaves_the_language_unsaid() {
+    let pot = || async {
+        let what = lunarlight_said::Sentence::plain("acme.pot", "It is a pot.");
+        let refused = FeatureRefusal::new("a pot", "pot", StatusCode::IM_A_TEAPOT);
+        let refused = refused.saying(what.clone(), [what.clone(), what.clone(), what]);
+        Err::<(), Refusal>(refused.into())
+    };
+    let app = App::new(()).readers(all()).get("/pot", pot).unwrap();
+    let response = answered(&app, "GET", "/pot", "nl");
+    assert_eq!(document(&response)["detail"], "<nl: acme.pot>");
+    assert_eq!(header(&response, CONTENT_LANGUAGE), None);
 }
 
 #[test]
@@ -106,7 +147,7 @@ fn a_text_that_is_no_message_stays_as_it_is() {
         let refused = FeatureRefusal::new("off", "closed", StatusCode::CONFLICT);
         Err::<(), Refusal>(refused.into())
     };
-    let app = App::new(()).readers(Asked { gone: "" });
+    let app = App::new(()).readers(all());
     let app = app.get("/closed", refused).unwrap();
     let response = answered(&app, "GET", "/closed", "nl");
     assert_eq!(document(&response)["detail"], "off");
@@ -118,7 +159,7 @@ fn a_text_that_is_no_message_stays_as_it_is() {
 #[test]
 fn an_answer_varies_by_all_it_was_chosen_by() {
     let cors = Cors::origins(["https://pages.example"]).unwrap();
-    let app = App::new(()).readers(Asked { gone: "" });
+    let app = App::new(()).readers(all());
     let app = app.cors(cors);
     let response = answered(&app, "GET", "/none", "nl");
     let varies = header(&response, VARY).unwrap().to_ascii_lowercase();
@@ -130,12 +171,12 @@ fn an_answer_varies_by_all_it_was_chosen_by() {
 fn a_page_of_the_application_s_is_told_who_reads_it() {
     let page = |refusal: &Refusal, reader: Option<&dyn Reader>| {
         let sentence = refusal.sentence()?;
-        let told = reader?.told(&sentence.said())?;
+        let told = super::told(reader?, &sentence.said())?;
         Some(Response::new(told.text.into_bytes()))
     };
-    let app = App::new(()).readers(Asked { gone: "" }).refusals(page);
+    let app = App::new(()).readers(all()).refusals(page);
     let dutch = answered(&app, "GET", "/none", "nl");
-    assert_eq!(dutch.body(), b"<moth.refused.not_found>");
+    assert_eq!(dutch.body(), b"<nl: moth.refused.not_found>");
     assert_eq!(header(&dutch, VARY), Some("Accept-Language"));
     let french = answered(&app, "GET", "/none", "fr");
     assert_eq!(document(&french)["kind"], "not_found");
@@ -145,7 +186,7 @@ fn a_page_of_the_application_s_is_told_who_reads_it() {
 /// to whoever the request it let past was read for.
 #[test]
 fn a_connection_that_is_refused_is_told_its_reader_s_language() {
-    let app = App::new(()).readers(Asked { gone: "" });
+    let app = App::new(()).readers(all());
     let request = Request::get("/")
         .header("accept-language", "nl")
         .body(())
@@ -156,7 +197,7 @@ fn a_connection_that_is_refused_is_told_its_reader_s_language() {
     };
     assert!(admitted.is_ok(), "{admitted:?}");
     let refused = app.refuse(&parts, Refusal::Handshake);
-    assert_eq!(document(&refused)["detail"], "<moth.refused.handshake>");
+    assert_eq!(document(&refused)["detail"], "<nl: moth.refused.handshake>");
 }
 
 /// What a handler reads of its reader, which `Asked` finds.
@@ -184,7 +225,7 @@ fn a_handler_that_asks_for_its_reader_needs_what_finds_one() {
         crate::testing::unwired(app()),
         ["GET / takes a reader, which `Asked` gives"]
     );
-    let given = app().readers(Asked { gone: "" });
+    let given = app().readers(all());
     assert_eq!(crate::testing::unwired(given), Vec::<String>::new());
 }
 
@@ -196,12 +237,18 @@ mod problems {
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
-        NOWHERE = "ACME-1" { status: 404, title: "Nowhere", docs: "Go elsewhere." }
+        NOWHERE = "ACME-1" {
+            status: 404,
+            title: "Nowhere",
+            title_id: "acme.nowhere",
+            docs: "Go elsewhere.",
+        },
+        UNTITLED = "ACME-2" { status: 404, title: "Nowhere", docs: "Go elsewhere." }
     }
 
     fn app(gone: &'static str) -> App<()> {
         App::new(())
-            .readers(Asked { gone })
+            .readers(Asked { gone, near: false })
             .codes(|refusal| matches!(refusal, Refusal::NotFound).then_some(NOWHERE))
     }
 
@@ -210,15 +257,20 @@ mod problems {
         let response = answered(&app(""), "GET", "/none", "nl");
         let told = document(&response);
         assert_eq!(told["code"], "ACME-1");
-        assert_eq!(told["detail"], "<moth.explained.not_found.what>");
-        assert_eq!(told["means"], "<moth.undone>");
-        assert_eq!(told["todo"], "<moth.explained.not_found.todo>");
+        assert_eq!(told["title"], "<nl: acme.nowhere>");
+        assert_eq!(told["detail"], "<nl: moth.explained.not_found.what>");
+        assert_eq!(told["means"], "<nl: moth.undone>");
+        assert_eq!(told["todo"], "<nl: moth.explained.not_found.todo>");
         assert_eq!(header(&response, CONTENT_LANGUAGE), Some("nl"));
     }
 
     #[test]
     fn one_sentence_in_another_language_leaves_the_problem_in_english() {
-        for gone in ["moth.undone", "moth.explained.not_found.todo"] {
+        for gone in [
+            "moth.undone",
+            "moth.explained.not_found.todo",
+            "acme.nowhere",
+        ] {
             let response = answered(&app(gone), "GET", "/none", "nl");
             let told = document(&response);
             assert_eq!(told["detail"], "Nothing is found at the request's path.");
@@ -228,8 +280,18 @@ mod problems {
     }
 
     #[test]
+    fn a_title_that_is_no_message_leaves_the_language_of_a_problem_unsaid() {
+        let coded = |refusal: &Refusal| matches!(refusal, Refusal::NotFound).then_some(UNTITLED);
+        let app = App::new(()).readers(all()).codes(coded);
+        let response = answered(&app, "GET", "/none", "nl");
+        assert_eq!(document(&response)["title"], "Nowhere");
+        assert_eq!(document(&response)["means"], "<nl: moth.undone>");
+        assert_eq!(header(&response, CONTENT_LANGUAGE), None);
+    }
+
+    #[test]
     fn a_problem_of_a_handler_s_that_is_no_message_stays_as_it_is() {
-        let app = App::new(()).readers(Asked { gone: "" });
+        let app = App::new(()).readers(all());
         let app = app
             .get("/own", || async {
                 Err::<(), Problem>(Problem::new(NOWHERE, "Weg.", "Niets.", "Ga weg."))

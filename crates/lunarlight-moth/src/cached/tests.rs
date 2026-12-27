@@ -244,6 +244,7 @@ fn the_refusal_of_another_version_says_what_to_do() {
         panic!("another version is a feature's refusal");
     };
     assert_eq!(refused.refused::<OtherVersion>(), Some(&OtherVersion));
+    assert_eq!(OtherVersion.to_string(), refused.to_string());
     assert_eq!(
         refused.to_string(),
         "the request is for another version of what it names"

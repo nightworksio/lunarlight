@@ -144,10 +144,15 @@ request. The core knows English alone, and names no feature crate:
 
 - It is asked once, before the request is routed or held to a guard, so a
   misdirected request's refusal is told in its reader's language too.
-- A `Reader` puts a message into its language, and names the headers it was
-  found by. The pipeline adds those to the answer's `Vary`.
-- A problem is told whole in one language, which its `Content-Language`
-  names, or stays in English. The log is in English.
+- A `Reader` names its languages, the nearest first, and puts a message into
+  one of them. An answer is tried whole in each: its title, its sentences, its
+  remedies and steps, and the problems that led to it. Where none has all of
+  it, all of it is in English.
+- `Content-Language` names the language, but where a title is no message: a
+  code that names no `title_id`, or a status no refusal is usually answered
+  with. The place of a remedy is the same in every language.
+- The headers the language was found by are added to the answer's `Vary`. The
+  log is in English.
 - A feature crate gives its refusal as messages by `FeatureRefusal::saying`.
   One that gives texts, by `explained`, is read in English.
 
@@ -271,7 +276,9 @@ names one by the crate's own value, and logged as a refusal.
 It may carry members of its problem document, each a name and a JSON
 value, as RFC 9457 names an extension member. They are written after the
 document's own, in a document of no code and in the application's own
-problem alike.
+problem alike. A name the document writes itself, one given before and one
+that is no letter and then letters, digits and `_` is refused as it is given,
+as `MemberRefused` says.
 
 A member is for whoever sent the request. The refusal's line in the
 log, its `Debug` and its `Display` hold none.

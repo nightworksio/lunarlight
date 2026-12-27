@@ -86,11 +86,20 @@ impl Places {
                 "Mend each place the answer names in `errors`, by the rule it breaks, and send the request again.",
             ],
         };
-        FeatureRefusal::new(refused, INVALID, StatusCode::UNPROCESSABLE_ENTITY)
-            .explained(what, means, todo)
-            .member(ERRORS, &New::Raw(&places))
-            .member(ERRORS_CUT, &New::Bool(self.cut))
+        let refused = FeatureRefusal::new(refused, INVALID, StatusCode::UNPROCESSABLE_ENTITY)
+            .explained(what, means, todo);
+        placed(refused, &New::Raw(&places), self.cut)
     }
+}
+
+/// `refused`, naming in its document the `places` a body is off at, and
+/// whether there are more than those.
+pub(crate) fn placed(refused: FeatureRefusal, places: &New<'_>, cut: bool) -> FeatureRefusal {
+    // Neither name is one a document writes itself, which a test holds, and
+    // a refusal is answered without them sooner than not at all.
+    let named = refused.clone().member(ERRORS, places);
+    let named = named.and_then(|refused| refused.member(ERRORS_CUT, &New::Bool(cut)));
+    named.unwrap_or(refused)
 }
 
 #[cfg(test)]

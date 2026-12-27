@@ -784,3 +784,153 @@ source = "6101fa31bb9f20c9"
 message = "Stuur het verzoek opnieuw, met de lengte die de body heeft."
 state = "draft"
 source = "d4df21c8a0732e2d"
+
+[title.bad_request]
+message = "Onjuist verzoek"
+state = "draft"
+source = "7c41b898c5da0cfa"
+
+[title.unauthorized]
+message = "Niet aangemeld"
+state = "draft"
+source = "d089c8a9fc28e4e5"
+
+[title.payment_required]
+message = "Betaling vereist"
+state = "draft"
+source = "a117c80bcb9c75a6"
+
+[title.forbidden]
+message = "Verboden"
+state = "draft"
+source = "78342a0905a72ce4"
+
+[title.not_found]
+message = "Niet gevonden"
+state = "draft"
+source = "0019dfc4b32d63c1"
+
+[title.method_not_allowed]
+message = "Methode niet toegestaan"
+state = "draft"
+source = "e3933184560739b7"
+
+[title.not_acceptable]
+message = "Niet aanvaardbaar"
+state = "draft"
+source = "e41e45f8e465e3f5"
+
+[title.request_timeout]
+message = "Verzoek duurde te lang"
+state = "draft"
+source = "00eaf86be2967e16"
+
+[title.conflict]
+message = "Conflict"
+state = "draft"
+source = "014659ab9d98c8fe"
+
+[title.gone]
+message = "Verdwenen"
+state = "draft"
+source = "55f6a88dc02579e8"
+
+[title.length_required]
+message = "Lengte vereist"
+state = "draft"
+source = "29e418c432ee91f1"
+
+[title.precondition_failed]
+message = "Voorwaarde niet vervuld"
+state = "draft"
+source = "866a267aec80551e"
+
+[title.payload_too_large]
+message = "Inhoud te groot"
+state = "draft"
+source = "59db9cdfa4e0e45d"
+
+[title.uri_too_long]
+message = "URI te lang"
+state = "draft"
+source = "ad2afa3a40fa5a1f"
+
+[title.unsupported_media_type]
+message = "Mediatype niet ondersteund"
+state = "draft"
+source = "036b98fba1b96a27"
+
+[title.range_not_satisfiable]
+message = "Bereik niet mogelijk"
+state = "draft"
+source = "4ed4808618d5db3e"
+
+[title.expectation_failed]
+message = "Verwachting niet vervuld"
+state = "draft"
+source = "c0ebd121c24297a3"
+
+[title.misdirected_request]
+message = "Verkeerd gericht verzoek"
+state = "draft"
+source = "29a5c81f1769580e"
+
+[title.unprocessable_entity]
+message = "Inhoud niet te verwerken"
+state = "draft"
+source = "9dc5d1e9eed0ca55"
+
+[title.too_early]
+message = "Te vroeg"
+state = "draft"
+source = "4092108a4af86e1a"
+
+[title.upgrade_required]
+message = "Upgrade vereist"
+state = "draft"
+source = "16487236d4ed74ed"
+
+[title.precondition_required]
+message = "Voorwaarde vereist"
+state = "draft"
+source = "025ad804aff7b10f"
+
+[title.too_many_requests]
+message = "Te veel verzoeken"
+state = "draft"
+source = "3850dfdbf4489250"
+
+[title.request_header_fields_too_large]
+message = "Headers van het verzoek te groot"
+state = "draft"
+source = "56d32f525c4d7289"
+
+[title.unavailable_for_legal_reasons]
+message = "Niet beschikbaar om juridische redenen"
+state = "draft"
+source = "b86bae1bfcb9db21"
+
+[title.internal_server_error]
+message = "Interne serverfout"
+state = "draft"
+source = "e41656eb2ba6c629"
+
+[title.not_implemented]
+message = "Niet geïmplementeerd"
+state = "draft"
+source = "cc8afc1a45a0ebcd"
+
+[title.bad_gateway]
+message = "Slechte gateway"
+state = "draft"
+source = "8bc36331ef8b0fc6"
+
+[title.service_unavailable]
+message = "Dienst niet beschikbaar"
+state = "draft"
+source = "f6fc3c777e463ecb"
+
+[title.gateway_timeout]
+message = "Gateway duurde te lang"
+state = "draft"
+source = "d2c6262a999d448d"

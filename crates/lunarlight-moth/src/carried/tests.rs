@@ -3,16 +3,8 @@ use lunarlight_http::{Csp, Listening, SecurityPart};
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
-use crate::testing::{answered, get, listening, reading};
+use crate::testing::{answered, get, header, listening, reading};
 use crate::{Admission, App, Group, Refusal, Response, Stage, mark_admitted};
-
-/// The value of the header `name` of `answer`.
-fn said<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {
-    answer
-        .headers()
-        .get(name)
-        .map(|value| value.to_str().unwrap())
-}
 
 /// The headers of a page framed by pages of its own alone.
 fn framed() -> SecurityHeaders {
@@ -30,12 +22,12 @@ fn every_answer_carries_the_strict_headers_a_refusal_among_them() {
     for (path, status) in [("/", StatusCode::OK), ("/nowhere", StatusCode::NOT_FOUND)] {
         let answer = answered(&app, get(path));
         assert_eq!(answer.status(), status);
-        assert_eq!(said(&answer, "content-security-policy"), Some(STRICT));
-        assert_eq!(said(&answer, "x-content-type-options"), Some("nosniff"));
-        assert_eq!(said(&answer, "referrer-policy"), Some("same-origin"));
-        assert_eq!(said(&answer, "x-frame-options"), Some("DENY"));
-        assert_eq!(said(&answer, "strict-transport-security"), None);
-        assert_eq!(said(&answer, "cache-control"), None);
+        assert_eq!(header(&answer, "content-security-policy"), Some(STRICT));
+        assert_eq!(header(&answer, "x-content-type-options"), Some("nosniff"));
+        assert_eq!(header(&answer, "referrer-policy"), Some("same-origin"));
+        assert_eq!(header(&answer, "x-frame-options"), Some("DENY"));
+        assert_eq!(header(&answer, "strict-transport-security"), None);
+        assert_eq!(header(&answer, "cache-control"), None);
     }
 }
 
@@ -46,7 +38,7 @@ fn a_browser_is_held_to_tls_only_where_the_application_says_it_is_served_over_it
         let app = App::new(()).listening(listening);
         let request = Request::get("/").header("host", host);
         let answer = answered(&app, request.body(Vec::new()).unwrap());
-        said(&answer, strict).map(str::to_owned)
+        header(&answer, strict).map(str::to_owned)
     };
     assert_eq!(
         asked(listening(), "notes.example").as_deref(),
@@ -68,7 +60,7 @@ fn a_header_the_handler_wrote_is_left_as_it_is() {
     let answer = answered(&app, get("/"));
     let written: Vec<_> = answer.headers().get_all("referrer-policy").iter().collect();
     assert_eq!(written, ["origin"]);
-    assert_eq!(said(&answer, "x-frame-options"), Some("DENY"));
+    assert_eq!(header(&answer, "x-frame-options"), Some("DENY"));
 }
 
 #[test]
@@ -80,13 +72,13 @@ fn an_application_s_own_headers_replace_the_strict_ones_and_the_stage_writes_non
         })
         .unwrap();
     let answer = answered(&app, get("/nowhere"));
-    assert_eq!(said(&answer, "x-content-type-options"), None);
-    assert_eq!(said(&answer, "x-frame-options"), Some("DENY"));
+    assert_eq!(header(&answer, "x-content-type-options"), None);
+    assert_eq!(header(&answer, "x-frame-options"), Some("DENY"));
     let without = app.without(Stage::SecurityHeaders);
     for path in ["/nowhere", "/framed"] {
         let answer = answered(&without, get(path));
-        assert_eq!(said(&answer, "x-frame-options"), None, "{path}");
-        assert_eq!(said(&answer, "content-security-policy"), None, "{path}");
+        assert_eq!(header(&answer, "x-frame-options"), None, "{path}");
+        assert_eq!(header(&answer, "content-security-policy"), None, "{path}");
     }
 }
 
@@ -117,7 +109,7 @@ fn the_innermost_group_with_headers_of_its_own_says_them_and_its_refusals_too() 
         ("/a/nowhere", "DENY"),
     ] {
         let answer = answered(&app, get(path));
-        assert_eq!(said(&answer, "x-frame-options"), Some(options), "{path}");
+        assert_eq!(header(&answer, "x-frame-options"), Some(options), "{path}");
     }
 }
 
@@ -165,14 +157,14 @@ fn a_page_that_takes_the_nonce_names_it_in_its_policy_and_is_kept_by_no_cache() 
     for _ in 0..2 {
         let answer = answered(&app, get("/page"));
         let nonce = String::from_utf8(answer.body().clone()).unwrap();
-        let policy = said(&answer, "content-security-policy").unwrap();
+        let policy = header(&answer, "content-security-policy").unwrap();
         assert!(
             policy.contains(&format!("script-src 'self' 'nonce-{nonce}'")),
             "{policy}"
         );
-        assert_eq!(said(&answer, "cache-control"), Some("no-store"));
+        assert_eq!(header(&answer, "cache-control"), Some("no-store"));
         for name in KEPT_ANYWAY {
-            assert_eq!(said(&answer, name), None, "{name}");
+            assert_eq!(header(&answer, name), None, "{name}");
         }
         drawn.push(nonce);
     }
@@ -215,8 +207,8 @@ fn says_kept(
         request.headers_mut().insert("x-pass", pass);
     }
     let answer = answered(&app, request);
-    let said = |name| said(&answer, name).map(str::to_owned);
-    (said("cache-control"), said("cdn-cache-control"))
+    let named = |name| header(&answer, name).map(str::to_owned);
+    (named("cache-control"), named("cdn-cache-control"))
 }
 
 #[test]
@@ -239,7 +231,7 @@ fn an_answer_to_whoever_was_admitted_is_theirs_alone_unless_its_handler_says_oth
     let pass = HeaderValue::from_static("1");
     request.headers_mut().insert("x-pass", pass);
     let refused = answered(&app, request);
-    assert_eq!(said(&refused, "cache-control"), Some("private, no-store"));
+    assert_eq!(header(&refused, "cache-control"), Some("private, no-store"));
 }
 
 #[test]
@@ -317,7 +309,7 @@ fn every_answer_of_a_route_that_is_going_says_so_a_refusal_among_them_and_no_oth
         ("/old/later", Some("@1780358400"), vec![next]),
     ] {
         let answer = answered(&app, get(path));
-        assert_eq!(said(&answer, "deprecation"), since, "{path}");
+        assert_eq!(header(&answer, "deprecation"), since, "{path}");
         let written: Vec<_> = answer.headers().get_all(LINK).iter().collect();
         assert_eq!(written, links, "{path}");
     }

@@ -2,11 +2,9 @@
 
 use std::sync::Arc;
 
-use http::header::CONTENT_LANGUAGE;
-use http::{HeaderName, HeaderValue};
 use lunarlight_locale::{Direction, Tag};
-use lunarlight_moth::{Extract, Incoming, Need, Refusal, Wiring};
-use lunarlight_said::Sentence;
+use lunarlight_moth::{Extract, Incoming, Need, Reader as _, Refusal, Told, Wiring};
+use lunarlight_said::{Says as _, Sentence};
 
 use crate::Languages;
 use crate::languages::Asking;
@@ -35,30 +33,60 @@ impl Language {
         self.tag().direction()
     }
 
-    /// `sentence` in the language, or in English where the application's
-    /// catalogs do not have it there whole.
+    /// `sentence` in the language, with the language it is in: the nearest to
+    /// it the application's catalogs have it whole in, or English.
     ///
     /// It is read by whoever sent the request, so it is a [`Sentence`], which
     /// has no private argument. It is a text: a page escapes it as it does
-    /// any other.
+    /// any other. The answer's `Content-Language` is [`Told::header`]'s.
     #[must_use]
-    pub fn say(&self, sentence: &Sentence<'_>) -> String {
-        self.0.say(sentence)
+    pub fn say(&self, sentence: &Sentence<'_>) -> Told {
+        let Told { text, language } = self.together([sentence]);
+        Told {
+            text: text.concat(),
+            language,
+        }
     }
 
-    /// The header that says an answer is in the language, for a page or a
-    /// file that is: `Content-Language`, and its tag.
-    ///
-    /// The pipeline writes it of the refusals and the problems it tells. What
-    /// a handler answers with is the handler's to say it of, as its answer
-    /// may hold no text at all.
+    /// Each of `sentences` in one language, for a page made of several, or a
+    /// mail to whoever sent the request: the nearest to it that has all of them, or English.
     #[must_use]
-    pub fn header(&self) -> Option<(HeaderName, HeaderValue)> {
-        // A tag is ASCII letters, digits and hyphens, which a header holds.
-        let value = HeaderValue::from_str(self.tag().as_str()).ok()?;
-        Some((CONTENT_LANGUAGE, value))
+    pub fn together<const N: usize>(&self, sentences: [&Sentence<'_>; N]) -> Told<Vec<String>> {
+        let said = sentences.map(|sentence| sentence.said());
+        let told = self.0.languages().into_iter().find_map(|language| {
+            let texts = said.iter().map(|said| self.0.told(said, &language));
+            Some(Told {
+                text: texts.collect::<Option<Vec<String>>>()?,
+                language,
+            })
+        });
+        told.unwrap_or_else(|| Told {
+            text: sentences
+                .map(|sentence| sentence.english().to_owned())
+                .into(),
+            language: ENGLISH.to_owned(),
+        })
+    }
+
+    /// `etag`, an entity tag as a header writes one, with the language in it:
+    /// `"v7"` is `"v7-nl"`.
+    ///
+    /// A page told in several languages is another page in each, and a cache
+    /// that holds two of them tells them apart by their tags alone when it
+    /// asks which it may still use (RFC 9110, section 8.8.3). `Vary` does not
+    /// do that. A tag made of the body is another in each language already.
+    #[must_use]
+    pub fn etag(&self, etag: &str) -> String {
+        let tag = self.tag();
+        match etag.strip_suffix('"') {
+            Some(opaque) => format!("{opaque}-{tag}\""),
+            None => format!("{etag}-{tag}"),
+        }
     }
 }
+
+/// The language a sentence that no catalog has is in.
+const ENGLISH: &str = "en";
 
 /// What gives a handler its language.
 fn need() -> Need {
@@ -80,3 +108,6 @@ impl<C> Extract<C> for Language {
         Ok(Self(Arc::clone(asking)))
     }
 }
+
+#[cfg(test)]
+mod tests;

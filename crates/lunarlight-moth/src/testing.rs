@@ -1,13 +1,14 @@
 //! What the tests of every module share: a request, an answer taken at
 //! once, the response an answer is or is not, a request as an extractor
-//! reads one, what something put beside one and what reads it, an admission
+//! reads one, a header of a response, what something put beside one and what
+//! reads it, an admission
 //! that counts, the kind of a problem document, what follows a request for a
 //! watch, and where the tests' application listens.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use http::header::CONTENT_TYPE;
+use http::header::{AsHeaderName, CONTENT_TYPE};
 use http::request::Parts;
 use http::{Request, StatusCode};
 use lunarlight_http::{HostName, Listening, PathTemplate};
@@ -101,6 +102,12 @@ pub(crate) fn incoming(types: &[&str], body: &[u8], limits: Limits) -> Incoming 
     let template = Some(Arc::new(PathTemplate::new("/notes").unwrap()));
     let logger = Logger::new(Arc::new(Logs::new()), None, None);
     Incoming::new(parts, body.to_vec(), template, Vec::new(), logger, limits)
+}
+
+/// The value of the header `name` of `response`, where it is there.
+pub(crate) fn header(response: &Response, name: impl AsHeaderName) -> Option<&str> {
+    let value = response.headers().get(name)?;
+    Some(value.to_str().unwrap())
 }
 
 /// The kind of the problem document `response` holds.

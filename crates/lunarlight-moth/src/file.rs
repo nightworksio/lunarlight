@@ -189,7 +189,9 @@ impl<B> File<B> {
 
     /// The same file, whose version is told by `tag`, an entity tag as an
     /// `ETag` writes one: `"v7"`, or `W/"v7"` for a weak one, which says a
-    /// version is as good as another and not that it is the same bytes.
+    /// version is as good as another and not that it is the same bytes. A file
+    /// in several languages has another tag in each, as
+    /// [`Cached::version`](crate::Cached::version) says.
     ///
     /// # Errors
     ///

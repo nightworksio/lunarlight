@@ -9,8 +9,8 @@ use http::{HeaderMap, HeaderValue};
 use lunarlight_catalog::Catalogs;
 use lunarlight_http::cookies;
 use lunarlight_locale::{AcceptLanguage, Tag};
-use lunarlight_moth::{Reader, Readers, Told};
-use lunarlight_said::{Said, Sentence};
+use lunarlight_moth::{Reader, Readers};
+use lunarlight_said::Said;
 
 /// Where a request says its reader's language.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,22 +140,16 @@ impl Asking {
         self.used.store(true, Ordering::Relaxed);
         &self.language
     }
-
-    /// `sentence` in the language, or in English where it is not in it.
-    pub(crate) fn say(&self, sentence: &Sentence<'_>) -> String {
-        let said = Said::from(sentence.clone());
-        let rendered = self.catalogs.render(&said, self.language());
-        rendered.map_or_else(|| sentence.english().to_owned(), |told| told.into_text())
-    }
 }
 
 impl Reader for Asking {
-    fn told(&self, said: &Said<'_>) -> Option<Told> {
-        let rendered = self.catalogs.render(said, self.language())?;
-        Some(Told {
-            language: rendered.language().as_str().to_owned(),
-            text: rendered.into_text(),
-        })
+    fn languages(&self) -> Vec<String> {
+        let nearest = self.catalogs.nearest(self.language());
+        nearest.iter().map(ToString::to_string).collect()
+    }
+
+    fn told(&self, said: &Said<'_>, language: &str) -> Option<String> {
+        self.catalogs.render_in(said, &language.parse().ok()?)
     }
 
     fn varies(&self) -> Option<&str> {
@@ -165,4 +159,4 @@ impl Reader for Asking {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

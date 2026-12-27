@@ -14,7 +14,7 @@ use crate::cors::CorsError;
 #[cfg(feature = "sse")]
 use crate::events::Unsent;
 use crate::explained;
-use crate::feature::FeatureRefusal;
+use crate::feature::{FeatureRefusal, MemberRefused};
 use crate::file::FileError;
 #[cfg(feature = "idempotency")]
 use crate::idempotency::IdempotencyRefused;
@@ -219,16 +219,34 @@ impl Explain for CorsError {
     }
 }
 
+/// A member a refusal does not take is the feature crate's own fault, found
+/// as its refusal is written.
+impl Explain for MemberRefused {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Name => "Name the member by a letter, and then letters, digits and `_`.",
+            Self::Reserved => "Name the member by a word a problem document does not write itself.",
+            Self::Repeated => "Give the refusal each member once.",
+        };
+        Problem::new(
+            code,
+            "A refusal cannot carry the member it was given.",
+            "The refusal is as it was, without the member.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 /// A feature crate's refusal says what its crate says of it, and its
 /// sentence, with the component's reason beside it, is the detail.
 impl Explain for FeatureRefusal {
     fn explain(&self, code: Code) -> Problem {
-        let problem = match self.sentences() {
-            Some([what, means, todo]) => Problem::saying(code, what, means, todo),
-            None => {
-                let [what, means, todo] = self.explanation();
-                Problem::new(code, what, means, todo)
-            }
+        let problem = if let Some([what, means, todo]) = self.sentences() {
+            Problem::saying(code, what, means, todo)
+        } else {
+            let [what, means, todo] = self.explanation();
+            Problem::new(code, what, means, todo)
         };
         membered(problem.with_detail(&self.detailed()), self.members())
     }

@@ -644,3 +644,123 @@ message = "The request was not acted on as a whole one."
 [feature.body.todo]
 note = "The body goes by piece by piece, in a request or in an answer."
 message = "Send the request again, with the length its body has."
+
+[title.bad_request]
+note = "The name of the HTTP status 400, as the title of an answer. A browser shows it in English."
+message = "Bad Request"
+
+[title.unauthorized]
+note = "The name of the HTTP status 401, as the title of an answer. A browser shows it in English."
+message = "Unauthorized"
+
+[title.payment_required]
+note = "The name of the HTTP status 402, as the title of an answer. A browser shows it in English."
+message = "Payment Required"
+
+[title.forbidden]
+note = "The name of the HTTP status 403, as the title of an answer. A browser shows it in English."
+message = "Forbidden"
+
+[title.not_found]
+note = "The name of the HTTP status 404, as the title of an answer. A browser shows it in English."
+message = "Not Found"
+
+[title.method_not_allowed]
+note = "The name of the HTTP status 405, as the title of an answer. A browser shows it in English."
+message = "Method Not Allowed"
+
+[title.not_acceptable]
+note = "The name of the HTTP status 406, as the title of an answer. A browser shows it in English."
+message = "Not Acceptable"
+
+[title.request_timeout]
+note = "The name of the HTTP status 408, as the title of an answer. A browser shows it in English."
+message = "Request Timeout"
+
+[title.conflict]
+note = "The name of the HTTP status 409, as the title of an answer. A browser shows it in English."
+message = "Conflict"
+
+[title.gone]
+note = "The name of the HTTP status 410, as the title of an answer. A browser shows it in English."
+message = "Gone"
+
+[title.length_required]
+note = "The name of the HTTP status 411, as the title of an answer. A browser shows it in English."
+message = "Length Required"
+
+[title.precondition_failed]
+note = "The name of the HTTP status 412, as the title of an answer. A browser shows it in English."
+message = "Precondition Failed"
+
+[title.payload_too_large]
+note = "The name of the HTTP status 413, as the title of an answer. A browser shows it in English."
+message = "Payload Too Large"
+
+[title.uri_too_long]
+note = "The name of the HTTP status 414, as the title of an answer. A browser shows it in English."
+message = "URI Too Long"
+
+[title.unsupported_media_type]
+note = "The name of the HTTP status 415, as the title of an answer. A browser shows it in English."
+message = "Unsupported Media Type"
+
+[title.range_not_satisfiable]
+note = "The name of the HTTP status 416, as the title of an answer. A browser shows it in English."
+message = "Range Not Satisfiable"
+
+[title.expectation_failed]
+note = "The name of the HTTP status 417, as the title of an answer. A browser shows it in English."
+message = "Expectation Failed"
+
+[title.misdirected_request]
+note = "The name of the HTTP status 421, as the title of an answer. A browser shows it in English."
+message = "Misdirected Request"
+
+[title.unprocessable_entity]
+note = "The name of the HTTP status 422, as the title of an answer. A browser shows it in English."
+message = "Unprocessable Entity"
+
+[title.too_early]
+note = "The name of the HTTP status 425, as the title of an answer. A browser shows it in English."
+message = "Too Early"
+
+[title.upgrade_required]
+note = "The name of the HTTP status 426, as the title of an answer. A browser shows it in English."
+message = "Upgrade Required"
+
+[title.precondition_required]
+note = "The name of the HTTP status 428, as the title of an answer. A browser shows it in English."
+message = "Precondition Required"
+
+[title.too_many_requests]
+note = "The name of the HTTP status 429, as the title of an answer. A browser shows it in English."
+message = "Too Many Requests"
+
+[title.request_header_fields_too_large]
+note = "The name of the HTTP status 431, as the title of an answer. A browser shows it in English."
+message = "Request Header Fields Too Large"
+
+[title.unavailable_for_legal_reasons]
+note = "The name of the HTTP status 451, as the title of an answer. A browser shows it in English."
+message = "Unavailable For Legal Reasons"
+
+[title.internal_server_error]
+note = "The name of the HTTP status 500, as the title of an answer. A browser shows it in English."
+message = "Internal Server Error"
+
+[title.not_implemented]
+note = "The name of the HTTP status 501, as the title of an answer. A browser shows it in English."
+message = "Not Implemented"
+
+[title.bad_gateway]
+note = "The name of the HTTP status 502, as the title of an answer. A browser shows it in English."
+message = "Bad Gateway"
+
+[title.service_unavailable]
+note = "The name of the HTTP status 503, as the title of an answer. A browser shows it in English."
+message = "Service Unavailable"
+
+[title.gateway_timeout]
+note = "The name of the HTTP status 504, as the title of an answer. A browser shows it in English."
+message = "Gateway Timeout"

@@ -402,8 +402,9 @@ fn a_feature_crate_s_refusal_explains_itself_with_its_members() {
             "errors",
             &lunarlight_json::New::Raw(r#"[{"pointer":"/name"}]"#),
         )
-        .member("long", &lunarlight_json::New::String(&long))
-        .member("cut", &lunarlight_json::New::Bool(false));
+        .and_then(|refused| refused.member("long", &lunarlight_json::New::String(&long)))
+        .and_then(|refused| refused.member("cut", &lunarlight_json::New::Bool(false)))
+        .unwrap();
     let explained = refused.explain(REFUSED);
     let members: Vec<(&str, &str)> = explained.members().collect();
     assert_eq!(
@@ -530,4 +531,17 @@ fn a_job_says_whose_fault_it_is_and_a_failed_one_its_fault_in_the_detail() {
         failed.detail(),
         Some("the job `sweep` failed: the disk is full")
     );
+}
+
+#[test]
+fn a_member_a_refusal_does_not_take_says_how_to_name_it() {
+    for (refused, todo) in [
+        (MemberRefused::Name, "Name the member by a letter"),
+        (MemberRefused::Reserved, "Name the member by a word"),
+        (MemberRefused::Repeated, "Give the refusal each member once"),
+    ] {
+        let problem = refused.explain(REFUSED);
+        assert!(problem.todo().starts_with(todo), "{}", problem.todo());
+        assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+    }
 }

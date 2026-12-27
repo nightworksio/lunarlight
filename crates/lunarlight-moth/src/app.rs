@@ -386,6 +386,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// A problem answers with the status its code is declared with, so
     /// each code is best declared with the status of the refusals it is
     /// named for, as [`Refusal::status`] gives it.
+    ///
+    /// Its document says in `message` what each of its sentences does in no
+    /// language, by ids such as `moth.explained.not_found.what`: a client
+    /// tells it in its own language by them, and learns from them what the
+    /// application is made with. An application that would not say so writes
+    /// a form without them, by [`App::wire`].
     #[cfg(feature = "problem")]
     #[must_use]
     pub fn codes(

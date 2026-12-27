@@ -21,12 +21,10 @@
 //! let own = [("catalog.toml", "prefix = \"acme\""), ("en.toml", english), ("nl.toml", dutch)];
 //! // A machine wrote the core's Dutch, so it is shown where drafts are.
 //! let faults = |found: Vec<lunarlight_catalog::Finding>| found[0].to_string();
-//! let catalogs = Catalogs::new()
-//!     .drafts()
-//!     .with(&Catalog::read(lunarlight_moth::MESSAGES, Limits::new())?)
-//!     .map_err(faults)?
-//!     .with(&Catalog::read(own, Limits::new())?)
-//!     .map_err(faults)?;
+//! let mut catalogs = Catalogs::new().drafts();
+//! for files in [own].into_iter().chain(lunarlight_moth::CATALOGS) {
+//!     catalogs = catalogs.with(&Catalog::read(files, Limits::new())?).map_err(faults)?;
+//! }
 //!
 //! // Its languages, the first for whoever asks for none of them.
 //! let languages = Languages::new("en".parse()?, catalogs)
@@ -35,7 +33,7 @@
 //!     .by(Source::Header);
 //!
 //! async fn hello(language: Language) -> String {
-//!     language.say(&Sentence::plain("acme.hello", "Hello"))
+//!     language.say(&Sentence::plain("acme.hello", "Hello")).text
 //! }
 //! let app = App::new(()).readers(languages).get("/", hello)?;
 //!
@@ -45,7 +43,7 @@
 //! host.get("/none")
 //!     .header("accept-language", "nl")
 //!     .answer()?
-//!     .problem("not_found")?
+//!     .member("kind", &"not_found".into())?
 //!     .header("content-language", "nl")?;
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
@@ -66,10 +64,13 @@
 //!
 //! - A handler takes a [`Language`], and says each of its sentences with
 //!   [`Language::say`], from the functions `lunarlight-check messages
-//!   --write` writes of the application's own catalog. [`Language::tag`] and
-//!   [`Language::direction`] are a page's `lang` and `dir`.
-//! - A mail's subject and text are sentences said the same way, before they
-//!   are handed to a mailer.
+//!   --write` writes of the application's own catalog. What it says comes
+//!   with the language it is in, which is a page's `lang` and its
+//!   `Content-Language`.
+//! - A page of several sentences says them [`Language::together`], so that all
+//!   of them are in one language, and so does a mail to whoever sent the
+//!   request. One to anybody else is rendered by the `Catalogs` in the language
+//!   the application keeps of them.
 //! - A refusal and a problem made of messages are told by the application's
 //!   pipeline, with `Content-Language`. The log stays in English.
 //!
@@ -79,6 +80,9 @@
 //! cache hands nobody a page in another's language. It names the headers that
 //! were asked, and none where the path settled the language: an address of
 //! its own for each language is what a cache and a search engine read best.
+//!
+//! A page with an entity tag of its own needs another in each language, which
+//! [`Language::etag`] makes of the one it has.
 //!
 //! # Its place
 //!

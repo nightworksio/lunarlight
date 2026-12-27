@@ -23,15 +23,19 @@ let languages = Languages::new("en".parse()?, catalogs)
     .by(Source::Header);
 
 async fn hello(language: Language) -> String {
-    language.say(&Sentence::plain("acme.hello", "Hello"))
+    language.say(&Sentence::plain("acme.hello", "Hello")).text
 }
 let app = App::new(()).readers(languages).get("/", hello)?;
 ```
 
 `Catalogs` takes your catalog and those of the crates whose refusals your
-visitors read, `lunarlight_moth::MESSAGES` and
-`lunarlight_moth_auth::MESSAGES`. A catalog added later words a message of an
-earlier one anew, under the same id.
+visitors read. `lunarlight_moth::CATALOGS` is every one the core says a
+refusal by, and `lunarlight_moth_auth::CATALOGS` every one of its sign-in. A
+catalog added later words a message of an earlier one anew, under the same
+id.
+
+A message whose reason is in no catalog you added is told in English whole, so
+leave none of them out.
 
 A draft is told in English until somebody has approved it.
 `Catalogs::drafts` shows drafts, for whoever reads them over.
@@ -48,17 +52,34 @@ Name each source in the order you mean, and leave out what you do not want:
 
 ## A page
 
-`language.tag()` is the page's `lang` and `language.direction()` its `dir`.
-Add `language.header()` to its headers, which is its `Content-Language`. The
-`Vary` is written for you.
+`language.say(&sentence)` answers the text with the language it is in, which
+is the page's `lang`: a sentence that is not in the reader's language is told
+in the nearest that has it. `header()` of what it answers is the page's
+`Content-Language`. The `Vary` is written for you.
+
+Say the sentences of one page by `language.together([&title, &body])`, so that
+all of them are in one language.
 
 A text `say` answers is a text: escape it as you escape any other.
+
+An entity tag of your own is another in each language. `language.etag("\"v7\"")`
+is `"v7-nl"`, for a `File` or a `Cached`. With one tag for two languages a
+cache may take a `304` for the Dutch page as leave to show the English one.
+
+## A problem of your own
+
+Give each code the id of its title, by `title_id` after its `title` in
+`codes!`, and make the problem by `Problem::saying`. A problem is told with its
+title and with the problems that led to it, or in English whole.
+`Content-Language` is left out where a title has no id, since the document is
+then in two languages. The place of a remedy is the same in every language.
 
 ## A page for a refusal
 
 `App::refusals` hands your function who reads the answer beside the refusal,
 so a page for a `404` is told in their language too: `Refusal::sentence` is
-the message, and `Reader::told` its text with the language it is in.
+the message, and `lunarlight_moth::told` its text with the language it is
+in.
 
 ## A mail
 

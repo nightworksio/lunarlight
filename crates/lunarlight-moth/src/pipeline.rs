@@ -2,13 +2,11 @@
 //! answer on its way back to the host.
 
 use std::any::TypeId;
-#[cfg(feature = "problem")]
-use std::cell::OnceCell;
 use std::sync::Arc;
 #[cfg(feature = "schedule")]
 use std::time::SystemTime;
 
-use http::header::{CONTENT_LANGUAGE, CONTENT_TYPE, RETRY_AFTER};
+use http::header::{CONTENT_TYPE, RETRY_AFTER};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_clock::Timestamp;
@@ -17,7 +15,6 @@ use lunarlight_http::{PathTemplate, SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Problem, Rfc9457, Wire};
-use lunarlight_said::Says as _;
 use lunarlight_trace::SpanContext;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty, vary_by};
@@ -32,7 +29,7 @@ use crate::method::method_name;
 use crate::packed::Compression;
 use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
-use crate::reader::{Reader, Readers, Reading};
+use crate::reader::{self, Reader, Readers, Reading, in_one};
 use crate::refusal::Refusal;
 use crate::stream::{BodyFault, StreamBounds};
 use crate::taken;
@@ -483,9 +480,12 @@ impl Pipeline {
                 let status = StatusCode::from_u16(problem.status())
                     .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
                 let mut response = if self.is_on(Stage::Problems) {
-                    match reader.and_then(|reader| translated(&problem, reader)) {
-                        Some((problem, language)) => {
-                            in_language(self.wired(status, &problem), &language)
+                    let told =
+                        reader.and_then(|reader| in_one(reader, |say| problem.translated(say)));
+                    match told {
+                        Some(told) => {
+                            let response = self.wired(status, &told.text);
+                            in_language(response, &told, told.text.is_told_whole())
                         }
                         None => self.wired(status, &problem),
                     }
@@ -531,16 +531,13 @@ impl Pipeline {
         }
         let status = refusal.status();
         let response = if self.is_on(Stage::Problems) {
-            let sentence = refusal.sentence();
-            let spoken = reader
-                .zip(sentence)
-                .and_then(|(reader, sentence)| reader.told(&sentence.said()));
-            match spoken {
-                Some(spoken) => {
-                    let document = document::blank(refusal, Some(&spoken.text));
-                    in_language(problem_json(status, document), &spoken.language)
-                }
-                None => problem_json(status, document::blank(refusal, None)),
+            let spoken =
+                reader.and_then(|reader| in_one(reader, |say| document::words(refusal, say)));
+            let words = spoken.as_ref().map(|spoken| &spoken.text);
+            let response = problem_json(status, document::blank(refusal, words));
+            match &spoken {
+                Some(told) => in_language(response, told, told.text.title.is_some()),
+                None => response,
             }
         } else {
             empty(status)
@@ -602,26 +599,12 @@ fn headed(response: &mut Response, refusal: &Refusal) {
     }
 }
 
-/// `problem` in the language of `reader`, and which that is: every sentence
-/// of it in one, or nothing.
-#[cfg(feature = "problem")]
-fn translated(problem: &Problem, reader: &dyn Reader) -> Option<(Problem, String)> {
-    // The first sentence settles the language, and a cause that has none in
-    // it stays as it was.
-    let settled = OnceCell::new();
-    let told = problem.translated(&|said| {
-        let told = reader.told(said)?;
-        let language = settled.get_or_init(|| told.language.clone());
-        (*language == told.language).then_some(told.text)
-    })?;
-    Some((told, settled.into_inner()?))
-}
-
-/// `response`, its text said to be in `language`.
-fn in_language(mut response: Response, language: &str) -> Response {
-    if let Ok(language) = HeaderValue::from_str(language) {
-        response.headers_mut().insert(CONTENT_LANGUAGE, language);
-    }
+/// `response`, said to be in the language it was `told` in where that is so of
+/// the `whole` of it.
+fn in_language<T>(mut response: Response, told: &reader::Told<T>, whole: bool) -> Response {
+    response
+        .headers_mut()
+        .extend(told.header().filter(|_| whole));
     response
 }
 

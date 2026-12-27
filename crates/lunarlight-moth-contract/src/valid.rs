@@ -12,7 +12,7 @@ use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wi
 use lunarlight_schema::{Every, Failure, Schema};
 
 use crate::format::{Unknown, unknown};
-use crate::places::{By, Places};
+use crate::places::{By, Places, placed};
 use crate::typed::{Typed, Types};
 
 /// The most places of a body that one answer names.
@@ -486,14 +486,13 @@ fn reason(failure: &Failure) -> &'static str {
 /// The refusal of a body that could not be held to its type within the
 /// schema's limits: no place is known, and there may be any number.
 fn unchecked() -> FeatureRefusal {
-    FeatureRefusal::new(Unchecked, UNCHECKED, StatusCode::UNPROCESSABLE_ENTITY)
+    let refused = FeatureRefusal::new(Unchecked, UNCHECKED, StatusCode::UNPROCESSABLE_ENTITY)
         .explained(
             "The request's body could not be checked against the type the route reads.",
             "Nothing was done: the body is larger or deeper than a body of its type is checked within.",
             "Send a smaller body.",
-        )
-        .member(ERRORS, &New::Array(Vec::new()))
-        .member(ERRORS_CUT, &New::Bool(true))
+        );
+    placed(refused, &New::Array(Vec::new()), true)
 }
 
 #[cfg(test)]
