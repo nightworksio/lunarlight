@@ -382,6 +382,12 @@ test('each kind is named and explained as the crate names and explains it', () =
         sentences.add(says(kind));
         const problem = error.explain(code);
         expect([problem.code, problem.detail]).toEqual([code, says(kind)]);
+        expect([error.said.id, problem.detailSaid?.id]).toEqual([
+            `webauthn.kind.${kind}`,
+            `webauthn.kind.${kind}`,
+        ]);
+        // What to do is of the same group as what happened.
+        expect(problem.said?.todo.id).toBe(problem.said?.what.id.replace(/what$/, 'todo'));
         for (const part of [problem.what, problem.means, problem.todo]) {
             expect(part, kind).toMatch(/^[A-Z].*\.$/u);
         }
@@ -558,4 +564,12 @@ test('an AAGUID is written as a UUID in lower case alone', () => {
     expect(fromUuid('00112233-4455-6677-8899-aabbccddeeff')).toEqual(bytes);
     expect(fromUuid('00112233-4455-6677-8899-AABBCCDDEEFF')).toBeUndefined();
     expect(fromUuid('00112233445566778899aabbccddeeff')).toBeUndefined();
+});
+
+test('the words of what a refusal passes on are private in what it says', () => {
+    const error = new WebAuthnError('chain', new x509.ChainError('no_root'));
+    expect(JSON.parse(JSON.stringify(error.said))).toEqual({
+        id: 'webauthn.because',
+        arguments: { what: { id: 'webauthn.kind.chain', arguments: {} }, reason: null },
+    });
 });

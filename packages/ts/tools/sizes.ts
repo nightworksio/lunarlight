@@ -540,7 +540,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // in base64, fetched and checked against its certificates' lists; CBOR, keys, certificates,
     // chains and signatures are `cbor`'s, `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read
     // by `bytes`.
-    webauthn: 26_400,
+    // Raised for the id of what each refusal says and is explained by.
+    webauthn: 28_100,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`.

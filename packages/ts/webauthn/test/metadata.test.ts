@@ -237,6 +237,22 @@ test('each kind says what is wrong', () => {
     const said = METADATA_KINDS.map((kind) => new MetadataError(kind).message);
     expect(new Set(said).size).toBe(METADATA_KINDS.length);
     expect(new MetadataError('older').cause).toBeUndefined();
+    for (const kind of METADATA_KINDS) {
+        expect(new MetadataError(kind).said.id).toBe(`webauthn.metadata.${kind}`);
+    }
+    const what = { id: 'webauthn.metadata.answered', arguments: {} };
+    const answered = new MetadataError('answered', { status: 404 });
+    expect(answered.message.endsWith(' (404)')).toBe(true);
+    expect(JSON.parse(JSON.stringify(answered.said))).toEqual({
+        id: 'webauthn.part.status',
+        arguments: { what, status: 404 },
+    });
+    const long = new MetadataError('too_long', { mostBytes: 4 });
+    expect(long.message).toBe('the metadata is longer than is read, which is 4 bytes');
+    // What the client said is for whoever runs it, and in no JSON.
+    const silent = new MetadataError('unanswered', { cause: new Error('no route') });
+    expect(silent.message).toBe('the metadata service did not answer: no route');
+    expect(JSON.stringify(silent.said)).not.toContain('no route');
 });
 
 test('metadata not taken is explained as the crate explains it', () => {
@@ -252,6 +268,9 @@ test('metadata not taken is explained as the crate explains it', () => {
     }
     expect(explained.map((problem) => problem.detail)).toEqual(
         METADATA_KINDS.map((kind) => new MetadataError(kind).message),
+    );
+    expect(explained.map((problem) => problem.detailSaid?.id)).toEqual(
+        METADATA_KINDS.map((kind) => `webauthn.metadata.${kind}`),
     );
     const told = (kind: MetadataKind) => {
         const problem = new MetadataError(kind).explain(code);

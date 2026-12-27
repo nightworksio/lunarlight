@@ -15,3 +15,13 @@ groups = ["because", "kind", "metadata", "part"]
 language = "rust"
 file = "src/explained.rs"
 groups = ["explained"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/webauthn/src/messages.ts"
+groups = ["because", "kind", "metadata", "part"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/webauthn/src/explained.ts"
+groups = ["explained"]
