@@ -37,6 +37,11 @@
 //!   host as a dial writes it, the port, the address the host is written
 //!   as or `null` where it is a name, whether it opens secured, and the
 //!   place an error names; or `{ "error": <kind> }`, `host` or `port`.
+//!   `input` may have `writes`, the bound secrets its protocol writes once it
+//!   is open, each `{ "name", "hosts", "plain" }`, and `cleartext`, whether it
+//!   may write them before it is secured. `expect.ok` then has `misdirects`:
+//!   `null` where each may go there, or the first that may not, `{ "kind",
+//!   "secret", "host" }`.
 //! - `handshake/…`: `input` is `{ "url", "url_secret", "headers",
 //!   "protocols", "cleartext" }`: the URL, whether it is a secret, each
 //!   header as `{ "name", "value", "secret" }`, the sub-protocols offered,
@@ -59,7 +64,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::frame::{self, Arrived, Fault, Frames, Opcode};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
@@ -92,6 +97,18 @@ mod runner {
         host: String,
         port: u16,
         tls: bool,
+        writes: Option<Vec<Bearer>>,
+        #[serde(default)]
+        cleartext: bool,
+    }
+
+    /// A bound secret a dial's protocol writes.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Bearer {
+        name: String,
+        hosts: Vec<String>,
+        plain: bool,
     }
 
     #[derive(Deserialize)]
@@ -278,16 +295,37 @@ mod runner {
         } else {
             Dial::plain(&input.host, input.port)
         };
-        match made {
-            Ok(dial) => json!({ "ok": {
-                "host": dial.host(),
-                "port": dial.port(),
-                "address": dial.address().map(|address| address.to_string()),
-                "secured": dial.opens_secured(),
-                "place": &*dial.place().expose(),
-            } }),
-            Err(refused) => json!({ "error": refused.kind() }),
+        let mut dial = match made {
+            Ok(dial) => dial,
+            Err(refused) => return json!({ "error": refused.kind() }),
+        };
+        if input.cleartext {
+            dial = dial.cleartext_allowed();
         }
+        let judged = input.writes.is_some();
+        for Bearer { name, hosts, plain } in input.writes.into_iter().flatten() {
+            let hosts = Bound::new(hosts).unwrap();
+            let bound = if plain { hosts.over_plain() } else { hosts };
+            let secret: Secret<String> = Secret::named(name, "tok-4f9a");
+            dial = dial.writing(&secret.bound_to(bound));
+        }
+        let mut answer = json!({
+            "host": dial.host(),
+            "port": dial.port(),
+            "address": dial.address().map(|address| address.to_string()),
+            "secured": dial.opens_secured(),
+            "place": &*dial.place().expose(),
+        });
+        if judged {
+            answer["misdirects"] = dial.misdirects().map_or(Json::Null, |refused| {
+                json!({
+                    "kind": refused.kind(),
+                    "secret": refused.secret(),
+                    "host": refused.host(),
+                })
+            });
+        }
+        json!({ "ok": answer })
     }
 
     /// `value`, a secret where `secret` says so, bound to the hosts `bound`

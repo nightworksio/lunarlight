@@ -5,7 +5,7 @@ use std::net::{IpAddr, Ipv6Addr};
 
 use lunarlight_http::base::bracketed;
 use lunarlight_http::{HostName, HostNameError};
-use lunarlight_secret::{Misdirected, Secret, SecretText};
+use lunarlight_secret::{Carried, Misdirected, Secret, SecretText};
 use zeroize::Zeroize;
 
 /// The host of a dial: a name a resolver is asked for, or an address.
@@ -34,6 +34,9 @@ pub struct Dial {
     port: u16,
     tls: bool,
     cleartext: bool,
+    /// The bound secrets its protocol writes once it is open, by their names
+    /// and their hosts alone.
+    writes: Vec<Carried>,
     /// The addresses its host was checked against, and the only ones the
     /// connection may be made to.
     ///
@@ -86,6 +89,7 @@ impl Dial {
             port,
             tls,
             cleartext: false,
+            writes: Vec::new(),
             addresses: None,
         })
     }
@@ -101,6 +105,38 @@ impl Dial {
             cleartext: true,
             ..self
         }
+    }
+
+    /// The same dial, whose protocol writes `secret` once it is open, after
+    /// any it writes already.
+    ///
+    /// The dial keeps the secret's name and the hosts it is bound to, and
+    /// never its value, so that whoever judges the dial refuses it where the
+    /// secret may not go, before a name is looked up or a connection made. A
+    /// secret bound to no hosts may be written anywhere, and changes nothing.
+    #[must_use]
+    pub fn writing<T: Zeroize>(mut self, secret: &Secret<T>) -> Self {
+        self.writes.extend(secret.carried());
+        self
+    }
+
+    /// The first bound secret the dial is [`writing`](Self::writing) that may
+    /// not go where it leads, and the host, or nothing where each may.
+    ///
+    /// A connection that opens plain writes no secret until it is secured,
+    /// so its secrets are judged as sent over TLS, unless the dial [allows
+    /// cleartext](Self::cleartext_allowed): then they are judged as sent in
+    /// the clear, which only a binding that takes plain `http` lets them be.
+    ///
+    /// A protocol that writes one before TLS starts, over a dial that does
+    /// not say so, is not caught here: refusing every plain dial would refuse
+    /// `STARTTLS` with it. Every stream of the kit's own refuses that write.
+    #[must_use]
+    pub fn misdirects(&self) -> Option<Misdirected> {
+        let secured = self.tls || !self.cleartext;
+        self.writes
+            .iter()
+            .find_map(|carried| carried.misdirected(Some(self.host()), secured))
     }
 
     /// The host, as a name is written or as an address is: IPv6 without its
@@ -142,10 +178,11 @@ impl Dial {
     /// it is one of them, and only once the connection is `secured`, unless
     /// its binding takes a plain one.
     ///
-    /// A dial carries no secret itself: its protocol writes one after it
-    /// opens, such as a password once `STARTTLS` is done. So the protocol
-    /// asks this before it writes, and says whether TLS is on by then. It
-    /// is `lunarlight_secret`'s one judgement, asked of the dial's host, so
+    /// A protocol writes a secret after the dial opens, such as a password
+    /// once `STARTTLS` is done. One that knows its secrets before it dials
+    /// says so with [`writing`](Self::writing), and the dial is judged for
+    /// them. One that learns of a secret later asks this before it writes
+    /// it, and says whether TLS is on by then. It is `lunarlight_secret`'s one judgement, asked of the dial's host, so
     /// a connection and a request are held to a binding alike. Whether the
     /// dial [allows cleartext](Self::cleartext_allowed) changes nothing
     /// here: where a bound secret may go is its binding's to say.

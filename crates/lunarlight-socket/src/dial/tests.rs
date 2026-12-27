@@ -110,6 +110,45 @@ fn a_bound_secret_is_written_to_a_dial_s_host_alone_once_it_is_secured() {
 }
 
 #[test]
+fn a_dial_is_held_to_the_hosts_of_each_secret_it_writes() {
+    let free: Secret<String> = Secret::new("pass-4f9a");
+    let there = || Dial::tls("mail.evil.example", 465).unwrap();
+    assert_eq!(there().writing(&free), there());
+    assert_eq!(there().writing(&free).misdirects(), None);
+
+    let writing = there().writing(&free).writing(&bound_password());
+    let refused = writing.misdirects().unwrap();
+    assert_eq!(refused.kind(), "unlisted");
+    assert_eq!(refused.secret(), Some("SMTP_PASSWORD"));
+    assert_eq!(refused.host(), Some("mail.evil.example"));
+    assert!(!format!("{writing:?} {refused:?}").contains("pass-4f9a"));
+}
+
+/// A plain connection writes its secrets once it is secured, and one that
+/// may write them before is held to what each binding says of plain `http`.
+#[test]
+fn a_dial_that_allows_cleartext_writes_only_what_may_go_in_the_clear() {
+    let here = |dial: Dial| dial.writing(&bound_password()).misdirects();
+    let plain = Dial::plain("mail.example", 587).unwrap();
+    assert_eq!(here(plain.clone()), None);
+    assert_eq!(
+        here(plain.clone().cleartext_allowed()).unwrap().kind(),
+        "plain"
+    );
+    let secured = Dial::tls("mail.example", 465).unwrap();
+    assert_eq!(here(secured.cleartext_allowed()), None);
+
+    let over_plain = lunarlight_secret::Bound::new(["mail.example"])
+        .unwrap()
+        .over_plain();
+    let password: Secret<String> = Secret::new("pass-4f9a");
+    let taken = plain
+        .cleartext_allowed()
+        .writing(&password.bound_to(over_plain));
+    assert_eq!(taken.misdirects(), None);
+}
+
+#[test]
 fn a_bound_secret_is_written_to_an_address_it_is_bound_to() {
     let key: Secret<Vec<u8>> = Secret::new(vec![1, 2, 3]);
     let key = key.only_to(["2000::7", "192.88.99.10"]).unwrap();

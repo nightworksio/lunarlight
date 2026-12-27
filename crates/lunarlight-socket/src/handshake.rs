@@ -201,7 +201,10 @@ impl Handshake {
     ///
     /// Every adapter asks this before it opens anything, so a handshake is
     /// refused alike wherever it is sent, whatever stands in front of the
-    /// adapter. A sub-protocol is a token (RFC 9110 §5.6.2, which RFC 6455
+    /// adapter. `lunarlight-egress`'s `Egress::opening` holds a handshake to
+    /// its secrets' hosts already, and refuses a secret sent in the clear, so
+    /// whoever sends one it let through need not ask here for either. A
+    /// sub-protocol is a token (RFC 9110 §5.6.2, which RFC 6455
     /// §4.1 names for it), and its headers are held to what
     /// [`Headers::unsendable`] holds every request's to, a name that is a
     /// token and a value that is a field-value in ASCII, no control byte but
