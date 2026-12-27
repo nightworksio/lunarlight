@@ -413,11 +413,7 @@ mod listing {
         let deep = |depth| page(&files, ".", Walk::deep().within_depth(depth), &start);
         assert_eq!(
             deep(2).unwrap_err(),
-            said(
-                FilesErrorKind::TooDeep,
-                "a/c/d",
-                "the listing goes 2 levels deep"
-            )
+            FilesError::too_deep(&Below::new("a/c/d").unwrap(), 2)
         );
         assert_eq!(deep(3).map(|page| page.is_some()), Ok(true));
         let marked = ObjectFiles::new(holding(&["x/", "x/y/"]));
@@ -425,11 +421,7 @@ mod listing {
         assert_eq!(deep(1).unwrap_err().path(), "x");
         assert_eq!(
             deep(2).unwrap_err(),
-            said(
-                FilesErrorKind::TooDeep,
-                "x/y",
-                "the listing goes 2 levels deep"
-            )
+            FilesError::too_deep(&Below::new("x/y").unwrap(), 2)
         );
         assert_eq!(deep(3), Ok(Some(Walked::new(vec![], None))));
         // Listed itself, a directory's own marker is not below it.

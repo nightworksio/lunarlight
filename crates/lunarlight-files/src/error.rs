@@ -1,6 +1,8 @@
 //! Why a path is refused.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a path does not name a file below its directory.
 ///
@@ -51,19 +53,18 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Leaves(left) => write!(f, "the path leaves its directory: {left}"),
-            Self::Empty => f.write_str("the path names its directory itself, not a file below it"),
-            Self::Nul { at } => write!(f, "segment {at} of the path holds a NUL"),
-            Self::Unportable { at } => write!(
-                f,
-                "segment {at} of the path is not a name every file system takes"
-            ),
+            Self::Leaves(left) => messages::path_leaves(left),
+            Self::Empty => messages::path_empty(),
+            Self::Nul { at } => messages::path_nul(*at),
+            Self::Unportable { at } => messages::path_unportable(*at),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -104,6 +105,17 @@ mod tests {
         ] {
             assert_eq!(error.kind(), kind);
             assert!(error.to_string().contains(said), "{error}");
+        }
+        for (error, id) in [
+            (
+                Error::Leaves(lunarlight_glob::Error::Parent),
+                "files.path.leaves",
+            ),
+            (Error::Empty, "files.path.empty"),
+            (Error::Nul { at: 2 }, "files.path.nul"),
+            (Error::Unportable { at: 0 }, "files.path.unportable"),
+        ] {
+            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
         }
     }
 }

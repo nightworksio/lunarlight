@@ -726,6 +726,8 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   S3 and `files-r2` over R2 inside workerd pass the suite; `files-s3`'s requests and answers are `aws`'s
   vectors. `files-forge` passes it over a stand-in for each forge, and its
   requests and answers are `forge`'s vectors.
+- What each refusal says is a message of the crate's catalog. The path and
+  the platform's words are private in it.
 
 ## L3 `lunarlight-claim` (+ `lunarlight-claim-std`) (Rust only)
 

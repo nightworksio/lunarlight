@@ -10,10 +10,12 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
-use lunarlight_secret::withheld::Quoted;
 
 use crate::Below;
+use crate::failed::Detail;
+use crate::messages;
 
 lunarlight_port::port! {
     /// Signs links that read one file.
@@ -341,7 +343,7 @@ impl LinkErrorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkError {
     reason: LinkErrorKind,
-    detail: Quoted,
+    detail: Detail,
 }
 
 impl LinkError {
@@ -351,7 +353,7 @@ impl LinkError {
     pub fn new(reason: LinkErrorKind, detail: impl fmt::Display) -> Self {
         Self {
             reason,
-            detail: Quoted::new(detail),
+            detail: Detail::words(detail),
         }
     }
 
@@ -374,23 +376,19 @@ impl LinkError {
     }
 }
 
-impl fmt::Display for LinkError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let said = match self.reason {
-            LinkErrorKind::Lifetime => "a link holds for at least a second and at most seven days",
-            LinkErrorKind::Path => "the path is not a name the store takes in a link",
-            LinkErrorKind::MediaType => {
-                "the media type of the upload is not one, such as `image/png`, in printable ASCII"
-            }
-            LinkErrorKind::Refused => "the link cannot be signed",
+impl LinkError {
+    fn message(&self) -> Message<'static> {
+        let refusal = match self.reason {
+            LinkErrorKind::Lifetime => messages::link_bad_lifetime(),
+            LinkErrorKind::Path => messages::link_bad_path(),
+            LinkErrorKind::MediaType => messages::link_bad_media_type(),
+            LinkErrorKind::Refused => messages::link_refused(),
         };
-        f.write_str(said)?;
-        if !self.detail().is_empty() {
-            write!(f, ": {}", self.detail)?;
-        }
-        Ok(())
+        self.detail.after(refusal)
     }
 }
+
+lunarlight_said::says!(LinkError);
 
 impl std::error::Error for LinkError {}
 

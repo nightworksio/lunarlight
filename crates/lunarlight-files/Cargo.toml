@@ -38,6 +38,8 @@ lunarlight-glob.workspace = true
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # What the platform said of a failure, with any credential it quoted taken out.
 lunarlight-secret.workspace = true
 # A grant's claims, behind `grants`.

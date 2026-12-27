@@ -3,8 +3,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
+use crate::messages;
 use crate::{Below, Place};
 
 /// Why a call to the port was refused.
@@ -77,21 +79,58 @@ impl FilesErrorKind {
         }
     }
 
-    /// What the kind says, in words.
-    pub(crate) const fn said(self) -> &'static str {
+    /// What the kind says.
+    pub(crate) const fn message(self) -> Message<'static> {
         match self {
-            Self::Escaped => "a link or something other than a plain file stands on the way",
-            Self::TooLarge => "it holds more than the read takes",
-            Self::TooDeep => "it lies deeper than the listing goes",
-            Self::BadCursor => "the cursor is not one this listing gave",
-            Self::Expired => "what the listing is pinned to is gone",
-            Self::NotOwned => "a directory on the way is somebody else's",
-            Self::Absent => "a directory on the way is not there",
-            Self::Refused => "the platform refused",
-            Self::Unsupported => "it cannot be done here in one step",
-            Self::Changed => "it is no longer the file that was opened",
+            Self::Escaped => messages::refused_escaped(),
+            Self::TooLarge => messages::refused_too_large(),
+            Self::TooDeep => messages::refused_too_deep(),
+            Self::BadCursor => messages::refused_bad_cursor(),
+            Self::Expired => messages::refused_expired(),
+            Self::NotOwned => messages::refused_not_owned(),
+            Self::Absent => messages::refused_absent(),
+            Self::Refused => messages::refused_refused(),
+            Self::Unsupported => messages::refused_unsupported(),
+            Self::Changed => messages::refused_changed(),
         }
     }
+}
+
+/// What more is known of a refusal: what the platform or a signer said, or
+/// a message of this crate's own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Detail {
+    Words(Quoted),
+    Own(Message<'static>),
+}
+
+impl Detail {
+    /// What was said, without any credential it quoted.
+    pub(crate) fn words(detail: impl fmt::Display) -> Self {
+        Self::Words(Quoted::new(detail))
+    }
+
+    /// It, in English; empty where nothing was said.
+    pub(crate) fn as_str(&self) -> &str {
+        match self {
+            Self::Words(words) => words.as_str(),
+            Self::Own(message) => message.english(),
+        }
+    }
+
+    /// `refusal`, with this after it where it says anything.
+    pub(crate) fn after(&self, refusal: Message<'static>) -> Message<'static> {
+        match self {
+            Self::Words(words) if words.as_str().is_empty() => refusal,
+            Self::Words(words) => messages::with_words(&refusal, words.as_str()).into_owned(),
+            Self::Own(message) => messages::with(&refusal, message).into_owned(),
+        }
+    }
+}
+
+/// The most bytes a read takes, as the detail of what holds more.
+pub(crate) fn most_bytes(most: u64) -> Detail {
+    Detail::Own(messages::detail_bytes(most))
 }
 
 /// A call to the port was refused.
@@ -102,7 +141,7 @@ impl FilesErrorKind {
 pub struct FilesError {
     reason: FilesErrorKind,
     path: String,
-    detail: Quoted,
+    detail: Detail,
 }
 
 impl FilesError {
@@ -113,7 +152,7 @@ impl FilesError {
         Self {
             reason,
             path: path.as_str().to_owned(),
-            detail: Quoted::new(detail),
+            detail: Detail::words(detail),
         }
     }
 
@@ -125,31 +164,32 @@ impl FilesError {
         Self {
             reason,
             path: place.as_str().to_owned(),
-            detail: Quoted::new(detail),
+            detail: Detail::words(detail),
+        }
+    }
+
+    /// `path` was refused for `reason`, which `detail` says more of.
+    pub(crate) fn told(reason: FilesErrorKind, path: &str, detail: Detail) -> Self {
+        Self {
+            reason,
+            path: path.to_owned(),
+            detail,
         }
     }
 
     /// `place` holds more than `most` names.
     #[must_use]
     pub fn too_many(place: Place<'_>, most: usize) -> Self {
-        let unit = if most == 1 { "name" } else { "names" };
-        Self::at(
-            FilesErrorKind::TooLarge,
-            place,
-            format_args!("the listing takes at most {most} {unit}"),
-        )
+        let detail = Detail::Own(messages::detail_names(most));
+        Self::told(FilesErrorKind::TooLarge, place.as_str(), detail)
     }
 
     /// The directory `path` lies `depth` levels below the one listed, which
     /// is as deep as the listing goes, so its files would lie deeper.
     #[must_use]
     pub fn too_deep(path: &Below, depth: usize) -> Self {
-        let unit = if depth == 1 { "level" } else { "levels" };
-        Self::new(
-            FilesErrorKind::TooDeep,
-            path,
-            format_args!("the listing goes {depth} {unit} deep"),
-        )
+        let detail = Detail::Own(messages::detail_levels(depth));
+        Self::told(FilesErrorKind::TooDeep, path.as_str(), detail)
     }
 
     /// The cursor a listing of `place` was asked to go on after is not one
@@ -163,18 +203,14 @@ impl FilesError {
     /// cannot be read as the pages before were.
     #[must_use]
     pub fn expired(place: Place<'_>) -> Self {
-        Self::at(FilesErrorKind::Expired, place, "start the listing again")
+        let detail = Detail::Own(messages::detail_again());
+        Self::told(FilesErrorKind::Expired, place.as_str(), detail)
     }
 
     /// `path` holds more than `most` bytes.
     #[must_use]
     pub fn too_large(path: &Below, most: u64) -> Self {
-        let unit = if most == 1 { "byte" } else { "bytes" };
-        Self::new(
-            FilesErrorKind::TooLarge,
-            path,
-            format_args!("the read takes at most {most} {unit}"),
-        )
+        Self::told(FilesErrorKind::TooLarge, path.as_str(), most_bytes(most))
     }
 
     /// Why.
@@ -205,21 +241,22 @@ impl FilesError {
     }
 }
 
-impl fmt::Display for FilesError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.path, self.reason.said())?;
-        if !self.detail().is_empty() {
-            write!(f, ": {}", self.detail)?;
-        }
-        Ok(())
+impl FilesError {
+    fn message(&self) -> Message<'static> {
+        let refusal = self.reason.message();
+        let refusal = messages::at(&self.path, &refusal).into_owned();
+        self.detail.after(refusal)
     }
 }
+
+lunarlight_said::says!(FilesError);
 
 impl std::error::Error for FilesError {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ObjectsError;
 
     fn path() -> Below {
         Below::new("state/kept.json").unwrap()
@@ -253,6 +290,10 @@ mod tests {
         assert_eq!(error.kind(), "too_large");
         assert_eq!(error.detail(), "the read takes at most 64 bytes");
         assert_eq!(
+            lunarlight_said::Says::said(&error).json(),
+            r#"{"id":"files.with","arguments":{"refusal":{"id":"files.at","arguments":{"path":null,"refusal":{"id":"files.refused.too_large","arguments":{}}}},"detail":{"id":"files.detail.bytes","arguments":{"most":64}}}}"#
+        );
+        assert_eq!(
             FilesError::too_large(&path(), 1).detail(),
             "the read takes at most 1 byte"
         );
@@ -273,6 +314,10 @@ mod tests {
         assert_eq!(
             root.to_string(),
             ".: a directory on the way is not there: No such file"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&root).json(),
+            r#"{"id":"files.with_words","arguments":{"refusal":{"id":"files.at","arguments":{"path":null,"refusal":{"id":"files.refused.absent","arguments":{}}}},"words":null}}"#
         );
     }
 
@@ -379,6 +424,11 @@ mod tests {
             let error = FilesError::new(kind, &path(), "");
             assert_eq!(error.kind(), name);
             assert!(error.to_string().contains(said), "{error}");
+            let own = lunarlight_said::Says::said(&ObjectsError::new(kind, "")).json();
+            assert_eq!(
+                own,
+                format!(r#"{{"id":"files.refused.{name}","arguments":{{}}}}"#)
+            );
         }
     }
 

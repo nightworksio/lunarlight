@@ -172,6 +172,10 @@ fn an_error_names_its_reason_and_what_the_signer_said() {
         let error = LinkError::new(reason, "");
         assert_eq!((error.reason(), error.kind()), (reason, name));
         assert_eq!(error.to_string(), said);
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("files.link.{}", error.kind())
+        );
         let why = LinkError::new(reason, "why");
         assert_eq!(why.detail(), "why");
         assert_eq!(why.to_string(), format!("{said}: why"));

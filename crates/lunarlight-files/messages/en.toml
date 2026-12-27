@@ -1,0 +1,416 @@
+# Why a file is not read, written, listed or linked to.
+
+# Why a path does not name a file below its directory.
+
+[path.leaves]
+note = "The path names a file below a directory, and a segment is a part of it between two slashes. The fault is a message of its own."
+message = "the path leaves its directory: {$fault}"
+arguments.fault = { kind = "message", shown = "public" }
+
+[path.empty]
+note = "The path names a file below a directory, and a segment is a part of it between two slashes."
+message = "the path names its directory itself, not a file below it"
+
+[path.nul]
+note = "The path names a file below a directory, and a segment is a part of it between two slashes. NUL is a character no name holds. The first segment is number 0."
+message = "segment {$at :integer useGrouping=never} of the path holds a NUL"
+arguments.at = { kind = "whole", shown = "public" }
+
+[path.unportable]
+note = "The path names a file below a directory, and a segment is a part of it between two slashes. The first segment is number 0."
+message = "segment {$at :integer useGrouping=never} of the path is not a name every file system takes"
+arguments.at = { kind = "whole", shown = "public" }
+
+# Why a call was refused, in one sentence.
+
+[refused.escaped]
+note = "It is said of a file or a directory the application asked for."
+message = "a link or something other than a plain file stands on the way"
+
+[refused.too_large]
+note = "It is said of a file or a directory the application asked for."
+message = "it holds more than the read takes"
+
+[refused.too_deep]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "it lies deeper than the listing goes"
+
+[refused.bad_cursor]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory. A cursor says where a listing goes on."
+message = "the cursor is not one this listing gave"
+
+[refused.expired]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "what the listing is pinned to is gone"
+
+[refused.not_owned]
+note = "It is said of a file or a directory the application asked for."
+message = "a directory on the way is somebody else's"
+
+[refused.absent]
+note = "It is said of a file or a directory the application asked for."
+message = "a directory on the way is not there"
+
+[refused.refused]
+note = "It is said of a file or a directory the application asked for. The platform is the system the application runs on, or the store it keeps files in."
+message = "the platform refused"
+
+[refused.unsupported]
+note = "It is said of a file or a directory the application asked for."
+message = "it cannot be done here in one step"
+
+[refused.changed]
+note = "It is said of a file or a directory the application asked for."
+message = "it is no longer the file that was opened"
+
+# More of what was refused.
+
+[detail.names]
+note = "It stands after what was refused, and says more of it. It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the listing takes at most {$most :integer useGrouping=never} name}}
+* {{the listing takes at most {$most :integer useGrouping=never} names}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[detail.levels]
+note = "It stands after what was refused, and says more of it. It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = """
+.input {$depth :integer useGrouping=never}
+.match $depth
+1 {{the listing goes {$depth :integer useGrouping=never} level deep}}
+* {{the listing goes {$depth :integer useGrouping=never} levels deep}}
+"""
+arguments.depth = { kind = "whole", shown = "public" }
+
+[detail.bytes]
+note = "It stands after what was refused, and says more of it."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the read takes at most {$most :integer useGrouping=never} byte}}
+* {{the read takes at most {$most :integer useGrouping=never} bytes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[detail.again]
+note = "It stands after what was refused, and says more of it. It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "start the listing again"
+
+# A refusal, with the path it is of and more of it.
+
+[at]
+note = "The refusal is one of the messages under `refused`."
+message = "{$path}: {$refusal}"
+arguments.path = { kind = "text", shown = "private", holds = "name" }
+arguments.refusal = { kind = "message", shown = "public" }
+
+[with]
+note = "The refusal is one of the messages above, and the detail one of those under `detail`."
+message = "{$refusal}: {$detail}"
+arguments.refusal = { kind = "message", shown = "public" }
+arguments.detail = { kind = "message", shown = "public" }
+
+[with_words]
+note = "The refusal is one of the messages above, and the words are the platform's or a signer's, in English."
+message = "{$refusal}: {$words}"
+arguments.refusal = { kind = "message", shown = "public" }
+arguments.words = { kind = "text", shown = "private", holds = "words" }
+
+# Why a link was not made.
+
+[link.bad_lifetime]
+note = "The link lets somebody read or write one file, for a while."
+message = "a link holds for at least a second and at most seven days"
+
+[link.bad_path]
+note = "The link lets somebody read or write one file, for a while."
+message = "the path is not a name the store takes in a link"
+
+[link.bad_media_type]
+note = "An upload is a file a client sends to a link made for it. A media type says what a file is, such as `image/png`."
+message = "the media type of the upload is not one, such as `image/png`, in printable ASCII"
+
+[link.refused]
+note = "The link lets somebody read or write one file, for a while."
+message = "the link cannot be signed"
+
+# Why a grant is not taken, or its key is not one.
+
+[grant.bad_key]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "a key that signs grants has at least 32 bytes"
+
+[grant.malformed]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "the text is no grant"
+
+[grant.forged]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "the grant is not signed with this key"
+
+[grant.other_route]
+note = "A grant is what a link carries to prove that it may open a file. A route is an address of the application that serves files."
+message = "the grant is for another route"
+
+[grant.expired]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "the grant has expired"
+
+[grant.other_method]
+note = "A grant is what a link carries to prove that it may open a file. A method is reading or writing."
+message = "the grant is for another method"
+
+[grant.other_path]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "the grant is for another file"
+
+# Why the bytes a client sent are not what its upload is held to.
+
+[upload.too_large]
+note = "An upload is a file a client sends to a link made for it."
+message = "the upload is larger than it may be"
+
+[upload.other_media_type]
+note = "An upload is a file a client sends to a link made for it. A media type says what a file is, such as `image/png`."
+message = "the upload was not sent as the media type it is held to"
+
+[upload.checksum]
+note = "An upload is a file a client sends to a link made for it. A checksum is a short text by which a file is known."
+message = "the upload is not the bytes its checksum is of"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.escaped.what]
+note = "It is said of a file or a directory the application asked for."
+message = "A link, or something that is not a plain file, stands where a file was expected."
+
+[explained.escaped.means]
+note = "It is said of a file or a directory the application asked for."
+message = "Nothing was read or written through it."
+
+[explained.escaped.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Look at who put it there, take it away, and try again."
+
+[explained.unused]
+note = "It is said of a file or a directory the application asked for."
+message = "Nothing of it was used."
+
+[explained.too_large.what]
+note = "It is said of a file or a directory the application asked for."
+message = "The file is larger than the program reads."
+
+[explained.too_large.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Check that it is the file the program expects, or make it smaller."
+
+[explained.too_deep.what]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "A directory lies deeper than the listing goes."
+
+[explained.too_deep.means]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "Nothing below it was listed."
+
+[explained.too_deep.todo]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "Check that it is the directory the program expects, or list it deeper."
+
+[explained.bad_cursor.what]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory. A cursor says where a listing goes on."
+message = "The cursor is not one this listing gave."
+
+[explained.bad_cursor.means]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory. A cursor says where a listing goes on."
+message = "Nothing was listed by it."
+
+[explained.bad_cursor.todo]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory. A cursor says where a listing goes on."
+message = "Go on after a cursor as it was answered, or start the listing again."
+
+[explained.expired.what]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "What the listing was read at is gone."
+
+[explained.expired.means]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory. A cursor says where a listing goes on."
+message = "Nothing was listed by the cursor."
+
+[explained.expired.todo]
+note = "It is said of a file or a directory the application asked for. A listing names the files below a directory."
+message = "Start the listing again."
+
+[explained.not_owned.what]
+note = "It is said of a file or a directory the application asked for."
+message = "A directory on the way belongs to another user."
+
+[explained.not_owned.means]
+note = "It is said of a file or a directory the application asked for."
+message = "Nothing was written there."
+
+[explained.not_owned.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Give the directory to the user the program runs as, or keep its files elsewhere."
+
+[explained.absent.what]
+note = "It is said of a file or a directory the application asked for."
+message = "A directory the file belongs in is not there."
+
+[explained.absent.means]
+note = "It is said of a file or a directory the application asked for."
+message = "Nothing was written."
+
+[explained.absent.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Make the directory, or point the program at the one it should use."
+
+[explained.refused.what]
+note = "It is said of a file or a directory the application asked for."
+message = "The system refused to read or write the file."
+
+[explained.refused.means]
+note = "It is said of a file or a directory the application asked for."
+message = "The file is as it was."
+
+[explained.refused.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Read why below: a permission, a full disk or a directory in the way."
+
+[explained.unsupported.what]
+note = "It is said of a file or a directory the application asked for."
+message = "The place the files are kept cannot do this in one step."
+
+[explained.unchanged]
+note = "It is said of a file or a directory the application asked for."
+message = "Nothing was changed."
+
+[explained.unsupported.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Keep these files where it can be done, such as a directory of a disk."
+
+[explained.changed.what]
+note = "It is said of a file or a directory the application asked for."
+message = "The file was changed or replaced while it was being read."
+
+[explained.changed.means]
+note = "It is said of a file or a directory the application asked for."
+message = "What was read is the start of the old file, and nothing of the new one was."
+
+[explained.changed.todo]
+note = "It is said of a file or a directory the application asked for."
+message = "Read it again from its start."
+
+[explained.object.too_large.what]
+note = "An object is a file of a store that keeps files by name."
+message = "The object is larger than the program reads."
+
+[explained.object.too_large.todo]
+note = "An object is a file of a store that keeps files by name."
+message = "Check that it is the object the program expects, or make it smaller."
+
+[explained.object.unsupported.what]
+note = "An object is a file of a store that keeps files by name."
+message = "The store cannot do this in one step."
+
+[explained.object.unsupported.todo]
+note = "An object is a file of a store that keeps files by name."
+message = "Keep these objects in a store that can."
+
+[explained.object.changed.what]
+note = "An object is a file of a store that keeps files by name."
+message = "The object was replaced or taken away while it was being read."
+
+[explained.object.changed.means]
+note = "An object is a file of a store that keeps files by name."
+message = "What was read is the start of the old object, and nothing of the new one was."
+
+[explained.object.refused.what]
+note = "An object is a file of a store that keeps files by name."
+message = "The store refused to read or write the object."
+
+[explained.object.refused.means]
+note = "An object is a file of a store that keeps files by name."
+message = "The object is as it was."
+
+[explained.object.refused.todo]
+note = "An object is a file of a store that keeps files by name. A bucket is where a store keeps objects together."
+message = "Read why below: a permission, a bucket that is not there or a store that could not be reached."
+
+[explained.link.means]
+note = "The link lets somebody read or write one file, for a while."
+message = "No link was made."
+
+[explained.link.lifetime.what]
+note = "The link lets somebody read or write one file, for a while."
+message = "A link is asked to hold for a time no link does."
+
+[explained.link.lifetime.todo]
+note = "The link lets somebody read or write one file, for a while."
+message = "Ask for one that holds for at least a second and at most seven days."
+
+[explained.link.path.what]
+note = "The link lets somebody read or write one file, for a while."
+message = "The file is named in a way a link cannot carry."
+
+[explained.link.path.todo]
+note = "The link lets somebody read or write one file, for a while. The sign `$` with a brace after it stands for something else in a link."
+message = "Name the file by a shorter path, without `$\\{` in it."
+
+[explained.link.media_type.what]
+note = "An upload is a file a client sends to a link made for it. A media type says what a file is, such as `image/png`."
+message = "The media type an upload is held to is not one."
+
+[explained.link.media_type.todo]
+note = "An upload is a file a client sends to a link made for it. `Content-Type` is the header that says what a file is."
+message = "Name one as a Content-Type writes it, such as image/png."
+
+[explained.link.refused.what]
+note = "The link lets somebody read or write one file, for a while."
+message = "The link to the file cannot be signed."
+
+[explained.link.refused.todo]
+note = "The link lets somebody read or write one file, for a while. A key signs the link, and can be bound to the only hosts it is used for."
+message = "Read why below: the store's address, or the hosts its key is bound to."
+
+[explained.grant.key.what]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "The key that signs the links to files is too short."
+
+[explained.grant.key.means]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "No link is made or taken."
+
+[explained.grant.key.todo]
+note = "A grant is what a link carries to prove that it may open a file."
+message = "Set a key of at least 32 random bytes."
+
+[explained.grant.other.what]
+note = "The link lets somebody read or write one file, for a while."
+message = "The link does not open this file."
+
+[explained.untouched]
+note = "It is said of a file or a directory the application asked for."
+message = "Nothing was read or written."
+
+[explained.grant.other.todo]
+note = "The link lets somebody read or write one file, for a while."
+message = "Ask for a new link, and use it as it is before it expires."
+
+[explained.upload.what]
+note = "An upload is a file a client sends to a link made for it."
+message = "The upload is not what its link was made for."
+
+[explained.upload.todo]
+note = "An upload is a file a client sends to a link made for it."
+message = "Send the file the link was asked for, as the media type it was asked for."
+
+[explained.path.what]
+note = "The path names a file below a directory, and a segment is a part of it between two slashes."
+message = "A path does not name a file below its directory."
+
+[explained.path.todo]
+note = "The path names a file below a directory, and a segment is a part of it between two slashes."
+message = "Name the file by a relative path, parted by `/`, with no `..` in it."

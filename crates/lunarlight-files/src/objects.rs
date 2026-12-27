@@ -4,8 +4,9 @@
 use std::fmt;
 use std::time::SystemTime;
 
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_said::Message;
 
+use crate::failed::{Detail, most_bytes};
 use crate::{Below, FilesError, FilesErrorKind, Place};
 
 lunarlight_port::port! {
@@ -179,11 +180,12 @@ impl Keys {
 /// store's refusal, in its own words.
 ///
 /// It names no key, which may say whose a file is, and quotes the store's
-/// words as a [`Quoted`], so a credential that reached them is taken out.
+/// words as a [`Quoted`](lunarlight_secret::withheld::Quoted), so a
+/// credential that reached them is taken out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectsError {
     reason: FilesErrorKind,
-    detail: Quoted,
+    detail: Detail,
 }
 
 impl ObjectsError {
@@ -192,7 +194,7 @@ impl ObjectsError {
     pub fn new(reason: FilesErrorKind, detail: impl fmt::Display) -> Self {
         Self {
             reason,
-            detail: Quoted::new(detail),
+            detail: Detail::words(detail),
         }
     }
 
@@ -211,11 +213,10 @@ impl ObjectsError {
     /// The object holds more than `most` bytes.
     #[must_use]
     pub fn too_large(most: u64) -> Self {
-        let unit = if most == 1 { "byte" } else { "bytes" };
-        Self::new(
-            FilesErrorKind::TooLarge,
-            format_args!("the read takes at most {most} {unit}"),
-        )
+        Self {
+            reason: FilesErrorKind::TooLarge,
+            detail: most_bytes(most),
+        }
     }
 
     /// Why.
@@ -244,19 +245,17 @@ impl ObjectsError {
 
     /// The same refusal, of `place`: the root, or a directory below it.
     pub(crate) fn over(&self, place: Place<'_>) -> FilesError {
-        FilesError::at(self.reason, place, self.detail())
+        FilesError::told(self.reason, place.as_str(), self.detail.clone())
     }
 }
 
-impl fmt::Display for ObjectsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.reason.said())?;
-        if !self.detail().is_empty() {
-            write!(f, ": {}", self.detail)?;
-        }
-        Ok(())
+impl ObjectsError {
+    fn message(&self) -> Message<'static> {
+        self.detail.after(self.reason.message())
     }
 }
+
+lunarlight_said::says!(ObjectsError);
 
 impl std::error::Error for ObjectsError {}
 
@@ -281,7 +280,12 @@ mod tests {
         assert_eq!((over.kind(), over.path()), ("refused", "."));
         assert_eq!(over.detail(), "S3 answered 403, AccessDenied");
         assert_eq!(refused.over(Place::Below(&path)), at);
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            r#"{"id":"files.with_words","arguments":{"refusal":{"id":"files.refused.refused","arguments":{}},"words":null}}"#
+        );
         let large = ObjectsError::too_large(4);
+        assert_eq!(large.at(&path), FilesError::too_large(&path, 4));
         assert_eq!(large.kind(), "too_large");
         assert_eq!(large.detail(), "the read takes at most 4 bytes");
         assert_eq!(

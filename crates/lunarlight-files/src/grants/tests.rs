@@ -286,6 +286,10 @@ fn each_refusal_has_its_name_and_its_sentence() {
         ),
     ] {
         assert_eq!((error.kind(), error.to_string().as_str()), (kind, said));
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("files.grant.{kind}")
+        );
     }
     for (error, kind, said) in [
         (
@@ -305,6 +309,10 @@ fn each_refusal_has_its_name_and_its_sentence() {
         ),
     ] {
         assert_eq!((error.kind(), error.to_string().as_str()), (kind, said));
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("files.upload.{kind}")
+        );
     }
 }
 

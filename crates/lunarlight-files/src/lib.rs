@@ -205,6 +205,9 @@ mod failed;
 mod grants;
 mod kept;
 mod links;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod object_files;
 mod objects;
 mod opened;
@@ -239,3 +242,12 @@ pub use port::{DynFiles, Files};
 pub use ranged::{DynRangedObjects, RangedObjects};
 pub use staged::{DynStaged, DynStagedFiles, Staged, StagedFiles};
 pub use walk::{Asked, Cursor, Descent, Found, Listing, MOST_CURSOR_BYTES, Walk, Walked};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a file is not read, written, listed or linked to into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

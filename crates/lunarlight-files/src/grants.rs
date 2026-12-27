@@ -21,9 +21,11 @@ use lunarlight_crypto::{Algorithm, Digesting, Hash, SharedKey, hmac, hmac_holds}
 use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_http::{Base, MediaType};
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
+use crate::messages;
 use crate::{
     Below, Lifetime, LinkError, LinkErrorKind, LinkMethod, SignedLink, SignedReads, SignedUpload,
     SignedUploads, Upload,
@@ -424,19 +426,21 @@ impl GrantError {
     }
 }
 
-impl fmt::Display for GrantError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Key => "a key that signs grants has at least 32 bytes",
-            Self::Malformed => "the text is no grant",
-            Self::Forged => "the grant is not signed with this key",
-            Self::Route => "the grant is for another route",
-            Self::Expired => "the grant has expired",
-            Self::Method => "the grant is for another method",
-            Self::Path => "the grant is for another file",
-        })
+impl GrantError {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Key => messages::grant_bad_key(),
+            Self::Malformed => messages::grant_malformed(),
+            Self::Forged => messages::grant_forged(),
+            Self::Route => messages::grant_other_route(),
+            Self::Expired => messages::grant_expired(),
+            Self::Method => messages::grant_other_method(),
+            Self::Path => messages::grant_other_path(),
+        }
     }
 }
+
+lunarlight_said::says!(GrantError);
 
 impl std::error::Error for GrantError {}
 
@@ -464,15 +468,17 @@ impl UploadError {
     }
 }
 
-impl fmt::Display for UploadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLarge => "the upload is larger than it may be",
-            Self::MediaType => "the upload was not sent as the media type it is held to",
-            Self::Checksum => "the upload is not the bytes its checksum is of",
-        })
+impl UploadError {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLarge => messages::upload_too_large(),
+            Self::MediaType => messages::upload_other_media_type(),
+            Self::Checksum => messages::upload_checksum(),
+        }
     }
 }
+
+lunarlight_said::says!(UploadError);
 
 impl std::error::Error for UploadError {}
 
