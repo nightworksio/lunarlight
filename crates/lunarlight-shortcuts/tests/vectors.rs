@@ -18,8 +18,8 @@
 //!   { "does", "label", "scope", "on", "keys" } ] }`, each of the keys as
 //!   `{ "shown", "spoken", "aria" }`, in English.
 //! - `field/…`: `input` holds `elements`, each `[<tag>, <type>, <whether a
-//!   person may edit it>]`. `expect` is `{ "ok": [ … ] }`, whether each
-//!   takes text.
+//!   person may edit it>]`. `expect` is `{ "ok": [ … ] }`, what each is to
+//!   what is typed, `text` or `select`, or `null`.
 //! - `platform/…`: `input` holds `names`. `expect` is `{ "ok": { "<name>":
 //!   "<platform>" } }`.
 //!
@@ -33,8 +33,10 @@
 //!
 //! - `press`, `{ "key", "code" }`, at `at_ms`, answered `passed`, `kept`,
 //!   `begun` or `{ "act": "<what it does>" }`. It may hold `held`, a list
-//!   of modifiers, `is`, a list of `alt_graph`, `typing`, `repeated` and
-//!   `composing`, and `key_code`.
+//!   of modifiers, `typing`, what it was pressed in, `text` or `select`,
+//!   `is`, a list of `alt_graph`, `repeated` and `composing`, and `key_code`.
+//! - `decline`, that what the last press was to do was not done, answered
+//!   `null`.
 //! - `open` or `close`, a scope one part of the page holds, answered whether
 //!   that changed which scopes cover which.
 //! - `turn`, what a shortcut does, with `on`; `remap`, the same, with
@@ -49,8 +51,8 @@
 #![cfg(test)]
 
 use lunarlight_shortcuts::{
-    Answer, Error, Keeper, Keys, Modifier, Platform, Press, Scope, Shortcut, Shortcuts, Stroke,
-    Typing, Way, english, keeper, takes_text,
+    Answer, Error, Input as Typed, Keeper, Keys, Modifier, Platform, Press, Scope, Shortcut,
+    Shortcuts, Stroke, Typing, Way, english, keeper,
 };
 use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
@@ -107,6 +109,8 @@ struct Step {
     press: Option<Pressed>,
     #[serde(default)]
     at_ms: u64,
+    #[serde(default)]
+    decline: bool,
     open: Option<String>,
     close: Option<String>,
     turn: Option<String>,
@@ -126,6 +130,7 @@ struct Pressed {
     code: String,
     #[serde(default)]
     held: Vec<String>,
+    typing: Option<String>,
     #[serde(default)]
     is: Vec<String>,
     #[serde(default)]
@@ -193,7 +198,7 @@ fn list(input: &Input) -> Result<List, Error> {
 
 /// The press `given` describes.
 fn press(given: &Pressed) -> Press {
-    let known = ["alt_graph", "typing", "repeated", "composing"];
+    let known = ["alt_graph", "repeated", "composing"];
     for name in &given.is {
         assert!(
             known.contains(&name.as_str()),
@@ -201,9 +206,10 @@ fn press(given: &Pressed) -> Press {
         );
     }
     let is = |name: &str| given.is.iter().any(|one| one == name);
+    let typing = given.typing.as_deref();
     let press = Press::new(&given.key, &given.code)
         .alt_graph(is("alt_graph"))
-        .typing(is("typing"))
+        .typing(typing.map(|name| Typed::named(name).expect("what takes what is typed")))
         .repeated(is("repeated"))
         .composing(is("composing"), given.key_code);
     given.held.iter().fold(press, |press, name| {
@@ -221,6 +227,10 @@ fn step(list: &mut List, step: &Step) -> Value {
             Answer::Begun => json!("begun"),
             Answer::Act(does) => json!({ "act": does }),
         };
+    }
+    if step.decline {
+        list.decline();
+        return Value::Null;
     }
     if let Some(scope) = &step.open {
         return list.open(scope).into();
@@ -298,7 +308,8 @@ fn answer(case: &str, input: &Input) -> Result<Value, Error> {
         "field" => {
             let elements = input.elements.iter();
             Ok(elements
-                .map(|(tag, kind, editable)| takes_text(tag, kind, *editable))
+                .map(|(tag, kind, editable)| Typed::of(tag, kind, *editable))
+                .map(|typed| typed.map(Typed::name))
                 .collect())
         }
         _ => {

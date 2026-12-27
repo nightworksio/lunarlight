@@ -2,8 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use crate::field::CHOOSING;
 use crate::stroke::{is_symbol, settled};
-use crate::{Key, Modifier, Platform, Stroke};
+use crate::{Input, Key, Modifier, Platform, Stroke};
 
 /// What `KeyboardEvent.key` is while an input method has the key.
 pub(crate) const COMPOSING: &str = "Process";
@@ -35,7 +36,7 @@ pub struct Press {
     code: String,
     held: BTreeSet<Modifier>,
     alt_graph: bool,
-    typing: bool,
+    typing: Option<Input>,
     repeated: bool,
 }
 
@@ -49,7 +50,7 @@ impl Press {
             code: code.to_owned(),
             held: BTreeSet::new(),
             alt_graph: false,
-            typing: false,
+            typing: None,
             repeated: false,
         }
     }
@@ -72,10 +73,10 @@ impl Press {
         self
     }
 
-    /// Pressed where a text is typed, as [`takes_text`](crate::takes_text)
-    /// says of the element that has the focus.
+    /// Pressed in what takes what is typed, as [`Input::of`] says of the
+    /// element that has the focus, or in none.
     #[must_use]
-    pub const fn typing(mut self, typing: bool) -> Self {
+    pub const fn typing(mut self, typing: Option<Input>) -> Self {
         self.typing = typing;
         self
     }
@@ -107,9 +108,14 @@ impl Press {
         HELD.contains(&self.key.as_str())
     }
 
-    /// Whether a text is typed where it was pressed.
+    /// Whether it goes into what takes what is typed.
     pub(crate) const fn is_typing(&self) -> bool {
-        self.typing
+        self.typing.is_some()
+    }
+
+    /// Whether it is a `<select>`'s own, whatever is held with it.
+    pub(crate) fn is_choosing(&self) -> bool {
+        self.typing == Some(Input::Select) && CHOOSING.contains(&self.key.as_str())
     }
 
     /// Whether the key was down already.

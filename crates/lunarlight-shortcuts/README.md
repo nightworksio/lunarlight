@@ -78,7 +78,9 @@ and `Shortcuts::turn` and `Shortcuts::remap` are there to offer.
 
 In a field a shortcut holds where its first stroke carries a modifier,
 and is silent where it does not, unless it says otherwise (`Typing`).
-While an input method composes nothing acts at all.
+A `<select>` keeps the arrows whatever is held with them, since Alt with
+one opens it (`Input`). While an input method composes nothing acts at
+all.
 
 The engine names no browser and no framework, and reads no clock: a
 press and its moment are handed in. The answers are in

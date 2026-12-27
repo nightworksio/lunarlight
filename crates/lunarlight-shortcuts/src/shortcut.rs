@@ -30,7 +30,9 @@ impl<S> Scope<S> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Typing {
     /// Where its first stroke carries a modifier that keeps it from writing
-    /// a character. A stroke that would write one writes it.
+    /// a character: on an Apple keyboard Option does with an arrow, and
+    /// writes one with a letter. A stroke that would write one writes it, and
+    /// one with an arrow, Home, End or a page's key is a `<select>`'s own.
     #[default]
     Modified,
     /// Whatever its keys are, as Escape that leaves the field.

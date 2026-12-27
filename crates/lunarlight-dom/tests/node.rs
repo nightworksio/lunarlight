@@ -23,7 +23,7 @@ use lunarlight_dom::{
 use lunarlight_parts::{
     Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Role, Uncopied, View,
 };
-use lunarlight_shortcuts::{Answer, Modifier, Platform, Press};
+use lunarlight_shortcuts::{Answer, Input, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
 use web_sys::{Document, Element, Event, EventTarget, History, HtmlElement, KeyboardEvent, Window};
@@ -103,10 +103,12 @@ fn a_press_is_read_with_all_an_event_holds() {
 
 #[wasm_bindgen_test]
 fn a_text_is_typed_where_the_event_was_sent() {
-    let typing = |members: &[(&str, JsValue)]| {
+    let into = |members: &[(&str, JsValue)], input| {
         let read = sent(&element(members), &keyed("k", 0.0));
-        read == Press::new("k", "k").typing(true)
+        read == Press::new("k", "k").typing(Some(input))
     };
+    let typing = |members: &[(&str, JsValue)]| into(members, Input::Text);
+    assert!(into(&[("tagName", "SELECT".into())], Input::Select));
     assert!(typing(&[
         ("tagName", "INPUT".into()),
         ("type", "text".into())

@@ -49,6 +49,16 @@
       "-"
     ]
   ],
+  "CHOOSING": [
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "End",
+    "Home",
+    "PageDown",
+    "PageUp"
+  ],
   "CLOSING": [
     "n",
     "q",
@@ -86,6 +96,10 @@
     "NumLock",
     "ScrollLock",
     "Shift"
+  ],
+  "INPUTS": [
+    "text",
+    "select"
   ],
   "KEEPERS": [
     "system",

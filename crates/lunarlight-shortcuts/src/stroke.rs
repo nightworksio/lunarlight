@@ -191,6 +191,14 @@ impl Key {
         }
     }
 
+    /// Whether pressing it alone in a text writes there, a character or a
+    /// line. Space does too, and is not asked about: with a modifier it is the
+    /// system's, and no shortcut's.
+    fn writes(&self) -> bool {
+        let usual = self.usual();
+        is_single(&usual) || usual == "Enter"
+    }
+
     /// What the key writes or is named: its own where it is known by that,
     /// and else what its place writes on the keyboard of the United States,
     /// which most keyboards that write Latin letters are near.
@@ -306,12 +314,12 @@ impl Stroke {
     }
 
     /// Whether it carries a modifier that keeps it from writing a character
-    /// on `platform`. Option writes one on an Apple keyboard, and Shift on
-    /// every keyboard.
+    /// on `platform`. Shift writes one on every keyboard, and Option on an
+    /// Apple one with a key that writes, but not with an arrow.
     pub(crate) fn is_modified(&self, platform: Platform) -> bool {
         self.held(platform).iter().any(|held| match held {
             Modifier::Shift => false,
-            Modifier::Alt => platform == Platform::Other,
+            Modifier::Alt => platform == Platform::Other || !self.key.writes(),
             Modifier::Primary | Modifier::Control | Modifier::Meta => true,
         })
     }

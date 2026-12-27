@@ -433,7 +433,7 @@ fn nothing_acts_while_an_input_method_composes() {
         on_page("Alt+at:KeyB").takes_over(),
     ];
     let mut list = list(Platform::Other, shortcuts).unwrap();
-    let escape = Press::new("Escape", "Escape").typing(true);
+    let escape = Press::new("Escape", "Escape").typing(Some(Input::Text));
     assert_eq!(list.press(&escape, 0), Answer::Act("Escape"));
     let composing = escape.clone().composing(true, 27);
     assert_eq!(list.press(&composing, 1), Answer::Passed);
@@ -465,7 +465,7 @@ fn a_text_that_is_typed_is_left_alone() {
         ]
     };
     let mut other = list(Platform::Other, shortcuts()).unwrap();
-    let field = |press: Press| press.typing(true);
+    let field = |press: Press| press.typing(Some(Input::Text));
     let control = |name: &str| field(letter(name).holding(Modifier::Control));
     assert_eq!(other.press(&letter("k"), 0), Answer::Act("k"));
     assert_eq!(other.press(&field(letter("k")), 1), Answer::Passed);
@@ -492,15 +492,80 @@ fn a_text_that_is_typed_is_left_alone() {
     let mut apple = list(Platform::Apple, shortcuts()).unwrap();
     assert_eq!(apple.press(&alt, 0), Answer::Passed);
     assert_eq!(
-        apple.press(&alt.typing(false), 1),
+        apple.press(&alt.typing(None), 1),
         Answer::Act("Alt+at:KeyB")
     );
+    // With a key that writes nothing Option is a modifier as Alt is.
+    let shortcuts = ["Alt+ArrowDown", "Alt+Enter", "Alt+at:Digit7", "Alt+F13"];
+    let shortcuts = shortcuts.map(|keys| on_page(keys).takes_over());
+    let mut apple = list(Platform::Apple, shortcuts.into()).unwrap();
+    let mut option = |key: &str, code: &str| {
+        let press = Press::new(key, code).holding(Modifier::Alt);
+        apple.press(&field(press), 0)
+    };
+    let down = option("ArrowDown", "ArrowDown");
+    assert_eq!(down, Answer::Act("Alt+ArrowDown"));
+    assert_eq!(option("F13", "F13"), Answer::Act("Alt+F13"));
+    assert_eq!(option("Enter", "Enter"), Answer::Passed);
+    assert_eq!(option("¶", "Digit7"), Answer::Passed);
     // Shift with a letter writes one everywhere.
     let shifted = vec![on_page("Shift+j").character(Way::Setting)];
     let mut capital = list(Platform::Other, shifted).unwrap();
     let press = Press::new("J", "KeyJ").holding(Modifier::Shift);
     assert_eq!(capital.press(&field(press.clone()), 0), Answer::Passed);
     assert_eq!(capital.press(&press, 1), Answer::Act("Shift+j"));
+}
+
+#[test]
+fn a_select_keeps_the_keys_it_is_gone_through_by() {
+    let shortcuts = vec![
+        on_page("Alt+ArrowDown").takes_over(),
+        on_page("Alt+PageUp").takes_over().typing(Typing::Always),
+        on_page("Primary+Enter").takes_over(),
+        on_page("Alt+Home").takes_over().typing(Typing::Never),
+        on_page("k").character(Way::Setting),
+    ];
+    let mut list = list(Platform::Other, shortcuts).unwrap();
+    let alt = |name: &str| Press::new(name, name).holding(Modifier::Alt);
+    let select = |press: Press| press.typing(Some(Input::Select));
+    let text = |press: Press| press.typing(Some(Input::Text));
+    let down = || alt("ArrowDown");
+    assert_eq!(list.press(&down(), 0), Answer::Act("Alt+ArrowDown"));
+    assert_eq!(list.press(&text(down()), 1), Answer::Act("Alt+ArrowDown"));
+    assert_eq!(list.press(&select(down()), 2), Answer::Passed);
+    // One that says it always holds takes them.
+    let page = select(alt("PageUp"));
+    assert_eq!(list.press(&page, 3), Answer::Act("Alt+PageUp"));
+    assert_eq!(list.press(&select(alt("Home")), 4), Answer::Passed);
+    assert_eq!(list.press(&alt("Home"), 5), Answer::Act("Alt+Home"));
+    // What it has no use for is a shortcut's as in a text.
+    let enter = Press::new("Enter", "Enter").holding(Modifier::Control);
+    assert_eq!(list.press(&select(enter), 6), Answer::Act("Primary+Enter"));
+    assert_eq!(list.press(&select(letter("k")), 7), Answer::Passed);
+}
+
+#[test]
+fn what_is_declined_is_the_browser_s_while_the_key_is_down() {
+    let shortcuts = vec![on_page("F13"), on_page("F14").repeats(), on_page("F15 F16")];
+    let mut list = list(Platform::Other, shortcuts).unwrap();
+    let press = |key: &str| Press::new(key, key);
+    let held = |key: &str| press(key).repeated(true);
+    assert_eq!(list.press(&press("F13"), 0), Answer::Act("F13"));
+    list.decline();
+    assert_eq!(list.press(&held("F13"), 1), Answer::Passed);
+    assert_eq!(list.press(&held("F13"), 2), Answer::Passed);
+    // A key that was down before the list was there was not declined.
+    let mut fresh = super::tests::list(Platform::Other, vec![on_page("F13")]).unwrap();
+    assert_eq!(fresh.press(&held("F13"), 0), Answer::Kept);
+    // Pressed anew it is asked about anew.
+    assert_eq!(list.press(&press("F13"), 3), Answer::Act("F13"));
+    assert_eq!(list.press(&held("F13"), 4), Answer::Kept);
+    // One that repeats is asked about each time.
+    assert_eq!(list.press(&press("F14"), 5), Answer::Act("F14"));
+    list.decline();
+    assert_eq!(list.press(&held("F14"), 6), Answer::Act("F14"));
+    assert_eq!(list.press(&press("F15"), 7), Answer::Begun);
+    assert_eq!(list.press(&held("F15"), 8), Answer::Kept);
 }
 
 #[test]
@@ -746,19 +811,21 @@ fn the_help_is_the_whole_list_in_the_words_it_is_handed() {
 }
 
 #[test]
-fn an_element_takes_text_by_what_it_is() {
+fn an_element_takes_what_is_typed_by_what_it_is() {
     for (tag, kind, editable, takes) in [
-        ("input", "text", false, true),
-        ("INPUT", "search", false, true),
-        ("input", "a-new-one", false, true),
-        ("input", "checkbox", false, false),
-        ("input", "SUBMIT", false, false),
-        ("textarea", "", false, true),
-        ("SELECT", "", false, true),
-        ("button", "", false, false),
-        ("div", "text", false, false),
-        ("div", "", true, true),
+        ("input", "text", false, Some(Input::Text)),
+        ("INPUT", "search", false, Some(Input::Text)),
+        ("input", "a-new-one", false, Some(Input::Text)),
+        ("input", "checkbox", false, None),
+        ("input", "SUBMIT", false, None),
+        ("textarea", "", false, Some(Input::Text)),
+        ("SELECT", "", false, Some(Input::Select)),
+        // Within a text that is edited it is a `<select>` all the same.
+        ("select", "", true, Some(Input::Select)),
+        ("button", "", false, None),
+        ("div", "text", false, None),
+        ("div", "", true, Some(Input::Text)),
     ] {
-        assert_eq!(takes_text(tag, kind, editable), takes, "{tag} {kind}");
+        assert_eq!(Input::of(tag, kind, editable), takes, "{tag} {kind}");
     }
 }

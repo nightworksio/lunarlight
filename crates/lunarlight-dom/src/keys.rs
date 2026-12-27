@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use js_sys::Reflect;
-use lunarlight_shortcuts::{Answer, Modifier, Platform, Press, takes_text};
+use lunarlight_shortcuts::{Answer, Input, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Event, EventTarget, KeyboardEvent, Navigator};
 
@@ -21,13 +21,13 @@ pub(crate) fn member(value: &JsValue, name: &str) -> JsValue {
     Reflect::get(value, &name.into()).unwrap_or(JsValue::UNDEFINED)
 }
 
-/// Whether a text is typed where `event` was sent to: the innermost element
+/// What takes what is typed where `event` was sent to: the innermost element
 /// it names, inside a shadow root where that is open, which `target` alone
 /// would name the host of.
-fn is_typing(event: &KeyboardEvent) -> bool {
+fn typing(event: &KeyboardEvent) -> Option<Input> {
     let innermost = event.composed_path().get(0);
     let text = |name: &str| member(&innermost, name).as_string().unwrap_or_default();
-    takes_text(
+    Input::of(
         &text("tagName"),
         &text("type"),
         member(&innermost, "isContentEditable").is_truthy(),
@@ -58,7 +58,7 @@ pub fn press(event: &KeyboardEvent) -> Press {
             |press, (modifier, _)| press.holding(modifier),
         )
         .alt_graph(event.get_modifier_state("AltGraph"))
-        .typing(is_typing(event))
+        .typing(typing(event))
         .repeated(event.repeat())
         .composing(event.is_composing(), event.key_code())
 }

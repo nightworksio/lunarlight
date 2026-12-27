@@ -57,6 +57,9 @@ pub struct Shortcuts<A, S> {
     open: Vec<usize>,
     begun: Vec<Press>,
     last_ms: u64,
+    /// Whether what the last press was to do was declined, for as long as
+    /// its key is down.
+    declined: bool,
 }
 
 impl<A: Clone + PartialEq, S: Clone + PartialEq> Shortcuts<A, S> {
@@ -98,6 +101,7 @@ impl<A: Clone + PartialEq, S: Clone + PartialEq> Shortcuts<A, S> {
             open: vec![0],
             begun: Vec::new(),
             last_ms: 0,
+            declined: false,
         };
         for (at, shortcut) in shortcuts.into_iter().enumerate() {
             let Some(scope) = list.scope(&shortcut.scope) else {
@@ -316,7 +320,9 @@ impl<A: Clone + PartialEq, S: Clone + PartialEq> Shortcuts<A, S> {
         if press.is_held() {
             return Answer::Passed;
         }
-        if press.is_repeated() && !self.begun.is_empty() {
+        if !press.is_repeated() {
+            self.declined = false;
+        } else if !self.begun.is_empty() {
             return Answer::Kept;
         }
         let waited = now_ms.saturating_sub(self.last_ms);
@@ -342,13 +348,23 @@ impl<A: Clone + PartialEq, S: Clone + PartialEq> Shortcuts<A, S> {
         }
     }
 
+    /// Says that what the last press was to do is not done at this moment,
+    /// where [`press`](Self::press) answered [`Answer::Act`] and the
+    /// application left the key to the browser. The browser has it for as
+    /// long as it is held down, and not the first press alone.
+    pub const fn decline(&mut self) {
+        self.declined = true;
+    }
+
     /// What pressing all the keys of the shortcut listed at `at` comes to.
     fn done(&self, at: usize, repeated: bool) -> Answer<A> {
         self.listed.get(at).map_or(Answer::Passed, |listed| {
-            if repeated && !listed.shortcut.repeats {
-                Answer::Kept
-            } else {
+            if !repeated || listed.shortcut.repeats {
                 Answer::Act(listed.shortcut.does.clone())
+            } else if self.declined {
+                Answer::Passed
+            } else {
+                Answer::Kept
             }
         })
     }
@@ -384,18 +400,23 @@ impl<A: Clone + PartialEq, S: Clone + PartialEq> Shortcuts<A, S> {
     }
 
     /// Whether `presses` are `keys` or their start, and `typing` lets them
-    /// hold where the first was pressed. A sequence that was begun in a
+    /// hold where the first was pressed. What a `<select>` has a use for is
+    /// its own, but for a shortcut that always holds. A sequence that was begun in a
     /// field is gone on with there, whatever its later strokes write.
     fn fits(&self, keys: &Keys, typing: Typing, presses: &[Press]) -> bool {
         let strokes = keys.strokes();
         let modified = |stroke: &Stroke| stroke.is_modified(self.platform);
-        let holds = !presses.first().is_some_and(Press::is_typing)
-            || match typing {
-                Typing::Modified => strokes.first().is_some_and(modified),
-                Typing::Always => true,
-                Typing::Never => false,
-            };
-        holds
+        let holds = |first: &Press| {
+            !first.is_typing()
+                || match typing {
+                    Typing::Modified => {
+                        !first.is_choosing() && strokes.first().is_some_and(modified)
+                    }
+                    Typing::Always => true,
+                    Typing::Never => false,
+                }
+        };
+        presses.first().is_none_or(holds)
             && presses.len() <= strokes.len()
             && presses
                 .iter()

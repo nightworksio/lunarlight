@@ -79,7 +79,9 @@
 //!
 //! In a field a shortcut holds where its first stroke carries a modifier,
 //! and is silent where it does not, unless it says otherwise ([`Typing`]).
-//! While an input method composes nothing acts at all.
+//! A `<select>` keeps the arrows whatever is held with them, since Alt with
+//! one opens it ([`Input`]). While an input method composes nothing acts at
+//! all.
 //!
 //! The engine names no browser and no framework, and reads no clock: a
 //! press and its moment are handed in. The answers are in
@@ -108,7 +110,7 @@ mod tables;
 mod tests;
 
 pub use error::{Error, Kind};
-pub use field::takes_text;
+pub use field::Input;
 pub use kept::{Keeper, keeper};
 pub use platform::Platform;
 pub use press::Press;
