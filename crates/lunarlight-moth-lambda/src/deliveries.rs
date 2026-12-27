@@ -10,7 +10,7 @@ use lunarlight_port::Boxed;
 use lunarlight_queue::{
     DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
 };
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use crate::event::Record;
 use crate::sqs::Sqs;
@@ -29,7 +29,7 @@ trait Marking: Send + Sync {
 
 impl<V, T> Marking for Once<V, T>
 where
-    V: Kv + Send + 'static,
+    V: Kv + Current + Send + 'static,
     T: Clock + Send + 'static,
 {
     fn deliver<'a>(
@@ -115,7 +115,7 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
     #[must_use]
     pub fn once<V, T>(mut self, once: Once<V, T>) -> Self
     where
-        V: Kv + Send + 'static,
+        V: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         self.once = Some(Box::new(once));
