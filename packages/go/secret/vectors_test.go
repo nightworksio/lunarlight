@@ -273,6 +273,36 @@ func drawn(given map[string]any) (any, error) {
 	return map[string]any{"ok": shown}, nil
 }
 
+// repeated is how much is shown of a long text of each piece of a vector of
+// repeated/, alone and behind a long word: as the path of a URL, as a path
+// and as lines of prose.
+func repeated(given map[string]any) (any, error) {
+	values, err := fields(given, "repeated", "front", "bytes")
+	if err != nil {
+		return nil, err
+	}
+	pieces, ok := vectors.Texts(values[0])
+	front, isText := values[1].(string)
+	bytes, isCount := vectors.Int(values[2])
+	if !ok || !isText || !isCount {
+		return nil, fmt.Errorf("repeated is no list of texts, front no text or bytes no count")
+	}
+	shown := func(text string) map[string]any {
+		return map[string]any{
+			"address":  len(secret.TextOf(secret.Plain("https://a/" + text)).WithoutCredentials()),
+			"path":     len(secret.PathWithoutCredentials(text)),
+			"withheld": len(secret.WithheldText(text)),
+		}
+	}
+	answers := make([]any, 0, len(pieces))
+	for _, piece := range pieces {
+		alone := strings.Repeat(piece, int(bytes)/len(piece))
+		behind := strings.Repeat(front, int(bytes)) + alone
+		answers = append(answers, map[string]any{"alone": shown(alone), "behind": shown(behind)})
+	}
+	return map[string]any{"ok": answers}, nil
+}
+
 // shownOf is what is shown of the URL of a vector of address/.
 func shownOf(given map[string]any) (any, error) {
 	values, err := fields(given, "address")
@@ -377,6 +407,8 @@ func answer(name string, given map[string]any) (any, error) {
 		return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
 	case "drawn":
 		return drawn(given)
+	case "repeated":
+		return repeated(given)
 	case "setting":
 		values, err := fields(given, "name")
 		if err != nil {
