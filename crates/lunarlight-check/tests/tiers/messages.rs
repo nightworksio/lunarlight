@@ -141,6 +141,18 @@ fn without_git_no_catalog_is_known() {
     says(&answer, 1, &[unlisted, "not a repository"]);
 }
 
+/// The project is where the check is run, where git does not say its top.
+#[test]
+fn a_project_git_names_no_top_of_is_the_directory_the_check_runs_in() {
+    let project = project("messages-no-top", DUTCH);
+    let files = "shop/messages/catalog.toml\\0shop/messages/en.toml\\0shop/messages/nl.toml\\0";
+    let known = format!("[ \"$1\" = ls-files ] || exit 128; printf '{files}'");
+    project.tool("git", &known);
+    let answer = project.run(&["messages"], &[]);
+    let held = "every message holds in every language";
+    says(&answer, 0, &["shop/messages", held]);
+}
+
 /// A project whose catalog has its code written to `file`.
 fn aimed(name: &str, file: &str) -> Project {
     let project = Project::new(name);
@@ -258,4 +270,52 @@ fn a_catalog_that_cannot_be_read_as_it_was_fails() {
     let answer = project.run(&["messages", "--since", "no-such-tag"], &[]);
     let unanswered = "git cannot read the catalog as it was";
     says(&answer, 1, &[unanswered, "no-such-tag"]);
+}
+
+/// `ENGLISH` as long as `bytes`, the most a file of a catalog holds being a
+/// mebibyte.
+fn padded(bytes: usize) -> String {
+    let mut text = format!("{ENGLISH}#");
+    text.extend(std::iter::repeat_n('a', bytes.saturating_sub(text.len())));
+    text
+}
+
+const LONGER: &str = "longer than 1048576 bytes";
+
+#[test]
+fn a_file_is_held_to_its_bound_before_it_is_read() {
+    let project = project("messages-long", DUTCH);
+    project.write("shop/messages/en.toml", &padded(1_048_576));
+    says(&project.run(&["messages"], &[]), 0, &["shop/messages"]);
+    // A character that ends past the bound is no fault of its own.
+    project.write(
+        "shop/messages/en.toml",
+        &format!("{}\u{e9}", padded(1_048_576)),
+    );
+    let long = project.commit("a long catalog");
+    let answer = project.run(&["messages"], &[]);
+    says(
+        &answer,
+        1,
+        &["the catalog cannot be read", "en.toml: ", LONGER],
+    );
+    project.write("shop/messages/en.toml", ENGLISH);
+    let answer = project.run(&["messages", "--since", long.trim()], &[]);
+    says(
+        &answer,
+        1,
+        &["the catalog cannot be read as it was at", LONGER],
+    );
+}
+
+#[test]
+fn a_file_that_is_no_text_is_not_read() {
+    let project = project("messages-bytes", DUTCH);
+    std::fs::write(project.root.join("shop/messages/en.toml"), b"[a]\xff").unwrap();
+    let answer = project.run(&["messages"], &[]);
+    says(
+        &answer,
+        1,
+        &["the catalog cannot be read", "en.toml: invalid utf-8"],
+    );
 }

@@ -2,6 +2,8 @@
 //! is said in, held to its catalogs.
 
 use std::collections::BTreeMap;
+use std::fs::OpenOptions;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use lunarlight_catalog::{
@@ -139,8 +141,7 @@ fn held(
     let place = tools.directory().join(directory);
     let mut files = Vec::new();
     for name in names {
-        let text = std::fs::read_to_string(place.join(name))
-            .map_err(|error| unread(format!("{name}: {error}")))?;
+        let text = text(&place.join(name)).map_err(|why| unread(format!("{name}: {why}")))?;
         files.push((name.as_str(), text));
     }
     let files = files.iter().map(|(name, text)| (*name, text.as_str()));
@@ -172,31 +173,57 @@ fn held(
     Ok(said.shown("found", listed(&left)))
 }
 
+/// The text of `file`, of which no more is read than a catalog's file holds,
+/// however long it is, or why it is not read.
+fn text(file: &Path) -> Result<String, String> {
+    let most = Limits::new().most_bytes();
+    let more = u64::try_from(most).unwrap_or(u64::MAX).saturating_add(1);
+    let bytes = bytes(file, more).map_err(|error| error.to_string())?;
+    if bytes.len() > most {
+        return Err(format!("the file is longer than {most} bytes"));
+    }
+    String::from_utf8(bytes).map_err(|error| error.to_string())
+}
+
+/// What `file` holds, `most` bytes of it at most.
+fn bytes(file: &Path, most: u64) -> std::io::Result<Vec<u8>> {
+    let mut held = Vec::new();
+    let file = OpenOptions::new().read(true).open(file)?;
+    file.take(most).read_to_end(&mut held)?;
+    Ok(held)
+}
+
 /// Holds `now`, the catalog in `directory`, to the ids it had at `since`:
 /// each is a message still, or is listed as retired. A catalog that was not
 /// there then had none.
 fn kept(tools: &Tools, directory: &str, now: &Catalog, since: &str) -> Result<(), Box<Finding>> {
     let files = [SETTINGS, SOURCE].map(|name| format!("{directory}/{name}"));
     let [settings, source] = &files;
-    let there = asked(
-        tools,
-        &["ls-tree", "-z", "--name-only", since, settings, source],
-    )?;
+    // A line for each file: its mode, its type, its object and its size, and
+    // after a tab its name.
+    let there = asked(tools, &["ls-tree", "-z", "--long", since, settings, source])?;
     if there.is_empty() {
         return Ok(());
+    }
+    let most = Limits::new().most_bytes();
+    let mut sizes = there.split_terminator('\0').map(|line| {
+        let (about, _) = line.split_once('\t').unwrap_or((line, ""));
+        about
+            .split_whitespace()
+            .next_back()
+            .map(str::parse::<usize>)
+    });
+    // Its size is asked first, as a file is handed over whole.
+    if !sizes.all(|size| matches!(size, Some(Ok(size)) if size <= most)) {
+        let error = format!("a file of the catalog is longer than {most} bytes, or is no file");
+        return Err(as_it_was(since, error));
     }
     let [settings, source] = files.map(|file| format!("{since}:./{file}"));
     let settings = asked(tools, &["show", &settings])?;
     let source = asked(tools, &["show", &source])?;
     let files = [(SETTINGS, settings.as_str()), (SOURCE, source.as_str())];
-    let before = Catalog::read(files, Limits::new()).map_err(|error| {
-        let unread = Finding::fail(
-            format!("the catalog cannot be read as it was at {since}"),
-            "whether an id was dropped since is not known",
-            "name a later commit after --since",
-        );
-        Box::new(unread.shown("error", error.to_string()))
-    })?;
+    let before =
+        Catalog::read(files, Limits::new()).map_err(|error| as_it_was(since, error.to_string()))?;
     let found = dropped(&before, now);
     if found.is_empty() {
         return Ok(());
@@ -207,6 +234,16 @@ fn kept(tools: &Tools, directory: &str, now: &Catalog, since: &str) -> Result<()
         "list each under [retired] in catalog.toml, with its successor",
     );
     Err(Box::new(gone.shown("found", listed(&found))))
+}
+
+/// Why the catalog cannot be read as it was at `since`, which `error` says.
+fn as_it_was(since: &str, error: String) -> Box<Finding> {
+    let unread = Finding::fail(
+        format!("the catalog cannot be read as it was at {since}"),
+        "whether an id was dropped since is not known",
+        "name a later commit after --since",
+    );
+    Box::new(unread.shown("error", error))
 }
 
 /// What git answers `words` with.
@@ -244,7 +281,7 @@ fn code(project: &Path, place: &Path, codes: &[Code], write: bool) -> Result<(),
             );
             return Err(Box::new(outside.shown("file", code.file())));
         }
-        let held = std::fs::read(&file).ok();
+        let held = bytes(&file, u64::MAX).ok();
         if held.as_deref() == Some(code.text().as_bytes()) {
             continue;
         }
