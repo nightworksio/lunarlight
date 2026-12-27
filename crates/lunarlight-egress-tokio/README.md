@@ -24,7 +24,8 @@ Each tunnel is judged by a policy, dialled
 to the addresses that were judged and copied both ways, every step
 within a bound. It never leads back to this machine unless the policy
 names the host, and what it tells its application of each connection
-holds no secret.
+holds no secret. One client that keeps connecting can take every place
+it has, unless `TunnelBounds::per_client` is set.
 
 What a connection made here keeps:
 

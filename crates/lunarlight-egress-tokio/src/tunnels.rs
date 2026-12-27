@@ -18,14 +18,14 @@ use std::time::Duration;
 use lunarlight_egress::outward::{Inward, ends_at};
 use lunarlight_egress::{Egress, OPENED, Policy, Refused, Resolver, Timeout, Tunnel, Tunnels};
 use lunarlight_native::{BuildError, Carrying, SystemResolver};
-use lunarlight_places::given_up;
+use lunarlight_places::{Clients, PerClient, given_up};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::Dial;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 use zeroize::Zeroizing;
 
 use crate::native::Native;
@@ -78,8 +78,15 @@ pub struct TunnelBounds {
     /// 512. The next one waits to be accepted.
     ///
     /// They are all clients' together: one that keeps connecting can take
-    /// each place, so the proxy is for a network whose clients are known.
+    /// each place, unless [`per_client`](Self::per_client) is set.
     pub most: NonZeroU32,
+    /// How many of those one client may hold, or as many as there are where
+    /// it is not set, as by default.
+    ///
+    /// A client is the address that connects, an IPv6 one by its network. One
+    /// connection more is closed as it is accepted, before a byte of it is
+    /// read, and the application is told [`TunnelNote::Crowded`].
+    pub per_client: Option<PerClient>,
     /// How long a client may take to send its request's head, and to take
     /// the answer: 10 seconds.
     pub head: Timeout,
@@ -98,6 +105,7 @@ impl TunnelBounds {
     /// The bounds where nothing says otherwise.
     pub const STANDARD: Self = Self {
         most: NonZeroU32::MIN.saturating_add(511),
+        per_client: None,
         head: Timeout::seconds::<10>(),
         quiet: Timeout::seconds::<300>(),
         life: None,
@@ -206,7 +214,8 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
     /// that failed: a line for the log, which holds no secret. It is called
     /// between a connection's end and its place being given back, so it
     /// should not wait. A connection cut at the end of the grace is not
-    /// told of.
+    /// told of, and those closed for [`per_client`](TunnelBounds::per_client)
+    /// are told of together, once a minute at most.
     pub async fn serve(
         self,
         listener: TcpListener,
@@ -224,6 +233,8 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
     ) {
         let most = usize::try_from(self.bounds.most.get()).unwrap_or(usize::MAX);
         let places = Arc::new(Semaphore::new(most.min(Semaphore::MAX_PERMITS)));
+        let clients = self.bounds.per_client.map(Clients::new).map(Arc::new);
+        let began = Instant::now();
         let grace = self.bounds.grace;
         let (proxy, note) = (Arc::new(self), Arc::new(note));
         let mut open = JoinSet::new();
@@ -243,12 +254,26 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
             match accepted {
                 Raced::One(()) => break,
                 Raced::Other(Ok((client, from))) => {
-                    let (proxy, note) = (Arc::clone(&proxy), Arc::clone(&note));
-                    open.spawn(async move {
-                        let end = proxy.carry(client, from).await;
-                        note(TunnelNote::Ended(end));
-                        drop(place);
-                    });
+                    let seated = clients
+                        .as_ref()
+                        .map(|clients| clients.seat(from.ip(), began.elapsed()))
+                        .transpose();
+                    match seated {
+                        Ok(seat) => {
+                            let (proxy, note) = (Arc::clone(&proxy), Arc::clone(&note));
+                            open.spawn(async move {
+                                let end = proxy.carry(client, from).await;
+                                note(TunnelNote::Ended(end));
+                                drop((seat, place));
+                            });
+                        }
+                        // The connection is closed as it is dropped here.
+                        Err(crowded) => {
+                            if let Some(line) = crowded.line() {
+                                note(TunnelNote::Crowded(line));
+                            }
+                        }
+                    }
                 }
                 // One its own client gave up on says nothing of the next.
                 Raced::Other(Err(error)) if given_up(&error) => {}
@@ -272,7 +297,8 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
     /// Answers the one connection `client`, made from `from`: opens the
     /// tunnel it asks for and copies each side to the other, or tells it why
     /// not. It is what [`serve`](Self::serve) does with each it accepts, for
-    /// an application that accepts them itself.
+    /// an application that accepts them itself, which then bounds how many
+    /// there are, and how many of one client, itself.
     pub async fn carry(&self, client: TcpStream, from: SocketAddr) -> TunnelEnd {
         // Bytes are handed on as they come. A socket that will not be told
         // so carries them all the same.
@@ -509,6 +535,11 @@ pub enum TunnelNote {
     Ended(TunnelEnd),
     /// A connection could not be accepted, by the system's own words.
     Unaccepted(String),
+    /// Connections were closed as their client holds as many as one may
+    /// ([`TunnelBounds::per_client`]): how many since this was last said, and
+    /// which client was last. It is said once a minute at most, so that no
+    /// client fills the log.
+    Crowded(String),
 }
 
 impl fmt::Display for TunnelNote {
@@ -516,6 +547,7 @@ impl fmt::Display for TunnelNote {
         match self {
             Self::Ended(end) => end.fmt(f),
             Self::Unaccepted(why) => write!(f, "a connection could not be accepted: {why}"),
+            Self::Crowded(line) => f.write_str(line),
         }
     }
 }

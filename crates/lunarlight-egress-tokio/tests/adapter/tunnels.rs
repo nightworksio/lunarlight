@@ -10,7 +10,9 @@ use std::time::Duration;
 use lunarlight_egress::{
     Hosts, OPENED, OneLabel, Outward, Policy, Resolver, Timeout, Tunnels, Unresolved,
 };
-use lunarlight_egress_tokio::{BuildError, TunnelBounds, TunnelHow, TunnelNote, TunnelProxy};
+use lunarlight_egress_tokio::{
+    BuildError, PerClient, TunnelBounds, TunnelHow, TunnelNote, TunnelProxy,
+};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -268,6 +270,52 @@ async fn a_client_with_no_place_waits_for_one() {
     let ended = proxy.notes.lock().unwrap().len();
     assert_eq!(ended, 1, "the first has ended before the second is dialled");
     opened(&mut two).await;
+}
+
+#[tokio::test]
+async fn a_client_that_holds_all_it_may_has_its_next_connection_closed() {
+    let (host, port) = bound().await;
+    let bounds = TunnelBounds {
+        per_client: Some(PerClient::new(std::num::NonZeroU32::MIN)),
+        ..TunnelBounds::STANDARD
+    };
+    let proxy = Running::new(named(), port, bounds).await;
+    let head = connect("db", port);
+    let mut one = proxy.asked(&head).await;
+    let (first, _) = in_time(host.accept()).await.unwrap();
+    opened(&mut one).await;
+    for _ in 0..2 {
+        // It sends nothing, and is closed long before a head is late.
+        assert_eq!(proxy.answer("").await, "");
+    }
+    drop(first);
+    assert_eq!(rest(&mut one).await, "");
+    drop(one);
+    // Its place is given back once the proxy has seen it end, so the client
+    // asks until it is let in.
+    let let_in = async {
+        loop {
+            let mut next = TcpStream::connect(proxy.at).await.unwrap();
+            let mut answer = vec![0; OPENED.len()];
+            // One that is closed fails the write, or the read after it.
+            if next.write_all(head.as_bytes()).await.is_ok()
+                && next.read_exact(&mut answer).await.is_ok()
+            {
+                assert_eq!(answer, OPENED);
+                return next;
+            }
+        }
+    };
+    let next = in_time(let_in).await;
+    let (far, _) = in_time(host.accept()).await.unwrap();
+    drop((next, far));
+    let (notes, lines) = proxy.stopped().await;
+    assert!(matches!(notes[0], TunnelNote::Crowded(_)), "{lines:?}");
+    assert_eq!(
+        lines[0],
+        "a client was refused a place: 1 since this was last said, the last 127.0.0.1/32: it holds as many as one client may (1)"
+    );
+    assert_eq!(how(&notes[1]), &TunnelHow::Closed, "{lines:?}");
 }
 
 #[tokio::test]

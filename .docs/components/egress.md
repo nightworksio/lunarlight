@@ -95,7 +95,8 @@ the same checks as a request.
 
 `egress-tokio`'s `TunnelProxy` keeps the same policy for others: a proxy
 that opens the tunnels they ask for with `CONNECT`. It asks nobody who they
-are, so bind it where its clients alone reach it. See the
+are, so bind it where its clients alone reach it. `TunnelBounds::per_client`
+bounds what one of them holds at a time. See the
 [crate README](../../crates/lunarlight-egress/README.md),
 [the spec](../spec/l3.md) and [`vectors/egress`](../../vectors/egress).
 
