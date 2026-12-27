@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/a-name-below-localhost",
+  "input": {
+    "url": "https://app.LocalHost./"
+  },
+  "expect": {
+    "ok": true
+  }
+}

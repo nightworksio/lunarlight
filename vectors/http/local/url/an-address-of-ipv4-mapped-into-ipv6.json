@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/an-address-of-ipv4-mapped-into-ipv6",
+  "input": {
+    "url": "http://[::ffff:127.0.0.1]/"
+  },
+  "expect": {
+    "ok": true
+  }
+}

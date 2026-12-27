@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/a-name-that-ends-as-localhost-does",
+  "input": {
+    "url": "http://notlocalhost/"
+  },
+  "expect": {
+    "ok": false
+  }
+}

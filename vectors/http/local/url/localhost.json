@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/localhost",
+  "input": {
+    "url": "http://localhost:4100/api/notes"
+  },
+  "expect": {
+    "ok": true
+  }
+}

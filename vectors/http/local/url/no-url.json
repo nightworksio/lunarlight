@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/no-url",
+  "input": {
+    "url": "null"
+  },
+  "expect": {
+    "ok": false
+  }
+}

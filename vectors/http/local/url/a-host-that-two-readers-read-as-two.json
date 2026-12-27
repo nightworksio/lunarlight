@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/a-host-that-two-readers-read-as-two",
+  "input": {
+    "url": "http://notes.example\\@localhost/"
+  },
+  "expect": {
+    "ok": false
+  }
+}

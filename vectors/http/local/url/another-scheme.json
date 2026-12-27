@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/another-scheme",
+  "input": {
+    "url": "ftp://localhost/"
+  },
+  "expect": {
+    "ok": false
+  }
+}

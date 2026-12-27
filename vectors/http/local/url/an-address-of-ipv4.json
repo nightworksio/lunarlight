@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/an-address-of-ipv4",
+  "input": {
+    "url": "http://127.8.9.1:4100"
+  },
+  "expect": {
+    "ok": true
+  }
+}

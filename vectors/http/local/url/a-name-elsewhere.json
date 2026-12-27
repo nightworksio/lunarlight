@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "local/url/a-name-elsewhere",
+  "input": {
+    "url": "https://localhost.notes.example/"
+  },
+  "expect": {
+    "ok": false
+  }
+}
