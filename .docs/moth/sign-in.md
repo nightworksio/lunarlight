@@ -339,6 +339,7 @@ assert_eq!(
 | is taken as it is read | of requests that carry it at once, one is answered |
 | opens one thing | a reset's verifies nothing, and a verification's resets nothing |
 | ends with the password | a reset asked for before the password changed is `no_token` |
+| ends with the address | one sent to an address the account left is `no_token` |
 | is not spent on an outage | a reset's that set no password, because your accounts or the store did not answer, is put back until its time is up |
 
 A reset ends every session of the account, in whichever browser:
@@ -646,6 +647,11 @@ Register the passkey a sign-up makes its account with by `begin_sign_up` and
 `finish_sign_up`. For an account that has a way in, call `begin_adding` and
 `finish_adding`: they take the session, and refuse a sign-in of ten minutes
 ago or more as `not_fresh`, so whoever took a session adds no passkey.
+`finish_adding` takes your `Sessions` as well.
+
+A session that was signed out of, or ended by a reset, while a request of it
+was under way adds no passkey and changes no second factor: it is refused
+`no_session`. Keep the record as soon as `finish_adding` answers.
 
 A ceremony is finished in a session of the account it was begun for. Read the
 `User` you hand `begin_adding` from that account and never from the request.

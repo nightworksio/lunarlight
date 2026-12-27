@@ -129,6 +129,15 @@ nothing prints one.
   a password changed or reset since ends it. A verification keeps the
   address, and opens nothing for an account that signs in by another.
   Neither signs anybody in.
+- **An address left.** A reset keeps the address it was sent to, and is
+  `no_token` once the account signs in by another. A sign-in link names a
+  subject and no address, so an application that changes an address calls
+  `end_others`, which ends the links asked for before.
+- **A session ended under way.** `Sessions::stands` says whether a session a
+  request was found to carry is kept still, under its subject's epoch. It is
+  asked just before a second factor is turned on or off, recovery codes are
+  made or a passkey is added, each `no_session` otherwise. `rotate` and
+  `end_others` begin no session again that was signed out of.
 - **A reset.** The token is taken before the account is read, so of
   requests that carry it one sets a password. Every session of the
   account is ended before the new password is kept and again once it
