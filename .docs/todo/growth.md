@@ -154,6 +154,12 @@ pull request of its own or a stack of them.
       root handed in: a log's promise and proof, or a timestamp where the
       log is Rekor v2's, and the certificate's transparency. `oci`'s
       `Session::signatures` finds what a registry keeps beside an image.
+- [ ] **P9.210 A TUF client.** (agent: `lunarlight-extractor`, L) The
+      targets of a TUF repository, Sigstore's trusted root the first of
+      them, fetched and renewed over `http` and a store the caller hands
+      in. A root is followed to the next only as the one before signed it.
+      A rollback, a freeze and a mix of two repositories' files are
+      refused. What it answers is what `TrustedRoot::from_json` takes.
 
 ## Watching and telling
 
