@@ -6,25 +6,25 @@
 [unread.missing]
 note = "The name is that of a secret, such as `SMTP_LOGIN`; the platform is where the program runs."
 message = "no secret is named {$name}; set it where this platform keeps secrets"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [unread.clashing]
 note = "The secret was found in more than one of the four places named: two environment variables, a file and a store."
 message = "{$name} is given more than one way, among {$name}, {$name}_FILE, the secrets directory and the secret store; keep one"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [unread.unreadable]
 note = "The path is of the file that holds the secret, and the reason is the words of the operating system."
 message = "{$name} is named in {$path}, which could not be read: {$reason}"
-arguments.name = { kind = "text", shown = "public" }
-arguments.path = { kind = "text", shown = "private" }
-arguments.reason = { kind = "text", shown = "private" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.path = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
 [unread.unavailable]
 note = "The reason is the words of the service that keeps the secrets."
 message = "{$name} could not be read where this platform keeps secrets: {$reason}"
-arguments.name = { kind = "text", shown = "public" }
-arguments.reason = { kind = "text", shown = "private" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
 # What is wrong with a host a secret is bound to, one of the only hosts it may be
 # sent to.
@@ -32,7 +32,7 @@ arguments.reason = { kind = "text", shown = "private" }
 [host.name]
 note = "The fault is a whole sentence in English about the name of a host, such as 'the host name is empty'."
 message = "{$fault}"
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [host.address]
 note = "The host was written as an IP address, and wrong."
@@ -59,15 +59,15 @@ message = "a secret bound to hosts goes to no URL without a host that is a name 
 [misdirected.unlisted]
 note = "The host is where the request was to go."
 message = "a secret bound to hosts goes to no other, and {$host} is not one of them"
-arguments.host = { kind = "text", shown = "public" }
+arguments.host = { kind = "text", shown = "public", holds = "name" }
 
 [misdirected.plain]
 note = "The host is where the request was to go, unencrypted."
 message = "a secret bound to hosts goes over https alone, and the request to {$host} is plain http"
-arguments.host = { kind = "text", shown = "public" }
+arguments.host = { kind = "text", shown = "public", holds = "name" }
 
 [misdirected.named]
 note = "The refusal is one of the messages above, for a secret that has a name."
 message = "{$refusal}, in the secret {$name}"
 arguments.refusal = { kind = "message", shown = "public" }
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
