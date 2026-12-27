@@ -698,8 +698,14 @@ func (w *Withholder) withoutKeys(path string) string {
 	segments := strings.Split(w.withoutTokens(path[:ends]), "/")
 	for at, segment := range segments {
 		name, opener, given := nameAndGiven(segment)
-		if afterAName && !namesAKey(name) {
-			// What follows a credential's name is the credential, whole.
+		if name == "" {
+			// An empty segment is none, and stands between a name and its
+			// credential.
+			continue
+		}
+		if afterAName && !isAKeyName(name) {
+			// What follows a credential's name is the credential, whole,
+			// whatever it says, but for another name.
 			afterAName = false
 			segments[at] = w.withheldPiece(name) + opener + given
 			continue
@@ -724,13 +730,15 @@ func (w *Withholder) withoutPieces(name string, afterAName bool) (string, bool) 
 			piece = rest[:slash]
 		}
 		standing := standsFor(piece)
-		named := namesAKey(standing)
-		if afterAName && !named || w.holdsKey(standing) {
+		keyed := afterAName && !isAKeyName(standing) || w.holdsKey(standing)
+		if keyed {
 			shown.WriteString(w.withheldPiece(piece))
 		} else {
 			shown.WriteString(piece)
 		}
-		afterAName = named
+		if piece != "" {
+			afterAName = !keyed && namesAKey(standing)
+		}
 		if slash < 0 {
 			return shown.String(), afterAName
 		}

@@ -156,6 +156,20 @@ func namesAKey(segment string) bool {
 	})
 }
 
+// isAKeyName answers whether text is, whole, the name of a credential,
+// `access_token` or `API-Keys`, and not a text with such a word in it: after
+// a name, `my-secret-9f2` is the credential the name announced. A route's
+// placeholder, `{key}`, is one too.
+func isAKeyName(text string) bool {
+	if opened, ok := strings.CutPrefix(text, "{"); ok {
+		if name, ok := strings.CutSuffix(opened, "}"); ok {
+			text = name
+		}
+	}
+	raised := upper(PlainName(text))
+	return isCredential(raised) || isCredential(strings.TrimSuffix(raised, "S"))
+}
+
 // isCredential answers whether word, in capitals, is a credential's name or
 // ends with one.
 func isCredential(word string) bool {
