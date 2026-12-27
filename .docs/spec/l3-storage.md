@@ -145,7 +145,8 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   isolate whose mark is written is told it is the window's `first`, so a
   caller logs once a window; a mark the store fails is not first, and
   leaves the next refusal to be. `sweep` removes a limit's buckets that are
-  full, or windows that ended, only while still so. A store that
+  full, or windows that ended, only while still so, and `sweep_subject` one
+  subject's. A store that
   fails fails the request and gives back what was taken; whether to let a
   request through then is the caller's.
 - `Once` (the `once` feature, off by default) has work that is asked for

@@ -328,6 +328,30 @@ mod limit {
     }
 
     #[test]
+    fn one_subject_s_count_is_swept_alone_once_it_holds_nothing() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let limits = [(pair(), SECOND), (minute(), MINUTE)];
+        for (limit, over) in &limits {
+            let clock = FakeClock::at(start());
+            let limiter = Limiter::new(&kv, &clock, prefix());
+            assert!(admit(&limiter, &[(limit, "a")]).admitted());
+            assert!(admit(&limiter, &[(limit, "b")]).admitted());
+            assert!(!done(limiter.sweep_subject(limit, "a")).unwrap());
+            clock.advance(*over);
+            assert!(done(limiter.sweep_subject(limit, "a")).unwrap());
+            assert!(!done(limiter.sweep_subject(limit, "a")).unwrap());
+            assert_eq!(kept(&kv, &key(limit.name(), "a")), None);
+            assert!(kept(&kv, &key(limit.name(), "b")).is_some());
+        }
+        let odd = b"a record of its own".to_vec();
+        done(kv.set_if(&key("pair", "c"), odd, None)).unwrap();
+        let refused = done(limiter.sweep_subject(&limits[0].0, "c"));
+        assert_eq!(refused.unwrap_err().kind(), "unreadable");
+        assert!(kept(&kv, &key("pair", "c")).is_some());
+    }
+
+    #[test]
     fn a_bucket_taken_from_while_it_is_swept_keeps_its_count() {
         let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
         let pair = pair();

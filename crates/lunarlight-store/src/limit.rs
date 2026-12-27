@@ -574,6 +574,29 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
         }
     }
 
+    /// Removes `limit`'s bucket or window for `subject` where it is kept for
+    /// nothing by now, as [`sweep`](Self::sweep) does, and answers whether it
+    /// did: for a caller that reads the keys of its store a page at a time,
+    /// where a limit has more subjects than are read at once.
+    ///
+    /// # Errors
+    ///
+    /// When the store fails, what is kept at the key is not that limit's
+    /// bucket or window, or it kept changing under every try.
+    pub async fn sweep_subject(&self, limit: &Limit, subject: &str) -> Result<bool, RecordError> {
+        let (key, now) = (self.key(limit, subject), self.clock.now());
+        match limit.mode {
+            Mode::Bucket(_) => {
+                self.sweep_key::<Bucket>(&key, |bucket| bucket.full_at() <= now)
+                    .await
+            }
+            Mode::Window(window) => {
+                self.sweep_key::<Tally>(&key, |tally| tally.ended(window, now))
+                    .await
+            }
+        }
+    }
+
     /// Removes each record of type `R` under `under` that `done` says is
     /// kept for nothing, where it still is as it is removed.
     async fn sweep_where<R: Record + Copy>(
@@ -584,21 +607,28 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
         let listed = self.records.all::<R>(under).await?;
         let mut removed = 0_u64;
         for (key, record) in listed.records {
-            if !done(record) {
-                continue;
-            }
-            let change = self
-                .records
-                .update::<R>(&key, |held| match held {
-                    Some(record) if done(record) => Change::Remove,
-                    _ => Change::Leave,
-                })
-                .await?;
-            if matches!(change, Change::Remove) {
+            if done(record) && self.sweep_key::<R>(&key, &done).await? {
                 removed = removed.saturating_add(1);
             }
         }
         Ok(removed)
+    }
+
+    /// Removes the record of type `R` at `key` where `done` says it is kept
+    /// for nothing, and answers whether it did.
+    async fn sweep_key<R: Record + Copy>(
+        &self,
+        key: &[String],
+        done: impl Fn(R) -> bool,
+    ) -> Result<bool, RecordError> {
+        let change = self
+            .records
+            .update::<R>(key, |held| match held {
+                Some(record) if done(record) => Change::Remove,
+                _ => Change::Leave,
+            })
+            .await?;
+        Ok(matches!(change, Change::Remove))
     }
 }
 
