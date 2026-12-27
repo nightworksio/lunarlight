@@ -137,6 +137,22 @@ impl SecretText {
         self.0.bound().map(Bound)
     }
 
+    /// The whole text as one secret: its plain pieces and the values of
+    /// its secrets, named and held to hosts as `derived()` says.
+    pub fn whole(&self) -> Secret {
+        Secret(self.0.derived(self.0.expose().as_bytes()))
+    }
+
+    /// A secret holding `value`, made from the whole text, such as a URL
+    /// spelled again: it goes where the text may, under the name of the one
+    /// bound secret in it, or of its one secret where none is bound, and is
+    /// issued for no time.
+    #[php(sensitive(value))]
+    pub fn derived(&self, value: BinarySlice<u8>) -> Secret {
+        let value: &[u8] = value.into();
+        Secret(self.0.derived(value))
+    }
+
     /// Whether any piece of it is a secret.
     pub fn holds_secret(&self) -> bool {
         self.0.holds_secret()

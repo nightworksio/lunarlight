@@ -27,6 +27,7 @@ final class SecretVectorsTest extends VectorsTestCase
     {
         return match (true) {
             $input->has('hosts') => self::boundRead($input),
+            $input->has('pieces') => ['ok' => self::whole($input)],
             $input->has('bound') => ['ok' => self::boundSent($input)],
             $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
@@ -71,11 +72,7 @@ final class SecretVectorsTest extends VectorsTestCase
     private static function boundSent(Input $input): array
     {
         $value = $input->text('value');
-        $secret = new Secret($value, $input->maybe('name'));
-        foreach ($input->objects('bound') as $binding) {
-            $bound = Bound::of($binding->texts('hosts'));
-            $secret = $secret->boundTo($binding->any('plain') === true ? $bound->overPlain() : $bound);
-        }
+        $secret = self::boundInTurn(new Secret($value, $input->maybe('name')), $input);
         if ($input->any('derived') === true) {
             $secret = $secret->derived($value . '-derived');
         }
@@ -90,6 +87,46 @@ final class SecretVectorsTest extends VectorsTestCase
                 ? null
                 : ['kind' => $refused->kind(), 'secret' => $refused->secret, 'host' => $refused->host],
             'printed' => str_contains($shown, $value),
+        ];
+    }
+
+    /** `secret` bound in turn to each of the input's `bound`. */
+    private static function boundInTurn(Secret $secret, Input $input): Secret
+    {
+        foreach ($input->objects('bound') as $binding) {
+            $bound = Bound::of($binding->texts('hosts'));
+            $secret = $secret->boundTo($binding->any('plain') === true ? $bound->overPlain() : $bound);
+        }
+
+        return $secret;
+    }
+
+    /**
+     * The secret the text of the input's `pieces` is as a whole, or, with `derived`, the one of
+     * that value made from it, and whether any printing of it shows its value.
+     *
+     * @return array<string, mixed>
+     */
+    private static function whole(Input $input): array
+    {
+        $text = new SecretText(array_map(
+            static fn(Input $piece): string|Secret => $piece->has('plain')
+                ? $piece->text('plain')
+                : self::boundInTurn(new Secret($piece->text('value'), $piece->maybe('name')), $piece),
+            $input->objects('pieces'),
+        ));
+        $derived = $input->maybe('derived');
+        $secret = $derived === null ? $text->whole() : $text->derived($derived);
+        $bound = $secret->bound();
+
+        return [
+            'value' => $secret->expose(),
+            'name' => $secret->name,
+            'bound' => $bound === null ? null : ['hosts' => $bound->hosts, 'plain' => $bound->takesPlain],
+            'printed' => str_contains(
+                $secret . implode('', Printing::printed($secret)),
+                $secret->expose(),
+            ),
         ];
     }
 

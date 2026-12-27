@@ -441,6 +441,20 @@ namespace Lunarlight\Secret {
         {
         }
 
+        /** The whole text as one secret, named and held to hosts as {@see SecretText::derived()} says. */
+        public function whole(): Secret
+        {
+        }
+
+        /**
+         * A secret holding `value`, made from the whole text, such as a URL spelled again: it goes
+         * where the text may, under the name of the one bound secret in it, or of its one secret
+         * where none is bound, and is issued for no time.
+         */
+        public function derived(#[SensitiveParameter] string $value): Secret
+        {
+        }
+
         public function holdsSecret(): bool
         {
         }
