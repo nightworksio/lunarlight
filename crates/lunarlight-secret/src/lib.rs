@@ -124,3 +124,12 @@ pub use lunarlight_port::Boxed;
 pub use port::{DynSecrets, Secrets};
 pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction, same};
 pub use text::{SecretText, Segment, without_secrets};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a secret was not read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
