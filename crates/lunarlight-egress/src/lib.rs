@@ -49,7 +49,8 @@
 //!   its own `connect`, or the caller's where that is shorter; one held
 //!   to no address carries the caller's, at most the policy's, or none.
 //!   [`Egress::dialing`] and [`Egress::opening`] are those checks alone, for an
-//!   application that judges a place before it keeps it.
+//!   application that judges a place before it keeps it, or that makes the
+//!   connection itself.
 //! - [`Policy`], what a request may do, with [`Timeout`], how long a
 //!   connection, a request or a pause in its answer is waited for, which
 //!   is more than no time, `lunarlight_clock`'s, which every adapter holds
@@ -87,6 +88,9 @@
 //!   it is led to. The rule is `lunarlight_http`'s
 //!   `Request::misdirected_to`, which every client asks before it sends,
 //!   and the refusal is the `Misdirected` an `HttpError` keeps.
+//!   A dial and a WebSocket's handshake are held to them as well, before
+//!   a name is looked up, and [`Egress::dialing`] and [`Egress::opening`]
+//!   refuse one as [`Inward::Misdirected`](outward::Inward::Misdirected).
 //! - [`NotAHost`] and [`NotAnOrigin`], an entry of either list that is
 //!   refused, with the [`EntryFault`] that says what is wrong with it. A
 //!   host on either list is one every client reaches: an A-label that

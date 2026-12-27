@@ -490,7 +490,8 @@ impl Refused {
                 | Inward::OneLabel
                 | Inward::Unlisted(_)
                 | Inward::Cleartext
-                | Inward::Own(_),
+                | Inward::Own(_)
+                | Inward::Misdirected(_),
             ) => 403,
             Self::Method => 405,
             Self::Late => 408,

@@ -24,16 +24,26 @@
 //! connection is held to before the policy sees it, or `null`. A refusal is
 //! `{ "error": <kind> }`: a dial's own `host` or `port`, or what the policy
 //! refuses it for, `nameless`, `addressed`, `unresolved`, `nowhere`,
-//! `internal`, `special_use`, `one_label`, `unlisted`, `cleartext` or `own`.
+//! `internal`, `special_use`, `one_label`, `unlisted`, `cleartext`, `own` or
+//! `misdirected`. The last also says why, `{ "error": "misdirected",
+//! "reason": <reason> }`, `hostless`, `unlisted` or `plain`: a secret would
+//! go where its binding does not let it, and the refusal names the secret by
+//! the name the case gives it. It is refused before any name is looked up.
+//!
+//! `bound`, which may be left out, is what the secret a connection carries is
+//! bound to, `{ "name", "hosts", "plain" }`: its name, its hosts, and whether
+//! it may go over plain `http`.
 //!
 //! - `dial/…`: `input` is `{ "host", "port", "tls", "held", "policy",
-//!   "names" }`. `expect` is `{ "ok": { "host", "addresses" } }`: the host
-//!   as the dial writes it, and the addresses the connection is held to, in
+//!   "names", "bound", "cleartext" }`: with `bound`, the dial writes such a
+//!   secret once it is open, before it is secured where `cleartext` says so,
+//!   which may be left out for `false`. `expect` is `{ "ok": { "host",
+//!   "addresses" } }`: the host as the dial writes it, and the addresses the connection is held to, in
 //!   the order the resolver gave them, or `null` where the policy holds it
 //!   to none.
 //! - `handshake/…`: `input` is `{ "url", "signed", "cleartext", "held",
-//!   "policy", "names" }`, `signed` whether the handshake carries a secret
-//!   header. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
+//!   "policy", "names", "bound" }`, `signed` whether the handshake carries a
+//!   secret header, bound as `bound` says. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
 //!   is sent, and the addresses as a dial's.
 //! - `tunnel/…`: `input` is `{ "head", "ports", "most", "policy", "names" }`:
 //!   the bytes a proxy received, as text, the ports a tunnel may go to,
@@ -130,7 +140,7 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_clock::Timer as _;
-    use lunarlight_egress::outward::internal_ranges;
+    use lunarlight_egress::outward::{Inward, internal_ranges};
     use lunarlight_egress::{
         Egress, Hosts, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout, Tunnels,
     };
@@ -172,6 +182,10 @@ mod runner {
         held: Option<Vec<IpAddr>>,
         policy: Judged,
         names: BTreeMap<String, Answer>,
+        #[serde(default)]
+        bound: Option<Binding>,
+        #[serde(default)]
+        cleartext: bool,
     }
 
     #[derive(Deserialize)]
@@ -183,6 +197,17 @@ mod runner {
         held: Option<Vec<IpAddr>>,
         policy: Judged,
         names: BTreeMap<String, Answer>,
+        #[serde(default)]
+        bound: Option<Binding>,
+    }
+
+    /// What the secret a connection carries is bound to.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Binding {
+        name: String,
+        hosts: Vec<String>,
+        plain: bool,
     }
 
     #[derive(Deserialize)]
@@ -395,6 +420,31 @@ mod runner {
         })
     }
 
+    /// The secret a connection carries, bound as `bound` says.
+    fn token(bound: Option<&Binding>) -> Secret<String> {
+        let value = "tok-4f9a";
+        let Some(Binding { name, hosts, plain }) = bound else {
+            return Secret::new(value);
+        };
+        let hosts = Bound::new(hosts).unwrap();
+        let bound = if *plain { hosts.over_plain() } else { hosts };
+        Secret::named(name.as_str(), value).bound_to(bound)
+    }
+
+    /// Why the policy refuses a connection, as a vector writes it, which
+    /// shows no value and names the secret `bound` names.
+    fn refused(why: &Inward, bound: Option<&Binding>) -> Json {
+        assert!(!format!("{why} {why:?}").contains("tok-4f9a"), "{why}");
+        match why {
+            Inward::Misdirected(refused) => {
+                let named = bound.map(|bound| bound.name.as_str());
+                assert_eq!(refused.secret(), named, "{why}");
+                json!({ "error": why.kind(), "reason": refused.kind() })
+            }
+            _ => json!({ "error": why.kind() }),
+        }
+    }
+
     fn dial(given: Json) -> Json {
         let given: Dialed = serde_json::from_value(given).unwrap();
         let made = if given.tls {
@@ -405,37 +455,54 @@ mod runner {
         let dial = match made {
             Ok(mut dial) => {
                 dial.addresses = given.held;
-                dial
+                if given.cleartext {
+                    dial = dial.cleartext_allowed();
+                }
+                match &given.bound {
+                    Some(bound) => dial.writing(&token(Some(bound))),
+                    None => dial,
+                }
             }
             Err(refused) => return json!({ "error": refused.kind() }),
         };
-        let egress = Egress::new((), resolver(given.names), policy(given.policy));
+        let names = resolver(given.names);
+        let egress = Egress::new((), &names, policy(given.policy));
         match answered(egress.dialing(dial)).unwrap() {
             Ok(dial) => {
                 json!({ "ok": { "host": dial.host(), "addresses": shown(dial.addresses) } })
             }
-            Err(why) => json!({ "error": why.kind() }),
+            Err(why) => {
+                let early = matches!(why, Inward::Misdirected(_));
+                assert!(!early || names.asked().is_empty(), "{:?}", names.asked());
+                refused(&why, given.bound.as_ref())
+            }
         }
     }
 
     fn handshake(given: Json) -> Json {
         let given: Opened = serde_json::from_value(given).unwrap();
         let mut handshake = Handshake::new(given.url.as_str());
+        assert!(given.signed || given.bound.is_none(), "nothing is bound");
         if given.signed {
-            let token = SecretText::secret(Secret::new("tok-4f9a"));
+            let token = SecretText::secret(token(given.bound.as_ref()));
             handshake = handshake.header("authorization", token);
         }
         if given.cleartext {
             handshake = handshake.cleartext_allowed();
         }
         handshake.addresses = given.held;
-        let egress = Egress::new((), resolver(given.names), policy(given.policy));
+        let names = resolver(given.names);
+        let egress = Egress::new((), &names, policy(given.policy));
         match answered(egress.opening(handshake)).unwrap() {
             Ok(sent) => json!({ "ok": {
                 "url": sent.url.expose().as_str(),
                 "addresses": shown(sent.addresses),
             } }),
-            Err(why) => json!({ "error": why.kind() }),
+            Err(why) => {
+                let early = matches!(why, Inward::Misdirected(_));
+                assert!(!early || names.asked().is_empty(), "{:?}", names.asked());
+                refused(&why, given.bound.as_ref())
+            }
         }
     }
 

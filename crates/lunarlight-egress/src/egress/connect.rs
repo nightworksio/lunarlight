@@ -7,7 +7,9 @@
 //! before anything is looked up, then the name, looked up once and refused
 //! where any address it stands for is internal, and the addresses that
 //! passed written onto the dial for the adapter to connect to and nothing
-//! else, none of them one of the host's own. Every connection handed out
+//! else, none of them one of the host's own. Before all of that, the secrets
+//! either carries are held to the hosts they are bound to. Every connection
+//! handed out
 //! writes no secret before it is secured, unless what opened it allowed
 //! cleartext.
 //!
@@ -40,10 +42,17 @@ impl<C, R: Resolver> Egress<C, R> {
     /// a place before it keeps it, as a mail server's host given in a form,
     /// by the rule the dial will be held to.
     ///
+    /// A secret the dial is [`writing`](Dial::writing) is held to its hosts
+    /// before anything else is asked, so a host that makes the connection
+    /// itself has nothing of a binding left to ask.
+    ///
     /// # Errors
     ///
     /// Where the policy does not let it be made, as [`Inward`] says.
     pub async fn dialing(&self, mut dial: Dial) -> Result<Dial, Inward> {
+        if let Some(refusal) = dial.misdirects() {
+            return Err(Inward::Misdirected(refusal));
+        }
         // Before anything is looked up: a host that is not listed is not
         // asked about.
         if let Some(hosts) = &self.policy.hosts {
@@ -83,7 +92,7 @@ impl<D: Dialer, R: Resolver + Timer> Dialer for Egress<D, R> {
             let dial = self
                 .dialing(dial)
                 .await
-                .map_err(|why| HttpError::new(why.unanswered(), &place, why))?;
+                .map_err(|why| unsent(&place, why))?;
             let stream = self.client.dial(dial.clone()).await?;
             Ok(Box::new(Guarded::stream(stream, &dial)) as Box<dyn DynStream>)
         });
@@ -123,6 +132,15 @@ pub(super) fn unopened(place: &SecretText) -> HttpError {
     HttpError::new(UnansweredKind::TimedOut, place, Policy::CONNECT_PASSED)
 }
 
+/// That nothing was sent to `place`, for the reason `why`: a misdirected
+/// secret's refusal is kept for the caller that asks the error for it.
+pub(super) fn unsent(place: &SecretText, why: Inward) -> HttpError {
+    match why {
+        Inward::Misdirected(refusal) => HttpError::misdirecting(place, refusal),
+        why => HttpError::new(why.unanswered(), place, why),
+    }
+}
+
 impl<C, R: Resolver> Egress<C, R> {
     /// `handshake`, as the policy lets it be sent, or why it may not be:
     /// held to the addresses its host was checked against, where the policy
@@ -137,12 +155,19 @@ impl<C, R: Resolver> Egress<C, R> {
     /// handshake allows cleartext. Every handshake passes here; it is public as
     /// [`dialing`](Self::dialing) is.
     ///
+    /// A secret of its URL or of a header is held to the hosts it is bound to
+    /// before anything is looked up, whatever the handshake allows, so a host
+    /// that opens the socket itself need not ask
+    /// [`unsendable`](Handshake::unsendable) for that. A socket is not led
+    /// elsewhere, so no redirect is judged after it.
+    ///
     /// # Errors
     ///
     /// Where the policy does not let it be sent, as [`Inward`] says.
     pub async fn opening(&self, handshake: Handshake) -> Result<Handshake, Inward> {
         let url = handshake.web().map_err(unplaced)?;
         let request = Request {
+            headers: handshake.headers.clone(),
             addresses: handshake.addresses.clone(),
             ..Request::new(Method::Get, url)
         };
@@ -180,7 +205,7 @@ impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
             let handshake = self
                 .opening(handshake)
                 .await
-                .map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
+                .map_err(|why| unsent(&url, why))?;
             let socket = self.client.open(handshake.clone()).await?;
             Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
         });

@@ -44,6 +44,8 @@ impl Explain for Inward {
             Self::Own(_) => {
                 "Give the address of another host: what is sent to this one's own comes back to it."
             }
+            // The secret's own problem says which it is and what binds it.
+            Self::Misdirected(refused) => return refused.explain(code),
         };
         Problem::new(
             code,
@@ -592,6 +594,20 @@ mod tests {
         );
         assert_eq!(problem.detail(), None);
         assert!(!format!("{problem:?}").contains("ns1.corp"));
+    }
+
+    #[test]
+    fn a_misdirected_secret_is_explained_as_the_secret_s_own_problem() {
+        let key: lunarlight_secret::Secret<String> =
+            lunarlight_secret::Secret::named("API_KEY", "tok-4f9a");
+        let key = key.only_to(["api.example"]).unwrap();
+        let refused = key.misdirected(Some("evil.example"), true).unwrap();
+        let why = Inward::Misdirected(refused.clone());
+        assert_eq!(why.to_string(), refused.to_string());
+        let (problem, own) = (why.explain(INWARD), refused.explain(INWARD));
+        assert_eq!(problem.what(), own.what());
+        assert_eq!(problem.todo(), own.todo());
+        assert_eq!(problem.detail(), own.detail());
     }
 
     #[test]

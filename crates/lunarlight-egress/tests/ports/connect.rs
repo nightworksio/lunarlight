@@ -273,6 +273,101 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
 }
 
+/// A token named `GATEWAY_TOKEN`, bound to `hosts`.
+fn bound(hosts: &[&str]) -> Secret<String> {
+    let token: Secret<String> = Secret::named("GATEWAY_TOKEN", "tok-4f9a");
+    token.only_to(hosts).unwrap()
+}
+
+/// The kind, the secret and the host of a refusal for a bound secret, which
+/// shows no value.
+fn misdirected(refused: Option<Inward>) -> (&'static str, String, String) {
+    let Some(Inward::Misdirected(refused)) = refused else {
+        panic!("not refused for its secret: {refused:?}");
+    };
+    assert!(!format!("{refused} {refused:?}").contains("tok-4f9a"));
+    let named = |name: Option<&str>| name.unwrap_or_default().to_owned();
+    (
+        refused.kind(),
+        named(refused.secret()),
+        named(refused.host()),
+    )
+}
+
+/// Whichever policy judges it, and before its name is looked up.
+#[test]
+fn a_handshake_is_let_go_only_where_every_secret_it_carries_may() {
+    let there = "wss://evil.out-there/?ticket=";
+    let refused = (
+        "unlisted",
+        "GATEWAY_TOKEN".to_owned(),
+        "evil.out-there".to_owned(),
+    );
+    for outward in [
+        Outward::Only,
+        Outward::NamesUnchecked,
+        Outward::InternalAllowed,
+    ] {
+        let token = || bound(&["api.out-there"]);
+        let header = Handshake::new(there).header("authorization", SecretText::secret(token()));
+        let ticket = Handshake::new(SecretText::plain(there).and_secret(token()));
+        for handshake in [header, ticket] {
+            let resolver = at(&[OUT_V4]);
+            let policy = Policy::STANDARD.outward(outward);
+            let answer = opened(policy, &resolver, handshake.cleartext_allowed());
+            assert_eq!(misdirected(answer.err()), refused, "{outward:?}");
+            assert!(resolver.asked().is_empty(), "{:?}", resolver.asked());
+        }
+    }
+}
+
+/// The URL as the policy spells it is the one asked, so a name in another
+/// script is the host its A-labels name.
+#[test]
+fn a_handshake_is_held_to_the_host_the_policy_spells() {
+    let resolver = FakeResolver::default().with("xn--bcher-kva.out-there", [ip(OUT_V6)]);
+    let token = SecretText::secret(bound(&["xn--bcher-kva.out-there"]));
+    let handshake = Handshake::new("wss://b\u{fc}cher.out-there/").header("authorization", token);
+    assert!(opened(Policy::STANDARD, &resolver, handshake).is_ok());
+}
+
+/// What opens it is told which secret it was, as a request's client is.
+#[test]
+fn a_connection_refused_for_its_secret_is_never_made_and_says_which() {
+    let dialer = ScriptedDialer::default();
+    let egress = Egress::new(&dialer, at(&[OUT_V4]), Policy::STANDARD);
+    let writing = plain().writing(&bound(&["mail.out-there"]));
+    let refused = answered(egress.dial(writing)).unwrap().err().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    let why = refused.misdirected().unwrap();
+    assert_eq!((why.kind(), why.host()), ("unlisted", Some(MAIL)));
+    assert_eq!(dialer.dialed(), []);
+
+    let sockets = ScriptedWebSockets::default();
+    let egress = Egress::new(&sockets, at(&[OUT_V4]), Policy::STANDARD);
+    let token = SecretText::secret(bound(&["mail.out-there"]));
+    let handshake = Handshake::new("wss://api.out-there/").header("authorization", token);
+    let refused = answered(egress.open(handshake)).unwrap().err().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    let why = refused.misdirected().unwrap();
+    assert_eq!(why.secret(), Some("GATEWAY_TOKEN"));
+    assert_eq!(sockets.opened().len(), 0);
+}
+
+#[test]
+fn a_dial_is_let_go_only_where_every_secret_it_writes_may() {
+    let resolver = at(&[OUT_V4]);
+    let writing = |hosts: &[&str]| plain().writing(&bound(hosts));
+    assert!(judged(Policy::STANDARD, &resolver, writing(&[MAIL])).is_ok());
+    let resolver = at(&[OUT_V4]);
+    let refused = judged(Policy::STANDARD, &resolver, writing(&["mail.out-there"]));
+    assert_eq!(misdirected(refused.err()).0, "unlisted");
+    let clear = writing(&[MAIL]).cleartext_allowed();
+    let refused = judged(Policy::STANDARD, &resolver, clear);
+    assert_eq!(misdirected(refused.err()).0, "plain");
+    assert!(resolver.asked().is_empty(), "{:?}", resolver.asked());
+}
+
 #[test]
 fn a_socket_reads_no_message_longer_than_the_policy_reads_a_body() {
     let resolver = at(&[OUT_V4]);

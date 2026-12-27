@@ -142,23 +142,14 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     ///
     /// A request that carries a secret bound to other hosts than its
     /// URL's, or bound to `https` and sent in the clear, is refused before
-    /// anything is looked up, so a name a secret may not go to is not even
-    /// asked for. It is asked of the URL as the policy spells it, by
-    /// `Request::misdirected_to`, the rule every client asks before it
-    /// sends, so the two cannot answer differently. A URL that cannot be
-    /// read is refused as the policy refuses it, and nothing is looked up
-    /// for it either.
+    /// anything is looked up, as `judged` refuses it.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
-        let spelled = Destination::of(&url).map(|destination| destination.spelled(url.clone()));
-        if let Some(refusal) = spelled.ok().and_then(|to| request.misdirected_to(&to)) {
-            return Err(HttpError::misdirecting(&url, refusal));
-        }
         let began = self.resolver.now();
         let judging = pin!(self.judged(request));
         let judged = self.in_time(judging).await;
         let judged = judged.ok_or_else(|| connect::unopened(&url))?;
-        let judged = judged.map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
+        let judged = judged.map_err(|why| connect::unsent(&url, why))?;
         let whole = self.policy.connect.get();
         let connect = match judged.addresses {
             Some(_) => {
@@ -178,7 +169,13 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
 
 impl<C, R: Resolver> Egress<C, R> {
     /// `request`, as the policy lets it be sent, or why it may not be.
+    ///
+    /// Every request passes here, each hop and the request a WebSocket's
+    /// handshake is among them, whether this client sends it or a host is
+    /// told that it may. So the secrets it carries are held to their hosts
+    /// here, before anything else.
     async fn judged(&self, request: Request) -> Result<Request, Inward> {
+        outward::held_to_its_secrets(&request)?;
         let request = request.within(self.policy.reads());
         // Before anything is looked up: a host that is not listed is not
         // asked about.

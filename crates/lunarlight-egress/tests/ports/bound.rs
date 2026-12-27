@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::future::{Future, ready};
 use std::sync::Mutex;
 
+use lunarlight_egress::outward::{Inward, checked};
 use lunarlight_egress::{Egress, Origins, Policy};
 use lunarlight_http::{Credential, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
@@ -166,6 +167,21 @@ fn a_bound_secret_is_not_sent_in_the_clear() {
         ("plain", Some("API_KEY"), Some("api.out-there"))
     );
     assert!(left.is_empty(), "{left:?}");
+}
+
+/// A request that is judged for whoever sends it is held to its secrets too.
+#[test]
+fn a_request_that_is_only_checked_is_held_to_its_secrets() {
+    let resolver = resolver();
+    let to = |url: &str| get(url).bearer(&token(&["api.out-there"]));
+    assert!(answered(checked(&resolver, to(API))).unwrap().is_ok());
+    let asked = resolver.asked().len();
+    let refused = answered(checked(&resolver, to("https://evil.out-there/blob"))).unwrap();
+    let Err(Inward::Misdirected(why)) = refused else {
+        panic!("not refused for its secret: {refused:?}");
+    };
+    assert_eq!(why.host(), Some("evil.out-there"));
+    assert_eq!(resolver.asked().len(), asked, "it was looked up");
 }
 
 /// The policy spells the URL as every client reads it before the secret

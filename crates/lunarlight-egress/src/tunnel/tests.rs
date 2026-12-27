@@ -1,7 +1,7 @@
 use std::net::IpAddr;
 
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
 use crate::resolver::Unresolved;
@@ -9,6 +9,13 @@ use crate::resolver::Unresolved;
 /// What HTTPS's tunnels make of `head`.
 fn read(head: &str) -> Result<Option<Tunnel>, Refused> {
     Tunnels::https().read(head.as_bytes())
+}
+
+/// The refusal of a secret bound to another host.
+fn misdirected() -> Inward {
+    let key: Secret<String> = Secret::named("API_KEY", "tok-4f9a");
+    let key = key.only_to(["api.example"]).unwrap();
+    Inward::Misdirected(key.misdirected(Some("evil.example"), true).unwrap())
 }
 
 /// The value of the field `name` of `tunnel`'s head, where it has one.
@@ -315,6 +322,7 @@ fn each_refusal_has_its_kind_and_status() {
         ),
         (Refused::Inward(Inward::OneLabel), "one_label", 403),
         (Refused::Inward(Inward::Cleartext), "cleartext", 403),
+        (Refused::Inward(misdirected()), "misdirected", 403),
         (Refused::Inward(Inward::Own(address)), "own", 403),
         (Refused::Unreached, "unreached", 502),
         (Refused::TimedOut, "timed_out", 504),

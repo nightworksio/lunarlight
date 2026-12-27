@@ -38,6 +38,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
+use lunarlight_secret::Misdirected;
 
 use crate::destination::{Destination, has_empty_label};
 use crate::one_label::{OneLabel, one_label};
@@ -87,6 +88,10 @@ pub enum Inward {
     /// The host stands for this address, one of this host's own, which the
     /// policy names: what is sent there comes back here.
     Own(IpAddr),
+    /// A secret it carries is bound to other hosts, or to `https` where it
+    /// would be sent in the clear. It names the secret and the host, and
+    /// never the value.
+    Misdirected(Misdirected),
 }
 
 impl Inward {
@@ -106,7 +111,8 @@ impl Inward {
             | Self::OneLabel
             | Self::Unlisted(_)
             | Self::Cleartext
-            | Self::Own(_) => UnansweredKind::Refused,
+            | Self::Own(_)
+            | Self::Misdirected(_) => UnansweredKind::Refused,
         }
     }
 
@@ -125,6 +131,7 @@ impl Inward {
             Self::Unlisted(_) => "unlisted",
             Self::Cleartext => "cleartext",
             Self::Own(_) => "own",
+            Self::Misdirected(_) => "misdirected",
         }
     }
 }
@@ -134,7 +141,9 @@ impl Inward {
 /// layout from it one name at a time. Nor the special-use name a host is
 /// under, nor the host that is not listed: the URL the message is shown
 /// beside names it wherever it may be shown, and a caller who held all of a
-/// URL as a secret held its host as one too.
+/// URL as a secret held its host as one too. A misdirected secret's refusal
+/// names both, in the words of `lunarlight_secret`, since where the secret
+/// would have gone is what its owner has to mend.
 impl fmt::Display for Inward {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -156,6 +165,7 @@ impl fmt::Display for Inward {
                 f.write_str("it is not secured, so no secret is sent in its handshake")
             }
             Self::Own(_) => f.write_str("its host stands for an address of this host's own"),
+            Self::Misdirected(refused) => refused.fmt(f),
         }
     }
 }
@@ -224,9 +234,26 @@ async fn looked_up(
 ///
 /// # Errors
 ///
-/// Where the URL names no host that may be reached, as [`Inward`] says.
+/// Where the URL names no host that may be reached, or a secret the request
+/// carries is bound to another, as [`Inward`] says.
 pub async fn checked(resolver: &impl Resolver, request: Request) -> Result<Request, Inward> {
+    held_to_its_secrets(&request)?;
     checking(resolver, request, Names::REFUSED).await
+}
+
+/// Refuses `request` where it carries a secret bound to other hosts than its
+/// URL's, or bound to `https` and sent in the clear, before anything is looked
+/// up, so a name a secret may not go to is not even asked for.
+///
+/// It is asked of the URL as the policy spells it, by
+/// `Request::misdirected_to`, the rule every client asks before it sends, so
+/// the two cannot answer differently.
+pub(crate) fn held_to_its_secrets(request: &Request) -> Result<(), Inward> {
+    let spelled = Destination::of(&request.url)?.spelled(request.url.clone());
+    match request.misdirected_to(&spelled) {
+        Some(refusal) => Err(Inward::Misdirected(refusal)),
+        None => Ok(()),
+    }
 }
 
 /// `request`, checked as [`checked`] checks it, with the names nobody on the
