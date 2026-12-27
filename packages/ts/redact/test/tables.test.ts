@@ -1,5 +1,6 @@
 // Every pattern and every list of words is the Rust crate's, as the crate's own test writes them
 // into its tables, so the two cannot drift.
+import { CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import * as block from '../src/block.ts';
@@ -61,8 +62,8 @@ test.each([
     ['DATABASES', flags.DATABASES],
     ['BETWEEN', flags.BETWEEN],
     ['CREDENTIALS', keys.CREDENTIALS],
-    ['CREDENTIAL_ENDINGS', keys.CREDENTIAL_ENDINGS],
-    ['CREDENTIAL_LAST_WORDS', keys.CREDENTIAL_LAST_WORDS],
+    ['CREDENTIAL_ENDINGS', CREDENTIAL_ENDINGS],
+    ['CREDENTIAL_LAST_WORDS', CREDENTIAL_LAST_WORDS],
     ['RESULTS', keys.RESULTS],
     ['UNITS', keys.UNITS],
     ['ACCOUNTS', keys.ACCOUNTS],

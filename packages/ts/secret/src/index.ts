@@ -51,7 +51,15 @@ export {
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { JWT } from './jwt.ts';
 export { login } from './login.ts';
-export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret, plainName } from './names.ts';
+export {
+    ACCOUNT_WORDS,
+    CREDENTIAL_ENDINGS,
+    CREDENTIAL_LAST_WORDS,
+    CREDENTIAL_WORDS,
+    WHOLE_WORDS,
+    isSecret,
+    plainName,
+} from './names.ts';
 export {
     REDACTED,
     REDACTED_PREFIX,

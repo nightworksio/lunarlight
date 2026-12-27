@@ -25,6 +25,33 @@ export const CREDENTIAL_WORDS: readonly string[] = [
 export const ACCOUNT_WORDS: readonly string[] = ['AUTH', 'USER', 'SESSION', 'COOKIE'];
 
 /**
+ * What the name of a credential ends with, whatever it is for: `DB_PASSWORD`, `githubToken`,
+ * `PGPASSWORD`. An ending and not a word within, so that `max_tokens`, `csrf_token_name` and
+ * `API_KEY_FILE` are none.
+ */
+export const CREDENTIAL_ENDINGS: readonly string[] = [
+    '_password',
+    '_passwd',
+    '_pwd',
+    '_wachtwoord',
+    '_passphrase',
+    '_secret',
+    '_token',
+    '_api_key',
+    '_access_key',
+    '_auth_key',
+    '_private_key',
+    '_secret_key',
+    '_signing_key',
+];
+
+/**
+ * The same, where the ending must be a word of its own: `DB_PASS` and `dbPass`, and neither
+ * `bypass` nor `compass`.
+ */
+export const CREDENTIAL_LAST_WORDS: readonly string[] = ['_pass'];
+
+/**
  * Names that are a credential only as a whole word, being too short to look for inside a longer
  * one: a session cookie is called `SID`, and `INSIDE` is not one; PHP calls its own `PHPSESSID`,
  * which holds no word of the lists above. A word of a name is what stands between characters that

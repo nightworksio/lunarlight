@@ -3,6 +3,8 @@
 import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     ACCOUNT_WORDS,
+    CREDENTIAL_ENDINGS,
+    CREDENTIAL_LAST_WORDS,
     CREDENTIAL_WORDS,
     WHOLE_WORDS,
     plainName,
@@ -48,33 +50,9 @@ export const CREDENTIALS: readonly string[] = [
     'pass',
     'x_amz_signature',
     'x_goog_signature',
+    'x_gotify_key',
+    'openticket_identifier',
 ];
-
-/**
- * What the name of a credential ends with, whatever it is for: `DB_PASSWORD`, `githubToken`,
- * `PGPASSWORD`. An ending and not a word within, so that `max_tokens`, `csrf_token_name` and
- * `API_KEY_FILE` are none.
- */
-export const CREDENTIAL_ENDINGS: readonly string[] = [
-    '_password',
-    '_passwd',
-    '_pwd',
-    '_wachtwoord',
-    '_passphrase',
-    '_secret',
-    '_token',
-    '_api_key',
-    '_access_key',
-    '_private_key',
-    '_secret_key',
-    '_signing_key',
-];
-
-/**
- * The same, where the ending must be a word of its own: `DB_PASS` and `dbPass`, and neither
- * `bypass` nor `compass`.
- */
-export const CREDENTIAL_LAST_WORDS: readonly string[] = ['_pass'];
 
 /** What says how something went, and is no password. */
 export const RESULTS: readonly string[] = [
