@@ -9,8 +9,10 @@ import {
     Asking,
     BY_HAND,
     DIRECTIONS,
+    EDGES,
     FOCUSES,
     KEYS,
+    type Key,
     Leaving,
     List,
     MOST_DRAWN,
@@ -19,6 +21,7 @@ import {
     type Mark,
     Notices,
     PartsError,
+    type Pressed,
     ROLES,
     STATES,
     STEPS,
@@ -26,6 +29,7 @@ import {
     UNCOPIED,
     URGENCIES,
     WAYS,
+    type Walked,
     dialogAttributes,
     fieldAttributes,
     id,
@@ -33,6 +37,7 @@ import {
     region,
     settle,
     stepOf,
+    towards,
     written,
 } from '../src/index.ts';
 import { MOST_NUMBER } from '../src/mark.ts';
@@ -41,6 +46,16 @@ import { AGAIN } from '../src/notice.ts';
 /** The rows `a`, `b`, `c` and so on, as many as `text` has letters, each ten high. */
 function listed(text: string): List {
     return new List('l', 'listbox', Array.from(text), { guess: 10 });
+}
+
+/** What a step came to: the key of the row, or the end it led past. */
+function came(walked: Walked | undefined): string | undefined {
+    return walked?.to?.key ?? walked?.past;
+}
+
+/** `key` pressed with Shift. */
+function shifted(key: Key): Pressed {
+    return { key, shift: true };
 }
 
 /** The kind and the place `made` is refused by. */
@@ -59,6 +74,7 @@ test('each table is the crate’s', () => {
         AXES,
         BY_HAND,
         DIRECTIONS,
+        EDGES,
         FOCUSES,
         KEYS,
         KINDS,
@@ -66,7 +82,7 @@ test('each table is the crate’s', () => {
         MOST_DRAWN,
         MOST_HEIGHT,
         MOST_ROWS,
-        ROLES: [...ROLES],
+        ROLES: Array.from(ROLES, ([role, { list, row }]) => [role, list, row]),
         STATES,
         STEPS,
         UNCOPIED,
@@ -157,22 +173,163 @@ test('a row is never nothing high, and at most as high as is held', () => {
     expect([list.top('x'), list.measure('x', 5)]).toEqual([undefined, false]);
 });
 
-test('a list is walked, and stays at its ends', () => {
+test('a list is walked, and says where a step leads past its ends', () => {
     const list = listed('abcdefghij');
-    const at = (...keys: readonly (typeof KEYS)[number][]): (string | undefined)[] =>
-        keys.map((key) => list.press(key, 25)?.key);
-    expect(at('ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown')).toEqual(['a', 'a', 'b', 'c']);
-    expect(at('PageDown', 'PageUp', 'PageUp', 'End')).toEqual(['e', 'b', 'a', 'j']);
-    expect(at('ArrowDown', 'PageDown', 'Home')).toEqual(['j', 'j', 'a']);
+    const at = (...keys: readonly Key[]): (string | undefined)[] =>
+        keys.map((key) => came(list.press(key, 25)));
+    expect(at('ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown')).toEqual(['a', 'start', 'b', 'c']);
+    expect(at('PageDown', 'PageUp', 'PageUp', 'PageUp')).toEqual(['e', 'b', 'a', 'start']);
+    expect(at('Home', 'End', 'End', 'ArrowDown')).toEqual(['a', 'j', 'j', 'end']);
+    expect(at('PageDown', 'ArrowUp', 'PageDown', 'Home')).toEqual(['end', 'i', 'j', 'a']);
     expect(at('ArrowLeft', 'ArrowRight', 'Enter', ' ')).toEqual(
         Array.from('----', () => undefined),
     );
-    expect([list.press('PageDown', 1)?.key, list.press('PageUp', 1)?.key]).toEqual(['b', 'a']);
+    expect([list.press('PageDown', 1), list.press('PageUp', 1)].map(came)).toEqual(['b', 'a']);
     expect(list.active).toBe('a');
-    expect(listed('abc').step('last', 10)?.key).toBe('c');
-    expect(listed('').step('last', 10)).toBeUndefined();
-    expect(listed('').step('first', 10)).toBeUndefined();
+    expect(listed('abc').step('last', 10)).toEqual({ to: { key: 'c', id: 'l-c', focus: true } });
+    const empty = listed('');
+    const past = STEPS.map((step) => empty.step(step, 10));
+    expect(past).toEqual(STEPS.map((step) => ({ past: towards(step) })));
+    expect(STEPS.map(towards)).toEqual(['start', 'end', 'start', 'end', 'start', 'end']);
     expect(listed('abc').active).toBeUndefined();
+});
+
+test('a step from a row that is filtered out goes to the nearest there is', () => {
+    const order = Array.from('abcdefg');
+    const from = (key: string, step: (typeof STEPS)[number]): unknown => {
+        const list = listed('bcf');
+        list.go('b');
+        return came(list.stepFrom(key, order, step, 10));
+    };
+    const all = (key: string): unknown[] => STEPS.map((step) => from(key, step));
+    // In the order of the steps: previous, next, first, last, and a page back and on.
+    expect(all('d')).toEqual(['c', 'f', 'b', 'f', 'c', 'f']);
+    expect(all('a')).toEqual(['start', 'b', 'b', 'f', 'start', 'b']);
+    expect(all('g')).toEqual(['f', 'end', 'b', 'f', 'f', 'end']);
+    // One that is in the list is walked on from, and one that nobody knows is no place to go on from.
+    expect(all('c')).toEqual(['b', 'f', 'b', 'f', 'b', 'f']);
+    expect(all('x')).toEqual(['start', 'c', 'b', 'f', 'start', 'c']);
+    const list = listed('bcf');
+    list.go('b');
+    list.stepFrom('g', order, 'next', 10);
+    expect(list.active).toBe('b');
+    list.stepFrom('d', order, 'next', 10);
+    expect(list.active).toBe('f');
+});
+
+/** A list of the rows `text` in which several may be chosen. */
+function several(text: string): List {
+    return new List('l', 'listbox', Array.from(text), { guess: 10, several: true });
+}
+
+test('Shift chooses the rows that are walked over', () => {
+    const list = several('abcdefgh');
+    const walk = (...keys: readonly Pressed[]): string => {
+        for (const key of keys) {
+            list.press(key, 25);
+        }
+        return list.chosen().join('');
+    };
+    const [up, down] = [shifted('ArrowUp'), shifted('ArrowDown')];
+    // From a list in which none is active, the row that is gone to.
+    expect(walk(down)).toBe('a');
+    expect(walk(down, down)).toBe('abc');
+    // A step back lets go of a row, and the row it began at stays, past an end too.
+    expect([walk(up), walk(up), walk(up)]).toEqual(['ab', 'a', 'a']);
+    // Walked on without it, and begun anew.
+    expect(walk('ArrowDown', 'ArrowDown', 'ArrowDown')).toBe('a');
+    expect([walk(down), walk(up, up)]).toEqual(['ade', 'acd']);
+    expect([walk(shifted('End')), walk('ArrowDown', up)]).toEqual(['adefgh', 'adefg']);
+    expect([walk('Home'), walk(shifted('PageDown'))]).toEqual(['adefg', 'abcdefg']);
+    expect(walk(shifted('Home'))).toBe('adefg');
+    // At an end there is no row to walk over, and none is chosen.
+    list.choose(undefined);
+    list.go('h');
+    expect(walk(down)).toBe('');
+});
+
+test('what Shift chose stays as the list changes', () => {
+    const list = several('abcdef');
+    list.go('b');
+    list.press(shifted('ArrowDown'), 25);
+    // The focus came to the row that was walked to, which begins nothing.
+    list.go('c');
+    list.press(shifted('ArrowUp'), 25);
+    expect(list.chosen()).toEqual(['b']);
+    list.press(shifted('ArrowDown'), 25);
+    list.press(shifted('ArrowDown'), 25);
+    expect(list.chosen()).toEqual(['b', 'c', 'd']);
+    expect(list.isChosen('x')).toBe(false);
+    // `c` is filtered out: it stays chosen, and is not in the list.
+    list.change(Array.from('fdba'), 0);
+    expect([list.chosen(), list.active]).toEqual([['d', 'b'], 'd']);
+    expect(['c', 'a', 'x'].map((key) => list.isChosen(key))).toEqual([true, false, false]);
+    list.press(shifted('ArrowUp'), 25);
+    expect(list.chosen()).toEqual(['f', 'd', 'b']);
+    list.resume(list.mark({ top: 0, height: 25 }), 25);
+    list.stepChoosing('last', 25);
+    expect(list.chosen()).toEqual(['f', 'd', 'b', 'a']);
+    list.stepChoosing('first', 25);
+    expect(list.chosen()).toEqual(['f', 'd', 'b']);
+});
+
+test('what Shift chose stays where nothing is active in a list that is come back to', () => {
+    const list = several('abcdef');
+    list.go('b');
+    list.press(shifted('ArrowDown'), 25);
+    list.resume(marked(undefined, 0, 0, 0, 'abc'), 25);
+    expect([list.active, list.chosen()]).toEqual([undefined, ['b', 'c']]);
+    // Choosing begins anew at the row that is gone to.
+    list.press(shifted('ArrowDown'), 25);
+    expect(list.chosen()).toEqual(['a', 'b', 'c']);
+});
+
+test('a row is chosen and let go of', () => {
+    const one = listed('abcd');
+    one.toggle('b');
+    one.toggle('c');
+    expect(one.chosen()).toEqual(['c']);
+    one.toggle('c');
+    expect(one.chosen()).toEqual([]);
+    // Shift is not a key of a list in which one row is chosen.
+    one.go('a');
+    expect([one.press(shifted('ArrowDown'), 25), one.active]).toEqual([undefined, 'a']);
+    one.choose('d');
+    expect([came(one.stepChoosing('next', 25)), one.chosen()]).toEqual(['b', ['b']]);
+    expect([came(one.stepChoosing('next', 25)), one.chosen()]).toEqual(['c', ['c']]);
+    expect([came(one.stepChoosing('last', 25)), came(one.stepChoosing('next', 25))]).toEqual([
+        'd',
+        'end',
+    ]);
+    expect(one.chosen()).toEqual(['d']);
+
+    const many = several('abcd');
+    many.toggle('a');
+    many.go('b');
+    many.stepChoosing('next', 25);
+    many.toggle('b');
+    expect(many.chosen()).toEqual(['a', 'c']);
+    many.stepChoosing('next', 25);
+    expect(many.chosen()).toEqual(['a', 'c', 'd']);
+    many.choose('b');
+    expect(many.chosen()).toEqual(['b']);
+    many.choose(undefined);
+    expect(many.chosen()).toEqual([]);
+    expect(many.attributes()['aria-multiselectable']).toBe('true');
+});
+
+test('rows that hold links leave them links', () => {
+    const links = new List('l', 'links', ['a', 'b'], { guess: 10 });
+    links.go('b');
+    expect(links.attributes()).toEqual({ id: 'l', role: 'list' });
+    expect(links.row('b')).toEqual({
+        role: 'listitem',
+        'aria-posinset': '2',
+        'aria-setsize': '2',
+    });
+    expect(links.link('b')).toEqual({ id: 'l-b', tabindex: '0' });
+    expect(links.link('a')).toEqual({ id: 'l-a', tabindex: '-1' });
+    expect([links.link('x'), listed('a').link('a')]).toEqual([undefined, undefined]);
 });
 
 test('arrows follow the direction that is shown', () => {
@@ -193,7 +350,7 @@ test('a list whose rows are side by side is walked the way it is shown', () => {
     const [ltr, rtl] = [across('ltr'), across('rtl')];
     ltr.go('b');
     rtl.go('b');
-    expect([ltr.press('ArrowLeft', 10)?.key, rtl.press('ArrowLeft', 10)?.key]).toEqual(['a', 'c']);
+    expect([ltr, rtl].map((one) => came(one.press('ArrowLeft', 10)))).toEqual(['a', 'c']);
     expect(ltr.press('ArrowDown', 10)).toBeUndefined();
     expect(ltr.attributes()['aria-orientation']).toBe('horizontal');
     expect(listed('a').attributes()).toEqual({
@@ -514,7 +671,8 @@ test('a tab that waits shows its panel when it is pressed', () => {
     tabs.left();
     expect(tabs.tab('a')?.['tabindex']).toBe('0');
     tabs.press('ArrowDown');
-    expect(tabs.press('Enter')).toEqual({ focus: 't-b', shown: 'b' });
+    expect(tabs.press(shifted('Enter'))).toBeUndefined();
+    expect(tabs.press({ key: 'Enter', shift: false })).toEqual({ focus: 't-b', shown: 'b' });
     tabs.press('ArrowDown');
     expect([tabs.press(' ')?.shown, tabs.shown]).toEqual(['a', 'a']);
     expect(tabs.panel('a', false)).toEqual({

@@ -2,7 +2,7 @@
 
 import { type Attributes, id } from './attribute.ts';
 import { PartsError, placesOf } from './error.ts';
-import { type Axis, type Key, stepOf } from './step.ts';
+import { type Axis, type Pressed, held, stepOf } from './step.ts';
 import type { Direction } from './writing.ts';
 
 /**
@@ -90,11 +90,15 @@ export class Tabs {
     }
 
     /**
-     * Answers `key`, where it is one tabs know. The arrows go from the last tab to the first and
-     * back, Home and End to either end, and Enter and Space show the panel of the tab they are
-     * pressed on.
+     * Answers what was `pressed`, where it is a key tabs know. The arrows go from the last tab to the
+     * first and back, Home and End to either end, and Enter and Space show the panel of the tab they
+     * are pressed on. None is theirs with Shift.
      */
-    press(key: Key): Turn | undefined {
+    press(pressed: Pressed): Turn | undefined {
+        const { key, shift } = held(pressed);
+        if (shift) {
+            return undefined;
+        }
         if (key === 'Enter' || key === ' ') {
             return this.go(this.#active);
         }

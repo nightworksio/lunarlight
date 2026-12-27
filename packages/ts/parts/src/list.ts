@@ -3,7 +3,7 @@
 import { type Attributes, id } from './attribute.ts';
 import { PartsError, placesOf } from './error.ts';
 import { Heights, LEVELS } from './heights.ts';
-import { type Key, type Step, stepOf } from './step.ts';
+import { type Edge, type Pressed, type Step, held as pressedOf, stepOf, towards } from './step.ts';
 import type { Direction } from './writing.ts';
 
 /** The most rows of a list: 1,048,576. */
@@ -18,14 +18,27 @@ export const MOST_DRAWN = 500;
  */
 export const MOST_HEIGHT: number = 2 ** 24;
 
-/** What a list is to a person who does not see it: chosen from, acted by, or read. */
-export type Role = 'listbox' | 'menu' | 'list';
+/**
+ * What a list is to a person who does not see it: chosen from, acted by, or read.
+ *
+ * In a list of `links` each row holds a link or a button, which is what is walked. The row has the
+ * role and what is in it keeps its own, so that a screen reader says that it is a link. `List.link`
+ * answers the attributes of that element.
+ */
+export type Role = 'listbox' | 'menu' | 'list' | 'links';
 
-/** Each role of a list, with the role of its rows. */
-export const ROLES: ReadonlyMap<Role, string> = new Map<Role, string>([
-    ['listbox', 'option'],
-    ['menu', 'menuitem'],
-    ['list', 'listitem'],
+/** What ARIA names a list and each of its rows. */
+export interface RoleNames {
+    readonly list: string;
+    readonly row: string;
+}
+
+/** Each role of a list, with what ARIA names it and its rows. */
+export const ROLES: ReadonlyMap<Role, RoleNames> = new Map<Role, RoleNames>([
+    ['listbox', { list: 'listbox', row: 'option' }],
+    ['menu', { list: 'menu', row: 'menuitem' }],
+    ['list', { list: 'list', row: 'listitem' }],
+    ['links', { list: 'list', row: 'listitem' }],
 ]);
 
 /**
@@ -78,6 +91,15 @@ export interface Move {
     readonly focus: boolean;
 }
 
+/**
+ * What a step through a list came to: the row it goes `to`, or the end it leads `past`, where nothing
+ * is active that was not. A page may move the focus on from there, as from the first row to the field
+ * above it. A list with no rows is past its end at once.
+ */
+export type Walked =
+    | { readonly to: Move; readonly past?: undefined }
+    | { readonly to?: undefined; readonly past: Edge };
+
 /** What came of rows that changed. */
 export interface Changed {
     /** How far the list is to be scrolled for what was seen to stay where it was. */
@@ -120,6 +142,8 @@ export interface ListOptions {
     readonly focus?: Focus;
     /** The direction the rows are side by side in; one below the other where it is left out. */
     readonly across?: Direction;
+    /** Whether several rows may be chosen at a time: one where it is left out. */
+    readonly several?: boolean;
 }
 
 /**
@@ -174,11 +198,18 @@ export class List {
     readonly #guess: number;
     readonly #focus: Focus;
     readonly #across: Direction | undefined;
+    readonly #several: boolean;
     #keys: readonly string[];
     #places: ReadonlyMap<string, number>;
     #heights: Heights;
     #active: number | undefined;
-    #chosen: string | undefined;
+    /** The rows that are chosen, beside those the person is walking over. */
+    readonly #chosen = new Set<string>();
+    /**
+     * The place of the row that choosing began at and of the one come to, while Shift walks on: the
+     * rows from the one to the other are chosen too.
+     */
+    #walk: { readonly began: number; readonly to: number } | undefined;
 
     /**
      * The list whose element has the id `id`, of the rows `keys`.
@@ -194,6 +225,7 @@ export class List {
         this.#guess = held(options.guess);
         this.#focus = options.focus ?? 'roving';
         this.#across = options.across;
+        this.#several = options.several === true;
         this.#heights = new Heights(keys.map(() => this.#guess));
     }
 
@@ -233,9 +265,63 @@ export class List {
             : (this.#active ?? 0);
     }
 
-    /** Chooses the row `key`, or none. A filter may have taken it out for now. */
+    /** Chooses the row `key` and no other, or none. A filter may have taken it out for now. */
     choose(key: string | undefined): void {
-        this.#chosen = key;
+        this.#walk = undefined;
+        this.#chosen.clear();
+        if (key !== undefined) {
+            this.#chosen.add(key);
+        }
+    }
+
+    /**
+     * Chooses the row `key`, or lets go of it where it is chosen, as the space bar does on it. The
+     * others stay as they are where several may be chosen, and are let go of where one may.
+     */
+    toggle(key: string): void {
+        const chosen = this.isChosen(key);
+        this.#settle();
+        if (!this.#several) {
+            this.#chosen.clear();
+        }
+        if (chosen) {
+            this.#chosen.delete(key);
+        } else {
+            this.#chosen.add(key);
+        }
+    }
+
+    /** Whether the row `key` is chosen, be it in the list or filtered out. */
+    isChosen(key: string): boolean {
+        const at = this.place(key) ?? -1;
+        const [from, end] = this.#walked();
+        return this.#chosen.has(key) || (at >= from && at < end);
+    }
+
+    /**
+     * The rows that are chosen, in the order of the list. One that a filter took out is not among
+     * them, so that what is done with all of them is done with none that a person does not find
+     * there.
+     */
+    chosen(): readonly string[] {
+        return this.#keys.filter((key) => this.isChosen(key));
+    }
+
+    /** The place of the first row that Shift walked over, and the one just past the last. */
+    #walked(): readonly [number, number] {
+        if (this.#walk === undefined) {
+            return [0, 0];
+        }
+        const { began, to } = this.#walk;
+        return [Math.min(began, to), Math.max(began, to) + 1];
+    }
+
+    /** Keeps the rows that Shift walked over chosen, whatever is active from here on. */
+    #settle(): void {
+        for (const key of this.#keys.slice(...this.#walked())) {
+            this.#chosen.add(key);
+        }
+        this.#walk = undefined;
     }
 
     /**
@@ -278,8 +364,19 @@ export class List {
         };
     }
 
-    /** Makes the row at `at` the active one. */
+    /**
+     * Makes the row at `at` the active one. The rows that were chosen on the way to another stay so,
+     * and choosing begins anew.
+     */
     #activate(at: number): Move | undefined {
+        if (this.#keys[at] !== undefined && this.#active !== at) {
+            this.#settle();
+        }
+        return this.#arrive(at);
+    }
+
+    /** Makes the row at `at` the active one, whatever is being chosen. */
+    #arrive(at: number): Move | undefined {
         const key = this.#keys[at];
         if (key === undefined) {
             return undefined;
@@ -297,21 +394,69 @@ export class List {
         return at === undefined ? undefined : this.#activate(at);
     }
 
+    /** What `step` came to, where it went to `to` or nowhere. */
+    #came(step: Step, to: Move | undefined): Walked {
+        return to === undefined ? { past: towards(step) } : { to };
+    }
+
     /**
-     * Takes `step` from the active row, where `page` is how much of the list is seen. It stays at an
-     * end it has come to, and goes at least one row by a page. From a list in which none is active it
-     * goes to the last row by `last`, and to the first by any other. Nothing where there are no rows.
+     * Takes `step` from the active row, where `page` is how much of the list is seen. It goes at least
+     * one row by a page, and says so where it leads past an end. From a list in which none is active
+     * it goes to the last row by `last`, and to the first by any other.
      *
      * It is what a key does, and what an application asks for after an action: one that saves a row
      * and goes on takes `next`.
      */
-    step(step: Step, page: number): Move | undefined {
-        const last = this.#keys.length - 1;
-        return this.#activate(Math.min(this.#to(step, page, last), last));
+    step(step: Step, page: number): Walked {
+        return this.#came(step, this.#activate(this.#leads(step, page)));
     }
 
-    /** The place `step` goes to, which may be past the last. */
-    #to(step: Step, page: number, last: number): number {
+    /**
+     * Takes `step` as {@link step} does and chooses the rows it walks over, as Shift with an arrow
+     * does: those from the row that was active as Shift was first held to the one come to. A step back
+     * lets go of what the last one chose, and what was chosen before stays.
+     *
+     * Choosing begins anew once the list is walked without it. Where one row may be chosen, it is the
+     * one come to.
+     */
+    stepChoosing(step: Step, page: number): Walked {
+        const at = this.#leads(step, page);
+        const began = this.#walk?.began ?? this.#active ?? at;
+        const to = this.#arrive(at);
+        if (to !== undefined && this.#several) {
+            this.#walk = { began, to: at };
+        } else if (to !== undefined) {
+            this.choose(to.key);
+        }
+        return this.#came(step, to);
+    }
+
+    /**
+     * Takes `step` from the row `key`, which need not be in the list: one that was open, and that a
+     * filter took out as it was changed. `order` is the keys of all the rows in their order, those a
+     * filter took out among them.
+     *
+     * From one that is not in the list the step goes to the nearest row on its way that is, by a page
+     * too, and passes none over. Only then is `order` gone through. From one that `order` has not
+     * either it is taken from the active row.
+     */
+    stepFrom(key: string, order: readonly string[], step: Step, page: number): Walked {
+        const toAnEnd = step === 'first' || step === 'last';
+        const from = this.go(key) === undefined && !toAnEnd ? order.indexOf(key) : -1;
+        if (from < 0) {
+            return this.step(step, page);
+        }
+        const there = (one: string): boolean => this.#places.has(one);
+        const nearest =
+            towards(step) === 'start'
+                ? order.slice(0, from).findLast(there)
+                : order.slice(from).find(there);
+        return this.#came(step, nearest === undefined ? undefined : this.go(nearest));
+    }
+
+    /** The place `step` leads to, which is none of the list's where it leads past an end. */
+    #leads(step: Step, page: number): number {
+        const last = this.#keys.length - 1;
         if (step === 'last') {
             return last;
         }
@@ -319,28 +464,35 @@ export class List {
         if (step === 'first' || at === undefined) {
             return 0;
         }
-        const back = Math.max(at - 1, 0);
         const top = this.#heights.before(at);
         switch (step) {
             case 'previous':
-                return back;
+                return at - 1;
             case 'next':
                 return at + 1;
             case 'page_back':
-                return Math.min(this.#heights.at(top - page), back);
+                return Math.min(this.#heights.at(top - page), at - 1);
             case 'page_on':
                 return Math.max(this.#heights.at(top + page), at + 1);
         }
     }
 
-    /** Answers `key`, where it is one that walks this list. */
-    press(key: Key, page: number): Move | undefined {
+    /**
+     * Answers what was `pressed`, where it is a key that walks this list. With Shift it chooses the
+     * rows it walks over, as {@link stepChoosing} does, and is none of the list's where several may
+     * not be chosen.
+     */
+    press(pressed: Pressed, page: number): Walked | undefined {
+        const { key, shift } = pressedOf(pressed);
         const across = this.#across;
         const step =
             across === undefined
                 ? stepOf(key, 'vertical', 'ltr')
                 : stepOf(key, 'horizontal', across);
-        return step === undefined ? undefined : this.step(step, page);
+        if (step === undefined || (shift && !this.#several)) {
+            return undefined;
+        }
+        return shift ? this.stepChoosing(step, page) : this.step(step, page);
     }
 
     /**
@@ -375,6 +527,7 @@ export class List {
                 return at === undefined ? this.#guess : this.#heights.of(at);
             }),
         );
+        this.#settle();
         const seen = this.#heights.at(top);
         const stays = heirOf(this.#keys, seen, places);
         const into = stays?.itself === true ? top - this.#heights.before(seen) : 0;
@@ -426,6 +579,7 @@ export class List {
         for (const row of mark.rows) {
             this.measure(row.key, row.height);
         }
+        this.#settle();
         this.#active = undefined;
         const active = mark.active;
         const last = this.#keys.length - 1;
@@ -467,11 +621,15 @@ export class List {
     /** The attributes of the list's own element. A plain list has no line in ARIA. */
     attributes(): Attributes {
         const axis = this.#across === undefined ? 'vertical' : 'horizontal';
-        return {
+        const plain = this.#role === 'list' || this.#role === 'links';
+        const list = {
             id: this.#id,
-            role: this.#role,
-            'aria-orientation': this.#role === 'list' ? undefined : axis,
+            role: ROLES.get(this.#role)?.list,
+            'aria-orientation': plain ? undefined : axis,
         };
+        return this.#role === 'listbox'
+            ? { ...list, 'aria-multiselectable': this.#several ? 'true' : undefined }
+            : list;
     }
 
     /**
@@ -488,23 +646,43 @@ export class List {
 
     /**
      * The attributes of the element of the row `key`. Its place and how many there are are among
-     * them, since a screen reader counts the rows that are drawn and no others.
+     * them, since a screen reader counts the rows that are drawn and no others. In a list of `links`
+     * what is gone to is the link within, and has its attributes from {@link link}.
      */
     row(key: string): Attributes | undefined {
         const at = this.place(key);
         if (at === undefined) {
             return undefined;
         }
-        const stop = this.#stop() === at ? '0' : '-1';
         const row = {
-            id: id(this.#id, key),
-            role: ROLES.get(this.#role),
+            role: ROLES.get(this.#role)?.row,
             'aria-posinset': String(at + 1),
             'aria-setsize': String(this.#keys.length),
+        };
+        if (this.#role === 'links') {
+            return row;
+        }
+        const reached = { ...row, ...this.#reached(at, key) };
+        return this.#role === 'listbox'
+            ? { ...reached, 'aria-selected': String(this.isChosen(key)) }
+            : reached;
+    }
+
+    /**
+     * The attributes of the link or the button within the row `key`, in a list of `links`. It has no
+     * role among them, so that it stays what it is.
+     */
+    link(key: string): Attributes | undefined {
+        const at = this.place(key);
+        return at === undefined || this.#role !== 'links' ? undefined : this.#reached(at, key);
+    }
+
+    /** The attributes by which the element of the row `key`, at `at`, is gone to. */
+    #reached(at: number, key: string): Attributes {
+        const stop = this.#stop() === at ? '0' : '-1';
+        return {
+            id: id(this.#id, key),
             tabindex: this.#focus === 'roving' ? stop : undefined,
         };
-        return this.#role === 'listbox'
-            ? { ...row, 'aria-selected': String(this.#chosen === key) }
-            : row;
     }
 }

@@ -28,12 +28,14 @@ import {
     Notices,
     PartsError,
     type Plan,
+    type Pressed,
     type Role,
     type Step,
     Tabs,
     type Turn,
     type Urgency,
     type View,
+    type Walked,
     type Way,
     byHand,
     dialogAttributes,
@@ -70,6 +72,15 @@ function unknown(word: string): never {
     throw new TypeError(`no step ${word}`);
 }
 
+/** The key a vector writes as pressed: by its name alone, or beside whether Shift was held. */
+function pressed(given: unknown): Pressed {
+    if (typeof given === 'string') {
+        return given as Key;
+    }
+    const { key, shift } = fields(given, ['key', 'shift', 'page']);
+    return { key: text(key) as Key, shift: shift === true };
+}
+
 /** The keys of a list: a list of them, or how many there are. */
 function rows(given: unknown): readonly string[] {
     return typeof given === 'number'
@@ -84,6 +95,11 @@ function view(given: unknown): View {
 
 function moved(to: Move | undefined): unknown {
     return to ?? null;
+}
+
+/** What a step came to, as a vector writes it. */
+function walked(came: Walked | undefined): unknown {
+    return came ?? null;
 }
 
 /** The mark a vector writes as `given`. */
@@ -119,14 +135,28 @@ function listStep(all: List, [word, given]: readonly [string, unknown]): unknown
     const of = (): Fields => fields(given);
     switch (word) {
         case 'press':
-            return moved(all.press(text(of()['key']) as Key, number(of()['page'])));
+            return walked(all.press(pressed(given), number(of()['page'])));
         case 'step':
-            return moved(all.step(text(of()['step']) as Step, number(of()['page'])));
+            return walked(all.step(text(of()['step']) as Step, number(of()['page'])));
+        case 'step_choosing':
+            return walked(all.stepChoosing(text(of()['step']) as Step, number(of()['page'])));
+        case 'step_from': {
+            const { from, order, step, page } = of();
+            const keys = list(order).map(text);
+            return walked(all.stepFrom(text(from), keys, text(step) as Step, number(page)));
+        }
         case 'go':
             return moved(all.go(text(given)));
         case 'choose':
             all.choose(given === null ? undefined : text(given));
             return null;
+        case 'toggle':
+            all.toggle(text(given));
+            return null;
+        case 'chosen':
+            return all.chosen();
+        case 'is_chosen':
+            return all.isChosen(text(given));
         case 'measure':
             return all.measure(text(of()['key']), number(of()['height']));
         case 'draw': {
@@ -147,6 +177,8 @@ function listStep(all: List, [word, given]: readonly [string, unknown]): unknown
         }
         case 'row':
             return attributes(all.row(text(given)));
+        case 'link':
+            return attributes(all.link(text(given)));
         case 'attributes':
             return attributes(all.attributes());
         case 'holder':
@@ -167,6 +199,7 @@ function listOf(input: Fields): List {
     const across = optional(input['across']);
     return new List(text(input['id']), text(input['role']) as Role, rows(input['rows']), {
         guess: number(input['guess']),
+        several: input['several'] === true,
         ...(focus === undefined ? {} : { focus: focus as Focus }),
         ...(across === undefined ? {} : { across: across as Direction }),
     });
@@ -203,7 +236,7 @@ function tabStep(tabs: Tabs, [word, given]: readonly [string, unknown]): unknown
     const turned = (turn: Turn | undefined): unknown => turn ?? null;
     switch (word) {
         case 'press':
-            return turned(tabs.press(text(given) as Key));
+            return turned(tabs.press(pressed(given)));
         case 'go':
             return turned(tabs.go(text(given)));
         case 'left':
@@ -289,7 +322,7 @@ function leaveStep(leaving: Leaving, [word, given]: readonly [string, unknown]):
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
     id: ['of', 'keys'],
     writing: ['texts'],
-    list: ['id', 'role', 'guess', 'rows', 'focus', 'across', 'steps'],
+    list: ['id', 'role', 'guess', 'rows', 'focus', 'across', 'several', 'steps'],
     focus: ['wanted', 'last', 'there'],
     dialog: ['id', 'name', 'help', 'urgent', 'first', 'wanted', 'last', 'there'],
     tabs: ['id', 'tabs', 'activation', 'axis', 'direction', 'steps'],

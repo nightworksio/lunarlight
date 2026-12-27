@@ -28,11 +28,25 @@ export {
     type Move,
     ROLES,
     type Role,
+    type RoleNames,
     type View,
+    type Walked,
 } from './list.ts';
 export { markOf } from './mark.ts';
 export { Notices, URGENCIES, type Urgency, region } from './notice.ts';
 export { type Plan, settle } from './plan.ts';
-export { AXES, type Axis, KEYS, type Key, STEPS, type Step, stepOf } from './step.ts';
+export {
+    AXES,
+    type Axis,
+    EDGES,
+    type Edge,
+    KEYS,
+    type Key,
+    type Pressed,
+    STEPS,
+    type Step,
+    stepOf,
+    towards,
+} from './step.ts';
 export { ACTIVATIONS, type Activation, Tabs, type Turn } from './tabs.ts';
 export { DIRECTIONS, type Direction, type Writing, written } from './writing.ts';

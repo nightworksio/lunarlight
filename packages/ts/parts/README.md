@@ -18,7 +18,7 @@ const list = new List('messages', 'listbox', rows, { guess: 20 });
 list.draw({ top: 40_000, height: 600, beyond: 100 }); // { first: 1995, end: 2036, …, kept: 0 }
 
 list.go('row-2000');
-list.press('ArrowDown', 600); // { key: 'row-2001', id: 'messages-row-2001', focus: true }
+list.press('ArrowDown', 600); // { to: { key: 'row-2001', id: 'messages-row-2001', focus: true } }
 list.row('row-2001'); // { id, role: 'option', 'aria-posinset': '2002', tabindex: '0', … }
 
 // The row that has the focus is taken away, and its neighbour gets it.
@@ -34,6 +34,14 @@ anew.resume(mark, 600).top; // 40000, with 'row-2002' the active one
 - `List` keeps which row is active and how high each is by the row's key.
   Drawing, walking and measuring cost the same in a list of any length, up
   to `MOST_ROWS`.
+- A step past an end answers `{ past: 'start' }` or `{ past: 'end' }`, so that
+  the page can move the focus on. `stepFrom` goes on from a row that a filter
+  took out, to the nearest that is in the list.
+- Rows that hold links are a list of `links`: `row` has the role, and `link`
+  the attributes of the link within, which stays one.
+- With `several`, `press({ key, shift: event.shiftKey }, page)` chooses the
+  rows that are walked over, `toggle` one, and `chosen` names them. Hand no
+  part a key that is pressed with any other modifier.
 - A `Mark` is a plain value that JSON writes, and `markOf` reads what was
   kept, or answers nothing where it is no mark. `resume` puts the row that
   was active where it stood before any is measured, or its neighbour where it

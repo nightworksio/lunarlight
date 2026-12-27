@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector is answered', async () => {
     const vectors = cases();
-    expect(vectors.length).toBeGreaterThanOrEqual(72);
+    expect(vectors.length).toBeGreaterThanOrEqual(84);
     expect(await failures(vectors, answer, places)).toEqual([]);
 });
 
