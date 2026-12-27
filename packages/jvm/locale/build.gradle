@@ -1,0 +1,6 @@
+description = 'Language tags, what someone asks for, and which of what there is fits best.'
+
+dependencies {
+    api project(':engine')
+    implementation project(':engine-full')
+}
