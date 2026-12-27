@@ -5,6 +5,7 @@ use std::fmt;
 use lunarlight_secret::{SecretText, Segment};
 
 use crate::field::{outside, tchar};
+use crate::withheld::shown;
 
 /// The headers received from elsewhere whose values are shown.
 ///
@@ -490,21 +491,23 @@ impl<'a> IntoIterator for &'a Headers {
     }
 }
 
+/// Each header by its name, a credential in its value withheld as
+/// [`withheld`](crate::withheld) says, however it was given.
 impl fmt::Debug for Headers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_map()
-            .entries(self.iter().map(|(name, value)| (name, value.redacted())))
+            .entries(self.iter().map(|(name, value)| (name, shown(name, value))))
             .finish()
     }
 }
 
-/// A line for each header, as HTTP writes them and with their secrets
-/// redacted.
+/// A line for each header, as HTTP writes them and with a credential in its
+/// value withheld, as `Debug` withholds it.
 impl fmt::Display for Headers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.iter().enumerate().try_for_each(|(at, (name, value))| {
             let before = if at == 0 { "" } else { "\n" };
-            write!(f, "{before}{name}: {value}")
+            write!(f, "{before}{name}: {}", shown(name, value))
         })
     }
 }

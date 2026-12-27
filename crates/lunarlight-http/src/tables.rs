@@ -77,6 +77,11 @@ fn the_tables_are_the_constants() {
             "CONDITIONAL": conditional(),
             "COOKIE": cookie(),
             "CREDENTIAL_KINDS": credentials,
+            "WITHHELD": {
+                "ADDRESSES": crate::withheld::ADDRESSES,
+                "HEADERS": crate::withheld::HEADERS,
+                "NAMED": crate::withheld::NAMED,
+            },
             "FORM": {
                 "MOST_BYTES": form::Limits::new().most_bytes(),
                 "MOST_FIELDS": form::Limits::new().most_fields(),

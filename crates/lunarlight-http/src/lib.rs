@@ -27,7 +27,9 @@
 //!   [`Headers::unwritable`] says, and a client sends no request that
 //!   [`Request::unsendable`] names an [`HttpError`] for. A refusal names
 //!   the secret its fault is in, where that has a name
-//!   ([`HeaderError::secret`]), and never a value. A header received
+//!   ([`HeaderError::secret`]), and never a value. What shows them
+//!   withholds the credential of a header such as `Authorization`, by
+//!   [`withheld`], given as plain text or not. A header received
 //!   is held to RFC 9110 alone where it is read back, as
 //!   [`Headers::malformed`] says, and one a client received as bytes is
 //!   read a character for each byte, as Fetch reads one
@@ -258,6 +260,7 @@ pub mod status;
 pub mod structured;
 pub mod target;
 pub mod template;
+pub mod withheld;
 
 #[cfg(test)]
 mod tables;
