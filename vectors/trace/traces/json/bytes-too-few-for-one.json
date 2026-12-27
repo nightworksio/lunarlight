@@ -1,0 +1,85 @@
+{
+  "component": "trace",
+  "case": "traces/json/bytes-too-few-for-one",
+  "input": {
+    "service": "notes",
+    "bytes": 522,
+    "spans": [
+      {
+        "name": "first",
+        "kind": "internal",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "0000000000000001",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000"
+      },
+      {
+        "name": "second",
+        "kind": "internal",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "0000000000000002",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000",
+        "attributes": [
+          {
+            "key": "note.text",
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      },
+      {
+        "name": "third",
+        "kind": "internal",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "0000000000000003",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "resourceSpans": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeSpans": [
+            {
+              "scope": {
+                "name": "lunarlight-trace"
+              },
+              "spans": [
+                {
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "spanId": "0000000000000001",
+                  "flags": 257,
+                  "name": "first",
+                  "kind": 1,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000"
+                },
+                {
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "spanId": "0000000000000003",
+                  "flags": 257,
+                  "name": "third",
+                  "kind": 1,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

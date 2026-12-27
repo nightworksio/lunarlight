@@ -1,0 +1,138 @@
+{
+  "component": "trace",
+  "case": "traces/json/bytes-just-enough",
+  "input": {
+    "service": "notes",
+    "bytes": 678,
+    "spans": [
+      {
+        "name": "wörk",
+        "kind": "internal",
+        "span_id": "0000000000000001",
+        "parent": {
+          "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+          "tracestate": "a=1"
+        },
+        "start": "1797238800000000000",
+        "end": "1797238800250000000",
+        "attributes": [
+          {
+            "key": "t",
+            "text": "ab"
+          },
+          {
+            "key": "i",
+            "int": 1
+          },
+          {
+            "key": "ts",
+            "texts": [
+              "a",
+              "bc"
+            ]
+          },
+          {
+            "key": "ns",
+            "ints": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "status": {
+          "error": "down"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "resourceSpans": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeSpans": [
+            {
+              "scope": {
+                "name": "lunarlight-trace"
+              },
+              "spans": [
+                {
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "spanId": "0000000000000001",
+                  "traceState": "a=1",
+                  "parentSpanId": "00f067aa0ba902b7",
+                  "flags": 769,
+                  "name": "wörk",
+                  "kind": 1,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000",
+                  "attributes": [
+                    {
+                      "key": "t",
+                      "value": {
+                        "stringValue": "ab"
+                      }
+                    },
+                    {
+                      "key": "i",
+                      "value": {
+                        "intValue": "1"
+                      }
+                    },
+                    {
+                      "key": "ts",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "stringValue": "a"
+                            },
+                            {
+                              "stringValue": "bc"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "ns",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "intValue": "1"
+                            },
+                            {
+                              "intValue": "2"
+                            },
+                            {
+                              "intValue": "3"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "status": {
+                    "message": "down",
+                    "code": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
