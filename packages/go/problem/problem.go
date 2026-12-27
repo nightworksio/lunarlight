@@ -126,8 +126,17 @@ const (
 // done, a command, a page or a setting for the reader to see, empty where it
 // names none. Any credential in the place is withheld.
 type Remedy struct {
-	Action string `json:"action"`
-	Place  string `json:"place,omitempty"`
+	Action string
+	Place  string
+}
+
+// written is the remedy as the engine reads one.
+func (r Remedy) written() map[string]any {
+	written := map[string]any{"action": r.Action}
+	if r.Place != "" {
+		written["place"] = r.Place
+	}
+	return written
 }
 
 // Came is what a step came to, as every language spells it.
@@ -147,10 +156,22 @@ const (
 // none does, and whether what it did is Lasting, as going back does not undo
 // it.
 type Step struct {
-	Name    string `json:"name"`
-	Came    Came   `json:"came"`
-	Because string `json:"because,omitempty"`
-	Lasting bool   `json:"lasting,omitempty"`
+	Name    string
+	Came    Came
+	Because string
+	Lasting bool
+}
+
+// written is the step as the engine reads one.
+func (s Step) written() map[string]any {
+	written := map[string]any{"name": s.Name, "came": string(s.Came)}
+	if s.Because != "" {
+		written["because"] = s.Because
+	}
+	if s.Lasting {
+		written["lasting"] = true
+	}
+	return written
 }
 
 // Problem is a problem: its code as Declared, What happened, what it
@@ -199,10 +220,18 @@ func (p Problem) written() map[string]any {
 		written["todo_at"] = p.TodoAt
 	}
 	if len(p.Remedies) > 0 {
-		written["remedies"] = p.Remedies
+		remedies := make([]map[string]any, 0, len(p.Remedies))
+		for _, remedy := range p.Remedies {
+			remedies = append(remedies, remedy.written())
+		}
+		written["remedies"] = remedies
 	}
 	if len(p.Steps) > 0 {
-		written["steps"] = p.Steps
+		steps := make([]map[string]any, 0, len(p.Steps))
+		for _, step := range p.Steps {
+			steps = append(steps, step.written())
+		}
+		written["steps"] = steps
 	}
 	if p.MarkingDetail {
 		written["marking_detail"] = true

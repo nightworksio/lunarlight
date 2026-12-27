@@ -36,6 +36,13 @@ what to do is done, what else there is to do, and what each step of the work
 it ended came to. `MarkingDetail` has the document say that there is a
 `Detail`. Each is in the document only where it says something.
 
+A `Problem` prints as its code, whether it has a detail and the names of its
+members: `Problem(ACME_E0001, detail, members=[trace_id])`. No text you put
+in is shown by `fmt`, `slog` or `encoding/json`, as it may hold a credential.
+A struct that keeps one in a field it does not export says itself how it
+prints, since `fmt` calls no method there. A `Remedy` prints whether it has a
+place, and a `Step` what it came to.
+
 `Explained` answers whether a `Declared` code explains itself, as the
 crate's `codes!` refuses to compile one that does not: a code is declared
 once, for as long as the process runs, and a problem whose code does not
