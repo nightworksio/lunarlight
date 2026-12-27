@@ -205,6 +205,10 @@ this is what each of them holds:
   configuration and chain, a key taken made for an app taken at a level
   taken, a list of models read back as itself, and metadata, taken for none
   whose certificates no revocation list answers for.
+- `sigstore_check`: any trusted root, bundle and cosign annotations, and any
+  bytes as each part of a published bundle, checked against a verifier that
+  takes every signature: what is taken was signed by the identity expected,
+  at a time known and not after now.
 - `aws_read`: any answer of Secrets Manager read with its named values, a
   secret's value never shown, any listing of a bucket's keys, going on after
   its last name, any event read as a request of Lambda's payload 2.0, written

@@ -92,6 +92,7 @@ lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
 lunarlight-schema = { path = "../crates/lunarlight-schema" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
+lunarlight-sigstore = { path = "../crates/lunarlight-sigstore" }
 # A WebSocket's frames, read from any bytes a server sends.
 lunarlight-socket = { path = "../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
@@ -121,8 +122,7 @@ lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook", features = ["id-token", "sign"] }
 lunarlight-webauthn = { path = "../crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
-# With `html`, which is off by default: the xml targets read every text as
-# HTML too.
+# With `html`: the xml targets read every text as HTML too.
 lunarlight-xml = { path = "../crates/lunarlight-xml", features = ["html"] }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
@@ -261,6 +261,13 @@ bench = false
 [[bin]]
 name = "webauthn_read"
 path = "fuzz_targets/webauthn_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sigstore_check"
+path = "fuzz_targets/sigstore_check.rs"
 test = false
 doc = false
 bench = false

@@ -1206,6 +1206,7 @@ dependencies = [
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-signature",
+ "lunarlight-sigstore",
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-statement",
@@ -1578,6 +1579,20 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-secret",
  "lunarlight-url",
+]
+
+[[package]]
+name = "lunarlight-sigstore"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-bytes",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-json",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
