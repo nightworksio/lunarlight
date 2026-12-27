@@ -302,7 +302,25 @@ test('each kind explains what happened, what it means and what to do, as the cra
     };
     expect(Object.keys(explained)).toEqual(KINDS);
     for (const each of KINDS) {
-        const { what, means, todo } = new TokenError(each).explain(code);
+        const { what, means, todo, said, detailSaid } = new TokenError(each).explain(code);
         expect([what, means, todo], each).toEqual(explained[each]);
+        expect(said?.todo.id, each).toBe(said?.what.id.replace(/what$/, 'todo'));
+        expect(said?.means.id).toBe(
+            refused(each) ? 'token.explained.refused.means' : 'token.explained.unmade',
+        );
+        expect(detailSaid?.id).toBe(`token.${refused(each) ? 'refused' : 'unmade'}.${each}`);
     }
+});
+
+test('what a port said is private in what an error says, and a bound is a number in it', () => {
+    for (const kind of ['crypto', 'unrandom'] as const) {
+        const failed = new TokenError(kind, 'Error: it is gone');
+        expect(failed.message).toBe(`${new TokenError(kind).message}: Error: it is gone`);
+        expect(JSON.stringify(failed.said)).toBe(
+            `{"id":"token.unmade.${kind}_because","arguments":{"reason":null}}`,
+        );
+    }
+    expect(JSON.stringify(new TokenError('bad_digits').said)).toBe(
+        '{"id":"token.unmade.bad_digits","arguments":{"fewest":6,"most":10,"totp_fewest":6,"totp_most":8}}',
+    );
 });
