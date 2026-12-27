@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Sentence, Whole};
+use lunarlight_said::{Message, Sentence, Whole};
 
 /// The form is one a browser sent.
 ///
@@ -158,4 +158,60 @@ pub(crate) fn cache_control_contradiction<'m>(one: &'m str, other: &'m str) -> S
     Sentence::new("http.cache_control.contradiction", english)
         .public("one", one)
         .public("other", other)
+}
+
+/// The URL is one the program was given to send a credential to.
+///
+/// `http.base.character`
+pub(crate) const fn base_character() -> Message<'static> {
+    Message::plain("http.base.character", "the URL holds a character a URL writes encoded")
+}
+
+/// ASCII is the set of plain Latin letters, and `xn--` begins a name written in it. The name lunarlight-idna is a program library.
+///
+/// `http.base.host_not_ascii`
+pub(crate) const fn base_host_not_ascii() -> Message<'static> {
+    Message::plain("http.base.host_not_ascii", "the URL has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives")
+}
+
+/// A URL begins with its scheme, which is https or http here.
+///
+/// `http.base.scheme`
+pub(crate) const fn base_scheme() -> Message<'static> {
+    Message::plain("http.base.scheme", "the URL is neither https nor http")
+}
+
+/// Plain http is read by anybody on the way, so a credential is sent so to a few hosts alone.
+///
+/// `http.base.plain`
+pub(crate) const fn base_plain() -> Message<'static> {
+    Message::plain("http.base.plain", "the URL is plain http to a host it may not be sent to")
+}
+
+/// A URL can hold a name and a password before its host.
+///
+/// `http.base.login`
+pub(crate) const fn base_login() -> Message<'static> {
+    Message::plain("http.base.login", "the URL has a login in it")
+}
+
+/// The host is the name of the machine a URL leads to, and the port a number after it.
+///
+/// `http.base.host`
+pub(crate) const fn base_host() -> Message<'static> {
+    Message::plain("http.base.host", "the URL has no host that every reader finds, or a port that is not a number up to 65535")
+}
+
+/// A query is what follows the question mark of a URL.
+///
+/// `http.base.query`
+pub(crate) const fn base_query() -> Message<'static> {
+    Message::plain("http.base.query", "the URL has a query")
+}
+
+/// A fragment is what follows the # of a URL.
+///
+/// `http.base.fragment`
+pub(crate) const fn base_fragment() -> Message<'static> {
+    Message::plain("http.base.fragment", "the URL has a fragment")
 }

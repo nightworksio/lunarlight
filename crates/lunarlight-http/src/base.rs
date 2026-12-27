@@ -32,8 +32,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, SecretText};
 
+use crate::messages;
 use crate::reference::split;
 
 /// The hosts that are this machine's own, as a URL writes them.
@@ -99,24 +101,22 @@ impl Fault {
 }
 
 /// What is wrong, as a sentence without its full stop.
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Character => "the URL holds a character a URL writes encoded",
-            Self::HostNotAscii => {
-                "the URL has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives"
-            }
-            Self::Scheme => "the URL is neither https nor http",
-            Self::Plain => "the URL is plain http to a host it may not be sent to",
-            Self::Login => "the URL has a login in it",
-            Self::Host => {
-                "the URL has no host that every reader finds, or a port that is not a number up to 65535"
-            }
-            Self::Query => "the URL has a query",
-            Self::Fragment => "the URL has a fragment",
-        })
+impl Fault {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Character => messages::base_character(),
+            Self::HostNotAscii => messages::base_host_not_ascii(),
+            Self::Scheme => messages::base_scheme(),
+            Self::Plain => messages::base_plain(),
+            Self::Login => messages::base_login(),
+            Self::Host => messages::base_host(),
+            Self::Query => messages::base_query(),
+            Self::Fragment => messages::base_fragment(),
+        }
     }
 }
+
+lunarlight_said::says!(Fault);
 
 /// Why a text is no base.
 ///
@@ -141,11 +141,13 @@ impl BaseError {
     }
 }
 
-impl fmt::Display for BaseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.fault, f)
+impl BaseError {
+    const fn message(self) -> Message<'static> {
+        self.fault.message()
     }
 }
+
+lunarlight_said::says!(BaseError);
 
 impl std::error::Error for BaseError {}
 

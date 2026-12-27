@@ -101,3 +101,43 @@ source = "e77cc860854b8c9c"
 message = "`{$one}` van een Cache-Control spreekt `{$other}` ervan tegen"
 state = "draft"
 source = "81fa0cc65ee82202"
+
+[base.character]
+message = "de URL bevat een teken dat een URL gecodeerd schrijft"
+state = "draft"
+source = "b3133243759be920"
+
+[base.host_not_ascii]
+message = "de URL heeft een host buiten ASCII: schrijf die in zijn ASCII-vorm (xn--), die lunarlight-idna geeft"
+state = "draft"
+source = "05692cd45c42b3b0"
+
+[base.scheme]
+message = "de URL is geen https en geen http"
+state = "draft"
+source = "cb7120efadf50da4"
+
+[base.plain]
+message = "de URL is onversleuteld http naar een host waar dat niet mag"
+state = "draft"
+source = "5811e31baf70d574"
+
+[base.login]
+message = "de URL bevat inloggegevens"
+state = "draft"
+source = "b0d5427d98966084"
+
+[base.host]
+message = "de URL heeft geen host die elke lezer vindt, of een poort die geen getal tot en met 65535 is"
+state = "draft"
+source = "bfdf2bb025d67a04"
+
+[base.query]
+message = "de URL heeft een query"
+state = "draft"
+source = "3f946c34c4fe2960"
+
+[base.fragment]
+message = "de URL heeft een fragment"
+state = "draft"
+source = "48adf9e8b8750f30"

@@ -1,5 +1,5 @@
-# Why a form a browser sent was not read, and why the directives of a
-# Cache-Control are none.
+# Why a form a browser sent was not read, why the directives of a
+# Cache-Control are none, and why no credential is sent to a URL.
 
 [form.too_long]
 note = "The form is one a browser sent."
@@ -88,3 +88,37 @@ note = "Cache-Control is the name of a header and stays as it is, as do the name
 message = "a Cache-Control's `{$one}` contradicts its `{$other}`"
 arguments.one = { kind = "text", shown = "public", holds = "name" }
 arguments.other = { kind = "text", shown = "public", holds = "name" }
+
+# Why a URL is not one a credential may be sent to.
+
+[base.character]
+note = "The URL is one the program was given to send a credential to."
+message = "the URL holds a character a URL writes encoded"
+
+[base.host_not_ascii]
+note = "ASCII is the set of plain Latin letters, and `xn--` begins a name written in it. The name lunarlight-idna is a program library."
+message = "the URL has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives"
+
+[base.scheme]
+note = "A URL begins with its scheme, which is https or http here."
+message = "the URL is neither https nor http"
+
+[base.plain]
+note = "Plain http is read by anybody on the way, so a credential is sent so to a few hosts alone."
+message = "the URL is plain http to a host it may not be sent to"
+
+[base.login]
+note = "A URL can hold a name and a password before its host."
+message = "the URL has a login in it"
+
+[base.host]
+note = "The host is the name of the machine a URL leads to, and the port a number after it."
+message = "the URL has no host that every reader finds, or a port that is not a number up to 65535"
+
+[base.query]
+note = "A query is what follows the question mark of a URL."
+message = "the URL has a query"
+
+[base.fragment]
+note = "A fragment is what follows the # of a URL."
+message = "the URL has a fragment"

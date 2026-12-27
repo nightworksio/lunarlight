@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 fn fault(text: &str, plain: Plain) -> Option<Fault> {
@@ -174,6 +176,10 @@ fn an_error_names_its_fault_and_never_the_text() {
     ] {
         assert_eq!(fault.kind(), kind);
         assert!(fault.to_string().starts_with("the URL "));
+        let error = BaseError { fault };
+        assert_eq!(fault.said().id(), format!("http.base.{kind}"));
+        assert_eq!(error.said().id(), fault.said().id());
+        assert_eq!(error.to_string(), fault.to_string());
     }
 }
 
