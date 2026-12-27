@@ -38,6 +38,16 @@ impl<'a> Message<'a> {
         }
     }
 
+    /// What `error` says, as a message: its id, its arguments and its
+    /// English, for an error that says what another crate's does.
+    #[must_use]
+    pub fn of(error: &'a dyn Says) -> Self {
+        Self {
+            said: error.said(),
+            english: Cow::Owned(error.to_string()),
+        }
+    }
+
     /// The same, with the argument `name`, which whoever reads the message
     /// may see.
     #[must_use]

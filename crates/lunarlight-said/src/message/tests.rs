@@ -48,6 +48,15 @@ fn a_type_says_what_its_message_says() {
     assert_eq!(Closed(false).said().id(), "acme.closed.late");
 }
 
+#[test]
+fn what_another_says_is_a_message_of_its_own_id_and_english() {
+    let told = Message::new("acme.told", "it is a".to_owned()).private("name", "a");
+    let message = Message::of(&told);
+    assert_eq!(message.to_string(), "it is a");
+    assert_eq!(message.said(), told.said());
+    assert_eq!(Message::of(&Closed(true)).said().id(), "acme.closed.early");
+}
+
 struct Shut;
 
 crate::says!(Shut => Message::plain("acme.shut", "the shop is shut"));
