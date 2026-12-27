@@ -521,12 +521,19 @@ fn read(name: &str, pattern: &str) -> Result<Regex, RuleError> {
     compiled(name, &written)
 }
 
+/// The bytes a pattern keeps of the machine it is searched with, where the
+/// build draws one up as it reads: for each direction, and for each thread
+/// that searches at once. The rules that ship fill a part of it, and a text
+/// that asks for more is read by the machine that keeps nothing.
+const MOST_KEPT: usize = 262_144;
+
 /// `pattern` compiled without Unicode, so a class means the same here as it
 /// does in PCRE and in JavaScript without their `u` flags, and no table of
 /// Unicode's is carried to a Worker.
 pub(crate) fn compiled(name: &str, pattern: &str) -> Result<Regex, RuleError> {
     RegexBuilder::new(pattern)
         .unicode(false)
+        .dfa_size_limit(MOST_KEPT)
         .build()
         .map_err(|error| RuleError::Pattern {
             name: name.to_owned(),

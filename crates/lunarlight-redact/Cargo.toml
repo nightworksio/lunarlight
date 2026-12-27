@@ -17,6 +17,10 @@ problem = ["dep:lunarlight-problem"]
 # metric's attributes pass through, as `lunarlight_trace::Scrub`. Off by
 # default, so that taking this crate never brings in the telemetry.
 trace = ["dep:lunarlight-trace"]
+# The patterns searched by a machine drawn up as a text is read, some three
+# times faster, which every build but one for WebAssembly has by itself. Off
+# by default, as it adds about 130 KB to a module, which a web page waits for.
+fast-patterns = ["regex/perf-dfa"]
 
 [dependencies]
 # A spelling found by the name every language writes it as.
@@ -52,6 +56,10 @@ serde = { workspace = true, features = ["alloc"] }
 # A list or an object written in a string is read with its numbers to their
 # last bit, as every other language reads JSON.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+# What `fast-patterns` turns on, where a library is not counted in kilobytes.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+regex = { workspace = true, features = ["perf-dfa"] }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables

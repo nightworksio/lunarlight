@@ -198,6 +198,13 @@
 //! default, a [`Redactor`] is a `lunarlight_trace::Scrub`: what every
 //! attribute of a span, a log record and a metric passes through before it
 //! is kept.
+//!
+//! The patterns are searched by a machine that is drawn up as a text is read,
+//! which makes a log some three times faster. It keeps up to 256 KiB for each
+//! pattern and direction, for each thread that searches at once; the rules that
+//! ship add about half a megabyte in all. A build for WebAssembly leaves it out,
+//! as it adds about 130 KB to a module, unless the `fast-patterns` feature asks
+//! for it. The answers are the same with either.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each

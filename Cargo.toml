@@ -421,7 +421,8 @@ base16ct = { version = "1.0", default-features = false, features = ["alloc"] }
 # The patterns credentials are written in, matched in linear time. Without the
 # Unicode tables, which no pattern uses, and without the automata that cost the
 # most size: the wasm build has a budget (SPEC 2.3). The two that are on cost
-# little of it, and a log is read some fifty times faster with them.
+# little of it, and a log is read some fifty times faster with them. A crate
+# turns `perf-dfa` on for what is not counted in kilobytes, as `redact` does.
 regex = { version = "1.13", default-features = false, features = [
   "perf-backtrack",
   "perf-literal",
