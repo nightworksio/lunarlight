@@ -45,15 +45,19 @@ export const WITHHELD_HEADERS: ReadonlySet<string> = new Set(['openticket-identi
  */
 export const CREDENTIAL_HEADER_WORDS: readonly string[] = [
     'assertion',
+    'auth',
     'cookie',
     'jwt',
     'otp',
     'session',
+    'sessionid',
+    'ticket',
 ];
 
 /**
- * Words of a header's name that say its value is a number, a time or a choice, whatever it is of, as
- * those of `X-Token-Count` and `Access-Control-Allow-Credentials` do.
+ * Words of a header's name that say its value is a number, a time or a choice about the credential
+ * that is named in front of them, as those of `X-Token-Count` and `X-Token-Expires` do. In front of
+ * the credential's name they say nothing of it: the value of `X-Reset-Token` is a token.
  */
 export const OPEN_WORDS: readonly string[] = [
     'algorithm',
@@ -110,7 +114,7 @@ export const AUTHORIZATION_SCHEMES: readonly string[] = [
 ];
 
 /** The same, as one is compared. */
-const SCHEMES: ReadonlySet<string> = new Set(AUTHORIZATION_SCHEMES.map(lower));
+const SCHEMES: ReadonlySet<string> = new Set(AUTHORIZATION_SCHEMES.map((scheme) => lower(scheme)));
 
 /** What a sub-protocol announces a credential by, beside a credential's name. */
 export const PROTOCOL_NAMES: readonly string[] = [
@@ -123,12 +127,16 @@ export const PROTOCOL_NAMES: readonly string[] = [
 
 /**
  * The keys that open nothing, as a header's name writes them: the name of a request, of what a cache
- * holds, of a handshake's nonce, and a key that is published.
+ * holds, of a handshake's nonce, and a key that is published. The choice about credentials of a
+ * request across origins is one of them. A name is read cut where its capitals cut it, and
+ * `WebSocket` is.
  */
 export const OPEN_KEYS: readonly string[] = [
+    'access-control-allow-credentials',
     'cache-key',
     'idempotency-key',
     'public-key',
+    'sec-web-socket-key',
     'sec-websocket-key',
     'surrogate-key',
 ];
@@ -161,31 +169,46 @@ export function carriesCredential(name: string): boolean {
  * name says that it does, as one of {@link WITHHELD_HEADERS} or by a word of it, whole, as a path's
  * segment says it or as one of {@link CREDENTIAL_HEADER_WORDS} does: each vendor names its own. The
  * few keys that open nothing, such as `Idempotency-Key`, are {@link OPEN_KEYS}, and so is what one
- * of {@link OPEN_WORDS} says is no credential.
+ * of {@link OPEN_WORDS} after the last such word says is no credential, and a number of `tokens` a
+ * limit of a rate counts, as `X-RateLimit-Remaining-Tokens` does.
  */
 export function withholdsHeader(name: string): boolean {
-    const own = spelled(name);
-    const words = own.split('-');
-    const named = OPEN_KEYS.reduce((left, open) => left.replaceAll(open, ''), own);
-    const says =
-        namesAKey(named) ||
-        words.some((word) => CREDENTIAL_HEADER_WORDS.includes(word.replace(/s$/, '')));
+    const whole = spelled(name);
+    const own = cut(name);
+    const rated = /rate-?limit/.test(own);
+    const words = OPEN_KEYS.reduce((left, open) => left.replaceAll(open, ''), own).split('-');
+    const says = words.findLastIndex(
+        (word) =>
+            !(rated && word === 'tokens') &&
+            (namesAKey(word) || CREDENTIAL_HEADER_WORDS.includes(word.replace(/s$/, ''))),
+    );
     return (
-        CREDENTIAL_HEADERS.has(own) ||
-        WITHHELD_HEADERS.has(own) ||
+        CREDENTIAL_HEADERS.has(whole) ||
+        WITHHELD_HEADERS.has(whole) ||
         authorizes(own) ||
-        (says && !words.some((word) => OPEN_WORDS.includes(word)))
+        (says !== -1 && !words.slice(says).some((word) => OPEN_WORDS.includes(word)))
     );
 }
 
-/** Whether the header `name`, spelled as the lists write one, is an `Authorization`, whoever hands it on. */
+/** The word that names an `Authorization`, and more than one. */
+const AUTHORIZATIONS: ReadonlySet<string> = new Set(['authorization', 'authorizations']);
+
+/** Whether the header `name`, as {@link cut} writes one, is an `Authorization`, whoever hands it on. */
 function authorizes(name: string): boolean {
-    return name.split('-').includes('authorization');
+    return name.split('-').some((word) => AUTHORIZATIONS.has(word));
 }
 
-/** The last word of `name`, spelled as the lists write one. */
+/** The last word of `name`, as {@link cut} writes one. */
 function lastWord(name: string): string {
     return name.slice(name.lastIndexOf('-') + 1);
+}
+
+/**
+ * `name` as the lists write one, cut where a capital begins a word too: `X-SessionId` is
+ * `x-session-id`, and `X-OAuth-Scopes` holds no `auth`.
+ */
+function cut(name: string): string {
+    return spelled(name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, '-'));
 }
 
 /** `name` as the lists write one. */
@@ -305,7 +328,7 @@ export function shownHeaders(
 function shownAfter(name: string, value: SecretText, offered: Offered): string {
     const own = spelled(name);
     const bare = value.redactedWith(() => REDACTED);
-    if (ADDRESS_HEADERS.has(own) || ADDRESS_LAST_WORDS.includes(lastWord(own))) {
+    if (ADDRESS_HEADERS.has(own) || ADDRESS_LAST_WORDS.includes(lastWord(cut(name)))) {
         return address(bare);
     }
     if (own === 'link') {
@@ -317,7 +340,7 @@ function shownAfter(name: string, value: SecretText, offered: Offered): string {
     if (own === 'sec-websocket-protocol') {
         return offered.value(bare);
     }
-    if (authorizes(own)) {
+    if (authorizes(cut(name))) {
         return authorization(value.redacted());
     }
     if (withholdsHeader(name)) {
@@ -384,6 +407,8 @@ class Offered {
         const held = heldAfterAName(protocol);
         if (held !== undefined) {
             const name = protocol.slice(0, held);
+            // A name at its end may still announce the next.
+            this.#afterAName = announces(String(protocol.split(/[.:=_-]/).pop()));
             // What stands in front may hold a key of its own.
             return isKey(name) ? REDACTED : `${name}${REDACTED}`;
         }
@@ -409,24 +434,35 @@ class Offered {
 /**
  * Where in `protocol` the credential begins that a part of it announces, or nothing where none does,
  * or where it announces the next one. Its parts stand between a `.`, a `:` and a `=`, and a word of a
- * part between a `-` and a `_`: `api-key.<key>` and `token-<token>`, while `openai-api-key` is a name
- * to its end.
+ * part between a `-` and a `_`: `api-key.<key>` and `token-<token>`, while `openai-api-key` and
+ * `session-refresh-token` are names to their end.
  */
 function heldAfterAName(protocol: string): number | undefined {
     let starts = 0;
     for (const part of protocol.split(/[.:=]/)) {
         const ends = starts + part.length;
         const words = part.split(/[-_]/);
-        if (announces(String(words.pop()))) {
-            return ends < protocol.length ? ends + 1 : undefined;
-        }
         const names = words.findIndex(announces);
         if (names !== -1) {
+            const more = words.slice(names + 1);
+            if (more.length === 0 || goesOnAsAName(more)) {
+                return ends < protocol.length ? ends + 1 : undefined;
+            }
             return starts + words.slice(0, names + 1).join('-').length + 1;
         }
         starts = ends + 1;
     }
     return undefined;
+}
+
+/**
+ * Whether `more`, the words joined to one that announces a credential, are a part of its name: such
+ * names, of which the last may be of several words.
+ */
+function goesOnAsAName(more: readonly string[]): boolean {
+    // Where each word is such a name, the last is what is left.
+    const other = more.findIndex((word) => !isAName(word));
+    return isAName(more.slice(other).join(''));
 }
 
 /** Whether a word of `text` says that a credential follows. */
@@ -449,17 +485,17 @@ function isAProtocolName(word: string): boolean {
     return PROTOCOL_NAMES.includes(word);
 }
 
-/** What a link of a `Link` opens with: what parts it from the one before, and its target. */
-const LINK = /([\t ,]*)<([^>]*)>/y;
+/** What parts the links of a `Link`, where there is any: an empty element is passed over. */
+const PARTS = /[\t ,]*/y;
 
-/** A parameter of a link up to its value: what parts it from what is before, its name, and a `=`. */
-const PARAMETER = /([\t ]*;[\t ]*)(?:([!#$%&'*+.^_`|~0-9A-Za-z-]+)([\t ]*)(=[\t ]*)?)?/y;
+/** The white space that may stand around each piece of a link. */
+const BLANK = /[\t ]*/y;
+
+/** The name of a parameter, where one stands. */
+const NAME = /[!#$%&'*+.^_`|~0-9A-Za-z-]*/y;
 
 /** A value that is not quoted, which may hold any character that ends none. */
 const PLAIN = /[^\t ;,"]*/y;
-
-/** What stands after the parameters of a link: the comma in front of the next, or the end. */
-const ENDS = /[\t ]*(?=,|$)/y;
 
 /**
  * `value` of a `Link`, read by RFC 8288, with the target of each link in it and each parameter that
@@ -469,37 +505,48 @@ const ENDS = /[\t ]*(?=,|$)/y;
 function links(value: string): string {
     let shown = '';
     let at = 0;
-    const next = (pattern: RegExp): RegExpExecArray | null => {
-        pattern.lastIndex = at;
-        const found = pattern.exec(value);
-        at += found?.[0].length ?? 0;
+    // The run of characters at `at`, which may be of none: each is read once, whatever follows it.
+    const next = (run: RegExp): string => {
+        run.lastIndex = at;
+        const found = String(run.exec(value));
+        at += found.length;
         return found;
     };
-    for (let link = next(LINK); link !== null; link = next(LINK)) {
-        shown += `${String(link[1])}<${address(String(link[2]))}>`;
-        for (let one = next(PARAMETER); one !== null; one = next(PARAMETER)) {
-            const [opens, , name, , equals] = one;
-            shown += opens;
-            if (equals === undefined) {
-                continue;
-            }
-            const end = value.startsWith('"', at) ? closing(value, at + 1) : undefined;
-            if (end === undefined) {
-                shown += parameterValue(String(name), String(next(PLAIN)));
-            } else {
-                shown += `"${parameterValue(String(name), value.slice(at + 1, end))}"`;
-                at = end + 1;
-            }
+    // What stands at `at` as the value of the parameter `name`, in its quotes where it has them.
+    const held = (name: string): string => {
+        const end = value.startsWith('"', at) ? closing(value, at + 1) : undefined;
+        if (end === undefined) {
+            return parameterValue(name, next(PLAIN));
         }
-        const ends = next(ENDS);
-        if (ends === null) {
+        const quoted = parameterValue(name, value.slice(at + 1, end));
+        at = end + 1;
+        return `"${quoted}"`;
+    };
+    // Where the target of the next link ends, or -1 where no link follows.
+    const target = (): number => {
+        shown += next(PARTS);
+        return value.startsWith('<', at) ? value.indexOf('>', at) : -1;
+    };
+    for (let end = target(); end !== -1; end = target()) {
+        shown += `<${address(value.slice(at + 1, end))}>`;
+        at = end + 1;
+        shown += next(BLANK);
+        while (value.startsWith(';', at)) {
+            at += 1;
+            const opens = next(BLANK);
+            const name = next(NAME);
+            shown += `;${opens}${name}${next(BLANK)}`;
+            if (name !== '' && value.startsWith('=', at)) {
+                at += 1;
+                shown += `=${next(BLANK)}${held(name)}`;
+            }
+            shown += next(BLANK);
+        }
+        if (at < value.length && !value.startsWith(',', at)) {
             return REDACTED;
         }
-        shown += ends[0];
     }
-    const rest = value.slice(at);
-    // An empty element of a list is passed over.
-    return /^[\t ,]*$/.test(rest) ? shown + rest : REDACTED;
+    return at === value.length ? shown : REDACTED;
 }
 
 /** A quote, or a backslash and what stands after it, which closes nothing. */
@@ -585,7 +632,7 @@ function refresh(value: string): string {
  * URL, and what it holds is withheld.
  */
 function address(url: string): string {
-    return Array.from(trimmedWhite(url)).some(isWhite)
+    return Array.from(trimmedWhite(url)).some((character) => isWhite(character))
         ? REDACTED
         : SecretText.of(url).withoutCredentials();
 }

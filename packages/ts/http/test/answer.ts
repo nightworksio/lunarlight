@@ -110,6 +110,7 @@ import {
     headerIn,
     shownHeader,
     shownHeaders,
+    withholdsHeader,
     writeHttpDate,
 } from '../src/index.ts';
 
@@ -261,6 +262,11 @@ export function answer(input: Fields): unknown {
         const given = fields(input, ['case', 'name', 'texts']);
         const name = text(given['name']);
         return list(given['texts']).map((one) => shownHeader(name, SecretText.of(text(one))));
+    }
+    if (path.startsWith('credential/names/')) {
+        return list(fields(input, ['case', 'texts'])['texts']).map((one) =>
+            withholdsHeader(text(one)),
+        );
     }
     if (path.startsWith('credential/lines/')) {
         const given = fields(input, ['case', 'name', 'lines']);

@@ -77,6 +77,11 @@ test('a header withholds what its name says is a credential', () => {
         'X-Forwarded-Authorization',
         'X-Jwts',
         'Idempotency-Key-Secret',
+        'X-Reset-Token',
+        'X-Token-Count-Key',
+        'X-SessionId',
+        'X-Tickets',
+        'X-Authorizations',
     ]) {
         expect(withholdsHeader(name), name).toBe(true);
     }
@@ -87,6 +92,10 @@ test('a header withholds what its name says is a credential', () => {
         'X-Session-Count',
         'Public-Key-Pins',
         'X-Token-Count',
+        'X-Rate-Limit-Remaining-Tokens',
+        'x-ratelimit-limit-tokens',
+        'X-OAuth-Scopes',
+        'Sec-WebSocket-Key',
     ]) {
         expect(withholdsHeader(name), name).toBe(false);
     }
