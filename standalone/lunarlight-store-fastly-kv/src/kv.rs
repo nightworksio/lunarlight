@@ -272,6 +272,12 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         ready(self.under(prefix).map_err(|error| self.named(error))).await
     }
+
+    /// Fastly does not say that its check of an item's generation and its
+    /// write are one step, so nothing here says it either.
+    fn one_wins(&self) -> bool {
+        false
+    }
 }
 
 /// Neither half is shown: what is behind them is the application's.

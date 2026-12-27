@@ -92,6 +92,11 @@ fn the_logic_passes_the_suite() {
 }
 
 #[test]
+fn it_never_says_that_one_of_several_writers_wins() {
+    assert!(!over(&Memory::default()).one_wins());
+}
+
+#[test]
 fn a_lease_over_the_logic_passes_its_suite() {
     done(lease_conformance().run(&over(&Memory::default()))).unwrap();
 }
