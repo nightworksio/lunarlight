@@ -8,8 +8,8 @@ use serde_json::json;
 use crate::heights::LEVELS;
 use crate::notice::AGAIN;
 use crate::{
-    Activation, Axis, Direction, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS, Role, State,
-    Step, Urgency, Way,
+    Activation, Axis, ByHand, Direction, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS,
+    Role, State, Step, Uncopied, Urgency, Way,
 };
 
 #[test]
@@ -36,6 +36,10 @@ fn the_tables_are_the_constants() {
     let directions = every!(Direction: Ltr, Rtl);
     let urgencies = every!(Urgency: Polite, Assertive);
     let activations = every!(Activation: Automatic, Manual);
+    let by_hand = every!(ByHand: Field, Contents, Nothing);
+    let uncopied = every!(Uncopied: Missing, Refused, Gesture, Unfocused, Failed);
+    assert_eq!(by_hand, ByHand::ALL);
+    assert_eq!(uncopied, Uncopied::ALL);
     assert_eq!(keys, Key::ALL);
     assert_eq!(steps, Step::ALL);
     assert_eq!(states, State::ALL);
@@ -51,6 +55,7 @@ fn the_tables_are_the_constants() {
             "ACTIVATIONS": activations.map(Activation::name),
             "AGAIN": AGAIN.to_string(),
             "AXES": axes.map(Axis::name),
+            "BY_HAND": by_hand.map(ByHand::name),
             "DIRECTIONS": directions.map(Direction::name),
             "FOCUSES": focuses.map(Focus::name),
             "KEYS": keys.map(Key::name),
@@ -62,6 +67,7 @@ fn the_tables_are_the_constants() {
             "ROLES": roles.map(|role| (role.name(), role.row())),
             "STATES": states.map(State::name),
             "STEPS": steps.map(Step::name),
+            "UNCOPIED": uncopied.map(Uncopied::name),
             "URGENCIES": urgencies.map(Urgency::name),
             "WAYS": ways.map(Way::name),
         }))

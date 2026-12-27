@@ -19,6 +19,8 @@ once:
 - `Writing`: the language and the direction of one element's text.
 - `Asking`: an answer asked for while a person types.
 - `Leaving`: one guard over every way out of a page that is not saved.
+- `Copying`: why a text is not on the clipboard, and `ByHand`, how it is
+  selected instead.
 
 ```rust
 use lunarlight_parts::{Key, List, Role, View};

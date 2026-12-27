@@ -8,6 +8,11 @@
     "vertical",
     "horizontal"
   ],
+  "BY_HAND": [
+    "field",
+    "contents",
+    "nothing"
+  ],
   "DIRECTIONS": [
     "ltr",
     "rtl"
@@ -74,6 +79,13 @@
     "last",
     "page_back",
     "page_on"
+  ],
+  "UNCOPIED": [
+    "missing",
+    "refused",
+    "gesture",
+    "unfocused",
+    "failed"
   ],
   "URGENCIES": [
     "polite",

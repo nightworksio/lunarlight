@@ -17,6 +17,8 @@
 //! - [`Writing`]: the language and the direction of one element's text.
 //! - [`Asking`]: an answer asked for while a person types.
 //! - [`Leaving`]: one guard over every way out of a page that is not saved.
+//! - [`Copying`]: why a text is not on the clipboard, and [`ByHand`], how it is
+//!   selected instead.
 //!
 //! ```
 //! use lunarlight_parts::{Key, List, Role, View};
@@ -83,6 +85,7 @@
 
 mod asking;
 mod attribute;
+mod copying;
 mod dialog;
 mod error;
 mod field;
@@ -107,6 +110,7 @@ pub use lunarlight_locale::Direction;
 
 pub use asking::{Asking, Does, State};
 pub use attribute::{Attribute, id};
+pub use copying::{ByHand, Copying, Uncopied};
 pub use dialog::{Dialog, Name};
 pub use error::{Error, Kind};
 pub use field::Field;
