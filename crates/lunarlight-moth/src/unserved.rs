@@ -39,6 +39,11 @@ pub enum Unserved {
     /// answered at once need. `503`: asked again once one has ended, it is
     /// answered.
     Crowded,
+    /// The client the request came from holds as many places of its host as
+    /// one client may. `429`, RFC 6585's for one that asked too much: once
+    /// one of its own has ended it is answered, and every other client is
+    /// meanwhile.
+    Crowding,
 }
 
 impl Unserved {
@@ -52,6 +57,7 @@ impl Unserved {
             Self::Unread => "unread",
             Self::Waited => "waited",
             Self::Crowded => "crowded",
+            Self::Crowding => "crowding",
         }
     }
 
@@ -61,6 +67,7 @@ impl Unserved {
         match self {
             Self::Unbuilt | Self::Unstarted | Self::Crowded => StatusCode::SERVICE_UNAVAILABLE,
             Self::Unread => StatusCode::BAD_REQUEST,
+            Self::Crowding => StatusCode::TOO_MANY_REQUESTS,
             Self::Waited => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -81,6 +88,7 @@ impl fmt::Display for Unserved {
             Self::Unread => "the request could not be read",
             Self::Waited => "the application waited for what nothing on its host wakes",
             Self::Crowded => "the host holds as many connections open as it may",
+            Self::Crowding => "the client holds as many places of the host as one may",
         })
     }
 }
@@ -121,6 +129,12 @@ mod tests {
                 "crowded",
                 503,
                 "the host holds as many connections open as it may",
+            ),
+            (
+                Unserved::Crowding,
+                "crowding",
+                429,
+                "the client holds as many places of the host as one may",
             ),
         ] {
             assert_eq!(unserved.kind(), kind);

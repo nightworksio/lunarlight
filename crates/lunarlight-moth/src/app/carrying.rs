@@ -14,6 +14,7 @@ use crate::cors::Crossing;
 use crate::held::Hold;
 #[cfg(feature = "compression")]
 use crate::packed::Compression;
+use crate::peer::Encrypted;
 use crate::pipeline::Stage;
 use crate::proxies::TrustedProxies;
 
@@ -31,9 +32,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// [`Group::security_headers`](crate::Group::security_headers) says.
     ///
     /// `Strict-Transport-Security` is written only where the application
-    /// says it is served over TLS, by an encrypted [`App::listening`], or a
-    /// proxy it trusts says the client's connection is, as
-    /// [`App::trusting`] has it: it binds a browser to TLS for as long as it
+    /// says it is served over TLS, by an encrypted [`App::listening`], or its
+    /// host says the connection is, by an [`Encrypted`], or a proxy it trusts
+    /// says the client's is, as [`App::trusting`] has it: it binds a browser to TLS for as long as it
     /// says, so no answer guesses it.
     ///
     /// ```
@@ -122,12 +123,22 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         response
     }
 
+    /// The proxies whose word it takes, where it trusts any: what a host that
+    /// counts what each client holds of it asks who a request's client is.
+    #[must_use]
+    pub const fn proxies(&self) -> Option<&TrustedProxies> {
+        self.pipeline.proxies.as_ref()
+    }
+
     /// The slot of what the answer to the request of `parts` carries, put
     /// beside it for whatever it passes to add to, once the client the
     /// trusted proxies name is beside it.
     pub(super) fn carrying(&self, parts: &mut Parts) -> Carried {
         let proxies = self.pipeline.proxies.as_ref();
-        let carried = self.carried(proxies.and_then(|proxies| proxies.settle(parts)));
+        let encrypted = proxies
+            .and_then(|proxies| proxies.settle(parts))
+            .or_else(|| parts.extensions.get::<Encrypted>().map(|_| true));
+        let carried = self.carried(encrypted);
         #[cfg(feature = "compression")]
         if self.is_on(Stage::Compression) {
             carried.asked(&parts.headers, self.pipeline.compression);
@@ -137,8 +148,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// A slot that holds what the application itself declares, for a
-    /// connection `encrypted` as a trusted proxy says, or as the
-    /// application says of where it listens where none does.
+    /// connection `encrypted` as a trusted proxy or the host says, or as the
+    /// application says of where it listens where neither does.
     pub(super) fn carried(&self, encrypted: Option<bool>) -> Carried {
         let security = self
             .is_on(Stage::SecurityHeaders)

@@ -162,3 +162,48 @@ fn a_refusal_past_the_router_holds_a_browser_to_tls_as_the_proxy_said_it() {
     let refused = app.refuse(&head, Refusal::NotFound);
     assert!(refused.headers().contains_key("strict-transport-security"));
 }
+
+#[test]
+fn a_host_asks_who_a_request_came_from_before_the_application_is_handed_it() {
+    let trusting = app().trusting(balancers(Forwarding::Forwarded));
+    let proxies = trusting.proxies().unwrap();
+    let peer = |address: &str| Peer::new(address.parse().unwrap());
+    assert!(proxies.hold(peer("10.0.0.1").address()));
+    assert!(!proxies.hold(peer("192.0.2.7").address()));
+    let mut headers = HeaderMap::new();
+    headers.insert("forwarded", "for=192.0.2.7".parse().unwrap());
+    assert_eq!(
+        proxies.client(peer("10.0.0.1"), &headers),
+        peer("192.0.2.7")
+    );
+    // Nothing after a quote its client left open is read, and it is told from
+    // a request of the proxy's own.
+    let mut forged = HeaderMap::new();
+    forged.insert("forwarded", "for=\", for=192.0.2.7".parse().unwrap());
+    assert_eq!(proxies.client(peer("10.0.0.1"), &forged), peer("10.0.0.1"));
+    assert!(proxies.passed_on(&forged) && proxies.passed_on(&headers));
+    let mut own = HeaderMap::new();
+    own.insert("x-forwarded-for", "192.0.2.7".parse().unwrap());
+    assert!(!proxies.passed_on(&own), "it is not the header they write");
+    let other = peer("198.51.100.1");
+    assert_eq!(proxies.client(other, &headers), other, "it is no proxy");
+    assert!(app().proxies().is_none());
+}
+
+#[test]
+fn a_host_that_ended_tls_says_so_unless_a_trusted_proxy_says_of_the_client_s() {
+    let strict = |app: &App<()>, headers: &[(&str, &str)], over_tls: bool| {
+        let mut request = arrived(Some("10.0.0.1"), headers);
+        if over_tls {
+            request.extensions_mut().insert(crate::Encrypted);
+        }
+        let answer = answered(app, request);
+        answer.headers().contains_key("strict-transport-security")
+    };
+    assert!(strict(&app(), &[], true));
+    assert!(!strict(&app(), &[], false));
+    let trusting = app().trusting(balancers(Forwarding::Forwarded));
+    let plain = [("forwarded", "for=192.0.2.7;proto=http")];
+    assert!(!strict(&trusting, &plain, true));
+    assert!(strict(&trusting, &[("forwarded", "for=192.0.2.7")], true));
+}

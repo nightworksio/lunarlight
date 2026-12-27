@@ -2,8 +2,9 @@
 //! it takes.
 
 use std::fmt;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
 
+use http::HeaderMap;
 use http::request::Parts;
 use lunarlight_http::Headers;
 use lunarlight_http::proxy::{self, Forwarding, Range};
@@ -65,6 +66,36 @@ impl TrustedProxies {
             Some(at) => Err(ProxiesError::Everybody { at }),
             None => Ok(Self { forwarding, ranges }),
         }
+    }
+
+    /// Whether `address` is one of these proxies'.
+    #[must_use]
+    pub fn hold(&self, address: IpAddr) -> bool {
+        self.ranges.iter().any(|range| range.contains(address))
+    }
+
+    /// The client these proxies name of a request of `headers` that arrived
+    /// from `arrived`, which is the client itself where it is none of them:
+    /// what a host that counts what each client holds of it asks, before the
+    /// application is handed the request.
+    #[must_use]
+    pub fn client(&self, arrived: Peer, headers: &HeaderMap) -> Peer {
+        let headers = Headers::from(headers);
+        let client = proxy::client(arrived.address(), &headers, self.forwarding, &self.ranges);
+        Peer::new(client.address())
+    }
+
+    /// Whether a request of `headers` was passed on by one of these proxies as
+    /// it says itself: the header they name a client in is there, whatever it
+    /// holds.
+    ///
+    /// A proxy's own request, such as one that asks after a host's health, has
+    /// none. One that has it, and for which [`client`](Self::client) answers a
+    /// proxy all the same, came from somebody it does not tell: a client that
+    /// writes half an element has what the proxy adds after it unread.
+    #[must_use]
+    pub fn passed_on(&self, headers: &HeaderMap) -> bool {
+        headers.contains_key(self.forwarding.name())
     }
 
     /// Puts the client these proxies name beside `request`, in place of the

@@ -382,6 +382,9 @@ beside it. Behind a proxy that address is the proxy's, and
 is taken in its place: none unless the application names it, as a
 client may write the same header.
 
+A host that ended a connection's TLS itself puts an `Encrypted` beside
+its requests.
+
 A host that hands a request to a connection it holds by means of its own,
 past the router, holds it to the same guards and to the admissions
 `App::connecting` names first, with `App::admit`, and answers a

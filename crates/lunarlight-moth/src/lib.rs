@@ -381,6 +381,9 @@
 //! is taken in its place: none unless the application names it, as a
 //! client may write the same header.
 //!
+//! A host that ended a connection's TLS itself puts an [`Encrypted`] beside
+//! its requests.
+//!
 //! A host that hands a request to a connection it holds by means of its own,
 //! past the router, holds it to the same guards and to the admissions
 //! [`App::connecting`] names first, with [`App::admit`], and answers a
@@ -688,7 +691,7 @@ pub use nonce::NonceUndrawn;
 pub use packed::{Compression, Packed};
 pub use panics::{Panicked, note_panics};
 pub use param::{Param, Parameter};
-pub use peer::Peer;
+pub use peer::{Encrypted, Peer};
 pub use pipeline::{Limits, Stage};
 pub use proxies::{ProxiesError, TrustedProxies};
 pub use redirect::{Destinations, Redirect, RedirectError};

@@ -111,6 +111,17 @@ impl Peer {
     }
 }
 
+/// Beside a request, that its connection to the host is over TLS the host
+/// ended itself.
+///
+/// The host that did puts it there, as it puts a [`Peer`], and a request
+/// cannot. An application then answers with `Strict-Transport-Security` on
+/// that connection and need not say it is served over TLS, as one served both
+/// so and in plain text could not. What a trusted proxy says of the client's
+/// connection comes first, as the one to the host is then the proxy's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Encrypted;
+
 #[cfg(test)]
 mod tests {
     use core::net::{Ipv4Addr, Ipv6Addr};
