@@ -182,12 +182,21 @@ final class HttpVectorsTest extends VectorsTestCase
 
     /**
      * A credential, under a scheme where the case names one, and how a dump shows it; or a header's
-     * value as a dump shows it, where the case names the header.
+     * value as a dump shows it, where the case names the header; or whether each header it names is
+     * withheld.
      *
-     * @return array<string, mixed>|list<string>|string
+     * @return array<string, mixed>|list<string>|list<bool>|string
      */
     private static function credential(Input $input): array|string
     {
+        if ($input->has('texts') && !$input->has('name')) {
+            // Each text is a header's name, whose value a dump withholds or shows as it is. An empty one
+            // names no header, and a dump holds none.
+            return array_map(static fn(string $name): bool => array_column(
+                new Headers([[$name, new SecretText(['given'])]])->__debugInfo()['headers'],
+                1,
+            ) === ['[REDACTED]'], $input->texts('texts'));
+        }
         if ($input->has('texts')) {
             $name = $input->text('name');
 
