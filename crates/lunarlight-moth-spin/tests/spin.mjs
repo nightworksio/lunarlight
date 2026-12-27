@@ -220,7 +220,7 @@ try {
   checkEqual(
     "how the host shows itself",
     await (await ask("/shown")).text(),
-    `Host { config: Config { backend: ${backend}, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }, .. }`,
+    `Host { config: Config { backend: ${backend}, polling: Polling { visibility: 300s, remembered: 86400s, batch: 10, rounds: 5 } }, .. }`,
   );
 
   // Liveness and readiness, as a health check answers, which no cache keeps;

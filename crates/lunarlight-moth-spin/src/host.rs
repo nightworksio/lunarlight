@@ -142,9 +142,10 @@ impl Host {
     /// Where the configuration's polling claims a message for no while, as
     /// [`NoVisibility`] says.
     pub fn queue(&self) -> Result<HostQueue, NoVisibility> {
-        let queue = SqlQueue::new(self.sql(), SystemClock, self.config.polling.visibility)?;
+        let polling = self.config.polling;
+        let queue = SqlQueue::new(self.sql(), SystemClock, polling.visibility)?;
         self.handing(|handed| handed.table = true);
-        Ok(queue.batch(self.config.polling.batch))
+        Ok(queue.batch(polling.batch).remembering(polling.remembered))
     }
 
     /// The queue the component keeps in the key-value store of Spin's labelled
@@ -163,7 +164,8 @@ impl Host {
     pub fn kv_queue(&self, label: &str) -> Result<Arc<HostKvQueue>, StoreError> {
         let polling = self.config.polling;
         let queue = KvQueue::new(self.kv(label)?, SystemClock, polling.visibility);
-        let queue = Arc::new(queue.map_err(StoreError::refused)?.batch(polling.batch));
+        let queue = queue.map_err(StoreError::refused)?.batch(polling.batch);
+        let queue = Arc::new(queue.remembering(polling.remembered));
         let other = Arc::clone(&queue);
         self.handing(|handed| handed.others.push(other));
         Ok(queue)

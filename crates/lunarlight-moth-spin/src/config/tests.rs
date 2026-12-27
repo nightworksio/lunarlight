@@ -125,6 +125,7 @@ fn a_configuration_s_fields_are_set_after_it_is_made() {
     assert_eq!(config.polling.visibility, Duration::from_secs(300));
     assert_eq!(Polling::default(), Polling::new());
     assert_eq!(Polling::new().batch, 10);
+    assert_eq!(Polling::new().remembered, Duration::from_hours(24));
     assert_eq!(Polling::new().rounds, 5);
 }
 
@@ -134,11 +135,11 @@ fn a_configuration_shows_no_address() {
     let config = configured(&[("DATABASE_URL", url)]).unwrap();
     assert_eq!(
         format!("{config:?}"),
-        "Config { backend: Postgres { address: [REDACTED:DATABASE_URL], roots: None }, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }"
+        "Config { backend: Postgres { address: [REDACTED:DATABASE_URL], roots: None }, polling: Polling { visibility: 300s, remembered: 86400s, batch: 10, rounds: 5 } }"
     );
     let config = configured(&[("DATABASE_URL", "sqlite:default")]).unwrap();
     assert_eq!(
         format!("{config:?}"),
-        "Config { backend: Sqlite { label: \"default\", busy: 5s }, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }"
+        "Config { backend: Sqlite { label: \"default\", busy: 5s }, polling: Polling { visibility: 300s, remembered: 86400s, batch: 10, rounds: 5 } }"
     );
 }

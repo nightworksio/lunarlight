@@ -155,6 +155,10 @@ pub struct Polling {
     /// machines' clocks. A message whose consumer stopped is due again once
     /// it is over.
     pub visibility: Duration,
+    /// How long the id of a message that is done is remembered, so that one
+    /// sent again under it is not done again: a day unless it is set. The
+    /// queue lets go of older ones as it is polled.
+    pub remembered: Duration,
     /// How many messages of a queue one poll claims at most: ten unless it
     /// is set.
     pub batch: u32,
@@ -170,6 +174,7 @@ impl Polling {
     pub const fn new() -> Self {
         Self {
             visibility: Duration::from_secs(300),
+            remembered: Duration::from_hours(24),
             batch: 10,
             rounds: 5,
         }

@@ -278,7 +278,7 @@ where
         ticked.broke.push(Broke::Visibility);
         return;
     };
-    let queue = queue.batch(polling.batch);
+    let queue = queue.batch(polling.batch).remembering(polling.remembered);
     if let Err(fault) = ticked.polled.rounds(&queue, queues, polling.rounds).await {
         ticked.broke.push(Broke::Queues(fault));
     }

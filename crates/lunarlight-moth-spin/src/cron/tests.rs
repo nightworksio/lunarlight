@@ -402,6 +402,27 @@ async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
 }
 
 #[tokio::test]
+async fn a_tick_lets_go_of_what_was_done_longer_ago_than_the_polling_says() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(0)), nudged());
+    let mut polling = Polling::new();
+    polling.remembered = Duration::from_hours(24 * 30);
+    let queue = SqlQueue::new(&sqlite, clock.clone(), Duration::from_secs(10)).unwrap();
+    queue.lay_out().await.unwrap();
+    let done = async |id: &str, polling| {
+        let id = MessageId::new(id).unwrap();
+        nudges().send(&queue, id, &Nudge).await.unwrap();
+        tick(&sqlite, &clock, &app, polling).await.polled.done
+    };
+    assert_eq!(done("a", polling).await, 1);
+    clock.advance(Duration::from_hours(48));
+    assert_eq!(done("b", polling).await, 1);
+    assert_eq!(done("a", polling).await, 0, "it is remembered still");
+    // The tick that does `c` lets go of `a`, as nobody says otherwise.
+    assert_eq!(done("c", Polling::new()).await, 1);
+    assert_eq!(done("a", polling).await, 1);
+}
+
+#[tokio::test]
 async fn a_tick_polls_each_queue_the_application_was_handed_and_no_table_beside() {
     let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(0)), nudged());
     let minute = Duration::from_secs(60);
