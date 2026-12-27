@@ -208,7 +208,8 @@ the syntax they are in, as `Pseudo::write` writes them.
   `tables.json`, or all four of `accents` (true or false), `share` (a
   whole number, not below 0), `open` and `close` (text).
 - A message that is written is its text. A tag in it, as `<b>`, is
-  written as it is and is not lengthened.
+  written as it is and is not lengthened. An address in brackets, as
+  `<ann@example.org>`, is no tag.
 - One that is not is `[kind]`: `share_out_of_bounds` (over 200),
   `bracket_too_long` (over 16 bytes of UTF-8), `bracket_character` (one of
   ``{}#'\|.<>:``, or U+0000 to U+001F or U+007F to U+009F) or
