@@ -417,3 +417,52 @@ those that come in, and signs these.
 - **Keys.** They are read through the port `Subscribers`, which the
   application answers from where it seals them. `signing_key` draws one.
 - `testkit`'s `FakeSubscribers` holds a test's, and keeps what it is told.
+
+## L3 `lunarlight-daemon` (+ `lunarlight-daemon-std`) (Rust only)
+
+- A program kept running by the machine it is on, for a person from their
+  sign-in or for the machine from its start: a unit of systemd, an agent or
+  a daemon of launchd, a task of Windows' Task Scheduler.
+- **Said once.** `Daemon` holds a name, an absolute program, arguments,
+  variables, a directory, an account, an output and a `Restart`, which is
+  `OnFailure` unless told. A manager that has no way to do one of them has
+  it refused `unsaid`: a task takes no variable, no output, no
+  `Restart::Always` and no account but Windows' two service accounts.
+- **Written.** `systemd::unit`, `launchd::property_list` and `task::task`
+  are functions that reach nothing. Each argument reaches the program as it
+  is: a unit quotes it and doubles `%` and `$`, a property list escapes XML,
+  and a task quotes it as Windows programs read a command line. A value with
+  no spelling, such as `%PATH%` in a task, is refused `unwritable`.
+- **Names** are ASCII letters, digits and `_` in parts with one `.` or `-`
+  between them, so none is an option, a path or a template to a manager.
+- **Whose it is.** A file's first line says who wrote it, with the SHA-256
+  of the rest, as `config`'s `Marker` marks one, and a task's `Source` says
+  the same. Anything else under the name is refused `foreign`: a file, a
+  link, a package's unit in another directory, a job launchd read from
+  another file. A file changed by hand is refused `changed` unless
+  `replacing_changes` says otherwise.
+- **Installed.** The definition is made only where nothing stands, or
+  written over the owner's own; the manager reads it and starts the program.
+  One that is there as it is said is left running, and started where it does
+  not run. One that differs is stopped, and waited for within a bound, before
+  its definition is replaced, so none runs by an old one beside a file that
+  says the new. Every step may be done again after a failure.
+- **Asked after.** `known` answers whose the definition is and a `State`:
+  whether the program runs, whether it starts again, and the status it ended
+  with. What `schtasks` says is read by number alone, as its words are in
+  Windows' own language.
+- **Removed.** The program is stopped and its definition taken away, where
+  it is the owner's.
+- `Commands` is the port that runs a manager's program, and `testkit`'s
+  `FakeCommands` answers for one. `daemon-std` runs `systemctl`,
+  `launchctl` or `schtasks` through no shell, for two minutes at most, reads
+  a mebibyte of what each writes, and finds which this machine has.
+- **A task goes through no file.** `schtasks` takes one from a file alone,
+  and whoever changes that file before it is read decides what the machine
+  runs. So Windows' own shell is handed the task on its input, by a command
+  that uses no module, with an environment that names no library.
+- Vectors under `vectors/daemon/`, fuzz target `daemon_write`. Task
+  Scheduler takes, runs and gives up a real task in CI's `windows` job;
+  systemd and launchd do so in `daemon-std`'s `tests/live.rs` where a person
+  asks for it. That a program comes back with a machine or a sign-in takes
+  one.

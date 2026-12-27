@@ -157,6 +157,8 @@ the areas.
   [`trace-grpc`](components/observing.md#trace): what native hosts share.
 - [`claim`](components/storage.md#claim): a lock held across processes, in a
   file that says who holds it.
+- [`daemon`](components/work.md#daemon): a program kept running by systemd,
+  launchd or Windows' Task Scheduler.
 - [`open`](components/web.md#open): a page of this machine, opened in the
   person's browser.
 

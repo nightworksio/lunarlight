@@ -17,7 +17,7 @@ lunarlight/
     lunarlight-store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-rustcrypto/ -crypto-native/ -crypto-webcrypto/ -aws/ -aws-lambda/ -feed/ -signature/
     lunarlight-port/ -yaml/ -toml/ -glob/ -sse/ -version/ -oauth/
-    lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -files-forge/ -claim/ -claim-std/ -shown/
+    lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -files-forge/ -claim/ -claim-std/ -daemon/ -daemon-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -browser/

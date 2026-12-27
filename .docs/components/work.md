@@ -13,6 +13,7 @@ bytes, and starts no task of its own.
 | [`signin`](#signin) | who a request is from: sessions and every sign-in | yes | | |
 | [`signin-mailer`](#signin-mailer) | the notices of a sign-in, sent as mail | yes | | |
 | [`webhook-sender`](#webhook-sender) | the webhooks you send, each subscriber's by itself | yes | | |
+| [`daemon`](#daemon) | a program kept running by systemd, launchd or Task Scheduler | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -191,3 +192,34 @@ Your subscribers and their keys stay in your own store, behind the port
 `Subscribers`. While you replace a key, both are valid. See the
 [crate README](../../crates/lunarlight-webhook-sender/README.md) and
 [the spec](../spec/l3-work.md).
+
+## `daemon`
+
+A tool that works beside its user is started with it and started again when
+it fails. You say what is to run once, and it is written for the manager the
+machine has:
+
+<!-- from: crates/lunarlight-daemon/src/lib.rs -->
+
+```rust
+let owner = Name::new("acme")?;
+let agent = Daemon::new(Name::new("nl.acme.agent")?, "/opt/acme/bin/agent")
+    .described("Acme's agent")
+    .arguments(["serve", "--title", "100% yours"]);
+
+let unit = systemd::unit(&agent, &owner, Scope::User)?;
+```
+
+[`daemon-std`](../../crates/lunarlight-daemon-std/README.md)'s `installer`
+finds the manager of this machine and installs the program, says whether it
+runs, and removes it again.
+
+Each definition carries your mark. A file, a unit of a package or a task
+that does not is left as it is, and so is one of yours that somebody changed
+by hand, unless you say otherwise.
+
+What a manager cannot do is refused and not left out: Task Scheduler sets no
+variable and keeps no output. Put no credential in a definition, as others
+may read it. See the [crate README](../../crates/lunarlight-daemon/README.md),
+[the spec](../spec/l3-work.md) and
+[`vectors/daemon`](../../vectors/daemon).
