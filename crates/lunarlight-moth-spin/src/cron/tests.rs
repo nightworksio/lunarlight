@@ -339,6 +339,24 @@ async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
     );
 }
 
+#[tokio::test]
+async fn a_job_of_an_interval_runs_once_for_the_last_instant_however_many_it_missed() {
+    let sqlite = Sqlite::in_memory().unwrap();
+    let ninety = lunarlight_schedule::Interval::minutes(90).unwrap();
+    let app = App::new(Ran::default())
+        .schedule("sweep", ninety, mark)
+        .unwrap();
+    let clock = FakeClock::at(at(0));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    // Midnight is one of its instants, so 04:30 is as well, and two more are
+    // between them.
+    clock.set(at(5 * 3_600));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    // Another instance of Spin that ticks at once finds it done.
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("sweep".to_owned(), due(16_200))]);
+}
+
 /// An application that consumes the queue `nudges`, each message done.
 fn nudged() -> App<Ran> {
     let handler = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
