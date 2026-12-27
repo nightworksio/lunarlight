@@ -36,12 +36,21 @@ tokio = { workspace = true, features = ["rt", "time"] }
 tokio-rustls.workspace = true
 
 [dev-dependencies]
+# The time the example of a TUF client renews at.
+jiff.workspace = true
 # A client's certificate and key in PEM, for a policy's identity.
 lunarlight-crypto.workspace = true
+# The example of a TUF client: what checks its signatures, and where it
+# holds what it trusts while it runs.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa"] }
+lunarlight-store.workspace = true
 # A host that takes a connection and never answers it, which a client's
 # time to connect is tested against.
 lunarlight-testkit = { workspace = true, features = ["silent"] }
+lunarlight-tuf.workspace = true
 rcgen.workspace = true
+# The version of a root the example of a TUF client trusts.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 
 [lints]
