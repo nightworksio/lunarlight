@@ -136,6 +136,11 @@ class Opened:
     body: object
     """Its body, as the transport streams it."""
 
+    def __repr__(self) -> str:
+        """Its status and its headers by name: a header's value or the body
+        may hold a credential."""
+        return f"Opened(status={self.status}, headers={list(self.headers)})"
+
     @property
     def content_type(self) -> str | None:
         """Its content type, where the answer says it."""
@@ -218,6 +223,11 @@ class Download:
     """Its content type, where the answer says it."""
     bytes: bytes
     """Its bytes."""
+
+    def __repr__(self) -> str:
+        """Its name, its content type and how many bytes it has."""
+        named = f"name={self.name!r}, content_type={self.content_type!r}"
+        return f"Download({named}, bytes={len(self.bytes)})"
 
 
 def _download(

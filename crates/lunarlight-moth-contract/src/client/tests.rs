@@ -72,6 +72,7 @@ fn each_language_s_client_is_its_operations_beside_its_types() {
         paths(Language::Rust),
         [
             "client.rs",
+            "finite.rs",
             "mod.rs",
             "types/mod.rs",
             "types/new_note.rs",
@@ -135,7 +136,7 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
     let files = written(Language::Rust);
     assert_eq!(
         text(&files, "mod.rs"),
-        "// Generated from a Moth application's contract. Edit the application, not this file.\n\npub mod client;\npub mod types;\n"
+        "// Generated from a Moth application's contract. Edit the application, not this file.\n\npub mod client;\nmod finite;\npub mod types;\n"
     );
     let client = text(&files, "client.rs");
     assert!(client.contains(
@@ -147,10 +148,10 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
     ));
     assert!(client.contains("query_(&mut target_, &[(\"draft\", &[draft])]);"));
     assert!(client.contains(
-        "::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;\n        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;"
+        "::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;\n        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;"
     ));
-    assert!(client.contains("struct FiniteBody;"));
-    assert!(client.contains("            method: \"POST\",\n            accept: \"application/json\",\n            target: target_,\n            body: Some(body_),\n"));
+    assert!(text(&files, "finite.rs").contains("pub(super) struct FiniteBody;"));
+    assert!(client.contains("            method: \"POST\",\n            route: \"/notes\",\n            accept: \"application/json\",\n            target: target_,\n            body: Some(body_),\n"));
     assert!(client.contains(
         "    pub async fn forget_note(&self, id: &str) -> Result<(), Error<T::Error>> {"
     ));
@@ -167,7 +168,8 @@ fn rust_writes_no_helper_it_does_not_call() {
     let files = Client::new(Language::Rust).files(&bare).unwrap();
     let client = text(&files, "client.rs");
     assert!(!client.contains("fn encoded_"));
-    assert!(!client.contains("struct FiniteBody;"));
+    assert!(files.iter().all(|file| file.path != "finite.rs"));
+    assert!(!text(&files, "mod.rs").contains("finite"));
     assert!(!client.contains("fn query_"));
     assert_eq!(
         text(&files, "types/mod.rs"),

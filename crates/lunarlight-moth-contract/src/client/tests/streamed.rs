@@ -122,7 +122,7 @@ fn each_client_answers_a_file_in_memory_or_hands_it_over_unread() {
     assert!(typescript.contains("async exportNote(id: string): Promise<Download> {"));
     assert!(typescript.contains("return await _download(_answer);"));
     assert!(typescript.contains("async downloadNote(id: string): Promise<Opened> {"));
-    assert!(typescript.contains("return _opened(_answer);"));
+    assert!(typescript.contains("return new Opened(_answer);"));
     assert!(typescript.contains(r#"headers: { accept: "*/*" },"#));
     assert!(typescript.contains("function _fileName(headers: Headers): string | undefined {"));
     assert!(!typescript.contains("export interface Events"));
@@ -264,7 +264,7 @@ fn a_client_of_a_file_in_memory_alone_writes_the_file_and_how_its_name_is_read()
 
     let files = written(Language::TypeScript);
     let typescript = text(&files, "client.ts");
-    assert!(typescript.contains("export interface Download {"));
+    assert!(typescript.contains("export class Download {"));
     assert!(typescript.contains("function _fileName(headers: Headers): string | undefined {"));
 
     let files = written(Language::Python);

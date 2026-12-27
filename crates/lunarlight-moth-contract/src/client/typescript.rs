@@ -45,14 +45,19 @@ export interface Invalid {
 export class ClientError extends Error {
   /** Its status. */
   readonly status: number;
-  /** Its body. */
-  readonly body: string;
+  /** Its body, which nothing prints: it may hold a credential. */
+  readonly #body: string;
 
   constructor(status: number, body: string, message = `the service answered ${status}`) {
     super(message);
     this.name = "ClientError";
     this.status = status;
-    this.body = body;
+    this.#body = body;
+  }
+
+  /** Its body. */
+  get body(): string {
+    return this.#body;
   }
 
   /**
@@ -185,29 +190,36 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: &[&Refusal])
 
 /// What a client of an operation that hands its answer over unread
 /// writes: the answer, and how one is made.
-const STREAMED: &str = r#"/** An answer whose body is handed over unread, as `fetch` streams it. */
-export interface Opened {
+const STREAMED: &str = r#"/**
+ * An answer whose body is handed over unread, as `fetch` streams it. Neither
+ * its headers nor its body are printed: either may hold a credential.
+ */
+export class Opened {
   /** Its status, a success. */
   readonly status: number;
-  /** Its headers. */
-  readonly headers: Headers;
   /** Its content type, where the answer says it. */
   readonly contentType: string | undefined;
   /** The name of the file its body is, as its `content-disposition` gives it, where it does. */
   readonly fileName: string | undefined;
-  /** Its body, as `fetch` streams it. */
-  readonly body: ReadableStream<Uint8Array> | null;
-}
+  readonly #answer: Response;
 
-/** The answer `answer`, its body unread. */
-function _opened(answer: Response): Opened {
-  return {
-    status: answer.status,
-    headers: answer.headers,
-    contentType: answer.headers.get("content-type") ?? undefined,
-    fileName: _fileName(answer.headers),
-    body: answer.body,
-  };
+  /** The answer `answer`, its body unread. */
+  constructor(answer: Response) {
+    this.status = answer.status;
+    this.contentType = answer.headers.get("content-type") ?? undefined;
+    this.fileName = _fileName(answer.headers);
+    this.#answer = answer;
+  }
+
+  /** Its headers. */
+  get headers(): Headers {
+    return this.#answer.headers;
+  }
+
+  /** Its body, as `fetch` streams it. */
+  get body(): ReadableStream<Uint8Array> | null {
+    return this.#answer.body;
+  }
 }"#;
 
 /// What a client of an operation that answers with a stream of events
@@ -226,7 +238,7 @@ export interface Events<E> {
 /** The stream of events of `answer`, each one's data of the type `name`. */
 function _events<E>(answer: Response, name: string): Events<E> {
   return {
-    opened: _opened(answer),
+    opened: new Opened(answer),
     read(data: string): E {
       let value: unknown;
       try {
@@ -244,23 +256,32 @@ function _events<E>(answer: Response, name: string): Events<E> {
 
 /// What a client of an operation that answers with a file in memory
 /// writes: the file, and how one is read.
-const DOWNLOAD: &str = r#"/** A file the service answered with, held in memory. */
-export interface Download {
+const DOWNLOAD: &str = r#"/** A file the service answered with, held in memory. Its bytes are not printed. */
+export class Download {
   /** Its name, as its `content-disposition` gives it, where it does. */
   readonly name: string | undefined;
   /** Its content type, where the answer says it. */
   readonly contentType: string | undefined;
+  readonly #bytes: Uint8Array;
+
+  /** The file `name` of the type `contentType`, of `bytes`. */
+  constructor(name: string | undefined, contentType: string | undefined, bytes: Uint8Array) {
+    this.name = name;
+    this.contentType = contentType;
+    this.#bytes = bytes;
+  }
+
   /** Its bytes. */
-  readonly bytes: Uint8Array;
+  get bytes(): Uint8Array {
+    return this.#bytes;
+  }
 }
 
 /** The file of `answer`, read whole. */
 async function _download(answer: Response): Promise<Download> {
-  return {
-    name: _fileName(answer.headers),
-    contentType: answer.headers.get("content-type") ?? undefined,
-    bytes: new Uint8Array(await answer.arrayBuffer()),
-  };
+  const contentType = answer.headers.get("content-type") ?? undefined;
+  const bytes = new Uint8Array(await answer.arrayBuffer());
+  return new Download(_fileName(answer.headers), contentType, bytes);
 }"#;
 
 /// What a client of an operation that answers with a file, or hands its
@@ -321,14 +342,19 @@ const CLIENT_ERROR: &str = r#"/**
 export class ClientError extends Error {
   /** Its status. */
   readonly status: number;
-  /** Its body. */
-  readonly body: string;
+  /** Its body, which nothing prints: it may hold a credential. */
+  readonly #body: string;
 
   constructor(status: number, body: string, message = `the service answered ${status}`) {
     super(message);
     this.name = "ClientError";
     this.status = status;
-    this.body = body;
+    this.#body = body;
+  }
+
+  /** Its body. */
+  get body(): string {
+    return this.#body;
   }"#;
 
 /// The doc of the union of every code of a refusal.
@@ -345,8 +371,8 @@ const REFUSED_ERROR: &str = r#"/**
 export class ClientError extends Error {
   /** Its status. */
   readonly status: number;
-  /** Its body. */
-  readonly body: string;
+  /** Its body, which nothing prints: it may hold a credential. */
+  readonly #body: string;
   /** The refusal its problem's `code` says, where the operation names it. */
   readonly refusal: Refusal | undefined;
 
@@ -359,8 +385,13 @@ export class ClientError extends Error {
     super(message);
     this.name = "ClientError";
     this.status = status;
-    this.body = body;
+    this.#body = body;
     this.refusal = refusal;
+  }
+
+  /** Its body. */
+  get body(): string {
+    return this.#body;
   }"#;
 
 /// The function that tells a refusal an operation names from any other
@@ -875,7 +906,7 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
             return;
         }
         Some(Held::Stream) => {
-            writer.line("return _opened(_answer);");
+            writer.line("return new Opened(_answer);");
             return;
         }
         None => {}

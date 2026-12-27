@@ -52,6 +52,22 @@ final class ClientError extends \RuntimeException
     }
 
     /**
+     * What `var_dump` and `print_r` show of it: its message, its status, and its
+     * body by its length, as it may hold a credential.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'message' => $this->getMessage(),
+            'status' => $this->status,
+            'body' => strlen($this->body),
+            'refusal' => $this->refusal,
+        ];
+    }
+
+    /**
      * The error of an answer that is not a success the operation names: of
      * the refusal among `$named` its problem's `code` says, where its status
      * is an error's.
@@ -84,6 +100,21 @@ final class ClientError extends \RuntimeException
         string $message,
     ) {
         parent::__construct($message);
+    }
+
+    /**
+     * What `var_dump` and `print_r` show of it: its message, its status, and its
+     * body by its length, as it may hold a credential.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'message' => $this->getMessage(),
+            'status' => $this->status,
+            'body' => strlen($this->body),
+        ];
     }";
 
 /// What ends `ClientError.php`: the reader of the places a `422` names.

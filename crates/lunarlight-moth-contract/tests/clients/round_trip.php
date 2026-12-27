@@ -230,9 +230,13 @@ $filing = new Fake([
 $filed = new Client($filing, 's3cret');
 $download = $filed->exportNote('n');
 holds($download == new Download("n\u{f6}te.txt", 'text/plain', 'a note'), 'the file was not read with its name and its content type');
+holds($download->__debugInfo() === ['name' => "n\u{f6}te.txt", 'contentType' => 'text/plain', 'bytes' => 6], 'the file is dumped as ' . print_r($download, true));
 holds($filing->sent[0][2]['accept'] === '*/*', 'the file was asked for as another media type');
 $opened = $filed->downloadNote('n');
 holds([$opened->fileName(), $opened->contentType(), $opened->body] === ['plain.txt', 'text/plain', 'a stream'], 'the streamed file was not handed over with its name');
+holds($opened->__debugInfo() === ['status' => 200, 'headers' => ['content-type', 'content-disposition']], 'the streamed file is dumped as ' . print_r($opened, true));
+$dumped = (new ClientError(500, 's3cret', 'off'))->__debugInfo();
+holds($dumped === ['message' => 'off', 'status' => 500, 'body' => 6, 'refusal' => null], 'an error is dumped as ' . var_export($dumped, true));
 try {
     $filed->exportNote('n');
     throw new RuntimeException('an answer of 404 was taken');

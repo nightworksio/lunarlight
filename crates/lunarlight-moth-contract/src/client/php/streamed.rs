@@ -109,6 +109,20 @@ final class Opened
     ) {
     }
 
+    /**
+     * What `var_dump` and `print_r` show of it: its status, and its headers by
+     * name, as a header's value or the body may hold a credential.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'status' => $this->status,
+            'headers' => array_keys($this->headers),
+        ];
+    }
+
     /** Its content type, where the answer says it. */
     public function contentType(): ?string
     {
@@ -136,6 +150,21 @@ final class Download
         public readonly ?string $contentType,
         public readonly string $bytes,
     ) {
+    }
+
+    /**
+     * What `var_dump` and `print_r` show of it: its name, its content type and
+     * how many bytes it has.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'name' => $this->name,
+            'contentType' => $this->contentType,
+            'bytes' => strlen($this->bytes),
+        ];
     }
 }";
 

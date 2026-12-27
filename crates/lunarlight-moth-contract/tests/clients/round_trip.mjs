@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inspect } from "node:util";
 
 const { Client, ClientError, IdempotencyKey } = await import(pathToFileURL(join(process.argv[2], "client.ts")).href);
 
@@ -44,7 +45,6 @@ async function fetch(input, init) {
   return new Response(body === "" ? null : body, { status, headers });
 }
 const client = new Client("https://service.test/", fetch, "s3cret");
-const { inspect } = await import("node:util");
 assert.ok(!inspect(client, { showHidden: true, depth: null }).includes("s3cret"));
 assert.ok(!JSON.stringify(client).includes("s3cret"));
 
@@ -179,6 +179,16 @@ assert.deepEqual(
   [opened.fileName, opened.contentType, await new Response(opened.body).text()],
   ["plain.txt", "text/plain", "a stream"],
 );
+// Neither the body of an answer nor the value of a header is printed.
+for (const [shown, secret] of [
+  [download, "97"],
+  [opened, "attachment"],
+  [new ClientError(500, "s3cret"), "s3cret"],
+]) {
+  const printed = `${inspect(shown, { depth: 9 })} ${JSON.stringify(shown)}`;
+  assert.ok(!printed.includes(secret), printed);
+}
+assert.equal(new ClientError(500, "s3cret").body, "s3cret");
 await assert.rejects(client.exportNote("n"), (error) => error instanceof ClientError && error.status === 404);
 
 answers.push(

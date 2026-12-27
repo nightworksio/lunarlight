@@ -20,11 +20,15 @@ use finite::FINITE;
 
 /// What `client.rs` holds before its operations: the request, the answer,
 /// the transport, the error and the client.
-const REQUEST: &str = r"/// A request, as a transport sends it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+const REQUEST: &str = r"/// A request, as a transport sends it. Its `Debug` shows its route in place
+/// of its target, and its body by its length: either may hold a credential.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Request {
     /// Its method, in upper case.
     pub method: &'static str,
+    /// The path of its operation as the contract writes it, each parameter
+    /// by its name.
+    pub route: &'static str,
     /// The media type it accepts in its answer, which the transport sends
     /// as `accept`.
     pub accept: &'static str,
@@ -39,10 +43,20 @@ const REQUEST_CREDENTIAL: &str = r"    /// The credential, where the operation i
     /// transport sends in the header [`Credential::header`] names.
     pub credential: Option<Credential>,";
 
+/// The request's `Debug`, up to the fields a contract may add.
+const REQUEST_DEBUG: &str = r#"impl ::std::fmt::Debug for Request {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("route", &self.route)
+            .field("accept", &self.accept)
+            .field("body", &self.body.as_ref().map(Vec::len))"#;
+
 /// What `client.rs` holds after the request and before its operations: the
 /// answer, the transport and the error.
-const OPENING: &str = r#"/// An answer, as a transport received it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+const OPENING: &str = r#"/// An answer, as a transport received it. Its `Debug` shows its headers by
+/// name and its body by its length: either may hold a credential.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Answer {
     /// Its status.
     pub status: u16,
@@ -50,6 +64,16 @@ pub struct Answer {
     pub headers: Vec<(String, String)>,
     /// Its body.
     pub body: Vec<u8>,
+}
+
+impl ::std::fmt::Debug for Answer {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Answer")
+            .field("status", &self.status)
+            .field("headers", &self.headers.iter().map(|(name, _)| name).collect::<Vec<_>>())
+            .field("body", &self.body.len())
+            .finish()
+    }
 }
 
 /// One place of a request's body that is off its type.
@@ -151,8 +175,9 @@ const REFUSED_SAID: &str = r#"            Self::Refused(refusal, _) => write!(f,
 
 /// What a client of an operation that answers with a file in memory
 /// writes: the file.
-const DOWNLOAD: &str = r"/// A file the service answered with, held in memory.
-#[derive(Debug, Clone, PartialEq, Eq)]
+const DOWNLOAD: &str = r#"/// A file the service answered with, held in memory. Its `Debug` shows its
+/// bytes by their number.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Download {
     /// Its name, as its `content-disposition` gives it, where it does.
     pub name: Option<String>,
@@ -160,7 +185,17 @@ pub struct Download {
     pub content_type: Option<String>,
     /// Its bytes.
     pub bytes: Vec<u8>,
-}";
+}
+
+impl ::std::fmt::Debug for Download {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Download")
+            .field("name", &self.name)
+            .field("content_type", &self.content_type)
+            .field("bytes", &self.bytes.len())
+            .finish()
+    }
+}"#;
 
 /// What a client of an operation that streams its answer or answers with
 /// a file writes: how it reads a header and the name of a file.
@@ -210,7 +245,7 @@ fn unescaped_(escaped: &str) -> Option<String> {
 /// What a client of an operation that streams its answer writes: the
 /// answer it hands over unread, and the transport that streams one.
 const STREAMS: &str = r#"/// An answer whose body the transport hands over unread, as it streams it.
-#[derive(Debug)]
+/// Its `Debug` shows its headers by name and nothing of its body.
 pub struct Opened<S> {
     /// Its status, a success.
     pub status: u16,
@@ -218,6 +253,15 @@ pub struct Opened<S> {
     pub headers: Vec<(String, String)>,
     /// Its body, as the transport streams it.
     pub body: S,
+}
+
+impl<S> ::std::fmt::Debug for Opened<S> {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Opened")
+            .field("status", &self.status)
+            .field("headers", &self.headers.iter().map(|(name, _)| name).collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<S> Opened<S> {
@@ -396,20 +440,17 @@ const REASONS: [(u16, &str); 16] = [
     (423, "locked"),
 ];
 
-/// The files of the client of `calls`: `mod.rs` and `client.rs`, and
-/// `types/mod.rs` where `untyped`, the contract naming no type; sent with
-/// a credential as `carrier` says where the contract has one.
+/// The files of the client of `calls`: `mod.rs` and `client.rs`,
+/// `finite.rs` where an operation sends a body, and `types/mod.rs` where
+/// `untyped`, the contract naming no type; sent with a credential as
+/// `carrier` says where the contract has one.
 pub(super) fn files(
     calls: &[Call<'_>],
     untyped: bool,
     carrier: Option<&Carrier>,
     refused: &[&Refusal],
 ) -> Vec<Source> {
-    let mut module = Writer::new(Language::Rust);
-    module.comment(HEADER);
-    module.blank();
-    module.line("pub mod client;");
-    module.line("pub mod types;");
+    let sent = calls.iter().any(|call| call.operation.body.is_some());
     let mut client = Writer::new(Language::Rust);
     client.comment(HEADER);
     client.blank();
@@ -421,7 +462,6 @@ pub(super) fn files(
         .iter()
         .any(|call| call.queried() || !call.path.is_empty());
     let queried = calls.iter().any(Call::queried);
-    let sent = calls.iter().any(|call| call.operation.body.is_some());
     let (streamed, read): (Vec<&Call<'_>>, Vec<&Call<'_>>) =
         calls.iter().partition(|call| call.streamed());
     if !streamed.is_empty() {
@@ -486,14 +526,13 @@ pub(super) fn files(
         client.blank();
         client.line(QUERY);
     }
-    if sent {
-        client.blank();
-        client.line(FINITE);
-    }
     let mut files = vec![
-        source("mod.rs", module.finish()),
+        source("mod.rs", modules(sent)),
         source("client.rs", client.finish()),
     ];
+    if sent {
+        files.push(source("finite.rs", finite()));
+    }
     if untyped {
         let mut types = Writer::new(Language::Rust);
         types.comment(HEADER);
@@ -510,6 +549,30 @@ fn source(path: &str, text: String) -> Source {
     }
 }
 
+/// The text of `mod.rs`, of a client that sends a body where `sent`.
+fn modules(sent: bool) -> String {
+    let mut module = Writer::new(Language::Rust);
+    module.comment(HEADER);
+    module.blank();
+    module.line("pub mod client;");
+    if sent {
+        module.line("mod finite;");
+    }
+    module.line("pub mod types;");
+    module.finish()
+}
+
+/// The text of `finite.rs`.
+fn finite() -> String {
+    let mut finite = Writer::new(Language::Rust);
+    finite.comment(HEADER);
+    finite.blank();
+    finite.module_doc("What a body is checked with before it is written.");
+    finite.blank();
+    finite.line(FINITE);
+    finite.finish()
+}
+
 /// Writes what `client.rs` holds before its operations: the request, the
 /// answer, the transport, the error, of a refusal where the contract
 /// names one, and the client, the credential where the contract has one, and
@@ -523,6 +586,15 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: bool, keys: 
         writer.line(keyed::RUST_FIELD);
     }
     writer.line("}");
+    writer.blank();
+    writer.line(REQUEST_DEBUG);
+    if carrier.is_some() {
+        writer.line("            .field(\"credential\", &self.credential)");
+    }
+    if keys {
+        writer.line("            .field(\"idempotency_key\", &self.idempotency_key)");
+    }
+    writer.line("            .finish_non_exhaustive()\n    }\n}");
     writer.blank();
     if keys {
         writer.line(keyed::RUST);
@@ -790,8 +862,24 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, key
         signature.join(", ")
     ));
     target(writer, call);
+    request(writer, call, credential, keys);
+    let transport = if credential.is_some() {
+        "transport"
+    } else {
+        "0"
+    };
+    received(writer, call, transport);
+    writer.close("}");
+}
+
+/// Writes the request of `call` as `request_`, its credential and its key as
+/// [`operation`] is told of them.
+fn request(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, keys: bool) {
+    let operation = call.operation;
     let body = if operation.body.is_some() {
-        writer.line("::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;");
+        writer.line(
+            "::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;",
+        );
         writer.line("let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;");
         "Some(body_)"
     } else {
@@ -803,6 +891,10 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, key
         literal(Language::Rust, operation.method.as_str())
     ));
     writer.line(&format!(
+        "route: {},",
+        literal(Language::Rust, operation.template())
+    ));
+    writer.line(&format!(
         "accept: {},",
         literal(Language::Rust, call.accept())
     ));
@@ -812,6 +904,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, key
         writer.line(credential);
     }
     if keys {
+        let key = variable(keyed::NAME);
         let sent = match operation.keyed {
             Some(Keyed::Required) => format!("Some({key}.clone())"),
             Some(Keyed::Optional) => format!("{key}.cloned()"),
@@ -820,13 +913,6 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, key
         writer.line(&format!("{key}: {sent},"));
     }
     writer.close("};");
-    let transport = if credential.is_some() {
-        "transport"
-    } else {
-        "0"
-    };
-    received(writer, call, transport);
-    writer.close("}");
 }
 
 /// The error of `answer_`, an answer of `call` that is not a success it

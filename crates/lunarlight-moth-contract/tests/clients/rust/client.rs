@@ -2,11 +2,15 @@
 
 //! The service's operations, over a transport of the caller's.
 
-/// A request, as a transport sends it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A request, as a transport sends it. Its `Debug` shows its route in place
+/// of its target, and its body by its length: either may hold a credential.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Request {
     /// Its method, in upper case.
     pub method: &'static str,
+    /// The path of its operation as the contract writes it, each parameter
+    /// by its name.
+    pub route: &'static str,
     /// The media type it accepts in its answer, which the transport sends
     /// as `accept`.
     pub accept: &'static str,
@@ -21,6 +25,19 @@ pub struct Request {
     /// The key the request is named by, where the caller gave one, which the
     /// transport sends as `idempotency-key`.
     pub idempotency_key: Option<IdempotencyKey>,
+}
+
+impl ::std::fmt::Debug for Request {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("route", &self.route)
+            .field("accept", &self.accept)
+            .field("body", &self.body.as_ref().map(Vec::len))
+            .field("credential", &self.credential)
+            .field("idempotency_key", &self.idempotency_key)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The name of one request, by which the service carries it out once however
@@ -64,8 +81,9 @@ impl IdempotencyKey {
     }
 }
 
-/// An answer, as a transport received it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An answer, as a transport received it. Its `Debug` shows its headers by
+/// name and its body by its length: either may hold a credential.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Answer {
     /// Its status.
     pub status: u16,
@@ -73,6 +91,16 @@ pub struct Answer {
     pub headers: Vec<(String, String)>,
     /// Its body.
     pub body: Vec<u8>,
+}
+
+impl ::std::fmt::Debug for Answer {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Answer")
+            .field("status", &self.status)
+            .field("headers", &self.headers.iter().map(|(name, _)| name).collect::<Vec<_>>())
+            .field("body", &self.body.len())
+            .finish()
+    }
 }
 
 /// One place of a request's body that is off its type.
@@ -193,7 +221,7 @@ impl ::std::fmt::Debug for Credential {
 }
 
 /// An answer whose body the transport hands over unread, as it streams it.
-#[derive(Debug)]
+/// Its `Debug` shows its headers by name and nothing of its body.
 pub struct Opened<S> {
     /// Its status, a success.
     pub status: u16,
@@ -201,6 +229,15 @@ pub struct Opened<S> {
     pub headers: Vec<(String, String)>,
     /// Its body, as the transport streams it.
     pub body: S,
+}
+
+impl<S> ::std::fmt::Debug for Opened<S> {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Opened")
+            .field("status", &self.status)
+            .field("headers", &self.headers.iter().map(|(name, _)| name).collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<S> Opened<S> {
@@ -244,8 +281,9 @@ pub struct Events<S, E> {
     event: ::std::marker::PhantomData<fn() -> E>,
 }
 
-/// A file the service answered with, held in memory.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A file the service answered with, held in memory. Its `Debug` shows its
+/// bytes by their number.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Download {
     /// Its name, as its `content-disposition` gives it, where it does.
     pub name: Option<String>,
@@ -253,6 +291,16 @@ pub struct Download {
     pub content_type: Option<String>,
     /// Its bytes.
     pub bytes: Vec<u8>,
+}
+
+impl ::std::fmt::Debug for Download {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("Download")
+            .field("name", &self.name)
+            .field("content_type", &self.content_type)
+            .field("bytes", &self.bytes.len())
+            .finish()
+    }
 }
 
 impl<T: Transport> Client<T> {
@@ -266,6 +314,7 @@ impl<T: Transport> Client<T> {
         query_(&mut target_, &[("version", version.as_slice())]);
         let request_ = Request {
             method: "GET",
+            route: "/notes/{id}",
             accept: "application/json",
             target: target_,
             body: None,
@@ -286,10 +335,11 @@ impl<T: Transport> Client<T> {
         let mut target_ = String::new();
         target_.push_str("/notes");
         query_(&mut target_, &[("draft", &[draft])]);
-        ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
+        ::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;
         let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
         let request_ = Request {
             method: "POST",
+            route: "/notes",
             accept: "application/json",
             target: target_,
             body: Some(body_),
@@ -312,6 +362,7 @@ impl<T: Transport> Client<T> {
         target_.push_str(&encoded_(id));
         let request_ = Request {
             method: "DELETE",
+            route: "/notes/{id}",
             accept: "application/json",
             target: target_,
             body: None,
@@ -333,10 +384,11 @@ impl<T: Transport> Client<T> {
         target_.push_str("/shapes/");
         target_.push_str(&encoded_(name));
         target_.push_str(":draw");
-        ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
+        ::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;
         let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
         let request_ = Request {
             method: "PUT",
+            route: "/shapes/{name}:draw",
             accept: "application/json",
             target: target_,
             body: Some(body_),
@@ -359,6 +411,7 @@ impl<T: Transport> Client<T> {
         target_.push_str(&encoded_(name));
         let request_ = Request {
             method: "GET",
+            route: "/shapes/{name}",
             accept: "application/json",
             target: target_,
             body: None,
@@ -382,6 +435,7 @@ impl<T: Transport> Client<T> {
         target_.push_str("/archive");
         let request_ = Request {
             method: "POST",
+            route: "/notes/{id}/archive",
             accept: "application/json",
             target: target_,
             body: None,
@@ -408,6 +462,7 @@ impl<T: Transport> Client<T> {
         query_(&mut target_, &[("tag", tag), ("not", not)]);
         let request_ = Request {
             method: "GET",
+            route: "/notes",
             accept: "application/json",
             target: target_,
             body: None,
@@ -431,6 +486,7 @@ impl<T: Transport> Client<T> {
         target_.push_str("/export");
         let request_ = Request {
             method: "GET",
+            route: "/notes/{id}/export",
             accept: "*/*",
             target: target_,
             body: None,
@@ -456,6 +512,7 @@ impl<T: Transport> Client<T> {
         target_.push_str("/notebook");
         let request_ = Request {
             method: "GET",
+            route: "/notebook",
             accept: "application/json",
             target: target_,
             body: None,
@@ -475,10 +532,11 @@ impl<T: Transport> Client<T> {
     pub async fn replace_notes(&self, body: &[super::types::NewNote]) -> Result<ReplaceNotesAnswer, Error<T::Error>> {
         let mut target_ = String::new();
         target_.push_str("/notebook");
-        ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
+        ::serde::Serialize::serialize(body, super::finite::FiniteBody).map_err(Error::Json)?;
         let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
         let request_ = Request {
             method: "PUT",
+            route: "/notebook",
             accept: "application/json",
             target: target_,
             body: Some(body_),
@@ -503,6 +561,7 @@ impl<T: Transport> Client<T> {
         target_.push_str("/picture");
         let request_ = Request {
             method: "GET",
+            route: "/notes/{id}/picture",
             accept: "image/png",
             target: target_,
             body: None,
@@ -532,6 +591,7 @@ impl<T: Transport> Client<T> {
         target_.push_str("/ship");
         let request_ = Request {
             method: "POST",
+            route: "/notes/{id}/ship",
             accept: "application/json",
             target: target_,
             body: None,
@@ -560,6 +620,7 @@ impl<T: Transport> Client<T> {
         query_(&mut target_, &[("to", to.as_slice())]);
         let request_ = Request {
             method: "POST",
+            route: "/notes/{id}/copy",
             accept: "application/json",
             target: target_,
             body: None,
@@ -585,6 +646,7 @@ impl<T: Streams> Client<T> {
         target_.push_str("/events");
         let request_ = Request {
             method: "GET",
+            route: "/notes/{id}/events",
             accept: "text/event-stream",
             target: target_,
             body: None,
@@ -608,6 +670,7 @@ impl<T: Streams> Client<T> {
         target_.push_str("/download");
         let request_ = Request {
             method: "GET",
+            route: "/notes/{id}/download",
             accept: "*/*",
             target: target_,
             body: None,
@@ -768,207 +831,5 @@ fn query_(target: &mut String, pairs: &[(&str, &[&str])]) {
             target.push_str(&encoded_(value));
             first = false;
         }
-    }
-}
-
-/// What a body is checked with before it is written: a number that is not
-/// finite is refused, as JSON has no way to write one and `serde_json`
-/// writes `null` in its place.
-#[derive(Clone, Copy)]
-struct FiniteBody;
-
-impl FiniteBody {
-    fn number(value: f64) -> Result<(), ::serde_json::Error> {
-        if value.is_finite() {
-            Ok(())
-        } else {
-            Err(<::serde_json::Error as ::serde::ser::Error>::custom(
-                "a number of the body is not finite",
-            ))
-        }
-    }
-}
-
-impl ::serde::Serializer for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-    type SerializeSeq = Self;
-    type SerializeTuple = Self;
-    type SerializeTupleStruct = Self;
-    type SerializeTupleVariant = Self;
-    type SerializeMap = Self;
-    type SerializeStruct = Self;
-    type SerializeStructVariant = Self;
-
-    fn serialize_bool(self, _: bool) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_i8(self, _: i8) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_i16(self, _: i16) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_i32(self, _: i32) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_i64(self, _: i64) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_u8(self, _: u8) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_u16(self, _: u16) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_u32(self, _: u32) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_u64(self, _: u64) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_f32(self, value: f32) -> Result<(), Self::Error> {
-        Self::number(f64::from(value))
-    }
-    fn serialize_f64(self, value: f64) -> Result<(), Self::Error> {
-        Self::number(value)
-    }
-    fn serialize_char(self, _: char) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_str(self, _: &str) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_bytes(self, _: &[u8]) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_none(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_some<T: ?Sized + ::serde::Serialize>(self, value: &T) -> Result<(), Self::Error> {
-        value.serialize(self)
-    }
-    fn serialize_unit(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_unit_struct(self, _: &'static str) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Result<(), Self::Error> {
-        Ok(())
-    }
-    fn serialize_newtype_struct<T: ?Sized + ::serde::Serialize>(self, _: &'static str, value: &T) -> Result<(), Self::Error> {
-        value.serialize(self)
-    }
-    fn serialize_newtype_variant<T: ?Sized + ::serde::Serialize>(self, _: &'static str, _: u32, _: &'static str, value: &T) -> Result<(), Self::Error> {
-        value.serialize(self)
-    }
-    fn serialize_seq(self, _: Option<usize>) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-    fn serialize_tuple(self, _: usize) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-    fn serialize_map(self, _: Option<usize>) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Self::Error> {
-        Ok(self)
-    }
-}
-
-impl ::serde::ser::SerializeSeq for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_element<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl ::serde::ser::SerializeTuple for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_element<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl ::serde::ser::SerializeTupleStruct for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl ::serde::ser::SerializeTupleVariant for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl ::serde::ser::SerializeMap for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_key<T: ?Sized + ::serde::Serialize>(&mut self, key: &T) -> Result<(), Self::Error> {
-        key.serialize(*self)
-    }
-    fn serialize_value<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl ::serde::ser::SerializeStruct for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, _: &'static str, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl ::serde::ser::SerializeStructVariant for FiniteBody {
-    type Ok = ();
-    type Error = ::serde_json::Error;
-
-    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, _: &'static str, value: &T) -> Result<(), Self::Error> {
-        value.serialize(*self)
-    }
-    fn end(self) -> Result<(), Self::Error> {
-        Ok(())
     }
 }

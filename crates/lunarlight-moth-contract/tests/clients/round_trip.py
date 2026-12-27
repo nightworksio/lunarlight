@@ -193,9 +193,12 @@ filing = Fake(
 filed = Client(filing, "s3cret")
 download = filed.export_note("n")
 assert download == Download("n\u00f6te.txt", "text/plain", b"a note"), download
+assert repr(download) == "Download(name='n\u00f6te.txt', content_type='text/plain', bytes=6)", repr(download)
 assert filing.sent[0][2]["accept"] == "*/*", filing.sent[0]
 opened = filed.download_note("n")
 assert (opened.file_name, opened.content_type, opened.body) == ("plain.txt", "text/plain", b"a stream"), opened
+assert repr(opened) == "Opened(status=200, headers=['content-type', 'content-disposition'])", repr(opened)
+assert "s3cret" not in repr(ClientError(500, b"s3cret", "off")), "an error prints its body"
 try:
     filed.export_note("n")
 except ClientError as error:

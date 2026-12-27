@@ -1,6 +1,6 @@
 //! What a client in Rust checks a body's numbers with, before it writes
-//! the body: the text of its serializer, which `client.rs` ends with
-//! where an operation sends a body.
+//! the body: the text of its serializer, which `finite.rs` holds where an
+//! operation sends a body.
 
 /// The checker of a body's numbers, which `serde_json` would write as
 /// `null` where one is not finite.
@@ -8,7 +8,7 @@ pub(super) const FINITE: &str = r#"/// What a body is checked with before it is 
 /// finite is refused, as JSON has no way to write one and `serde_json`
 /// writes `null` in its place.
 #[derive(Clone, Copy)]
-struct FiniteBody;
+pub(super) struct FiniteBody;
 
 impl FiniteBody {
     fn number(value: f64) -> Result<(), ::serde_json::Error> {

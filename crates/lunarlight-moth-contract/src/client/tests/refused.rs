@@ -117,12 +117,15 @@ fn a_client_that_tells_refusals_apart_reads_the_places_a_422_names_too() {
         let file = refusing_text(language, path);
         assert_eq!(file.matches(reader).count(), 1, "{language:?} {path}");
     }
-    // The reader follows the constructor in TypeScript, and what tells a
-    // refusal apart in PHP, each a blank line after it.
+    // The reader follows the body's in TypeScript, and what tells a
+    // refusal apart in PHP, or what a dump shows where there is none to tell,
+    // each a blank line after it.
     let typescript = refusing_text(Language::TypeScript, "client.ts");
-    assert!(typescript.contains(
-        "    this.refusal = refusal;\n  }\n\n  /**\n   * The places of the request's body"
-    ));
+    assert!(
+        typescript.contains(
+            "    return this.#body;\n  }\n\n  /**\n   * The places of the request's body"
+        )
+    );
     let reader = "    }\n\n    /**\n     * The places of the request's body";
     let end = "        return ['errors' => $places, 'cut' => $cut];\n    }\n}";
     let php = refusing_text(Language::Php, "ClientError.php");
@@ -132,6 +135,8 @@ fn a_client_that_tells_refusals_apart_reads_the_places_a_422_names_too() {
     assert!(php.contains(end));
     let files = written(Language::Php);
     let plain = text(&files, "ClientError.php");
-    assert!(plain.contains(&format!("        parent::__construct($message);\n{reader}")));
+    assert!(plain.contains(&format!(
+        "            'body' => strlen($this->body),\n        ];\n{reader}"
+    )));
     assert!(plain.contains(end));
 }

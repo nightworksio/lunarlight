@@ -880,3 +880,45 @@ fn the_rust_client_asks_for_the_content_type_of_a_file_of_one() {
     );
     assert!(sent[0].credential.is_some());
 }
+
+#[test]
+fn the_rust_client_prints_no_body_no_header_s_value_and_no_target() {
+    let answer = |body: &str| Answer {
+        status: 200,
+        headers: vec![("x-token".to_owned(), "given".to_owned())],
+        body: body.as_bytes().to_vec(),
+    };
+    let shown = r#"status: 200, headers: ["x-token"]"#;
+    assert_eq!(
+        format!("{:?}", answer("given")),
+        format!("Answer {{ {shown}, body: 5 }}")
+    );
+    let client = client(vec![answer("given"), answer("given"), answer("{}")]);
+    let opened = answered(client.download_note("given")).unwrap().unwrap();
+    assert_eq!(format!("{opened:?}"), format!("Opened {{ {shown}, .. }}"));
+    let download = answered(client.export_note("given")).unwrap().unwrap();
+    assert_eq!(
+        format!("{download:?}"),
+        "Download { name: None, content_type: None, bytes: 5 }"
+    );
+    let new = types::NewNote {
+        text: "given".to_owned(),
+    };
+    let unread = answered(client.write_note("given", &new)).unwrap();
+    assert!(matches!(unread, Err(rust::Error::Json(_))), "{unread:?}");
+    let sent = client
+        .transport
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    assert_eq!(sent[2].target, "/notes?draft=given");
+    assert_eq!(
+        format!("{:?} {:?}", sent[1], sent[2]),
+        concat!(
+            r#"Request { method: "GET", route: "/notes/{id}/export", accept: "*/*", body: None, "#,
+            "credential: Some(Credential([REDACTED])), idempotency_key: None, .. } ",
+            r#"Request { method: "POST", route: "/notes", accept: "application/json", "#,
+            "body: Some(16), credential: Some(Credential([REDACTED])), idempotency_key: None, .. }",
+        )
+    );
+}
