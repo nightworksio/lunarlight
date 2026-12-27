@@ -14,6 +14,12 @@
 //! connects, and [`SystemResolver`]. [`Blocking`] is a WebSocket for a
 //! caller with no runtime of its own, each call blocking until it is done.
 //!
+//! [`TunnelProxy`] is the other side: a proxy whose clients ask for tunnels
+//! with HTTP's `CONNECT`, each judged by a policy, dialled to the addresses
+//! that were judged and copied both ways, every step within a bound. It
+//! never leads back to this machine unless the policy names the host, and
+//! what it tells its application of each connection holds no secret.
+//!
 //! What a connection made here keeps:
 //!
 //! - **The addresses the policy checked.** A dial held to addresses
@@ -80,6 +86,7 @@ mod native;
 mod race;
 mod socket;
 mod stream;
+mod tunnels;
 mod wire;
 
 use lunarlight_egress::{Egress, Policy};
@@ -87,6 +94,7 @@ use lunarlight_egress::{Egress, Policy};
 pub use blocking::Blocking;
 pub use lunarlight_native::{BuildError, SystemResolver};
 pub use native::Native;
+pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
 
 /// Connections that are made where `policy` allows and nowhere else,
 /// looking names up as this machine does.

@@ -12,4 +12,6 @@ mod proxy;
 #[cfg(test)]
 mod stream;
 #[cfg(test)]
+mod tunnels;
+#[cfg(test)]
 mod websocket;

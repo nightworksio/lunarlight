@@ -23,6 +23,10 @@ lunarlight-http.workspace = true
 # The TLS a policy asks for, its proxies, why it cannot be kept, and the
 # system resolver, which every native adapter shares.
 lunarlight-native = { workspace = true, features = ["policy"] }
+# Whether an accept failed as its own client gave up on it.
+lunarlight-places.workspace = true
+# The race of an accept against the word to stop.
+lunarlight-port.workspace = true
 # The keys a WebSocket masks its frames with, from this machine's own
 # source unless the application hands over another.
 lunarlight-rand = { workspace = true, features = ["system"] }
@@ -32,8 +36,9 @@ lunarlight-secret.workspace = true
 lunarlight-socket.workspace = true
 # The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
 sha1.workspace = true
-# `rt` is the runtime a `Blocking` socket owns.
-tokio = { workspace = true, features = ["io-util", "net", "rt", "time"] }
+# `rt` is the runtime a `Blocking` socket owns and what a tunnel's task is
+# spawned on, and `sync` the places a proxy's clients take.
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 tokio-rustls.workspace = true
 zeroize.workspace = true
 
@@ -46,7 +51,7 @@ rcgen.workspace = true
 rustls.workspace = true
 # A multi-threaded runtime, whose workers and `block_on` a `Blocking` call
 # is made on in its tests.
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 # The other end of each connection a test makes: a TLS server, and a
 # WebSocket's, written by others than this crate's frames, so each suite
 # holds them to another reading of RFC 6455.
