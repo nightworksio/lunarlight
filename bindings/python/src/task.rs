@@ -10,8 +10,9 @@ use crate::failure::{answered, guarded};
 
 /// What an operation that may ask the host answers once it is done.
 pub(crate) enum Asked {
-    /// A message written, as JSON.
-    #[cfg(feature = "messageformat")]
+    /// A text: a message written, or what a policy lets be connected to, each
+    /// as JSON.
+    #[cfg(any(feature = "egress", feature = "messageformat"))]
     Written(Asking<String>),
     /// A delivery accepted once.
     #[cfg(feature = "webhook")]
@@ -59,13 +60,8 @@ impl Task {
             .take();
         let asked = guarded(|| held.ok_or_else(spent))?;
         match asked {
-            #[cfg(feature = "messageformat")]
-            Asked::Written(task) => {
-                let step = answered(|| task.answer(answer))?;
-                stepped(py, step, Asked::Written, |py, text| {
-                    Ok(pyo3::types::PyString::new(py, &text).into_any().unbind())
-                })
-            }
+            #[cfg(any(feature = "egress", feature = "messageformat"))]
+            Asked::Written(task) => written(py, answered(|| task.answer(answer))?),
             #[cfg(feature = "webhook")]
             Asked::Accepted(task) => {
                 let step = answered(|| task.answer(answer))?;
@@ -82,6 +78,14 @@ impl Task {
             }
         }
     }
+}
+
+/// What `step` comes to, as Python is handed it, where it answers a text.
+#[cfg(any(feature = "egress", feature = "messageformat"))]
+pub(crate) fn written(py: Python<'_>, step: Step<String>) -> PyResult<Py<PyAny>> {
+    stepped(py, step, Asked::Written, |py, text| {
+        Ok(pyo3::types::PyString::new(py, &text).into_any().unbind())
+    })
 }
 
 /// What `step` comes to, as Python is handed it: the answer `done` makes

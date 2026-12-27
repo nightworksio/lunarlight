@@ -23,7 +23,8 @@ among them.
 
 Python's packages are `lunarlight-redact`, `lunarlight-webhook`,
 `lunarlight-statement`, `lunarlight-messageformat`, `lunarlight-locale`,
-`lunarlight-trace`, `lunarlight-cloudevents` and `lunarlight-doctor`.
+`lunarlight-trace`, `lunarlight-cloudevents`, `lunarlight-doctor` and
+`lunarlight-egress`.
 Beside them is `lunarlight-secret`, a secret of Python's own that nothing
 prints.
 

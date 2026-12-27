@@ -8,7 +8,7 @@ use lunarlight_bridge::messageformat as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
-use crate::task::{Asked, stepped};
+use crate::task::written;
 
 /// Adds the classes and functions of `messageformat` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -53,10 +53,7 @@ impl Message {
     /// The message written as the JSON `request` asks: the answer as JSON,
     /// or a `Task` where it asks the host for a function's call.
     fn format(&self, py: Python<'_>, request: &str) -> PyResult<Py<PyAny>> {
-        let step = answered(|| self.0.format(request))?;
-        stepped(py, step, Asked::Written, |py, text| {
-            Ok(pyo3::types::PyString::new(py, &text).into_any().unbind())
-        })
+        written(py, answered(|| self.0.format(request))?)
     }
 }
 

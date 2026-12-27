@@ -9,7 +9,7 @@
 //! it is dropped: a credential is left in no memory the allocator hands
 //! out again.
 
-#[cfg(feature = "trace")]
+#[cfg(any(feature = "egress", feature = "trace"))]
 pub(crate) use bounds::{Bounds, bound};
 #[cfg(any(feature = "redact", feature = "webhook"))]
 pub(crate) use lunarlight_bridge::secret::held;
@@ -48,7 +48,7 @@ mod names {
 /// The secrets a package hands with the hosts each is bound to, for the calls
 /// that say whether a connection may take a secret where it leads: a handle
 /// made without them goes anywhere.
-#[cfg(feature = "trace")]
+#[cfg(any(feature = "egress", feature = "trace"))]
 mod bounds {
     use lunarlight_bridge::Failure;
     use lunarlight_bridge::secret::Secret;

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling>=1.33.0,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lunarlight-egress"
+version = "0.0.0"
+description = "Where a connection may be made, judged by a policy before it is made, with the engine of Lunarlight's egress"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+authors = [{ name = "NightWorksIO" }]
+# Nothing is published before 0.1.0 (SPEC 1.5): PyPI refuses a package that
+# says this, and release.yml uploads nothing while one does.
+classifiers = ["Private :: Do Not Upload", "Programming Language :: Python :: 3", "Typing :: Typed"]
+dependencies = ["lunarlight-native==0.0.0", "lunarlight-secret==0.0.0"]
+
+[project.urls]
+Repository = "https://github.com/nightworksio/lunarlight"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lunarlight"]

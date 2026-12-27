@@ -21,6 +21,9 @@ Each component is behind a feature of its name, as in the bridge:
   batch and HTTP, and written as each;
 - `doctor`: a doctor's report, from what its checks found, and its
   renderings;
+- `egress`: a dial and a WebSocket's handshake judged by a policy of
+  where a connection may lead, every name looked up by the host's own
+  resolver, asked through the question loop;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
@@ -78,8 +81,9 @@ quote nothing it said.
 ## The question loop
 
 An operation that may ask the host, writing a message with the
-application's own functions, accepting a delivery once or releasing
-it, answers its answer, or a `Task` where it asks.
+application's own functions, accepting a delivery once or releasing it,
+or judging a connection whose host is a name, answers its answer, or a
+`Task` where it asks.
 
 The package reads the task's `question`, JSON that names the port and
 the call, asks the application's port, and hands the answer,

@@ -19,6 +19,9 @@
 //!   batch and HTTP, and written as each;
 //! - `doctor`: a doctor's report, from what its checks found, and its
 //!   renderings;
+//! - `egress`: a dial and a WebSocket's handshake judged by a policy of
+//!   where a connection may lead, every name looked up by the host's own
+//!   resolver, asked through the question loop;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -76,8 +79,9 @@
 //! # The question loop
 //!
 //! An operation that may ask the host, writing a message with the
-//! application's own functions, accepting a delivery once or releasing
-//! it, answers its answer, or a `Task` where it asks.
+//! application's own functions, accepting a delivery once or releasing it,
+//! or judging a connection whose host is a name, answers its answer, or a
+//! `Task` where it asks.
 //!
 //! The package reads the task's `question`, JSON that names the port and
 //! the call, asks the application's port, and hands the answer,
@@ -114,6 +118,8 @@ mod clock;
 mod cloudevents;
 #[cfg(feature = "doctor")]
 mod doctor;
+#[cfg(feature = "egress")]
+mod egress;
 mod failure;
 #[cfg(feature = "locale")]
 mod locale;
@@ -123,11 +129,16 @@ mod messageformat;
 mod redact;
 #[cfg(feature = "secret")]
 mod secret;
-#[cfg(any(feature = "doctor", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 mod secrets;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(any(feature = "messageformat", feature = "webhook"))]
+#[cfg(any(feature = "egress", feature = "messageformat", feature = "webhook"))]
 mod task;
 #[cfg(feature = "trace")]
 mod trace;
@@ -149,6 +160,8 @@ fn versions() -> String {
         "cloudevents",
         #[cfg(feature = "doctor")]
         "doctor",
+        #[cfg(feature = "egress")]
+        "egress",
         #[cfg(feature = "locale")]
         "locale",
         #[cfg(feature = "messageformat")]
@@ -182,12 +195,14 @@ fn versions() -> String {
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("Failure", module.py().get_type::<failure::Failure>())?;
     module.add_function(wrap_pyfunction!(versions, module)?)?;
-    #[cfg(any(feature = "messageformat", feature = "webhook"))]
+    #[cfg(any(feature = "egress", feature = "messageformat", feature = "webhook"))]
     module.add_class::<task::Task>()?;
     #[cfg(feature = "cloudevents")]
     cloudevents::register(module)?;
     #[cfg(feature = "doctor")]
     doctor::register(module)?;
+    #[cfg(feature = "egress")]
+    egress::register(module)?;
     #[cfg(feature = "locale")]
     locale::register(module)?;
     #[cfg(feature = "messageformat")]

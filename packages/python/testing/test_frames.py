@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from lunarlight.doctor import Check, Evidence, Report, Status
+from lunarlight.egress import Egress, Opened
 from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
 from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
@@ -36,7 +37,18 @@ from lunarlight.webhook import (
 )
 from lunarlight_testing import held_in_frames
 
-PACKAGES = ("cloudevents", "doctor", "locale", "messageformat", "redact", "secret", "statement", "trace", "webhook")
+PACKAGES = (
+    "cloudevents",
+    "doctor",
+    "egress",
+    "locale",
+    "messageformat",
+    "redact",
+    "secret",
+    "statement",
+    "trace",
+    "webhook",
+)
 
 VALUE = "hunter2-made-for-this-test-of-every-frame"
 HELD = Secret.named("API_TOKEN", VALUE)
@@ -52,6 +64,10 @@ def reported() -> None:
         "token", "A token", Status.FAIL, "It is old.", "It ends.", "Renew it.", None, [Evidence("seen", TEXT)]
     )
     Report("notes", [check]).text()
+
+
+def looked_up(host: str) -> list[str]:
+    return ["192.88.99.10"]
 
 
 def refused(call: Callable[[], object]) -> None:
@@ -99,6 +115,9 @@ CALLS: dict[str, Callable[[], object]] = {
     "doctor.Check.__init__": reported,
     "doctor.Evidence.__init__": reported,
     "doctor.Report.__init__": reported,
+    "egress.Egress.dialing": lambda: Egress().dialing("api.out-there", 443, looked_up, tls=True, writes=[HELD]),
+    "egress.Egress.opening": lambda: Egress().opening("wss://api.out-there/", looked_up, headers=[("a", TEXT)]),
+    "egress.Opened.__init__": lambda: Opened(TEXT, None),
     "redact.Redactor.__init__": lambda: Redactor(known=[HELD], handed=[HELD], marker_key=HELD),
     "redact.Gate.__init__": lambda: Gate([HELD]),
     "redact.Learned.__init__": lambda: Learned(8, known=[HELD], marker_key=HELD),

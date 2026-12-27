@@ -42,6 +42,28 @@ class Report:
     def code_quality(self, unplaced: str | None) -> str: ...
     def annotations(self, unplaced: str | None) -> str: ...
 
+# egress
+
+@final
+class Egress:
+    def __init__(self, policy: str) -> None: ...
+    def dialing(
+        self,
+        dial: str,
+        values: list[str],
+        names: list[str | None],
+        bounds: list[tuple[list[str], bool] | None],
+    ) -> str | Task: ...
+    def opening(
+        self,
+        handshake: str,
+        values: list[str],
+        names: list[str | None],
+        bounds: list[tuple[list[str], bool] | None],
+    ) -> str | Task: ...
+
+def egress_internal_ranges() -> str: ...
+
 # locale
 
 @final

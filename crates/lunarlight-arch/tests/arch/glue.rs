@@ -305,6 +305,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/python/src/clock.rs", 100),
     ("bindings/python/src/cloudevents.rs", 100),
     ("bindings/python/src/doctor.rs", 150),
+    ("bindings/python/src/egress.rs", 150),
     ("bindings/python/src/failure.rs", 100),
     ("bindings/python/src/lib.rs", 250),
     ("bindings/python/src/locale.rs", 300),

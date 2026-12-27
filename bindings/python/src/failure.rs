@@ -14,6 +14,7 @@ pyo3::create_exception!(
 #[cfg(any(
     feature = "cloudevents",
     feature = "doctor",
+    feature = "egress",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -25,6 +26,7 @@ pub(crate) use raising::guarded;
 
 #[cfg(any(
     feature = "doctor",
+    feature = "egress",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -38,6 +40,7 @@ pub(crate) use raising::answered;
 #[cfg(any(
     feature = "cloudevents",
     feature = "doctor",
+    feature = "egress",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -74,6 +77,7 @@ mod raising {
     /// told as [`guarded`] tells it.
     #[cfg(any(
         feature = "doctor",
+        feature = "egress",
         feature = "locale",
         feature = "messageformat",
         feature = "redact",

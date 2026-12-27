@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "lunarlight-cloudevents",
     "lunarlight-doctor",
+    "lunarlight-egress",
     "lunarlight-locale",
     "lunarlight-messageformat",
     "lunarlight-redact",
@@ -243,6 +244,21 @@ requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/pytho
 name = "lunarlight-doctor"
 version = "0.0.0"
 source = { editable = "doctor" }
+dependencies = [
+    { name = "lunarlight-native" },
+    { name = "lunarlight-secret" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lunarlight-native", directory = "../../bindings/python" },
+    { name = "lunarlight-secret", editable = "secret" },
+]
+
+[[package]]
+name = "lunarlight-egress"
+version = "0.0.0"
+source = { editable = "egress" }
 dependencies = [
     { name = "lunarlight-native" },
     { name = "lunarlight-secret" },
