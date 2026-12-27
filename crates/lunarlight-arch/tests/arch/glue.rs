@@ -341,7 +341,7 @@ const PYTHON_GLUE: &str = "bindings/python/src";
 const C_GLUE: &str = "bindings/c/src";
 
 /// Every Rust file under `directory`, by its path from `root`.
-fn rust_files(root: &Path, directory: &Path, into: &mut Vec<String>) {
+pub(crate) fn rust_files(root: &Path, directory: &Path, into: &mut Vec<String>) {
     let entries = fs::read_dir(directory).expect("the glue's directory can be read");
     for entry in entries {
         let path: PathBuf = entry.expect("an entry can be read").path();
