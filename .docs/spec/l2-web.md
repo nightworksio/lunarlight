@@ -312,6 +312,12 @@ The others are in [L2 engines](l2.md),
   own. The signature is read and checked by `signature`'s `cavage`,
   through `crypto`'s `Verifier`, which is why the crate stands a rank
   above the engines that use none.
+- A delivery that was verified has a `name`, a digest of its signing
+  string under a tag of its own, by which an inbox knows one it has seen.
+  Nothing goes into it that no signature covers: an ECDSA signature has a
+  second that holds as well, and the header's `keyId` and `algorithm` are
+  not signed. The actor is left out, as the body names one and its digest
+  is signed. It is kept for twice the inbox's window.
 - `outbox` writes a delivery as a request signed through a `Signer`, and
   reads the inbox's answer as an `Outcome`. `webfinger` (RFC 7033) and
   `nodeinfo` ask, read and write their documents, each written with its
