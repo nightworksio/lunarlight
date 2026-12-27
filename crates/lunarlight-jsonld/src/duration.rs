@@ -6,10 +6,12 @@
 //! at. A day is 24 hours and a week 7 days, as a length of time that is
 //! not placed on a calendar has them.
 
-use std::fmt;
 use std::time::Duration;
 
+use lunarlight_said::Message;
 use lunarlight_units::time::{Unit, decimal};
+
+use crate::messages;
 
 /// The longest duration read: 2⁶³ − 1 seconds and the nanoseconds of a
 /// second less one, so that every language holds its seconds in a signed
@@ -48,15 +50,17 @@ impl DurationError {
     }
 }
 
-impl fmt::Display for DurationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Syntax => "the text is not written as ISO 8601 writes a duration",
-            Self::Calendar => "the duration counts years or months, which have no one length",
-            Self::TooLong => "the duration is longer than is read",
-        })
+impl DurationError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Syntax => messages::duration_syntax(),
+            Self::Calendar => messages::duration_calendar(),
+            Self::TooLong => messages::duration_too_long(),
+        }
     }
 }
+
+lunarlight_said::says!(DurationError);
 
 impl std::error::Error for DurationError {}
 

@@ -67,6 +67,9 @@
 mod data;
 mod duration;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod options;
 mod page;
 #[cfg(feature = "problem")]
@@ -84,3 +87,13 @@ pub use options::{Options, VOCABULARIES};
 pub use page::{Block, Page, TYPE, read};
 pub use script::{script, script_text};
 pub use stop::{Stop, StopKind};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says
+/// why a page was not read to its end, or a duration refused, in its
+/// reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -1,0 +1,91 @@
+# Why a page is not read to its end, and why a text is no length of time. A page
+# may hold data for machines, in a language called JSON-LD.
+
+# Why a text is no duration, in one sentence.
+
+[duration.syntax]
+note = "A duration is a length of time, written such as `PT1H30M`. ISO 8601 is the standard that says how."
+message = "the text is not written as ISO 8601 writes a duration"
+
+[duration.calendar]
+note = "A duration is a length of time, written such as `PT1H30M`."
+message = "the duration counts years or months, which have no one length"
+
+[duration.too_long]
+note = "A duration is a length of time, written such as `PT1H30M`."
+message = "the duration is longer than is read"
+
+# Why a page was read no further, in one sentence.
+
+[stop.too_large]
+note = "A page of a site is read for the data it holds for machines."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the page is larger than {$limit :integer useGrouping=never} byte}}
+* {{the page is larger than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[stop.too_deep]
+note = "A page of a site is read for the data it holds for machines. An element of a page may hold other elements."
+message = "the page nests its elements deeper than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[stop.syntax]
+note = "A page of a site is read for the data it holds for machines. A tag is what opens or closes an element."
+message = "the page ends inside a tag"
+
+# Where in the page, after what is wrong.
+
+[at.byte]
+note = "What is one of the messages under `stop`. The byte is where in the page it is, counted from 0."
+message = "{$what}, at byte {$byte :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.byte = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.duration.what]
+note = "A duration is a length of time, written such as `PT1H30M`."
+message = "The duration is not valid."
+
+[explained.duration.means]
+note = "A duration is a length of time, written such as `PT1H30M`."
+message = "No length of time was taken from it."
+
+[explained.duration.syntax]
+note = "A duration is a length of time, written such as `PT1H30M`. ISO 8601 is the standard that says how."
+message = "Write it as ISO 8601 writes a duration, such as PT1H30M or P1DT2H."
+
+[explained.duration.calendar]
+note = "A duration is a length of time, written such as `PT1H30M`."
+message = "Give it in weeks, days, hours, minutes and seconds, which each have one length."
+
+[explained.duration.too_long]
+note = "A duration is a length of time, written such as `PT1H30M`."
+message = "Give a duration shorter than 292 billion years."
+
+[explained.stop.what]
+note = "A page of a site is read for the data it holds for machines."
+message = "The page was not read to its end."
+
+[explained.stop.unread]
+note = "A page of a site is read for the data it holds for machines."
+message = "None of the page was read."
+
+[explained.stop.cut]
+note = "A page of a site is read for the data it holds for machines."
+message = "The data the page holds before that point was read, and none after it."
+
+[explained.stop.too_large]
+note = "A page of a site is read for the data it holds for machines. The limit is one of the application."
+message = "Check that the address is the page you meant, or raise the limit of its bytes if it is."
+
+[explained.stop.too_deep]
+note = "A page of a site is read for the data it holds for machines. The limit is one of the application."
+message = "Check that the address is the page you meant, or raise the limit of its depth if it is."
+
+[explained.stop.syntax]
+note = "A page of a site is read for the data it holds for machines. A tag is what opens or closes an element."
+message = "Fetch the page again, whole: it ends inside a tag."

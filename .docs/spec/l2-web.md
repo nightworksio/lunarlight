@@ -164,6 +164,8 @@ The others are in [L2 engines](l2.md),
   in it, and a byte order mark left out. With the `problem` feature a
   duration's refusal and a page's stop explain themselves. Vectors under
   `vectors/jsonld/`.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 - The TS package reads pages through its own HTML reader, which follows
   `xml`'s line by line, and answers the same vectors: a block's span is
   in bytes of the page's UTF-8, a node's JSON is `json`'s, and a

@@ -24,6 +24,8 @@ lunarlight-json.workspace = true
 # kind, its byte and its line.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A number of a unit of time read exactly as it is written in decimal, for
 # each part of a duration.
 lunarlight-units.workspace = true

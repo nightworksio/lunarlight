@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 #[test]
@@ -8,6 +10,7 @@ fn each_kind_has_its_name_and_says_what_it_is() {
     );
     for kind in StopKind::ALL {
         assert_eq!(Reason::name(kind), kind.name());
+        assert_eq!(kind.said().id(), format!("jsonld.stop.{}", kind.name()));
     }
     assert_eq!(
         StopKind::TooLarge { limit: 10 }.to_string(),

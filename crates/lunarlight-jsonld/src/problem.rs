@@ -3,27 +3,22 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{DurationError, StopKind};
-
-/// What it means that a duration was not read: no length was taken from
-/// it.
-const UNTAKEN: &str = "No length of time was taken from it.";
-
-/// What it means that a page stopped short of its end: what came before
-/// the stop was read.
-const CUT: &str = "The data the page holds before that point was read, and none after it.";
+use crate::{DurationError, StopKind, messages};
 
 impl Explain for DurationError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Syntax => "Write it as ISO 8601 writes a duration, such as PT1H30M or P1DT2H.",
-            Self::Calendar => {
-                "Give it in weeks, days, hours, minutes and seconds, which each have one length."
-            }
-            Self::TooLong => "Give a duration shorter than 292 billion years.",
+            Self::Syntax => messages::explained_duration_syntax(),
+            Self::Calendar => messages::explained_duration_calendar(),
+            Self::TooLong => messages::explained_duration_too_long(),
         };
-        Problem::new(code, "The duration is not valid.", UNTAKEN, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(
+            code,
+            &messages::explained_duration_what(),
+            &messages::explained_duration_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
@@ -34,17 +29,19 @@ impl Explain for StopKind {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self {
             Self::TooLarge { .. } => (
-                "None of the page was read.",
-                "Check that the address is the page you meant, or raise the limit of its bytes if it is.",
+                messages::explained_stop_unread(),
+                messages::explained_stop_too_large(),
             ),
             Self::TooDeep { .. } => (
-                CUT,
-                "Check that the address is the page you meant, or raise the limit of its depth if it is.",
+                messages::explained_stop_cut(),
+                messages::explained_stop_too_deep(),
             ),
-            Self::Syntax => (CUT, "Fetch the page again, whole: it ends inside a tag."),
+            Self::Syntax => (
+                messages::explained_stop_cut(),
+                messages::explained_stop_syntax(),
+            ),
         };
-        Problem::new(code, "The page was not read to its end.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_stop_what(), &means, &todo).detailed(self)
     }
 }
 
@@ -52,6 +49,9 @@ impl Explain for StopKind {
 mod tests {
     use super::*;
     use crate::Stop;
+
+    const UNTAKEN: &str = "No length of time was taken from it.";
+    const CUT: &str = "The data the page holds before that point was read, and none after it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

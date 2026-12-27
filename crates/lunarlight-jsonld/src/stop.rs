@@ -1,8 +1,9 @@
 //! Where reading a page stopped short of its end, and why.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a page was read no further. None of them holds a part of the page,
 /// as no [`Reason`] does: a page may hold anything its writer put there.
@@ -44,19 +45,18 @@ impl StopKind {
     }
 }
 
-/// What the kind says, the same in every language.
-impl fmt::Display for StopKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl StopKind {
+    /// What the kind says, the same in every language.
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit: 1 } => f.write_str("the page is larger than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the page is larger than {limit} bytes"),
-            Self::TooDeep { limit } => {
-                write!(f, "the page nests its elements deeper than {limit}")
-            }
-            Self::Syntax => f.write_str("the page ends inside a tag"),
+            Self::TooLarge { limit } => messages::stop_too_large(limit),
+            Self::TooDeep { limit } => messages::stop_too_deep(limit),
+            Self::Syntax => messages::stop_syntax(),
         }
     }
 }
+
+lunarlight_said::says!(StopKind);
 
 /// A line ends at `\n`, as the HTML reader counts lines.
 impl Reason for StopKind {

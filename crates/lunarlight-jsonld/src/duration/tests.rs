@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 fn read(text: &str) -> Result<Duration, &'static str> {
@@ -128,6 +130,10 @@ fn a_kind_names_itself_and_says_what_it_is() {
         DurationError::ALL.map(DurationError::kind),
         ["syntax", "calendar", "too_long"]
     );
+    for error in DurationError::ALL {
+        let id = format!("jsonld.duration.{}", error.kind());
+        assert_eq!(error.said().id(), id);
+    }
     assert_eq!(
         DurationError::Syntax.to_string(),
         "the text is not written as ISO 8601 writes a duration"

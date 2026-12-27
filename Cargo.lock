@@ -3000,6 +3000,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-units",
  "lunarlight-xml",
