@@ -369,12 +369,33 @@ class SecretText(_Redacted):
         """Where the whole text may be sent: what every bound secret in it
         lets through, narrowed to what all of them do. ``None`` where none
         of its secrets is bound, and the text may go anywhere. It is the
-        binding of a secret made from the whole text, such as a URL spelled
-        again and held as one secret."""
+        binding of a secret made from the whole text, as ``whole`` and
+        ``derived`` make one."""
         held: Bound | None = None
         for carried in self.carried():
             held = carried.bound if held is None else held.narrowed(carried.bound)
         return held
+
+    def whole(self) -> Secret:
+        """The whole text as one secret: its plain pieces and the values of
+        its secrets, under the name and held to the hosts that ``derived``
+        gives what is made from it. It is for a text no part of which may be
+        shown, such as an address whose path is a credential too."""
+        return self.derived(self.expose())
+
+    def derived(self, value: str) -> Secret:
+        """A secret whose value is ``value``, made from the whole text, such
+        as a URL spelled again. It is held to the hosts every bound secret of
+        the text may go to, so what is made from the text goes where the text
+        may and nowhere else. It keeps the name of the one bound secret of
+        the text, so that a refusal still says which secret it is, and where
+        none is bound the name of the one secret. Of several, no one name is
+        the right one, and it has none. When a secret of the text expires is
+        not kept, as ``Secret.derived`` does not keep it."""
+        bound = self.bound()
+        names = [secret.name for secret in self.secrets() if bound is None or secret.bound is not None]
+        made = Secret(value, names[0] if len(names) == 1 else None)
+        return made if bound is None else made.bound_to(bound)
 
     def holds_secret(self) -> bool:
         """Whether any piece of the text is a secret, whatever its value."""

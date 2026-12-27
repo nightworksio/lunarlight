@@ -18,6 +18,7 @@ from lunarlight.secret import (
     Bound,
     BoundError,
     Secret,
+    SecretText,
     Withholder,
     _unicode,
     excerpt,
@@ -94,6 +95,43 @@ def bound_read(given: dict[str, Any]) -> dict[str, Any]:
         return {"error": refused.kind, "place": refused.place, "reason": refused.reason.value, "at": refused.at}
 
 
+def bound_in_turn(held: Secret, bindings: list[dict[str, Any]]) -> Secret:
+    """``held`` bound in turn to each of ``bindings``, a ``{ "hosts",
+    "plain" }`` as a vector writes one."""
+    for binding in bindings:
+        hosts, plain = fields(binding, "hosts", "plain")
+        assert isinstance(plain, bool)
+        listed = Bound(hosts)
+        held = held.bound_to(listed.over_plain() if plain else listed)
+    return held
+
+
+def piece(given: dict[str, Any]) -> str | Secret:
+    """One piece of the text of a vector of ``whole/``."""
+    if "plain" in given:
+        (plain,) = fields(given, "plain")
+        assert isinstance(plain, str)
+        return plain
+    value, name, bound = fields(given, "value", "name", "bound")
+    return bound_in_turn(Secret(value, name), bound or [])
+
+
+def whole(given: dict[str, Any]) -> dict[str, Any]:
+    """The secret the text of a vector of ``whole/`` is as a whole, or, with
+    ``derived``, the one of that value made from it, and whether any
+    rendering of it shows its value."""
+    pieces, derived = fields(given, "pieces", "derived")
+    text = SecretText([piece(one) for one in pieces])
+    held = text.whole() if derived is None else text.derived(derived)
+    bound = held.bound
+    return {
+        "value": held.expose(),
+        "name": held.name,
+        "bound": None if bound is None else {"hosts": list(bound.hosts), "plain": bound.takes_plain},
+        "printed": held.expose() in f"{held} {held!r}",
+    }
+
+
 def bound_sent(given: dict[str, Any]) -> dict[str, Any]:
     """Why the secret of a vector of ``bound/sent/``, bound in turn to each
     of its bindings, is not sent to its host, and whether any rendering of
@@ -103,12 +141,7 @@ def bound_sent(given: dict[str, Any]) -> dict[str, Any]:
     shown."""
     bound, name, value, derived, host, secure = fields(given, "bound", "name", "value", "derived", "host", "secure")
     assert isinstance(secure, bool)
-    held = Secret(value, name)
-    for binding in bound:
-        hosts, plain = fields(binding, "hosts", "plain")
-        assert isinstance(plain, bool)
-        listed = Bound(hosts)
-        held = held.bound_to(listed.over_plain() if plain else listed)
+    held = bound_in_turn(Secret(value, name), bound)
     if derived is True:
         held = held.derived(f"{value}-derived")
     refused = held.misdirected(host, secure)
@@ -141,6 +174,8 @@ def answer(case: str, given: dict[str, Any]) -> Any:
         return {"ok": excerpt(said, most)}
     if kind == "without-secrets":
         return {"ok": taken_out(given)}
+    if kind == "whole":
+        return {"ok": whole(given)}
     if kind == "redaction":
         (name,) = fields(given, "redaction")
         return {"ok": redaction(name)}

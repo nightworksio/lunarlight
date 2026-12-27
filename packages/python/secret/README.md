@@ -86,6 +86,11 @@ the name and the hosts, and `same_as` compares the hosts too.
 and hosts of each bound secret in it, each a `Carried`: what a request
 keeps of a secret it writes into bytes.
 
+`SecretText.whole()` is a whole text as one secret, and `derived(value)` a
+secret of another value made from one, such as a URL spelled again. Either
+goes where the text may, under the name of the one bound secret in it, or of
+its one secret where none is bound.
+
 ## Withholding
 
 Another service's words often carry the credential it was handed: a driver

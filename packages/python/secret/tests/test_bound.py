@@ -261,6 +261,16 @@ def test_a_text_is_bound_to_what_all_its_secrets_take() -> None:
     assert SecretText.empty().bound() is None
 
 
+def test_a_whole_text_is_one_secret_held_as_the_text_is_and_issued_for_no_time() -> None:
+    hook = key().with_expires(datetime(2026, 1, 1, tzinfo=UTC))
+    url = SecretText.of("https://api.example/").and_secret(hook).and_secret(Secret("x"))
+    whole = url.whole()
+    assert (whole.expose(), whole.name, whole.bound) == (url.expose(), "API_KEY", Bound(["api.example"]))
+    assert whole.expires is None
+    made = url.derived("again")
+    assert (made.expose(), made.name, made.bound) == ("again", "API_KEY", Bound(["api.example"]))
+
+
 def test_nothing_shows_the_value_of_a_bound_secret() -> None:
     held = key()
     text = SecretText.of("Bearer ").and_secret(held)
