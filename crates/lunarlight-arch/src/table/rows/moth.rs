@@ -1,0 +1,146 @@
+//! The rows of Moth: its core, its features, its hosts and its derives.
+
+use crate::layout::{Role, Row};
+use crate::table::{Component, Layer, core};
+
+/// Every crate of Moth.
+pub(super) const MOTH: &[Component] = &[
+    // Moth, the framework built over the components (ADR-0012): no crate
+    // above names one of its crates, and each keeps the list of outside
+    // crates it may name in its row, so that taking another is a change
+    // to that row alone. Its core routes over the `http` crate's types, and
+    // reads a JSON body into an application's types and writes an answer
+    // from them through `serde` and `serde_json`.
+    Component {
+        outside: Some(&["http", "serde", "serde_json"]),
+        ..core("lunarlight-moth", Layer::Moth)
+    },
+    // Its feature crates, each a part an application may leave out, built
+    // for both wasm32 targets with no runtime. Each is held to an empty
+    // list until the box that builds it says what it takes: auth reads a
+    // request's headers and writes its answer's in the `http` crate's
+    // types, as the core does, and otel reads a request's `traceparent`
+    // so, hands each attribute to the redactor as a `serde_json` value,
+    // and reads a collector's answer as one.
+    Component {
+        outside: Some(&[]),
+        ..core("lunarlight-moth-sql", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("lunarlight-moth-queue", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("lunarlight-moth-workflow", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-webhook", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-auth", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-otel", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-contract", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-files", Layer::MothFeatures)
+    },
+    // The routes of a built single-page app, whose engine is `spa`: an
+    // answer of its in the `http` crate's types.
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-spa", Layer::MothFeatures)
+    },
+    // The language of a request's reader, found in its headers, and the
+    // messages of `catalog` told in it.
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-locale", Layer::MothFeatures)
+    },
+    // Tools for assistants read a tool's arguments and write what it gives
+    // by the schemas of the contract's `Typed`, so they stand a rank above
+    // the contract.
+    Component {
+        rank: 1,
+        outside: Some(&["http", "serde", "serde_json"]),
+        ..core("lunarlight-moth-mcp", Layer::MothFeatures)
+    },
+    // Its hosts, the one kind of crate of Moth that names a runtime: each
+    // turns its own request into an `http` crate `Request` and back, over
+    // its host's own library. A native process is served by `hyper` over
+    // `tokio`, through `hyper-util`'s bridge from tokio's connections and
+    // timer to hyper's, its choice of HTTP/1.1 or HTTP/2 by a connection's
+    // first bytes, and its stop that lets each connection finish; and over
+    // `tokio-rustls` where the process ends TLS itself.
+    Component {
+        outside: Some(&["http", "hyper", "hyper-util", "tokio", "tokio-rustls"]),
+        ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
+    },
+    // A Worker, through `worker`, and through the crates the kit's Workers
+    // adapters reach the runtime with: `js-sys`, `wasm-bindgen` and its
+    // futures, and `send_wrapper`'s claim that a value is used on the
+    // thread it was made on.
+    Component {
+        outside: Some(&[
+            "http",
+            "js-sys",
+            "send_wrapper",
+            "wasm-bindgen",
+            "wasm-bindgen-futures",
+            "worker",
+        ]),
+        ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
+    },
+    // A Spin component, through `wasip2`'s `wasi:http` and the world of
+    // Spin's cron trigger bound by `wit-bindgen`, as the kit's Spin adapters
+    // reach their host.
+    Component {
+        outside: Some(&["http", "wasip2", "wit-bindgen"]),
+        ..Row::new("lunarlight-moth-spin", Layer::MothHosts, Role::Host)
+    },
+    // A Fastly Compute service, through `fastly`. A workspace of its own,
+    // `standalone/lunarlight-moth-fastly`, beside the adapters it gives the
+    // application: Fastly's library brings second versions of crates the
+    // root's lockfile holds one of.
+    Component {
+        outside: Some(&["fastly", "http"]),
+        ..Row::new("lunarlight-moth-fastly", Layer::MothHosts, Role::Host)
+    },
+    // An AWS Lambda function, through the runtime of `aws-lambda`, driven
+    // on one thread of `tokio`'s, which the requests of its clients of
+    // `egress-reqwest` need; `jiff` reads the instant a rule fired at.
+    Component {
+        outside: Some(&["http", "jiff", "tokio"]),
+        ..Row::new("lunarlight-moth-lambda", Layer::MothHosts, Role::Host)
+    },
+    // Its commands: a tool that drives an application, so it stands on the
+    // hosts' line, where it may name the feature crates whose commands it
+    // runs, as a host names those whose ports it gives. It is a core crate
+    // all the same, reaching no runtime, and reads the command line with
+    // `clap`; `jiff` reads the instant a job is run for.
+    Component {
+        outside: Some(&["clap", "jiff"]),
+        ..core("lunarlight-moth-cli", Layer::MothHosts)
+    },
+    // Its derives: procedural macros, built for the machine that compiles an
+    // application and never for where it runs, so no core crate. The crate
+    // is a layer of its own above every other crate of Moth, so that none
+    // of them names it, for its tests either: the `impl` a derive writes is
+    // written by hand against public API everywhere in Moth, and only an
+    // application takes the shorter spelling. Its own tests name the
+    // crates whose traits it writes. `syn` reads the struct and
+    // `quote` writes the `impl`, over `proc-macro2`'s tokens.
+    Component {
+        outside: Some(&["proc-macro2", "quote", "syn"]),
+        ..Row::new("lunarlight-moth-derive", Layer::MothDerive, Role::Host)
+    },
+];

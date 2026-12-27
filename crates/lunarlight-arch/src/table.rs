@@ -171,7 +171,7 @@ const fn harness(name: &'static str) -> Component {
 
 /// Every crate of the root workspace and of each of [`WORKSPACES`]. A crate
 /// that is not listed here fails the placement rule, and so does a row
-/// whose crate no longer exists. The rows are written in `rows.rs`.
+/// whose crate no longer exists. The rows are written under `rows/`.
 pub const COMPONENTS: &[Component] = rows::ROWS;
 
 /// Moth's layers: the framework built over the components (ADR-0012). No
