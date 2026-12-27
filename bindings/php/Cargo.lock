@@ -1798,6 +1798,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-problem",
+ "lunarlight-said",
 ]
 
 [[package]]

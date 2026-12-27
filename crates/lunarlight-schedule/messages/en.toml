@@ -1,0 +1,172 @@
+# Why a text is not a schedule, quiet hours or an interval.
+
+# A field of a cron expression.
+
+[field.minute]
+note = "A cron expression says when something runs, in five fields apart by spaces. It opens the sentence that says what is wrong with the field."
+message = "the minute field"
+
+[field.hour]
+note = "A cron expression says when something runs, in five fields apart by spaces. It opens the sentence that says what is wrong with the field."
+message = "the hour field"
+
+[field.day]
+note = "A cron expression says when something runs, in five fields apart by spaces. It opens the sentence that says what is wrong with the field. It is the day of the month."
+message = "the day field"
+
+[field.month]
+note = "A cron expression says when something runs, in five fields apart by spaces. It opens the sentence that says what is wrong with the field."
+message = "the month field"
+
+[field.weekday]
+note = "A cron expression says when something runs, in five fields apart by spaces. It opens the sentence that says what is wrong with the field. It is the day of the week."
+message = "the weekday field"
+
+# Why the text is refused, in one sentence.
+
+[kind.too_long]
+note = "A schedule says when something runs."
+message = "the text is longer than {$limit :integer useGrouping=never} bytes"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.fields]
+note = "A cron expression says when something runs, in five fields apart by spaces."
+message = """
+.input {$found :integer useGrouping=never}
+.match $found
+1 {{the expression has {$found :integer useGrouping=never} field where it needs five}}
+* {{the expression has {$found :integer useGrouping=never} fields where it needs five}}
+"""
+arguments.found = { kind = "whole", shown = "public" }
+
+[kind.shortcut]
+note = "A cron expression says when something runs, in five fields apart by spaces. A shortcut is a word that stands for one, and what starts with `@` stays as it is."
+message = "the shortcut is none of @hourly, @daily, @weekly and @monthly"
+
+[kind.name]
+note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`."
+message = "{$field} names a word where it needs a number"
+arguments.field = { kind = "message", shown = "public" }
+
+[kind.special]
+note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`. The letters and signs stay as they are."
+message = "{$field} holds L, W, # or ?, which this cron does not read"
+arguments.field = { kind = "message", shown = "public" }
+
+[kind.value]
+note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`."
+message = "{$field} holds a part that is no number, range or step"
+arguments.field = { kind = "message", shown = "public" }
+
+[kind.out_of_bounds]
+note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`."
+message = "{$field} holds a number outside {$low :integer useGrouping=never} to {$high :integer useGrouping=never}"
+arguments.field = { kind = "message", shown = "public" }
+arguments.low = { kind = "whole", shown = "public" }
+arguments.high = { kind = "whole", shown = "public" }
+
+[kind.backwards]
+note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`."
+message = "{$field} holds a range that starts after it ends"
+arguments.field = { kind = "message", shown = "public" }
+
+[kind.step]
+note = "A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`. A step says that only one in so many counts."
+message = "{$field} holds a step that is not 1 to {$high :integer useGrouping=never}"
+arguments.field = { kind = "message", shown = "public" }
+arguments.high = { kind = "whole", shown = "public" }
+
+[kind.never]
+note = "A cron expression says when something runs, in five fields apart by spaces."
+message = "the expression names only days its months never have"
+
+[kind.window]
+note = "Quiet hours are a part of the day in which nothing is sent."
+message = "the window is not two times of day joined by -"
+
+[kind.time]
+note = "Quiet hours are a part of the day in which nothing is sent."
+message = "the window holds an hour past 23 or a minute past 59"
+
+[kind.no_width]
+note = "Quiet hours are a part of the day in which nothing is sent."
+message = "the window starts and ends at the same minute"
+
+[kind.days]
+note = "Quiet hours are a part of the day in which nothing is sent. They may be kept on some days of the week alone."
+message = "the days are not names of days joined by , and -"
+
+[kind.always]
+note = "Quiet hours are a part of the day in which nothing is sent. They may be kept on some days of the week alone."
+message = "the window holds every minute of the week"
+
+[kind.interval]
+note = "An interval says how often something runs."
+message = "the interval is not 1 to {$most :integer useGrouping=never} minutes"
+arguments.most = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unscheduled]
+note = "A schedule says when something runs."
+message = "Nothing runs at the times it was meant to name."
+
+[explained.unquieted]
+note = "Quiet hours are a part of the day in which nothing is sent."
+message = "Nothing is held back for quiet hours."
+
+[explained.window.what]
+note = "Quiet hours are a part of the day in which nothing is sent."
+message = "The quiet hours cannot be read."
+
+[explained.window.todo]
+note = "Quiet hours are a part of the day in which nothing is sent."
+message = "Write the window as two times of day joined by -, such as 22:00-07:00."
+
+[explained.days.what]
+note = "Quiet hours are a part of the day in which nothing is sent. They may be kept on some days of the week alone."
+message = "The days of the quiet hours cannot be read."
+
+[explained.days.todo]
+note = "Quiet hours are a part of the day in which nothing is sent. They may be kept on some days of the week alone. The days are written so in every language."
+message = "Name the days Mon to Sun, alone or as ranges joined by , such as Mon-Fri or Sat,Sun, before the window."
+
+[explained.always.what]
+note = "Quiet hours are a part of the day in which nothing is sent. They may be kept on some days of the week alone."
+message = "The quiet hours never end."
+
+[explained.always.todo]
+note = "Quiet hours are a part of the day in which nothing is sent. They may be kept on some days of the week alone."
+message = "Leave some of the week outside them, or hold everything back without a window."
+
+[explained.interval.what]
+note = "An interval says how often something runs. A job is what runs."
+message = "The interval is none a job runs by."
+
+[explained.interval.todo]
+note = "An interval says how often something runs. A cron expression says when something runs, in five fields apart by spaces."
+message = "Name a whole number of minutes from 1 to 525600, or a cron expression for a time of day."
+
+[explained.too_long.what]
+note = "A schedule says when something runs."
+message = "The schedule is longer than any schedule needs."
+
+[explained.too_long.todo]
+note = "A cron expression says when something runs, in five fields apart by spaces. What starts with `@` stays as it is."
+message = "Write five fields, or one of @hourly, @daily, @weekly and @monthly."
+
+[explained.never.what]
+note = "A schedule says when something runs."
+message = "The schedule never fires."
+
+[explained.never.todo]
+note = "A schedule says when something runs."
+message = "Name a day that its months have."
+
+[explained.unread.what]
+note = "A schedule says when something runs."
+message = "The schedule cannot be read."
+
+[explained.unread.todo]
+note = "A cron expression says when something runs, in five fields apart by spaces. What starts with `@` stays as it is."
+message = "Write five fields of numbers, *, ranges, steps and lists, or one of @hourly, @daily, @weekly and @monthly."

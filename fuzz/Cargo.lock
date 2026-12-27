@@ -1596,6 +1596,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+ "lunarlight-said",
 ]
 
 [[package]]

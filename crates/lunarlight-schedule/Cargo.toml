@@ -21,6 +21,8 @@ jiff.workspace = true
 # The now a next time is found after.
 lunarlight-clock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # The zones the tests and the vectors read, from the database `jiff` bundles,

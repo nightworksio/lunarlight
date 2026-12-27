@@ -3950,6 +3950,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",

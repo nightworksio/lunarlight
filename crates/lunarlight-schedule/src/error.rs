@@ -1,8 +1,9 @@
 //! Why a text is not a schedule or a quiet window.
 
-use std::fmt;
+use lunarlight_said::Message;
 
 use crate::Interval;
+use crate::messages;
 
 /// A field of a cron expression, by where it stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -175,73 +176,49 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Field {
+    /// What the field is called.
+    const fn said(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => write!(f, "the text is longer than {limit} bytes"),
-            Self::Fields { found: 1 } => {
-                f.write_str("the expression has 1 field where it needs five")
-            }
-            Self::Fields { found } => {
-                write!(f, "the expression has {found} fields where it needs five")
-            }
-            Self::Shortcut => {
-                f.write_str("the shortcut is none of @hourly, @daily, @weekly and @monthly")
-            }
-            Self::Name { field } => {
-                write!(
-                    f,
-                    "the {} field names a word where it needs a number",
-                    field.name()
-                )
-            }
-            Self::Special { field } => write!(
-                f,
-                "the {} field holds L, W, # or ?, which this cron does not read",
-                field.name()
-            ),
-            Self::Value { field } => write!(
-                f,
-                "the {} field holds a part that is no number, range or step",
-                field.name()
-            ),
-            Self::OutOfBounds { field } => {
-                let (low, high) = field.bounds();
-                write!(
-                    f,
-                    "the {} field holds a number outside {low} to {high}",
-                    field.name()
-                )
-            }
-            Self::Backwards { field } => {
-                write!(
-                    f,
-                    "the {} field holds a range that starts after it ends",
-                    field.name()
-                )
-            }
-            Self::Step { field } => {
-                let (_, high) = field.bounds();
-                write!(
-                    f,
-                    "the {} field holds a step that is not 1 to {high}",
-                    field.name()
-                )
-            }
-            Self::Never => f.write_str("the expression names only days its months never have"),
-            Self::Window => f.write_str("the window is not two times of day joined by -"),
-            Self::Time => f.write_str("the window holds an hour past 23 or a minute past 59"),
-            Self::NoWidth => f.write_str("the window starts and ends at the same minute"),
-            Self::Days => f.write_str("the days are not names of days joined by , and -"),
-            Self::Always => f.write_str("the window holds every minute of the week"),
-            Self::Interval => write!(
-                f,
-                "the interval is not 1 to {} minutes",
-                Interval::MOST_MINUTES
-            ),
+            Self::Minute => messages::field_minute(),
+            Self::Hour => messages::field_hour(),
+            Self::Day => messages::field_day(),
+            Self::Month => messages::field_month(),
+            Self::Weekday => messages::field_weekday(),
         }
     }
 }
+
+impl Error {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::Fields { found } => messages::kind_fields(found),
+            Self::Shortcut => messages::kind_shortcut(),
+            Self::Name { field } => messages::kind_name(&field.said()).into_owned(),
+            Self::Special { field } => messages::kind_special(&field.said()).into_owned(),
+            Self::Value { field } => messages::kind_value(&field.said()).into_owned(),
+            Self::OutOfBounds { field } => {
+                let (low, high) = field.bounds();
+                messages::kind_out_of_bounds(&field.said(), low, high).into_owned()
+            }
+            Self::Backwards { field } => messages::kind_backwards(&field.said()).into_owned(),
+            Self::Step { field } => {
+                let (_, high) = field.bounds();
+                messages::kind_step(&field.said(), high).into_owned()
+            }
+            Self::Never => messages::kind_never(),
+            Self::Window => messages::kind_window(),
+            Self::Time => messages::kind_time(),
+            Self::NoWidth => messages::kind_no_width(),
+            Self::Days => messages::kind_days(),
+            Self::Always => messages::kind_always(),
+            Self::Interval => messages::kind_interval(Interval::MOST_MINUTES),
+        }
+    }
+}
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -347,9 +324,37 @@ mod tests {
             ),
         ];
         for (error, kind, message) in errors {
-            assert_eq!(error.kind(), kind);
-            assert_eq!(error.to_string(), message);
+            assert_eq!((error.kind(), error.to_string().as_str()), (kind, message));
+            let id = format!("schedule.kind.{kind}");
+            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
         }
+    }
+
+    #[test]
+    fn a_refusal_holds_its_field_as_a_message_and_its_bounds() {
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::TooLong { limit: 9 }).json(),
+            r#"{"id":"schedule.kind.too_long","arguments":{"limit":9}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::Fields { found: 4 }).json(),
+            r#"{"id":"schedule.kind.fields","arguments":{"found":4}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::OutOfBounds { field: Field::Hour }).json(),
+            r#"{"id":"schedule.kind.out_of_bounds","arguments":{"field":{"id":"schedule.field.hour","arguments":{}},"low":0,"high":23}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::Step {
+                field: Field::Minute
+            })
+            .json(),
+            r#"{"id":"schedule.kind.step","arguments":{"field":{"id":"schedule.field.minute","arguments":{}},"high":59}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::Interval).json(),
+            r#"{"id":"schedule.kind.interval","arguments":{"most":525600}}"#
+        );
     }
 
     #[test]

@@ -761,6 +761,8 @@ in [L1 names](l1-names.md), the readers of archives in
   not name is a `ValueError`. A refusal is a `ScheduleError` of a
   `Reason`, with the `Field` it is about, which implements
   `Problem\Explain` where the build carries `problem`.
+- What each refusal says is a message of the crate's catalog, and
+  the field it is about is a message within it.
 
 ## L1 `lunarlight-csv` (Rust + TS, ext)
 

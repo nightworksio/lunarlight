@@ -2,57 +2,48 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Error;
-
-/// What it means that a schedule was not read: nothing runs by it.
-const UNSCHEDULED: &str = "Nothing runs at the times it was meant to name.";
-
-/// What it means that a quiet window was not read: nothing is held back.
-const UNQUIETED: &str = "Nothing is held back for quiet hours.";
+use crate::{Error, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::Window | Self::Time | Self::NoWidth => (
-                "The quiet hours cannot be read.",
-                UNQUIETED,
-                "Write the window as two times of day joined by -, such as 22:00-07:00.",
+                messages::explained_window_what(),
+                messages::explained_unquieted(),
+                messages::explained_window_todo(),
             ),
             Self::Days => (
-                "The days of the quiet hours cannot be read.",
-                UNQUIETED,
-                "Name the days Mon to Sun, alone or as ranges joined by , such as Mon-Fri or \
-                 Sat,Sun, before the window.",
+                messages::explained_days_what(),
+                messages::explained_unquieted(),
+                messages::explained_days_todo(),
             ),
             Self::Always => (
-                "The quiet hours never end.",
-                UNQUIETED,
-                "Leave some of the week outside them, or hold everything back without a window.",
+                messages::explained_always_what(),
+                messages::explained_unquieted(),
+                messages::explained_always_todo(),
             ),
             Self::Interval => (
-                "The interval is none a job runs by.",
-                UNSCHEDULED,
-                "Name a whole number of minutes from 1 to 525600, or a cron expression for a time \
-                 of day.",
+                messages::explained_interval_what(),
+                messages::explained_unscheduled(),
+                messages::explained_interval_todo(),
             ),
             Self::TooLong { .. } => (
-                "The schedule is longer than any schedule needs.",
-                UNSCHEDULED,
-                "Write five fields, or one of @hourly, @daily, @weekly and @monthly.",
+                messages::explained_too_long_what(),
+                messages::explained_unscheduled(),
+                messages::explained_too_long_todo(),
             ),
             Self::Never => (
-                "The schedule never fires.",
-                UNSCHEDULED,
-                "Name a day that its months have.",
+                messages::explained_never_what(),
+                messages::explained_unscheduled(),
+                messages::explained_never_todo(),
             ),
             _ => (
-                "The schedule cannot be read.",
-                UNSCHEDULED,
-                "Write five fields of numbers, *, ranges, steps and lists, or one of @hourly, \
-                 @daily, @weekly and @monthly.",
+                messages::explained_unread_what(),
+                messages::explained_unscheduled(),
+                messages::explained_unread_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -60,6 +51,9 @@ impl Explain for Error {
 mod tests {
     use super::*;
     use crate::Field;
+
+    const UNSCHEDULED: &str = "Nothing runs at the times it was meant to name.";
+    const UNQUIETED: &str = "Nothing is held back for quiet hours.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
