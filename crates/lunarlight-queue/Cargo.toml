@@ -59,10 +59,13 @@ lunarlight-trace.workspace = true
 # one can stand in for. It runs each transaction on one of tokio's
 # blocking threads.
 lunarlight-store-sqlite.workspace = true
+# A key-value store of Spin's, over a bucket in memory, which a queue is kept
+# in for a component with no database.
+lunarlight-store-spin.workspace = true
 # The fakes: a database that answers what a test scripted, a key-value
 # store, a clock, random bytes and a queue that keeps what it is sent; and
 # every vector answered.
-lunarlight-testkit = { workspace = true, features = ["clock", "queue", "rand", "store", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "queue", "rand", "store", "store-spin", "vectors"] }
 # The vectors.
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

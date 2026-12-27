@@ -1,5 +1,6 @@
 //! Every queue a program keeps itself, held to one suite: a table over SQLite,
-//! a key-value store, one kept in a table, and the process's memory.
+//! a key-value store, one kept in a table, one of Spin's, and the process's
+//! memory.
 
 #[cfg(test)]
 mod backlog {
@@ -7,9 +8,10 @@ mod backlog {
 
     use lunarlight_queue::{KvQueue, SqlQueue};
     use lunarlight_store::SqlKv;
+    use lunarlight_store_spin::SpinKv;
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::conformance::{Timed, TimedBacklog, queue_conformance};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeBucket, FakeClock, FakeKv, FakeRandom};
 
     /// What every queue of the suite is made with.
     const HELD_FOR: std::time::Duration = <Timed<Memory> as TimedBacklog>::HELD_FOR;
@@ -40,6 +42,15 @@ mod backlog {
         let clock = FakeClock::default();
         let kv = SqlKv::new(Arc::new(Sqlite::in_memory().unwrap()), "queues");
         kv.lay_out().await.unwrap();
+        let queue = KvQueue::new(kv, clock.clone(), HELD_FOR).unwrap();
+        let timed = Timed::new(queue.batch(BATCH), &clock);
+        queue_conformance().run(&timed).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_queue_in_a_store_of_spin_s_keeps_every_promise() {
+        let clock = FakeClock::default();
+        let kv = SpinKv::new(FakeBucket::default(), FakeRandom::seeded(7));
         let queue = KvQueue::new(kv, clock.clone(), HELD_FOR).unwrap();
         let timed = Timed::new(queue.batch(BATCH), &clock);
         queue_conformance().run(&timed).await.unwrap();
