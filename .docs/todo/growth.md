@@ -99,14 +99,14 @@ pull request of its own or a stack of them.
 
 ## Moth
 
-- [ ] **P9.138 `moth`: a refusal in the application's own envelope.**
+- [x] **P9.138 `moth`: a refusal in the application's own envelope.**
       (agent: `lunarlight-extractor`, M)
 - [ ] **P9.139 `moth`: a caller admitted before a route is looked for,
       and a route of last resort.** (agent: `lunarlight-extractor`, M)
 - [ ] **P9.140 `moth-tokio`: TLS, several listeners, and bounds for a
       peer.** (agent: `lunarlight-extractor`, L) With them, a deadline for
       a request's headers and one for its body.
-- [ ] **P9.141 `moth-tokio`: a host without a database.** (agent:
+- [x] **P9.141 `moth-tokio`: a host without a database.** (agent:
       `lunarlight-extractor`, M)
 - [x] **P9.142 `moth`: an `Idempotency-Key` replayed.** (agent:
       `lunarlight-extractor`, M)
@@ -159,7 +159,7 @@ pull request of its own or a stack of them.
       `lunarlight-extractor`, S) `Listening::admits` holds a request's
       `Host` and its `Origin` together, and `admits_host` and
       `admits_origin` each on its own, in TypeScript and PHP too.
-- [ ] **P9.170 `locale`: the words of address.** (agent:
+- [x] **P9.170 `locale`: the words of address.** (agent:
       `lunarlight-extractor`, M) The words eleven languages address a
       reader with, formally and informally, and where a text has them:
       whole words, each with its bytes and whether it is ambiguous, and
@@ -174,11 +174,9 @@ pull request of its own or a stack of them.
       and removed in place, refused as `layout` where any other value would
       change, in TypeScript and PHP too. XML and JSON as formats of a path
       in `config`, in TypeScript too. Each with vectors.
-- [ ] **P9.155 `named` and `testkit`.** (agent:
-      `lunarlight-extractor`, S) `named`'s `Budget::adding` adds its share
-      of the length to its fewest, in every language it has. Left, in
-      `testkit`: holders, a wait and a sweep for tests, once the owner
-      says what each is to hold.
+- [x] **P9.155 `named`: a budget that adds.** (agent:
+      `lunarlight-extractor`, S) `Budget::adding` adds its share of the
+      length to its fewest, in every language `named` has.
 - [ ] **P9.156 `version`, and Python over it.** (agent:
       `lunarlight-extractor`, M) Two builds of one release are put in
       order by the `BuildForm` the caller names (`Tag::against_built`,
@@ -295,7 +293,7 @@ pull request of its own or a stack of them.
       tells what it did not write as `foreign`, and `listing` passes over
       it and names it. `message_for` words a key's commit, a part may be
       longer than a file's name, and `parts` lists one level.
-- [ ] **P9.191 `forge`: what an application that watches and writes many
+- [x] **P9.191 `forge`: what an application that watches and writes many
       repositories asks.** (agent: `lunarlight-extractor`, L) A request of
       an endpoint no flow is for; a batch that keeps the members beside one
       refused; an enterprise's installation; what a delivery and a package
@@ -303,7 +301,7 @@ pull request of its own or a stack of them.
       versions read back to the last poll; files and a whole tree written
       from a known head; the container registry's host; whose a GitLab
       token is; and the member an answer did not read for.
-- [ ] **P9.192 `registry`: a listing read as its registry orders it.**
+- [x] **P9.192 `registry`: a listing read as its registry orders it.**
       (agent: `lunarlight-extractor`, M) A reading back stops by the time
       its listing is ordered by, and Docker Hub's tags are listed by name
       where the caller says. A next page outside the API ends a listing
@@ -313,13 +311,13 @@ pull request of its own or a stack of them.
       Hub namespace how many repositories it holds. An index's page is
       read where it is answered as plain JSON. The Rust crate, its vectors
       and the fuzz target carry it.
-- [ ] **P9.193 `markdown`, `chat`: a long text is cut in time in proportion
+- [x] **P9.193 `markdown`, `chat`: a long text is cut in time in proportion
       to its length.** (agent: `lunarlight-extractor`, S) A line of many
       links, a list of many empty items and a post of many mentions are
       each walked once, and how many mentions a message holds is searched
       for. A base's host past ASCII says how to write it, in every
       language `http` has.
-- [ ] **P9.194 `chat`: what an application posts to Slack and reads
+- [x] **P9.194 `chat`: what an application posts to Slack and reads
       back.** (agent: `lunarlight-extractor`, M) A post whose answer is
       long is one that landed. A bot's app told and kept, and the scopes
       of a token of no bot. A button of any value, confirmed in a dialog.

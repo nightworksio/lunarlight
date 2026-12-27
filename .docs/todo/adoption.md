@@ -510,7 +510,7 @@ which is taken when; each box earns its place by P8's rule.
       such and never dropped. `facts` hands over the comments of the
       languages it reads and puts each directive on the facts it covers.
       Vectors under `vectors/directive/`, fuzz target `directive_read`.
-- [ ] **P9.187 `prose`: whether a text is prose or a token.** (agent:
+- [x] **P9.187 `prose`: whether a text is prose or a token.** (agent:
       `lunarlight-extractor`, M) A new L2 crate, `lunarlight-prose`:
       `kind(text, &Thresholds)` answers `Prose`, `Url`, `Email`, `Path`,
       `Identifier` with its style, `CssClasses`, `Number`, `Pattern` (a

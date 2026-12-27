@@ -38,7 +38,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
 
 ## Hosts
 
-- [ ] **P10.4 `moth-tokio`.** (M) A native process over `hyper`, with
+- [x] **P10.4 `moth-tokio`.** (M) A native process over `hyper`, with
       `egress-reqwest` and `egress-tokio`, `store-postgres` and
       `store-sqlite`, and a timer for scheduled jobs.
 - [x] **P10.5 `moth-workers`.** (M) Workers over `worker`, with
@@ -164,7 +164,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       part and a sign-in link's mail sent as it is. A notice with no
       wording is refused as the mailer is made, and an error names
       neither an address nor a link.
-- [ ] **P10.39 What every host answers alike.** (M) In `moth`: a body
+- [x] **P10.39 What every host answers alike.** (M) In `moth`: a body
       its host could not read whole is a refusal of the application's,
       `late` (408) or `broken` (400), given an `Unread` through
       `App::answer_unread`, after the guards and before the rate limits;
@@ -181,7 +181,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `hosts/refusals/` hold every host, and the program's `routes` lists
       the fallback last. The native host alone waits a bounded time for a
       body, so it alone says `late`.
-- [ ] **P10.40 A native server that stands alone and is bounded.** (M) In
+- [x] **P10.40 A native server that stands alone and is bounded.** (M) In
       `moth-tokio`: `Connections`, each number with a default: 512
       connections at a time, the next one waiting; 256 streams and
       WebSockets among them, one more answered `Unserved::Crowded`; a

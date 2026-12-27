@@ -15,7 +15,7 @@ says what holds.
       Ticked once a pull request's run has read its base's tree.
 - [ ] **Q14.20 `land.py` lands on a steady `main` alone.** (S) Ticked once it
       has landed one and refused one.
-- [ ] **Q14.21 A landed push asks neither fuzzing nor links again.** (S)
+- [x] **Q14.21 A landed push asks neither fuzzing nor links again.** (S)
       Ticked once one has passed them over.
 - [ ] **Q14.23 A link that dies fails who adds it.** (S) `links.sh --since`
       asks the links to a host a change adds, and every link to a file. The
@@ -33,7 +33,7 @@ says what holds.
       51375989101. A push fails for the alerts it opened, and the weekly
       `codeql` run for every one (`codeql.py`). Ticked once a push has been
       held against the last that passed and the weekly run has passed.
-- [ ] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
+- [x] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
       `kit.yml`, whose weekly run asks all of it. Ticked once a push that
       changes the kit's paths has passed its calls over.
 

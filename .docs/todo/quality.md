@@ -805,7 +805,7 @@ in follow-ups, it adds to that item and does not replace it.
       each have a `Request`, and forge, gateway and cassette each a type
       for nothing answered. The owner's choice: they take the http
       package's, as Rust does, before 0.1.0.
-- [ ] **Q13.9 Test helpers and fuzz harnesses use testkit.** (agent:
+- [x] **Q13.9 Test helpers and fuzz harnesses use testkit.** (agent:
       `lunarlight-extractor`, S) A future polled once with a waker of its
       own in the tests of `cassette` (`tests/recording.rs`), `clock`
       (`timer.rs`), `crypto` (`testing.rs`), `http` (`testing.rs`) and
