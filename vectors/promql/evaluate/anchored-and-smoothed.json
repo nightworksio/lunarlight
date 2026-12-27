@@ -1,0 +1,384 @@
+{
+  "component": "promql",
+  "case": "evaluate/anchored-and-smoothed",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "c"
+              },
+              "values": "0 10 20 5 15 25 35"
+            },
+            {
+              "labels": {
+                "__name__": "g"
+              },
+              "values": "5 4 _ _ 1 0"
+            },
+            {
+              "labels": {
+                "__name__": "l"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(c[25s] anchored)",
+        "at": 45000
+      },
+      {
+        "query": "rate(c[25s] smoothed)",
+        "at": 45000
+      },
+      {
+        "query": "increase(c[25s] anchored)",
+        "at": 45000
+      },
+      {
+        "query": "increase(c[25s] smoothed)",
+        "at": 45000
+      },
+      {
+        "query": "delta(c[25s] anchored)",
+        "at": 45000
+      },
+      {
+        "query": "delta(c[25s] smoothed)",
+        "at": 45000
+      },
+      {
+        "query": "resets(c[25s] anchored)",
+        "at": 45000
+      },
+      {
+        "query": "changes(c[25s] anchored)",
+        "at": 45000
+      },
+      {
+        "query": "c[25s] anchored",
+        "at": 45000
+      },
+      {
+        "query": "c[25s] smoothed",
+        "at": 45000
+      },
+      {
+        "query": "c[20s] anchored",
+        "at": 40000
+      },
+      {
+        "query": "c[20s] smoothed",
+        "at": 40000
+      },
+      {
+        "query": "g[20s] smoothed",
+        "at": 35000
+      },
+      {
+        "query": "delta(g[20s] smoothed)",
+        "at": 35000
+      },
+      {
+        "query": "c smoothed",
+        "at": 25000
+      },
+      {
+        "query": "c smoothed",
+        "at": 30000
+      },
+      {
+        "query": "c smoothed",
+        "at": 70000
+      },
+      {
+        "query": "g smoothed",
+        "at": -5000
+      },
+      {
+        "query": "g smoothed",
+        "at": 25000
+      },
+      {
+        "query": "l smoothed",
+        "at": 1000
+      },
+      {
+        "query": "l[10s] anchored",
+        "at": 5000
+      },
+      {
+        "query": "l[10s] anchored",
+        "at": 20000
+      },
+      {
+        "query": "l[10s] smoothed",
+        "at": 5000
+      },
+      {
+        "query": "increase(l[10s] smoothed)",
+        "at": -15000
+      },
+      {
+        "query": "avg_over_time(c[25s] anchored)",
+        "at": 45000
+      },
+      {
+        "query": "resets(c[25s] smoothed)",
+        "at": 45000
+      },
+      {
+        "query": "increase(c[25s] smoothed)",
+        "start": 20000,
+        "end": 60000,
+        "step": 10000
+      },
+      {
+        "query": "changes(l[10s] anchored)",
+        "at": 30000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.6"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"c\" (1:6)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.8"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"c\" (1:6)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "15"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"c\" (1:10)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "20"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"c\" (1:10)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "samples": "20000:20 30000:5 40000:15 45000:15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "samples": "20000:20 30000:5 40000:15 45000:20"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "samples": "20000:20 30000:5 40000:15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "samples": "20000:20 30000:5 40000:15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "g"
+            },
+            "samples": "15000:3.5 35000:1.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "value": "12.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c"
+            },
+            "value": "35"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "g"
+            },
+            "value": "2.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "l"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "l"
+            },
+            "samples": "-5000:1 0:1 5000:1"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "l"
+            },
+            "samples": "-5000:1 0:1 5000:1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "20000:20 30000:20 40000:20 50000:22.5 60000:25"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"c\" (1:10)"
+        ]
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

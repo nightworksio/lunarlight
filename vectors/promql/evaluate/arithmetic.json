@@ -1,0 +1,599 @@
+{
+  "component": "promql",
+  "case": "evaluate/arithmetic",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a"
+              },
+              "values": "7"
+            },
+            {
+              "labels": {
+                "__name__": "b"
+              },
+              "values": "-2"
+            },
+            {
+              "labels": {
+                "__name__": "z"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "n"
+              },
+              "values": "NaN"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a+b",
+        "at": 0
+      },
+      {
+        "query": "a-b",
+        "at": 0
+      },
+      {
+        "query": "a*b",
+        "at": 0
+      },
+      {
+        "query": "a/b",
+        "at": 0
+      },
+      {
+        "query": "a%b",
+        "at": 0
+      },
+      {
+        "query": "a^b",
+        "at": 0
+      },
+      {
+        "query": "b^a",
+        "at": 0
+      },
+      {
+        "query": "a atan2 b",
+        "at": 0
+      },
+      {
+        "query": "a/z",
+        "at": 0
+      },
+      {
+        "query": "b/z",
+        "at": 0
+      },
+      {
+        "query": "z/z",
+        "at": 0
+      },
+      {
+        "query": "a%z",
+        "at": 0
+      },
+      {
+        "query": "a+n",
+        "at": 0
+      },
+      {
+        "query": "2^3^2",
+        "at": 0
+      },
+      {
+        "query": "-2^2",
+        "at": 0
+      },
+      {
+        "query": "-(2)^2",
+        "at": 0
+      },
+      {
+        "query": "7 bitand 12",
+        "at": 0
+      },
+      {
+        "query": "7 bitor 12",
+        "at": 0
+      },
+      {
+        "query": "7 bitxor 12",
+        "at": 0
+      },
+      {
+        "query": "-1 bitand 1",
+        "at": 0
+      },
+      {
+        "query": "1.5 bitor 1",
+        "at": 0
+      },
+      {
+        "query": "9007199254740991 bitor 0",
+        "at": 0
+      },
+      {
+        "query": "9007199254740992 bitor 0",
+        "at": 0
+      },
+      {
+        "query": "NaN bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "1==bool 1",
+        "at": 0
+      },
+      {
+        "query": "1!=bool 1",
+        "at": 0
+      },
+      {
+        "query": "1<bool 1",
+        "at": 0
+      },
+      {
+        "query": "1<=bool 1",
+        "at": 0
+      },
+      {
+        "query": "1>bool 1",
+        "at": 0
+      },
+      {
+        "query": "1>=bool 1",
+        "at": 0
+      },
+      {
+        "query": "NaN==bool NaN",
+        "at": 0
+      },
+      {
+        "query": "NaN!=bool NaN",
+        "at": 0
+      },
+      {
+        "query": "1+2*3",
+        "at": 0
+      },
+      {
+        "query": "(1+2)*3",
+        "at": 0
+      },
+      {
+        "query": "10-3-2",
+        "at": 0
+      },
+      {
+        "query": "8/4/2",
+        "at": 0
+      },
+      {
+        "query": "a==7",
+        "at": 0
+      },
+      {
+        "query": "a!=7",
+        "at": 0
+      },
+      {
+        "query": "a<7",
+        "at": 0
+      },
+      {
+        "query": "a<=7",
+        "at": 0
+      },
+      {
+        "query": "a>7",
+        "at": 0
+      },
+      {
+        "query": "a>=7",
+        "at": 0
+      },
+      {
+        "query": "7==a",
+        "at": 0
+      },
+      {
+        "query": "7<a",
+        "at": 0
+      },
+      {
+        "query": "8>a",
+        "at": 0
+      },
+      {
+        "query": "8>bool a",
+        "at": 0
+      },
+      {
+        "query": "a>bool 8",
+        "at": 0
+      },
+      {
+        "query": "n==n",
+        "at": 0
+      },
+      {
+        "query": "n!=n",
+        "at": 0
+      },
+      {
+        "query": "a </ 3",
+        "at": 0
+      },
+      {
+        "query": "a >/ a",
+        "at": 0
+      },
+      {
+        "query": "none </ a",
+        "at": 0
+      },
+      {
+        "query": "3+a",
+        "at": 0
+      },
+      {
+        "query": "-a",
+        "at": 0
+      },
+      {
+        "query": "+a",
+        "at": 0
+      },
+      {
+        "query": "-n",
+        "at": 0
+      },
+      {
+        "query": "- - a",
+        "at": 0
+      },
+      {
+        "query": "0 * -1",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "9"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-14"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-3.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.02040816326530612"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-128"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1.849095985800008"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "scalar": "512"
+      },
+      {
+        "scalar": "-4"
+      },
+      {
+        "scalar": "-4"
+      },
+      {
+        "scalar": "4"
+      },
+      {
+        "scalar": "15"
+      },
+      {
+        "scalar": "11"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "9.007199254740991e+15"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "scalar": "0"
+      },
+      {
+        "scalar": "0"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "scalar": "0"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "scalar": "0"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "scalar": "7"
+      },
+      {
+        "scalar": "9"
+      },
+      {
+        "scalar": "5"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "n"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [],
+        "infos": [
+          "PromQL info: incompatible sample types encountered for binary operator \"</\": float </ float (1:1)"
+        ]
+      },
+      {
+        "vector": [],
+        "infos": [
+          "PromQL info: incompatible sample types encountered for binary operator \">/\": float >/ float (1:1)"
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "scalar": "-0"
+      }
+    ]
+  }
+}

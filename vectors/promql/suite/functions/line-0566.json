@@ -1,0 +1,224 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0566",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testmetric",
+                "dst": "original-destination-value",
+                "src": "a",
+                "src1": "b",
+                "src2": "c"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "testmetric",
+                "dst": "original-destination-value",
+                "src": "d",
+                "src1": "e",
+                "src2": "f"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "dup",
+                "label": "a",
+                "this": "a"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "dup",
+                "label": "b",
+                "this": "a"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "label_join(testmetric, \"dst\", \"-\", \"src\", \"src1\", \"src2\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(testmetric, \"dst\", \"-\", \"src\", \"src3\", \"src1\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(testmetric, \"dst\", \"\", \"emptysrc\", \"emptysrc1\", \"emptysrc2\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(testmetric, \"dst\", \", \")",
+        "at": 0
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testmetric1",
+                "src": "foo",
+                "src1": "bar",
+                "src2": "foobar"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "testmetric1",
+                "src": "fizz",
+                "src1": "buzz",
+                "src2": "fizzbuzz"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "label_join(testmetric1, \"dst\", \", \", \"src\", \"src1\", \"src2\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(dup, \"label\", \"\", \"this\")",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "a-b-c",
+              "src": "a",
+              "src1": "b",
+              "src2": "c"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "d-e-f",
+              "src": "d",
+              "src1": "e",
+              "src2": "f"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "a--b",
+              "src": "a",
+              "src1": "b",
+              "src2": "c"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "d--e",
+              "src": "d",
+              "src1": "e",
+              "src2": "f"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "src": "a",
+              "src1": "b",
+              "src2": "c"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "src": "d",
+              "src1": "e",
+              "src2": "f"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "src": "a",
+              "src1": "b",
+              "src2": "c"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "src": "d",
+              "src1": "e",
+              "src2": "f"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric1",
+              "dst": "fizz, buzz, fizzbuzz",
+              "src": "fizz",
+              "src1": "buzz",
+              "src2": "fizzbuzz"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric1",
+              "dst": "foo, bar, foobar",
+              "src": "foo",
+              "src1": "bar",
+              "src2": "foobar"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "error": "same_labels"
+      }
+    ]
+  }
+}

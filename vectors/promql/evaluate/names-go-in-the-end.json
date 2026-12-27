@@ -1,0 +1,146 @@
+{
+  "component": "promql",
+  "case": "evaluate/names-go-in-the-end",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "x": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "b",
+                "x": "1"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum by (__name__)(abs({x=\"1\"}))",
+        "at": 0
+      },
+      {
+        "query": "abs({x=\"1\"})",
+        "at": 0
+      },
+      {
+        "query": "label_replace(abs(a),\"__name__\",\"n$1\",\"__name__\",\"(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(abs(a),\"n\",\"-\",\"__name__\",\"x\")",
+        "at": 0
+      },
+      {
+        "query": "abs(a) == bool 1",
+        "at": 0
+      },
+      {
+        "query": "sum(abs(a))",
+        "at": 0
+      },
+      {
+        "query": "abs(a) or b",
+        "at": 0
+      },
+      {
+        "query": "topk(1,abs(b))",
+        "at": 0
+      },
+      {
+        "query": "abs(a)[1m:10s]",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "same_labels"
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "na",
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "n": "a-1",
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "samples": "0:1"
+          }
+        ]
+      }
+    ]
+  }
+}

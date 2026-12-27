@@ -1,0 +1,314 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0191",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "1"
+              },
+              "values": "1+1x4 1+1x4"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "2"
+              },
+              "values": "3 2+2x9"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "3"
+              },
+              "values": "5+3x2 3+3x6"
+            }
+          ]
+        }
+      },
+      {
+        "query": "increase(metric[1m])",
+        "at": 90000
+      },
+      {
+        "query": "increase(metric[1m] smoothed)",
+        "at": 90000
+      },
+      {
+        "query": "increase(metric[1m] anchored)",
+        "at": 90000
+      },
+      {
+        "query": "delta(metric[1m])",
+        "at": 90000
+      },
+      {
+        "query": "delta(metric[1m] anchored)",
+        "at": 90000
+      },
+      {
+        "query": "delta(metric[1m] anchored)",
+        "at": 180000
+      },
+      {
+        "query": "delta(metric[1m] anchored)",
+        "at": 210000
+      },
+      {
+        "query": "increase(metric[5m])",
+        "at": 360000
+      },
+      {
+        "query": "increase(metric[5m] smoothed)",
+        "at": 375000
+      },
+      {
+        "query": "increase(metric[5m] smoothed)",
+        "at": 360000
+      },
+      {
+        "query": "increase(metric[5m] anchored)",
+        "at": 300000
+      },
+      {
+        "query": "increase(metric[5m] anchored)",
+        "at": 900000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "3"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "3"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "-1"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "-8"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "-8"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "15"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "15"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "15"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "15"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "component": "promql",
+  "case": "evaluate/refused",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "1 2 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a[1m]",
+        "start": 0,
+        "end": 10000,
+        "step": 5000
+      },
+      {
+        "query": "\"x\"",
+        "start": 0,
+        "end": 10000,
+        "step": 5000
+      },
+      {
+        "query": "1",
+        "start": 10000,
+        "end": 0,
+        "step": 5000
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 10000,
+        "step": 0
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 10000,
+        "step": -1
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 0,
+        "step": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "type"
+      },
+      {
+        "error": "type"
+      },
+      {
+        "error": "range"
+      },
+      {
+        "error": "range"
+      },
+      {
+        "error": "range"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1"
+          }
+        ]
+      }
+    ]
+  }
+}

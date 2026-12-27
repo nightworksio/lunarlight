@@ -1,0 +1,124 @@
+{
+  "component": "promql",
+  "case": "suite/subquery/line-0170",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "1+1x100"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile_over_time(time() / 1000, metric[20s:10s] @ 200)",
+        "start": 250000,
+        "end": 280000,
+        "step": 10000
+      },
+      {
+        "query": "quantile_over_time(time() / 1000, metric[20s:10s] @ 200 offset 1m)",
+        "start": 250000,
+        "end": 280000,
+        "step": 10000
+      },
+      {
+        "query": "quantile_over_time(time() / 1000, metric[20s:10s] @ 200 offset -1m)",
+        "start": 250000,
+        "end": 280000,
+        "step": 10000
+      },
+      {
+        "query": "quantile_over_time(time() / 1000, metric[20s:10s] @ start())",
+        "start": 250000,
+        "end": 280000,
+        "step": 10000
+      },
+      {
+        "query": "quantile_over_time(time() / 1000, metric[20s:10s] @ end())",
+        "start": 250000,
+        "end": 280000,
+        "step": 10000
+      },
+      {
+        "query": "sum_over_time(quantile_over_time(time() / 1000, metric[20s:10s] @ 200)[20s:10s])",
+        "start": 250000,
+        "end": 280000,
+        "step": 10000
+      },
+      {
+        "query": "quantile_over_time(time() / 1000, metric[20s:10s] @ 200)",
+        "start": 251000,
+        "end": 289000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "250000:20.25 260000:20.26 270000:20.27 280000:20.28"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "250000:14.25 260000:14.26 270000:14.27 280000:14.28"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "250000:26.25 260000:26.26 270000:26.27 280000:26.28"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "250000:25.25 260000:25.26 270000:25.27 280000:25.28"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "250000:28.25 260000:28.26 270000:28.27 280000:28.28"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "250000:40.49 260000:40.51 270000:40.53 280000:40.55"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "251000:20.251 261000:20.261 271000:20.271 281000:20.281"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "component": "promql",
+  "case": "parse/lengths",
+  "input": {
+    "queries": [
+      "a[1m+1m]",
+      "a[1m*2]",
+      "a[2*(1m+30s)]",
+      "a[(1m)]",
+      "a[-(1m)]",
+      "a[1m-1m]",
+      "a[5m/0]",
+      "a[5m%0]",
+      "a[5m/1]",
+      "a[2^3]",
+      "a[step()]",
+      "a[STEP()]",
+      "a[range()+1m]",
+      "a[step]",
+      "a[min_of(1m,2m)]",
+      "a[max_of(1m,step())]",
+      "a[max_of(1m)]",
+      "a[sum(1)]",
+      "a[1m,2m]",
+      "a[1e12]",
+      "a[inf]",
+      "a[nan]",
+      "a[+5m]",
+      "a[5m:step()]",
+      "a[(5m]",
+      "a[5m)]",
+      "a offset --5m",
+      "a offset -+5m",
+      "a offset (1m",
+      "a offset max_of(1m,2m)",
+      "a offset -max_of(1m,2m)",
+      "a offset 5m/0"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "syntax",
+        "at": 6
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "syntax",
+        "at": 11
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 12
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      }
+    ]
+  }
+}

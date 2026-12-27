@@ -1,0 +1,41 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0150",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/foo"
+              },
+              "values": "0 1 2 3 2 3 4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "increase(http_requests_total[30m])",
+        "at": 1800000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "7"
+          }
+        ]
+      }
+    ]
+  }
+}

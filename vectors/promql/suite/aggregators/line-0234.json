@@ -1,0 +1,129 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0234",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "2",
+                "job": "api-server"
+              },
+              "values": "4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "max(http_requests)",
+        "at": 0
+      },
+      {
+        "query": "min(http_requests)",
+        "at": 0
+      },
+      {
+        "query": "max by (group) (http_requests)",
+        "at": 0
+      },
+      {
+        "query": "min by (group) (http_requests)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

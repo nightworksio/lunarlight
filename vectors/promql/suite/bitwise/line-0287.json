@@ -1,0 +1,164 @@
+{
+  "component": "promql",
+  "case": "suite/bitwise/line-0287",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "status",
+                "__type__": "gauge",
+                "__unit__": "status",
+                "instance": "a"
+              },
+              "values": "5"
+            },
+            {
+              "labels": {
+                "__name__": "mask",
+                "__type__": "gauge",
+                "__unit__": "status",
+                "instance": "a"
+              },
+              "values": "3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "status bitand 3",
+        "at": 0
+      },
+      {
+        "query": "3 bitand status",
+        "at": 0
+      },
+      {
+        "query": "status bitand mask",
+        "at": 0
+      },
+      {
+        "query": "status bitor 3",
+        "at": 0
+      },
+      {
+        "query": "3 bitor status",
+        "at": 0
+      },
+      {
+        "query": "status bitor mask",
+        "at": 0
+      },
+      {
+        "query": "status bitxor 3",
+        "at": 0
+      },
+      {
+        "query": "3 bitxor status",
+        "at": 0
+      },
+      {
+        "query": "status bitxor mask",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "a"
+            },
+            "value": "6"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0122",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/foo"
+              },
+              "values": "0+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/bar"
+              },
+              "values": "0+18x5 0+18x5"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/dings"
+              },
+              "values": "10+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/bumms"
+              },
+              "values": "1+10x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "increase(http_requests_total[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "increase(http_requests_total[100m])",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "160"
+          },
+          {
+            "labels": {
+              "path": "/bumms"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "path": "/dings"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "100"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "162"
+          },
+          {
+            "labels": {
+              "path": "/bumms"
+            },
+            "value": "101"
+          },
+          {
+            "labels": {
+              "path": "/dings"
+            },
+            "value": "105"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "100"
+          }
+        ]
+      }
+    ]
+  }
+}

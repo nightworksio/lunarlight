@@ -23,7 +23,8 @@
 //!   [`FakeNotices`] keeps each notice a person is sent, and
 //!   [`FakeTransport`] each mail it is handed.
 //!   [`FakeSubscribers`] holds who is sent webhooks, and keeps what
-//!   an application is told of them. [`FakeFunction`] and
+//!   an application is told of them. [`FakeSamples`] selects from the series
+//!   a test gives it, fails, or answers late or never. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
@@ -136,6 +137,7 @@
     feature = "http",
     feature = "mailer",
     feature = "pace",
+    feature = "promql",
     feature = "queue",
     feature = "signin",
     feature = "socket",
@@ -173,6 +175,7 @@ pub mod golden;
     feature = "llm",
     feature = "mailer",
     feature = "pace",
+    feature = "promql",
     feature = "queue",
     feature = "rand",
     feature = "signin",
@@ -214,6 +217,8 @@ mod random;
 mod resolver;
 mod room;
 mod round_trip;
+#[cfg(feature = "promql")]
+mod samples;
 #[cfg(feature = "schedule")]
 pub mod schedule;
 mod scratch;
@@ -246,7 +251,7 @@ mod time;
 pub mod vectors;
 #[cfg(feature = "socket")]
 mod websocket;
-#[cfg(any(feature = "egress", feature = "http"))]
+#[cfg(any(feature = "egress", feature = "http", feature = "promql"))]
 mod when;
 #[cfg(feature = "workflow")]
 mod workflow;
@@ -294,6 +299,8 @@ pub use random::FakeRandom;
 pub use resolver::FakeResolver;
 pub use room::fits;
 pub use round_trip::{RoundTrip, round_trip};
+#[cfg(feature = "promql")]
+pub use samples::FakeSamples;
 pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "llm", feature = "store"))]
 pub use script::Strayed;

@@ -1,0 +1,272 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0262",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "1"
+              },
+              "values": "1+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "2"
+              },
+              "values": "1 1+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "3"
+              },
+              "values": "99-1x10"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "4"
+              },
+              "values": "99 99-1x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "changes(metric[5m])",
+        "at": 300000
+      },
+      {
+        "query": "changes(metric[5m])",
+        "at": 330000
+      },
+      {
+        "query": "changes(metric[5m] anchored)",
+        "at": 300000
+      },
+      {
+        "query": "changes(metric[5m] anchored)",
+        "at": 360000
+      },
+      {
+        "query": "changes(metric[5m] anchored)",
+        "at": 330000
+      },
+      {
+        "query": "resets(metric[5m])",
+        "at": 330000
+      },
+      {
+        "query": "resets(metric[5m] anchored)",
+        "at": 330000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "3"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "id": "4"
+            },
+            "value": "4"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,772 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0361",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "node_var",
+                "instance": "abc",
+                "job": "node"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "node_role",
+                "instance": "abc",
+                "job": "node",
+                "role": "prometheus"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "node_cpu",
+                "instance": "abc",
+                "job": "node",
+                "mode": "idle"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "node_cpu",
+                "instance": "abc",
+                "job": "node",
+                "mode": "user"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "node_cpu",
+                "instance": "def",
+                "job": "node",
+                "mode": "idle"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "node_cpu",
+                "instance": "def",
+                "job": "node",
+                "mode": "user"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "random",
+                "foo": "bar"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "threshold",
+                "instance": "abc",
+                "job": "node",
+                "target": "a@b.com"
+              },
+              "values": "0"
+            }
+          ]
+        }
+      },
+      {
+        "query": "node_role * on (instance) group_right (role) node_var",
+        "at": 60000
+      },
+      {
+        "query": "node_var * on (instance) group_left (role) node_role",
+        "at": 60000
+      },
+      {
+        "query": "node_var * ignoring (role) group_left (role) node_role",
+        "at": 60000
+      },
+      {
+        "query": "node_role * ignoring (role) group_right (role) node_var",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu * ignoring (role, mode) group_left (role) node_role",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu * on (instance) group_left (role) node_role",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu / on (instance) group_left sum by (instance,job)(node_cpu)",
+        "at": 60000
+      },
+      {
+        "query": "sum by (mode, job)(node_cpu) / on (job) group_left sum by (job)(node_cpu)",
+        "at": 60000
+      },
+      {
+        "query": "sum(sum by (mode, job)(node_cpu) / on (job) group_left sum by (job)(node_cpu))",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu / ignoring (mode) group_left sum without (mode)(node_cpu)",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu / ignoring (mode) group_left(dummy) sum without (mode)(node_cpu)",
+        "at": 60000
+      },
+      {
+        "query": "sum without (instance)(node_cpu) / ignoring (mode) group_left sum without (instance, mode)(node_cpu)",
+        "at": 60000
+      },
+      {
+        "query": "sum(sum without (instance)(node_cpu) / ignoring (mode) group_left sum without (instance, mode)(node_cpu))",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu + on(dummy) group_left(foo) random*0",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu > on(job, instance) group_left(target) threshold",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu > on(job, instance) group_left(target) (threshold or on (job, instance) (sum by (job, instance)(node_cpu) * 0 + 1))",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu + 2",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu - 2",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu / 2",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu * 2",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu ^ 2",
+        "at": 60000
+      },
+      {
+        "query": "node_cpu % 2",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "role": "prometheus"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "role": "prometheus"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "role": "prometheus"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "role": "prometheus"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle",
+              "role": "prometheus"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user",
+              "role": "prometheus"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle",
+              "role": "prometheus"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user",
+              "role": "prometheus"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.75"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.25"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.8"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.7857142857142857"
+          },
+          {
+            "labels": {
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.21428571428571427"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.75"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.25"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.8"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.75"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.25"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.8"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0.7857142857142857"
+          },
+          {
+            "labels": {
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.21428571428571427"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "foo": "bar",
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "foo": "bar",
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "foo": "bar",
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "8"
+          },
+          {
+            "labels": {
+              "foo": "bar",
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "node_cpu",
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle",
+              "target": "a@b.com"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "node_cpu",
+              "instance": "abc",
+              "job": "node",
+              "mode": "user",
+              "target": "a@b.com"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "node_cpu",
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle",
+              "target": "a@b.com"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "node_cpu",
+              "instance": "abc",
+              "job": "node",
+              "mode": "user",
+              "target": "a@b.com"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "node_cpu",
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "8"
+          },
+          {
+            "labels": {
+              "__name__": "node_cpu",
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "-1"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "1.5"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0.5"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "16"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "9"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "64"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "instance": "abc",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "idle"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "instance": "def",
+              "job": "node",
+              "mode": "user"
+            },
+            "value": "0"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,366 @@
+{
+  "component": "promql",
+  "case": "suite/unquoted_utf8_names/line-0013",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http.server.requests",
+                "resource.k8s.namespace": "system",
+                "service.name": "api"
+              },
+              "values": "0+60x2"
+            },
+            {
+              "labels": {
+                "__name__": "http.server.requests",
+                "resource.k8s.namespace": "system",
+                "service.name": "web"
+              },
+              "values": "0+120x2"
+            },
+            {
+              "labels": {
+                "__name__": "service_info",
+                "service.name": "api",
+                "équipe": "infra"
+              },
+              "values": "1x2"
+            },
+            {
+              "labels": {
+                "__name__": "service_info",
+                "service.name": "web",
+                "équipe": "frontend"
+              },
+              "values": "1x2"
+            },
+            {
+              "labels": {
+                "__name__": "温度",
+                "場所": "東京"
+              },
+              "values": "10+10x2"
+            },
+            {
+              "labels": {
+                "__name__": "Björn",
+                "région": "eu"
+              },
+              "values": "5x2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "http.server.requests{service.name=\"api\"}",
+        "at": 120000
+      },
+      {
+        "query": "{\"http.server.requests\", \"service.name\"=\"api\"}",
+        "at": 120000
+      },
+      {
+        "query": "http.server.requests{resource.k8s.namespace=\"system\", service.name=~\"w.*\"}",
+        "at": 120000
+      },
+      {
+        "query": "{\"http.server.requests\", \"resource.k8s.namespace\"=\"system\", \"service.name\"=~\"w.*\"}",
+        "at": 120000
+      },
+      {
+        "query": "http.server.requests{service.name=\"web\"}",
+        "at": 120000
+      },
+      {
+        "query": "温度{場所=\"東京\"}",
+        "at": 120000
+      },
+      {
+        "query": "{\"温度\", \"場所\"=\"東京\"}",
+        "at": 120000
+      },
+      {
+        "query": "Björn",
+        "at": 120000
+      },
+      {
+        "query": "sum by (service.name) (http.server.requests)",
+        "at": 120000
+      },
+      {
+        "query": "sum by (\"service.name\") ({\"http.server.requests\"})",
+        "at": 120000
+      },
+      {
+        "query": "sum without (service.name) (http.server.requests)",
+        "at": 120000
+      },
+      {
+        "query": "sum without (\"service.name\") ({\"http.server.requests\"})",
+        "at": 120000
+      },
+      {
+        "query": "max_over_time(http.server.requests{service.name=\"api\"}[2m])",
+        "at": 120000
+      },
+      {
+        "query": "http.server.requests * on (service.name) group_left (équipe) service_info",
+        "at": 120000
+      },
+      {
+        "query": "{\"http.server.requests\"} * on (\"service.name\") group_left (\"équipe\") service_info",
+        "at": 120000
+      },
+      {
+        "query": "service_info * on (service.name) group_right (équipe) http.server.requests",
+        "at": 120000
+      },
+      {
+        "query": "http.server.requests * ignoring (resource.k8s.namespace, équipe) service_info",
+        "at": 120000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http.server.requests",
+              "resource.k8s.namespace": "system",
+              "service.name": "api"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http.server.requests",
+              "resource.k8s.namespace": "system",
+              "service.name": "api"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http.server.requests",
+              "resource.k8s.namespace": "system",
+              "service.name": "web"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http.server.requests",
+              "resource.k8s.namespace": "system",
+              "service.name": "web"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http.server.requests",
+              "resource.k8s.namespace": "system",
+              "service.name": "web"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "温度",
+              "場所": "東京"
+            },
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "温度",
+              "場所": "東京"
+            },
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "Björn",
+              "région": "eu"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "service.name": "api"
+            },
+            "value": "120"
+          },
+          {
+            "labels": {
+              "service.name": "web"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "service.name": "api"
+            },
+            "value": "120"
+          },
+          {
+            "labels": {
+              "service.name": "web"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "resource.k8s.namespace": "system"
+            },
+            "value": "360"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "resource.k8s.namespace": "system"
+            },
+            "value": "360"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "api"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "api",
+              "équipe": "infra"
+            },
+            "value": "120"
+          },
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "web",
+              "équipe": "frontend"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "api",
+              "équipe": "infra"
+            },
+            "value": "120"
+          },
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "web",
+              "équipe": "frontend"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "api",
+              "équipe": "infra"
+            },
+            "value": "120"
+          },
+          {
+            "labels": {
+              "resource.k8s.namespace": "system",
+              "service.name": "web",
+              "équipe": "frontend"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "service.name": "api"
+            },
+            "value": "120"
+          },
+          {
+            "labels": {
+              "service.name": "web"
+            },
+            "value": "240"
+          }
+        ]
+      }
+    ]
+  }
+}

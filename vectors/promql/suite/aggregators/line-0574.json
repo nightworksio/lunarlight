@@ -1,0 +1,174 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0574",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "finite before +Inf"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "finite before +Inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "finite before +Inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "finite after -Inf"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "finite after -Inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "finite after -Inf"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "positive infinity"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "positive infinity"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "negative infinity"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "mixed infinities"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "mixed infinities"
+              },
+              "values": "+Inf"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile without(point)(0.5, data)",
+        "at": 0
+      },
+      {
+        "query": "quantile without(point)(1, data{test=\"positive infinity\"})",
+        "at": 0
+      },
+      {
+        "query": "quantile without(point)(0, data{test=\"negative infinity\"})",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "finite after -Inf"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "test": "finite before +Inf"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "test": "mixed infinities"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "test": "negative infinity"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "test": "positive infinity"
+            },
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "positive infinity"
+            },
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "negative infinity"
+            },
+            "value": "-Inf"
+          }
+        ]
+      }
+    ]
+  }
+}

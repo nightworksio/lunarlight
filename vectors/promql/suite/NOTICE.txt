@@ -1,0 +1,18 @@
+The Prometheus systems and service monitoring server
+Copyright 2012-2015 The Prometheus Authors
+
+This product includes software developed at
+SoundCloud Ltd. (https://soundcloud.com/).
+
+https://github.com/prometheus/prometheus, version 3.17.0
+
+What was changed: the cases of promql/promqltest/testdata and of
+promql/parser/parse_test.go are written as Lunarlight's vectors, one file for
+each part of a file between two of its `clear` lines, named by the line its
+first question is on, and forty of the parser's to a file. Left out are the
+questions that read native histograms, start timestamps, or functions,
+aggregations and modifiers that are experimental, and the texts that are not
+UTF-8. Each value is Prometheus'. Prometheus' files say that a question fails
+or is warned about; which kind of refusal it is, and the whole of a warning's
+words, were worked out as the head of crates/lunarlight-promql/tests/vectors.rs
+says.

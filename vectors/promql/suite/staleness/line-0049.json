@@ -1,0 +1,75 @@
+{
+  "component": "promql",
+  "case": "suite/staleness/line-0049",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "0"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric",
+        "at": 0
+      },
+      {
+        "query": "metric",
+        "at": 150000
+      },
+      {
+        "query": "metric",
+        "at": 299000
+      },
+      {
+        "query": "metric",
+        "at": 300000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

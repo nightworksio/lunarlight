@@ -1,0 +1,373 @@
+{
+  "component": "promql",
+  "case": "suite/name_label_dropping/line-0007",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric_total",
+                "env": "1"
+              },
+              "values": "0 60 120"
+            },
+            {
+              "labels": {
+                "__name__": "another_metric_total",
+                "env": "1"
+              },
+              "values": "60 120 180"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric_total{env=\"1\"}",
+        "at": 600000
+      },
+      {
+        "query": "-metric_total",
+        "at": 600000
+      },
+      {
+        "query": "metric_total + another_metric_total",
+        "at": 600000
+      },
+      {
+        "query": "metric_total <= another_metric_total",
+        "at": 600000
+      },
+      {
+        "query": "metric_total <= bool another_metric_total",
+        "at": 600000
+      },
+      {
+        "query": "metric_total * 2",
+        "at": 600000
+      },
+      {
+        "query": "clamp(metric_total, 0, 100)",
+        "at": 600000
+      },
+      {
+        "query": "round(metric_total)",
+        "at": 600000
+      },
+      {
+        "query": "rate(metric_total{env=\"1\"}[10m])",
+        "at": 600000
+      },
+      {
+        "query": "last_over_time(metric_total{env=\"1\"}[10m])",
+        "at": 600000
+      },
+      {
+        "query": "first_over_time(metric_total{env=\"1\"}[10m])",
+        "at": 600000
+      },
+      {
+        "query": "last_over_time(abs(metric_total{env=\"1\"})[10m:])",
+        "at": 600000
+      },
+      {
+        "query": "max_over_time(metric_total{env=\"1\"}[10m])",
+        "at": 600000
+      },
+      {
+        "query": "label_replace(rate({env=\"1\"}[10m]), \"my_name\", \"rate_$1\", \"__name__\", \"(.+)\")",
+        "at": 600000
+      },
+      {
+        "query": "label_replace(rate({env=\"1\"}[10m]), \"__name__\", \"rate_$1\", \"__name__\", \"(.+)\")",
+        "at": 600000
+      },
+      {
+        "query": "label_join(rate({env=\"1\"}[10m]), \"my_name\", \"_\", \"__name__\")",
+        "at": 600000
+      },
+      {
+        "query": "label_join(rate({env=\"1\"}[10m]), \"__name__\", \"_\", \"__name__\", \"env\")",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__, env) (metric_total{env=\"1\"})",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__) (rate({env=\"1\"}[10m]))",
+        "at": 600000
+      },
+      {
+        "query": "sum(rate({env=\"1\"}[10m])) by (env)",
+        "at": 600000
+      },
+      {
+        "query": "topk(10, sum by (__name__, env) (metric_total{env=\"1\"}))",
+        "at": 600000
+      },
+      {
+        "query": "topk(10, sum by (__name__, env) (rate(metric_total{env=\"1\"}[10m])))",
+        "at": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total",
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "-120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total",
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "240"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "100"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total",
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total",
+              "env": "1"
+            },
+            "value": "60"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1",
+              "my_name": "rate_another_metric_total"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "env": "1",
+              "my_name": "rate_metric_total"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "rate_another_metric_total",
+              "env": "1"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "__name__": "rate_metric_total",
+              "env": "1"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1",
+              "my_name": "another_metric_total"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "env": "1",
+              "my_name": "metric_total"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "another_metric_total_1",
+              "env": "1"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "__name__": "metric_total_1",
+              "env": "1"
+            },
+            "value": "0.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total",
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "0.4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total",
+              "env": "1"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "env": "1"
+            },
+            "value": "0.2"
+          }
+        ]
+      }
+    ]
+  }
+}

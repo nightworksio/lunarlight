@@ -1,0 +1,148 @@
+{
+  "component": "promql",
+  "case": "evaluate/limits/samples",
+  "input": {
+    "limits": {
+      "samples": 4
+    },
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "1 2 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a",
+        "at": 0
+      },
+      {
+        "query": "a[1m]",
+        "at": 0
+      },
+      {
+        "query": "a",
+        "at": 20000
+      },
+      {
+        "query": "sum(a)",
+        "at": 0
+      },
+      {
+        "query": "hour()",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "hour()",
+        "start": 0,
+        "end": 40000,
+        "step": 10000
+      },
+      {
+        "query": "absent(b)",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "absent(b)",
+        "start": 0,
+        "end": 40000,
+        "step": 10000
+      },
+      {
+        "query": "absent_over_time(b[1m])",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "absent_over_time(b[1m])",
+        "start": 0,
+        "end": 40000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "too_many_samples"
+      },
+      {
+        "error": "too_many_samples"
+      },
+      {
+        "error": "too_many_samples"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 10000:0 20000:0 30000:0"
+          }
+        ]
+      },
+      {
+        "error": "too_many_samples"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 10000:1 20000:1 30000:1"
+          }
+        ]
+      },
+      {
+        "error": "too_many_samples"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 10000:1 20000:1 30000:1"
+          }
+        ]
+      },
+      {
+        "error": "too_many_samples"
+      }
+    ]
+  }
+}

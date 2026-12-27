@@ -1,0 +1,984 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0016",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+20x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+30x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+40x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "app-server"
+              },
+              "values": "0+50x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "0+60x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "0",
+                "job": "app-server"
+              },
+              "values": "0+70x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "0+80x10"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "foo",
+                "instance": "0",
+                "job": "api-server",
+                "region": "europe"
+              },
+              "values": "0+90x10"
+            },
+            {
+              "labels": {
+                "__name__": "foo",
+                "job": "api-server"
+              },
+              "values": "0+100x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "SUM BY (group) (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "SUM BY (group) (((http_requests{job=\"api-server\"})))",
+        "at": 3000000
+      },
+      {
+        "query": "sum by (group) (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "avg by (group) (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "count by (group) (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "sum without (instance) (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "sum by () (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "sum(http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "sum without () (http_requests{job=\"api-server\",group=\"production\"})",
+        "at": 3000000
+      },
+      {
+        "query": "sum without (instance) (http_requests{job=\"api-server\"} or foo)",
+        "at": 3000000
+      },
+      {
+        "query": "sum(http_requests) by (job) + min(http_requests) by (job) + max(http_requests) by (job) + avg(http_requests) by (job)",
+        "at": 3000000
+      },
+      {
+        "query": "sum by (group) (http_requests{job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "sum(sum by (group) (http_requests{job=\"api-server\"})) by (job)",
+        "at": 3000000
+      },
+      {
+        "query": "SUM(http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "SUM(http_requests{instance=\"0\"}) BY(job)",
+        "at": 3000000
+      },
+      {
+        "query": "SUM(http_requests) BY (job)",
+        "at": 3000000
+      },
+      {
+        "query": "SUM(http_requests) BY (job, nonexistent)",
+        "at": 3000000
+      },
+      {
+        "query": "COUNT(http_requests) BY (job)",
+        "at": 3000000
+      },
+      {
+        "query": "SUM(http_requests) BY (job, group)",
+        "at": 3000000
+      },
+      {
+        "query": "AVG(http_requests) BY (job)",
+        "at": 3000000
+      },
+      {
+        "query": "MIN(http_requests) BY (job)",
+        "at": 3000000
+      },
+      {
+        "query": "MAX(http_requests) BY (job)",
+        "at": 3000000
+      },
+      {
+        "query": "abs(-1 * http_requests{group=\"production\",job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "floor(0.004 * http_requests{group=\"production\",job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "ceil(0.004 * http_requests{group=\"production\",job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "round(0.004 * http_requests{group=\"production\",job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "round(-1 * (0.004 * http_requests{group=\"production\",job=\"api-server\"}))",
+        "at": 3000000
+      },
+      {
+        "query": "round(0.005 * http_requests{group=\"production\",job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "round(-1 * (0.005 * http_requests{group=\"production\",job=\"api-server\"}))",
+        "at": 3000000
+      },
+      {
+        "query": "round(1 + 0.005 * http_requests{group=\"production\",job=\"api-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "round(-1 * (1 + 0.005 * http_requests{group=\"production\",job=\"api-server\"}))",
+        "at": 3000000
+      },
+      {
+        "query": "round(0.0005 * http_requests{group=\"production\",job=\"api-server\"}, 0.1)",
+        "at": 3000000
+      },
+      {
+        "query": "round(2.1 + 0.0005 * http_requests{group=\"production\",job=\"api-server\"}, 0.1)",
+        "at": 3000000
+      },
+      {
+        "query": "round(5.2 + 0.0005 * http_requests{group=\"production\",job=\"api-server\"}, 0.1)",
+        "at": 3000000
+      },
+      {
+        "query": "round(-1 * (5.2 + 0.0005 * http_requests{group=\"production\",job=\"api-server\"}), 0.1)",
+        "at": 3000000
+      },
+      {
+        "query": "round(0.025 * http_requests{group=\"production\",job=\"api-server\"}, 5)",
+        "at": 3000000
+      },
+      {
+        "query": "round(0.045 * http_requests{group=\"production\",job=\"api-server\"}, 5)",
+        "at": 3000000
+      },
+      {
+        "query": "stddev(http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "stddev by (instance)(http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "stdvar(http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "stdvar by (instance)(http_requests)",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "350"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "150"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "job": "api-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "job": "api-server"
+            },
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "job": "api-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "job": "api-server"
+            },
+            "value": "300"
+          },
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "1000"
+          },
+          {
+            "labels": {
+              "job": "api-server",
+              "region": "europe"
+            },
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "1750"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "4550"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "production"
+            },
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3600"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "400"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "1200"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "1000"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "2600"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "1000"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "2600"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "job": "api-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "group": "canary",
+              "job": "app-server"
+            },
+            "value": "1500"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "job": "api-server"
+            },
+            "value": "300"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "job": "app-server"
+            },
+            "value": "1100"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "250"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "650"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "500"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api-server"
+            },
+            "value": "400"
+          },
+          {
+            "labels": {
+              "job": "app-server"
+            },
+            "value": "800"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "-1"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "-2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "0.1"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "0.1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "2.2"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "2.2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "5.3"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "5.3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "-5.2"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "-5.3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "229.12878474779"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "0"
+            },
+            "value": "223.60679774998"
+          },
+          {
+            "labels": {
+              "instance": "1"
+            },
+            "value": "223.60679774998"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "52500"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "0"
+            },
+            "value": "50000"
+          },
+          {
+            "labels": {
+              "instance": "1"
+            },
+            "value": "50000"
+          }
+        ]
+      }
+    ]
+  }
+}

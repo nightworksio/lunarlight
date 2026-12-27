@@ -1,0 +1,190 @@
+{
+  "component": "promql",
+  "case": "suite/parser/08",
+  "input": {
+    "queries": [
+      "rate(food[1m])[1h] offset 1h",
+      "rate(food[1m])[1h] @ 100",
+      "foo @ start()",
+      "foo @ end()",
+      "test[5y] @ start()",
+      "test[5y] @ end()",
+      "foo[10m:6s] @ start()",
+      "foo[10m:6s] @ end()",
+      "start()",
+      "end()",
+      "start",
+      "end",
+      "start{end=\"foo\"}",
+      "end{start=\"foo\"}",
+      "foo unless on(start) bar",
+      "foo unless on(end) bar",
+      "info(rate(http_request_counter_total{}[5m]))",
+      "info(rate(http_request_counter_total{}[5m]), target_info{foo=\"bar\"})",
+      "info(http_request_counter_total{namespace=\"zzz\"}, {foo=\"bar\", bar=\"baz\"})",
+      "info(http_request_counter_total{namespace=\"zzz\"}, {})",
+      "info(http_request_counter_total{namespace=\"zzz\"}, {data!=\"foo\"})",
+      "info(http_request_counter_total{namespace=\"zzz\"}, {foo=\"bar\"} == 1)",
+      "foo[11s+10s-5*2^2]",
+      "foo[-(10s-5s)+20s]",
+      "foo[-10s+15s]",
+      "foo[step()]",
+      "foo[  -  step  (  )  ]",
+      "foo[   step  (  )  ]",
+      "foo[-step()]",
+      "foo offset step()",
+      "foo offset -step()",
+      "foo[max_of(step(),5s)]",
+      "foo offset max_of(step(),5s)",
+      "foo offset -min_of(5s,step()+8s)",
+      "foo[range():step()]",
+      "foo[step():]",
+      "foo[range()]",
+      "foo[2m/range()]",
+      "foo[-range()]",
+      "foo offset range()"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "modifier",
+        "at": 14
+      },
+      {
+        "error": "modifier",
+        "at": 14
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "start"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "end"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "vector"
+      }
+    ]
+  }
+}

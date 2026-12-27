@@ -1,0 +1,41 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0358",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "9 8 5 4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "increase(metric[2m] smoothed)",
+        "at": 135000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "12"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:10)"
+        ]
+      }
+    ]
+  }
+}

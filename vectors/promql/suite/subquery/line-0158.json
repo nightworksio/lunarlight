@@ -1,0 +1,33 @@
+{
+  "component": "promql",
+  "case": "suite/subquery/line-0158",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "foo"
+              },
+              "values": "3+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "min_over_time((topk(1, foo))[1m:5m])",
+        "at": 720000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": []
+      }
+    ]
+  }
+}

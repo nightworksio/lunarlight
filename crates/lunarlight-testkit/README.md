@@ -25,7 +25,8 @@ What is here:
   `FakeNotices` keeps each notice a person is sent, and
   `FakeTransport` each mail it is handed.
   `FakeSubscribers` holds who is sent webhooks, and keeps what
-  an application is told of them. `FakeFunction` and
+  an application is told of them. `FakeSamples` selects from the series
+  a test gives it, fails, or answers late or never. `FakeFunction` and
   `FakeServe` answer an invocation and a request as the test says,
   and keep what they were handed. `FakeCrypto` signs, verifies, seals
   and agrees keys with no cryptography in it, for the test of what

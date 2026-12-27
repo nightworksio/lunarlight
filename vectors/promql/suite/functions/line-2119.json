@@ -1,0 +1,82 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2119",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "absent(nonexistent)",
+        "at": 3000000
+      },
+      {
+        "query": "absent(nonexistent{job=\"testjob\", instance=\"testinstance\", method=~\".x\"})",
+        "at": 3000000
+      },
+      {
+        "query": "absent(nonexistent{job=\"testjob\",job=\"testjob2\",foo=\"bar\"})",
+        "at": 3000000
+      },
+      {
+        "query": "absent(nonexistent{job=\"testjob\",job=\"testjob2\",job=\"three\",foo=\"bar\"})",
+        "at": 3000000
+      },
+      {
+        "query": "absent(nonexistent{job=\"testjob\",job=~\"testjob2\",foo=\"bar\"})",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "testinstance",
+              "job": "testjob"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "foo": "bar"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "foo": "bar"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "foo": "bar"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0601",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "vector(1)",
+        "at": 0
+      },
+      {
+        "query": "vector(time())",
+        "at": 0
+      },
+      {
+        "query": "vector(time())",
+        "at": 5000
+      },
+      {
+        "query": "vector(time())",
+        "at": 3600000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "test_clamp",
+                "src": "clamp-a"
+              },
+              "values": "-50"
+            },
+            {
+              "labels": {
+                "__name__": "test_clamp",
+                "src": "clamp-b"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "test_clamp",
+                "src": "clamp-c"
+              },
+              "values": "100"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3600"
+          }
+        ]
+      }
+    ]
+  }
+}

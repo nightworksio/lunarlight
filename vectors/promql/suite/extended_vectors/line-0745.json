@@ -1,0 +1,50 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0745",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "floats"
+              },
+              "values": "2 1 2 1 2 1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "resets(floats[1m] anchored)",
+        "at": 180000
+      },
+      {
+        "query": "changes(floats[1m] anchored)",
+        "at": 180000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

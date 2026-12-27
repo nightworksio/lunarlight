@@ -1,0 +1,125 @@
+{
+  "component": "promql",
+  "case": "evaluate/limits/work",
+  "input": {
+    "limits": {
+      "work": 4
+    },
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "1 2 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a{i=~\"1|2\"}",
+        "at": 0
+      },
+      {
+        "query": "a{i=~\"1\"}",
+        "at": 0
+      },
+      {
+        "query": "a{i=~\"1|2\",j=~\".*\"}",
+        "at": 0
+      },
+      {
+        "query": "a{i=~\"1|2\"} and a{i=~\"1|2\"}",
+        "at": 0
+      },
+      {
+        "query": "b{i=~\"1|2\"}",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a, \"j\", \"$1\", \"i\", \"(.)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a{i=~\"1|2\"}, \"j\", \"$1\", \"i\", \"(.)\")",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "too_much_work"
+      },
+      {
+        "error": "too_much_work"
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1",
+              "j": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2",
+              "j": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "too_much_work"
+      }
+    ]
+  }
+}

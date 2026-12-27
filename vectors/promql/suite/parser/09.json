@@ -1,0 +1,197 @@
+{
+  "component": "promql",
+  "case": "suite/parser/09",
+  "input": {
+    "queries": [
+      "foo offset -range()",
+      "foo[max_of(range(),5s)]",
+      "foo[4s+4s:1s*2] offset (5s-8)",
+      "foo offset 5s-8",
+      "rate(foo[2m+2m])",
+      "foo offset -1^1",
+      "foo offset -(1^2)",
+      "foo offset (-1^2)",
+      "foo[-2^2]",
+      "foo[0+-2^2]",
+      "foo[step]",
+      "foo[step()/0d]",
+      "foo[5s/0d]",
+      "foo offset (4d/0)",
+      "foo[5s%0d]",
+      "foo offset 9.5e10",
+      "foo[9.5e10]",
+      "(sum(foo))",
+      "(sum(foo) )",
+      "(sum(foo) by (bar))",
+      "(sum by (bar) (foo))",
+      "sum by (job)(rate(http_requests_total[30m]))",
+      "sum(",
+      "sum(rate(",
+      "foo[5s x 5s]",
+      "foo[5s s 5s]",
+      "1[5m] smoothed",
+      "1[5m] anchored",
+      "metric{a=\"1\",b=~\"[a-z)(\"}",
+      "{__name__=~\".*(bucket\",foo=\"bar\"}",
+      "count by (__name__) ({foo=\"bar\",__name__=~\".*(bucket\"})",
+      "metric{a=\"1\",b=~}",
+      "metric{a=\"1\",b=}",
+      "{a=\"1\",b=~}",
+      "1[5m]",
+      "\"\"[5m]",
+      "a[5m][5m]",
+      "unknown(1)",
+      "unknown(a, b)",
+      "unknown(1)[5m]"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "syntax",
+        "at": 8
+      },
+      {
+        "error": "duration",
+        "at": 10
+      },
+      {
+        "error": "duration",
+        "at": 6
+      },
+      {
+        "error": "duration",
+        "at": 14
+      },
+      {
+        "error": "duration",
+        "at": 6
+      },
+      {
+        "error": "duration",
+        "at": 11
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 9
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "error": "modifier",
+        "at": 1
+      },
+      {
+        "error": "modifier",
+        "at": 1
+      },
+      {
+        "error": "regex",
+        "at": 16
+      },
+      {
+        "error": "regex",
+        "at": 11
+      },
+      {
+        "error": "regex",
+        "at": 42
+      },
+      {
+        "error": "syntax",
+        "at": 16
+      },
+      {
+        "error": "syntax",
+        "at": 15
+      },
+      {
+        "error": "syntax",
+        "at": 10
+      },
+      {
+        "error": "modifier",
+        "at": 1
+      },
+      {
+        "error": "modifier",
+        "at": 2
+      },
+      {
+        "error": "modifier",
+        "at": 5
+      },
+      {
+        "error": "unknown_function",
+        "at": 0
+      },
+      {
+        "error": "unknown_function",
+        "at": 0
+      },
+      {
+        "error": "unknown_function",
+        "at": 0
+      }
+    ]
+  }
+}

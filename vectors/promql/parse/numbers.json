@@ -1,0 +1,134 @@
+{
+  "component": "promql",
+  "case": "parse/numbers",
+  "input": {
+    "queries": [
+      "1",
+      "1.5",
+      ".5",
+      "5.",
+      "1e3",
+      "1E-3",
+      "0x1f",
+      "017",
+      "08",
+      "1_000",
+      "1__0",
+      "1_",
+      "0x",
+      "1e",
+      "1.2.3",
+      "5m",
+      "1h30m",
+      "30m1h",
+      "1y",
+      "300y",
+      "5x",
+      "Inf",
+      "-inf",
+      "NaN",
+      "+nan",
+      "1e999",
+      "0b1",
+      "9223372036854775808"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "duration",
+        "at": 0
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "duration",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "type": "scalar"
+      }
+    ]
+  }
+}

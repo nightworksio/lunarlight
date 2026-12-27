@@ -1,0 +1,102 @@
+{
+  "component": "promql",
+  "case": "parse/texts",
+  "input": {
+    "queries": [
+      "\"a\"",
+      "'a'",
+      "`a\\n`",
+      "\"\\a\\b\\f\\n\\r\\t\\v\\\\\\\"\"",
+      "'\\''",
+      "\"\\'\"",
+      "\"\\101\"",
+      "\"\\400\"",
+      "\"\\18\"",
+      "\"\\x41\"",
+      "\"\\x4\"",
+      "\"\\u00e9\"",
+      "\"\\ud800\"",
+      "\"\\U0001f600\"",
+      "\"\\U00110000\"",
+      "\"\\xff\"",
+      "\"a",
+      "\"a\nb\"",
+      "`a\nb`",
+      "\"\\q\""
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "string"
+      },
+      {
+        "type": "string"
+      },
+      {
+        "type": "string"
+      },
+      {
+        "type": "string"
+      },
+      {
+        "type": "string"
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "type": "string"
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "type": "string"
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "type": "string"
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "type": "string"
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "error": "text",
+        "at": 0
+      },
+      {
+        "type": "string"
+      },
+      {
+        "error": "text",
+        "at": 0
+      }
+    ]
+  }
+}

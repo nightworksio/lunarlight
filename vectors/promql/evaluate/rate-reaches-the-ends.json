@@ -1,0 +1,281 @@
+{
+  "component": "promql",
+  "case": "evaluate/rate-reaches-the-ends",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "c_total"
+              },
+              "values": "100+10x6"
+            },
+            {
+              "labels": {
+                "__name__": "d_total"
+              },
+              "values": "_ _ 1 2 3 _ _"
+            },
+            {
+              "labels": {
+                "__name__": "e_total"
+              },
+              "values": "_ _ 100 110 120 _ _"
+            },
+            {
+              "labels": {
+                "__name__": "f_total"
+              },
+              "values": "5 3 8 1"
+            },
+            {
+              "labels": {
+                "__name__": "g_total"
+              },
+              "values": "0+1x6"
+            },
+            {
+              "labels": {
+                "__name__": "h_total"
+              },
+              "values": "_ _ _ 5 _ _ _"
+            },
+            {
+              "labels": {
+                "__name__": "n_total"
+              },
+              "values": "_ _ -5 5 10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(c_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "rate(c_total[1m])",
+        "at": 65000
+      },
+      {
+        "query": "increase(c_total[50s])",
+        "at": 55000
+      },
+      {
+        "query": "increase(d_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "increase(e_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "delta(e_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "increase(f_total[1m])",
+        "at": 30000
+      },
+      {
+        "query": "delta(f_total[1m])",
+        "at": 30000
+      },
+      {
+        "query": "rate(h_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "increase(n_total[1m])",
+        "at": 50000
+      },
+      {
+        "query": "increase(e_total[1m])",
+        "at": 51000
+      },
+      {
+        "query": "increase(e_total[1m])",
+        "at": 50999
+      },
+      {
+        "query": "increase(g_total[1m])",
+        "start": 30000,
+        "end": 120000,
+        "step": 15000
+      },
+      {
+        "query": "irate(c_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "irate(f_total[1m])",
+        "at": 30000
+      },
+      {
+        "query": "idelta(f_total[1m])",
+        "at": 30000
+      },
+      {
+        "query": "irate(h_total[1m])",
+        "at": 60000
+      },
+      {
+        "query": "resets(f_total[1m])",
+        "at": 30000
+      },
+      {
+        "query": "changes(f_total[1m])",
+        "at": 30000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "50"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-4.666666666666667"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "26.25"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "35.999"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "30000:3 45000:4.5 60000:6 75000:5 90000:3.5 105000:2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-7"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3"
+          }
+        ]
+      }
+    ]
+  }
+}

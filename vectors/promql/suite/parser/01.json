@@ -1,0 +1,178 @@
+{
+  "component": "promql",
+  "case": "suite/parser/01",
+  "input": {
+    "queries": [
+      "1",
+      "+Inf",
+      "-Inf",
+      ".5",
+      "5.",
+      "123.4567",
+      "5e-3",
+      "5e3",
+      "0xc",
+      "0755",
+      "+5.5e-3",
+      "-0755",
+      "1 + 1",
+      "1 - 1",
+      "1 * 1",
+      "1 % 1",
+      "1 / 1",
+      "1 == bool 1",
+      "1 != bool 1",
+      "1 > bool 1",
+      "1 >= bool 1",
+      "1 < bool 1",
+      "1 <= bool 1",
+      "-1^2",
+      "-1*2",
+      "-1+2",
+      "-1^-2",
+      "+1 + -2 * 1",
+      "1 + 2/(3*1)",
+      "1 < bool 2 - 1 * 2",
+      "-some_metric",
+      "+some_metric",
+      " +some_metric",
+      " +{\"some_metric\"}",
+      "",
+      "# just a comment\n\n",
+      "1+",
+      ".",
+      "2.5.",
+      "100..4"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 18
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "number",
+        "at": 0
+      }
+    ]
+  }
+}

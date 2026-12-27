@@ -1,0 +1,140 @@
+{
+  "component": "promql",
+  "case": "suite/unquoted_utf8_names/line-0085",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "histogram.count"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "target.info",
+                "k8s.pod.name": "p"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "foo..bar."
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "Inf.total"
+              },
+              "values": "4"
+            },
+            {
+              "labels": {
+                "__name__": "bool.total"
+              },
+              "values": "5"
+            },
+            {
+              "labels": {
+                "__name__": "rate.total"
+              },
+              "values": "6"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram.count",
+        "at": 0
+      },
+      {
+        "query": "target.info",
+        "at": 0
+      },
+      {
+        "query": "foo..bar.",
+        "at": 0
+      },
+      {
+        "query": "Inf.total + Inf",
+        "at": 0
+      },
+      {
+        "query": "bool.total",
+        "at": 0
+      },
+      {
+        "query": "rate.total",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "histogram.count"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "target.info",
+              "k8s.pod.name": "p"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "foo..bar."
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "bool.total"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "rate.total"
+            },
+            "value": "6"
+          }
+        ]
+      }
+    ]
+  }
+}

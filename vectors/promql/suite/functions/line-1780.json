@@ -1,0 +1,94 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1780",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "quantile_sort",
+                "case": "descending"
+              },
+              "values": "15 14 13 12 11 10 9 8 7 6 5 4 3 2 1"
+            },
+            {
+              "labels": {
+                "__name__": "quantile_sort",
+                "case": "NaNs"
+              },
+              "values": "NaN NaN 13 12 11 10 9 8 7 6 5 4 3 2 1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile_over_time(0, quantile_sort[15m])",
+        "at": 840000
+      },
+      {
+        "query": "quantile_over_time(0.5, quantile_sort[15m])",
+        "at": 840000
+      },
+      {
+        "query": "quantile_over_time(1, quantile_sort[15m])",
+        "at": 840000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "case": "NaNs"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "case": "descending"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "case": "NaNs"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "case": "descending"
+            },
+            "value": "8"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "case": "NaNs"
+            },
+            "value": "13"
+          },
+          {
+            "labels": {
+              "case": "descending"
+            },
+            "value": "15"
+          }
+        ]
+      }
+    ]
+  }
+}

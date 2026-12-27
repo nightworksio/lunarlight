@@ -1,0 +1,448 @@
+{
+  "component": "promql",
+  "case": "suite/duration_expression/line-0155",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric1_total"
+              },
+              "values": "0+1x100"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count_over_time(metric1_total[step()])",
+        "start": 50000,
+        "end": 60000,
+        "step": 10000
+      },
+      {
+        "query": "count_over_time(metric1_total[step()+1ms])",
+        "start": 50000,
+        "end": 60000,
+        "step": 10000
+      },
+      {
+        "query": "count_over_time(metric1_total[(step())+1])",
+        "start": 50000,
+        "end": 60000,
+        "step": 10000
+      },
+      {
+        "query": "count_over_time(metric1_total[1+(STep()-5)*2])",
+        "start": 50000,
+        "end": 60000,
+        "step": 10000
+      },
+      {
+        "query": "count_over_time(metric1_total[step()+1])",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "count_over_time(metric1_total[min_of(step()+1,1h)])",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "count_over_time(metric1_total[max_of(min_of(step()+1,1h),1ms)])",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "count_over_time(metric1_total[((max_of(min_of((step()+1),((1h))),1ms)))])",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset STEP()",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset step()",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset step()*0",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset (-step()*2)",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset -step()*2",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset step()^0",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset (STEP()/10)",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset (step())",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset min_of(step(), 1s)",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset min_of(step(), 1s)+8000",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset -min_of(step(), 1s)+8000",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset -(min_of(step(), 1s))+8000",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset -min_of(step(), 1s)^0",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset +min_of(step(), 1s)^0",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset min_of(step(), 1s)^0",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset max_of(3s,min_of(step(), 1s))+8000",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset -(min_of(step(), 2s)-5)+8000",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "count_over_time(metric1_total[range()])",
+        "start": 50000,
+        "end": 60000,
+        "step": 10000
+      },
+      {
+        "query": "count_over_time(metric1_total[range()])",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset range()",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      },
+      {
+        "query": "metric1_total offset min_of(range(), 8s)",
+        "start": 50000,
+        "end": 60000,
+        "step": 5000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:10 60000:10"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:11 60000:11"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:11 60000:11"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:11 60000:11"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:6 55000:6 60000:6"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:6 55000:6 60000:6"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:6 55000:6 60000:6"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:6 55000:6 60000:6"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:45 55000:50 60000:55"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:45 55000:50 60000:55"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:0 55000:0 60000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:60 55000:65 60000:70"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:110 55000:120 60000:130"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:1 55000:1 60000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:49 55000:54 60000:59"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:45 55000:50 60000:55"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:49 55000:54 60000:59"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:8049 55000:8054 60000:8059"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:8051 55000:8056 60000:8061"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:8051 55000:8056 60000:8061"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:1 55000:1 60000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:1 55000:1 60000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:1 55000:1 60000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:8047 55000:8052 60000:8057"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:8047 55000:8052 60000:8057"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:10 60000:10"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "50000:10 55000:10 60000:10"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:40 55000:45 60000:50"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "samples": "50000:42 55000:47 60000:52"
+          }
+        ]
+      }
+    ]
+  }
+}

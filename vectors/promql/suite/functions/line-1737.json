@@ -1,0 +1,121 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1737",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "test": "finite before +Inf"
+              },
+              "values": "1 2 +Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "test": "finite after -Inf"
+              },
+              "values": "-Inf 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "test": "positive infinity"
+              },
+              "values": "1 +Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "test": "negative infinity"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "test": "mixed infinities"
+              },
+              "values": "-Inf +Inf"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile_over_time(0.5, data[2m])",
+        "at": 60000
+      },
+      {
+        "query": "quantile_over_time(1, data{test=\"positive infinity\"}[2m])",
+        "at": 60000
+      },
+      {
+        "query": "quantile_over_time(0, data{test=\"negative infinity\"}[2m])",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "finite after -Inf"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "test": "finite before +Inf"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "test": "mixed infinities"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "test": "negative infinity"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "test": "positive infinity"
+            },
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "positive infinity"
+            },
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "negative infinity"
+            },
+            "value": "-Inf"
+          }
+        ]
+      }
+    ]
+  }
+}

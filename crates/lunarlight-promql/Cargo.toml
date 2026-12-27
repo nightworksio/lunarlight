@@ -1,0 +1,49 @@
+[package]
+name = "lunarlight-promql"
+description = "PromQL read and answered over samples a port hands in, with the answers of Prometheus' HTTP API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Every error converts into a `lunarlight_problem::Problem`. Off by default,
+# so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The month and the day a number of seconds is in.
+lunarlight-calendar.workspace = true
+# How long a query has taken.
+lunarlight-clock.workspace = true
+# A scrape kept in memory, and a number as Prometheus reads and spells it.
+lunarlight-exposition.workspace = true
+# The query and the form a request asks in, and its method.
+lunarlight-http.workspace = true
+# The one way a text is quoted in JSON, which an answer is written with.
+lunarlight-json.workspace = true
+# The port samples are read through.
+lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# A label's matcher is one of Go's regular expressions, each written as the
+# Rust one that matches the same texts.
+lunarlight-re2.workspace = true
+# A metric's name may hold the letters of any script.
+lunarlight-unicode.workspace = true
+# Those expressions, matched in time linear in the label. Go reads `(?i)`
+# with Unicode's case folding, which needs its table, and a query asks each
+# of thousands of series, which the lazy automaton answers fastest.
+regex = { workspace = true, features = ["perf-dfa", "unicode-case"] }
+
+[dev-dependencies]
+# A clock that stands where a test sets it, a store that fails or answers
+# late, every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["clock", "promql", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

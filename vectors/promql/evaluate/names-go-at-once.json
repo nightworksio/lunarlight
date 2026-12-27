@@ -1,0 +1,367 @@
+{
+  "component": "promql",
+  "case": "evaluate/names-go-at-once",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "x": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "b",
+                "x": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "c",
+                "__type__": "gauge",
+                "__unit__": "s",
+                "x": "2"
+              },
+              "values": "4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "-a",
+        "at": 0
+      },
+      {
+        "query": "-{x=\"1\"}",
+        "at": 0
+      },
+      {
+        "query": "abs({x=\"1\"})",
+        "at": 0
+      },
+      {
+        "query": "abs({x=~\".+\"} * on(__name__) group_left() {x=~\".+\"})",
+        "at": 0
+      },
+      {
+        "query": "last_over_time({x=\"1\"}[1m])",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time({x=\"1\"}[1m])",
+        "at": 0
+      },
+      {
+        "query": "c+1",
+        "at": 0
+      },
+      {
+        "query": "c>1",
+        "at": 0
+      },
+      {
+        "query": "c>bool 1",
+        "at": 0
+      },
+      {
+        "query": "+c",
+        "at": 0
+      },
+      {
+        "query": "1-c",
+        "at": 0
+      },
+      {
+        "query": "c*c",
+        "at": 0
+      },
+      {
+        "query": "c==c",
+        "at": 0
+      },
+      {
+        "query": "c==bool c",
+        "at": 0
+      },
+      {
+        "query": "label_replace(abs(a),\"__name__\",\"n$1\",\"x\",\"(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "sum by (__name__)(abs(a))",
+        "at": 0
+      },
+      {
+        "query": "sum without (x)(c)",
+        "at": 0
+      },
+      {
+        "query": "sum by (__type__)(c)",
+        "at": 0
+      },
+      {
+        "query": "c and c",
+        "at": 0
+      },
+      {
+        "query": "count_over_time(c[1m:10s])",
+        "at": 0
+      },
+      {
+        "query": "first_over_time(abs(c)[1m:10s])",
+        "at": 0
+      },
+      {
+        "query": "timestamp(c)",
+        "at": 0
+      },
+      {
+        "query": "hour(c)",
+        "at": 0
+      },
+      {
+        "query": "round(c)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "b",
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c",
+              "__type__": "gauge",
+              "__unit__": "s",
+              "x": "2"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c",
+              "__type__": "gauge",
+              "__unit__": "s",
+              "x": "2"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "-3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "16"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c",
+              "__type__": "gauge",
+              "__unit__": "s",
+              "x": "2"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "n1",
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__type__": "gauge"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "c",
+              "__type__": "gauge",
+              "__unit__": "s",
+              "x": "2"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "4"
+          }
+        ]
+      }
+    ]
+  }
+}

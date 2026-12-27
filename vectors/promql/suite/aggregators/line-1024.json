@@ -1,0 +1,334 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-1024",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "0",
+                "job": "a"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "1",
+                "job": "a"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "2",
+                "job": "a"
+              },
+              "values": "1.5"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "0",
+                "job": "b"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "1",
+                "job": "b"
+              },
+              "values": "-0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "2",
+                "job": "b"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "3",
+                "job": "b"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "0",
+                "job": "c"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "1",
+                "job": "c"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "2",
+                "job": "c"
+              },
+              "values": "1e+10"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "3",
+                "job": "c"
+              },
+              "values": "0.001"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "4",
+                "job": "c"
+              },
+              "values": "1.5"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count_values(\"value\", data)",
+        "at": 0
+      },
+      {
+        "query": "count_values by (job) (\"value\", data)",
+        "at": 0
+      },
+      {
+        "query": "count_values without (instance) (\"value\", data)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "value": "+Inf"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "value": "-0"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "value": "-Inf"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "value": "0"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "value": "0.001"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "value": "1"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "value": "1.5"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "value": "10000000000"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "value": "NaN"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "a",
+              "value": "1"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "job": "a",
+              "value": "1.5"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "b",
+              "value": "-0"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "b",
+              "value": "0"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "b",
+              "value": "NaN"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "+Inf"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "-Inf"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "0.001"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "1.5"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "10000000000"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "a",
+              "value": "1"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "job": "a",
+              "value": "1.5"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "b",
+              "value": "-0"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "b",
+              "value": "0"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "b",
+              "value": "NaN"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "+Inf"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "-Inf"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "0.001"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "1.5"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "job": "c",
+              "value": "10000000000"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

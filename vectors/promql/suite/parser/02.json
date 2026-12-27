@@ -1,0 +1,192 @@
+{
+  "component": "promql",
+  "case": "suite/parser/02",
+  "input": {
+    "queries": [
+      "0deadbeef",
+      "1 /",
+      "*1",
+      "(1))",
+      "((1)",
+      "999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+      "(",
+      "1 and 1",
+      "1 == 1",
+      "1 or 1",
+      "1 unless 1",
+      "1 !~ 1",
+      "1 =~ 1",
+      "-\"string\"",
+      "-test[5m]",
+      "*test",
+      "@@",
+      "1 offset 1d",
+      "foo offset 1s offset 2s",
+      "a - on(b) ignoring(c) d",
+      "offset{step=\"1s\"}[5m]",
+      "step{offset=\"1s\"}[5m]",
+      "anchored{job=\"test\"}",
+      "smoothed{job=\"test\"}",
+      "foo * bar",
+      "foo * sum",
+      "foo == 1",
+      "foo == bool 1",
+      "2.5 / bar",
+      "foo and bar",
+      "foo or bar",
+      "foo unless bar",
+      "foo + bar or bla and blub",
+      "foo and bar unless baz or qux",
+      "bar + on(foo) bla / on(baz, buz) group_right(test) blub",
+      "foo * on(test,blub) bar",
+      "foo * on(test,blub) group_left bar",
+      "foo and on(test,blub) bar",
+      "foo and on() bar",
+      "foo and ignoring(test,blub) bar"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "duration",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 3
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 3
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "number",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 1
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 3
+      },
+      {
+        "error": "type",
+        "at": 1
+      },
+      {
+        "error": "type",
+        "at": 1
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "modifier",
+        "at": 2
+      },
+      {
+        "error": "modifier",
+        "at": 14
+      },
+      {
+        "error": "syntax",
+        "at": 10
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      }
+    ]
+  }
+}

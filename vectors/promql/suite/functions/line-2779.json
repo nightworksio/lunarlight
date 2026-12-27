@@ -1,0 +1,120 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2779",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "gauge"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "gauge_late"
+              },
+              "values": "_x5 0+1x5"
+            },
+            {
+              "labels": {
+                "__name__": "gauge_early"
+              },
+              "values": "0+1x5 _x5"
+            },
+            {
+              "labels": {
+                "__name__": "counter"
+              },
+              "values": "0+9x4 0+9x5"
+            }
+          ]
+        }
+      },
+      {
+        "query": "delta(gauge[10m])",
+        "at": 600000
+      },
+      {
+        "query": "delta(gauge_late[10m])",
+        "at": 600000
+      },
+      {
+        "query": "delta(gauge_early[10m])",
+        "at": 600000
+      },
+      {
+        "query": "delta(gauge[1m])",
+        "at": 600000
+      },
+      {
+        "query": "delta(gauge_late[5m])",
+        "at": 300000
+      },
+      {
+        "query": "delta(counter[10m])",
+        "at": 600000
+      },
+      {
+        "query": "delta(gauge[5m])",
+        "start": 300000,
+        "end": 600000,
+        "step": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5.5"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "40"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "300000:5 360000:5 420000:5 480000:5 540000:5 600000:5"
+          }
+        ]
+      }
+    ]
+  }
+}

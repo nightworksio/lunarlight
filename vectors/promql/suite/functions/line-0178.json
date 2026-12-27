@@ -1,0 +1,72 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0178",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "calculate_rate_offset_total",
+                "x": "a"
+              },
+              "values": "0+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "calculate_rate_offset_total",
+                "x": "b"
+              },
+              "values": "0+20x10"
+            },
+            {
+              "labels": {
+                "__name__": "calculate_rate_window_total"
+              },
+              "values": "0+80x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(calculate_rate_window_total[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "rate(calculate_rate_offset_total[10m] offset 5m)",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.26666666666666666"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "a"
+            },
+            "value": "0.03333333333333333"
+          },
+          {
+            "labels": {
+              "x": "b"
+            },
+            "value": "0.06666666666666667"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,355 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0011",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "path": "/foo"
+              },
+              "values": "1 2 3 0 1 0 0 1 2 0"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "path": "/bar"
+              },
+              "values": "1 2 3 4 5 1 2 3 4 5"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "path": "/biz"
+              },
+              "values": "0 0 0 0 0 1 1 1 1 1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "resets(http_requests[5m])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(http_requests[10m])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(http_requests[600])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(http_requests[20m])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(http_requests[30m])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(http_requests[32m])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(http_requests[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "resets(nonexistent_metric[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "changes(http_requests[5m])",
+        "at": 3000000
+      },
+      {
+        "query": "changes(http_requests[6m])",
+        "at": 3000000
+      },
+      {
+        "query": "changes(http_requests[20m])",
+        "at": 3000000
+      },
+      {
+        "query": "changes(http_requests[30m])",
+        "at": 3000000
+      },
+      {
+        "query": "changes(http_requests[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "changes((http_requests[50m]))",
+        "at": 3000000
+      },
+      {
+        "query": "changes(nonexistent_metric[50m])",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "8"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "8"
+          },
+          {
+            "labels": {
+              "path": "/biz"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

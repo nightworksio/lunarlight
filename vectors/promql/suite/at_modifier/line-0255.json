@@ -1,0 +1,124 @@
+{
+  "component": "promql",
+  "case": "suite/at_modifier/line-0255",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "up"
+              },
+              "values": "1 2 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile_over_time(scalar(up) + 1, {__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "predict_linear({__name__=\"up\"}[1h:1m] @ 1111111, 0.1)",
+        "at": 1111111000
+      },
+      {
+        "query": "deriv({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "changes({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "resets({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "first_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "last_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "sum_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "avg_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "min_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "max_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "count_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "stddev_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      },
+      {
+        "query": "stdvar_over_time({__name__=\"up\"}[1h:1m] @ 1111111)",
+        "at": 1111111000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

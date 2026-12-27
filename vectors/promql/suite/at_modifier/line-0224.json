@@ -1,0 +1,124 @@
+{
+  "component": "promql",
+  "case": "suite/at_modifier/line-0224",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 30000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "arg"
+              },
+              "values": "0 0.5 1 0.75"
+            },
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "1 2 3 4 5"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile_over_time(scalar(arg), metric[2m1s] @ 2m)",
+        "start": 0,
+        "end": 90000,
+        "step": 30000
+      },
+      {
+        "query": "quantile_over_time(scalar(arg), metric[2m1s] @ 2m)",
+        "at": 0
+      },
+      {
+        "query": "quantile_over_time(scalar(arg), metric[2m1s:30s] @ 2m)",
+        "start": 0,
+        "end": 90000,
+        "step": 30000
+      },
+      {
+        "query": "quantile_over_time(scalar(arg), metric[2m1s:30s] @ 2m)",
+        "at": 0
+      },
+      {
+        "query": "quantile_over_time(0.5, metric[2m1s:30s] @ 2m)",
+        "start": 0,
+        "end": 90000,
+        "step": 30000
+      },
+      {
+        "query": "quantile_over_time(0.5, metric[2m1s:30s] @ 2m)",
+        "at": 0
+      },
+      {
+        "query": "quantile_over_time(scalar(arg), metric[2m1s:30s])",
+        "start": 0,
+        "end": 90000,
+        "step": 30000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 30000:3 60000:5 90000:4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 30000:3 60000:5 90000:4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:3 30000:3 60000:3 90000:3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 30000:1.5 60000:3 90000:3.25"
+          }
+        ]
+      }
+    ]
+  }
+}

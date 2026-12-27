@@ -1,0 +1,262 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2172",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "absent_over_time(http_requests_total[5m])",
+        "at": 60000
+      },
+      {
+        "query": "absent_over_time(http_requests_total{handler=\"/foo\"}[5m])",
+        "at": 60000
+      },
+      {
+        "query": "absent_over_time(http_requests_total{handler!=\"/foo\"}[5m])",
+        "at": 60000
+      },
+      {
+        "query": "absent_over_time(http_requests_total{handler=\"/foo\", handler=\"/bar\", handler=\"/foobar\"}[5m])",
+        "at": 60000
+      },
+      {
+        "query": "absent_over_time(rate(nonexistent[5m])[5m:])",
+        "at": 60000
+      },
+      {
+        "query": "absent_over_time(http_requests_total{handler=\"/foo\", handler=\"/bar\", instance=\"127.0.0.1\"}[5m])",
+        "at": 60000
+      },
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "instance": "127.0.0.1",
+                "job": "httpd",
+                "path": "/foo"
+              },
+              "values": "1+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "instance": "127.0.0.1",
+                "job": "httpd",
+                "path": "/bar"
+              },
+              "values": "1+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "httpd_handshake_failures_total",
+                "instance": "127.0.0.1",
+                "job": "node"
+              },
+              "values": "1+1x15"
+            },
+            {
+              "labels": {
+                "__name__": "httpd_log_lines_total",
+                "instance": "127.0.0.1",
+                "job": "node"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "ssl_certificate_expiry_seconds",
+                "job": "ingress"
+              },
+              "values": "NaN NaN NaN NaN NaN"
+            }
+          ]
+        }
+      },
+      {
+        "query": "absent_over_time(http_requests_total[5m])",
+        "at": 300000
+      },
+      {
+        "query": "absent_over_time(rate(http_requests_total[5m])[5m:1m])",
+        "at": 300000
+      },
+      {
+        "query": "absent_over_time(httpd_log_lines_total[30s])",
+        "at": 0
+      },
+      {
+        "query": "absent_over_time(httpd_log_lines_total[30s])",
+        "at": 60000
+      },
+      {
+        "query": "absent_over_time(http_requests_total[5m])",
+        "at": 900000
+      },
+      {
+        "query": "absent_over_time(http_requests_total[10m])",
+        "at": 900000
+      },
+      {
+        "query": "absent_over_time(http_requests_total[6m])",
+        "at": 960000
+      },
+      {
+        "query": "absent_over_time(http_requests_total[16m])",
+        "at": 960000
+      },
+      {
+        "query": "absent_over_time(httpd_handshake_failures_total[1m])",
+        "at": 960000
+      },
+      {
+        "query": "absent_over_time(httpd_handshake_failures_total[2m])",
+        "at": 960000
+      },
+      {
+        "query": "absent_over_time({job=\"grok\"}[20m])",
+        "at": 1260000
+      },
+      {
+        "query": "absent_over_time({job=\"ingress\"}[4m])",
+        "at": 300000
+      },
+      {
+        "query": "absent_over_time({job=\"ingress\"}[4m])",
+        "at": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "handler": "/foo"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "127.0.0.1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "grok"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "ingress"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

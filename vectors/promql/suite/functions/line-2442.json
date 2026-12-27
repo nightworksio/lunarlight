@@ -1,0 +1,136 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2442",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1200000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "series",
+                "idx": "1",
+                "label": "a"
+              },
+              "values": "2 _"
+            },
+            {
+              "labels": {
+                "__name__": "series",
+                "idx": "2",
+                "label": "a"
+              },
+              "values": "_ 4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "label_replace(series, \"idx\", \"replaced\", \"idx\", \".*\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(series, \"idx\", \"replaced\", \"idx\", \".*\")",
+        "at": 1200000
+      },
+      {
+        "query": "label_replace(series, \"idx\", \"replaced\", \"idx\", \".*\")",
+        "start": 0,
+        "end": 1200000,
+        "step": 1200000
+      },
+      {
+        "query": "label_join(series, \"idx\", \",\", \"label\", \"label\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(series, \"idx\", \",\", \"label\", \"label\")",
+        "at": 1200000
+      },
+      {
+        "query": "label_join(series, \"idx\", \",\", \"label\", \"label\")",
+        "start": 0,
+        "end": 1200000,
+        "step": 1200000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "series",
+              "idx": "replaced",
+              "label": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "series",
+              "idx": "replaced",
+              "label": "a"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "series",
+              "idx": "replaced",
+              "label": "a"
+            },
+            "samples": "0:2 1200000:4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "series",
+              "idx": "a,a",
+              "label": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "series",
+              "idx": "a,a",
+              "label": "a"
+            },
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "series",
+              "idx": "a,a",
+              "label": "a"
+            },
+            "samples": "0:2 1200000:4"
+          }
+        ]
+      }
+    ]
+  }
+}

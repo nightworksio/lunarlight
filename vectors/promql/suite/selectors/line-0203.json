@@ -1,0 +1,56 @@
+{
+  "component": "promql",
+  "case": "suite/selectors/line-0203",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 3600000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testmetric",
+                "aa": "bb"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "testmetric",
+                "a": "abb"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "testmetric",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "a": "abb"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "aa": "bb"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

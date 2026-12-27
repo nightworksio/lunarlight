@@ -1,0 +1,276 @@
+{
+  "component": "promql",
+  "case": "evaluate/lookback",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a"
+              },
+              "values": "1 2 _x40"
+            },
+            {
+              "labels": {
+                "__name__": "b"
+              },
+              "values": "_ 1 stale 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a",
+        "at": 10000
+      },
+      {
+        "query": "a",
+        "at": 309999
+      },
+      {
+        "query": "a",
+        "at": 310000
+      },
+      {
+        "query": "a",
+        "at": 9999
+      },
+      {
+        "query": "a",
+        "at": -1
+      },
+      {
+        "query": "b",
+        "at": 19999
+      },
+      {
+        "query": "b",
+        "at": 20000
+      },
+      {
+        "query": "b",
+        "at": 30000
+      },
+      {
+        "query": "b",
+        "start": 0,
+        "end": 40000,
+        "step": 10000
+      },
+      {
+        "query": "a offset 10s",
+        "at": 20000
+      },
+      {
+        "query": "a offset -10s",
+        "at": 0
+      },
+      {
+        "query": "a @ 10",
+        "at": 999999
+      },
+      {
+        "query": "a @ start()",
+        "start": 5000,
+        "end": 25000,
+        "step": 10000
+      },
+      {
+        "query": "a @ end()",
+        "start": 5000,
+        "end": 25000,
+        "step": 10000
+      },
+      {
+        "query": "a @ 10 offset 5s",
+        "at": 0
+      },
+      {
+        "query": "timestamp(a)",
+        "at": 15000
+      },
+      {
+        "query": "timestamp(a offset 5s)",
+        "at": 15000
+      },
+      {
+        "query": "timestamp(a+0)",
+        "at": 15000
+      },
+      {
+        "query": "timestamp((a))",
+        "start": 15000,
+        "end": 25000,
+        "step": 5000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "b"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "b"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "b"
+            },
+            "samples": "10000:1 30000:3 40000:3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "5000:1 15000:1 25000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "5000:2 15000:2 25000:2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "15000:10 20000:10 25000:10"
+          }
+        ]
+      }
+    ]
+  }
+}

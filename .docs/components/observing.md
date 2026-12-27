@@ -10,6 +10,7 @@ sound, and where its time went, each with no secret in it.
 | [`trace`](#trace) | OpenTelemetry traces, metrics and logs, scrubbed and sent over OTLP/HTTP | yes | yes | yes |
 | [`trace-grpc`](#trace) | the same, over OTLP/gRPC, for native hosts | yes | | |
 | [`exposition`](#exposition) | metrics in the texts Prometheus scrapes, read and written | yes | | |
+| [`promql`](#promql) | PromQL and Prometheus' HTTP API, over samples a port hands in | yes | | |
 
 ## `problem`
 
@@ -172,3 +173,43 @@ format, so they are not. See the
 [crate README](../../crates/lunarlight-exposition/README.md),
 [the spec](../spec/l1-formats.md) and
 [`vectors/exposition`](../../vectors/exposition).
+
+## `promql`
+
+PromQL answered as Prometheus answers it, over whatever keeps the samples,
+and Prometheus' HTTP API for a dashboard to ask:
+
+<!-- from: crates/lunarlight-promql/src/lib.rs -->
+
+```rust
+let store = Memory::new(MemoryLimits::new());
+for (at, value) in [(0, 0.0), (60_000, 30.0), (120_000, 60.0)] {
+    let labels = Labels::new([("__name__", "requests_total"), ("job", "api")]);
+    store.record(&labels, at, value)?;
+}
+
+let query = Query::parse("sum by (job) (rate(requests_total[2m]))", Limits::new())?;
+let engine = Engine::new(store, SystemClock);
+let answer = engine.instant(&query, 120_000);
+```
+
+A store of your own implements the `Samples` port. `Api::answer` takes the
+parameters of a request to `/api/v1/query` and the other addresses a
+dashboard asks, and gives the status and the JSON to send; you decide who may
+ask. `Limits` bounds what a query costs, and `Answer::cost` says what one
+did, so that you set them by what your own dashboards ask.
+
+Prometheus' experiments are refused by name. What else is not carried:
+
+- Native histograms: a sample is a number, and a classic histogram's buckets
+  are series of their own.
+- Six files of Prometheus' suite are not among the vectors:
+  `native_histograms`, `info`, `limit`, `fill-modifier`, `start_timestamps`
+  and `type_and_unit`.
+- `Engine::delayed_names`, which keeps a metric's name until the query is
+  answered, is off unless asked for, as in Prometheus.
+
+See the
+[crate README](../../crates/lunarlight-promql/README.md),
+[the spec](../spec/l2-metrics.md) and
+[`vectors/promql`](../../vectors/promql).

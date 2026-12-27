@@ -1,0 +1,98 @@
+{
+  "component": "promql",
+  "case": "suite/subquery/line-0005",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric_total"
+              },
+              "values": "1 2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum_over_time(metric_total[50s:10s])",
+        "at": 10000
+      },
+      {
+        "query": "sum_over_time(metric_total[50s:5s])",
+        "at": 10000
+      },
+      {
+        "query": "sum_over_time(metric_total[50s:10s])",
+        "at": 300000
+      },
+      {
+        "query": "sum_over_time(metric_total[60s:10s])",
+        "at": 359000
+      },
+      {
+        "query": "rate(metric_total[20s:10s])",
+        "at": 10000
+      },
+      {
+        "query": "rate(metric_total[20s:5s])",
+        "at": 20000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.06666666666666667"
+          }
+        ]
+      }
+    ]
+  }
+}

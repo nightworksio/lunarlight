@@ -40,5 +40,6 @@ lunarlight-shortcuts
 lunarlight-parts
 lunarlight-dom
 lunarlight-leptos
+lunarlight-promql
 lunarlight-activitypub
 lunarlight-chat

@@ -94,6 +94,10 @@ for the first and the last two, which name theirs in their own text.
   the MIT licence: the cases of its commit c03f61e of 2026-12-09 in
   `vectors/schema/suite/`, with the licence beside them.
   <https://github.com/json-schema-org/JSON-Schema-Test-Suite>
+- **Prometheus' PromQL test suite and the cases of its parser**, Copyright
+  The Prometheus Authors, under the Apache License 2.0: the cases of its
+  version 3.17.0 in `vectors/promql/suite/`, with the licence and its notice
+  beside them. <https://github.com/prometheus/prometheus>
 - **The JSON schema of SARIF 2.1.0**, Copyright © OASIS Open 2023, under the
   notice of its standard: the file in
   `crates/lunarlight-doctor/tests/fixtures/sarif/`, unchanged.

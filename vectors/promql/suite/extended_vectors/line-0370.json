@@ -1,0 +1,83 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0370",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "deriv(foo[3m] smoothed)",
+        "at": 60000
+      },
+      {
+        "query": "resets(foo[3m] smoothed)",
+        "at": 60000
+      },
+      {
+        "query": "changes(foo[3m] smoothed)",
+        "at": 60000
+      },
+      {
+        "query": "max_over_time(foo[3m] smoothed)",
+        "at": 60000
+      },
+      {
+        "query": "predict_linear(foo[3m] smoothed, 4)",
+        "at": 60000
+      },
+      {
+        "query": "deriv(foo[3m] anchored)",
+        "at": 60000
+      },
+      {
+        "query": "resets(foo[3m] anchored)",
+        "at": 60000
+      },
+      {
+        "query": "changes(foo[3m] anchored)",
+        "at": 60000
+      },
+      {
+        "query": "max_over_time(foo[3m] anchored)",
+        "at": 60000
+      },
+      {
+        "query": "predict_linear(foo[3m] anchored, 4)",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "error": "extended"
+      },
+      {
+        "error": "extended"
+      }
+    ]
+  }
+}

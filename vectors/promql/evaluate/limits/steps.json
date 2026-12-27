@@ -1,0 +1,73 @@
+{
+  "component": "promql",
+  "case": "evaluate/limits/steps",
+  "input": {
+    "limits": {
+      "steps": 3
+    },
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "1 2 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 29999,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 10000:1 20000:1"
+          }
+        ]
+      },
+      {
+        "error": "too_many_steps"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 10000:1 20000:1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "component": "promql",
+  "case": "evaluate/the-first-few-of-each-step",
+  "input": {
+    "lookback": 10000,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 9 _"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "3 3 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "3"
+              },
+              "values": "5 1 NaN"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "4"
+              },
+              "values": "NaN 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "k"
+              },
+              "values": "1 2 0"
+            }
+          ]
+        }
+      },
+      {
+        "query": "topk(1,a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "bottomk(2,a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "topk(scalar(k),a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "topk(scalar(k)-2,a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "topk(scalar(none),a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "topk(2,a @ 0)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "sort(a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "sort_desc(a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "topk(scalar(k)-1e19,a)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "samples": "10000:9"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "samples": "20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "3"
+            },
+            "samples": "0:5"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "samples": "0:1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "samples": "0:3 20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "3"
+            },
+            "samples": "10000:1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "4"
+            },
+            "samples": "10000:2 20000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "samples": "10000:9"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "samples": "10000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "3"
+            },
+            "samples": "0:5"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "error": "parameter"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "samples": "0:3 10000:3 20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "3"
+            },
+            "samples": "0:5 10000:5 20000:5"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "samples": "0:1 10000:9"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "samples": "0:3 10000:3 20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "3"
+            },
+            "samples": "0:5 10000:1 20000:NaN"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "4"
+            },
+            "samples": "0:NaN 10000:2 20000:3"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: sort is ineffective for range queries since results are always ordered by labels (1:1)"
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "samples": "0:1 10000:9"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "samples": "0:3 10000:3 20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "3"
+            },
+            "samples": "0:5 10000:1 20000:NaN"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "4"
+            },
+            "samples": "0:NaN 10000:2 20000:3"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: sort is ineffective for range queries since results are always ordered by labels (1:1)"
+        ]
+      },
+      {
+        "matrix": []
+      }
+    ]
+  }
+}

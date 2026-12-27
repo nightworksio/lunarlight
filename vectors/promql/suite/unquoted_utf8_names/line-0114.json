@@ -1,0 +1,100 @@
+{
+  "component": "promql",
+  "case": "suite/unquoted_utf8_names/line-0114",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "а"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "ö"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "ö"
+              },
+              "values": "4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "а",
+        "at": 0
+      },
+      {
+        "query": "a",
+        "at": 0
+      },
+      {
+        "query": "ö",
+        "at": 0
+      },
+      {
+        "query": "{\"o\\u0308\"}",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "а"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "ö"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "ö"
+            },
+            "value": "4"
+          }
+        ]
+      }
+    ]
+  }
+}

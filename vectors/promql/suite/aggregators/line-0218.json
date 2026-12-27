@@ -1,0 +1,58 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0218",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "label_grouping_test",
+                "a": "aa",
+                "b": "bb"
+              },
+              "values": "0+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "label_grouping_test",
+                "a": "a",
+                "b": "abb"
+              },
+              "values": "0+20x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum(label_grouping_test) by (a, b)",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "a": "a",
+              "b": "abb"
+            },
+            "value": "200"
+          },
+          {
+            "labels": {
+              "a": "aa",
+              "b": "bb"
+            },
+            "value": "100"
+          }
+        ]
+      }
+    ]
+  }
+}

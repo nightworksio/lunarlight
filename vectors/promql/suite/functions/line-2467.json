@@ -1,0 +1,50 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2467",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "overlap",
+                "idx": "1",
+                "label": "a"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "overlap",
+                "idx": "2",
+                "label": "a"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "label_replace(overlap, \"idx\", \"same\", \"idx\", \".*\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(overlap, \"idx\", \",\", \"label\", \"label\")",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "same_labels"
+      },
+      {
+        "error": "same_labels"
+      }
+    ]
+  }
+}

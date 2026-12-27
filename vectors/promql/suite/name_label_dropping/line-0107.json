@@ -1,0 +1,124 @@
+{
+  "component": "promql",
+  "case": "suite/name_label_dropping/line-0107",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric_total",
+                "env": "1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "metric_total",
+                "env": "2"
+              },
+              "values": "0+3x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum by (__name__) (metric_total{env=\"1\"})",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__) (rate(metric_total{env=\"2\"}[5m]))",
+        "at": 600000
+      },
+      {
+        "query": "label_replace(sum by (__name__) (rate(metric_total{env=\"2\"}[5m])), \"__name__\", \"$1\", \"__name__\", \"(.+)\")",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__) (metric_total{env=\"1\"} or rate(metric_total{env=\"2\"}[5m]))",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__) (rate(metric_total{env=\"2\"}[5m]) or metric_total{env=\"1\"})",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__) (metric_total{env=\"3\"} or rate(metric_total{env=\"2\"}[5m]))",
+        "at": 600000
+      },
+      {
+        "query": "sum by (__name__) (rate(metric_total{env=\"3\"}[5m]) or metric_total{env=\"1\"})",
+        "at": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total"
+            },
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_total"
+            },
+            "value": "10"
+          }
+        ]
+      }
+    ]
+  }
+}

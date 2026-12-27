@@ -1,0 +1,198 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0947",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "id": "1",
+                "le": "0.1"
+              },
+              "values": "0+5x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "id": "1",
+                "le": "0.2"
+              },
+              "values": "0+7x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "id": "1",
+                "le": "+Inf"
+              },
+              "values": "0+12x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "id": "2",
+                "le": "0.1"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "id": "2",
+                "le": "0.2"
+              },
+              "values": "0+6x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "id": "2",
+                "le": "+Inf"
+              },
+              "values": "0+11x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "(testhistogram_bucket) and on() (vector(1) == 1)",
+        "at": 600000
+      },
+      {
+        "query": "(testhistogram_bucket) and on() (vector(1) == 1)",
+        "start": 0,
+        "end": 600000,
+        "step": 300000
+      },
+      {
+        "query": "(testhistogram_bucket) and on() (vector(-1) == 1)",
+        "at": 600000
+      },
+      {
+        "query": "(testhistogram_bucket) and on() (vector(-1) == 1)",
+        "start": 0,
+        "end": 600000,
+        "step": 300000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "1",
+              "le": "+Inf"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "1",
+              "le": "0.1"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "1",
+              "le": "0.2"
+            },
+            "value": "14"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "2",
+              "le": "+Inf"
+            },
+            "value": "22"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "2",
+              "le": "0.1"
+            },
+            "value": "8"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "2",
+              "le": "0.2"
+            },
+            "value": "12"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "1",
+              "le": "+Inf"
+            },
+            "samples": "0:0 300000:12 600000:24"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "1",
+              "le": "0.1"
+            },
+            "samples": "0:0 300000:5 600000:10"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "1",
+              "le": "0.2"
+            },
+            "samples": "0:0 300000:7 600000:14"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "2",
+              "le": "+Inf"
+            },
+            "samples": "0:0 300000:11 600000:22"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "2",
+              "le": "0.1"
+            },
+            "samples": "0:0 300000:4 600000:8"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram_bucket",
+              "id": "2",
+              "le": "0.2"
+            },
+            "samples": "0:0 300000:6 600000:12"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "matrix": []
+      }
+    ]
+  }
+}

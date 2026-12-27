@@ -157,6 +157,9 @@ pub use lunarlight_merge as merge;
 #[cfg(feature = "problem")]
 pub use lunarlight_problem as problem;
 
+#[cfg(feature = "promql")]
+pub use lunarlight_promql as promql;
+
 #[cfg(feature = "prose")]
 pub use lunarlight_prose as prose;
 

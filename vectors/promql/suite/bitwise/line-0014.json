@@ -1,0 +1,667 @@
+{
+  "component": "promql",
+  "case": "suite/bitwise/line-0014",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "device_status",
+                "device": "0",
+                "instance": "a"
+              },
+              "values": "65 69"
+            },
+            {
+              "labels": {
+                "__name__": "device_status",
+                "device": "1",
+                "instance": "a"
+              },
+              "values": "4 5"
+            },
+            {
+              "labels": {
+                "__name__": "device_status",
+                "device": "0",
+                "instance": "b"
+              },
+              "values": "68 64"
+            },
+            {
+              "labels": {
+                "__name__": "device_status",
+                "device": "0",
+                "instance": "unmatched"
+              },
+              "values": "65 65"
+            },
+            {
+              "labels": {
+                "__name__": "alarm_mask",
+                "instance": "a",
+                "model": "x"
+              },
+              "values": "64 64"
+            },
+            {
+              "labels": {
+                "__name__": "alarm_mask",
+                "instance": "b",
+                "model": "y"
+              },
+              "values": "4 4"
+            },
+            {
+              "labels": {
+                "__name__": "wide_status"
+              },
+              "values": "4.294967297e+09"
+            },
+            {
+              "labels": {
+                "__name__": "fractional_status"
+              },
+              "values": "1.5"
+            }
+          ]
+        }
+      },
+      {
+        "query": "5 bitand 3",
+        "at": 0
+      },
+      {
+        "query": "wide_status bitand 4294967296",
+        "at": 0
+      },
+      {
+        "query": "4294967296 bitand wide_status",
+        "at": 0
+      },
+      {
+        "query": "NaN bitand 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitand NaN",
+        "at": 0
+      },
+      {
+        "query": "Inf bitand 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitand -Inf",
+        "at": 0
+      },
+      {
+        "query": "-1 bitand 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitand -1",
+        "at": 0
+      },
+      {
+        "query": "1.5 bitand 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitand 1.5",
+        "at": 0
+      },
+      {
+        "query": "9007199254740992 bitand 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitand 9007199254740992",
+        "at": 0
+      },
+      {
+        "query": "fractional_status bitand 1",
+        "at": 0
+      },
+      {
+        "query": "5 bitor 3",
+        "at": 0
+      },
+      {
+        "query": "wide_status bitor 4294967296",
+        "at": 0
+      },
+      {
+        "query": "4294967296 bitor wide_status",
+        "at": 0
+      },
+      {
+        "query": "NaN bitor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitor NaN",
+        "at": 0
+      },
+      {
+        "query": "Inf bitor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitor -Inf",
+        "at": 0
+      },
+      {
+        "query": "-1 bitor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitor -1",
+        "at": 0
+      },
+      {
+        "query": "1.5 bitor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitor 1.5",
+        "at": 0
+      },
+      {
+        "query": "9007199254740992 bitor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitor 9007199254740992",
+        "at": 0
+      },
+      {
+        "query": "fractional_status bitor 1",
+        "at": 0
+      },
+      {
+        "query": "5 bitxor 3",
+        "at": 0
+      },
+      {
+        "query": "wide_status bitxor 4294967296",
+        "at": 0
+      },
+      {
+        "query": "4294967296 bitxor wide_status",
+        "at": 0
+      },
+      {
+        "query": "NaN bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitxor NaN",
+        "at": 0
+      },
+      {
+        "query": "Inf bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitxor -Inf",
+        "at": 0
+      },
+      {
+        "query": "-1 bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitxor -1",
+        "at": 0
+      },
+      {
+        "query": "1.5 bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitxor 1.5",
+        "at": 0
+      },
+      {
+        "query": "9007199254740992 bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "1 bitxor 9007199254740992",
+        "at": 0
+      },
+      {
+        "query": "fractional_status bitxor 1",
+        "at": 0
+      },
+      {
+        "query": "9007199254740991 bitand 4503599627370496",
+        "at": 0
+      },
+      {
+        "query": "4503599627370496 bitor 4503599627370495",
+        "at": 0
+      },
+      {
+        "query": "9007199254740991 bitxor 4503599627370496",
+        "at": 0
+      },
+      {
+        "query": "-0 bitor 1",
+        "at": 0
+      },
+      {
+        "query": "device_status bitand on(instance) group_left(model) alarm_mask",
+        "at": 0
+      },
+      {
+        "query": "alarm_mask bitor on(instance) group_right(model) device_status",
+        "at": 0
+      },
+      {
+        "query": "device_status bitxor (device_status offset 1m)",
+        "at": 60000
+      },
+      {
+        "query": "1 + 6 bitand 3 * 2 ^ 3",
+        "at": 0
+      },
+      {
+        "query": "4 bitor 1 bitxor 3 bitand 2",
+        "at": 0
+      },
+      {
+        "query": "device_status bitand on(instance) group_left(model) alarm_mask",
+        "start": 0,
+        "end": 60000,
+        "step": 60000
+      },
+      {
+        "query": "alarm_mask bitor on(instance) group_right(model) device_status",
+        "start": 0,
+        "end": 60000,
+        "step": 60000
+      },
+      {
+        "query": "device_status bitxor 64",
+        "start": 0,
+        "end": 60000,
+        "step": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "scalar": "1"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4.294967296e+09"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4.294967296e+09"
+          }
+        ]
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "scalar": "7"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4.294967297e+09"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4.294967297e+09"
+          }
+        ]
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "scalar": "6"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "scalar": "4.503599627370496e+15"
+      },
+      {
+        "scalar": "9.007199254740991e+15"
+      },
+      {
+        "scalar": "4.503599627370495e+15"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "device": "0",
+              "instance": "a",
+              "model": "x"
+            },
+            "value": "64"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "b",
+              "model": "y"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "device": "1",
+              "instance": "a",
+              "model": "x"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "device": "0",
+              "instance": "a",
+              "model": "x"
+            },
+            "value": "65"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "b",
+              "model": "y"
+            },
+            "value": "68"
+          },
+          {
+            "labels": {
+              "device": "1",
+              "instance": "a",
+              "model": "x"
+            },
+            "value": "68"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "device": "0",
+              "instance": "a"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "b"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "unmatched"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "device": "1",
+              "instance": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "scalar": "17"
+      },
+      {
+        "scalar": "2"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "device": "0",
+              "instance": "a",
+              "model": "x"
+            },
+            "samples": "0:64 60000:64"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "b",
+              "model": "y"
+            },
+            "samples": "0:4 60000:0"
+          },
+          {
+            "labels": {
+              "device": "1",
+              "instance": "a",
+              "model": "x"
+            },
+            "samples": "0:0 60000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "device": "0",
+              "instance": "a",
+              "model": "x"
+            },
+            "samples": "0:65 60000:69"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "b",
+              "model": "y"
+            },
+            "samples": "0:68 60000:68"
+          },
+          {
+            "labels": {
+              "device": "1",
+              "instance": "a",
+              "model": "x"
+            },
+            "samples": "0:68 60000:69"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "device": "0",
+              "instance": "a"
+            },
+            "samples": "0:1 60000:5"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "b"
+            },
+            "samples": "0:4 60000:0"
+          },
+          {
+            "labels": {
+              "device": "0",
+              "instance": "unmatched"
+            },
+            "samples": "0:1 60000:1"
+          },
+          {
+            "labels": {
+              "device": "1",
+              "instance": "a"
+            },
+            "samples": "0:68 60000:69"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -32,6 +32,8 @@ this is what each of them holds:
   back and read as itself, its guards taken off.
 - `exposition_read`: any bytes read as either text of metrics within its
   limits and small ones, and every text read written back and read again.
+- `promql_answer`: any text read as a query, and one that is read answered
+  over a small store about one moment and over a range, within small limits.
 - `merge_laws`: any three maps and any three texts merged, each merge held to
   the laws of one: a thing over itself is itself, a change one side alone
   makes survives, and the sides swapped swap the sides of its conflicts.

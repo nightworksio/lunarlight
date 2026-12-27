@@ -1,0 +1,78 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0991",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1200000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "job": "api"
+              },
+              "values": "2 _"
+            },
+            {
+              "labels": {
+                "__name__": "http_errors",
+                "job": "api"
+              },
+              "values": "_ 4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "-{job=\"api\"}",
+        "at": 0
+      },
+      {
+        "query": "-{job=\"api\"}",
+        "at": 1200000
+      },
+      {
+        "query": "-{job=\"api\"}",
+        "start": 0,
+        "end": 1200000,
+        "step": 1200000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api"
+            },
+            "value": "-2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "api"
+            },
+            "value": "-4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "job": "api"
+            },
+            "samples": "0:-2 1200000:-4"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "component": "promql",
+  "case": "suite/parser/10",
+  "input": {
+    "queries": [
+      "sum()",
+      "topk()",
+      "topk(5, a, b)",
+      "quantile(0.5)",
+      "count_values(\"x\")",
+      "sum()[5m]"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      }
+    ]
+  }
+}

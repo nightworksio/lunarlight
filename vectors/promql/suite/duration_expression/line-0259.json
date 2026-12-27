@@ -1,0 +1,88 @@
+{
+  "component": "promql",
+  "case": "suite/duration_expression/line-0259",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "duration_metric"
+              },
+              "values": "0+1x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count_over_time(duration_metric[min_of((-1)^0.5, 5s)])",
+        "at": 10000
+      },
+      {
+        "query": "count_over_time(duration_metric[min_of(5s, (-1)^0.5)])",
+        "at": 10000
+      },
+      {
+        "query": "count_over_time(duration_metric[min_of((-1)^0.5, (-1)^0.5)])",
+        "at": 10000
+      },
+      {
+        "query": "count_over_time(duration_metric[max_of((-1)^0.5, 5s)])",
+        "at": 10000
+      },
+      {
+        "query": "count_over_time(duration_metric[max_of(5s, (-1)^0.5)])",
+        "at": 10000
+      },
+      {
+        "query": "count_over_time(duration_metric[max_of((-1)^0.5, (-1)^0.5)])",
+        "at": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "error": "duration"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "error": "duration"
+      }
+    ]
+  }
+}

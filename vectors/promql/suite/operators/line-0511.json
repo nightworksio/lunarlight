@@ -1,0 +1,84 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0511",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "test_total",
+                "instance": "localhost"
+              },
+              "values": "50"
+            },
+            {
+              "labels": {
+                "__name__": "test_smaller",
+                "instance": "localhost"
+              },
+              "values": "10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "test_total > bool test_smaller",
+        "at": 60000
+      },
+      {
+        "query": "test_total > test_smaller",
+        "at": 60000
+      },
+      {
+        "query": "test_total < bool test_smaller",
+        "at": 60000
+      },
+      {
+        "query": "test_total < test_smaller",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "localhost"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "test_total",
+              "instance": "localhost"
+            },
+            "value": "50"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "localhost"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

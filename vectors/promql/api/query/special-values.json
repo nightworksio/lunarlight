@@ -1,0 +1,49 @@
+{
+  "component": "promql",
+  "case": "api/query/special-values",
+  "input": {
+    "load": {
+      "every": 15000,
+      "series": [
+        {
+          "labels": {
+            "__name__": "up",
+            "instance": "1",
+            "job": "a"
+          },
+          "values": "1 0 1 NaN"
+        },
+        {
+          "labels": {
+            "__name__": "up",
+            "job": "b"
+          },
+          "values": "1 1"
+        },
+        {
+          "labels": {
+            "__name__": "big",
+            "a": "1"
+          },
+          "values": "1e+21 1e-07 123456.789 +Inf"
+        },
+        {
+          "labels": {
+            "__name__": "jobs_total",
+            "q": "é\"\n"
+          },
+          "values": "0 2 4 6"
+        }
+      ]
+    },
+    "now": 45500,
+    "path": "query",
+    "query": "query=big%5B1m%5D%20offset%201s&time=46"
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "body": "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":[{\"metric\":{\"__name__\":\"big\",\"a\":\"1\"},\"values\":[[0,\"1e+21\"],[15,\"1e-07\"],[30,\"123456.789\"],[45,\"+Inf\"]]}]}}"
+    }
+  }
+}

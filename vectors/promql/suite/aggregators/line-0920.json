@@ -1,0 +1,117 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0920",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "series",
+                "label": "a"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "series",
+                "label": "b"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "series",
+                "label": "c"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "stddev(series)",
+        "at": 0
+      },
+      {
+        "query": "stdvar(series)",
+        "at": 0
+      },
+      {
+        "query": "stddev by (label) (series)",
+        "at": 0
+      },
+      {
+        "query": "stdvar by (label) (series)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "label": "a"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "label": "b"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "label": "c"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "label": "a"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "label": "b"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "label": "c"
+            },
+            "value": "0"
+          }
+        ]
+      }
+    ]
+  }
+}

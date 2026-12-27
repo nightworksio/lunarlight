@@ -163,9 +163,10 @@ pull request of its own or a stack of them.
 
 ## Watching and telling
 
-- [ ] **P9.149 Prometheus.** (agent: `lunarlight-extractor`, XL) An
-      exposition read, and a PromQL engine that answers Prometheus' HTTP
-      API.
+- [x] **P9.149 Prometheus.** (agent: `lunarlight-extractor`, XL)
+      `exposition` reads and writes Prometheus' text format and OpenMetrics
+      1.0, and `promql` answers PromQL and Prometheus' HTTP API over any
+      store behind its `Samples` port, with one in memory beside it.
 - [x] **P9.150 `chat`: ntfy's login and tags, a history read back, and
       Apprise and a plain webhook as targets.** (agent:
       `lunarlight-extractor`, M) `Target::logged_in`, `tags` and

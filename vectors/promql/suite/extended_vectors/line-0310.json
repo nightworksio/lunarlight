@@ -1,0 +1,250 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0310",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "1"
+              },
+              "values": "2 _ 1 _ _ _ _ _ 0"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "2"
+              },
+              "values": "99-1x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "changes(metric[1m])",
+        "at": 120000
+      },
+      {
+        "query": "changes(metric[1m])",
+        "at": 180000
+      },
+      {
+        "query": "changes(metric[1m] anchored)",
+        "at": 120000
+      },
+      {
+        "query": "changes(metric[1m] anchored)",
+        "at": 180000
+      },
+      {
+        "query": "changes(metric[1m] anchored)",
+        "at": 480000
+      },
+      {
+        "query": "changes(metric[1m1ms] anchored)",
+        "at": 480000
+      },
+      {
+        "query": "resets(metric[1m])",
+        "at": 120000
+      },
+      {
+        "query": "resets(metric[1m])",
+        "at": 180000
+      },
+      {
+        "query": "resets(metric[1m] anchored)",
+        "at": 120000
+      },
+      {
+        "query": "resets(metric[1m] anchored)",
+        "at": 180000
+      },
+      {
+        "query": "resets(metric[1m] anchored)",
+        "at": 480000
+      },
+      {
+        "query": "resets(metric[1m1ms] anchored)",
+        "at": 480000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          }
+        ]
+      }
+    ]
+  }
+}

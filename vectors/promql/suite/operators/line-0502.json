@@ -1,0 +1,43 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0502",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testmetric1",
+                "dst": "b",
+                "src": "a"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "testmetric2",
+                "dst": "b",
+                "src": "a"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "-{__name__=~'testmetric1|testmetric2'}",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "same_labels"
+      }
+    ]
+  }
+}

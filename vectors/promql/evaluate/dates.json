@@ -1,0 +1,535 @@
+{
+  "component": "promql",
+  "case": "evaluate/dates",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "d",
+                "i": "leap"
+              },
+              "values": "1.709251199e+09"
+            },
+            {
+              "labels": {
+                "__name__": "d",
+                "i": "before"
+              },
+              "values": "-1"
+            },
+            {
+              "labels": {
+                "__name__": "d",
+                "i": "part"
+              },
+              "values": "-0.5"
+            },
+            {
+              "labels": {
+                "__name__": "d",
+                "i": "nan"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "d",
+                "i": "inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "d",
+                "i": "century"
+              },
+              "values": "4.1075424e+09"
+            }
+          ]
+        }
+      },
+      {
+        "query": "days_in_month(d)",
+        "at": 0
+      },
+      {
+        "query": "day_of_month(d)",
+        "at": 0
+      },
+      {
+        "query": "day_of_week(d)",
+        "at": 0
+      },
+      {
+        "query": "day_of_year(d)",
+        "at": 0
+      },
+      {
+        "query": "hour(d)",
+        "at": 0
+      },
+      {
+        "query": "minute(d)",
+        "at": 0
+      },
+      {
+        "query": "month(d)",
+        "at": 0
+      },
+      {
+        "query": "year(d)",
+        "at": 0
+      },
+      {
+        "query": "days_in_month()",
+        "at": 1709251199999
+      },
+      {
+        "query": "day_of_month()",
+        "at": 1709251199999
+      },
+      {
+        "query": "day_of_week()",
+        "at": 1709251199999
+      },
+      {
+        "query": "day_of_year()",
+        "at": 1709251199999
+      },
+      {
+        "query": "hour()",
+        "at": 1709251199999
+      },
+      {
+        "query": "minute()",
+        "at": 1709251199999
+      },
+      {
+        "query": "month()",
+        "at": 1709251199999
+      },
+      {
+        "query": "year()",
+        "at": 1709251199999
+      },
+      {
+        "query": "minute()",
+        "at": -1
+      },
+      {
+        "query": "hour()",
+        "start": 3500000,
+        "end": 3700000,
+        "step": 100000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "31"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "31"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "29"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "31"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "31"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "29"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "31"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "365"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "60"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "60"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "365"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "23"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "23"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "23"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "59"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "59"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "59"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "12"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "12"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "before"
+            },
+            "value": "1969"
+          },
+          {
+            "labels": {
+              "i": "century"
+            },
+            "value": "2100"
+          },
+          {
+            "labels": {
+              "i": "inf"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "leap"
+            },
+            "value": "2024"
+          },
+          {
+            "labels": {
+              "i": "nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "i": "part"
+            },
+            "value": "1969"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "29"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "29"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "60"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "23"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "59"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2024"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "59"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "3500000:0 3600000:1 3700000:1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-1027",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "dup_metric",
+                "label": "alpha"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "dup_metric",
+                "label": "beta"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "scalar_metric"
+              },
+              "values": "3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "scalar_metric > on() dup_metric",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "many_to_many"
+      }
+    ]
+  }
+}

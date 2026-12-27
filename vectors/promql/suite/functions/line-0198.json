@@ -1,0 +1,150 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0198",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 240000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testcounter_zero_cutoff_total",
+                "start": "0m"
+              },
+              "values": "0+240x10"
+            },
+            {
+              "labels": {
+                "__name__": "testcounter_zero_cutoff_total",
+                "start": "1m"
+              },
+              "values": "60+240x10"
+            },
+            {
+              "labels": {
+                "__name__": "testcounter_zero_cutoff_total",
+                "start": "2m"
+              },
+              "values": "120+240x10"
+            },
+            {
+              "labels": {
+                "__name__": "testcounter_zero_cutoff_total",
+                "start": "3m"
+              },
+              "values": "180+240x10"
+            },
+            {
+              "labels": {
+                "__name__": "testcounter_zero_cutoff_total",
+                "start": "4m"
+              },
+              "values": "240+240x10"
+            },
+            {
+              "labels": {
+                "__name__": "testcounter_zero_cutoff_total",
+                "start": "5m"
+              },
+              "values": "300+240x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(testcounter_zero_cutoff_total[20m])",
+        "at": 600000
+      },
+      {
+        "query": "rate(testcounter_zero_cutoff_total[20m])",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "0m"
+            },
+            "value": "0.5"
+          },
+          {
+            "labels": {
+              "start": "1m"
+            },
+            "value": "0.55"
+          },
+          {
+            "labels": {
+              "start": "2m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "3m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "4m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "5m"
+            },
+            "value": "0.6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "0m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "1m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "2m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "3m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "4m"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "start": "5m"
+            },
+            "value": "0.6"
+          }
+        ]
+      }
+    ]
+  }
+}

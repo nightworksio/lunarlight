@@ -57,7 +57,7 @@ WebAssembly, C, Python and Go, held to one answer by shared test vectors.
 | Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` | [services](.docs/components/services.md) |
 | State | `store` · `cache` · `files`, with a backend per database | [storage](.docs/components/storage.md) |
 | Code | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` | [code](.docs/components/code.md) |
-| Errors and traces | `problem` · `doctor` · `trace` · `exposition` | [observing](.docs/components/observing.md) |
+| Errors and traces | `problem` · `doctor` · `trace` · `exposition` · `promql` | [observing](.docs/components/observing.md) |
 | Testing | `testkit` · `cassette` | [testing](.docs/components/testing.md) |
 
 [Moth](.docs/moth/README.md) is a framework built from them: one

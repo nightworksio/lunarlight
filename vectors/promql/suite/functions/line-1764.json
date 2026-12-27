@@ -1,0 +1,97 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1764",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "quantile_scratch",
+                "series": "a"
+              },
+              "values": "1 4 2 8 3 9"
+            },
+            {
+              "labels": {
+                "__name__": "quantile_scratch",
+                "series": "b"
+              },
+              "values": "10 40 _ 80 30 90"
+            },
+            {
+              "labels": {
+                "__name__": "quantile_scratch",
+                "series": "c"
+              },
+              "values": "5 _ _ 7 _ 11"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile_over_time(0.5, quantile_scratch[3m])",
+        "start": 120000,
+        "end": 300000,
+        "step": 60000
+      },
+      {
+        "query": "quantile_over_time((time() % 120) / 60, quantile_scratch[3m])",
+        "start": 120000,
+        "end": 300000,
+        "step": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "series": "a"
+            },
+            "samples": "120000:2 180000:4 240000:3 300000:8"
+          },
+          {
+            "labels": {
+              "series": "b"
+            },
+            "samples": "120000:25 180000:60 240000:55 300000:80"
+          },
+          {
+            "labels": {
+              "series": "c"
+            },
+            "samples": "120000:5 180000:7 240000:7 300000:9"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "series": "a"
+            },
+            "samples": "120000:1 180000:8 240000:2 300000:9"
+          },
+          {
+            "labels": {
+              "series": "b"
+            },
+            "samples": "120000:10 180000:80 240000:30 300000:90"
+          },
+          {
+            "labels": {
+              "series": "c"
+            },
+            "samples": "120000:5 180000:7 240000:7 300000:11"
+          }
+        ]
+      }
+    ]
+  }
+}

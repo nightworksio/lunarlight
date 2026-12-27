@@ -1,0 +1,71 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2604",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "1 2 3 4 5"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 1000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric_for_at"
+              },
+              "values": "1 2 3 4 5 6 7 8 9 10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric_for_at @ start()",
+        "start": 0,
+        "end": 9000,
+        "step": 3000
+      },
+      {
+        "query": "metric_for_at @ end()",
+        "start": 1000,
+        "end": 9000,
+        "step": 2000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric_for_at"
+            },
+            "samples": "0:1 3000:1 6000:1 9000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric_for_at"
+            },
+            "samples": "1000:10 3000:10 5000:10 7000:10 9000:10"
+          }
+        ]
+      }
+    ]
+  }
+}

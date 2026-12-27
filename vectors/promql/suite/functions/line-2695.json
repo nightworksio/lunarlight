@@ -1,0 +1,97 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2695",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "single",
+                "a": "1"
+              },
+              "values": "1+1x2"
+            },
+            {
+              "labels": {
+                "__name__": "pair",
+                "b": "1"
+              },
+              "values": "4+1x2"
+            },
+            {
+              "labels": {
+                "__name__": "pair",
+                "b": "2"
+              },
+              "values": "7+1x2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "scalar(single)",
+        "at": 600000
+      },
+      {
+        "query": "scalar(pair)",
+        "at": 600000
+      },
+      {
+        "query": "scalar(nonexistent)",
+        "at": 600000
+      },
+      {
+        "query": "scalar(single) + 1",
+        "at": 600000
+      },
+      {
+        "query": "scalar(single)",
+        "start": 0,
+        "end": 600000,
+        "step": 300000
+      },
+      {
+        "query": "scalar(pair)",
+        "start": 0,
+        "end": 600000,
+        "step": 300000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "scalar": "3"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "4"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 300000:2 600000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:NaN 300000:NaN 600000:NaN"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,289 @@
+{
+  "component": "promql",
+  "case": "parse/names",
+  "input": {
+    "queries": [
+      "a",
+      "a:b",
+      ":a",
+      "a.b",
+      "é",
+      "sum",
+      "SUM",
+      "by",
+      "on",
+      "bool",
+      "atan2",
+      "offset",
+      "start",
+      "step",
+      "fill",
+      "fill_left",
+      "limitk",
+      "and",
+      "or",
+      "unless",
+      "min_of",
+      "inf",
+      "group_left",
+      "ignoring",
+      "without",
+      "a{}",
+      "{}",
+      "{a=\"b\"}",
+      "{a=\"\"}",
+      "{a!=\"\"}",
+      "{a=~\".*\"}",
+      "{a=~\".+\"}",
+      "{a!~\".*\"}",
+      "{a!~\".+\"}",
+      "a{b=\"c\",}",
+      "a{,}",
+      "a{b=\"c\",,}",
+      "a{b}",
+      "a{b=c}",
+      "a{__name__=\"b\"}",
+      "{__name__=\"b\"}",
+      "{\"a\"}",
+      "{\"a.b\",c=\"d\"}",
+      "{\"a b\"=\"c\"}",
+      "a{\"b\"}",
+      "a{sum=\"1\",on=\"2\"}",
+      "a{b:c=\"1\"}",
+      "a{b=~\"(\"}",
+      "a{b=~\"a**\"}",
+      "a{b=~\"a)|(b\"}",
+      "a{b!~\"a)|(b\"}",
+      "a{b=~\"(a{40}){40}\"}",
+      "a{b=~\"\\\\Qa.b\"}",
+      "a{b=\"c\"",
+      "a}",
+      "{a=\"b\"} {c=\"d\"}",
+      "a b",
+      "",
+      "# only this",
+      "a # and this",
+      "a{b==1}",
+      "$"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 8
+      },
+      {
+        "error": "syntax",
+        "at": 3
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 3
+      },
+      {
+        "error": "regex",
+        "at": 5
+      },
+      {
+        "error": "regex",
+        "at": 5
+      },
+      {
+        "error": "regex",
+        "at": 5
+      },
+      {
+        "error": "regex",
+        "at": 5
+      },
+      {
+        "error": "regex",
+        "at": 5
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "error": "syntax",
+        "at": 1
+      },
+      {
+        "error": "syntax",
+        "at": 8
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 11
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      }
+    ]
+  }
+}

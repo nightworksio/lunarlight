@@ -1,0 +1,50 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1149",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "1 1e+100 1 -1e+100"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum_over_time(metric[2m])",
+        "at": 60000
+      },
+      {
+        "query": "avg_over_time(metric[2m])",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.5"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-1065",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "0"
+              },
+              "values": "1 1 2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "instance": "1"
+              },
+              "values": "1 2 2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count_values(\"value\", data)",
+        "start": 0,
+        "end": 600000,
+        "step": 300000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "value": "1"
+            },
+            "samples": "0:2 300000:1"
+          },
+          {
+            "labels": {
+              "value": "2"
+            },
+            "samples": "300000:1 600000:2"
+          }
+        ]
+      }
+    ]
+  }
+}

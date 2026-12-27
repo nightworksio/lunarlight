@@ -1,0 +1,191 @@
+{
+  "component": "promql",
+  "case": "suite/parser/03",
+  "input": {
+    "queries": [
+      "foo and ignoring() bar",
+      "foo unless on(bar) baz",
+      "foo / on(test,blub) group_left(bar) bar",
+      "foo / ignoring(test,blub) group_left(blub) bar",
+      "foo / ignoring(test,blub) group_left(bar) bar",
+      "foo - on(test,blub) group_right(bar,foo) bar",
+      "foo - ignoring(test,blub) group_right(bar,foo) bar",
+      "foo and 1",
+      "1 and foo",
+      "foo or 1",
+      "1 or foo",
+      "foo unless 1",
+      "1 unless foo",
+      "1 or on(bar) foo",
+      "foo == on(bar) 10",
+      "foo + group_left(baz) bar",
+      "foo and on(bar) group_left(baz) bar",
+      "foo and on(bar) group_right(baz) bar",
+      "foo or on(bar) group_left(baz) bar",
+      "foo or on(bar) group_right(baz) bar",
+      "foo unless on(bar) group_left(baz) bar",
+      "foo unless on(bar) group_right(baz) bar",
+      "http_requests{group=\"production\"} + on(instance) group_left(job,instance) cpu_count{type=\"smp\"}",
+      "foo + bool bar",
+      "foo + bool 10",
+      "foo and bool 10",
+      "foo",
+      "min",
+      "foo offset 5m",
+      "foo offset -7m",
+      "foo offset +(5)",
+      "foo offset -(5)",
+      "foo offset (5)",
+      "foo[(5s)]",
+      "foo OFFSET 1h30m",
+      "foo OFFSET 1m30ms",
+      "foo @ 1603774568",
+      "foo @ -100",
+      "foo @ .3",
+      "foo @ 3."
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 6
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 34
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "error": "matching",
+        "at": 4
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      }
+    ]
+  }
+}

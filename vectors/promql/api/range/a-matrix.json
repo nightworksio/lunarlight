@@ -1,0 +1,49 @@
+{
+  "component": "promql",
+  "case": "api/range/a-matrix",
+  "input": {
+    "load": {
+      "every": 15000,
+      "series": [
+        {
+          "labels": {
+            "__name__": "up",
+            "instance": "1",
+            "job": "a"
+          },
+          "values": "1 0 1 NaN"
+        },
+        {
+          "labels": {
+            "__name__": "up",
+            "job": "b"
+          },
+          "values": "1 1"
+        },
+        {
+          "labels": {
+            "__name__": "big",
+            "a": "1"
+          },
+          "values": "1e+21 1e-07 123456.789 +Inf"
+        },
+        {
+          "labels": {
+            "__name__": "jobs_total",
+            "q": "é\"\n"
+          },
+          "values": "0 2 4 6"
+        }
+      ]
+    },
+    "now": 45500,
+    "path": "query_range",
+    "query": "query=up%5B1m%5D&start=1&end=2&step=1"
+  },
+  "expect": {
+    "ok": {
+      "status": 400,
+      "body": "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"1:1: the expression is of another type than is wanted here\"}"
+    }
+  }
+}

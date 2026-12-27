@@ -1,0 +1,813 @@
+{
+  "component": "promql",
+  "case": "evaluate/matching",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "r",
+                "c": "500",
+                "m": "get"
+              },
+              "values": "24"
+            },
+            {
+              "labels": {
+                "__name__": "r",
+                "c": "404",
+                "m": "get"
+              },
+              "values": "30"
+            },
+            {
+              "labels": {
+                "__name__": "r",
+                "c": "501",
+                "m": "put"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "r",
+                "c": "500",
+                "m": "post"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "t",
+                "m": "get",
+                "z": "1"
+              },
+              "values": "600"
+            },
+            {
+              "labels": {
+                "__name__": "t",
+                "m": "del",
+                "z": "1"
+              },
+              "values": "34"
+            },
+            {
+              "labels": {
+                "__name__": "t",
+                "m": "post",
+                "z": "2"
+              },
+              "values": "120"
+            },
+            {
+              "labels": {
+                "__name__": "w",
+                "c": "500",
+                "m": "get",
+                "z": "9"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "r{c=\"500\"}/ignoring(c,z) t",
+        "at": 0
+      },
+      {
+        "query": "r{c=\"500\"}/on(m) t",
+        "at": 0
+      },
+      {
+        "query": "r/ignoring(c,z) group_left t",
+        "at": 0
+      },
+      {
+        "query": "r/on(m) group_left(z) t",
+        "at": 0
+      },
+      {
+        "query": "t/on(m) group_right(z) r",
+        "at": 0
+      },
+      {
+        "query": "t-on(m) group_right r",
+        "at": 0
+      },
+      {
+        "query": "r/on(m) t",
+        "at": 0
+      },
+      {
+        "query": "t/on(m) r",
+        "at": 0
+      },
+      {
+        "query": "r/ignoring(c,z) t",
+        "at": 0
+      },
+      {
+        "query": "r/on(m) group_right t",
+        "at": 0
+      },
+      {
+        "query": "r{c=\"500\"}>on(m) t",
+        "at": 0
+      },
+      {
+        "query": "t>on(m) r{c=\"500\"}",
+        "at": 0
+      },
+      {
+        "query": "t>on(m) group_right r",
+        "at": 0
+      },
+      {
+        "query": "r<on(m) group_left(z) t",
+        "at": 0
+      },
+      {
+        "query": "r<bool on(m) group_left t",
+        "at": 0
+      },
+      {
+        "query": "r/on(m) group_left(none,c) t",
+        "at": 0
+      },
+      {
+        "query": "r/on() group_left none",
+        "at": 0
+      },
+      {
+        "query": "none/on(m) r",
+        "at": 0
+      },
+      {
+        "query": "r and on(m) t",
+        "at": 0
+      },
+      {
+        "query": "r or on(m) t",
+        "at": 0
+      },
+      {
+        "query": "r unless on(m) t",
+        "at": 0
+      },
+      {
+        "query": "t or on() r",
+        "at": 0
+      },
+      {
+        "query": "r and none",
+        "at": 0
+      },
+      {
+        "query": "r unless none",
+        "at": 0
+      },
+      {
+        "query": "none or r",
+        "at": 0
+      },
+      {
+        "query": "r or none",
+        "at": 0
+      },
+      {
+        "query": "r and r",
+        "at": 0
+      },
+      {
+        "query": "r{c=\"500\"}*w",
+        "at": 0
+      },
+      {
+        "query": "r{c=\"500\"}*ignoring(z)w",
+        "at": 0
+      },
+      {
+        "query": "r * on(m,c) group_left(m) w",
+        "at": 0
+      },
+      {
+        "query": "count(r) / count(t)",
+        "at": 0
+      },
+      {
+        "query": "r/on(m) group_left(m) sum by(m,z)(t)",
+        "at": 0
+      },
+      {
+        "query": "sum(r)/on() group_right t",
+        "at": 0
+      },
+      {
+        "query": "r{m=\"get\"}==on(m) group_left t{m=\"get\"}*0+30",
+        "at": 0
+      },
+      {
+        "query": "r{m=\"get\"}==on(m) t{m=\"get\"}*0+1",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "m": "get"
+            },
+            "value": "0.04"
+          },
+          {
+            "labels": {
+              "m": "post"
+            },
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "m": "get"
+            },
+            "value": "0.04"
+          },
+          {
+            "labels": {
+              "m": "post"
+            },
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "c": "404",
+              "m": "get"
+            },
+            "value": "0.05"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "get"
+            },
+            "value": "0.04"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "post"
+            },
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "c": "404",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "0.05"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "0.04"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "post",
+              "z": "2"
+            },
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "c": "404",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "20"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "25"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "post",
+              "z": "2"
+            },
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "c": "404",
+              "m": "get"
+            },
+            "value": "570"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "get"
+            },
+            "value": "576"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "post"
+            },
+            "value": "114"
+          }
+        ]
+      },
+      {
+        "error": "multiple_matches"
+      },
+      {
+        "error": "many_to_many"
+      },
+      {
+        "error": "multiple_matches"
+      },
+      {
+        "error": "many_to_many"
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "m": "get"
+            },
+            "value": "600"
+          },
+          {
+            "labels": {
+              "m": "post"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "600"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "600"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post",
+              "z": "2"
+            },
+            "value": "6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "c": "404",
+              "m": "get"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "get"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "c": "500",
+              "m": "post"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "multiple_matches"
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "501",
+              "m": "put"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "t",
+              "m": "del",
+              "z": "1"
+            },
+            "value": "34"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "501",
+              "m": "put"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "t",
+              "m": "del",
+              "z": "1"
+            },
+            "value": "34"
+          },
+          {
+            "labels": {
+              "__name__": "t",
+              "m": "get",
+              "z": "1"
+            },
+            "value": "600"
+          },
+          {
+            "labels": {
+              "__name__": "t",
+              "m": "post",
+              "z": "2"
+            },
+            "value": "120"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "501",
+              "m": "put"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "501",
+              "m": "put"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "501",
+              "m": "put"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "get"
+            },
+            "value": "24"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "500",
+              "m": "post"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "501",
+              "m": "put"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "c": "500",
+              "m": "get"
+            },
+            "value": "48"
+          }
+        ]
+      },
+      {
+        "error": "matching"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1.3333333333333333"
+          }
+        ]
+      },
+      {
+        "error": "matching"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "m": "del",
+              "z": "1"
+            },
+            "value": "1.8529411764705883"
+          },
+          {
+            "labels": {
+              "m": "get",
+              "z": "1"
+            },
+            "value": "0.105"
+          },
+          {
+            "labels": {
+              "m": "post",
+              "z": "2"
+            },
+            "value": "0.525"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "r",
+              "c": "404",
+              "m": "get"
+            },
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "error": "multiple_matches"
+      }
+    ]
+  }
+}

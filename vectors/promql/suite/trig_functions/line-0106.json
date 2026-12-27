@@ -1,0 +1,20 @@
+{
+  "component": "promql",
+  "case": "suite/trig_functions/line-0106",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "pi()",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "scalar": "3.141592653589793"
+      }
+    ]
+  }
+}

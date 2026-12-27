@@ -1,0 +1,116 @@
+{
+  "component": "promql",
+  "case": "suite/bitwise/line-0245",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "status"
+              },
+              "values": "0 1.5 -1 NaN +Inf -Inf 9.007199254740992e+15 9.007199254740991e+15"
+            },
+            {
+              "labels": {
+                "__name__": "mask"
+              },
+              "values": "1 1 1 1 1 1 1 1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "status bitand mask",
+        "start": 0,
+        "end": 420000,
+        "step": 60000
+      },
+      {
+        "query": "mask bitand status",
+        "start": 0,
+        "end": 420000,
+        "step": 60000
+      },
+      {
+        "query": "status bitor mask",
+        "start": 0,
+        "end": 420000,
+        "step": 60000
+      },
+      {
+        "query": "mask bitor status",
+        "start": 0,
+        "end": 420000,
+        "step": 60000
+      },
+      {
+        "query": "status bitxor mask",
+        "start": 0,
+        "end": 420000,
+        "step": 60000
+      },
+      {
+        "query": "mask bitxor status",
+        "start": 0,
+        "end": 420000,
+        "step": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 60000:NaN 120000:NaN 180000:NaN 240000:NaN 300000:NaN 360000:NaN 420000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 60000:NaN 120000:NaN 180000:NaN 240000:NaN 300000:NaN 360000:NaN 420000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 60000:NaN 120000:NaN 180000:NaN 240000:NaN 300000:NaN 360000:NaN 420000:9.007199254740991e+15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 60000:NaN 120000:NaN 180000:NaN 240000:NaN 300000:NaN 360000:NaN 420000:9.007199254740991e+15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 60000:NaN 120000:NaN 180000:NaN 240000:NaN 300000:NaN 360000:NaN 420000:9.00719925474099e+15"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 60000:NaN 120000:NaN 180000:NaN 240000:NaN 300000:NaN 360000:NaN 420000:9.00719925474099e+15"
+          }
+        ]
+      }
+    ]
+  }
+}

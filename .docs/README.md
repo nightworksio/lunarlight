@@ -144,6 +144,8 @@ the areas.
 - [`activitypub`](components/web.md#activitypub): an inbox and its
   deliveries.
 - [`chat`](components/services.md#chat): one post to any chat.
+- [`promql`](components/observing.md#promql): Prometheus' questions answered
+  over any store of samples.
 - [`queue`](components/work.md#queue): messages tried again and set
   aside.
 - [`workflow`](components/work.md#workflow): steps that survive a
@@ -240,6 +242,7 @@ links each layer's page:
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
 | [l2-app.md](spec/l2-app.md) | L2, the engines of an app in the browser |
 | [l2-page.md](spec/l2-page.md) | L2, the engines of a page |
+| [l2-metrics.md](spec/l2-metrics.md) | L2, the engine of metrics |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |

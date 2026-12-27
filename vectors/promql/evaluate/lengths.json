@@ -1,0 +1,321 @@
+{
+  "component": "promql",
+  "case": "evaluate/lengths",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a"
+              },
+              "values": "0+1x20"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count_over_time(a[step()])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[step()*2])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[range()/2])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[min_of(step(),30s)+5s])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[max_of(step(),30s)-5s])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "a offset step()",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "a offset -step()",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "a offset -(step()+1)",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "a offset (2*step())",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[1m:step()])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[step()-20])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[step()-30])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[1/(step()-20)])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[2^5])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[1m%25])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "a offset (step()-20)",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[-(-30)])",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "a offset (step()-60)",
+        "start": 100000,
+        "end": 160000,
+        "step": 20000
+      },
+      {
+        "query": "count_over_time(a[step()])",
+        "at": 100000
+      },
+      {
+        "query": "count_over_time(a[range()+10])",
+        "at": 100000
+      },
+      {
+        "query": "a offset 1.5555",
+        "at": 100000
+      },
+      {
+        "query": "a offset -0.0009",
+        "at": 99999
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:2 120000:2 140000:2 160000:2"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:4 120000:4 140000:4 160000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:3 120000:3 140000:3 160000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:3 120000:3 140000:3 160000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:3 120000:3 140000:3 160000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "100000:8 120000:10 140000:12 160000:14"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "100000:12 120000:14 140000:16 160000:18"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "100000:12 120000:14 140000:16 160000:18"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "100000:6 120000:8 140000:10 160000:12"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:3 120000:3 140000:3 160000:3"
+          }
+        ]
+      },
+      {
+        "error": "duration"
+      },
+      {
+        "error": "duration"
+      },
+      {
+        "error": "duration"
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:4 120000:4 140000:4 160000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:1 120000:1 140000:1 160000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "100000:10 120000:12 140000:14 160000:16"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "100000:3 120000:3 140000:3 160000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "100000:14 120000:16 140000:18 160000:20"
+          }
+        ]
+      },
+      {
+        "error": "duration"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "9"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "9"
+          }
+        ]
+      }
+    ]
+  }
+}

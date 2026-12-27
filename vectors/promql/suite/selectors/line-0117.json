@@ -1,0 +1,56 @@
+{
+  "component": "promql",
+  "case": "suite/selectors/line-0117",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric1",
+                "a": "a"
+              },
+              "values": "0+1x100"
+            },
+            {
+              "labels": {
+                "__name__": "metric2",
+                "b": "b"
+              },
+              "values": "0+1x50"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric1 offset 15m or metric2 offset 45m",
+        "at": 5400000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1",
+              "a": "a"
+            },
+            "value": "75"
+          },
+          {
+            "labels": {
+              "__name__": "metric2",
+              "b": "b"
+            },
+            "value": "45"
+          }
+        ]
+      }
+    ]
+  }
+}

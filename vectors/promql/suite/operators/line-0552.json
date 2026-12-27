@@ -1,0 +1,553 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0552",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 360000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "left_floats"
+              },
+              "values": "1 2 _ _ 3 stale 4 5 NaN +Inf -Inf"
+            },
+            {
+              "labels": {
+                "__name__": "right_floats"
+              },
+              "values": "4 _ _ 5 3 7 -1 20 NaN +Inf -Inf"
+            },
+            {
+              "labels": {
+                "__name__": "right_floats_for_histograms"
+              },
+              "values": "0 -1 2 3 4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "left_floats == right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == bool right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == does_not_match",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats != right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats != bool right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats > right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats > bool right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats >= right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats >= bool right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats < right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats < bool right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats <= right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats <= bool right_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats != 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats > 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats >= 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats < 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats <= 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == bool 3",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == Inf",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == bool Inf",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == NaN",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "left_floats == bool NaN",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 == left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 != left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 < left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 <= left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 > left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 >= left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "3 == bool left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "Inf == left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "Inf == bool left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "NaN == left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      },
+      {
+        "query": "NaN == bool left_floats",
+        "start": 0,
+        "end": 3600000,
+        "step": 360000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "1440000:3 3240000:+Inf 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 1440000:1 2160000:0 2520000:0 2880000:0 3240000:1 3600000:1"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 2160000:4 2520000:5 2880000:NaN"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 1440000:0 2160000:1 2520000:1 2880000:1 3240000:0 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "2160000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 1440000:0 2160000:1 2520000:0 2880000:0 3240000:0 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "1440000:3 2160000:4 3240000:+Inf 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 1440000:1 2160000:1 2520000:0 2880000:0 3240000:1 3600000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 2520000:5"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 1440000:0 2160000:0 2520000:1 2880000:0 3240000:0 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 1440000:3 2520000:5 3240000:+Inf 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 1440000:1 2160000:0 2520000:1 2880000:0 3240000:1 3600000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "1440000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 360000:2 2160000:4 2520000:5 2880000:NaN 3240000:+Inf 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "2160000:4 2520000:5 3240000:+Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "1440000:3 2160000:4 2520000:5 3240000:+Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 360000:2 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 360000:2 1440000:3 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 360000:0 1440000:1 2160000:0 2520000:0 2880000:0 3240000:0 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "3240000:+Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 360000:0 1440000:0 2160000:0 2520000:0 2880000:0 3240000:1 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 360000:0 1440000:0 2160000:0 2520000:0 2880000:0 3240000:0 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "1440000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 360000:2 2160000:4 2520000:5 2880000:NaN 3240000:+Inf 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "2160000:4 2520000:5 3240000:+Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "1440000:3 2160000:4 2520000:5 3240000:+Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 360000:2 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "0:1 360000:2 1440000:3 3600000:-Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 360000:0 1440000:1 2160000:0 2520000:0 2880000:0 3240000:0 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "left_floats"
+            },
+            "samples": "3240000:+Inf"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 360000:0 1440000:0 2160000:0 2520000:0 2880000:0 3240000:1 3600000:0"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 360000:0 1440000:0 2160000:0 2520000:0 2880000:0 3240000:0 3600000:0"
+          }
+        ]
+      }
+    ]
+  }
+}

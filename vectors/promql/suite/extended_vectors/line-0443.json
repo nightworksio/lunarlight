@@ -1,0 +1,118 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0443",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "0+1x20"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric @ 100",
+        "start": 0,
+        "end": 60000,
+        "step": 15000
+      },
+      {
+        "query": "metric @ 100 smoothed",
+        "start": 0,
+        "end": 60000,
+        "step": 15000
+      },
+      {
+        "query": "metric @ 100 smoothed + 0",
+        "start": 0,
+        "end": 60000,
+        "step": 15000
+      },
+      {
+        "query": "metric offset -100",
+        "start": 0,
+        "end": 60000,
+        "step": 15000
+      },
+      {
+        "query": "metric offset -100 smoothed",
+        "start": 0,
+        "end": 60000,
+        "step": 15000
+      },
+      {
+        "query": "metric offset -100 smoothed + 0",
+        "start": 0,
+        "end": 60000,
+        "step": 15000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "samples": "0:10 15000:10 30000:10 45000:10 60000:10"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "samples": "0:10 15000:10 30000:10 45000:10 60000:10"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:10 15000:10 30000:10 45000:10 60000:10"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "samples": "0:10 15000:11 30000:13 45000:14 60000:16"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "samples": "0:10 15000:11.5 30000:13 45000:14.5 60000:16"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:10 15000:11.5 30000:13 45000:14.5 60000:16"
+          }
+        ]
+      }
+    ]
+  }
+}

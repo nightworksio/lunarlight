@@ -1,0 +1,97 @@
+{
+  "component": "promql",
+  "case": "suite/range_queries/line-0099",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "some_metric",
+                "env": "1"
+              },
+              "values": "0+1x4"
+            },
+            {
+              "labels": {
+                "__name__": "some_metric",
+                "env": "2"
+              },
+              "values": "0+2x4"
+            },
+            {
+              "labels": {
+                "__name__": "some_metric_with_stale_marker"
+              },
+              "values": "0 1 stale 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "some_metric_with_stale_marker[3m]",
+        "at": 180000
+      },
+      {
+        "query": "some_nonexistent_metric[1m]",
+        "at": 60000
+      },
+      {
+        "query": "sort(series)",
+        "start": 60000,
+        "end": 120000,
+        "step": 60000
+      },
+      {
+        "query": "sort_desc(series)",
+        "start": 60000,
+        "end": 120000,
+        "step": 60000
+      },
+      {
+        "query": "sum(sort(series))",
+        "start": 60000,
+        "end": 120000,
+        "step": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "some_metric_with_stale_marker"
+            },
+            "samples": "60000:1 180000:3"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "matrix": [],
+        "warnings": [
+          "PromQL warning: sort is ineffective for range queries since results are always ordered by labels (1:1)"
+        ]
+      },
+      {
+        "matrix": [],
+        "warnings": [
+          "PromQL warning: sort is ineffective for range queries since results are always ordered by labels (1:1)"
+        ]
+      },
+      {
+        "matrix": [],
+        "warnings": [
+          "PromQL warning: sort is ineffective for range queries since results are always ordered by labels (1:5)"
+        ]
+      }
+    ]
+  }
+}

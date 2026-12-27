@@ -1,0 +1,152 @@
+{
+  "component": "promql",
+  "case": "evaluate/subqueries",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a"
+              },
+              "values": "0+1x100"
+            }
+          ]
+        }
+      },
+      {
+        "query": "max_over_time(rate(a[1m])[5m:30s])",
+        "at": 600000
+      },
+      {
+        "query": "sum_over_time(a[1m:10s] offset 30s)",
+        "at": 600000
+      },
+      {
+        "query": "a[30s:10s] offset -10s",
+        "at": 600000
+      },
+      {
+        "query": "sum_over_time((a > 50)[2m:20s])",
+        "at": 600000
+      },
+      {
+        "query": "min_over_time(min_over_time(a[1m:10s])[1m:20s])",
+        "at": 600000
+      },
+      {
+        "query": "sum_over_time(a[1m:10s] @ 300)",
+        "start": 600000,
+        "end": 660000,
+        "step": 30000
+      },
+      {
+        "query": "sum_over_time(vector(1)[1m:7s])",
+        "at": -100000
+      },
+      {
+        "query": "a[25s:10s]",
+        "at": 14000
+      },
+      {
+        "query": "a[25s:10s]",
+        "at": -14000
+      },
+      {
+        "query": "rate(a[30s:10s])",
+        "at": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.1"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"a\" (1:20)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "327"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "590000:59 600000:60 610000:61"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "280"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "51"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "600000:165 630000:165 660000:165"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "8"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "samples": "0:0 10000:1"
+          }
+        ]
+      },
+      {
+        "matrix": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.1"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"a\" (1:6)"
+        ]
+      }
+    ]
+  }
+}

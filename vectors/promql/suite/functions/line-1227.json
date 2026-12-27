@@ -1,0 +1,122 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1227",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "foo"
+              },
+              "values": "52+0x100"
+            }
+          ]
+        }
+      },
+      {
+        "query": "avg_over_time(foo[100s]) - 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[110s]) - 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[120s]) - 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[130s]) - 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[100s]) == 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[110s]) == 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[120s]) == 52",
+        "at": 600000
+      },
+      {
+        "query": "avg_over_time(foo[130s]) == 52",
+        "at": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "52"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "52"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "52"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "52"
+          }
+        ]
+      }
+    ]
+  }
+}

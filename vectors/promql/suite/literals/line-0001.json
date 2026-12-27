@@ -1,0 +1,188 @@
+{
+  "component": "promql",
+  "case": "suite/literals/line-0001",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "12.34e6",
+        "at": 3000000
+      },
+      {
+        "query": "12.34e+6",
+        "at": 3000000
+      },
+      {
+        "query": "12.34e-6",
+        "at": 3000000
+      },
+      {
+        "query": "1+1",
+        "at": 3000000
+      },
+      {
+        "query": "1-1",
+        "at": 3000000
+      },
+      {
+        "query": "1 - -1",
+        "at": 3000000
+      },
+      {
+        "query": ".2",
+        "at": 3000000
+      },
+      {
+        "query": "+0.2",
+        "at": 3000000
+      },
+      {
+        "query": "-0.2e-6",
+        "at": 3000000
+      },
+      {
+        "query": "+Inf",
+        "at": 3000000
+      },
+      {
+        "query": "inF",
+        "at": 3000000
+      },
+      {
+        "query": "-inf",
+        "at": 3000000
+      },
+      {
+        "query": "NaN",
+        "at": 3000000
+      },
+      {
+        "query": "nan",
+        "at": 3000000
+      },
+      {
+        "query": "2.",
+        "at": 3000000
+      },
+      {
+        "query": "1 / 0",
+        "at": 3000000
+      },
+      {
+        "query": "((1) / (0))",
+        "at": 3000000
+      },
+      {
+        "query": "-1 / 0",
+        "at": 3000000
+      },
+      {
+        "query": "0 / 0",
+        "at": 3000000
+      },
+      {
+        "query": "1 % 0",
+        "at": 3000000
+      },
+      {
+        "query": "(\"Foo\")",
+        "at": 3000000
+      },
+      {
+        "query": "\"Foo\"",
+        "at": 3000000
+      },
+      {
+        "query": "\" Foo \"",
+        "at": 3000000
+      },
+      {
+        "query": "(\"\")",
+        "at": 3000000
+      },
+      {
+        "query": "\"\"",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "scalar": "1.234e+07"
+      },
+      {
+        "scalar": "1.234e+07"
+      },
+      {
+        "scalar": "1.234e-05"
+      },
+      {
+        "scalar": "2"
+      },
+      {
+        "scalar": "0"
+      },
+      {
+        "scalar": "2"
+      },
+      {
+        "scalar": "0.2"
+      },
+      {
+        "scalar": "0.2"
+      },
+      {
+        "scalar": "-2e-07"
+      },
+      {
+        "scalar": "+Inf"
+      },
+      {
+        "scalar": "+Inf"
+      },
+      {
+        "scalar": "-Inf"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "2"
+      },
+      {
+        "scalar": "+Inf"
+      },
+      {
+        "scalar": "+Inf"
+      },
+      {
+        "scalar": "-Inf"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "text": "Foo"
+      },
+      {
+        "text": "Foo"
+      },
+      {
+        "text": " Foo "
+      },
+      {
+        "text": ""
+      },
+      {
+        "text": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,242 @@
+{
+  "component": "promql",
+  "case": "suite/subquery/line-0051",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric1_total"
+              },
+              "values": "0+1x1000"
+            },
+            {
+              "labels": {
+                "__name__": "metric2_total"
+              },
+              "values": "0+2x1000"
+            },
+            {
+              "labels": {
+                "__name__": "metric3_total"
+              },
+              "values": "0+3x1000"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:10s])",
+        "at": 1000000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:5s])",
+        "at": 1000000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:10s] offset 10s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:10s] offset 9s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:10s] offset 7s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:10s] offset 5s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30s:10s] offset 3s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time((metric1_total)[30s:10s] offset 3s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time(metric1_total[30:10] offset 3)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time((metric1_total)[30:10s] offset 3s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time((metric1_total)[30:10s] offset 3s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time((metric1_total)[30:10] offset 3s)",
+        "at": 1010000
+      },
+      {
+        "query": "sum_over_time((metric1_total)[30:10] offset 3)",
+        "at": 1010000
+      },
+      {
+        "query": "rate(sum_over_time(metric1_total[30s:10s])[50s:10s])",
+        "at": 1000000
+      },
+      {
+        "query": "rate(sum_over_time(metric2_total[30s:10s])[50s:10s])",
+        "at": 1000000
+      },
+      {
+        "query": "rate(sum_over_time(metric3_total[30s:10s])[50s:10s])",
+        "at": 1000000
+      },
+      {
+        "query": "rate(sum_over_time((metric1_total+metric2_total+metric3_total)[30s:10s])[30s:10s])",
+        "at": 1000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "591"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.30000000000000004"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.6000000000000001"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.9"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1.8"
+          }
+        ]
+      }
+    ]
+  }
+}

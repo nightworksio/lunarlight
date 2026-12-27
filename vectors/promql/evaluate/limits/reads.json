@@ -1,0 +1,65 @@
+{
+  "component": "promql",
+  "case": "evaluate/limits/reads",
+  "input": {
+    "limits": {
+      "reads": 6
+    },
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "1 2 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum_over_time(a[1m])",
+        "at": 20000
+      },
+      {
+        "query": "sum_over_time(a[1m])",
+        "start": 20000,
+        "end": 30000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "i": "1"
+            },
+            "value": "6"
+          },
+          {
+            "labels": {
+              "i": "2"
+            },
+            "value": "6"
+          }
+        ]
+      },
+      {
+        "error": "too_many_reads"
+      }
+    ]
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "component": "promql",
+  "case": "parse/operators",
+  "input": {
+    "queries": [
+      "1+2",
+      "1 + + 2",
+      "1+",
+      "*1",
+      "a + b",
+      "a + \"x\"",
+      "a[1m] + 1",
+      "\"x\" + 1",
+      "1 == 1",
+      "1 == bool 1",
+      "1 + bool 1",
+      "a == bool b",
+      "a and b",
+      "a and 1",
+      "1 or a",
+      "a unless bool b",
+      "a + on(x) b",
+      "a + on() b",
+      "a + on(x) 1",
+      "a + on() 1",
+      "1 + ignoring(x) a",
+      "a + on(x) group_left b",
+      "a + on(x) group_left(y) b",
+      "a + on(x) group_left(x) b",
+      "a + ignoring(x) group_left(x) b",
+      "a + on(x) group_right() b",
+      "a and on(x) group_left b",
+      "a + group_left b",
+      "a + on b",
+      "a + on(x,) b",
+      "a + on(,) b",
+      "a + on(\"x y\") b",
+      "a + on(\"\") b",
+      "a + on(1) b",
+      "a + fill(0) b",
+      "a + on(x) fill_left(0) b",
+      "a + on(x) group_left fill_right(0) b",
+      "a </ 1",
+      "1 </ 1",
+      "1 >/ 1",
+      "-a",
+      "-\"x\"",
+      "-a[1m]",
+      "--a",
+      "a = b",
+      "a =~ b",
+      "a ! b",
+      "a < = b",
+      "a atan2 b",
+      "1 atan2 2",
+      "a bitand 3"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "type",
+        "at": 4
+      },
+      {
+        "error": "type",
+        "at": 0
+      },
+      {
+        "error": "type",
+        "at": 0
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "label",
+        "at": 7
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "error": "experimental",
+        "at": 4,
+        "name": "fill"
+      },
+      {
+        "error": "experimental",
+        "at": 10,
+        "name": "fill_left"
+      },
+      {
+        "error": "experimental",
+        "at": 21,
+        "name": "fill_right"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "error": "matching",
+        "at": 2
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "type",
+        "at": 1
+      },
+      {
+        "error": "type",
+        "at": 1
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 3
+      },
+      {
+        "error": "syntax",
+        "at": 2
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "vector"
+      }
+    ]
+  }
+}

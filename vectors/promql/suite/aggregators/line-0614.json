@@ -1,0 +1,102 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0614",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "two samples"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "two samples"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "three samples"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "three samples"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "three samples"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "uneven samples"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "uneven samples"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "uneven samples"
+              },
+              "values": "4"
+            },
+            {
+              "labels": {
+                "__name__": "foo"
+              },
+              "values": "0.8"
+            }
+          ]
+        }
+      },
+      {
+        "query": "group(foo)",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2141",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+10x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "absent(http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "absent(sum(http_requests))",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

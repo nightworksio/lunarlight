@@ -1,0 +1,226 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0370",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testcounter_reset_middle_total"
+              },
+              "values": "0+10x4 0+10x5"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "group": "canary",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "0+80x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_inf",
+                "group": "canary",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "-Inf 0+80x10 +Inf"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(http_requests_total{group=\"canary\", instance=\"1\", job=\"app-server\"}[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "deriv(http_requests_total{group=\"canary\", instance=\"1\", job=\"app-server\"}[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "deriv(testcounter_reset_middle_total[100m])",
+        "at": 3000000
+      },
+      {
+        "query": "deriv(http_requests_inf[100m])",
+        "at": 6000000
+      },
+      {
+        "query": "predict_linear(testcounter_reset_middle_total[50m], 3600)",
+        "at": 3000000
+      },
+      {
+        "query": "predict_linear(testcounter_reset_middle_total[50m], 1h)",
+        "at": 3000000
+      },
+      {
+        "query": "predict_linear(testcounter_reset_middle_total[55m] @ 3000, 3600)",
+        "at": 3000000
+      },
+      {
+        "query": "predict_linear(testcounter_reset_middle_total[55m] @ 3000, 1h)",
+        "at": 3000000
+      },
+      {
+        "query": "predict_linear(testcounter_reset_middle_total[55m] @ 3000, 3600)",
+        "at": 600000
+      },
+      {
+        "query": "predict_linear(testcounter_reset_middle_total[55m] @ 3000, 3600)",
+        "at": 4200000
+      },
+      {
+        "query": "predict_linear(http_requests_inf[100m], 6000)",
+        "at": 6000000
+      },
+      {
+        "query": "predict_linear(http_requests_total[50m], 3600) - (http_requests_total + deriv(http_requests_total[50m]) * 3600)",
+        "at": 3000000
+      },
+      {
+        "query": "predict_linear(http_requests_total[10m], time())",
+        "start": 600000,
+        "end": 1200000,
+        "step": 300000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "0.26666666666666666"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "0.26666666666666666"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.010606060606060607"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "70"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "70"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "76.81818181818181"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "76.81818181818181"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "51.36363636363637"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "89.54545454545455"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "samples": "600000:320 900000:480 1200000:640"
+          }
+        ]
+      }
+    ]
+  }
+}

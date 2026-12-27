@@ -1,0 +1,153 @@
+{
+  "component": "promql",
+  "case": "evaluate/text-in-answers",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "x": "q\"b\\c\n",
+                "y": "é"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a",
+        "at": 0
+      },
+      {
+        "query": "{y=\"é\"}",
+        "at": 0
+      },
+      {
+        "query": "{\"a\"}",
+        "at": 0
+      },
+      {
+        "query": "{\"a\",\"y\"=~\".\"}",
+        "at": 0
+      },
+      {
+        "query": "\"é\\n\"",
+        "at": 0
+      },
+      {
+        "query": "{y=~\"(?i:É)\"}",
+        "at": 0
+      },
+      {
+        "query": "{x=~\"q.*\"}",
+        "at": 0
+      },
+      {
+        "query": "{x!~\"q.*\",__name__=\"a\"}",
+        "at": 0
+      },
+      {
+        "query": "{__name__=~\"a|b\",x!=\"\"}",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "text": "é\n"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "q\"b\\c\n",
+              "y": "é"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

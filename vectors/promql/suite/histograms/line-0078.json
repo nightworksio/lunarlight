@@ -1,0 +1,2768 @@
+{
+  "component": "promql",
+  "case": "suite/histograms/line-0078",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "0.1",
+                "start": "positive"
+              },
+              "values": "0+5x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": ".2",
+                "start": "positive"
+              },
+              "values": "0+7x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "1e0",
+                "start": "positive"
+              },
+              "values": "0+11x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "+Inf",
+                "start": "positive"
+              },
+              "values": "0+12x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "-.2",
+                "start": "negative"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "-0.1",
+                "start": "negative"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "0.3",
+                "start": "negative"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram_bucket",
+                "le": "+Inf",
+                "start": "negative"
+              },
+              "values": "0+3x10"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testhistogram2_bucket",
+                "le": "0"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram2_bucket",
+                "le": "2"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram2_bucket",
+                "le": "4"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram2_bucket",
+                "le": "6"
+              },
+              "values": "0+3x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram2_bucket",
+                "le": "+Inf"
+              },
+              "values": "0+3x10"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "0",
+                "start": "positive"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "0.1",
+                "start": "positive"
+              },
+              "values": "0+5x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": ".2",
+                "start": "positive"
+              },
+              "values": "0+7x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "1e0",
+                "start": "positive"
+              },
+              "values": "0+11x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "+Inf",
+                "start": "positive"
+              },
+              "values": "0+11x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_sum",
+                "start": "positive"
+              },
+              "values": "0+33x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_count",
+                "start": "positive"
+              },
+              "values": "0+11x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "-.25",
+                "start": "negative"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "-.2",
+                "start": "negative"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "-0.1",
+                "start": "negative"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "0.3",
+                "start": "negative"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_bucket",
+                "le": "+Inf",
+                "start": "negative"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_sum",
+                "start": "negative"
+              },
+              "values": "0+8x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram3_count",
+                "start": "negative"
+              },
+              "values": "0+2x10"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.2"
+              },
+              "values": "0+3x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "+Inf"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins2",
+                "job": "job1",
+                "le": "0.1"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins2",
+                "job": "job1",
+                "le": "0.2"
+              },
+              "values": "0+5x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins2",
+                "job": "job1",
+                "le": "+Inf"
+              },
+              "values": "0+6x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins1",
+                "job": "job2",
+                "le": "0.1"
+              },
+              "values": "0+3x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins1",
+                "job": "job2",
+                "le": "0.2"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins1",
+                "job": "job2",
+                "le": "+Inf"
+              },
+              "values": "0+6x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins2",
+                "job": "job2",
+                "le": "0.1"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins2",
+                "job": "job2",
+                "le": "0.2"
+              },
+              "values": "0+7x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds_bucket",
+                "instance": "ins2",
+                "job": "job2",
+                "le": "+Inf"
+              },
+              "values": "0+9x10"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.2"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "2e-1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "2.0e-1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "+Inf"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins2",
+                "job": "job1",
+                "le": "+inf"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "mixed_bucket",
+                "instance": "ins2",
+                "job": "job1",
+                "le": "+Inf"
+              },
+              "values": "0+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "testhistogram3_count",
+        "at": 3000000
+      },
+      {
+        "query": "testhistogram3_sum",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_fraction(0, 4, testhistogram2_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_fraction(0, 6, testhistogram2_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_fraction(0, 3.5, testhistogram2_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testhistogram4_bucket",
+                "le": "0"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram4_bucket",
+                "le": "1"
+              },
+              "values": "0+7x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram4_bucket",
+                "le": "2"
+              },
+              "values": "0+9x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram4_bucket",
+                "le": "+Inf"
+              },
+              "values": "0+10x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-Inf, 0, testhistogram4_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_fraction(0, Inf, testhistogram4_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testhistogram5_bucket",
+                "le": "-5"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram5_bucket",
+                "le": "1"
+              },
+              "values": "0+3x10"
+            },
+            {
+              "labels": {
+                "__name__": "testhistogram5_bucket",
+                "le": "+Inf"
+              },
+              "values": "0+4x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-Inf, 0, testhistogram5_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_fraction(0, 0.2, testhistogram3_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_fraction(0, 0.2, rate(testhistogram3_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "positive_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "positive_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "positive_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "positive_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0, 1.5, positive_buckets_lower_falls_in_the_first_bucket_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "negative_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "-3"
+              },
+              "values": "10+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "negative_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "-2"
+              },
+              "values": "12+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "negative_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "-1"
+              },
+              "values": "15+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "negative_buckets_lower_falls_in_the_first_bucket_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-4, -2, negative_buckets_lower_falls_in_the_first_bucket_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_bucket",
+                "le": "-3"
+              },
+              "values": "10+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_bucket",
+                "le": "-2"
+              },
+              "values": "12+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_bucket",
+                "le": "-1"
+              },
+              "values": "15+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-Inf, -1.5, lower_is_negative_Inf_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__positive_buckets__bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__positive_buckets__bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__positive_buckets__bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__positive_buckets__bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-Inf, +Inf, lower_is_negative_Inf_and_upper_is_positive_Inf__positive_buckets__bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__negative_buckets__bucket",
+                "le": "-3"
+              },
+              "values": "10+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__negative_buckets__bucket",
+                "le": "-2"
+              },
+              "values": "12+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__negative_buckets__bucket",
+                "le": "-1"
+              },
+              "values": "15+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_negative_Inf_and_upper_is_positive_Inf__negative_buckets__bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-Inf, +Inf, lower_is_negative_Inf_and_upper_is_positive_Inf__negative_buckets__bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__positive_buckets__bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__positive_buckets__bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__positive_buckets__bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__positive_buckets__bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(4, 5, lower_and_upper_fall_in_last_bucket__positive_buckets__bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__negative_buckets__bucket",
+                "le": "-3"
+              },
+              "values": "10+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__negative_buckets__bucket",
+                "le": "-2"
+              },
+              "values": "12+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__negative_buckets__bucket",
+                "le": "-1"
+              },
+              "values": "15+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_and_upper_fall_in_last_bucket__negative_buckets__bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0, 1, lower_and_upper_fall_in_last_bucket__negative_buckets__bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "upper_falls_in_last_bucket_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_falls_in_last_bucket_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_falls_in_last_bucket_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_falls_in_last_bucket_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(2, 5, upper_falls_in_last_bucket_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "upper_is_positive_Inf_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_is_positive_Inf_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_is_positive_Inf_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_is_positive_Inf_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(400, +Inf, upper_is_positive_Inf_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_equals_upper_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_equals_upper_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_equals_upper_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_equals_upper_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(2, 2, lower_equals_upper_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_greater_than_upper_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_greater_than_upper_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_greater_than_upper_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_greater_than_upper_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(3, 2, lower_greater_than_upper_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "single_bucket_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0, 1, single_bucket_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "all_zero_counts_bucket",
+                "le": "1"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "all_zero_counts_bucket",
+                "le": "2"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "all_zero_counts_bucket",
+                "le": "3"
+              },
+              "values": "0+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "all_zero_counts_bucket",
+                "le": "+Inf"
+              },
+              "values": "0+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0, 5, all_zero_counts_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_exactly_on_bucket_boundary_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_exactly_on_bucket_boundary_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_exactly_on_bucket_boundary_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_exactly_on_bucket_boundary_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(2, 3.5, lower_exactly_on_bucket_boundary_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "upper_exactly_on_bucket_boundary_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_exactly_on_bucket_boundary_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_exactly_on_bucket_boundary_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_exactly_on_bucket_boundary_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0.5, 2, upper_exactly_on_bucket_boundary_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "both_bounds_exactly_on_bucket_boundaries_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "both_bounds_exactly_on_bucket_boundaries_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "both_bounds_exactly_on_bucket_boundaries_bucket",
+                "le": "3"
+              },
+              "values": "6+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "both_bounds_exactly_on_bucket_boundaries_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(1, 3, both_bounds_exactly_on_bucket_boundaries_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "fractional_bucket_bounds_bucket",
+                "le": "0.5"
+              },
+              "values": "2.5+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "fractional_bucket_bounds_bucket",
+                "le": "1"
+              },
+              "values": "7.5+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "fractional_bucket_bounds_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0.1, 0.75, fractional_bucket_bounds_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "range_crosses_zero_bucket",
+                "le": "-2"
+              },
+              "values": "5+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_crosses_zero_bucket",
+                "le": "-1"
+              },
+              "values": "10+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_crosses_zero_bucket",
+                "le": "0"
+              },
+              "values": "15+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_crosses_zero_bucket",
+                "le": "1"
+              },
+              "values": "20+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_crosses_zero_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-1, 1, range_crosses_zero_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "lower_is_NaN_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "lower_is_NaN_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(NaN, 1, lower_is_NaN_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "upper_is_NaN_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "upper_is_NaN_bucket",
+                "le": "+Inf"
+              },
+              "values": "100+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0, NaN, upper_is_NaN_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "range_entirely_below_all_buckets_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_entirely_below_all_buckets_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_entirely_below_all_buckets_bucket",
+                "le": "+Inf"
+              },
+              "values": "10+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(-10, -5, range_entirely_below_all_buckets_bucket)",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "range_entirely_above_all_buckets_bucket",
+                "le": "1"
+              },
+              "values": "1+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_entirely_above_all_buckets_bucket",
+                "le": "2"
+              },
+              "values": "3+0x10"
+            },
+            {
+              "labels": {
+                "__name__": "range_entirely_above_all_buckets_bucket",
+                "le": "+Inf"
+              },
+              "values": "10+0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(5, 10, range_entirely_above_all_buckets_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "testhistogram3_bucket{le=\".2\"} / ignoring(le) testhistogram3_count",
+        "at": 3000000
+      },
+      {
+        "query": "rate(testhistogram3_bucket{le=\".2\"}[10m]) / ignoring(le) rate(testhistogram3_count[10m])",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0, testhistogram3_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.25, testhistogram3_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, testhistogram3_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.75, testhistogram3_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(1, testhistogram3_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(-0.1, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(1.01, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(NaN, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(NaN, non_existent)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(1, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.2, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.8, testhistogram_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.2, rate(testhistogram_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, rate(testhistogram_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.8, rate(testhistogram_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(1./6., testhistogram2_bucket)",
+        "at": 420000
+      },
+      {
+        "query": "histogram_quantile(0.5, testhistogram2_bucket)",
+        "at": 420000
+      },
+      {
+        "query": "histogram_quantile(5./6., testhistogram2_bucket)",
+        "at": 420000
+      },
+      {
+        "query": "histogram_quantile(1./6., rate(testhistogram2_bucket[15m]))",
+        "at": 2820000
+      },
+      {
+        "query": "histogram_quantile(0.5, rate(testhistogram2_bucket[15m]))",
+        "at": 2820000
+      },
+      {
+        "query": "histogram_quantile(5./6., rate(testhistogram2_bucket[15m]))",
+        "at": 2820000
+      },
+      {
+        "query": "histogram_quantile(0.3, sum(rate(request_duration_seconds_bucket[10m])) by (le))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, sum(rate(request_duration_seconds_bucket[10m])) by (le))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.3, avg(rate(request_duration_seconds_bucket[10m])) by (le))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, avg(rate(request_duration_seconds_bucket[10m])) by (le))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.3, sum(rate(request_duration_seconds_bucket[10m])) by (le, instance))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, sum(rate(request_duration_seconds_bucket[10m])) by (le, instance))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.3, sum(rate(request_duration_seconds_bucket[10m])) by (le, job))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, sum(rate(request_duration_seconds_bucket[10m])) by (le, job))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.3, sum(rate(request_duration_seconds_bucket[10m])) by (le, job, instance))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, sum(rate(request_duration_seconds_bucket[10m])) by (le, job, instance))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.3, rate(request_duration_seconds_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, rate(request_duration_seconds_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "avg (request_duration_seconds_bucket{le=\"0.1\"})",
+        "at": 3000000
+      },
+      {
+        "query": "avg (request_duration_seconds_bucket{le=\"0.2\"}) - avg (request_duration_seconds_bucket{le=\"0.1\"})",
+        "at": 3000000
+      },
+      {
+        "query": "avg (request_duration_seconds_bucket{le=\"+Inf\"}) - avg (request_duration_seconds_bucket{le=\"0.2\"})",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "nonmonotonic_bucket",
+                "le": "0.1"
+              },
+              "values": "0+2x10"
+            },
+            {
+              "labels": {
+                "__name__": "nonmonotonic_bucket",
+                "le": "1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "nonmonotonic_bucket",
+                "le": "10"
+              },
+              "values": "0+5x10"
+            },
+            {
+              "labels": {
+                "__name__": "nonmonotonic_bucket",
+                "le": "100"
+              },
+              "values": "0+4x10"
+            },
+            {
+              "labels": {
+                "__name__": "nonmonotonic_bucket",
+                "le": "1000"
+              },
+              "values": "0+9x10"
+            },
+            {
+              "labels": {
+                "__name__": "nonmonotonic_bucket",
+                "le": "+Inf"
+              },
+              "values": "0+8x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_quantile(0.01, nonmonotonic_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, nonmonotonic_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.99, nonmonotonic_bucket)",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.5, rate(mixed_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(0.75, rate(mixed_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "query": "histogram_quantile(1, rate(mixed_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "empty_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.1"
+              },
+              "values": "0x10"
+            },
+            {
+              "labels": {
+                "__name__": "empty_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.2"
+              },
+              "values": "0x10"
+            },
+            {
+              "labels": {
+                "__name__": "empty_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "+Inf"
+              },
+              "values": "0x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_quantile(0.2, rate(empty_bucket[10m]))",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "request_duration_seconds2_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.1"
+              },
+              "values": "0+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds2_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "0.2"
+              },
+              "values": "0+3x10"
+            },
+            {
+              "labels": {
+                "__name__": "request_duration_seconds2_bucket",
+                "instance": "ins1",
+                "job": "job1",
+                "le": "+Inf"
+              },
+              "values": "0+4x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_quantile(0.99, {__name__=~\"request_duration_seconds\\\\d*_bucket\"})",
+        "at": 3000000
+      },
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "const_histogram_bucket",
+                "le": "0.0"
+              },
+              "values": "1 1 1 1 1"
+            },
+            {
+              "labels": {
+                "__name__": "const_histogram_bucket",
+                "le": "1.0"
+              },
+              "values": "1 1 1 1 1"
+            },
+            {
+              "labels": {
+                "__name__": "const_histogram_bucket",
+                "le": "2.0"
+              },
+              "values": "1 1 1 1 1"
+            },
+            {
+              "labels": {
+                "__name__": "const_histogram_bucket",
+                "le": "+Inf"
+              },
+              "values": "1 1 1 1 1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(const_histogram_bucket[5m])",
+        "at": 300000
+      },
+      {
+        "query": "histogram_quantile(1.0, sum by (le) (rate(const_histogram_bucket[5m])))",
+        "at": 300000
+      },
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "histogram_over_time_bucket",
+                "le": "0"
+              },
+              "values": "0 1 3 9"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_over_time_bucket",
+                "le": "1"
+              },
+              "values": "2 3 3 9"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_over_time_bucket",
+                "le": "2"
+              },
+              "values": "3 8 5 10"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_over_time_bucket",
+                "le": "4"
+              },
+              "values": "3 10 6 18"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "histogram_with_reset_bucket",
+                "le": "1"
+              },
+              "values": "1 3 9"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_with_reset_bucket",
+                "le": "2"
+              },
+              "values": "3 3 9"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_with_reset_bucket",
+                "le": "4"
+              },
+              "values": "8 5 12"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_with_reset_bucket",
+                "le": "8"
+              },
+              "values": "10 6 18"
+            },
+            {
+              "labels": {
+                "__name__": "histogram_with_reset_sum"
+              },
+              "values": "36 16 61"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testhistogram3_count",
+              "start": "negative"
+            },
+            "value": "20"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram3_count",
+              "start": "positive"
+            },
+            "value": "110"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testhistogram3_sum",
+              "start": "negative"
+            },
+            "value": "80"
+          },
+          {
+            "labels": {
+              "__name__": "testhistogram3_sum",
+              "start": "positive"
+            },
+            "value": "330"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.6666666666666666"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.5833333333333334"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.6666666666666666"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.6363636363636364"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.6363636363636364"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.02"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.02"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.135"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.03"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.94"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.03"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.025"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.05"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.045"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.6363636363636364"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.6363636363636364"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.25"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.225"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.055"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.2"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.125"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.15"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.45"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.1"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "-Inf"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: quantile value should be between 0 and 1, got -0.1 (1:20)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "+Inf"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "+Inf"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: quantile value should be between 0 and 1, got 1.01 (1:20)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "NaN"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: quantile value should be between 0 and 1, got NaN (1:20)"
+        ]
+      },
+      {
+        "vector": [],
+        "warnings": [
+          "PromQL warning: quantile value should be between 0 and 1, got NaN (1:20)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.2"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "0.3"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.2"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.048"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.15"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "0.3"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.72"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.2"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.048"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "-0.15"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "start": "negative"
+            },
+            "value": "0.3"
+          },
+          {
+            "labels": {
+              "start": "positive"
+            },
+            "value": "0.72"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.075"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.1277777777777778"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.075"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.12777777777777777"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1"
+            },
+            "value": "0.075"
+          },
+          {
+            "labels": {
+              "instance": "ins2"
+            },
+            "value": "0.075"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1"
+            },
+            "value": "0.1333333333"
+          },
+          {
+            "labels": {
+              "instance": "ins2"
+            },
+            "value": "0.125"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "job1"
+            },
+            "value": "0.1"
+          },
+          {
+            "labels": {
+              "job": "job2"
+            },
+            "value": "0.0642857142857143"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "job1"
+            },
+            "value": "0.14"
+          },
+          {
+            "labels": {
+              "job": "job2"
+            },
+            "value": "0.1125"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.11"
+          },
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job2"
+            },
+            "value": "0.06"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "0.09"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job2"
+            },
+            "value": "0.0675"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.15"
+          },
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job2"
+            },
+            "value": "0.1"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "0.1333333333333333"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job2"
+            },
+            "value": "0.1166666666666667"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.11"
+          },
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job2"
+            },
+            "value": "0.06"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "0.09"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job2"
+            },
+            "value": "0.0675"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.15"
+          },
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job2"
+            },
+            "value": "0.1"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "0.13333333333333333"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job2"
+            },
+            "value": "0.11666666666666667"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "25"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "22.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.0045"
+          }
+        ],
+        "infos": [
+          "PromQL info: input to histogram_quantile needed to be fixed for monotonicity (see https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile) for metric name \"nonmonotonic_bucket\", from buckets 1 to +Inf, with a max diff of 10, over 1 samples from 1970-01-01T00:50:00Z to 1970-01-01T00:50:00Z (1:26)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "8.5"
+          }
+        ],
+        "infos": [
+          "PromQL info: input to histogram_quantile needed to be fixed for monotonicity (see https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile) for metric name \"nonmonotonic_bucket\", from buckets 1 to +Inf, with a max diff of 10, over 1 samples from 1970-01-01T00:50:00Z to 1970-01-01T00:50:00Z (1:25)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "979.75"
+          }
+        ],
+        "infos": [
+          "PromQL info: input to histogram_quantile needed to be fixed for monotonicity (see https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile) for metric name \"nonmonotonic_bucket\", from buckets 1 to +Inf, with a max diff of 10, over 1 samples from 1970-01-01T00:50:00Z to 1970-01-01T00:50:00Z (1:26)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.15"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "instance": "ins2",
+              "job": "job1"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "instance": "ins1",
+              "job": "job1"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "error": "same_labels"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "le": "+Inf"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "le": "0.0"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "le": "1.0"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "le": "2.0"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  }
+}

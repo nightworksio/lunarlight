@@ -1,0 +1,255 @@
+{
+  "component": "promql",
+  "case": "parse/functions",
+  "input": {
+    "queries": [
+      "rate(a[5m])",
+      "rate(a)",
+      "rate(a[5m],1)",
+      "rate()",
+      "Rate(a[5m])",
+      "nope(a)",
+      "time()",
+      "time(1)",
+      "hour()",
+      "hour(a)",
+      "hour(a,a)",
+      "round(a)",
+      "round(a,1)",
+      "round(a,1,1)",
+      "round()",
+      "clamp(a,1)",
+      "label_join(a,\"b\",\"c\")",
+      "label_join(a,\"b\")",
+      "label_join(a,\"b\",\"\",\"d\",\"e\",\"f\")",
+      "label_join(a,\"\",\"c\")",
+      "label_join(a,\"b\",\"c\",\"\")",
+      "label_join(a,\"b\",\"c\",1)",
+      "label_replace(a,\"b\",\"\",\"\",\"\")",
+      "label_replace(a,\"\",\"c\",\"d\",\"e\")",
+      "label_replace(a,\"b\",\"c\",\"d\",\"(\")",
+      "label_replace(a,\"b\",\"c\",\"d\")",
+      "rate(a[5m],)",
+      "rate(,)",
+      "rate(a[5m]",
+      "rate a",
+      "histogram_quantile(0.9,a)",
+      "histogram_quantile(a,0.9)",
+      "quantile_over_time(1,a[1m])",
+      "vector(1)",
+      "vector(a)",
+      "scalar(a)",
+      "info(a)",
+      "limitk(1,a)",
+      "limit_ratio by (x)(1,a)",
+      "start()",
+      "end()",
+      "step()",
+      "range()",
+      "max_of(1,2)",
+      "min_of(1,2)",
+      "sort_by_label(a,\"x\")",
+      "mad_over_time(a[1m])",
+      "holt_winters(a[1m],1,1)",
+      "absent(\"x\")"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "error": "type",
+        "at": 5
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "unknown_function",
+        "at": 0
+      },
+      {
+        "error": "unknown_function",
+        "at": 0
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "label",
+        "at": 13
+      },
+      {
+        "error": "label",
+        "at": 21
+      },
+      {
+        "error": "type",
+        "at": 21
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "label",
+        "at": 16
+      },
+      {
+        "error": "regex",
+        "at": 28
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 11
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "error": "syntax",
+        "at": 10
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "type",
+        "at": 19
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "type",
+        "at": 7
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "info"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "limitk"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "limit_ratio"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "start"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "end"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "step"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "range"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "max_of"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "min_of"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "sort_by_label"
+      },
+      {
+        "error": "experimental",
+        "at": 0,
+        "name": "mad_over_time"
+      },
+      {
+        "error": "unknown_function",
+        "at": 0
+      },
+      {
+        "error": "type",
+        "at": 7
+      }
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "component": "promql",
+  "case": "evaluate/limits/series",
+  "input": {
+    "limits": {
+      "series": 2
+    },
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "2"
+              },
+              "values": "1 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "b"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a",
+        "at": 0
+      },
+      {
+        "query": "{__name__=~\"a|b\"}",
+        "at": 0
+      },
+      {
+        "query": "a or b",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "i": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "too_many_series"
+      },
+      {
+        "error": "too_many_series"
+      }
+    ]
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "component": "promql",
+  "case": "suite/subquery/line-0034",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "group": "production",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+20x1000 200+30x1000"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+10x1000 100+30x1000"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "group": "canary",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+30x1000 300+80x1000"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "group": "canary",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+40x2000"
+            }
+          ]
+        }
+      },
+      {
+        "query": "rate(http_requests_total{group=~\"pro.*\"}[1m:10s])",
+        "at": 8000000
+      },
+      {
+        "query": "avg_over_time(rate(http_requests_total[1m])[1m:1s])",
+        "at": 20000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "8"
+          },
+          {
+            "labels": {
+              "group": "canary",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "4"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "3"
+          }
+        ]
+      }
+    ]
+  }
+}

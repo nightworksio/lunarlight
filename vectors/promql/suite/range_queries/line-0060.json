@@ -1,0 +1,58 @@
+{
+  "component": "promql",
+  "case": "suite/range_queries/line-0060",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 30000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "foo",
+                "job": "1"
+              },
+              "values": "1+1x4"
+            },
+            {
+              "labels": {
+                "__name__": "bar",
+                "job": "2"
+              },
+              "values": "1+1x4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "foo > 2 or bar",
+        "start": 0,
+        "end": 120000,
+        "step": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "bar",
+              "job": "2"
+            },
+            "samples": "0:1 60000:3 120000:5"
+          },
+          {
+            "labels": {
+              "__name__": "foo",
+              "job": "1"
+            },
+            "samples": "60000:3 120000:5"
+          }
+        ]
+      }
+    ]
+  }
+}

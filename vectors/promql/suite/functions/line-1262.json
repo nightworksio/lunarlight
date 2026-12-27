@@ -1,0 +1,170 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1262",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "1+0x4000"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum_over_time(metric[1000ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[1001ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[1002ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[1003ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[2000ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[2001ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[2002ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[2003ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[3000ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[3001ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[3002ms])",
+        "at": 4000
+      },
+      {
+        "query": "sum_over_time(metric[3003ms])",
+        "at": 4000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1001"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1002"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1003"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2001"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2002"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2003"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3001"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3002"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "3003"
+          }
+        ]
+      }
+    ]
+  }
+}

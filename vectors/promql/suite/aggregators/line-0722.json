@@ -1,0 +1,344 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0722",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "ten"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "ten"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "ten"
+              },
+              "values": "1e+100"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "ten"
+              },
+              "values": "-1e+100"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "1",
+                "point": "a",
+                "test": "pos_inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "1",
+                "point": "b",
+                "test": "pos_inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "2",
+                "point": "a",
+                "test": "pos_inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "2",
+                "point": "b",
+                "test": "pos_inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "1",
+                "point": "a",
+                "test": "neg_inf"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "1",
+                "point": "b",
+                "test": "neg_inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "2",
+                "point": "a",
+                "test": "neg_inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "2",
+                "point": "b",
+                "test": "neg_inf"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "inf_inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "inf_inf"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "1",
+                "point": "a",
+                "test": "nan"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "1",
+                "point": "b",
+                "test": "nan"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "2",
+                "point": "a",
+                "test": "nan"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "group": "2",
+                "point": "b",
+                "test": "nan"
+              },
+              "values": "NaN"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum(data{test=\"ten\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"ten\"})",
+        "at": 60000
+      },
+      {
+        "query": "sum by (group) (data{test=\"pos_inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg by (group) (data{test=\"pos_inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "sum by (group) (data{test=\"neg_inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg by (group) (data{test=\"neg_inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "sum(data{test=\"inf_inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"inf_inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "sum by (group) (data{test=\"nan\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg by (group) (data{test=\"nan\"})",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "1"
+            },
+            "value": "+Inf"
+          },
+          {
+            "labels": {
+              "group": "2"
+            },
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "1"
+            },
+            "value": "+Inf"
+          },
+          {
+            "labels": {
+              "group": "2"
+            },
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "1"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "group": "2"
+            },
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "1"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "group": "2"
+            },
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "1"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "group": "2"
+            },
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "group": "1"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "group": "2"
+            },
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  }
+}

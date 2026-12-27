@@ -1,0 +1,572 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0287",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+20x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "2",
+                "job": "api-server"
+              },
+              "values": "NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+30x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+40x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "app-server"
+              },
+              "values": "0+50x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "0+60x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "0",
+                "job": "app-server"
+              },
+              "values": "0+70x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "0+80x10"
+            },
+            {
+              "labels": {
+                "__name__": "foo"
+              },
+              "values": "1+1x9 3"
+            }
+          ]
+        }
+      },
+      {
+        "query": "topk(3, http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "topk((3), (http_requests))",
+        "at": 3000000
+      },
+      {
+        "query": "topk(5, http_requests{group=\"canary\",job=\"app-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "bottomk(3, http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "bottomk(5, http_requests{group=\"canary\",job=\"app-server\"})",
+        "at": 3000000
+      },
+      {
+        "query": "topk by (group) (1, http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "bottomk by (group) (2, http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "bottomk by (group) (2, http_requests{group=\"production\"})",
+        "at": 3000000
+      },
+      {
+        "query": "topk(3, http_requests{job=\"api-server\",group=\"production\"})",
+        "at": 3000000
+      },
+      {
+        "query": "bottomk(3, http_requests{job=\"api-server\",group=\"production\"})",
+        "at": 3000000
+      },
+      {
+        "query": "bottomk(9999999999, http_requests{job=\"app-server\",group=\"canary\"})",
+        "at": 3000000
+      },
+      {
+        "query": "topk(9999999999, http_requests{job=\"api-server\",group=\"production\"})",
+        "at": 3000000
+      },
+      {
+        "query": "topk(scalar(foo), http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "count(topk(scalar(foo), http_requests))",
+        "start": 0,
+        "end": 3000000,
+        "step": 300000
+      },
+      {
+        "query": "count(bottomk(scalar(foo), http_requests))",
+        "start": 0,
+        "end": 3000000,
+        "step": 300000
+      },
+      {
+        "query": "topk(NaN, non_existent)",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "app-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "600"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "app-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "600"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "app-server"
+            },
+            "value": "700"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "300"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "app-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "600"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "300"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "400"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "2",
+              "job": "api-server"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "2",
+              "job": "api-server"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "app-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "api-server"
+            },
+            "value": "200"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "0",
+              "job": "api-server"
+            },
+            "value": "100"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "2",
+              "job": "api-server"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "800"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "canary",
+              "instance": "0",
+              "job": "app-server"
+            },
+            "value": "700"
+          },
+          {
+            "labels": {
+              "__name__": "http_requests",
+              "group": "production",
+              "instance": "1",
+              "job": "app-server"
+            },
+            "value": "600"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 300000:2 600000:3 900000:4 1200000:5 1500000:6 1800000:7 2100000:8 2400000:9 2700000:9 3000000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 300000:2 600000:3 900000:4 1200000:5 1500000:6 1800000:7 2100000:8 2400000:9 2700000:9 3000000:3"
+          }
+        ]
+      },
+      {
+        "error": "parameter"
+      }
+    ]
+  }
+}

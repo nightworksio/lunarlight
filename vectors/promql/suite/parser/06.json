@@ -1,0 +1,190 @@
+{
+  "component": "promql",
+  "case": "suite/parser/06",
+  "input": {
+    "queries": [
+      "sum by (foo)(some_metric)",
+      "sum by (anchored)(some_metric)",
+      "sum by (smoothed)(some_metric)",
+      "sum by (\"foo bar\")({\"some.metric\"})",
+      "sum by (\"foo)(some_metric{})",
+      "sum by (\"foo\", bar, 'baz')({\"some.metric\"})",
+      "avg by (foo)(some_metric)",
+      "max by (foo)(some_metric)",
+      "sum without (foo) (some_metric)",
+      "sum (some_metric) without (foo)",
+      "stddev(some_metric)",
+      "stdvar by (foo)(some_metric)",
+      "sum by ()(some_metric)",
+      "sum by (foo,bar,)(some_metric)",
+      "sum by (foo,)(some_metric)",
+      "topk(5, some_metric)",
+      "count_values(\"value\", some_metric)",
+      "sum without(and, by, avg, count, alert, annotations)(some_metric)",
+      "sum without(==)(some_metric)",
+      "sum without(,)(some_metric)",
+      "sum without(foo,,)(some_metric)",
+      "sum some_metric by (test)",
+      "sum (some_metric) by test",
+      "sum () by (test)",
+      "MIN keep_common (some_metric)",
+      "MIN (some_metric) keep_common",
+      "sum (some_metric) without (test) by (test)",
+      "sum without (test) (some_metric) by (test)",
+      "topk(some_metric)",
+      "topk(some_metric,)",
+      "topk(some_metric, other_metric)",
+      "count_values(5, other_metric)",
+      "rate(some_metric[5m]) @ 1234",
+      "time()",
+      "floor(some_metric{foo!=\"bar\"})",
+      "rate(some_metric[5m])",
+      "round(some_metric)",
+      "round(some_metric, 5)",
+      "floor()",
+      "floor(some_metric, other_metric)"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "text",
+        "at": 8
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 12
+      },
+      {
+        "error": "syntax",
+        "at": 12
+      },
+      {
+        "error": "syntax",
+        "at": 16
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 21
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 18
+      },
+      {
+        "error": "syntax",
+        "at": 33
+      },
+      {
+        "error": "syntax",
+        "at": 33
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 17
+      },
+      {
+        "error": "type",
+        "at": 5
+      },
+      {
+        "error": "type",
+        "at": 13
+      },
+      {
+        "error": "modifier",
+        "at": 22
+      },
+      {
+        "type": "scalar"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      }
+    ]
+  }
+}

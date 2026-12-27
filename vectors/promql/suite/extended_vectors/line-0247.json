@@ -1,0 +1,74 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0247",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "1"
+              },
+              "values": "11 -1 100 0"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "id": "2"
+              },
+              "values": "0 0 100 0 0 11 -1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "delta(metric[5m] smoothed)",
+        "at": 330000
+      },
+      {
+        "query": "delta(metric[5m] smoothed)",
+        "at": 345000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "-5"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "id": "1"
+            },
+            "value": "-2"
+          },
+          {
+            "labels": {
+              "id": "2"
+            },
+            "value": "2"
+          }
+        ]
+      }
+    ]
+  }
+}

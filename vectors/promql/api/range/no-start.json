@@ -1,0 +1,49 @@
+{
+  "component": "promql",
+  "case": "api/range/no-start",
+  "input": {
+    "load": {
+      "every": 15000,
+      "series": [
+        {
+          "labels": {
+            "__name__": "up",
+            "instance": "1",
+            "job": "a"
+          },
+          "values": "1 0 1 NaN"
+        },
+        {
+          "labels": {
+            "__name__": "up",
+            "job": "b"
+          },
+          "values": "1 1"
+        },
+        {
+          "labels": {
+            "__name__": "big",
+            "a": "1"
+          },
+          "values": "1e+21 1e-07 123456.789 +Inf"
+        },
+        {
+          "labels": {
+            "__name__": "jobs_total",
+            "q": "é\"\n"
+          },
+          "values": "0 2 4 6"
+        }
+      ]
+    },
+    "now": 45500,
+    "path": "query_range",
+    "query": "query=up&end=1&step=1"
+  },
+  "expect": {
+    "ok": {
+      "status": 400,
+      "body": "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"invalid parameter \\\"start\\\": cannot parse it to a valid timestamp\"}"
+    }
+  }
+}

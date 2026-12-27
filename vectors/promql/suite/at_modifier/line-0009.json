@@ -1,0 +1,800 @@
+{
+  "component": "promql",
+  "case": "suite/at_modifier/line-0009",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric",
+                "job": "1"
+              },
+              "values": "0+1x1000"
+            },
+            {
+              "labels": {
+                "__name__": "metric",
+                "job": "2"
+              },
+              "values": "0+2x1000"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 1,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric_ms"
+              },
+              "values": "0+1x10000"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric @ 100",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 100s",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 1m40s",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 100 offset 50s",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 100 offset 50",
+        "at": 10000
+      },
+      {
+        "query": "metric offset 50s @ 100",
+        "at": 10000
+      },
+      {
+        "query": "metric offset 50 @ 100",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 0 offset -50s",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 0 offset -50",
+        "at": 10000
+      },
+      {
+        "query": "metric offset -50s @ 0",
+        "at": 10000
+      },
+      {
+        "query": "metric offset -50 @ 0",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 0 offset -50s",
+        "at": 10000
+      },
+      {
+        "query": "metric @ 0 offset -50",
+        "at": 10000
+      },
+      {
+        "query": "-metric @ 100",
+        "at": 10000
+      },
+      {
+        "query": "---metric @ 100",
+        "at": 10000
+      },
+      {
+        "query": "metric_ms @ 1.234",
+        "at": 100000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s] @ 100)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s] @ 100 offset 50s)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s] offset 50s @ 100)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100] @ 100 offset 50)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100] offset 50s @ 100)",
+        "at": 25000
+      },
+      {
+        "query": "metric{job=\"1\"} @ 50 + metric{job=\"1\"} @ 100",
+        "at": 25000
+      },
+      {
+        "query": "rate(metric{job=\"1\"}[100s] @ 100) + label_replace(rate(metric{job=\"2\"}[123s] @ 200), \"job\", \"1\", \"\", \"\")",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s] @ 100) + label_replace(sum_over_time(metric{job=\"2\"}[100s] @ 100), \"job\", \"1\", \"\", \"\")",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100] @ 100) + label_replace(sum_over_time(metric{job=\"2\"}[100] @ 100), \"job\", \"1\", \"\", \"\")",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s:1s] @ 100)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s:1s] @ 100 offset 20s)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100s:1s] offset 20s @ 100)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(metric{job=\"1\"}[100:1] offset 20 @ 100)",
+        "at": 25000
+      },
+      {
+        "query": "sum_over_time(sum_over_time(metric{job=\"1\"}[100s] @ 100)[100s:25s] @ 50)",
+        "at": 100000
+      },
+      {
+        "query": "sum_over_time(sum_over_time(sum_over_time(metric{job=\"1\"}[100s] @ 100)[100s:25s] @ 50)[3s:1s] @ 3000)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(sum_over_time(sum_over_time(metric{job=\"1\"}[10s])[100s:25s] @ 50)[3s:1s] @ 200)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(sum_over_time(sum_over_time(metric{job=\"1\"}[10s])[100s:25s] @ 200)[3s:1s] @ 50)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(sum_over_time(sum_over_time(metric{job=\"1\"}[20s])[20s:10s] offset 10s)[100s:25s] @ 1000)",
+        "at": 0
+      },
+      {
+        "query": "minute(metric @ 1500)",
+        "at": 10000
+      },
+      {
+        "query": "timestamp(metric{job=\"1\"} @ 10)",
+        "at": 600000
+      },
+      {
+        "query": "timestamp(timestamp(metric{job=\"1\"} @ 10))",
+        "at": 600000
+      },
+      {
+        "query": "timestamp(timestamp(metric{job=\"1\"} @ 10))",
+        "at": 900000
+      },
+      {
+        "query": "sum_over_time(minute(metric @ 1500)[100s:10s])",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(minute()[50m:1m] @ 6000)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(minute()[50m:1m] @ 6000 offset 5m)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(vector(time())[100s:1s] @ 3000)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(vector(time())[100s:1s] @ 3000 offset 600s)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(timestamp(metric{job=\"1\"} @ 10)[100s:10s] @ 3000)",
+        "at": 0
+      },
+      {
+        "query": "sum_over_time(timestamp(timestamp(metric{job=\"1\"} @ 999))[10s:1s] @ 10)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "metric",
+              "job": "2"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "-10"
+          },
+          {
+            "labels": {
+              "job": "2"
+            },
+            "value": "-20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "-10"
+          },
+          {
+            "labels": {
+              "job": "2"
+            },
+            "value": "-20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric_ms"
+            },
+            "value": "1234"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "55"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "15"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "0.3"
+          }
+        ],
+        "infos": [
+          "PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"metric\" (1:6)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "165"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "165"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "460"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "288"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "288"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "288"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "220"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "660"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "21"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "192"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "1504"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "job": "2"
+            },
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "600"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "20"
+          },
+          {
+            "labels": {
+              "job": "2"
+            },
+            "value": "50"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1315"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1365"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "295050"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "235050"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "100"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "job": "1"
+            },
+            "value": "55"
+          }
+        ]
+      }
+    ]
+  }
+}

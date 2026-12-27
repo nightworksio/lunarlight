@@ -1,0 +1,187 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-1980",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "type": "numbers"
+              },
+              "values": "2 0 3"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "type": "some_nan"
+              },
+              "values": "2 0 NaN"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "type": "some_nan2"
+              },
+              "values": "2 NaN 1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "type": "some_nan3"
+              },
+              "values": "NaN 0 1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "type": "only_nan"
+              },
+              "values": "NaN NaN NaN"
+            },
+            {
+              "labels": {
+                "__name__": "data_sparse",
+                "type": "sparse_numbers"
+              },
+              "values": "_ 5 2 _ 4 _"
+            },
+            {
+              "labels": {
+                "__name__": "data_empty",
+                "type": "empty_series"
+              },
+              "values": "_ _ _ _ _ _ _ _ _ _ _ _ _"
+            }
+          ]
+        }
+      },
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data_histogram",
+                "type": "mix_samples_hfirst"
+              },
+              "values": "_ _ 4 1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "min_over_time(data[2m])",
+        "at": 60000
+      },
+      {
+        "query": "min_over_time(data_sparse[2m])",
+        "at": 60000
+      },
+      {
+        "query": "max_over_time(data[2m])",
+        "at": 60000
+      },
+      {
+        "query": "max_over_time(data_sparse[2m])",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "type": "numbers"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "type": "only_nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "type": "some_nan"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "type": "some_nan2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "type": "some_nan3"
+            },
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "type": "sparse_numbers"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "type": "numbers"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "type": "only_nan"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "type": "some_nan"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "type": "some_nan2"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "type": "some_nan3"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "type": "sparse_numbers"
+            },
+            "value": "5"
+          }
+        ]
+      }
+    ]
+  }
+}

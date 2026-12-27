@@ -1,0 +1,483 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0662",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "ten"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "ten"
+              },
+              "values": "10"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "ten"
+              },
+              "values": "12"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "inf"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "inf"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "inf"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "-inf"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "-inf"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "-inf"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "inf2"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "inf2"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "inf2"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "-inf2"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "-inf2"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "-inf2"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "inf3"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "inf3"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "inf3"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "inf3"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "-inf3"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "-inf3"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "-inf3"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "-inf3"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "nan"
+              },
+              "values": "-Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "nan"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "nan"
+              },
+              "values": "+Inf"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "big"
+              },
+              "values": "9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "big"
+              },
+              "values": "9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "big"
+              },
+              "values": "9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "big"
+              },
+              "values": "9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "-big"
+              },
+              "values": "-9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "-big"
+              },
+              "values": "-9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "-big"
+              },
+              "values": "-9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "-big"
+              },
+              "values": "-9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "bigzero"
+              },
+              "values": "-9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "bigzero"
+              },
+              "values": "-9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "bigzero"
+              },
+              "values": "9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "d",
+                "test": "bigzero"
+              },
+              "values": "9.98846567431158e+307"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "test": "value is nan"
+              },
+              "values": "NaN"
+            }
+          ]
+        }
+      },
+      {
+        "query": "avg(data{test=\"ten\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"inf2\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"inf3\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"-inf\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"-inf2\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"-inf3\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"nan\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"big\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"-big\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data{test=\"bigzero\"})",
+        "at": 60000
+      },
+      {
+        "query": "avg(data)",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "9.98846567431158e+307"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-9.98846567431158e+307"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  }
+}

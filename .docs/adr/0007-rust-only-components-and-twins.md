@@ -44,7 +44,10 @@ its facts by a tool, and the tools are Rust.
    that an editor's buffer and a tool agree on every byte; the canonical
    form stays Rust's.
    `feed`, `aws`, `signature`, `hls`, `oci` and `sigstore` have callers in
-   Rust alone. `version` and `ci` have a part with callers in TypeScript too,
+   Rust alone, and so have `exposition` and `promql`: what scrapes metrics
+   and answers questions about them is a server, and an application in
+   another language writes its own through `trace` and asks over HTTP.
+   `version` and `ci` have a part with callers in TypeScript too,
    and their packages carry that part alone: `version` a dependency bot's
    titles, the patterns a configuration writes for them and its messages,
    and `ci` the run's ID token, which a job in any language asks for. The

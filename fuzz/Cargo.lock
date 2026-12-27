@@ -1210,6 +1210,7 @@ dependencies = [
  "lunarlight-oauth",
  "lunarlight-oci",
  "lunarlight-port",
+ "lunarlight-promql",
  "lunarlight-prose",
  "lunarlight-redact",
  "lunarlight-registry",
@@ -1484,6 +1485,21 @@ dependencies = [
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-promql"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-clock",
+ "lunarlight-exposition",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-re2",
+ "lunarlight-unicode",
+ "regex",
+]
 
 [[package]]
 name = "lunarlight-prose"

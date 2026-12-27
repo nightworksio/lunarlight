@@ -1,0 +1,64 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0329",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "many_side",
+                "job": "test",
+                "label": "foo"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "many_side",
+                "job": "test",
+                "label": "bar"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "one_side",
+                "job": "test"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "many_side > on(job) one_side",
+        "at": 0
+      },
+      {
+        "query": "many_side >= on(job) one_side",
+        "at": 0
+      },
+      {
+        "query": "many_side <= on(job) one_side",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "multiple_matches"
+      },
+      {
+        "error": "multiple_matches"
+      },
+      {
+        "error": "multiple_matches"
+      }
+    ]
+  }
+}

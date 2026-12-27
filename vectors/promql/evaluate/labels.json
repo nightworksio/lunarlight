@@ -1,0 +1,327 @@
+{
+  "component": "promql",
+  "case": "evaluate/labels",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "x": "v1",
+                "y": "w-2"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "z": "q"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "label_replace(a,\"n\",\"$1\",\"x\",\"v(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a,\"n\",\"${1}0-$$-$2\",\"x\",\"v(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a,\"n\",\"$first$none\",\"x\",\"(?P<first>.)(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a,\"n\",\"c\",\"none\",\"\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a,\"x\",\"\",\"x\",\"v.*\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a,\"n\",\"m\",\"x\",\"1\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a{x=\"v1\"},\"x\",\"$0$0\",\"y\",\".*\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(a,\"n\",\"-\",\"x\",\"y\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(a,\"n\",\",\",\"x\",\"none\",\"y\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(a,\"n\",\"-\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(a,\"x\",\"\",\"none\")",
+        "at": 0
+      },
+      {
+        "query": "label_join(a{x=\"v1\"},\"__name__\",\"_\",\"x\",\"y\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(a,\"a b\",\"1\",\"x\",\".+\")",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "1",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "10-$-",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "v",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "c",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "c",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "w-2w-2",
+              "y": "w-2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "-",
+              "z": "q"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "v1-w-2",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "n": ",,",
+              "z": "q"
+            },
+            "value": "2"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "n": "v1,,w-2",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "v1_w-2",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "a b": "1",
+              "x": "v1",
+              "y": "w-2"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "z": "q"
+            },
+            "value": "2"
+          }
+        ]
+      }
+    ]
+  }
+}

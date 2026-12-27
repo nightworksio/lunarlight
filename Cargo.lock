@@ -1891,6 +1891,7 @@ dependencies = [
  "lunarlight-parts",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-promql",
  "lunarlight-prose",
  "lunarlight-queue",
  "lunarlight-rand",
@@ -3687,6 +3688,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-promql"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-clock",
+ "lunarlight-exposition",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-re2",
+ "lunarlight-testkit",
+ "lunarlight-unicode",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-prose"
 version = "0.0.0"
 dependencies = [
@@ -4242,6 +4262,7 @@ dependencies = [
  "lunarlight-daemon",
  "lunarlight-egress",
  "lunarlight-encoding",
+ "lunarlight-exposition",
  "lunarlight-files",
  "lunarlight-http",
  "lunarlight-json",
@@ -4249,6 +4270,7 @@ dependencies = [
  "lunarlight-mailer",
  "lunarlight-pace",
  "lunarlight-port",
+ "lunarlight-promql",
  "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-schedule",

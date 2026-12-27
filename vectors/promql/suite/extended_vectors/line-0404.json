@@ -1,0 +1,122 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0404",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric"
+              },
+              "values": "1+1x10"
+            },
+            {
+              "labels": {
+                "__name__": "withreset"
+              },
+              "values": "1+1x4 1+1x5"
+            },
+            {
+              "labels": {
+                "__name__": "notregular"
+              },
+              "values": "0 5 100 2 8"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric smoothed",
+        "at": 10000
+      },
+      {
+        "query": "metric smoothed",
+        "at": 15000
+      },
+      {
+        "query": "metric smoothed",
+        "at": 5000
+      },
+      {
+        "query": "metric smoothed",
+        "at": 105000
+      },
+      {
+        "query": "withreset smoothed",
+        "at": 45000
+      },
+      {
+        "query": "notregular smoothed",
+        "at": 30000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "2.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "1.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric"
+            },
+            "value": "11"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "withreset"
+            },
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "notregular"
+            },
+            "value": "2"
+          }
+        ]
+      }
+    ]
+  }
+}

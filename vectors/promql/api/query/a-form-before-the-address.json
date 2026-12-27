@@ -1,0 +1,50 @@
+{
+  "component": "promql",
+  "case": "api/query/a-form-before-the-address",
+  "input": {
+    "load": {
+      "every": 15000,
+      "series": [
+        {
+          "labels": {
+            "__name__": "up",
+            "instance": "1",
+            "job": "a"
+          },
+          "values": "1 0 1 NaN"
+        },
+        {
+          "labels": {
+            "__name__": "up",
+            "job": "b"
+          },
+          "values": "1 1"
+        },
+        {
+          "labels": {
+            "__name__": "big",
+            "a": "1"
+          },
+          "values": "1e+21 1e-07 123456.789 +Inf"
+        },
+        {
+          "labels": {
+            "__name__": "jobs_total",
+            "q": "é\"\n"
+          },
+          "values": "0 2 4 6"
+        }
+      ]
+    },
+    "now": 45500,
+    "path": "query",
+    "query": "query=1&time=30",
+    "form": "query=2"
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "body": "{\"status\":\"success\",\"data\":{\"resultType\":\"scalar\",\"result\":[30,\"2\"]}}"
+    }
+  }
+}

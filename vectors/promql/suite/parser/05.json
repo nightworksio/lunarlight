@@ -1,0 +1,193 @@
+{
+  "component": "promql",
+  "case": "suite/parser/05",
+  "input": {
+    "queries": [
+      "foo{\"a\"=}",
+      "foo{a=\"b\",c=~\"[a-z\"}",
+      "test[1000ms]",
+      "test[1001ms]",
+      "test[1002ms]",
+      "test[5s]",
+      "test[5m]",
+      "foo[5m30s]",
+      "test[5h] OFFSET 5m",
+      "test[5d] OFFSET 10s",
+      "test[5w] offset 2w",
+      "test{a=\"b\"}[5y] OFFSET 3d",
+      "test{a=\"b\"}[5m] OFFSET 3600",
+      "foo[3ms] @ 2.345",
+      "foo[4s180ms] @ 2.345",
+      "foo[4.18] @ 2.345",
+      "foo[4s18ms] @ 2.345",
+      "foo[4.018] @ 2.345",
+      "test{a=\"b\"}[5y] @ 1603774699",
+      "test[5]",
+      "some_metric[5m] @ 1m",
+      "foo[5mm]",
+      "foo[5m1]",
+      "foo[5m:1m1]",
+      "foo[5y1hs]",
+      "foo[5m1h]",
+      "foo[5m1m]",
+      "foo[0m]",
+      "foo[\"5m\"]",
+      "foo[]",
+      "foo[-1]",
+      "some_metric[5m] OFFSET 1mm",
+      "some_metric[5m] OFFSET",
+      "some_metric OFFSET 1m[5m]",
+      "some_metric[5m] @",
+      "some_metric @ 1234 [5m]",
+      "some_metric @ start() [5m]",
+      "some_metric @ end()[5m]",
+      "some_metric offset step()[5m]",
+      "(foo + bar)[5m]"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "syntax",
+        "at": 8
+      },
+      {
+        "error": "regex",
+        "at": 13
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 7
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 4
+      },
+      {
+        "error": "duration",
+        "at": 23
+      },
+      {
+        "error": "syntax",
+        "at": 22
+      },
+      {
+        "error": "modifier",
+        "at": 21
+      },
+      {
+        "error": "syntax",
+        "at": 17
+      },
+      {
+        "error": "modifier",
+        "at": 19
+      },
+      {
+        "error": "modifier",
+        "at": 22
+      },
+      {
+        "error": "modifier",
+        "at": 19
+      },
+      {
+        "error": "modifier",
+        "at": 25
+      },
+      {
+        "error": "modifier",
+        "at": 11
+      }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "promql",
+  "case": "suite/extended_vectors/line-0794",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1200000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "emptyrange"
+              },
+              "values": "1 2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "emptyrange[2m]",
+        "at": 600000
+      },
+      {
+        "query": "emptyrange[2m] anchored",
+        "at": 600000
+      },
+      {
+        "query": "emptyrange[2m] smoothed",
+        "at": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": []
+      },
+      {
+        "matrix": []
+      },
+      {
+        "matrix": []
+      }
+    ]
+  }
+}

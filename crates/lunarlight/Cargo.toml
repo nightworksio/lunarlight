@@ -127,6 +127,7 @@ engines = [
   "oauth",
   "oci",
   "parts",
+  "promql",
   "prose",
   "redact",
   "registry",
@@ -353,6 +354,7 @@ problem = [
   "lunarlight-oci?/problem",
   "lunarlight-pace?/problem",
   "lunarlight-parts?/problem",
+  "lunarlight-promql?/problem",
   "lunarlight-signin-mailer?/problem",
   "lunarlight-signin?/problem",
   "lunarlight-mailer?/problem",
@@ -390,6 +392,7 @@ problem = [
 ]
 rand = ["dep:lunarlight-rand"]
 parts = ["dep:lunarlight-parts"]
+promql = ["dep:lunarlight-promql"]
 prose = ["dep:lunarlight-prose"]
 re2 = ["dep:lunarlight-re2"]
 redact = ["dep:lunarlight-redact"]
@@ -522,6 +525,7 @@ lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-parts = { workspace = true, optional = true }
+lunarlight-promql = { workspace = true, optional = true }
 lunarlight-prose = { workspace = true, optional = true }
 lunarlight-signin-mailer = { workspace = true, optional = true }
 lunarlight-signin = { workspace = true, optional = true }

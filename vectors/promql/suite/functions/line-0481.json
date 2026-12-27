@@ -1,0 +1,247 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0481",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "testmetric",
+                "dst": "original-destination-value",
+                "src": "source-value-10"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "testmetric",
+                "dst": "original-destination-value",
+                "src": "source-value-20"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"destination-value-$1\", \"src\", \"source-value-(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"destination-value-$1\", \"src\", \"value-(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"$1-value-$2\", \"src\", \"(.*)-value-(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"value-$1\", \"nonexistent-src\", \"source-value-(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"value-$1\", \"nonexistent-src\", \"(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"value-$1\", \"src\", \"non-matching-regex\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace((((testmetric))), ((\"dst\")), ((\"value-$1\")), ((\"src\")), ((\"non-matching-regex\")))",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"\", \"dst\", \".*\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"dst\", \"value-$1\", \"src\", \"(.*\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"\\xff\", \"\", \"src\", \"(.*)\")",
+        "at": 0
+      },
+      {
+        "query": "label_replace(testmetric, \"src\", \"\", \"\", \"\")",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "destination-value-10",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "destination-value-20",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "source-value-10",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "source-value-20",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "value-",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "value-",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "dst": "original-destination-value",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "src": "source-value-10"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "__name__": "testmetric",
+              "src": "source-value-20"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "error": "regex"
+      },
+      {
+        "error": "text"
+      },
+      {
+        "error": "same_labels"
+      }
+    ]
+  }
+}

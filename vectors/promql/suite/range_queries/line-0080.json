@@ -1,0 +1,56 @@
+{
+  "component": "promql",
+  "case": "suite/range_queries/line-0080",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "some_metric",
+                "env": "a"
+              },
+              "values": "1+1x5"
+            },
+            {
+              "labels": {
+                "__name__": "some_metric",
+                "env": "b"
+              },
+              "values": "2+2x5"
+            }
+          ]
+        }
+      },
+      {
+        "query": "some_metric[1m]",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "some_metric",
+              "env": "a"
+            },
+            "samples": "10000:2 20000:3 30000:4 40000:5 50000:6"
+          },
+          {
+            "labels": {
+              "__name__": "some_metric",
+              "env": "b"
+            },
+            "samples": "10000:4 20000:6 30000:8 40000:10 50000:12"
+          }
+        ]
+      }
+    ]
+  }
+}

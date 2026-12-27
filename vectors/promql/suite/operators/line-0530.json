@@ -1,0 +1,76 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0530",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "trigy"
+              },
+              "values": "10"
+            },
+            {
+              "labels": {
+                "__name__": "trigx"
+              },
+              "values": "20"
+            },
+            {
+              "labels": {
+                "__name__": "trigNaN"
+              },
+              "values": "NaN"
+            }
+          ]
+        }
+      },
+      {
+        "query": "trigy atan2 trigx",
+        "at": 60000
+      },
+      {
+        "query": "trigy atan2 trigNaN",
+        "at": 60000
+      },
+      {
+        "query": "10 atan2 20",
+        "at": 60000
+      },
+      {
+        "query": "10 atan2 NaN",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.4636476090008061"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "scalar": "0.4636476090008061"
+      },
+      {
+        "scalar": "NaN"
+      }
+    ]
+  }
+}

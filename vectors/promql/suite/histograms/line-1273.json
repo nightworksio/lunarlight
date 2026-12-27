@@ -1,0 +1,71 @@
+{
+  "component": "promql",
+  "case": "suite/histograms/line-1273",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "series",
+                "le": "0.5"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "series",
+                "le": "+Inf"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "series",
+                "le": "NaN"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_quantile(0.5, series)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf, 1, series)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.5"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"NaN\" for metric name \"series\" (1:25)"
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.3333333333333333"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"NaN\" for metric name \"series\" (1:29)"
+        ]
+      }
+    ]
+  }
+}

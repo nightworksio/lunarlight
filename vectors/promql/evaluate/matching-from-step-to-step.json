@@ -1,0 +1,283 @@
+{
+  "component": "promql",
+  "case": "evaluate/matching-from-step-to-step",
+  "input": {
+    "lookback": 10000,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "x": "1"
+              },
+              "values": "1 _ 3 4"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "x": "2"
+              },
+              "values": "_ 2 3 4"
+            },
+            {
+              "labels": {
+                "__name__": "b",
+                "y": "1"
+              },
+              "values": "1 1 _ 1"
+            },
+            {
+              "labels": {
+                "__name__": "b",
+                "y": "2"
+              },
+              "values": "_ _ 2 _"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a*on() group_left b",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "a{x=\"1\"}*on() b{y=\"1\"}",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "a and on() b{y=\"2\"}",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "a unless on() b{y=\"2\"}",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "b{y=\"2\"} or on() a",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "a{x=\"1\"} or a{x=\"2\"}",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "a > on() group_left(y) b",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "a>2",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "sum(a)",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      },
+      {
+        "query": "b @ 0 * 2",
+        "start": 0,
+        "end": 30000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "samples": "0:1 20000:6 30000:4"
+          },
+          {
+            "labels": {
+              "x": "2"
+            },
+            "samples": "10000:2 20000:6 30000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 30000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1"
+            },
+            "samples": "20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2"
+            },
+            "samples": "20000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1"
+            },
+            "samples": "0:1 30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2"
+            },
+            "samples": "10000:2 30000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1"
+            },
+            "samples": "0:1 30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2"
+            },
+            "samples": "10000:2 30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "b",
+              "y": "2"
+            },
+            "samples": "20000:2"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1"
+            },
+            "samples": "0:1 20000:3 30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2"
+            },
+            "samples": "10000:2 20000:3 30000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1",
+              "y": "1"
+            },
+            "samples": "30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1",
+              "y": "2"
+            },
+            "samples": "20000:3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2",
+              "y": "1"
+            },
+            "samples": "10000:2 30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2",
+              "y": "2"
+            },
+            "samples": "20000:3"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "1"
+            },
+            "samples": "20000:3 30000:4"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "x": "2"
+            },
+            "samples": "20000:3 30000:4"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 10000:2 20000:6 30000:8"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "y": "1"
+            },
+            "samples": "0:2 10000:2 20000:2 30000:2"
+          }
+        ]
+      }
+    ]
+  }
+}

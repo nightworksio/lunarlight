@@ -48,6 +48,7 @@ lunarlight-daemon = { path = "../crates/lunarlight-daemon" }
 lunarlight-directive = { path = "../crates/lunarlight-directive" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-exposition = { path = "../crates/lunarlight-exposition" }
+lunarlight-promql = { path = "../crates/lunarlight-promql" }
 # With the languages the target reads alone: Blade, PHP and what `script`
 # reads, and no Rust, which would bring a parser no target runs.
 lunarlight-facts = { path = "../crates/lunarlight-facts", default-features = false, features = ["blade", "php", "script"] }
@@ -325,6 +326,13 @@ bench = false
 [[bin]]
 name = "exposition_read"
 path = "fuzz_targets/exposition_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "promql_answer"
+path = "fuzz_targets/promql_answer.rs"
 test = false
 doc = false
 bench = false

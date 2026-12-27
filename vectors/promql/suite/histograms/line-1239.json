@@ -1,0 +1,47 @@
+{
+  "component": "promql",
+  "case": "suite/histograms/line-1239",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "series",
+                "le": "Hello World"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_quantile(0.8, series)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf, 1, series)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [],
+        "warnings": [
+          "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"Hello World\" for metric name \"series\" (1:25)"
+        ]
+      },
+      {
+        "vector": [],
+        "warnings": [
+          "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"Hello World\" for metric name \"series\" (1:29)"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0230",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/foo"
+              },
+              "values": "0+10x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_total",
+                "path": "/bar"
+              },
+              "values": "0+10x5 0+10x5"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests_nan"
+              },
+              "values": "1 NaN NaN 5 11"
+            }
+          ]
+        }
+      },
+      {
+        "query": "irate(http_requests_total[50m])",
+        "at": 3000000
+      },
+      {
+        "query": "irate(http_requests_total[50m])",
+        "at": 1800000
+      },
+      {
+        "query": "irate(http_requests_nan[15m1s])",
+        "start": 0,
+        "end": 1200000,
+        "step": 300000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0.03333333333333333"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "0.03333333333333333"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "path": "/bar"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "path": "/foo"
+            },
+            "value": "0.03333333333333333"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "300000:NaN 600000:NaN 900000:NaN 1200000:0.02"
+          }
+        ]
+      }
+    ]
+  }
+}

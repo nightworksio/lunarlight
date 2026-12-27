@@ -1,0 +1,46 @@
+{
+  "component": "promql",
+  "case": "suite/name_label_dropping/line-0141",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 600000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric_a"
+              },
+              "values": "1 _"
+            },
+            {
+              "labels": {
+                "__name__": "metric_b"
+              },
+              "values": "3 4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "-metric_a or -metric_b",
+        "start": 0,
+        "end": 1200000,
+        "step": 600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:-1 600000:-4"
+          }
+        ]
+      }
+    ]
+  }
+}

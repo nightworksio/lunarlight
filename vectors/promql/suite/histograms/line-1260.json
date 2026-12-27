@@ -1,0 +1,37 @@
+{
+  "component": "promql",
+  "case": "suite/histograms/line-1260",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 60000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "invalid_only",
+                "le": "NaN"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_quantile(0.5, invalid_only)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [],
+        "warnings": [
+          "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"NaN\" for metric name \"invalid_only\" (1:25)"
+        ]
+      }
+    ]
+  }
+}

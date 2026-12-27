@@ -1,0 +1,432 @@
+{
+  "component": "promql",
+  "case": "evaluate/the-first-few",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "g": "x",
+                "i": "1"
+              },
+              "values": "1 9 _"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "g": "x",
+                "i": "2"
+              },
+              "values": "3 3 3"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "g": "y",
+                "i": "1"
+              },
+              "values": "5 1 NaN"
+            },
+            {
+              "labels": {
+                "__name__": "a",
+                "g": "y",
+                "i": "2"
+              },
+              "values": "NaN 2 3"
+            },
+            {
+              "labels": {
+                "__name__": "k"
+              },
+              "values": "1 2 0"
+            }
+          ]
+        }
+      },
+      {
+        "query": "topk(2,a)",
+        "at": 0
+      },
+      {
+        "query": "bottomk(2,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(9,a)",
+        "at": 0
+      },
+      {
+        "query": "bottomk(9,a)",
+        "at": 0
+      },
+      {
+        "query": "topk by (g)(1,a)",
+        "at": 0
+      },
+      {
+        "query": "bottomk without (i)(1,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(0,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(-1,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(0.9,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(1.9,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(1,none)",
+        "at": 0
+      },
+      {
+        "query": "sort(a)",
+        "at": 0
+      },
+      {
+        "query": "sort_desc(a)",
+        "at": 0
+      },
+      {
+        "query": "sort(none)",
+        "at": 0
+      },
+      {
+        "query": "topk(NaN,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(Inf,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(9223372036854774784,a)",
+        "at": 0
+      },
+      {
+        "query": "topk(1,(a))",
+        "at": 0
+      },
+      {
+        "query": "topk(1,a)+0",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "2"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "2"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [],
+        "ordered": true
+      },
+      {
+        "vector": [],
+        "ordered": true
+      },
+      {
+        "vector": [],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "2"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "2"
+            },
+            "value": "3"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "x",
+              "i": "1"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "2"
+            },
+            "value": "NaN"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [],
+        "ordered": true
+      },
+      {
+        "error": "parameter"
+      },
+      {
+        "error": "parameter"
+      },
+      {
+        "error": "parameter"
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a",
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          }
+        ],
+        "ordered": true
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "g": "y",
+              "i": "1"
+            },
+            "value": "5"
+          }
+        ],
+        "ordered": true
+      }
+    ]
+  }
+}

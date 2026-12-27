@@ -255,6 +255,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 webpush · ical · webauthn · session · registry · crawl
                 jsonld · translate · mcp · browser · prose · spa · client
                 shortcuts · parts
+                promql
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
                 dom
              .2 chat · leptos
@@ -444,14 +445,15 @@ Each layer's components are described in a file of their own:
   web](.docs/spec/l2-web.md), [those that read what people
   write](.docs/spec/l2-text.md), [those of
   sign-in](.docs/spec/l2-signin.md), [those of an app in the
-  browser](.docs/spec/l2-app.md), and [those of a
-  page](.docs/spec/l2-page.md): `slack`, `redact`, `webhook`,
+  browser](.docs/spec/l2-app.md), [those of a
+  page](.docs/spec/l2-page.md), and [the one of
+  metrics](.docs/spec/l2-metrics.md): `slack`, `redact`, `webhook`,
   `statement`, `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`,
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`,
   `mail`, `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
-  `parts`, `dom`, `leptos`, `activitypub` and `chat`.
+  `parts`, `dom`, `leptos`, `promql`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,

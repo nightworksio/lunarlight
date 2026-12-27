@@ -1,0 +1,108 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0481",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "production",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "production",
+                "instance": "2",
+                "job": "api-server"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "canary",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "canary",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "production",
+                "instance": "0",
+                "job": "app-server"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "production",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "canary",
+                "instance": "0",
+                "job": "app-server"
+              },
+              "values": "7"
+            },
+            {
+              "labels": {
+                "__name__": "version",
+                "group": "canary",
+                "instance": "1",
+                "job": "app-server"
+              },
+              "values": "7"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count_values(\"a\\xc5z\", version)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "text"
+      }
+    ]
+  }
+}

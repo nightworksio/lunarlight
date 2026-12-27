@@ -1,0 +1,626 @@
+{
+  "component": "promql",
+  "case": "evaluate/one-value",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a",
+                "i": "1"
+              },
+              "values": "1 2"
+            },
+            {
+              "labels": {
+                "__name__": "b"
+              },
+              "values": "1.5"
+            },
+            {
+              "labels": {
+                "__name__": "n"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "m"
+              },
+              "values": "-3"
+            },
+            {
+              "labels": {
+                "__name__": "p"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "s",
+                "i": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "s",
+                "i": "2"
+              },
+              "values": "2"
+            }
+          ]
+        }
+      },
+      {
+        "query": "scalar(a)",
+        "at": 0
+      },
+      {
+        "query": "scalar(s)",
+        "at": 0
+      },
+      {
+        "query": "scalar(none)",
+        "at": 0
+      },
+      {
+        "query": "vector(1)",
+        "at": 0
+      },
+      {
+        "query": "vector(time())",
+        "at": 0
+      },
+      {
+        "query": "time()",
+        "at": 0
+      },
+      {
+        "query": "pi()",
+        "at": 0
+      },
+      {
+        "query": "absent(a)",
+        "at": 0
+      },
+      {
+        "query": "absent(none)",
+        "at": 0
+      },
+      {
+        "query": "absent(none{x=\"1\",y!=\"2\",z=~\"3\"})",
+        "at": 0
+      },
+      {
+        "query": "absent(none{x=\"1\",x=\"2\"})",
+        "at": 0
+      },
+      {
+        "query": "absent(none{x!=\"1\",x=\"2\"})",
+        "at": 0
+      },
+      {
+        "query": "absent(none{x=\"1\",x!=\"2\"})",
+        "at": 0
+      },
+      {
+        "query": "absent(sum(none{x=\"1\"}))",
+        "at": 0
+      },
+      {
+        "query": "absent({__name__=\"none\",x=\"1\"})",
+        "at": 0
+      },
+      {
+        "query": "absent((none{x=\"1\"}))",
+        "at": 0
+      },
+      {
+        "query": "clamp(m,-1,1)",
+        "at": 0
+      },
+      {
+        "query": "clamp(b,-1,1)",
+        "at": 0
+      },
+      {
+        "query": "clamp(b,2,1)",
+        "at": 0
+      },
+      {
+        "query": "clamp(b,2,2)",
+        "at": 0
+      },
+      {
+        "query": "clamp(n,0,1)",
+        "at": 0
+      },
+      {
+        "query": "clamp(b,NaN,1)",
+        "at": 0
+      },
+      {
+        "query": "clamp_min(m,-1)",
+        "at": 0
+      },
+      {
+        "query": "clamp_max(b,1)",
+        "at": 0
+      },
+      {
+        "query": "clamp_min(b,Inf)",
+        "at": 0
+      },
+      {
+        "query": "clamp_max(b,-Inf)",
+        "at": 0
+      },
+      {
+        "query": "clamp_min(n,Inf)",
+        "at": 0
+      },
+      {
+        "query": "round(b)",
+        "at": 0
+      },
+      {
+        "query": "round(m)",
+        "at": 0
+      },
+      {
+        "query": "round(m/2)",
+        "at": 0
+      },
+      {
+        "query": "round(b,0.2)",
+        "at": 0
+      },
+      {
+        "query": "round(b,0)",
+        "at": 0
+      },
+      {
+        "query": "round(-b)",
+        "at": 0
+      },
+      {
+        "query": "sgn(m)",
+        "at": 0
+      },
+      {
+        "query": "sgn(p)",
+        "at": 0
+      },
+      {
+        "query": "sgn(n)",
+        "at": 0
+      },
+      {
+        "query": "sgn(b)",
+        "at": 0
+      },
+      {
+        "query": "histogram_count(a)",
+        "at": 0
+      },
+      {
+        "query": "histogram_sum(a)",
+        "at": 0
+      },
+      {
+        "query": "histogram_avg(a)",
+        "at": 0
+      },
+      {
+        "query": "histogram_stddev(a)",
+        "at": 0
+      },
+      {
+        "query": "histogram_stdvar(a)",
+        "at": 0
+      },
+      {
+        "query": "\"text\"",
+        "at": 0
+      },
+      {
+        "query": "(\"text\")",
+        "at": 0
+      },
+      {
+        "query": "1",
+        "at": 0
+      },
+      {
+        "query": "(1)",
+        "at": 0
+      },
+      {
+        "query": "absent(a) or vector(7)",
+        "at": 0
+      },
+      {
+        "query": "absent(a)",
+        "start": -20000,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "scalar(s)*2",
+        "start": 0,
+        "end": 10000,
+        "step": 10000
+      },
+      {
+        "query": "time()",
+        "start": 0,
+        "end": 20000,
+        "step": 7000
+      },
+      {
+        "query": "vector(2)",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      },
+      {
+        "query": "1",
+        "start": 0,
+        "end": 20000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "scalar": "1"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "scalar": "NaN"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "scalar": "0"
+      },
+      {
+        "scalar": "3.141592653589793"
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "2"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "x": "1"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "+Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-3"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1.6"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "vector": []
+      },
+      {
+        "text": "text"
+      },
+      {
+        "text": "text"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "scalar": "1"
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "-20000:1 -10000:1"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:NaN 10000:NaN"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:0 7000:7 14000:14"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:2 10000:2 20000:2"
+          }
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {},
+            "samples": "0:1 10000:1 20000:1"
+          }
+        ]
+      }
+    ]
+  }
+}

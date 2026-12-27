@@ -1,0 +1,166 @@
+{
+  "component": "promql",
+  "case": "parse/aggregations",
+  "input": {
+    "queries": [
+      "sum(a)",
+      "sum by (x)(a)",
+      "sum by (x) (a)",
+      "sum(a) by (x)",
+      "sum by (x)(a) by (y)",
+      "sum without (x,y,)(a)",
+      "sum by x (a)",
+      "sum by (x)",
+      "sum()",
+      "sum(a,b)",
+      "sum(1)",
+      "sum(\"x\")",
+      "sum(a[1m])",
+      "topk(1,a)",
+      "topk(a)",
+      "topk(a,1)",
+      "topk(\"x\",a)",
+      "topk(1,a,b)",
+      "quantile(0.5,a)",
+      "count_values(\"x\",a)",
+      "count_values(1,a)",
+      "count_values(\"\",a)",
+      "count_values((\"x\"),a)",
+      "SUM(a)",
+      "sum BY (x)(a)",
+      "sum by (sum,on,bool)(a)",
+      "sum by (without)(a)",
+      "sum by (\"a b\")(a)",
+      "sum by (a.b)(a)",
+      "sum by (inf)(a)",
+      "sum + 1",
+      "sum(a)[5m]",
+      "sum(a)[5m:]",
+      "sum(a) offset 5m"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 14
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 7
+      },
+      {
+        "error": "syntax",
+        "at": 10
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "type",
+        "at": 4
+      },
+      {
+        "error": "type",
+        "at": 4
+      },
+      {
+        "error": "type",
+        "at": 4
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "error": "type",
+        "at": 5
+      },
+      {
+        "error": "type",
+        "at": 5
+      },
+      {
+        "error": "arguments",
+        "at": 0
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "type",
+        "at": 13
+      },
+      {
+        "error": "label",
+        "at": 13
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 8
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 8
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "modifier",
+        "at": 6
+      },
+      {
+        "type": "matrix"
+      },
+      {
+        "error": "modifier",
+        "at": 7
+      }
+    ]
+  }
+}

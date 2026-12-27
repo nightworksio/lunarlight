@@ -1,0 +1,314 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2319",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "exp_root_log",
+                "l": "x"
+              },
+              "values": "10"
+            },
+            {
+              "labels": {
+                "__name__": "exp_root_log",
+                "l": "y"
+              },
+              "values": "20"
+            }
+          ]
+        }
+      },
+      {
+        "query": "exp(exp_root_log)",
+        "at": 60000
+      },
+      {
+        "query": "exp(exp_root_log - 10)",
+        "at": 60000
+      },
+      {
+        "query": "exp(exp_root_log - 20)",
+        "at": 60000
+      },
+      {
+        "query": "ln(exp_root_log)",
+        "at": 60000
+      },
+      {
+        "query": "ln(exp_root_log - 10)",
+        "at": 60000
+      },
+      {
+        "query": "ln(exp_root_log - 20)",
+        "at": 60000
+      },
+      {
+        "query": "exp(ln(exp_root_log))",
+        "at": 60000
+      },
+      {
+        "query": "sqrt(exp_root_log)",
+        "at": 60000
+      },
+      {
+        "query": "log2(exp_root_log)",
+        "at": 60000
+      },
+      {
+        "query": "log2(exp_root_log - 10)",
+        "at": 60000
+      },
+      {
+        "query": "log2(exp_root_log - 20)",
+        "at": 60000
+      },
+      {
+        "query": "log10(exp_root_log)",
+        "at": 60000
+      },
+      {
+        "query": "log10(exp_root_log - 10)",
+        "at": 60000
+      },
+      {
+        "query": "log10(exp_root_log - 20)",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "22026.465794806718"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "4.851651954097903e+08"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "22026.465794806718"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "4.5399929762484854e-05"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "2.302585092994046"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "2.995732273553991"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "2.302585092994046"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "10"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "20"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "3.1622776601683795"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "4.47213595499958"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "3.3219280948873626"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "4.321928094887363"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "3.3219280948873626"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "-Inf"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "1.301029995663981"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "-Inf"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "l": "x"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "l": "y"
+            },
+            "value": "-Inf"
+          }
+        ]
+      }
+    ]
+  }
+}

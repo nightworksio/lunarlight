@@ -1,0 +1,85 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-2151",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "query": "absent(sum(nonexistent{job=\"testjob\", instance=\"testinstance\"}))",
+        "at": 3000000
+      },
+      {
+        "query": "absent(max(nonexistent))",
+        "at": 3000000
+      },
+      {
+        "query": "absent(nonexistent > 1)",
+        "at": 3000000
+      },
+      {
+        "query": "absent(a + b)",
+        "at": 3000000
+      },
+      {
+        "query": "absent(a and b)",
+        "at": 3000000
+      },
+      {
+        "query": "absent(rate(nonexistent[5m]))",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

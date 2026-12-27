@@ -1,0 +1,54 @@
+{
+  "component": "promql",
+  "case": "suite/functions/line-0108",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "x",
+                "a": "b"
+              },
+              "values": "NaN NaN NaN"
+            },
+            {
+              "labels": {
+                "__name__": "x",
+                "a": "c"
+              },
+              "values": "0 NaN 0"
+            }
+          ]
+        }
+      },
+      {
+        "query": "changes(x[20m])",
+        "at": 900000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "a": "b"
+            },
+            "value": "0"
+          },
+          {
+            "labels": {
+              "a": "c"
+            },
+            "value": "2"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "component": "promql",
+  "case": "suite/parser/04",
+  "input": {
+    "queries": [
+      "foo @ 3.33",
+      "foo @ 3e2",
+      "foo @ 3e-1",
+      "foo @ 0xA",
+      "foo @ -3.3e1",
+      "foo @ +Inf",
+      "foo @ -Inf",
+      "foo @ NaN",
+      "foo:bar{a=\"bc\"}",
+      "{\"foo\"}",
+      "{'foo\\'bar', 'a\\\\dos\\\\path'='boo\\\\urns'}",
+      "{\"foo\", a=\"bc\"}",
+      "foo{NaN='bc'}",
+      "foo{bar='}'}",
+      "foo{a=\"b\", foo!=\"bar\", test=~\"test\", bar!~\"baz\"}",
+      "{a=\"b\", foo!=\"bar\", \"foo\", test=~\"test\", bar!~\"baz\"}",
+      "foo{a=\"b\", foo!=\"bar\", test=~\"test\", bar!~\"baz\",}",
+      "{__name__=~\"bar\", __name__!~\"baz\"}",
+      "{__name__=\"bar\", __name__=\"baz\"}",
+      "{\"bar\", __name__=\"baz\"}",
+      "{",
+      "}",
+      "some{",
+      "some}",
+      "some_metric{a=b}",
+      "some_metric{a:b=\"b\"}",
+      "foo{a*\"b\"}",
+      "foo{a>=\"b\"}",
+      "foo{gibberish}",
+      "foo{1}",
+      "{}",
+      "{x=\"\"}",
+      "{x=~\".*\"}",
+      "{x!~\".+\"}",
+      "{x!=\"a\"}",
+      "foo{__name__=\"bar\"}",
+      "foo{__name__= =}",
+      "foo{,}",
+      "foo{__name__ == \"bar\"}",
+      "foo{__name__=\"bar\" lol}"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "modifier",
+        "at": 4
+      },
+      {
+        "error": "modifier",
+        "at": 4
+      },
+      {
+        "error": "modifier",
+        "at": 4
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "type": "vector"
+      },
+      {
+        "error": "syntax",
+        "at": 1
+      },
+      {
+        "error": "syntax",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 14
+      },
+      {
+        "error": "syntax",
+        "at": 13
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "error": "syntax",
+        "at": 5
+      },
+      {
+        "error": "syntax",
+        "at": 13
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "error": "selector",
+        "at": 0
+      },
+      {
+        "error": "syntax",
+        "at": 14
+      },
+      {
+        "error": "syntax",
+        "at": 4
+      },
+      {
+        "error": "syntax",
+        "at": 14
+      },
+      {
+        "error": "syntax",
+        "at": 19
+      }
+    ]
+  }
+}

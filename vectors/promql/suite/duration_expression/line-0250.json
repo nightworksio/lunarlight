@@ -1,0 +1,40 @@
+{
+  "component": "promql",
+  "case": "suite/duration_expression/line-0250",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric1_total"
+              },
+              "values": "0+1x100"
+            }
+          ]
+        }
+      },
+      {
+        "query": "metric1_total offset range()",
+        "at": 50000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "50"
+          }
+        ]
+      }
+    ]
+  }
+}

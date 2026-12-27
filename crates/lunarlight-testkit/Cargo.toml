@@ -30,6 +30,7 @@ default = [
     "llm",
     "mailer",
     "pace",
+    "promql",
     "queue",
     "rand",
     "schedule",
@@ -90,6 +91,8 @@ llm = ["dep:lunarlight-llm"]
 mailer = ["clock", "dep:lunarlight-mailer", "rand"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
+# The series a store of metrics selects from, which it can answer late.
+promql = ["clock", "dep:lunarlight-promql"]
 # A sender that keeps what it is sent.
 queue = ["dep:lunarlight-queue"]
 rand = ["dep:lunarlight-rand"]
@@ -141,6 +144,7 @@ lunarlight-mailer = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true
+lunarlight-promql = { workspace = true, optional = true }
 lunarlight-queue = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
@@ -160,6 +164,8 @@ serde_json = { workspace = true, optional = true }
 wasip2 = { workspace = true, optional = true }
 
 [dev-dependencies]
+# What a metric counts, which a store of metrics tells.
+lunarlight-exposition.workspace = true
 # The message a queue's fake is sent is written as JSON.
 lunarlight-json.workspace = true
 # The host's generator, which a store over the fake bucket draws its

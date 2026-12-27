@@ -1,0 +1,887 @@
+{
+  "component": "promql",
+  "case": "evaluate/fractions",
+  "input": {
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "h_bucket",
+                "le": "0.1"
+              },
+              "values": "5"
+            },
+            {
+              "labels": {
+                "__name__": "h_bucket",
+                "le": "1"
+              },
+              "values": "10"
+            },
+            {
+              "labels": {
+                "__name__": "h_bucket",
+                "le": "10"
+              },
+              "values": "10"
+            },
+            {
+              "labels": {
+                "__name__": "h_bucket",
+                "le": "+Inf"
+              },
+              "values": "20"
+            },
+            {
+              "labels": {
+                "__name__": "n_bucket",
+                "le": "-10"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "n_bucket",
+                "le": "0"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "n_bucket",
+                "le": "+Inf"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "s_bucket",
+                "le": "+Inf"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "o_bucket",
+                "le": "1"
+              },
+              "values": "8"
+            },
+            {
+              "labels": {
+                "__name__": "d_bucket",
+                "le": "1"
+              },
+              "values": "5"
+            },
+            {
+              "labels": {
+                "__name__": "d_bucket",
+                "le": "2"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "d_bucket",
+                "le": "4"
+              },
+              "values": "9"
+            },
+            {
+              "labels": {
+                "__name__": "d_bucket",
+                "le": "8"
+              },
+              "values": "7.5"
+            },
+            {
+              "labels": {
+                "__name__": "d_bucket",
+                "le": "+Inf"
+              },
+              "values": "9"
+            },
+            {
+              "labels": {
+                "__name__": "r_bucket",
+                "le": "1"
+              },
+              "values": "5"
+            },
+            {
+              "labels": {
+                "__name__": "r_bucket",
+                "le": "2"
+              },
+              "values": "4.9999999999999"
+            },
+            {
+              "labels": {
+                "__name__": "r_bucket",
+                "le": "+Inf"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "e_bucket",
+                "le": "1"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "e_bucket",
+                "le": "+Inf"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "w_bucket",
+                "le": "x"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "w_bucket"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "w_bucket",
+                "le": "NaN"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "w_bucket",
+                "le": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "w_bucket",
+                "le": "+Inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "t_bucket",
+                "le": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "t_bucket",
+                "le": "1.0"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "t_bucket",
+                "le": "+Inf"
+              },
+              "values": "6"
+            },
+            {
+              "labels": {
+                "__name__": "two_bucket",
+                "j": "a",
+                "le": "1"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "two_bucket",
+                "j": "a",
+                "le": "+Inf"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "two_bucket",
+                "j": "b",
+                "le": "2"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "two_bucket",
+                "j": "b",
+                "le": "+Inf"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "histogram_fraction(0,1,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0.05,0.5,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,0,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-20,-5,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,+Inf,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,+Inf,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,0,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(5,20,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(NaN,1,h_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0,1,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0.05,0.5,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,0,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-20,-5,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,+Inf,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,+Inf,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,0,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(5,20,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(NaN,1,n_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0,1,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0.05,0.5,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,0,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-20,-5,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,+Inf,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,+Inf,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,0,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(5,20,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(NaN,1,s_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0,1,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0.05,0.5,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,0,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-20,-5,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,+Inf,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,+Inf,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,0,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(5,20,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(NaN,1,o_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0,1,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0.05,0.5,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,0,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-20,-5,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,+Inf,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,+Inf,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,0,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(5,20,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(NaN,1,e_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0,1,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(0.05,0.5,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,0,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-20,-5,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,+Inf,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(-Inf,+Inf,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(1,0,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(5,20,d_bucket)",
+        "at": 0
+      },
+      {
+        "query": "histogram_fraction(NaN,1,d_bucket)",
+        "at": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.2361111111111111"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.75"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.25"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.25"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.5555555555555556"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.25"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0.4444444444444444"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "-0.125"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "NaN"
+          }
+        ]
+      }
+    ]
+  }
+}

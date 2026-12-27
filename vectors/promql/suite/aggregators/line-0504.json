@@ -1,0 +1,311 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0504",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "two samples"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "two samples"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "three samples"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "three samples"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "three samples"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "uneven samples"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "uneven samples"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "uneven samples"
+              },
+              "values": "4"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "a",
+                "test": "NaN sample"
+              },
+              "values": "0"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "b",
+                "test": "NaN sample"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "data",
+                "point": "c",
+                "test": "NaN sample"
+              },
+              "values": "NaN"
+            },
+            {
+              "labels": {
+                "__name__": "foo"
+              },
+              "values": "0 1 0 1 0 1 0.8"
+            }
+          ]
+        }
+      },
+      {
+        "query": "quantile without(point)(0.8, data)",
+        "at": 60000
+      },
+      {
+        "query": "quantile without(point)(0.2, data)",
+        "at": 60000
+      },
+      {
+        "query": "quantile without(point)(scalar(foo), data)",
+        "at": 60000
+      },
+      {
+        "query": "quantile without(point)((scalar(foo)), data)",
+        "at": 60000
+      },
+      {
+        "query": "quantile without(point)(NaN, data)",
+        "at": 60000
+      },
+      {
+        "query": "quantile without(point) (scalar(foo), data)",
+        "start": 0,
+        "end": 60000,
+        "step": 10000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "NaN sample"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "test": "three samples"
+            },
+            "value": "1.6"
+          },
+          {
+            "labels": {
+              "test": "two samples"
+            },
+            "value": "0.8"
+          },
+          {
+            "labels": {
+              "test": "uneven samples"
+            },
+            "value": "2.8"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "NaN sample"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "test": "three samples"
+            },
+            "value": "0.4"
+          },
+          {
+            "labels": {
+              "test": "two samples"
+            },
+            "value": "0.2"
+          },
+          {
+            "labels": {
+              "test": "uneven samples"
+            },
+            "value": "0.4"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "NaN sample"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "test": "three samples"
+            },
+            "value": "1.6"
+          },
+          {
+            "labels": {
+              "test": "two samples"
+            },
+            "value": "0.8"
+          },
+          {
+            "labels": {
+              "test": "uneven samples"
+            },
+            "value": "2.8"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "NaN sample"
+            },
+            "value": "0.6"
+          },
+          {
+            "labels": {
+              "test": "three samples"
+            },
+            "value": "1.6"
+          },
+          {
+            "labels": {
+              "test": "two samples"
+            },
+            "value": "0.8"
+          },
+          {
+            "labels": {
+              "test": "uneven samples"
+            },
+            "value": "2.8"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "test": "NaN sample"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "test": "three samples"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "test": "two samples"
+            },
+            "value": "NaN"
+          },
+          {
+            "labels": {
+              "test": "uneven samples"
+            },
+            "value": "NaN"
+          }
+        ],
+        "warnings": [
+          "PromQL warning: quantile value should be between 0 and 1, got NaN (1:25)"
+        ]
+      },
+      {
+        "matrix": [
+          {
+            "labels": {
+              "test": "NaN sample"
+            },
+            "samples": "0:NaN 10000:1 20000:NaN 30000:1 40000:NaN 50000:1 60000:0.6"
+          },
+          {
+            "labels": {
+              "test": "three samples"
+            },
+            "samples": "0:0 10000:2 20000:0 30000:2 40000:0 50000:2 60000:1.6"
+          },
+          {
+            "labels": {
+              "test": "two samples"
+            },
+            "samples": "0:0 10000:1 20000:0 30000:1 40000:0 50000:1 60000:0.8"
+          },
+          {
+            "labels": {
+              "test": "uneven samples"
+            },
+            "samples": "0:0 10000:4 20000:0 30000:4 40000:0 50000:4 60000:2.8"
+          }
+        ]
+      }
+    ]
+  }
+}

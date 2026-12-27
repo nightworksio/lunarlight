@@ -1,0 +1,71 @@
+{
+  "component": "promql",
+  "case": "suite/aggregators/line-0205",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+1.33x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "production",
+                "instance": "1",
+                "job": "api-server"
+              },
+              "values": "0+1.33x10"
+            },
+            {
+              "labels": {
+                "__name__": "http_requests",
+                "group": "canary",
+                "instance": "0",
+                "job": "api-server"
+              },
+              "values": "0+1.33x10"
+            }
+          ]
+        }
+      },
+      {
+        "query": "stddev(http_requests)",
+        "at": 3000000
+      },
+      {
+        "query": "stdvar(http_requests)",
+        "at": 3000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "0"
+          }
+        ]
+      }
+    ]
+  }
+}

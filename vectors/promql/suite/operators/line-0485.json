@@ -1,0 +1,81 @@
+{
+  "component": "promql",
+  "case": "suite/operators/line-0485",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 300000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "random",
+                "foo": "bar"
+              },
+              "values": "2"
+            },
+            {
+              "labels": {
+                "__name__": "metricA",
+                "baz": "meh"
+              },
+              "values": "3"
+            },
+            {
+              "labels": {
+                "__name__": "metricB",
+                "baz": "meh"
+              },
+              "values": "4"
+            }
+          ]
+        }
+      },
+      {
+        "query": "random + on() metricA",
+        "at": 60000
+      },
+      {
+        "query": "metricA + ignoring() metricB",
+        "at": 60000
+      },
+      {
+        "query": "metricA + metricB",
+        "at": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "baz": "meh"
+            },
+            "value": "7"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "baz": "meh"
+            },
+            "value": "7"
+          }
+        ]
+      }
+    ]
+  }
+}

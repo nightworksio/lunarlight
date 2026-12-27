@@ -1,0 +1,106 @@
+{
+  "component": "promql",
+  "case": "suite/collision/line-0008",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 1000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "node_namespace_pod:kube_pod_info:",
+                "namespace": "observability",
+                "node": "gke-search-infra-custom-96-253440-fli-d135b119-jx00",
+                "pod": "node-exporter-l454v"
+              },
+              "values": "1"
+            },
+            {
+              "labels": {
+                "__name__": "node_cpu_seconds_total",
+                "cpu": "10",
+                "endpoint": "https",
+                "instance": "10.253.57.87:9100",
+                "job": "node-exporter",
+                "mode": "idle",
+                "namespace": "observability",
+                "pod": "node-exporter-l454v",
+                "service": "node-exporter"
+              },
+              "values": "449"
+            },
+            {
+              "labels": {
+                "__name__": "node_cpu_seconds_total",
+                "cpu": "35",
+                "endpoint": "https",
+                "instance": "10.253.57.87:9100",
+                "job": "node-exporter",
+                "mode": "idle",
+                "namespace": "observability",
+                "pod": "node-exporter-l454v",
+                "service": "node-exporter"
+              },
+              "values": "449"
+            },
+            {
+              "labels": {
+                "__name__": "node_cpu_seconds_total",
+                "cpu": "89",
+                "endpoint": "https",
+                "instance": "10.253.57.87:9100",
+                "job": "node-exporter",
+                "mode": "idle",
+                "namespace": "observability",
+                "pod": "node-exporter-l454v",
+                "service": "node-exporter"
+              },
+              "values": "449"
+            }
+          ]
+        }
+      },
+      {
+        "query": "count by(namespace, pod, cpu) (node_cpu_seconds_total{cpu=~\".*\",job=\"node-exporter\",mode=\"idle\",namespace=\"observability\",pod=\"node-exporter-l454v\"}) * on(namespace, pod) group_left(node) node_namespace_pod:kube_pod_info:{namespace=\"observability\",pod=\"node-exporter-l454v\"}",
+        "at": 4000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "cpu": "10",
+              "namespace": "observability",
+              "node": "gke-search-infra-custom-96-253440-fli-d135b119-jx00",
+              "pod": "node-exporter-l454v"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "cpu": "35",
+              "namespace": "observability",
+              "node": "gke-search-infra-custom-96-253440-fli-d135b119-jx00",
+              "pod": "node-exporter-l454v"
+            },
+            "value": "1"
+          },
+          {
+            "labels": {
+              "cpu": "89",
+              "namespace": "observability",
+              "node": "gke-search-infra-custom-96-253440-fli-d135b119-jx00",
+              "pod": "node-exporter-l454v"
+            },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

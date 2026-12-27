@@ -1,0 +1,61 @@
+{
+  "component": "promql",
+  "case": "evaluate/lookback-of-its-own",
+  "input": {
+    "lookback": 20000,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "a"
+              },
+              "values": "1"
+            }
+          ]
+        }
+      },
+      {
+        "query": "a",
+        "at": 0
+      },
+      {
+        "query": "a",
+        "at": 19999
+      },
+      {
+        "query": "a",
+        "at": 20000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "a"
+            },
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "vector": []
+      }
+    ]
+  }
+}

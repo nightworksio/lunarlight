@@ -1,0 +1,218 @@
+{
+  "component": "promql",
+  "case": "suite/duration_expression/line-0100",
+  "input": {
+    "delayed_names": true,
+    "steps": [
+      {
+        "load": {
+          "every": 10000,
+          "series": [
+            {
+              "labels": {
+                "__name__": "metric1_total"
+              },
+              "values": "0+1x1000"
+            }
+          ]
+        }
+      },
+      {
+        "query": "sum_over_time(metric1_total[29s+1s:5s+5s])",
+        "at": 1000000
+      },
+      {
+        "query": "sum_over_time(metric1_total[29s+1s:((((8 - 2) / 3) * 7s) % 4) + 8000ms])",
+        "at": 1000000
+      },
+      {
+        "query": "sum_over_time(metric1_total[29s+1s:20*500ms] offset (20*(((((8 - 2) / 3) * 7s) % 4) + 8000ms)))",
+        "at": 1200000
+      },
+      {
+        "query": "sum_over_time(metric1_total[29s+1s:20*500ms] offset -(20*(((((8 - 2) / 3) * 7s) % 4) + 8000ms)))",
+        "at": 800000
+      },
+      {
+        "query": "metric1_total offset (100 + 2)",
+        "at": 1000000
+      },
+      {
+        "query": "metric1_total offset 100 + 2",
+        "at": 1000000
+      },
+      {
+        "query": "(metric1_total offset 2) ^ 2",
+        "at": 1002000
+      },
+      {
+        "query": "metric1_total offset 2 ^ 2",
+        "at": 1002000
+      },
+      {
+        "query": "metric1_total offset -2 ^ 2",
+        "at": 998000
+      },
+      {
+        "query": "metric1_total offset (2 ^ 2)",
+        "at": 1000000
+      },
+      {
+        "query": "metric1_total offset (2 * 2)",
+        "at": 1000000
+      },
+      {
+        "query": "metric1_total offset -2 * 2",
+        "at": 1000000
+      },
+      {
+        "query": "metric1_total offset (-2 * 2)",
+        "at": 1000000
+      },
+      {
+        "query": "metric1_total offset -4",
+        "at": 1000000
+      },
+      {
+        "query": "metric1_total offset (-2 ^ 2)",
+        "at": 1000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "297"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "89"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "92"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "10000"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "99"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "99"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {},
+            "value": "200"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "100"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "100"
+          }
+        ]
+      },
+      {
+        "vector": [
+          {
+            "labels": {
+              "__name__": "metric1_total"
+            },
+            "value": "100"
+          }
+        ]
+      }
+    ]
+  }
+}
