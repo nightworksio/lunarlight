@@ -20,7 +20,8 @@ impl Explain for AuthRefusal {
 #[cfg(feature = "oauth")]
 impl Explain for AccessRefused {
     fn explain(&self, code: Code) -> Problem {
-        Problem::of(code, self.explanation(), self)
+        let [what, means, todo] = self.sentences();
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 
@@ -61,5 +62,8 @@ mod tests {
             explained.detail(),
             Some("the request's credentials cannot be read")
         );
+        let said = explained.said().unwrap();
+        assert_eq!(said.means().id(), "moth_auth.access.undone");
+        assert_eq!(said.todo().id(), "moth_auth.access.explained.unread.todo");
     }
 }

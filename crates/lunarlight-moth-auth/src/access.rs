@@ -21,8 +21,10 @@ use lunarlight_moth::{
 use lunarlight_oauth::{
     AccessTokens, BearerChallenge, BearerFault, Error, Introspector, ProtectedResource, Refused,
 };
+use lunarlight_said::Message;
 use lunarlight_signin::{Bearers, SignInRefusal};
 
+use crate::messages;
 use crate::policy::Asker;
 use crate::scopes::Scopes;
 
@@ -204,32 +206,39 @@ impl AccessRefused {
 
     /// What happened, what it means and what to do.
     #[must_use]
-    pub const fn explanation(&self) -> [&'static str; 3] {
+    pub fn explanation(&self) -> [&'static str; 3] {
+        // None of them takes an argument, so each is there whole.
+        self.sentences()
+            .map(|sentence| sentence.fixed().unwrap_or_default())
+    }
+
+    /// The same three as messages, each with its id.
+    pub(crate) const fn sentences(&self) -> [Message<'static>; 3] {
         match self {
             Self::Absent => [
-                "The request needs an access token.",
-                "Nothing was done.",
-                "Ask the authorization server the challenge leads to for one, and send it as a bearer token.",
+                messages::access_explained_absent_what(),
+                messages::access_undone(),
+                messages::access_explained_absent_todo(),
             ],
             Self::Unread => [
-                "The request's credentials cannot be read.",
-                "Nothing was done.",
-                "Send one `Authorization` field, of the word `Bearer` and one access token.",
+                messages::access_explained_unread_what(),
+                messages::access_undone(),
+                messages::access_explained_unread_todo(),
             ],
             Self::Refused(Refused::Scope) => [
-                "The access token does not reach this far.",
-                "Nothing was done.",
-                "Ask for a token with the scopes the challenge names.",
+                messages::access_explained_scope_what(),
+                messages::access_undone(),
+                messages::access_explained_scope_todo(),
             ],
             Self::Refused(Refused::Unchecked(_)) => [
-                "The access token could not be checked.",
-                "Nothing was done, and the token may be good.",
-                "Send the request again later.",
+                messages::access_explained_unchecked_what(),
+                messages::access_explained_unchecked_means(),
+                messages::access_explained_unchecked_todo(),
             ],
             Self::Refused(_) => [
-                "The access token is not accepted.",
-                "Nothing was done.",
-                "Ask the authorization server for another one, for this API.",
+                messages::access_explained_refused_what(),
+                messages::access_undone(),
+                messages::access_explained_refused_todo(),
             ],
         }
     }
@@ -270,17 +279,19 @@ impl AccessRefused {
     }
 }
 
-impl fmt::Display for AccessRefused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Absent => "the request carries no access token",
-            Self::Unread => "the request's credentials cannot be read",
-            Self::Refused(Refused::Scope) => "the access token lacks a scope the route needs",
-            Self::Refused(Refused::Unchecked(_)) => "the access token could not be checked",
-            Self::Refused(_) => "the access token is not accepted",
-        })
+impl AccessRefused {
+    const fn message(&self) -> Message<'static> {
+        match self {
+            Self::Absent => messages::access_absent(),
+            Self::Unread => messages::access_unread(),
+            Self::Refused(Refused::Scope) => messages::access_scope(),
+            Self::Refused(Refused::Unchecked(_)) => messages::access_unchecked(),
+            Self::Refused(_) => messages::access_refused(),
+        }
     }
 }
+
+lunarlight_said::says!(AccessRefused);
 
 impl std::error::Error for AccessRefused {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

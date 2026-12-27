@@ -1,0 +1,75 @@
+# Why a request to an API was refused for its access token, a text that shows
+# whoever sent the request may use the API.
+
+# In one sentence, for the log.
+
+[access.absent]
+note = "The token is a text a program sends to show that it may use an API."
+message = "the request carries no access token"
+
+[access.unread]
+note = "The credentials are the line of the request the token is sent in."
+message = "the request's credentials cannot be read"
+
+[access.scope]
+note = "A scope is a part of an API a token is good for."
+message = "the access token lacks a scope the route needs"
+
+[access.unchecked]
+note = "Whoever issued the token could not be asked about it."
+message = "the access token could not be checked"
+
+[access.refused]
+note = "The token is a text a program sends to show that it may use an API."
+message = "the access token is not accepted"
+
+# In three sentences, for whoever sent the request: what happened, what it means
+# and what to do.
+
+[access.undone]
+note = "What the request asked for did not happen."
+message = "Nothing was done."
+
+[access.explained.absent.what]
+note = "The token is a text a program sends to show that it may use an API."
+message = "The request needs an access token."
+
+[access.explained.absent.todo]
+note = "The challenge is a part of the answer that names the server that issues the tokens; a bearer token is one that is good for whoever holds it."
+message = "Ask the authorization server the challenge leads to for one, and send it as a bearer token."
+
+[access.explained.unread.what]
+note = "The credentials are the line of the request the token is sent in."
+message = "The request's credentials cannot be read."
+
+[access.explained.unread.todo]
+note = "What is in backquotes is written in the request and stays as it is."
+message = "Send one `Authorization` field, of the word `Bearer` and one access token."
+
+[access.explained.scope.what]
+note = "A scope is a part of an API a token is good for, and this request asks for another."
+message = "The access token does not reach this far."
+
+[access.explained.scope.todo]
+note = "The challenge is a part of the answer that names the scopes."
+message = "Ask for a token with the scopes the challenge names."
+
+[access.explained.unchecked.what]
+note = "Whoever issued the token could not be asked about it."
+message = "The access token could not be checked."
+
+[access.explained.unchecked.means]
+note = "The fault is not that of whoever sent the request."
+message = "Nothing was done, and the token may be good."
+
+[access.explained.unchecked.todo]
+note = "The same request is likely to work."
+message = "Send the request again later."
+
+[access.explained.refused.what]
+note = "The token is a text a program sends to show that it may use an API."
+message = "The access token is not accepted."
+
+[access.explained.refused.todo]
+note = "The authorization server is the one that issues the tokens."
+message = "Ask the authorization server for another one, for this API."

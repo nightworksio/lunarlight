@@ -100,6 +100,10 @@ mod app;
 mod bearer;
 mod csrf;
 mod magic;
+// Written by the generator, and laid out as it lays a file out.
+#[cfg(feature = "oauth")]
+#[rustfmt::skip]
+mod messages;
 mod outbox;
 mod policy;
 #[cfg(feature = "problem")]

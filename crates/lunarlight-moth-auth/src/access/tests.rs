@@ -4,6 +4,7 @@ use std::sync::Arc;
 use lunarlight_http::{Headers, Method, Response as Received};
 use lunarlight_moth::Runs;
 use lunarlight_oauth::{Client, Metadata, ProviderKeys, Reason};
+use lunarlight_said::Says as _;
 use lunarlight_secret::Secret;
 use lunarlight_signin::{Policy, Ruling};
 use lunarlight_testkit::{FakeClock, ScriptedHttp};
@@ -333,4 +334,24 @@ fn each_refusal_says_its_kind_and_its_status_and_keeps_its_cause_for_the_log() {
     let [absent, unread] = [said(AccessRefused::Absent), said(AccessRefused::Unread)];
     assert_ne!(absent, unread);
     http.finish().unwrap();
+}
+
+#[test]
+fn a_refusal_that_may_pass_says_the_token_may_be_good() {
+    let http = Arc::new(ScriptedHttp::default().unreached(Method::Post, ENDPOINT));
+    let ApiAccess { admission, .. } = asking(&http);
+    let unchecked = run(admission.found(&bearing("Bearer reading"))).unwrap_err();
+    http.finish().unwrap();
+    assert_eq!(
+        unchecked.explanation(),
+        [
+            "The access token could not be checked.",
+            "Nothing was done, and the token may be good.",
+            "Send the request again later."
+        ]
+    );
+    assert_eq!(unchecked.said().id(), "moth_auth.access.unchecked");
+    let refused = AccessRefused::Refused(Refused::Expired);
+    assert_eq!(refused.explanation()[1], "Nothing was done.");
+    assert_eq!(refused.said().id(), "moth_auth.access.refused");
 }
