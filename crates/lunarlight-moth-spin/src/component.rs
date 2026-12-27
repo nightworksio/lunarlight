@@ -111,8 +111,8 @@ pub fn serve<C, E, F, D>(
         return;
     };
     let until = Until::after(app.most_written().within());
-    if let Err(stalled) = send(out, &sent, pieces, &until) {
-        let line = format!("the answer broke off: {stalled}");
+    if let Err(Cut(Some(why))) = send(out, &sent, pieces, &until) {
+        let line = format!("the answer broke off: {why}");
         let line = app.host_line(Level::Error, &line);
         notes::write(std::io::stderr(), &[line]);
     }
@@ -313,14 +313,15 @@ impl BodySource for Asked {
 ///
 /// # Errors
 ///
-/// [`Stalled`] where what writes the body waits for what never comes: why any
-/// other broke off, the application's log says.
+/// [`Cut`] where the client went or was too slow, or what writes the body waits
+/// for what never comes: why a body broke off by itself, the application's log
+/// says.
 fn send(
     out: ResponseOutparam,
     sent: &Sent,
     pieces: Option<Pieces>,
     until: &Until,
-) -> Result<(), Stalled> {
+) -> Result<(), Cut> {
     let fields = Fields::new();
     for (name, value) in &sent.fields {
         // The host refuses the fields it sets itself, which it sends.
@@ -337,15 +338,13 @@ fn send(
     let Ok(stream) = body.write() else {
         return Ok(());
     };
-    if !wrote(&stream, &sent.body, until) {
-        return Ok(());
-    }
+    write(&stream, &sent.body, until)?;
     if let Some(pieces) = pieces {
         let mut writing = pieces.writing(PolledTimer(SystemClock));
         loop {
             match run(writing.piece())? {
-                Some(Ok(piece)) if wrote(&stream, &piece, until) => {}
-                Some(_) => return Ok(()),
+                Some(Ok(piece)) => write(&stream, &piece, until)?,
+                Some(Err(_)) => return Ok(()),
                 None => break,
             }
         }
@@ -355,29 +354,45 @@ fn send(
     Ok(())
 }
 
-/// Writes `bytes` to `stream` and on to the client, and answers whether the
-/// host took them all `until` then.
-fn wrote(stream: &OutputStream, mut bytes: &[u8], until: &Until) -> bool {
-    if bytes.is_empty() {
-        return true;
+/// Why an answer was not sent whole, where that is for a line of the log: a
+/// client that went is not.
+struct Cut(Option<String>);
+
+/// The host takes no more: the client went.
+impl From<StreamError> for Cut {
+    fn from(_: StreamError) -> Self {
+        Self(None)
     }
+}
+
+impl From<Stalled> for Cut {
+    fn from(stalled: Stalled) -> Self {
+        Self(Some(stalled.to_string()))
+    }
+}
+
+/// Writes `bytes` to `stream` and on to the client, which takes them all
+/// `until` then. Each turn waits for no longer than that, so it ends whatever
+/// the host says of its room.
+fn write(stream: &OutputStream, mut bytes: &[u8], until: &Until) -> Result<(), Cut> {
     let ready = stream.subscribe();
+    let wait = || {
+        let late = || Cut(Some("its client did not take it in time".to_owned()));
+        until.waited_for(&ready).then_some(()).ok_or_else(late)
+    };
     while !bytes.is_empty() {
-        if !until.waited_for(&ready) {
-            return false;
-        }
-        let Ok(room) = stream.check_write() else {
-            return false;
-        };
-        let room = usize::try_from(room).unwrap_or(usize::MAX);
+        wait()?;
+        let room = usize::try_from(stream.check_write()?).unwrap_or(usize::MAX);
         let (part, rest) = bytes.split_at(room.min(bytes.len()));
-        if stream.write(part).is_err() {
-            return false;
-        }
+        stream.write(part)?;
         bytes = rest;
+        if rest.is_empty() {
+            stream.flush()?;
+            // Ready again once what was written has gone.
+            wait()?;
+        }
     }
-    // Ready again once what was written has gone.
-    stream.flush().is_ok() && until.waited_for(&ready) && stream.check_write().is_ok()
+    Ok(())
 }
 
 /// Runs a tick of Spin's cron trigger: the application `build` makes,

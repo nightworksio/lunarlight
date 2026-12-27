@@ -21,7 +21,7 @@ import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFile
 import { request as asked } from "node:http";
 import { join } from "node:path";
 
-import { ANSWERED, started } from "../../lunarlight-moth/tests/hosts.mjs";
+import { ANSWERED, bounded, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const MODE = process.argv[3] ?? "";
 
@@ -145,18 +145,31 @@ try {
   checkEqual("the echo", await echo.text(), "ping");
   const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
   checkEqual("the status of a body past the limit", over.status, 413);
-  // A client that says four bytes and sends two holds the component no longer than
-  // the application lets a body take.
-  const stopped = new Promise((answered, failed) => {
-    const sent = asked(`${url}/echo`, { method: "POST", agent: false, headers: { "content-length": 4 } }, (answer) => {
-      answered(answer.statusCode);
-      answer.resume();
-      sent.destroy();
+  // A client that sends no more holds the component no longer than the application
+  // lets a body take, and neither does one that sends a byte ten times a second.
+  const slow = (again) =>
+    new Promise((answered, failed) => {
+      let sending;
+      const sent = asked(`${url}/echo`, { method: "POST", agent: false, headers: { "content-length": 1000 } }, (answer) => {
+        clearInterval(sending);
+        answered(answer.statusCode);
+        answer.resume();
+        sent.destroy();
+      });
+      sent.on("error", (error) => {
+        clearInterval(sending);
+        failed(error);
+      });
+      sent.write("p");
+      if (again) sending = setInterval(() => sent.write("p"), 100);
+      setTimeout(() => {
+        clearInterval(sending);
+        answered("no answer");
+        sent.destroy();
+      }, 30_000).unref();
     });
-    sent.on("error", failed);
-    sent.write("pi");
-  });
-  checkEqual("the status of a body that stops", await race(Promise.race([stopped, waited(30_000)])), 408);
+  checkEqual("the status of a body that stops", await race(slow(false)), 408);
+  checkEqual("the status of a body that trickles", await race(slow(true)), 408);
   checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
 
   // Each line of the application's is an object of JSON on a line of its own of
@@ -167,6 +180,29 @@ try {
   const greeted = logged.find((line) => line.includes("GET /hello answered 200")) ?? "{}";
   checkEqual("the level of a line of the log", JSON.parse(greeted).level, "INFO");
   checkEqual("whether a line of the log is timed", typeof JSON.parse(greeted).timestamp, "string");
+
+  // A client that reads nothing of an answer holds the component no longer than the
+  // application lets one take: the component says so while the client still waits.
+  const late = () =>
+    readdirSync(logs)
+      .filter((name) => name.includes("stderr"))
+      .some((name) => readFileSync(join(logs, name), "utf8").includes("its client did not take it in time"));
+  const unread = await new Promise((answered, failed) => {
+    const reading = asked(`${url}/long`, { agent: false }, (answer) => {
+      clearTimeout(headless);
+      answered(answer);
+    });
+    const headless = bounded(reading, failed);
+    reading.on("error", failed);
+    reading.end();
+  });
+  unread.on("error", () => {});
+  for (let tried = 0; tried < 60 && !late(); tried++) await race(waited(500));
+  checkEqual("whether an answer nobody reads is given up on", late(), true);
+  unread.destroy();
+  // One that is read is sent whole.
+  const taken = await (await ask("/long")).text();
+  checkEqual("the length of an answer that is read", taken.length, 16 * 1024 * 1024);
 
   // How the host shows itself: its configuration, and nothing of the
   // database's address.

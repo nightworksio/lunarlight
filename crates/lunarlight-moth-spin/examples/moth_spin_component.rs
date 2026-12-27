@@ -23,7 +23,9 @@ mod component {
     use lunarlight_egress_spin::SpinHttp;
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter, StreamBounds};
+    use lunarlight_moth::{
+        AnswerStream, App, Body, Fired, Health, Limits, Param, Parameter, Pieces, StreamBounds,
+    };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, Host, HostQueue, HostSql};
@@ -122,6 +124,17 @@ mod component {
 
     async fn echo(body: Body) -> Vec<u8> {
         body.0
+    }
+
+    /// An answer of 16 MiB, which is more than whatever lies between it and a
+    /// client that reads nothing holds.
+    async fn long(answer: AnswerStream) -> Pieces {
+        answer.sized(1, 16 << 20, |mut writer| async move {
+            for _ in 0..16 {
+                writer.send(vec![b'a'; 1 << 20]).await?;
+            }
+            writer.end()
+        })
     }
 
     /// How the host shows itself: its configuration, and nothing of the
@@ -311,11 +324,13 @@ mod component {
                 SystemClock,
             )
             .log(host.log())
-            // Two seconds, so that a client that sends nothing is late soon.
+            // A few seconds, so that a client that sends or reads nothing is late
+            // soon.
             .limits(
                 Limits::new()
                     .body(1024)
-                    .reading(StreamBounds::new(1024, Duration::from_secs(2))),
+                    .reading(StreamBounds::new(1024, Duration::from_secs(2)))
+                    .writing(StreamBounds::new(16 << 20, Duration::from_secs(4))),
             )
             .starting("the table of the marks", async move {
                 let layout = Migration::new("the marks", [MARKS]);
@@ -327,6 +342,7 @@ mod component {
             .and_then(|app| app.run_webhooks(hooks, every))
             .map_err(|_| Unbuilt("a job"))?
             .get("/hello", hello)
+            .and_then(|app| app.get("/long", long))
             .and_then(|app| app.post("/echo", echo))
             .and_then(|app| app.get("/shown", shown))
             .and_then(|app| app.post("/queue/{name}", send))
