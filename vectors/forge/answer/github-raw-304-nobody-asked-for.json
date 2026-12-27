@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-raw-304-nobody-asked-for",
+  "input": {
+    "forge": "github",
+    "call": {
+      "raw": {
+        "path": "a",
+        "reference": null,
+        "etag": null
+      }
+    },
+    "status": 304,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

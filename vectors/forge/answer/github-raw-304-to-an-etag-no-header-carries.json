@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/github-raw-304-to-an-etag-no-header-carries",
+  "input": {
+    "forge": "github",
+    "call": {
+      "raw": {
+        "path": "a",
+        "reference": null,
+        "etag": "\"é\""
+      }
+    },
+    "status": 304,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

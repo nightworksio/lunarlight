@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/github-releases-relisted-304-nobody-asked-for",
+  "input": {
+    "forge": "github",
+    "page": 2,
+    "call": {
+      "relisted": {
+        "of": "releases",
+        "validators": [
+          {
+            "etag": null,
+            "last_modified": null
+          },
+          {
+            "etag": "\"2\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}
