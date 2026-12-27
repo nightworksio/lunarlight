@@ -143,21 +143,12 @@ impl Secret {
         ))
     }
 
-    /// The whole of `text` as one secret, bound to where all of it may go,
-    /// under the name of the one secret in it.
+    /// The whole of `text` as one secret, in bytes, as
+    /// [`SecretText::derived`](lunarlight_secret::SecretText::derived) names
+    /// it and binds it.
     #[cfg(feature = "trace")]
     pub(crate) fn of_whole(text: &lunarlight_secret::SecretText) -> Self {
-        let mut secrets = text.secrets();
-        let name = match (secrets.next(), secrets.next()) {
-            (Some(only), None) => only.name(),
-            _ => None,
-        };
-        let whole: lunarlight_secret::Secret<Vec<u8>> =
-            lunarlight_secret::Secret::named_if(name, text.expose().as_bytes());
-        Self(match text.bound() {
-            Some(bound) => whole.bound_to(bound),
-            None => whole,
-        })
+        Self(text.derived(text.expose().as_bytes()))
     }
 
     /// The crate's own, for what keeps its name and its hosts.
