@@ -51,6 +51,11 @@
 //!   makes from it: its value, its name or `null`, `{ "hosts", "plain" }` or
 //!   `null` where it is bound to nothing, and whether its value stands in any
 //!   rendering of it, which it never does.
+//! - `address/…`: `input` is `{ "address" }`, the pieces of a URL's text in
+//!   their order, each as a piece of `whole/` is written. `expect` is
+//!   `{ "ok": <text> }`, what `SecretText::without_credentials` shows of it:
+//!   each secret as the bare marker, and the query, a login, a fragment of
+//!   parameters and a key in the path withheld, plain text as they may be.
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or
@@ -286,18 +291,32 @@ mod runner {
         derived: Option<String>,
     }
 
-    fn whole(input: Json) -> Json {
-        let input: Pieces = serde_json::from_value(input).unwrap();
-        let mut text = SecretText::default();
-        for piece in input.pieces {
-            text = match piece {
+    fn text_of(pieces: Vec<Piece>) -> SecretText {
+        pieces
+            .into_iter()
+            .fold(SecretText::default(), |text, piece| match piece {
                 Piece::Plain { plain } => text.and(plain),
                 Piece::Secret { value, name, bound } => {
                     let secret = Secret::named_if(name.as_deref(), value);
                     text.and_secret(bound_in_turn(secret, &bound))
                 }
-            };
-        }
+            })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Address {
+        address: Vec<Piece>,
+    }
+
+    fn address(input: Json) -> Json {
+        let input: Address = serde_json::from_value(input).unwrap();
+        json!({ "ok": text_of(input.address).without_credentials() })
+    }
+
+    fn whole(input: Json) -> Json {
+        let input: Pieces = serde_json::from_value(input).unwrap();
+        let text = text_of(input.pieces);
         let whole = match input.derived {
             Some(value) => text.derived(value),
             None => text.whole(),
@@ -363,6 +382,7 @@ mod runner {
             Some("excerpt") => excerpt(input),
             Some("without-secrets") => taken_out(input),
             Some("whole") => whole(input),
+            Some("address") => address(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
             _ => panic!("{case}: no such kind of case"),
