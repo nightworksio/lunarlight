@@ -1,7 +1,8 @@
 // Builds the example `conformance_worker`, the application every host is held to, into
 // a Worker, with this crate's worker.js as its main module, runs it inside workerd,
-// and asks it the shared suite of vectors/moth/hosts/ over HTTP; prints that it
-// conforms, or each answer that was not the one its case expects.
+// and asks it the shared suite of vectors/moth/hosts/ over HTTP, and then for a body
+// without end, whose source is to hear that it is let go of; prints that it conforms,
+// or each answer that was not the one its case expects.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, as tests/workerd.mjs
 // finds it.
@@ -10,8 +11,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
-import { conform, listening, Lost, onFreePort, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -23,6 +25,30 @@ const built = execFileSync(
 );
 const wasm = JSON.parse(built.match(/"[^"]*conformance_worker\.wasm"/)[0]);
 
+// What a request says that is given a body without end, and what its source writes to
+// the console once it is let go of.
+const ENDLESS = "x-endless";
+const LET_GO = "the endless body was let go of";
+
+// The main module of the tests, in front of worker.js: it hands each event on as it is,
+// but for the request that asks for a body without end, whose source is this module's,
+// so that it hears whether the glue lets go of a body its handler reads no further.
+const watch = `import worker from "./worker.js";
+export * from "./worker.js";
+
+const endless = () =>
+  new ReadableStream({
+    pull: (body) => body.enqueue(new Uint8Array(16)),
+    cancel: () => console.log("${LET_GO}"),
+  });
+
+export default {
+  ...worker,
+  fetch: (request, env, ctx) =>
+    worker.fetch(request.headers.has("${ENDLESS}") ? new Request(request, { body: endless() }) : request, env, ctx),
+};
+`;
+
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
 try {
   execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", wasm]);
@@ -33,6 +59,7 @@ try {
         .filter((path) => path.endsWith(".js"))
         .map((path) => join("snippets", path))
     : [];
+  let log = "";
   // The Worker inside workerd, which Miniflare is told to serve on a free port.
   // Where workerd does not start, as when the port went to another socket before it
   // was bound, the Worker is served again on another port.
@@ -41,6 +68,7 @@ try {
       host: "127.0.0.1",
       port,
       modules: [
+        { type: "ESModule", path: "watch.js", contents: watch },
         { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
         { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
         { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
@@ -53,10 +81,14 @@ try {
       // in the crate, as the suite reads none of it.
       cf: false,
       // What the Worker writes to its console goes to the standard error, so that the
-      // standard output holds what this script says alone.
-      handleRuntimeStdio(stdout, stderr) {
-        stdout.pipe(process.stderr);
-        stderr.pipe(process.stderr);
+      // standard output holds what this script says alone, and is kept for the suite.
+      handleRuntimeStdio(...outputs) {
+        for (const output of outputs) {
+          output.pipe(process.stderr);
+          output.on("data", (part) => {
+            log += part;
+          });
+        }
       },
     });
     try {
@@ -70,7 +102,15 @@ try {
   try {
     const send = overHttp(port);
     await listening(send);
-    said(await conform(send, { unwinds: false, packs: false }));
+    const failures = await conform(send, { unwinds: false, packs: false, leave: leaving(port, () => log) });
+    // A handler that refuses a body past its bound reads no more of it, and its source
+    // is told so.
+    const headers = [["host", "localhost"], ["transfer-encoding", "chunked"], [ENDLESS, "1"]];
+    const over = await send({ method: "POST", path: "/measured", headers, body: "" });
+    if (over.status !== 413) failures.push(`a body without end: ${over.status}, not 413`);
+    for (let tried = 0; tried < 50 && !log.includes(LET_GO); tried++) await sleep(100);
+    if (!log.includes(LET_GO)) failures.push("the source of a body that is read no further is not told so");
+    said(failures);
   } finally {
     await worker.dispose();
   }
