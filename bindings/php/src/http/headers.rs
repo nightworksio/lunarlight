@@ -180,14 +180,16 @@ impl Headers {
     }
 
     /// What a dump shows of them: each name, and its value as it is shown,
-    /// each secret in it redacted.
+    /// each secret in it redacted, and a credential withheld where the
+    /// header carries one, however it was given.
     ///
     /// # Errors
     ///
     /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let headers = self.0.iter();
-        let headers = headers.map(|(name, value)| (name.clone(), value.redacted()));
+        let shown = lunarlight_http::withheld::shown;
+        let headers = headers.map(|(name, value)| (name.clone(), shown(name, value)));
         let mut shown = ZendHashTable::new();
         shown.insert("headers", listed(headers)?)?;
         Ok(shown)

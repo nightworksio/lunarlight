@@ -180,10 +180,27 @@ final class HttpVectorsTest extends VectorsTestCase
         ];
     }
 
-    /** A credential, under a scheme where the case names one, and how a dump shows it. */
-    /** @return array<string, mixed> */
-    private static function credential(Input $input): array
+    /**
+     * A credential, under a scheme where the case names one, and how a dump shows it; or a header's
+     * value as a dump shows it, where the case names the header.
+     *
+     * @return array<string, mixed>|string
+     */
+    private static function credential(Input $input): array|string
     {
+        if ($input->has('name')) {
+            $value = new SecretText([
+                $input->text('value'),
+                ...$input->has('credential')
+                    ? [self::secret($input->text('credential'), $input->maybe('named'))]
+                    : [],
+            ]);
+
+            // The one header there is, shown by its value alone.
+            $headers = new Headers([[$input->text('name'), $value]]);
+
+            return implode('', array_column($headers->__debugInfo()['headers'], 1));
+        }
         $scheme = $input->maybe('scheme');
         $credential = Credential::of(self::secret($input->text('credential'), $input->maybe('named')));
         $value = $scheme === null ? $credential->value() : $credential->under($scheme);

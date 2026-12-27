@@ -165,9 +165,9 @@ namespace Lunarlight\Http {
 
         /**
          * What a dump shows of them: each name, and its value as it is shown, each secret in it
-         * redacted.
+         * redacted, and a credential withheld where the header carries one, however it was given.
          *
-         * @return array<string, mixed>
+         * @return array{headers: list<array{string, string}>}
          */
         public function __debugInfo(): array
         {

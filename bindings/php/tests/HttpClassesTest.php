@@ -29,6 +29,7 @@ final class HttpClassesTest extends TestCase
     private const array ASKED = [
         'CACHING' => ['CONTRADICTIONS', 'DIRECTIVES'],
         'CONDITIONAL' => ['FIELDS', 'OF_A_BODY'],
+        'WITHHELD' => ['ADDRESSES', 'HEADERS', 'NAMED'],
     ];
 
     public function testTheBoundsAndTheNamesAreTheCrates(): void
