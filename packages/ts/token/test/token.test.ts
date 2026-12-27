@@ -198,7 +198,7 @@ test('a token used once is refused the second time', async () => {
     expect(await kind(() => claims.once(false))).toBe('already_used');
 });
 
-test('each kind explains itself, and a forged token is not told apart by its part', () => {
+test('each kind explains itself, and no refused token is told apart from another', () => {
     const { TOKEN: code } = codes('https://acme.example/errors', {
         TOKEN: { code: 'ACME-4', status: 403, title: 'Token', docs: 'Ask for a new link.' },
     });
@@ -208,9 +208,7 @@ test('each kind explains itself, and a forged token is not told apart by its par
         expect(problem.detail).toBe(new TokenError(each).message);
         expect(problem.means.startsWith('Whoever presented it')).toBe(refused(each));
     }
-    expect(what(new TokenError('malformed'))).toBe(what(new TokenError('bad_signature')));
-    expect(what(new TokenError('unknown_key'))).toBe(what(new TokenError('wrong_algorithm')));
-    expect(what(new TokenError('expired'))).not.toBe(what(new TokenError('already_used')));
+    expect(new Set(KINDS.filter(refused).map((each) => what(new TokenError(each)))).size).toBe(1);
     expect(new TokenError('unrandom', 'none left').message).toBe(
         'no random bytes could be drawn: none left',
     );
@@ -224,11 +222,10 @@ test('each kind explains what happened, what it means and what to do, as the cra
     });
     const refusedHere = 'Whoever presented it is not let in, and nothing it opens was done.';
     const unmade = 'No token was made or read.';
-    const askAgain = 'Ask for a new link or token, and use it before it expires.';
-    const notMade = [
-        'The token is not one this application made.',
+    const notAccepted = [
+        'The token is not accepted.',
         refusedHere,
-        'Use the link or the token as it was sent, whole; a link made under a key since retired opens nothing.',
+        'Ask for a new link or token, and use it once, as it was sent and before it expires.',
     ];
     const keyed = [
         'A key is not one tokens are signed or read with.',
@@ -240,35 +237,22 @@ test('each kind explains what happened, what it means and what to do, as the cra
         unmade,
         'Name the purpose by 1 to 64 letters, digits, `-` and `_`, and not as a standard type of JWT such as `at`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
     ];
-    const elsewhere = [
-        'The token was made by, or for, somebody else.',
-        refusedHere,
-        'Present it to the application it was made for, and check the issuer and the audience this one names.',
-    ];
     const coded = [
         'A one-time code is not written as one.',
         unmade,
         'Give codes 6 to 10 digits, and TOTP codes 6 to 8, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.',
     ];
     const explained: Readonly<Record<string, readonly string[]>> = {
-        malformed: notMade,
-        unknown_key: notMade,
-        wrong_algorithm: notMade,
-        bad_signature: notMade,
-        wrong_purpose: [
-            'The token was made for something else.',
-            refusedHere,
-            'Use the link that was sent for this.',
-        ],
-        wrong_issuer: elsewhere,
-        wrong_audience: elsewhere,
-        not_yet_valid: [
-            'The token is not valid yet.',
-            refusedHere,
-            'Check that the clocks of the host that made it and of this one are set.',
-        ],
-        expired: ['The token has expired.', refusedHere, askAgain],
-        already_used: ['The token was used before, and is used once.', refusedHere, askAgain],
+        malformed: notAccepted,
+        unknown_key: notAccepted,
+        wrong_algorithm: notAccepted,
+        bad_signature: notAccepted,
+        wrong_purpose: notAccepted,
+        wrong_issuer: notAccepted,
+        wrong_audience: notAccepted,
+        not_yet_valid: notAccepted,
+        expired: notAccepted,
+        already_used: notAccepted,
         bad_key_id: keyed,
         weak_key: keyed,
         wrong_key: keyed,

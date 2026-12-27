@@ -93,46 +93,22 @@ const REFUSALS: ReadonlySet<Kind> = new Set(KINDS.slice(0, 10));
 const REFUSED = 'Whoever presented it is not let in, and nothing it opens was done.';
 
 /** What to do about a refused token: it is no fault of the application. */
-const ASK_AGAIN = 'Ask for a new link or token, and use it before it expires.';
+const ASK_AGAIN =
+    'Ask for a new link or token, and use it once, as it was sent and before it expires.';
 
 /** What it means that the caller's own input was refused. */
 const UNMADE = 'No token was made or read.';
 
-/** What happened, what it means and what to do, for each kind. */
+/**
+ * What happened, what it means and what to do, for each kind. Every refusal of a presented token is
+ * one sentence: an answer that tells an expired token from a forged one tells whoever stole one that
+ * it was good. Which it was is the problem's detail, for the log.
+ */
 function explained(kind: Kind): readonly [string, string, string] {
+    if (refused(kind)) {
+        return ['The token is not accepted.', REFUSED, ASK_AGAIN];
+    }
     switch (kind) {
-        case 'malformed':
-        case 'unknown_key':
-        case 'wrong_algorithm':
-        case 'bad_signature':
-            return [
-                'The token is not one this application made.',
-                REFUSED,
-                'Use the link or the token as it was sent, whole; a link made under a key since retired opens nothing.',
-            ];
-        case 'wrong_purpose':
-            return [
-                'The token was made for something else.',
-                REFUSED,
-                'Use the link that was sent for this.',
-            ];
-        case 'wrong_issuer':
-        case 'wrong_audience':
-            return [
-                'The token was made by, or for, somebody else.',
-                REFUSED,
-                'Present it to the application it was made for, and check the issuer and the audience this one names.',
-            ];
-        case 'not_yet_valid':
-            return [
-                'The token is not valid yet.',
-                REFUSED,
-                'Check that the clocks of the host that made it and of this one are set.',
-            ];
-        case 'expired':
-            return ['The token has expired.', REFUSED, ASK_AGAIN];
-        case 'already_used':
-            return ['The token was used before, and is used once.', REFUSED, ASK_AGAIN];
         case 'bad_key_id':
         case 'weak_key':
         case 'wrong_key':
