@@ -2,32 +2,17 @@
 //! the metadata of authenticator models not taken, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind, MetadataError, MetadataKind};
+use crate::{Error, Kind, MetadataError, MetadataKind, explained};
 
-/// What a configuration that does not hold means.
-const UNBUILT: &str = "The relying party was not built, so no ceremony can begin.";
-
-/// What a ceremony that could not begin means.
-const UNBEGUN: &str = "No ceremony was begun, and nothing was handed to the browser.";
-
-/// What a stored value that cannot be read means.
-const UNREAD: &str = "Nothing was checked.";
-
-/// What a refused ceremony means.
-const REFUSED: &str = "The passkey was not taken: nothing was registered and nobody signed in. Show the person one refusal whatever the reason, and ask them to try again.";
-
-/// What metadata that was not taken means.
-const UNTAKEN_LIST: &str = "No list of models was read from it, and the one held stands as it did.";
-
-/// What to do about a refusal an attacker could have caused as well as a
-/// mistake.
-const PROBED: &str = "Log the reason; tell the person only that it did not work, since a refusal that names its reason answers whoever probes it.";
+/// What happened, what it means and what to do.
+type Explained = (Sentence<'static>, Sentence<'static>, Sentence<'static>);
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = setting(self.reason()).unwrap_or_else(|| refusal(self.reason()));
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -35,131 +20,131 @@ impl Explain for MetadataError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self.reason() {
             MetadataKind::Unanswered(_) => (
-                "The metadata service did not answer.",
-                "Check that it can be reached from here, then try again.",
+                explained::explained_metadata_unanswered_what(),
+                explained::explained_metadata_unanswered_todo(),
             ),
             MetadataKind::Answered => (
-                "The metadata service answered with no metadata.",
-                "Check the address metadata is fetched from, and try again later.",
+                explained::explained_metadata_answered_what(),
+                explained::explained_metadata_answered_todo(),
             ),
             MetadataKind::TooLong => (
-                "The metadata is longer than is read.",
-                "Check that the address is the metadata service's, which answers with some ten megabytes.",
+                explained::explained_metadata_too_long_what(),
+                explained::explained_metadata_too_long_todo(),
             ),
             MetadataKind::Chain => (
-                "The certificates of the metadata are not taken.",
-                "Give the roots of the service that signs it, and see that the revocation lists of its authorities can be fetched.",
+                explained::explained_metadata_chain_what(),
+                explained::explained_metadata_chain_todo(),
             ),
             MetadataKind::Signer => (
-                "The metadata is signed by another than the metadata service.",
-                "Give the name the service's certificate is made out to, and fetch the metadata from that service.",
+                explained::explained_metadata_signer_what(),
+                explained::explained_metadata_signer_todo(),
             ),
             MetadataKind::Older | MetadataKind::Expired => (
-                "The metadata is not the newest there is.",
-                "Fetch it from the service itself rather than from a copy, and see that this machine's clock is right.",
+                explained::explained_metadata_stale_what(),
+                explained::explained_metadata_stale_todo(),
             ),
             _ => (
-                "The metadata cannot be read, or its signature does not hold.",
-                "Fetch it again, whole, as the service serves it.",
+                explained::explained_metadata_unread_what(),
+                explained::explained_metadata_unread_todo(),
             ),
         };
-        Problem::new(code, what, UNTAKEN_LIST, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &explained::explained_metadata_untaken(), &todo).detailed(self)
     }
 }
 
 /// What happened, what it means and what to do, where the relying party's
 /// configuration or the caller's own values are wrong.
-fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
+fn setting(kind: Kind) -> Option<Explained> {
     Some(match kind {
         Kind::Configuration => (
-            "The configuration is not one a relying party is read from.",
-            UNBUILT,
-            "Write it as a JSON object with id, name and origins, and only the other names a configuration has.",
+            explained::explained_configuration_what(),
+            explained::explained_unbuilt(),
+            explained::explained_configuration_todo(),
         ),
         Kind::RpId => (
-            "The relying party's id is not a domain.",
-            UNBUILT,
-            "Give the domain the passkeys are for, in lower case, with no scheme, port or path: example.org.",
+            explained::explained_rp_id_what(),
+            explained::explained_unbuilt(),
+            explained::explained_rp_id_todo(),
         ),
         Kind::AppId => (
-            "An App ID is not one App Attest names an app by.",
-            UNBUILT,
-            "List each App ID once, as the app's Team ID, a dot and its bundle ID: ABCDE12345.com.example.app.",
+            explained::explained_app_id_what(),
+            explained::explained_unbuilt(),
+            explained::explained_app_id_todo(),
         ),
         Kind::AndroidApps => (
-            "An Android app is not one a key attestation names an app by.",
-            UNBUILT,
-            "List each app once, by its package name and the SHA-256 of each certificate it is signed with, in base64url.",
+            explained::explained_android_apps_what(),
+            explained::explained_unbuilt(),
+            explained::explained_android_apps_todo(),
         ),
         Kind::Origins => (
-            "An origin is one no browser writes.",
-            UNBUILT,
-            "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.",
+            explained::explained_origins_what(),
+            explained::explained_unbuilt(),
+            explained::explained_origins_todo(),
         ),
         Kind::TopOrigins => (
-            "A top origin is one no browser writes.",
-            UNBUILT,
-            "List each page a ceremony may be framed in once, as https://host.",
+            explained::explained_top_origins_what(),
+            explained::explained_unbuilt(),
+            explained::explained_top_origins_todo(),
         ),
         Kind::Algorithms => (
-            "The algorithms are not ones a passkey signs with here.",
-            UNBUILT,
-            "List COSE numbers once each, such as -8, -7 and -257; ES512 and Ed448 are not checked here.",
+            explained::explained_algorithms_what(),
+            explained::explained_unbuilt(),
+            explained::explained_algorithms_todo(),
         ),
         Kind::Formats => (
-            "The attestation formats are not ones read here.",
-            UNBUILT,
-            "List each format once, such as none and packed, and compound only beside the formats its statements are in.",
+            explained::explained_formats_what(),
+            explained::explained_unbuilt(),
+            explained::explained_formats_todo(),
         ),
         Kind::Roots => (
-            "The roots are not ones an attestation's chain is checked to.",
-            UNBUILT,
-            "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none or compound; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
+            explained::explained_roots_what(),
+            explained::explained_unbuilt(),
+            explained::explained_roots_todo(),
         ),
         Kind::StatusList => (
-            "Google's status list is not one an Android key is checked against.",
-            UNBUILT,
-            "Hand over the JSON Google serves at https://android.googleapis.com/attestation/status, whole, and only where android-key is allowed.",
+            explained::explained_status_list_what(),
+            explained::explained_unbuilt(),
+            explained::explained_status_list_todo(),
         ),
         Kind::Models => (
-            "The authenticator models are not ones an attestation is held to.",
-            UNBUILT,
-            "Hand over the list as it was read from the metadata or kept, with a model in it; list only formats that vouch by a chain, not none, and give no roots beside it and no leave for chains that reach none, since each model has its own roots.",
+            explained::explained_models_what(),
+            explained::explained_unbuilt(),
+            explained::explained_models_todo(),
         ),
         Kind::Lifetime => (
-            "The challenge's lifetime is out of bounds.",
-            UNBUILT,
-            "Have a challenge stand between 30 seconds and 10 minutes; 5 minutes is usual.",
+            explained::explained_lifetime_what(),
+            explained::explained_unbuilt(),
+            explained::explained_lifetime_todo(),
         ),
         Kind::User => (
-            "The user's handle or a name is out of bounds.",
-            UNBEGUN,
-            "Give a handle of 1 to 64 random bytes, never a name or an address, and names of at most 1024 bytes.",
+            explained::explained_user_what(),
+            explained::explained_unbegun(),
+            explained::explained_user_todo(),
         ),
         Kind::Listed => (
-            "Too many passkeys are named.",
-            UNBEGUN,
-            "Name at most 64 of the user's passkeys.",
+            explained::explained_listed_what(),
+            explained::explained_unbegun(),
+            explained::explained_listed_todo(),
         ),
         Kind::Random => (
-            "No challenge could be drawn.",
-            UNBEGUN,
-            "Run where the host has a source of random bytes, and try again.",
+            explained::explained_random_what(),
+            explained::explained_unbegun(),
+            explained::explained_random_todo(),
         ),
         Kind::Record => (
-            "A stored passkey's record cannot be read.",
-            UNREAD,
-            "Keep the record as the relying party wrote it, whole.",
+            explained::explained_record_what(),
+            explained::explained_unread(),
+            explained::explained_record_todo(),
         ),
         Kind::AppKey => (
-            "An app's stored key cannot be read.",
-            UNREAD,
-            "Keep the key as its attestation answered it, written whole, and its counter as the last assertion left it.",
+            explained::explained_app_key_what(),
+            explained::explained_unread(),
+            explained::explained_app_key_todo(),
         ),
         Kind::Ceremony => (
-            "The pending ceremony cannot be read, or is of the other ceremony.",
-            UNREAD,
-            "Keep the ceremony as it was begun, sealed where the person could change it, and hand it back with the answer to it.",
+            explained::explained_ceremony_what(),
+            explained::explained_unread(),
+            explained::explained_ceremony_todo(),
         ),
         _ => return None,
     })
@@ -167,29 +152,33 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
 
 /// What happened, what it means and what to do, where the browser's
 /// answer was refused.
-const fn refusal(kind: Kind) -> (&'static str, &'static str, &'static str) {
+const fn refusal(kind: Kind) -> Explained {
     match kind {
         Kind::Response => (
-            "The browser's answer is not a passkey's response.",
-            REFUSED,
-            "Send what PublicKeyCredential.toJSON() wrote, whole.",
+            explained::explained_response_what(),
+            explained::explained_refused(),
+            explained::explained_response_todo(),
         ),
         Kind::Expired => (
-            "The challenge is not good at this time.",
-            REFUSED,
-            "Begin the ceremony again.",
+            explained::explained_expired_what(),
+            explained::explained_refused(),
+            explained::explained_expired_todo(),
         ),
         Kind::ModelsExpired => (
-            "The metadata of the authenticator models is overdue.",
-            REFUSED,
-            "Fetch the metadata again, and build the relying party with what it lists.",
+            explained::explained_models_expired_what(),
+            explained::explained_refused(),
+            explained::explained_models_expired_todo(),
         ),
         Kind::Unverifiable => (
-            "The signature could not be checked.",
-            REFUSED,
-            "Hand over a verifier that checks every algorithm the relying party takes.",
+            explained::explained_unverifiable_what(),
+            explained::explained_refused(),
+            explained::explained_unverifiable_todo(),
         ),
-        _ => ("The passkey's answer did not hold.", REFUSED, PROBED),
+        _ => (
+            explained::explained_probed_what(),
+            explained::explained_refused(),
+            explained::explained_probed_todo(),
+        ),
     }
 }
 
@@ -197,6 +186,14 @@ const fn refusal(kind: Kind) -> (&'static str, &'static str, &'static str) {
 mod tests {
     use super::*;
     use lunarlight_http::UnansweredKind;
+
+    const UNBUILT: &str = "The relying party was not built, so no ceremony can begin.";
+    const UNBEGUN: &str = "No ceremony was begun, and nothing was handed to the browser.";
+    const UNREAD: &str = "Nothing was checked.";
+    const REFUSED: &str = "The passkey was not taken: nothing was registered and nobody signed in. Show the person one refusal whatever the reason, and ask them to try again.";
+    const UNTAKEN_LIST: &str =
+        "No list of models was read from it, and the one held stands as it did.";
+    const PROBED: &str = "Log the reason; tell the person only that it did not work, since a refusal that names its reason answers whoever probes it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -246,6 +243,18 @@ mod tests {
             assert_ne!(problem.what(), "");
             assert!(problem.todo().contains(todo), "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            // What to do is of the same group as what happened: the kind's
+            // own, or the one of every refusal that is probed.
+            let said = problem.said().unwrap();
+            let group = if todo == PROBED {
+                "probed"
+            } else {
+                kind.name()
+            };
+            for (sentence, part) in [(said.what(), "what"), (said.todo(), "todo")] {
+                let id = format!("webauthn.explained.{group}.{part}");
+                assert_eq!(sentence.id(), id, "{kind:?}");
+            }
         }
     }
 

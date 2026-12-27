@@ -138,8 +138,15 @@ mod check;
 mod client_data;
 mod encoding;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[cfg(feature = "problem")]
+#[rustfmt::skip]
+mod explained;
 mod metadata;
 mod models;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod origin;
 mod party;
 #[cfg(feature = "problem")]
@@ -186,3 +193,12 @@ pub use record::{
 };
 pub use response::{AuthenticationResponse, MOST_RESPONSE_BYTES, RegistrationResponse};
 pub use status::StatusList;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused passkey into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

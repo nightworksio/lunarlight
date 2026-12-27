@@ -2,6 +2,7 @@ use std::error::Error as _;
 
 use lunarlight_crypto::x509::{Certificate, ChainError, X509Error};
 use lunarlight_crypto::{Algorithm, PublicKey, Reason};
+use lunarlight_said::Says as _;
 
 use super::*;
 
@@ -146,5 +147,19 @@ fn a_certificate_or_a_chain_that_was_refused_says_its_own_reason() {
     assert_eq!(
         error.source().unwrap().to_string(),
         ChainError::Unsigned.to_string()
+    );
+}
+
+/// What a key, a certificate or the verifier said is for the log, and in
+/// nothing that leaves for whoever reads the error in another language.
+#[test]
+fn each_kind_says_its_id_and_the_words_passed_on_are_private() {
+    for (kind, name) in KINDS {
+        assert_eq!(kind.said().id(), format!("webauthn.kind.{name}"));
+        assert_eq!(Error::new(kind).said().id(), kind.said().id());
+    }
+    assert_eq!(
+        Error::chain(ChainError::Unsigned).said().json(),
+        r#"{"id":"webauthn.because","arguments":{"what":{"id":"webauthn.kind.chain","arguments":{}},"reason":null}}"#
     );
 }

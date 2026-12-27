@@ -45,6 +45,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # The address metadata is fetched from, which a test's service signs in.
 lunarlight-secret.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The client data, the responses, the configuration, the ceremonies and the
 # records are JSON. Each text is bounded before it is read, and the parser
 # bounds how deep it goes.

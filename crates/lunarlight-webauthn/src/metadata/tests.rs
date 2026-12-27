@@ -202,12 +202,15 @@ fn a_service_that_refuses_or_says_nothing_is_told_of() {
     let broken = MetadataKind::Unanswered(UnansweredKind::Broken);
     assert_eq!(refused.reason(), broken);
     http.finish().unwrap();
-    let long = answer(200, "12345").within(4);
-    let http = ScriptedHttp::default().answering(Method::Get, URL, long);
-    let refused = fetched(&case, &http, None).unwrap_err();
-    assert_eq!(refused.reason(), MetadataKind::TooLong);
-    assert_eq!(refused.most(), Some(4));
-    http.finish().unwrap();
+    for (most, clause) in [(4, ", which is 4 bytes"), (1, ", which is 1 byte")] {
+        let long = answer(200, "12345").within(most);
+        let http = ScriptedHttp::default().answering(Method::Get, URL, long);
+        let refused = fetched(&case, &http, None).unwrap_err();
+        assert_eq!(refused.reason(), MetadataKind::TooLong);
+        assert_eq!(refused.most(), Some(most));
+        assert!(refused.to_string().ends_with(clause), "{refused}");
+        http.finish().unwrap();
+    }
 }
 
 #[test]

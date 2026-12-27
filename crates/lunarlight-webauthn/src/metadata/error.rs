@@ -1,9 +1,10 @@
 //! Why the FIDO Metadata Service's metadata was not taken.
 
-use std::fmt;
-
 use lunarlight_crypto::x509::ChainError;
 use lunarlight_http::{ServiceAnswer, UnansweredKind};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What was wrong, in the order metadata is checked in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,23 +63,25 @@ impl MetadataKind {
     }
 }
 
-impl fmt::Display for MetadataKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unanswered(_) => "the metadata service did not answer",
-            Self::Answered => "the metadata service answered with a status that is no metadata",
-            Self::TooLong => "the metadata is longer than is read",
-            Self::Unreadable => "the metadata is not a JWS with the certificates of its key",
-            Self::Algorithm => "the metadata is signed under an algorithm that is not taken",
-            Self::Chain => "the metadata's certificates are not taken",
-            Self::Signature => "the metadata's signature does not hold",
-            Self::Signer => "the metadata is signed by another than the metadata service",
-            Self::Contents => "what the metadata says is not written as FIDO writes it",
-            Self::Older => "the metadata is older than the metadata held",
-            Self::Expired => "the metadata's next issue is overdue",
-        })
+impl MetadataKind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unanswered(_) => messages::metadata_unanswered(),
+            Self::Answered => messages::metadata_answered(),
+            Self::TooLong => messages::metadata_too_long(),
+            Self::Unreadable => messages::metadata_unreadable(),
+            Self::Algorithm => messages::metadata_algorithm(),
+            Self::Chain => messages::metadata_chain(),
+            Self::Signature => messages::metadata_signature(),
+            Self::Signer => messages::metadata_signer(),
+            Self::Contents => messages::metadata_contents(),
+            Self::Older => messages::metadata_older(),
+            Self::Expired => messages::metadata_expired(),
+        }
     }
 }
+
+lunarlight_said::says!(MetadataKind);
 
 /// Why metadata was not taken: its [`MetadataKind`], with the rule its
 /// certificates broke, or what the service answered.
@@ -146,16 +149,27 @@ lunarlight_http::answers!(MetadataError.answer where
     too_long => MetadataKind::TooLong,
 );
 
-/// The reason, then what the service answered or the rule the chain broke.
-impl fmt::Display for MetadataError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.answer.fmt_after(&self.kind, f)?;
-        match self.chain {
-            Some(chain) => write!(f, ": {chain}"),
-            None => Ok(()),
+impl MetadataError {
+    /// The reason, then what the service answered or the rule the chain broke.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.kind.message();
+        if let Some(error) = self.answer.unanswered_by() {
+            said = messages::because(&said, &error.to_string()).into_owned();
         }
+        if let Some(most) = self.answer.most() {
+            said = messages::part_limit(&said, most).into_owned();
+        }
+        if let Some(status) = self.answer.status() {
+            said = messages::part_status(&said, status).into_owned();
+        }
+        if let Some(chain) = self.chain {
+            said = messages::because(&said, &chain.to_string()).into_owned();
+        }
+        said
     }
 }
+
+lunarlight_said::says!(MetadataError);
 
 impl std::error::Error for MetadataError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

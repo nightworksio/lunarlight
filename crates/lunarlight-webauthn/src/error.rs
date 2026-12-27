@@ -1,10 +1,11 @@
 //! Why a relying party was not built, a ceremony not begun, or what an
 //! authenticator handed back refused.
 
-use std::fmt;
-
 use lunarlight_crypto::x509::{ChainError, X509Error};
 use lunarlight_crypto::{CryptoError, KeyError};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What was wrong.
 ///
@@ -295,165 +296,81 @@ impl Kind {
         }
     }
 
-    /// What is wrong, as a sentence without its full stop: of a response
-    /// here, and of a relying party not built or a ceremony not begun by
-    /// [`Kind::unbuilt`].
-    const fn says(self) -> &'static str {
+    /// What is wrong, as a sentence without its full stop.
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Configuration
-            | Self::RpId
-            | Self::AppId
-            | Self::AndroidApps
-            | Self::Origins
-            | Self::TopOrigins
-            | Self::Algorithms
-            | Self::Formats
-            | Self::Roots
-            | Self::StatusList
-            | Self::Models
-            | Self::Lifetime
-            | Self::User
-            | Self::Listed
-            | Self::Random
-            | Self::Record
-            | Self::AppKey => self.unbuilt(),
-            Self::Response => {
-                "the response is not the JSON of a passkey's response to this ceremony"
-            }
-            Self::Ceremony => "the pending ceremony cannot be read, or is of the other ceremony",
-            Self::Expired => {
-                "the challenge was issued longer ago than it stands for, or ahead of the time it is checked at"
-            }
-            Self::NotAllowed => "the passkey is not one this ceremony allowed",
-            Self::UserHandle => "the user handle is missing, or is not the passkey's user's",
-            Self::ClientData => "the client data is not a JSON object with each member of its type",
-            Self::Type => "the client data is of another ceremony",
-            Self::Challenge => "the client data's challenge is not the ceremony's",
-            Self::Origin => "the page or the app is not one of the configured origins",
-            Self::CrossOrigin => "the ceremony ran in a frame of another origin",
-            Self::TopOrigin => "the page the frame ran in is not one of the configured top origins",
-            Self::AttestationObject => {
-                "the attestation object is not a CBOR map of fmt, attStmt and authData alone"
-            }
-            Self::Assertion => {
-                "the assertion is not a CBOR map of signature and authenticatorData alone"
-            }
-            Self::AuthenticatorData => "the authenticator data is not written as its flags say",
-            Self::RpIdHash => "the authenticator data is for another relying party",
-            Self::UserPresent => "the authenticator did not see the user present",
-            Self::UserVerified => "the authenticator did not verify the user",
-            Self::BackupState => "the passkey says it is backed up and cannot be",
-            Self::BackupEligible => {
-                "the passkey can be backed up where that is refused, or says otherwise of it than it did"
-            }
-            Self::Id => {
-                "the passkey's id is longer than 1023 bytes or not the one the response names"
-            }
-            Self::Algorithm => "the passkey's algorithm is not one the relying party takes",
-            Self::PublicKey => "the passkey's public key cannot be read or is too short to trust",
-            Self::UnsupportedFormat => "the attestation's format is not one read here",
-            Self::FormatNotAllowed => {
-                "the attestation's format is not one the relying party allows"
-            }
-            Self::AttestationStatement => {
-                "the attestation statement is not written as its format writes one"
-            }
-            Self::Certificate => "a certificate of the attestation cannot be read",
-            Self::AttestationCertificate => {
-                "the attestation's certificate is not what its format requires"
-            }
-            Self::Aaguid => {
-                "the attestation's certificate names another model than the authenticator data"
-            }
-            Self::Environment => "the app's key is of an App Attest environment not taken",
-            Self::AttestationAlgorithm => {
-                "the attestation statement's algorithm is not the passkey's, its key's or its format's"
-            }
-            Self::PubArea => "the TPM's description of the key cannot be read",
-            Self::AttestedKey => "the key the attestation vouches for is not the passkey's",
-            Self::KeyId => "the key Apple certified is not the one the app named",
-            Self::CertInfo => "what the TPM signed is not of this key and this ceremony",
-            Self::Nonce => "the certificate Apple made for the passkey is of another ceremony",
-            Self::KeyDescription => {
-                "the Android key's description is unreadable, of another challenge, or of a key not made as it must be"
-            }
-            Self::Software => "the Android key is kept in software",
-            Self::SecurityLevel => "the Android key is kept below the security level taken",
-            Self::RootOfTrust => "the Android key's phone is unlocked or did not boot verified",
-            Self::AndroidApp => "the Android key was made for no app taken",
-            Self::AttestationSignature => "the attestation's signature does not hold",
-            Self::Revoked => {
-                "a certificate of the Android key's chain is one Google's status list names"
-            }
-            Self::ModelsExpired => "the metadata the models were read from is overdue",
-            Self::Model => "the authenticator's model is not one the relying party takes",
-            Self::ModelStatus => "the authenticator's model was reported as one refused",
-            Self::Chain => "the attestation's certificates are not a chain",
-            Self::NoRoot => "the attestation's chain reaches none of the relying party's roots",
-            Self::Signature => "the signature does not hold",
-            Self::Counter => {
-                "the signature counter did not go up, or an attested key has signed before"
-            }
-            Self::Unverifiable => "the verifier would not check the signature",
-        }
-    }
-
-    /// What is wrong where a relying party was not built or a ceremony not
-    /// begun, as a sentence without its full stop. [`Kind::says`] hands it
-    /// only those kinds, so the last of them is the one the other arms
-    /// leave.
-    const fn unbuilt(self) -> &'static str {
-        match self {
-            Self::Configuration => {
-                "the configuration is not a JSON object of the names a configuration has, each of its type"
-            }
-            Self::RpId => "the relying party's id is not a domain written in lower case",
-            Self::AppId => {
-                "the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice"
-            }
-            Self::AndroidApps => {
-                "the Android apps are none, or one is not a package name with its signing certificates' SHA-256, or is given twice"
-            }
-            Self::Origins => {
-                "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice"
-            }
-            Self::TopOrigins => {
-                "a top origin is not an https origin or http on localhost, or is given twice"
-            }
-            Self::Algorithms => {
-                "the algorithms are none, or one is given twice or is not one a passkey signs with here"
-            }
-            Self::Formats => {
-                "the formats are none but compound, or one is given twice or is not an attestation format read here"
-            }
-            Self::Roots => {
-                "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"
-            }
-            Self::StatusList => {
-                "the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed"
-            }
-            Self::Models => {
-                "the models are not a list as one is kept, are none, or are given beside roots, the format none or unrooted chains"
-            }
-            Self::Lifetime => {
-                "a challenge stands for 30 seconds at the least and 10 minutes at most"
-            }
-            Self::User => {
-                "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes"
-            }
-            Self::Listed => "more than 64 passkeys are listed",
-            Self::Random => "the host gave no random bytes for the challenge",
-            Self::Record => "the passkey's stored record cannot be read",
-            _ => "the app's stored key cannot be read",
+            Self::Configuration => messages::kind_configuration(),
+            Self::RpId => messages::kind_rp_id(),
+            Self::AppId => messages::kind_app_id(),
+            Self::AndroidApps => messages::kind_android_apps(),
+            Self::Origins => messages::kind_origins(),
+            Self::TopOrigins => messages::kind_top_origins(),
+            Self::Algorithms => messages::kind_algorithms(),
+            Self::Formats => messages::kind_formats(),
+            Self::Roots => messages::kind_roots(),
+            Self::StatusList => messages::kind_status_list(),
+            Self::Models => messages::kind_models(),
+            Self::Lifetime => messages::kind_lifetime(),
+            Self::User => messages::kind_user(),
+            Self::Listed => messages::kind_listed(),
+            Self::Random => messages::kind_random(),
+            Self::Record => messages::kind_record(),
+            Self::AppKey => messages::kind_app_key(),
+            Self::Response => messages::kind_response(),
+            Self::Ceremony => messages::kind_ceremony(),
+            Self::Expired => messages::kind_expired(),
+            Self::NotAllowed => messages::kind_not_allowed(),
+            Self::UserHandle => messages::kind_user_handle(),
+            Self::ClientData => messages::kind_client_data(),
+            Self::Type => messages::kind_type(),
+            Self::Challenge => messages::kind_challenge(),
+            Self::Origin => messages::kind_origin(),
+            Self::CrossOrigin => messages::kind_cross_origin(),
+            Self::TopOrigin => messages::kind_top_origin(),
+            Self::AttestationObject => messages::kind_attestation_object(),
+            Self::Assertion => messages::kind_assertion(),
+            Self::AuthenticatorData => messages::kind_authenticator_data(),
+            Self::RpIdHash => messages::kind_rp_id_hash(),
+            Self::UserPresent => messages::kind_user_present(),
+            Self::UserVerified => messages::kind_user_verified(),
+            Self::BackupState => messages::kind_backup_state(),
+            Self::BackupEligible => messages::kind_backup_eligible(),
+            Self::Id => messages::kind_id(),
+            Self::Algorithm => messages::kind_algorithm(),
+            Self::PublicKey => messages::kind_public_key(),
+            Self::UnsupportedFormat => messages::kind_unsupported_format(),
+            Self::FormatNotAllowed => messages::kind_format_not_allowed(),
+            Self::AttestationStatement => messages::kind_attestation_statement(),
+            Self::Certificate => messages::kind_certificate(),
+            Self::AttestationCertificate => messages::kind_attestation_certificate(),
+            Self::Aaguid => messages::kind_aaguid(),
+            Self::Environment => messages::kind_environment(),
+            Self::AttestationAlgorithm => messages::kind_attestation_algorithm(),
+            Self::PubArea => messages::kind_pub_area(),
+            Self::AttestedKey => messages::kind_attested_key(),
+            Self::KeyId => messages::kind_key_id(),
+            Self::CertInfo => messages::kind_cert_info(),
+            Self::Nonce => messages::kind_nonce(),
+            Self::KeyDescription => messages::kind_key_description(),
+            Self::Software => messages::kind_software(),
+            Self::SecurityLevel => messages::kind_security_level(),
+            Self::RootOfTrust => messages::kind_root_of_trust(),
+            Self::AndroidApp => messages::kind_android_app(),
+            Self::AttestationSignature => messages::kind_attestation_signature(),
+            Self::Revoked => messages::kind_revoked(),
+            Self::ModelsExpired => messages::kind_models_expired(),
+            Self::Model => messages::kind_model(),
+            Self::ModelStatus => messages::kind_model_status(),
+            Self::Chain => messages::kind_chain(),
+            Self::NoRoot => messages::kind_no_root(),
+            Self::Signature => messages::kind_signature(),
+            Self::Counter => messages::kind_counter(),
+            Self::Unverifiable => messages::kind_unverifiable(),
         }
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.says())
-    }
-}
+lunarlight_said::says!(Kind);
 
 /// Why a relying party was not built, a ceremony not begun, or a response
 /// refused: its [`Kind`], with the key's or the verifier's own reason where
@@ -591,16 +508,18 @@ impl From<Kind> for Error {
     }
 }
 
-/// The reason, then the key's or the verifier's own account of it.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.kind, f)?;
+impl Error {
+    /// The reason, then the key's or the verifier's own account of it.
+    fn message(&self) -> Message<'static> {
+        let said = self.kind.message();
         match self.cause() {
-            Some(cause) => write!(f, ": {cause}"),
-            None => Ok(()),
+            Some(cause) => messages::because(&said, &cause.to_string()).into_owned(),
+            None => said,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

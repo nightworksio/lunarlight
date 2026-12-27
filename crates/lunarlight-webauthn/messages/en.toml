@@ -1,0 +1,611 @@
+# Why a passkey was not taken, or could not be asked for. A passkey is a key a
+# person signs in with in place of a password, and an authenticator, such as a
+# phone or a security key, keeps it.
+
+# What is wrong with what the application was set up with, or keeps.
+
+[kind.configuration]
+note = "The configuration is what the application is set up with."
+message = "the configuration is not a JSON object of the names a configuration has, each of its type"
+
+[kind.rp_id]
+note = "The relying party is the site or the application people sign in at."
+message = "the relying party's id is not a domain written in lower case"
+
+[kind.app_id]
+note = "An App ID names an app of Apple's: the ID of its team, a dot and the ID of the app."
+message = "the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice"
+
+[kind.android_apps]
+note = "An app is named by its package name and a hash, SHA-256, of the certificates it is signed with."
+message = "the Android apps are none, or one is not a package name with its signing certificates' SHA-256, or is given twice"
+
+[kind.origins]
+note = "An origin is the address of a site: its scheme, host and port."
+message = "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice"
+
+[kind.top_origins]
+note = "An origin is the address of a site: its scheme, host and port. The top origin is that of the page a frame is in."
+message = "a top origin is not an https origin or http on localhost, or is given twice"
+
+[kind.algorithms]
+note = "An algorithm is a way to sign."
+message = "the algorithms are none, or one is given twice or is not one a passkey signs with here"
+
+[kind.formats]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey. A format is the way an attestation is written, such as packed; none and compound are the names of two."
+message = "the formats are none but compound, or one is given twice or is not an attestation format read here"
+
+[kind.roots]
+note = "A root is a certificate that is trusted for itself, and a chain leads to it from another. A format is the way an attestation is written, such as packed; none and compound are the names of two."
+message = "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"
+
+[kind.status_list]
+note = "The status list is Google's, of the keys of Android phones that are no longer trusted; android-key is the name of a format."
+message = "the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed"
+
+[kind.models]
+note = "The models are those of authenticators; none is the name of a format, and a chain leads from one certificate to a trusted one, its root."
+message = "the models are not a list as one is kept, are none, or are given beside roots, the format none or unrooted chains"
+
+[kind.lifetime]
+note = "A challenge is a random text a passkey has to sign, and is good for a while."
+message = "a challenge stands for 30 seconds at the least and 10 minutes at most"
+
+[kind.user]
+note = "The handle is the number the application knows the user by."
+message = "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes"
+
+[kind.listed]
+note = "A ceremony is one registration of a passkey, or one sign-in with it. It can be for the passkeys that are listed alone."
+message = "more than 64 passkeys are listed"
+
+[kind.random]
+note = "The host is the machine or the platform the application runs on."
+message = "the host gave no random bytes for the challenge"
+
+[kind.record]
+note = "The record is what the application keeps of a passkey."
+message = "the passkey's stored record cannot be read"
+
+[kind.app_key]
+note = "The App Attest of Apple shows that a key belongs to an app."
+message = "the app's stored key cannot be read"
+
+# Why a passkey was refused, in the order it is checked.
+
+[kind.response]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "the response is not the JSON of a passkey's response to this ceremony"
+
+[kind.ceremony]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "the pending ceremony cannot be read, or is of the other ceremony"
+
+[kind.expired]
+note = "A challenge is a random text a passkey has to sign, and is good for a while."
+message = "the challenge was issued longer ago than it stands for, or ahead of the time it is checked at"
+
+[kind.not_allowed]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "the passkey is not one this ceremony allowed"
+
+[kind.user_handle]
+note = "The handle is the number the application knows the user by."
+message = "the user handle is missing, or is not the passkey's user's"
+
+[kind.client_data]
+note = "The client data is what the browser writes of a ceremony, for the passkey to sign."
+message = "the client data is not a JSON object with each member of its type"
+
+[kind.type]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "the client data is of another ceremony"
+
+[kind.challenge]
+note = "A challenge is a random text a passkey has to sign."
+message = "the client data's challenge is not the ceremony's"
+
+[kind.origin]
+note = "An origin is the address of a site: its scheme, host and port."
+message = "the page or the app is not one of the configured origins"
+
+[kind.cross_origin]
+note = "A ceremony is one registration of a passkey, or one sign-in with it. A frame is a page within another page."
+message = "the ceremony ran in a frame of another origin"
+
+[kind.top_origin]
+note = "A frame is a page within another page."
+message = "the page the frame ran in is not one of the configured top origins"
+
+[kind.attestation_object]
+note = "CBOR is the name of a binary format; the three names are those of its members and stay as they are."
+message = "the attestation object is not a CBOR map of fmt, attStmt and authData alone"
+
+[kind.assertion]
+note = "The App Attest of Apple shows that a key belongs to an app. CBOR is the name of a binary format; the two names are those of its members and stay as they are."
+message = "the assertion is not a CBOR map of signature and authenticatorData alone"
+
+[kind.authenticator_data]
+note = "An authenticator is what makes and keeps a passkey, such as a phone or a security key."
+message = "the authenticator data is not written as its flags say"
+
+[kind.rp_id_hash]
+note = "The relying party is the site or the application people sign in at."
+message = "the authenticator data is for another relying party"
+
+[kind.user_present]
+note = "An authenticator is what makes and keeps a passkey, such as a phone or a security key. It asks for a touch, say."
+message = "the authenticator did not see the user present"
+
+[kind.user_verified]
+note = "An authenticator is what makes and keeps a passkey, such as a phone or a security key. It asks for a PIN or a fingerprint, say."
+message = "the authenticator did not verify the user"
+
+[kind.backup_state]
+note = "A passkey can be kept on one device alone, or be backed up to an account."
+message = "the passkey says it is backed up and cannot be"
+
+[kind.backup_eligible]
+note = "A passkey can be kept on one device alone, or be backed up to an account."
+message = "the passkey can be backed up where that is refused, or says otherwise of it than it did"
+
+[kind.id]
+note = "The response is what the browser handed back."
+message = "the passkey's id is longer than 1023 bytes or not the one the response names"
+
+[kind.algorithm]
+note = "The relying party is the site or the application people sign in at. An algorithm is a way to sign."
+message = "the passkey's algorithm is not one the relying party takes"
+
+[kind.public_key]
+note = "A short key can be guessed."
+message = "the passkey's public key cannot be read or is too short to trust"
+
+[kind.unsupported_format]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "the attestation's format is not one read here"
+
+[kind.format_not_allowed]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey. The relying party is the site or the application people sign in at."
+message = "the attestation's format is not one the relying party allows"
+
+[kind.attestation_statement]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "the attestation statement is not written as its format writes one"
+
+[kind.certificate]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "a certificate of the attestation cannot be read"
+
+[kind.attestation_certificate]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "the attestation's certificate is not what its format requires"
+
+[kind.aaguid]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "the attestation's certificate names another model than the authenticator data"
+
+[kind.environment]
+note = "The App Attest of Apple shows that a key belongs to an app. An environment is one for development or for production."
+message = "the app's key is of an App Attest environment not taken"
+
+[kind.attestation_algorithm]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey. An algorithm is a way to sign."
+message = "the attestation statement's algorithm is not the passkey's, its key's or its format's"
+
+[kind.pub_area]
+note = "A TPM is a chip that keeps keys."
+message = "the TPM's description of the key cannot be read"
+
+[kind.attested_key]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "the key the attestation vouches for is not the passkey's"
+
+[kind.key_id]
+note = "The App Attest of Apple shows that a key belongs to an app."
+message = "the key Apple certified is not the one the app named"
+
+[kind.cert_info]
+note = "A TPM is a chip that keeps keys. A ceremony is one registration of a passkey, or one sign-in with it."
+message = "what the TPM signed is not of this key and this ceremony"
+
+[kind.nonce]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "the certificate Apple made for the passkey is of another ceremony"
+
+[kind.key_description]
+note = "The key was made on an Android phone, which describes how it keeps it. A challenge is a random text the key has to be made for."
+message = "the Android key's description is unreadable, of another challenge, or of a key not made as it must be"
+
+[kind.software]
+note = "The key was made on an Android phone, which describes how it keeps it. A key in software can be copied."
+message = "the Android key is kept in software"
+
+[kind.security_level]
+note = "The key was made on an Android phone, which describes how it keeps it."
+message = "the Android key is kept below the security level taken"
+
+[kind.root_of_trust]
+note = "The key was made on an Android phone, which describes how it keeps it. A phone that is unlocked can run any system."
+message = "the Android key's phone is unlocked or did not boot verified"
+
+[kind.android_app]
+note = "The key was made on an Android phone, which describes how it keeps it."
+message = "the Android key was made for no app taken"
+
+[kind.attestation_signature]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "the attestation's signature does not hold"
+
+[kind.revoked]
+note = "The key was made on an Android phone, which describes how it keeps it. Google lists the certificates that are no longer trusted."
+message = "a certificate of the Android key's chain is one Google's status list names"
+
+[kind.models_expired]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It names the day its next issue is due."
+message = "the metadata the models were read from is overdue"
+
+[kind.model]
+note = "An authenticator is what makes and keeps a passkey, such as a phone or a security key. The relying party is the site or the application people sign in at."
+message = "the authenticator's model is not one the relying party takes"
+
+[kind.model_status]
+note = "An authenticator is what makes and keeps a passkey, such as a phone or a security key. A model can be reported as revoked or as compromised."
+message = "the authenticator's model was reported as one refused"
+
+[kind.chain]
+note = "A chain leads from one certificate to the one that signed it, and so on."
+message = "the attestation's certificates are not a chain"
+
+[kind.no_root]
+note = "A chain leads from one certificate to the one that signed it, up to a root, which is trusted for itself."
+message = "the attestation's chain reaches none of the relying party's roots"
+
+[kind.signature]
+note = "A key checks the signature a passkey made."
+message = "the signature does not hold"
+
+[kind.counter]
+note = "The counter goes up at each signature, so a copy of a passkey is seen."
+message = "the signature counter did not go up, or an attested key has signed before"
+
+[kind.unverifiable]
+note = "The verifier is the part of the program that checks signatures."
+message = "the verifier would not check the signature"
+
+# The whole sentence, where a key, a certificate, a chain or the verifier says why.
+
+[because]
+note = "What is one of the messages above it. The reason is the words of the library that read the key or the certificate, or checked the signature, in English."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# Why the metadata of the models of authenticators was not taken.
+
+[metadata.unanswered]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "the metadata service did not answer"
+
+[metadata.answered]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. A status is the number of an HTTP answer."
+message = "the metadata service answered with a status that is no metadata"
+
+[metadata.too_long]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "the metadata is longer than is read"
+
+[metadata.unreadable]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. JWS is the name of a form of signed text."
+message = "the metadata is not a JWS with the certificates of its key"
+
+[metadata.algorithm]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. An algorithm is a way to sign."
+message = "the metadata is signed under an algorithm that is not taken"
+
+[metadata.chain]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "the metadata's certificates are not taken"
+
+[metadata.signature]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "the metadata's signature does not hold"
+
+[metadata.signer]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "the metadata is signed by another than the metadata service"
+
+[metadata.contents]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "what the metadata says is not written as FIDO writes it"
+
+[metadata.older]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "the metadata is older than the metadata held"
+
+[metadata.expired]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It names the day its next issue is due."
+message = "the metadata's next issue is overdue"
+
+# begins with the one before.
+
+[part.limit]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} byte}}
+* {{{$what}, which is {$most :integer useGrouping=never} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.status]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404."
+message = "{$what} ({$status :integer useGrouping=never})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do. A person is shown one
+# refusal whatever the reason.
+
+[explained.unbuilt]
+note = "The relying party is the site or the application people sign in at. A ceremony is one registration of a passkey, or one sign-in with it."
+message = "The relying party was not built, so no ceremony can begin."
+
+[explained.unbegun]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "No ceremony was begun, and nothing was handed to the browser."
+
+[explained.unread]
+note = "It follows that something the application keeps cannot be read."
+message = "Nothing was checked."
+
+[explained.refused]
+note = "It is said to whoever runs the application."
+message = "The passkey was not taken: nothing was registered and nobody signed in. Show the person one refusal whatever the reason, and ask them to try again."
+
+[explained.probed.what]
+note = "It is said of every refusal an attacker may have caused."
+message = "The passkey's answer did not hold."
+
+[explained.probed.todo]
+note = "To probe is to send wrong answers to learn from the refusals."
+message = "Log the reason; tell the person only that it did not work, since a refusal that names its reason answers whoever probes it."
+
+[explained.configuration.what]
+note = "The relying party is the site or the application people sign in at."
+message = "The configuration is not one a relying party is read from."
+
+[explained.configuration.todo]
+note = "The three names are those of its members and stay as they are."
+message = "Write it as a JSON object with id, name and origins, and only the other names a configuration has."
+
+[explained.rp_id.what]
+note = "The relying party is the site or the application people sign in at."
+message = "The relying party's id is not a domain."
+
+[explained.rp_id.todo]
+note = "The example is a domain and stays as it is."
+message = "Give the domain the passkeys are for, in lower case, with no scheme, port or path: example.org."
+
+[explained.app_id.what]
+note = "The App Attest of Apple shows that a key belongs to an app."
+message = "An App ID is not one App Attest names an app by."
+
+[explained.app_id.todo]
+note = "The example is an App ID and stays as it is."
+message = "List each App ID once, as the app's Team ID, a dot and its bundle ID: ABCDE12345.com.example.app."
+
+[explained.android_apps.what]
+note = "The key was made on an Android phone, which describes how it keeps it."
+message = "An Android app is not one a key attestation names an app by."
+
+[explained.android_apps.todo]
+note = "SHA-256 is the name of a hash, and base64url the way it is written."
+message = "List each app once, by its package name and the SHA-256 of each certificate it is signed with, in base64url."
+
+[explained.origins.what]
+note = "An origin is the address of a site: its scheme, host and port."
+message = "An origin is one no browser writes."
+
+[explained.origins.todo]
+note = "An origin is the address of a site: its scheme, host and port. The names with a colon are how an origin begins and stay as they are."
+message = "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin."
+
+[explained.top_origins.what]
+note = "An origin is the address of a site: its scheme, host and port. The top origin is that of the page a frame is in."
+message = "A top origin is one no browser writes."
+
+[explained.top_origins.todo]
+note = "A ceremony is one registration of a passkey, or one sign-in with it. A frame is a page within another page."
+message = "List each page a ceremony may be framed in once, as https://host."
+
+[explained.algorithms.what]
+note = "An algorithm is a way to sign."
+message = "The algorithms are not ones a passkey signs with here."
+
+[explained.algorithms.todo]
+note = "COSE numbers name ways to sign; ES512 and Ed448 are the names of two."
+message = "List COSE numbers once each, such as -8, -7 and -257; ES512 and Ed448 are not checked here."
+
+[explained.formats.what]
+note = "An attestation is what the maker of an authenticator signs to say which model made a passkey."
+message = "The attestation formats are not ones read here."
+
+[explained.formats.todo]
+note = "A format is the way an attestation is written, such as packed; none and compound are the names of two."
+message = "List each format once, such as none and packed, and compound only beside the formats its statements are in."
+
+[explained.roots.what]
+note = "A root is a certificate that is trusted for itself, and a chain leads to it from another."
+message = "The roots are not ones an attestation's chain is checked to."
+
+[explained.roots.todo]
+note = "DER and base64 are the ways a certificate is written. A format is the way an attestation is written, such as packed; none and compound are the names of two."
+message = "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none or compound; and give roots for every format that vouches by a chain alone, or allow chains that reach none."
+
+[explained.status_list.what]
+note = "The key was made on an Android phone, which describes how it keeps it. Google lists the certificates that are no longer trusted."
+message = "Google's status list is not one an Android key is checked against."
+
+[explained.status_list.todo]
+note = "The address is Google's; android-key is the name of a format."
+message = "Hand over the JSON Google serves at https://android.googleapis.com/attestation/status, whole, and only where android-key is allowed."
+
+[explained.models.what]
+note = "An authenticator is what makes and keeps a passkey, such as a phone or a security key."
+message = "The authenticator models are not ones an attestation is held to."
+
+[explained.models.todo]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. A format is the way an attestation is written, such as packed; none and compound are the names of two. A chain leads from one certificate to a trusted one, its root."
+message = "Hand over the list as it was read from the metadata or kept, with a model in it; list only formats that vouch by a chain, not none, and give no roots beside it and no leave for chains that reach none, since each model has its own roots."
+
+[explained.lifetime.what]
+note = "A challenge is a random text a passkey has to sign, and is good for a while."
+message = "The challenge's lifetime is out of bounds."
+
+[explained.lifetime.todo]
+note = "A challenge is a random text a passkey has to sign, and is good for a while."
+message = "Have a challenge stand between 30 seconds and 10 minutes; 5 minutes is usual."
+
+[explained.user.what]
+note = "The handle is the number the application knows the user by."
+message = "The user's handle or a name is out of bounds."
+
+[explained.user.todo]
+note = "The address is one of mail. A handle must not tell who the user is."
+message = "Give a handle of 1 to 64 random bytes, never a name or an address, and names of at most 1024 bytes."
+
+[explained.listed.what]
+note = "A ceremony is one registration of a passkey, or one sign-in with it. It can be for the passkeys that are named alone."
+message = "Too many passkeys are named."
+
+[explained.listed.todo]
+note = "A ceremony is one registration of a passkey, or one sign-in with it. It can be for the passkeys that are named alone."
+message = "Name at most 64 of the user's passkeys."
+
+[explained.random.what]
+note = "A challenge is a random text a passkey has to sign."
+message = "No challenge could be drawn."
+
+[explained.random.todo]
+note = "The host is the machine or the platform the application runs on."
+message = "Run where the host has a source of random bytes, and try again."
+
+[explained.record.what]
+note = "The record is what the application keeps of a passkey."
+message = "A stored passkey's record cannot be read."
+
+[explained.record.todo]
+note = "The relying party is the site or the application people sign in at."
+message = "Keep the record as the relying party wrote it, whole."
+
+[explained.app_key.what]
+note = "The App Attest of Apple shows that a key belongs to an app."
+message = "An app's stored key cannot be read."
+
+[explained.app_key.todo]
+note = "The App Attest of Apple shows that a key belongs to an app. The assertion is a later text the key signs, and the counter goes up at each."
+message = "Keep the key as its attestation answered it, written whole, and its counter as the last assertion left it."
+
+[explained.ceremony.what]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "The pending ceremony cannot be read, or is of the other ceremony."
+
+[explained.ceremony.todo]
+note = "A ceremony is one registration of a passkey, or one sign-in with it. To seal is to encrypt, so that nobody can change it."
+message = "Keep the ceremony as it was begun, sealed where the person could change it, and hand it back with the answer to it."
+
+[explained.response.what]
+note = "The response is what the browser handed back."
+message = "The browser's answer is not a passkey's response."
+
+[explained.response.todo]
+note = "The name is that of a function in the browser and stays as it is."
+message = "Send what PublicKeyCredential.toJSON() wrote, whole."
+
+[explained.expired.what]
+note = "A challenge is a random text a passkey has to sign, and is good for a while."
+message = "The challenge is not good at this time."
+
+[explained.expired.todo]
+note = "A ceremony is one registration of a passkey, or one sign-in with it."
+message = "Begin the ceremony again."
+
+[explained.models_expired.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata of the authenticator models is overdue."
+
+[explained.models_expired.todo]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. The relying party is the site or the application people sign in at."
+message = "Fetch the metadata again, and build the relying party with what it lists."
+
+[explained.unverifiable.what]
+note = "A key checks the signature a passkey made."
+message = "The signature could not be checked."
+
+[explained.unverifiable.todo]
+note = "The verifier is the part of the program that checks signatures. The relying party is the site or the application people sign in at."
+message = "Hand over a verifier that checks every algorithm the relying party takes."
+
+[explained.metadata.untaken]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "No list of models was read from it, and the one held stands as it did."
+
+[explained.metadata.unanswered.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata service did not answer."
+
+[explained.metadata.unanswered.todo]
+note = "Here is the machine or the platform the application runs on."
+message = "Check that it can be reached from here, then try again."
+
+[explained.metadata.answered.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata service answered with no metadata."
+
+[explained.metadata.answered.todo]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "Check the address metadata is fetched from, and try again later."
+
+[explained.metadata.too_long.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata is longer than is read."
+
+[explained.metadata.too_long.todo]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "Check that the address is the metadata service's, which answers with some ten megabytes."
+
+[explained.metadata.chain.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The certificates of the metadata are not taken."
+
+[explained.metadata.chain.todo]
+note = "A root is a certificate that is trusted for itself; a revocation list names the certificates that no longer are."
+message = "Give the roots of the service that signs it, and see that the revocation lists of its authorities can be fetched."
+
+[explained.metadata.signer.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata is signed by another than the metadata service."
+
+[explained.metadata.signer.todo]
+note = "A certificate is made out to the name of whoever holds it."
+message = "Give the name the service's certificate is made out to, and fetch the metadata from that service."
+
+[explained.metadata.stale.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata is not the newest there is."
+
+[explained.metadata.stale.todo]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "Fetch it from the service itself rather than from a copy, and see that this machine's clock is right."
+
+[explained.metadata.unread.what]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "The metadata cannot be read, or its signature does not hold."
+
+[explained.metadata.unread.todo]
+note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes."
+message = "Fetch it again, whole, as the service serves it."

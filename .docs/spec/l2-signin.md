@@ -299,4 +299,6 @@ The others are in [L2 engines](l2.md),
   `root_of_trust`, `android_app`,
   `attestation_signature`,
   `revoked`, `chain`, `no_root`, `signature`, `counter`, `unverifiable`. With the `problem` feature an
-  error explains itself.
+  error explains itself. What each says is a message of the crate's catalog, and
+  `said()` its id, the words of a key, a certificate, a chain or the verifier
+  private in it.

@@ -2,6 +2,7 @@ use std::error::Error as _;
 use std::time::Duration;
 
 use lunarlight_http::HttpError;
+use lunarlight_said::Says as _;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -31,6 +32,9 @@ fn each_kind_has_its_own_name_and_says_what_is_wrong() {
         let error = MetadataError::new(kind);
         assert_eq!((error.reason(), error.kind()), (kind, name));
         assert_eq!(error.to_string(), kind.to_string());
+        let id = format!("webauthn.metadata.{name}");
+        assert_eq!(kind.said().id(), id);
+        assert_eq!(error.said().id(), id);
         assert!(error.source().is_none());
         assert_eq!(error.chain_error(), None);
         assert!(!said.contains(&kind.to_string()), "{name}");
@@ -54,6 +58,10 @@ fn a_chain_or_a_service_that_refused_says_its_own_reason() {
     assert_eq!(error.reason(), MetadataKind::Answered);
     assert_eq!((error.status(), error.retry_after()), (Some(429), wait));
     assert!(error.to_string().ends_with(" (429)"), "{error}");
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"webauthn.part.status","arguments":{"what":{"id":"webauthn.metadata.answered","arguments":{}},"status":429}}"#
+    );
     let url = SecretText::plain("https://mds.example/");
     let silent = HttpError::new(UnansweredKind::TimedOut, &url, "no answer");
     let error = MetadataError::from(silent.clone());
@@ -61,4 +69,13 @@ fn a_chain_or_a_service_that_refused_says_its_own_reason() {
     assert_eq!(error.reason(), timed_out);
     assert_eq!(error.unanswered_by(), Some(&silent));
     assert_eq!(error.source().unwrap().to_string(), silent.to_string());
+    // What the client said is for whoever runs it, and in no JSON.
+    assert_eq!(
+        error.to_string(),
+        format!("the metadata service did not answer: {silent}")
+    );
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"webauthn.because","arguments":{"what":{"id":"webauthn.metadata.unanswered","arguments":{}},"reason":null}}"#
+    );
 }

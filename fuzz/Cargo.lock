@@ -1808,6 +1808,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-named",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "serde_json",
 ]
