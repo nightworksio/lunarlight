@@ -74,6 +74,16 @@ def version(lock: str, name: str) -> str:
     return found[1]
 
 
+def known(asked: list[str]) -> list[str]:
+    """The languages of LANGUAGES that `asked` names, in the order asked, or
+    all of them where it names none: each the list's own name, and never the
+    argument, as it goes into a command and into the name of a directory."""
+    if none := [language for language in asked if language not in LANGUAGES]:
+        raise SystemExit(f"locale-sizes: {len(none)} of the languages asked for are none of {', '.join(LANGUAGES)}")
+    chosen = [language for one in asked for language in LANGUAGES if language == one]
+    return list(dict.fromkeys(chosen)) or LANGUAGES
+
+
 def growing(languages: list[str]) -> list[list[str]]:
     """The first of `languages`, the first two, the first four and so on,
     and all of them."""
@@ -180,7 +190,7 @@ def written(text: str) -> None:
 
 
 def main() -> None:
-    languages = sys.argv[1:] or LANGUAGES
+    languages = known(sys.argv[1:])
     lock = (ROOT / LOCK).read_text()
     tools(lock)
     bindgen = version(lock, "wasm-bindgen")

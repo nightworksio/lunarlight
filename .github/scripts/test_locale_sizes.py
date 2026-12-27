@@ -12,6 +12,13 @@ class Sizes(unittest.TestCase):
         self.assertEqual(locale_sizes.growing(["en", "nl", "de"]), [["en"], ["en", "nl"], ["en", "nl", "de"]])
         self.assertEqual([len(some) for some in locale_sizes.growing(locale_sizes.LANGUAGES)], [1, 2, 4, 6])
 
+    def test_a_language_is_one_of_the_list(self):
+        self.assertEqual(locale_sizes.known([]), locale_sizes.LANGUAGES)
+        self.assertEqual(locale_sizes.known(["ja", "en", "ja"]), ["ja", "en"])
+        for asked in (["en", "xx"], ["../en"], ["--help"], [""]):
+            with self.assertRaises(SystemExit):
+                locale_sizes.known(asked)
+
     def test_each_part_is_built_with_features_the_crate_has(self):
         crate = (locale_sizes.ROOT / "crates/lunarlight-messageformat/Cargo.toml").read_text()
         for features in locale_sizes.PARTS.values():
