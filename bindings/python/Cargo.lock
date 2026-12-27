@@ -831,6 +831,7 @@ name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-said",
  "lunarlight-unicode",
 ]
 
@@ -893,6 +894,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "lunarlight-said"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-schema"

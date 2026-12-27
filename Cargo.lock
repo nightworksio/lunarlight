@@ -3058,6 +3058,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-unicode",
  "serde",

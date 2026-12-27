@@ -1,11 +1,13 @@
 //! Why a text is not a language tag, or not one that can be used.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is not a language tag.
 ///
 /// It may hold a part of the text, which can be anything: the message
-/// escapes it.
+/// escapes it, and what the error says in no language keeps it private.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TagError {
@@ -66,35 +68,21 @@ impl TagError {
     }
 }
 
-impl fmt::Display for TagError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl TagError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLong => write!(
-                f,
-                "the language tag is longer than {} bytes",
-                crate::Tag::MOST_BYTES
-            ),
-            Self::NotUtf8 => f.write_str("the language tag is not UTF-8"),
-            Self::Malformed { subtag } => {
-                write!(f, "{subtag:?} cannot be where it is in a language tag")
-            }
-            Self::Repeated { subtag } => write!(f, "{subtag:?} is in the language tag twice"),
-            Self::Unregistered { subtag } => {
-                write!(f, "{subtag:?} is not in the registry of language subtags")
-            }
-            Self::Unspellable { part } => write!(
-                f,
-                "{part:?} cannot be said both in a language tag and in that spelling"
-            ),
-            Self::NoLikelySubtags { language } => {
-                write!(
-                    f,
-                    "no script or region is known to be likely for {language:?}"
-                )
-            }
+            Self::TooLong => messages::tag_too_long(crate::Tag::MOST_BYTES),
+            Self::NotUtf8 => messages::tag_not_utf8(),
+            Self::Malformed { subtag } => messages::tag_malformed(subtag),
+            Self::Repeated { subtag } => messages::tag_repeated(subtag),
+            Self::Unregistered { subtag } => messages::tag_unregistered(subtag),
+            Self::Unspellable { part } => messages::tag_unspellable(part),
+            Self::NoLikelySubtags { language } => messages::tag_no_likely_subtags(language),
         }
     }
 }
+
+lunarlight_said::says!(TagError);
 
 impl std::error::Error for TagError {}
 

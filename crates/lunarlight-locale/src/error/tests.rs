@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 #[test]
@@ -65,5 +67,22 @@ fn each_kind_is_named_in_snake_case() {
             "unspellable",
             "no_likely_subtags"
         ]
+    );
+}
+
+/// A part of a stranger's text is in the sentence, and in nothing that
+/// leaves for whoever reads it in another language.
+#[test]
+fn what_a_tag_is_refused_for_is_kept_private() {
+    let error = TagError::Malformed {
+        subtag: "x_y".to_owned(),
+    };
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"locale.tag.malformed","arguments":{"subtag":null}}"#
+    );
+    assert_eq!(
+        TagError::TooLong.said().json(),
+        r#"{"id":"locale.tag.too_long","arguments":{"most":128}}"#
     );
 }

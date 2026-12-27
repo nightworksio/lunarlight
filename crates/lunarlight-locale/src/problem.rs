@@ -2,35 +2,30 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::TagError;
-
-/// What it means that a text is not a language tag.
-const UNREAD: &str = "No language can be read from it.";
+use crate::{TagError, messages};
 
 impl Explain for TagError {
     fn explain(&self, code: Code) -> Problem {
+        let unread = messages::explained_means_unread();
         let (means, todo) = match self {
-            Self::TooLong => (UNREAD, "Use a shorter tag, such as nl or nl-BE."),
-            Self::NotUtf8 => (UNREAD, "Send the tag as UTF-8 text, such as nl or nl-BE."),
-            Self::Malformed { .. } => (
-                UNREAD,
-                "Write the tag with hyphens between its parts, such as nl or nl-BE.",
-            ),
-            Self::Repeated { .. } => (UNREAD, "Leave one of the two out."),
+            Self::TooLong => (unread, messages::explained_todo_too_long()),
+            Self::NotUtf8 => (unread, messages::explained_todo_not_utf8()),
+            Self::Malformed { .. } => (unread, messages::explained_todo_malformed()),
+            Self::Repeated { .. } => (unread, messages::explained_todo_repeated()),
             Self::Unregistered { .. } => (
-                "The tag is written as one, and names something that does not exist.",
-                "Check the spelling of that part of the tag.",
+                messages::explained_means_unregistered(),
+                messages::explained_todo_unregistered(),
             ),
             Self::Unspellable { .. } => (
-                "The language tag and the other system cannot say the same thing.",
-                "Leave that part out, or keep the language as a tag.",
+                messages::explained_means_unspellable(),
+                messages::explained_todo_unspellable(),
             ),
             Self::NoLikelySubtags { .. } => (
-                "Nothing is known of how or where the language is written.",
-                "Write the tag with its script and region, such as sr-Latn-RS.",
+                messages::explained_means_no_likely_subtags(),
+                messages::explained_todo_no_likely_subtags(),
             ),
         };
-        Problem::new(code, "The language tag cannot be used.", means, todo)
+        Problem::saying(code, &messages::explained_what(), &means, &todo)
             .with_detail(&self.to_string())
     }
 }
@@ -40,6 +35,9 @@ mod tests {
     use crate::Tag;
 
     use super::*;
+
+    /// What it means that a text is not a language tag.
+    const UNREAD: &str = "No language can be read from it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -95,6 +93,8 @@ mod tests {
         let problem = error.explain(NO_LANGUAGE);
         assert_eq!(problem.detail(), Some("the language tag is not UTF-8"));
         assert_eq!(problem.means(), UNREAD);
+        let said = problem.said().unwrap();
+        assert_eq!(said.means().id(), "locale.explained.means.unread");
         assert_eq!(
             problem.todo(),
             "Send the tag as UTF-8 text, such as nl or nl-BE."

@@ -58,6 +58,9 @@ mod direction;
 mod error;
 mod fallback;
 mod likely;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod names;
 #[cfg(feature = "problem")]
 mod problem;

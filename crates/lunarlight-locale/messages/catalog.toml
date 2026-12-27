@@ -1,0 +1,14 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "locale"
+
+[features]
+explained = ["problem"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/locale/src/messages.ts"
+groups = ["tag"]
