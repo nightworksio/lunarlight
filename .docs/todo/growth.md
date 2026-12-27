@@ -134,9 +134,13 @@ pull request of its own or a stack of them.
       code itself means.** (agent: `lunarlight-extractor`, L) With them,
       a mark for a detail withheld, and a wire form an application
       chooses.
-- [ ] **P9.146 `webauthn`: the FIDO Metadata Service, and roots for each
-      model.** (agent: `lunarlight-extractor`, L) With them, App Attest
-      without the caller's key id.
+- [x] **P9.146 `webauthn`: the FIDO Metadata Service, and roots for each
+      model.** (agent: `lunarlight-extractor`, L) `Models` holds an
+      attestation to the roots of the model it names and refuses one
+      reported revoked or compromised, `MetadataService` fetches and checks
+      FIDO's metadata, its certificates against their revocation lists, and
+      App Attest takes an attestation without the caller's key id, in Rust
+      and TypeScript, with vectors.
 - [x] **P9.147 `crypto`: a leaf under a CA with name constraints, a
       PKCS#12 bundle read, and the names of a certificate.** (agent:
       `lunarlight-extractor`, L) A chain is held to the name constraints of
