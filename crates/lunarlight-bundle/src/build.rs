@@ -136,10 +136,76 @@ struct Said {
     filenames: Vec<PathBuf>,
 }
 
-/// The target of a crate cargo built.
-#[derive(Deserialize)]
+/// A target of a crate: its library, or one of its binaries.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 struct Target {
     name: String,
+    #[serde(default)]
+    kind: Vec<String>,
+}
+
+impl Target {
+    /// Whether cargo says it is of `kind`.
+    fn is(&self, kind: &str) -> bool {
+        self.kind.iter().any(|it| it == kind)
+    }
+
+    /// Whether it is a library that is built for other crates alone.
+    fn is_library(&self) -> bool {
+        let kinds = ["lib", "rlib", "dylib", "staticlib", "proc-macro"];
+        kinds.iter().any(|kind| self.is(kind))
+    }
+}
+
+/// What cargo says of a workspace.
+#[derive(Deserialize)]
+struct Workspace {
+    packages: Vec<Package>,
+}
+
+/// A crate of a workspace.
+#[derive(Deserialize)]
+struct Package {
+    name: String,
+    targets: Vec<Target>,
+}
+
+/// The target `options` ask for, of the workspace of which cargo `said` what
+/// is in it; or in plain words why there is none, which cargo tells only as
+/// it builds, and of a library that makes no module not at all.
+fn asked_for(said: &str, options: &Options) -> Result<Target, String> {
+    let workspace: Workspace = serde_json::from_str(said)
+        .map_err(|error| format!("what cargo says of the workspace is not read: {error}"))?;
+    let package = &options.package;
+    let mut packages = workspace.packages.into_iter();
+    let targets = packages
+        .find(|it| it.name == *package)
+        .ok_or_else(|| format!("the workspace has no crate `{package}`"))?
+        .targets;
+    let found = targets.iter().find(|target| match &options.binary {
+        Some(name) => target.is("bin") && target.name == *name,
+        None => target.is("cdylib"),
+    });
+    if let Some(found) = found {
+        return Ok(found.clone());
+    }
+    let why = match &options.binary {
+        Some(name) => format!("`{package}` has no binary `{name}`"),
+        None if targets.iter().any(Target::is_library) => {
+            format!("the library of `{package}` is no `cdylib`")
+        }
+        None => format!("`{package}` has no library"),
+    };
+    let binaries = targets.iter().filter(|target| target.is("bin"));
+    let binaries: Vec<String> = binaries.map(|it| format!("`{}`", it.name)).collect();
+    Err(if binaries.is_empty() {
+        why
+    } else {
+        format!(
+            "{why}, and --bin names a binary of it: {}",
+            binaries.join(", ")
+        )
+    })
 }
 
 /// The module cargo compiles the crate to.
@@ -155,6 +221,16 @@ fn compile(options: &Options, programs: &Programs, cargo_home: &Path) -> Result<
             options.directory.display()
         ))
     })?;
+    let cargo = programs.find(Step::Compile, "cargo")?;
+    let asked = ["metadata", "--no-deps", "--locked", "--format-version", "1"];
+    let said = run(
+        Step::Compile,
+        &cargo,
+        &asked.map(OsStr::new),
+        &directory,
+        &[],
+    )?;
+    let target = asked_for(&said, options).map_err(failed)?;
     let rustc = programs.find(Step::Compile, "rustc")?;
     let asked = [OsStr::new("--print"), OsStr::new("sysroot")];
     let sysroot = run(Step::Compile, &rustc, &asked, &directory, &[])?;
@@ -183,32 +259,30 @@ fn compile(options: &Options, programs: &Programs, cargo_home: &Path) -> Result<
         TARGET,
         "--package",
         &options.package,
-        "--lib",
         "--message-format",
         "json-render-diagnostics",
     ];
+    match &options.binary {
+        Some(name) => arguments.extend(["--bin", name]),
+        None => arguments.push("--lib"),
+    }
     if !options.features.is_empty() {
         arguments.extend(["--features", &options.features]);
     }
     let arguments: Vec<&OsStr> = arguments.iter().map(OsStr::new).collect();
-    let cargo = programs.find(Step::Compile, "cargo")?;
     let said = run(Step::Compile, &cargo, &arguments, &directory, &variables)?;
-    module(&said, &options.package)
+    module(&said, &target)
         .ok_or_else(|| failed(format!("cargo built no module of `{}`", options.package)))
 }
 
-/// The module of `package` among what cargo `said` it built.
-fn module(said: &str, package: &str) -> Option<PathBuf> {
-    let library = package.replace('-', "_");
+/// The module of `target` among what cargo `said` it built. A binary and the
+/// library it uses may have one name, and each a module of its own.
+fn module(said: &str, target: &Target) -> Option<PathBuf> {
     let lines = said
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok());
     let built = lines.filter(|said: &Said| {
-        let named = said
-            .target
-            .as_ref()
-            .map(|target| target.name.replace('-', "_"));
-        said.reason == "compiler-artifact" && named.as_deref() == Some(library.as_str())
+        said.reason == "compiler-artifact" && said.target.as_ref() == Some(target)
     });
     built
         .flat_map(|said| said.filenames)
@@ -296,25 +370,104 @@ fn held_to(budget: Option<usize>, made: &Assembled) -> Result<(), Failed> {
 mod tests {
     use super::*;
 
+    fn target(name: &str, kinds: &[&str]) -> Target {
+        Target {
+            name: name.to_owned(),
+            kind: kinds.iter().map(|kind| (*kind).to_owned()).collect(),
+        }
+    }
+
     #[test]
-    fn the_module_is_the_one_of_the_crate_asked_for() {
+    fn the_module_is_the_one_of_the_target_asked_for() {
         let said = concat!(
             "not JSON\n",
-            r#"{"reason":"compiler-artifact","target":{"name":"other"},"filenames":["/t/other.wasm"]}"#,
+            r#"{"reason":"compiler-artifact","target":{"name":"other","kind":["cdylib"]},"filenames":["/t/other.wasm"]}"#,
             "\n",
             r#"{"reason":"build-script-executed","package_id":"x"}"#,
             "\n",
-            r#"{"reason":"compiler-message","target":{"name":"notes_page"},"filenames":["/t/no.wasm"]}"#,
+            r#"{"reason":"compiler-message","target":{"name":"notes","kind":["cdylib"]},"filenames":["/t/no.wasm"]}"#,
             "\n",
-            r#"{"reason":"compiler-artifact","target":{"name":"notes-page"},"filenames":["/t/libnotes_page.rlib","/t/notes_page.wasm"]}"#,
+            r#"{"reason":"compiler-artifact","target":{"name":"notes","kind":["cdylib"]},"filenames":["/t/libnotes.rlib","/t/deps/notes.wasm"]}"#,
+            "\n",
+            r#"{"reason":"compiler-artifact","target":{"name":"notes","kind":["bin"]},"filenames":["/t/notes.wasm"]}"#,
             "\n",
             r#"{"reason":"build-finished","success":true}"#,
         );
-        assert_eq!(
-            module(said, "notes-page"),
-            Some("/t/notes_page.wasm".into())
-        );
-        assert_eq!(module(said, "none"), None);
+        let of = |name: &str, kind: &str| module(said, &target(name, &[kind]));
+        assert_eq!(of("notes", "cdylib"), Some("/t/deps/notes.wasm".into()));
+        assert_eq!(of("notes", "bin"), Some("/t/notes.wasm".into()));
+        assert_eq!(of("none", "bin"), None);
+    }
+
+    #[test]
+    fn a_target_the_crate_has_not_is_refused_in_plain_words() {
+        let said = r#"{"packages": [
+            {"name": "other", "targets": [{"name": "page", "kind": ["bin"]}]},
+            {"name": "both", "targets": [
+                {"name": "both", "kind": ["cdylib", "rlib"]},
+                {"name": "both", "kind": ["bin"]},
+                {"name": "more", "kind": ["bin"]}
+            ]},
+            {"name": "library", "targets": [
+                {"name": "library", "kind": ["lib"]},
+                {"name": "build-script-build", "kind": ["custom-build"]}
+            ]},
+            {"name": "binary", "targets": [{"name": "page", "kind": ["bin"]}]},
+            {"name": "beside", "targets": [
+                {"name": "beside", "kind": ["rlib"]},
+                {"name": "page", "kind": ["bin"]}
+            ]}
+        ]}"#;
+        let asked = |package: &str, binary: Option<&str>| {
+            let options = Options {
+                package: package.to_owned(),
+                binary: binary.map(str::to_owned),
+                ..Options::default()
+            };
+            asked_for(said, &options)
+        };
+        assert_eq!(asked("both", None), Ok(target("both", &["cdylib", "rlib"])));
+        assert_eq!(asked("both", Some("both")), Ok(target("both", &["bin"])));
+        assert_eq!(asked("both", Some("more")), Ok(target("more", &["bin"])));
+        for (package, binary, why) in [
+            ("none", None, "the workspace has no crate `none`"),
+            ("library", None, "the library of `library` is no `cdylib`"),
+            (
+                "library",
+                Some("library"),
+                "`library` has no binary `library`",
+            ),
+            (
+                "binary",
+                None,
+                "`binary` has no library, and --bin names a binary of it: `page`",
+            ),
+            (
+                "beside",
+                None,
+                "the library of `beside` is no `cdylib`, and --bin names a binary of it: `page`",
+            ),
+            (
+                "both",
+                Some("page"),
+                "`both` has no binary `page`, and --bin names a binary of it: `both`, `more`",
+            ),
+        ] {
+            assert_eq!(asked(package, binary), Err(why.to_owned()));
+        }
+        let unread = asked_for("{}", &Options::default()).unwrap_err();
+        let begins = "what cargo says of the workspace is not read: ";
+        assert!(unread.starts_with(begins), "{unread}");
+    }
+
+    #[test]
+    fn each_kind_of_a_library_for_other_crates_is_one() {
+        for kind in ["lib", "rlib", "dylib", "staticlib", "proc-macro"] {
+            assert!(target("a", &[kind]).is_library(), "{kind}");
+        }
+        for kind in ["bin", "example", "test", "bench", "custom-build"] {
+            assert!(!target("a", &[kind]).is_library(), "{kind}");
+        }
     }
 
     #[test]

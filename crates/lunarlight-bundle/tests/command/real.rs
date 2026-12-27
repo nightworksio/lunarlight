@@ -1,7 +1,7 @@
 //! The command over the real tools: a small crate built twice, its module run
 //! and its list served, and what each pin names held to its hash.
 //!
-//! Each test needs the network, and the first the wasm32 target and Deno, so
+//! Each test needs the network, and the first two the wasm32 target and Deno, so
 //! none runs unless it is asked for, as CI's job `deno-kv` does.
 
 use std::collections::BTreeMap;
@@ -62,6 +62,29 @@ const GREET: &str = r#"import { greeted } from "/assets/notes.js";
 document.getElementById("greeting").textContent = greeted("you");
 "#;
 
+/// An app that is a binary, whose `main` does all there is.
+const BINARY: &str = r#"//! A page that says hello as it starts.
+
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console)]
+    fn log(text: &str);
+}
+
+fn main() {
+    log("hello from main");
+}
+"#;
+
+/// Starts the app of the page `Deno.args[0]` holds, by the script it names.
+const STARTING: &str = r#"const directory = `file://${Deno.args[0]}/`;
+const page = await Deno.readTextFile(new URL("index.html", directory));
+const [, start] = /<script type="module" src="\/([^"]+)">/.exec(page);
+await import(new URL(start, directory).href);
+"#;
+
 /// Runs the script a build wrote to start its app, as its page does, and says
 /// what the app answers.
 const SCRIPT: &str = r#"const directory = `file://${Deno.args[0]}/`;
@@ -83,21 +106,27 @@ fn ran(command: &mut Command) -> String {
     String::from_utf8(ended.stdout).unwrap()
 }
 
-/// Writes the crate and its page below `at` of `scratch`, locked to what this
-/// repository is.
+/// Writes the crate of the library and its page below `at` of `scratch`.
 fn written(scratch: &Scratch, at: &str) {
+    let files = [
+        ("Cargo.toml", MANIFEST),
+        ("src/lib.rs", CRATE),
+        ("web/index.html", PAGE),
+        ("web/greet.js", GREET),
+        ("web/style.css", "p { margin: 0 }"),
+        ("web/robots.txt", "User-agent: *"),
+    ];
+    locked(scratch, at, &files);
+}
+
+/// Writes the crate of `files` below `at` of `scratch`, locked to what this
+/// repository is.
+fn locked(scratch: &Scratch, at: &str, files: &[(&str, &str)]) {
     let lock = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock");
     let lock = std::fs::read(lock).unwrap();
-    for (name, bytes) in [
-        ("Cargo.toml", MANIFEST.as_bytes()),
-        ("Cargo.lock", lock.as_slice()),
-        ("src/lib.rs", CRATE.as_bytes()),
-        ("web/index.html", PAGE.as_bytes()),
-        ("web/greet.js", GREET.as_bytes()),
-        ("web/style.css", b"p { margin: 0 }".as_slice()),
-        ("web/robots.txt", b"User-agent: *".as_slice()),
-    ] {
-        scratch.write(format!("{at}/{name}"), bytes).unwrap();
+    scratch.write(format!("{at}/Cargo.lock"), lock).unwrap();
+    for (name, text) in files {
+        scratch.write(format!("{at}/{name}"), text).unwrap();
     }
     // The versions stay, and what this crate does not use goes, so that the
     // build finds the lock file whole.
@@ -174,6 +203,45 @@ fn a_crate_is_the_same_bytes_wherever_it_is_built_and_runs() {
         .arg(scratch.path().join("run.mjs"))
         .arg(out));
     assert_eq!(said, "hello you!\n");
+}
+
+#[test]
+#[ignore = "it needs the network, the wasm32-unknown-unknown target and deno"]
+fn a_crate_that_is_a_binary_starts_by_its_main() {
+    let scratch = Scratch::new("bundle-real-binary").unwrap();
+    let manifest = MANIFEST.replace("[lib]\ncrate-type = [\"cdylib\"]\n", "");
+    let page = "<script type=\"module\" src=\"/notes_page.js\"></script>";
+    let files = [
+        ("Cargo.toml", manifest.as_str()),
+        ("src/main.rs", BINARY),
+        ("web/index.html", page),
+    ];
+    locked(&scratch, "one", &files);
+    let bundle = |more: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_lunarlight-bundle"))
+            .args(["--package", "notes-page", "--directory", "one"])
+            .args(["--page", "one/web/index.html", "--tools", "tools"])
+            .args(["--out", "dist"])
+            .args(more)
+            .current_dir(scratch.path())
+            .env_remove("CARGO_TARGET_DIR")
+            .output()
+            .unwrap()
+    };
+    let refused = String::from_utf8(bundle(&[]).stderr).unwrap();
+    let why = "`notes-page` has no library, and --bin names a binary of it: `notes-page`";
+    assert!(refused.contains(why), "{refused}");
+    let built = bundle(&["--bin", "notes-page"]);
+    let wrong = String::from_utf8_lossy(&built.stderr);
+    assert!(built.status.success(), "{wrong}");
+
+    scratch.write("run.mjs", STARTING).unwrap();
+    let out = scratch.path().join("dist").canonicalize().unwrap();
+    let said = ran(Command::new("deno")
+        .args(["run", "--no-config", "--allow-read"])
+        .arg(scratch.path().join("run.mjs"))
+        .arg(out));
+    assert_eq!(said, "hello from main\n");
 }
 
 /// Each platform's build is held to its pin here, on whichever this is: a

@@ -28,6 +28,14 @@ if [ "$1" = --version ]; then echo "wasm-opt version 134 (version_134.a)"; exit 
 
 const PAGE: &str = "<script type=\"module\" src=\"/notes.js\"></script>";
 
+/// What cargo says of a workspace whose crate is a library that is a module,
+/// and a binary beside it.
+const METADATA: &str = r#"if [ "$1" = metadata ]; then
+echo '{"packages":[{"name":"notes-page","targets":[{"name":"notes_page","kind":["cdylib"]},{"name":"page","kind":["bin"]}]}]}'
+exit 0
+fi
+"#;
+
 /// A workspace with its page, and the programs a build runs, below one
 /// directory.
 struct Stage(Scratch);
@@ -50,9 +58,9 @@ impl Stage {
         stage.program(
             "cargo",
             &format!(
-                "#!/bin/sh\n/bin/mkdir -p '{target}'\nprintf 'a module' > '{target}/notes_page.wasm'\n\
+                "#!/bin/sh\n{METADATA}/bin/mkdir -p '{target}'\nprintf 'a module' > '{target}/notes_page.wasm'\n\
                  printf '%s\\n' \"$*\" \"$CARGO_ENCODED_RUSTFLAGS\" \"$CARGO_PROFILE_RELEASE_OPT_LEVEL\" > '{target}/asked'\n\
-                 echo '{{\"reason\":\"compiler-artifact\",\"target\":{{\"name\":\"notes_page\"}},\"filenames\":[\"{target}/notes_page.wasm\"]}}'\n"
+                 echo '{{\"reason\":\"compiler-artifact\",\"target\":{{\"name\":\"notes_page\",\"kind\":[\"cdylib\"]}},\"filenames\":[\"{target}/notes_page.wasm\"]}}'\n"
             ),
         );
         stage
@@ -189,7 +197,7 @@ fn a_crate_is_built_into_the_files_a_server_serves() {
     let asked: Vec<&str> = asked.lines().collect();
     assert_eq!(
         asked[0],
-        "build --locked --release --target wasm32-unknown-unknown --package notes-page --lib --message-format json-render-diagnostics --features a,b"
+        "build --locked --release --target wasm32-unknown-unknown --package notes-page --message-format json-render-diagnostics --lib --features a,b"
     );
     let root = |path: &str| stage.0.path().join(path).display().to_string();
     let flags = [
@@ -204,6 +212,27 @@ fn a_crate_is_built_into_the_files_a_server_serves() {
     let before = stage.read("dist/list.json");
     assert_eq!(stage.build(&["--features", "a,b"]).0, Some(0));
     assert_eq!(stage.read("dist/list.json"), before);
+}
+
+#[test]
+fn an_app_that_is_a_binary_is_built_where_it_is_named() {
+    let stage = Stage::new("bundle-binary");
+    let cargo = String::from_utf8(stage.read("bin/cargo")).unwrap();
+    let library = r#""target":{"name":"notes_page","kind":["cdylib"]}"#;
+    assert!(cargo.contains(library), "{cargo}");
+    let binary = cargo.replace(library, r#""target":{"name":"page","kind":["bin"]}"#);
+    stage.program("cargo", &binary);
+    let (code, _, wrong) = stage.build(&["--bin", "page"]);
+    assert_eq!((code, wrong.as_str()), (Some(0), ""));
+    let asked = String::from_utf8(stage.read("target/asked")).unwrap();
+    let asked = asked.lines().next().unwrap();
+    assert!(asked.ends_with(" --bin page"), "{asked}");
+
+    let other = Stage::new("bundle-no-binary");
+    let ended = other.build(&["--bin", "app"]);
+    let why = "`notes-page` has no binary `app`, and --bin names a binary of it: `page`";
+    failed(&other, &ended, "compile", why);
+    assert!(!other.holds("target/asked"));
 }
 
 #[test]
@@ -371,13 +400,19 @@ fn each_step_that_fails_is_named_with_what_to_do() {
     for (program, script, step, why) in [
         (
             "cargo",
-            "#!/bin/sh\necho 'error: E0308' >&2\nexit 101\n",
+            "#!/bin/sh\necho 'error: no manifest' >&2\nexit 101\n",
+            "compile",
+            "error: no manifest",
+        ),
+        (
+            "cargo",
+            format!("#!/bin/sh\n{METADATA}echo 'error: E0308' >&2\nexit 101\n").as_str(),
             "compile",
             "error: E0308",
         ),
         (
             "cargo",
-            "#!/bin/sh\necho '{}'\n",
+            format!("#!/bin/sh\n{METADATA}echo '{{}}'\n").as_str(),
             "compile",
             "cargo built no module of `notes-page`",
         ),

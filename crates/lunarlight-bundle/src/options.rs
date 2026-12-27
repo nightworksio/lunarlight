@@ -12,9 +12,11 @@ Makes a crate for the browser into the files that are served.
 
 usage: lunarlight-bundle --package <crate> --page <file> --out <directory> [options]
 
-  --package <crate>       the crate, a cdylib over wasm-bindgen
+  --package <crate>       the crate, over wasm-bindgen: a library that is a
+                          cdylib, or a binary
   --page <file>           the page, which loads the app's script `/<name>.js`
   --out <directory>       where the files and their list are written
+  --bin <name>            the binary of the crate that is the app (its library)
   --name <name>           what the app is called (the crate's name)
   --under <path>          the directory the app's scripts and its module are
                           served from, such as /assets/ (beside the page)
@@ -34,6 +36,9 @@ usage: lunarlight-bundle --package <crate> --page <file> --out <directory> [opti
 pub struct Options {
     /// The crate.
     pub package: String,
+    /// The binary of the crate that is the app: its library where none is
+    /// said.
+    pub binary: Option<String>,
     /// The file of the page.
     pub page: PathBuf,
     /// Where the files are written.
@@ -90,6 +95,7 @@ impl Options {
                 "--package" => options.package.clone_from(value),
                 "--page" => options.page = value.into(),
                 "--out" => options.out = value.into(),
+                "--bin" => options.binary = Some(value.clone()),
                 "--name" => options.name.clone_from(value),
                 "--under" => value.trim_matches('/').clone_into(&mut options.under),
                 "--features" => options.features.clone_from(value),
@@ -200,6 +206,8 @@ mod tests {
         let options = beside(&[
             "--name",
             "notes",
+            "--bin",
+            "page",
             "--under",
             "/static/app/",
             "--asset",
@@ -225,6 +233,7 @@ mod tests {
             ("notes", "a,b")
         );
         assert_eq!(options.under, "static/app");
+        assert_eq!(options.binary.as_deref(), Some("page"));
         let files = |files: &BTreeMap<String, PathBuf>| {
             let files = files.iter();
             files

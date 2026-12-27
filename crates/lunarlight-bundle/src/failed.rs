@@ -65,7 +65,7 @@ impl Step {
                 "Put the tool on the PATH at the version it is pinned at, or let the command download it; --pins names other pins."
             }
             Self::Compile => {
-                "Mend what cargo says. The crate needs `crate-type = [\"cdylib\"]` under its `[lib]`, and rustup the target wasm32-unknown-unknown."
+                "Mend what cargo says. A library needs `crate-type = [\"cdylib\"]` under its `[lib]`, a binary is named with --bin, and rustup needs the target wasm32-unknown-unknown."
             }
             Self::Bind => {
                 "Give the crate the wasm-bindgen the command is pinned at, `=` its version, or name the pin of the crate's with --pins."

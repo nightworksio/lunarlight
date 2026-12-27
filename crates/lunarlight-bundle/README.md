@@ -80,6 +80,10 @@ path of it.
 
 ## How the crate is compiled
 
+The app is the library of the crate, a `cdylib`, or the binary `--bin`
+names, whose `main` runs as the app starts. A crate that has not the one
+asked for is refused before anything is compiled, with those it has.
+
 Small and as one module, with the flags of `rustc` the command's own: they
 take the machine's paths out of it. cargo reads flags from one place alone,
 so `RUSTFLAGS` and the `rustflags` of a `.cargo/config.toml` are passed
