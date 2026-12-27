@@ -262,6 +262,28 @@ fn an_ended_session_is_gone_and_its_cookie_cleared() {
 }
 
 #[test]
+fn a_request_is_signed_out_by_the_cookie_it_carries_or_as_it_is() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let here = started(&ports, &sessions, &HeaderMap::new(), "account-7");
+    let left = |browser: &HeaderMap| run(sessions.sign_out(&ports.kv, &ports.clock, browser));
+    let id = here.cookie().value().expose();
+    let twice = format!("__Host-session={id}; __Host-session=other");
+    let twice = headers(&[("cookie", twice.as_str())]);
+    assert_eq!(left(&twice), Err(SignInRefusal::NoSession));
+    let unknown = headers(&[("cookie", "__Host-session=nobody-s")]);
+    for none in [HeaderMap::new(), unknown] {
+        assert_eq!(left(&none), sessions.cleared());
+    }
+    let browser = carrying(here.cookie());
+    let found = loaded(&ports, &sessions, &browser).unwrap();
+    assert_eq!(found.as_ref(), Some(here.session()));
+    assert_eq!(left(&browser), sessions.cleared());
+    let gone = loaded(&ports, &sessions, &browser);
+    assert_eq!(gone, Err(SignInRefusal::NoSession));
+}
+
+#[test]
 fn a_cookie_twice_or_a_record_that_is_no_session_is_no_session() {
     let ports = Ports::seeded(1);
     let sessions = Sessions::new();

@@ -249,6 +249,8 @@
 //! A sign-out that comes while the session is begun again, before the browser was
 //! handed the new id, ends the session it was begun as: the old record gives way
 //! to a mark that names the new one's hash, and is followed for five minutes.
+//! Sign a person out by [`Sessions::sign_out`], which reads the request's cookie
+//! itself: a route that asks for a session refuses that sign-out.
 //!
 //! # What is kept, and where
 //!

@@ -90,11 +90,13 @@ impl Renews {
 enum Leaves {
     /// By a request that found the session before.
     End,
+    /// By signing out, with the cookie alone.
+    SignOut,
     /// By signing in as somebody else, with the cookie alone.
     SignIn,
 }
 
-const LEAVES: [Leaves; 2] = [Leaves::End, Leaves::SignIn];
+const LEAVES: [Leaves; 3] = [Leaves::End, Leaves::SignOut, Leaves::SignIn];
 
 impl Leaves {
     async fn run<K: Kv>(
@@ -106,6 +108,11 @@ impl Leaves {
         let sessions = Sessions::new();
         match self {
             Self::End => sessions.end(kv, browser.session()).await.map(|_| ()),
+            Self::SignOut => {
+                let cookies = carrying(browser.cookie());
+                let left = sessions.sign_out(kv, &held.clock, &cookies).await;
+                left.map(|_| ())
+            }
             Self::SignIn => {
                 let cookies = carrying(browser.cookie());
                 let other = sessions.proving(kv, "account-8").await?.held();
@@ -335,14 +342,16 @@ fn what_marks_a_session_begun_again_names_no_id_and_is_no_session() {
 fn the_old_id_ends_the_new_session_for_five_minutes_alone() {
     let lasts = FOLLOWED.as_secs();
     for (later, stands) in [(lasts - 1, false), (lasts, true)] {
-        let (ports, here) = signed_in();
-        let next = run(Renews::Rotate.run(&ports.kv, &ports, here.session())).unwrap();
-        ports.later(later);
-        run(Leaves::SignIn.run(&ports.kv, &ports, &here)).unwrap();
-        assert_eq!(opens(&ports, &next), stands, "{later} seconds later");
-        // A request that found the session as it was ends it at any time.
-        run(Leaves::End.run(&ports.kv, &ports, &here)).unwrap();
-        assert!(!opens(&ports, &next), "{later} seconds later");
+        for leaves in [Leaves::SignOut, Leaves::SignIn] {
+            let (ports, here) = signed_in();
+            let next = run(Renews::Rotate.run(&ports.kv, &ports, here.session())).unwrap();
+            ports.later(later);
+            run(leaves.run(&ports.kv, &ports, &here)).unwrap();
+            assert_eq!(opens(&ports, &next), stands, "{leaves:?}, {later}");
+            // A request that found the session as it was ends it at any time.
+            run(Leaves::End.run(&ports.kv, &ports, &here)).unwrap();
+            assert!(!opens(&ports, &next), "{leaves:?}, {later}");
+        }
     }
 }
 
@@ -489,7 +498,7 @@ fn a_session_read_as_it_was_is_neither_ended_nor_begun_again() {
     for renews in RENEWS {
         let (ports, here) = signed_in();
         let (key, was) = read_before(&ports, &here);
-        run(Leaves::End.run(&ports.kv, &ports, &here)).unwrap();
+        run(Leaves::SignOut.run(&ports.kv, &ports, &here)).unwrap();
         let kv = &ports.kv;
         let refused = run(renews.run(&Behind { kv, key, was }, &ports, here.session()));
         let refused = refused.unwrap_err();

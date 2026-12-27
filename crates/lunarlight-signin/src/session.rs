@@ -603,6 +603,46 @@ impl Sessions {
         self.cleared()
     }
 
+    /// The session the request's `headers` carry ended, as [`end`](Self::end)
+    /// ends one, and the cookie that takes its id away from the browser: for
+    /// the route that signs a person out.
+    ///
+    /// It asks for no [`Session`], which [`load`](Self::load) finds under the
+    /// old id no more once another tab's request began the session again. A
+    /// route that takes one refuses such a sign-out, and the browser is then
+    /// handed the new id with that request's answer. This one ends the session
+    /// it was begun as.
+    ///
+    /// A request that carries no session's cookie, or one that names nothing
+    /// that is kept, is signed out as it is.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NoSession`] where the cookie is there twice, as which
+    /// is the session's is not the request's to say; and
+    /// [`SignInRefusal::Store`] as [`end`](Self::end) says.
+    pub async fn sign_out<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        headers: &HeaderMap,
+    ) -> Result<SetCookie, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        match self.jar.presented(headers) {
+            Presented::Absent => {}
+            Presented::Many => return Err(SignInRefusal::NoSession),
+            Presented::One(id) => {
+                let key = self.place.of_session(&SessionKey::of(id.expose()));
+                let now = whole_second(clock.now());
+                self.ended_from(kv, key, Some(now)).await?;
+            }
+        }
+        self.cleared()
+    }
+
     /// The cookie that takes a session's id away from the browser: for the
     /// answer to a request whose session is no longer kept.
     ///
