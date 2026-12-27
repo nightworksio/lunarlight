@@ -30,7 +30,8 @@ let app = App::new(()).readers(languages).get("/", hello)?;
 
 `Catalogs` takes your catalog and those of the crates whose refusals your
 visitors read. `lunarlight_moth::CATALOGS` is every one the core says a
-refusal by, and `lunarlight_moth_auth::CATALOGS` every one of its sign-in. A
+refusal by, and `lunarlight_moth_auth::CATALOGS` every one of its sign-in.
+`lunarlight-moth-contract` and `lunarlight-moth-files` have a `MESSAGES` each. A
 catalog added later words a message of an earlier one anew, under the same
 id.
 
