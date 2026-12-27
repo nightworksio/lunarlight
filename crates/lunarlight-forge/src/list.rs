@@ -2,11 +2,14 @@
 //! by the cursor a GraphQL connection's page ends at, up to the bounds it
 //! is read within.
 
+use std::fmt;
+
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{
     After, Base, Flow, Method, NextPageError, Plain, Request, Response, Stamped, Step, status,
 };
 use lunarlight_secret::SecretText;
+use lunarlight_secret::withheld::without_credentials;
 use serde_json::Value;
 
 use crate::answer::checked;
@@ -127,12 +130,23 @@ enum Reader<T> {
 }
 
 /// The page after one a listing read, as it is asked for.
-#[derive(Debug)]
 pub(crate) enum Next {
     /// The page at this URL, below the API.
     At(SecretText),
     /// The page of a GraphQL connection after this cursor.
     After(String),
+}
+
+impl fmt::Debug for Next {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::At(url) => f
+                .debug_tuple("At")
+                .field(&url.without_credentials())
+                .finish(),
+            Self::After(cursor) => f.debug_tuple("After").field(cursor).finish(),
+        }
+    }
 }
 
 /// What a listing found: its items in the order the forge listed them,
@@ -216,7 +230,6 @@ impl<T> Listed<T> {
 /// and on Forgejo after any page that lists anything, since Forgejo lists
 /// no more than its operator allows, which may be fewer than were asked
 /// for. A page that lists nothing ends the listing.
-#[derive(Debug)]
 pub struct List<T> {
     api: Api,
     read: Reader<T>,
@@ -235,6 +248,22 @@ pub struct List<T> {
     /// Whether the caller says it is listed the newest made first, where
     /// the forge does not say.
     newest_first: bool,
+}
+
+impl<T: fmt::Debug> fmt::Debug for List<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("List")
+            .field("api", &self.api)
+            .field("read", &self.read)
+            .field("first", &without_credentials(&self.first))
+            .field("url", &self.url.without_credentials())
+            .field("pages", &self.pages)
+            .field("found", &self.found)
+            .field("total", &self.total)
+            .field("absent", &self.absent)
+            .field("newest_first", &self.newest_first)
+            .finish()
+    }
 }
 
 impl<T> List<T> {

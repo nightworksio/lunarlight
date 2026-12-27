@@ -475,3 +475,28 @@ fn gitlab_says_how_many_a_listing_holds_by_its_x_total() {
     };
     assert_eq!(found.total(), None);
 }
+
+#[test]
+fn a_listing_shows_where_it_is_and_not_the_query_it_asks() {
+    let list = github(Limits::default().page(2)).releases();
+    let shown = format!("{list:?}");
+    assert!(shown.starts_with("List { "), "{shown}");
+    let url = "https://api.github.com/repos/a/b/releases?[REDACTED]";
+    assert_eq!(shown.matches(url).count(), 2, "{shown}");
+    assert!(!shown.contains("per_page"), "{shown}");
+}
+
+#[test]
+fn the_next_page_is_shown_without_its_query() {
+    let next = Next::At(SecretText::plain(
+        "https://forge.example/api?page=2&token=given",
+    ));
+    assert_eq!(
+        format!("{next:?}"),
+        r#"At("https://forge.example/api?[REDACTED]")"#
+    );
+    assert_eq!(
+        format!("{:?}", Next::After("c2".to_owned())),
+        r#"After("c2")"#
+    );
+}
