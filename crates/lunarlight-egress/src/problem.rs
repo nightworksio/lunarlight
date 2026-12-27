@@ -200,7 +200,7 @@ impl Explain for Refused {
             Self::Content => {
                 "Send the CONNECT without content, and without a Content-Length or a Transfer-Encoding."
             }
-            Self::UnlistedPort => {
+            Self::UnlistedPort { .. } => {
                 "Ask for a port the policy lists, or list the port if it is meant to be reached."
             }
             Self::Inward(why) => {
@@ -551,7 +551,10 @@ mod tests {
                 "Send the CONNECT without content, and without a Content-Length or a Transfer-Encoding.",
             ),
             (
-                Refused::UnlistedPort,
+                Refused::UnlistedPort {
+                    host: "api.out-there".to_owned(),
+                    port: 25,
+                },
                 "Ask for a port the policy lists, or list the port if it is meant to be reached.",
             ),
             (

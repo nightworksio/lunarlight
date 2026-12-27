@@ -175,7 +175,10 @@ impl Tunnels {
             return Err(Refused::Content);
         }
         if !self.ports.contains(&dial.port()) {
-            return Err(Refused::UnlistedPort);
+            return Err(Refused::UnlistedPort {
+                host: dial.host().to_owned(),
+                port: dial.port(),
+            });
         }
         Ok(Some(Tunnel {
             dial,
@@ -411,8 +414,14 @@ pub enum Refused {
     /// whether what follows is content or the tunnel's would be read two
     /// ways.
     Content,
-    /// The port is not one a tunnel is opened to.
-    UnlistedPort,
+    /// The port is not one a tunnel is opened to. Where the client asked to
+    /// go is kept for the proxy's log, and its answer does not repeat it.
+    UnlistedPort {
+        /// The host it asked for, as [`Dial::host`] writes it.
+        host: String,
+        /// The port it asked for.
+        port: u16,
+    },
     /// The policy does not let the tunnel be made.
     Inward(Inward),
     /// The tunnel could not be connected: for the caller to answer with.
@@ -451,7 +460,7 @@ impl Refused {
             Self::Host(_) => "host",
             Self::HostHeader => "host_header",
             Self::Content => "content",
-            Self::UnlistedPort => "unlisted_port",
+            Self::UnlistedPort { .. } => "unlisted_port",
             Self::Inward(why) => why.kind(),
             Self::Unreached => "unreached",
             Self::TimedOut => "timed_out",
@@ -474,7 +483,7 @@ impl Refused {
             | Self::HostHeader
             | Self::Content
             | Self::Inward(Inward::Nameless | Inward::Addressed) => 400,
-            Self::UnlistedPort
+            Self::UnlistedPort { .. }
             | Self::Inward(
                 Inward::Internal(_)
                 | Inward::SpecialUse(_)
@@ -544,7 +553,7 @@ impl fmt::Display for Refused {
             ),
             Self::HostHeader => f.write_str("the request has no one Host that names a host"),
             Self::Content => f.write_str("a CONNECT carries no content"),
-            Self::UnlistedPort => f.write_str("no tunnel is opened to that port"),
+            Self::UnlistedPort { .. } => f.write_str("no tunnel is opened to that port"),
             // A resolver's own words may name the network's nameservers or
             // its search domains, which the client is not to learn.
             Self::Inward(Inward::Unresolved(_)) => {

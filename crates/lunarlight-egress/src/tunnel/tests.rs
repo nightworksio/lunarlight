@@ -232,6 +232,14 @@ fn a_connect_that_says_it_carries_content_is_refused() {
     }
 }
 
+/// The refusal of `port` at `api.out-there`, which is not one allowed.
+fn unlisted(port: u16) -> Refused {
+    Refused::UnlistedPort {
+        host: "api.out-there".to_owned(),
+        port,
+    }
+}
+
 #[test]
 fn a_tunnel_goes_only_to_a_port_allowed() {
     let head = "CONNECT api.out-there:25 HTTP/1.0\r\n\r\n";
@@ -243,12 +251,9 @@ fn a_tunnel_goes_only_to_a_port_allowed() {
     );
     assert_eq!(mail.ports().collect::<Vec<_>>(), [25, 587]);
     let https = "CONNECT api.out-there:443 HTTP/1.0\r\n\r\n";
-    assert_eq!(
-        mail.read(https.as_bytes()).unwrap_err(),
-        Refused::UnlistedPort
-    );
+    assert_eq!(mail.read(https.as_bytes()).unwrap_err(), unlisted(443));
     let none = Tunnels::to([]);
-    assert_eq!(none.read(https.as_bytes()), Err(Refused::UnlistedPort));
+    assert_eq!(none.read(https.as_bytes()), Err(unlisted(443)));
     assert_eq!(Tunnels::https().ports().collect::<Vec<_>>(), [443]);
 }
 
@@ -288,7 +293,7 @@ fn each_refusal_has_its_kind_and_status() {
         (Refused::Host(host), "host", 400),
         (Refused::HostHeader, "host_header", 400),
         (Refused::Content, "content", 400),
-        (Refused::UnlistedPort, "unlisted_port", 403),
+        (unlisted(25), "unlisted_port", 403),
         (Refused::Inward(Inward::Nameless), "nameless", 400),
         (Refused::Inward(Inward::Addressed), "addressed", 400),
         (
@@ -321,7 +326,7 @@ fn each_refusal_has_its_kind_and_status() {
 
 #[test]
 fn an_answer_says_its_status_and_why_and_closes_the_connection() {
-    let answer = String::from_utf8(Refused::UnlistedPort.answer()).unwrap();
+    let answer = String::from_utf8(unlisted(25).answer()).unwrap();
     assert_eq!(
         answer,
         "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 32\r\nConnection: close\r\n\r\nno tunnel is opened to that port"
