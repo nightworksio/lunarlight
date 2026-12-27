@@ -202,7 +202,7 @@ class Suites(unittest.TestCase):
                              suites(behind, "crate lunarlight-glob\ncrate lunarlight-bridge\n"))
 
     def test_the_bridge_reaches_every_binding_on_every_platform(self):
-        self.assertLessEqual({"auth", "c", "go", "miri", "php", "php-platforms", "python", "wheels", "ts", "vectors"},
+        self.assertLessEqual({"auth", "c", "go", "jvm", "miri", "php", "php-platforms", "python", "wheels", "ts", "vectors"},
                              suites(["bindings/bridge/src/lib.rs"]))
 
     def test_a_workspace_of_its_own_reaches_its_own_suites_and_the_rules(self):
@@ -211,6 +211,7 @@ class Suites(unittest.TestCase):
         self.assertEqual(suites(["packages/python/uv.lock"]), rules | {"python", "wheels"})
         self.assertEqual(suites(["packages/go/doc.go"]), rules | {"go"})
         self.assertEqual(suites(["packages/swift/hls/Playlist.swift"]), rules | {"c"})
+        self.assertEqual(suites(["packages/jvm/build.gradle"]), rules | {"jvm"})
         self.assertEqual(suites(["standalone/lunarlight-moth-fastly/src/lib.rs"]), rules | {"moth-hosts"})
         self.assertEqual(suites(["fuzz/Cargo.lock"]), rules)
 
@@ -219,13 +220,18 @@ class Suites(unittest.TestCase):
         self.assertLessEqual({"vectors", "ts", "php", "python", "go", "c"}, found)
         found = suites(["vectors/codegen/a.json"], "crate lunarlight-codegen\nvectors codegen\n")
         self.assertIn("php", found)
-        self.assertFalse({"go", "python", "c"} & found, "none has a package of it")
+        self.assertFalse({"go", "python", "c", "jvm"} & found, "none has a package of it")
+        found = suites(["vectors/hls/read/a.json"], "crate lunarlight-hls\nvectors hls\n")
+        self.assertLessEqual({"c", "jvm"}, found)
+        self.assertNotIn("go", found)
 
-    def test_every_component_go_python_and_swift_read_vectors_of_reaches_them(self):
+    def test_every_component_a_package_reads_vectors_of_reaches_it(self):
         for packages, reading in (("packages/go", r'\bvectors\.(?:Read|Files)\(t, "([a-z]+)"'),
                                   ("packages/python", r'\b(?:files|read|shared)\("([a-z]+)"'),
-                                  ("packages/swift", r'\bVectors\.(?:read|files)\("([a-z]+)"')):
-            files = [path for path in (ROOT / packages).rglob("*") if path.suffix in (".go", ".py", ".swift") and
+                                  ("packages/swift", r'\bVectors\.(?:read|files)\("([a-z]+)"'),
+                                  ("packages/jvm", r'\bvectors\.answer\(\s*"([a-z]+)"')):
+            suffixes = (".go", ".java", ".py", ".swift")
+            files = [path for path in (ROOT / packages).rglob("*") if path.suffix in suffixes and
                      not {".venv", "node_modules", ".build"} & set(path.parts)]
             read = {f"vectors/{name}/" for path in files for name in re.findall(reading, path.read_text())
                     if (ROOT / "vectors" / name).is_dir()}

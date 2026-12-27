@@ -1,9 +1,10 @@
 # The jobs of ci.yml that test an adapter against its real backend or
 # runtime, Postgres, DynamoDB, workerd, wasmtime, Spin and Deno, and a
-# contract's clients in their languages, and that builds a crate for the
-# browser with the real tools. ci.yml calls it, so they are jobs of
-# its run and of its report, with the suites the change reaches
-# (affected.py), one of which each job names in its `if`.
+# contract's clients in their languages, that answers the vectors on the
+# JVM and on Android, and that builds a crate for the browser with the real
+# tools. ci.yml calls it, so they are jobs of its run and of its report,
+# with the suites the change reaches (affected.py), one of which each job
+# names in its `if`.
 name: adapters
 
 on:
@@ -258,3 +259,28 @@ jobs:
           kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only
+
+  # The JVM packages (SPEC 2.3): the engine built for wasm32-unknown-unknown
+  # as the c job of ci.yml builds it, whose cache it reads, and compiled to
+  # JVM bytecode; then the vectors on the oldest Java and on the newest, each
+  # package as it would be published, and the vectors again on the oldest
+  # Android, in an emulator (jvm.sh, android.sh). The runner has the Javas and
+  # the Android SDK. `just jvm` runs the same, but for Android.
+  jvm:
+    if: ${{ contains(fromJSON(inputs.suites), 'jvm') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - run: echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - run: .github/scripts/jvm.sh
+      # An emulator runs as fast as a phone where it may use the machine's own
+      # virtualisation, which the runner keeps to root.
+      - run: sudo chmod 0666 /dev/kvm
+      - run: .github/scripts/jvm.sh android

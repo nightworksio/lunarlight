@@ -18,7 +18,7 @@ default:
 # standalone/ and ext-lunarlight's (`standalone`, `php-ext`), the C ABI,
 # which needs cbindgen and Miri (`c`), the Python extension and packages,
 # which need uv and a Python (`python`), the Go module, which needs Go and
-# staticcheck (`go`), each crate built by itself (`alone`), Moth's hosts,
+# staticcheck (`go`), the JVM packages, which need three Javas (`jvm`), each crate built by itself (`alone`), Moth's hosts,
 # which need the target of each (`moth-hosts`), the clients moth-contract
 # writes, which need node, a Python and PHP (`contract-clients`), the
 # lines codegen's layouts are held to, which need the TypeScript packages
@@ -456,6 +456,14 @@ go *STEPS:
 # The Swift package: its engine built, and its gates.
 swift *STEPS:
     .github/scripts/swift.sh {{STEPS}}
+
+# Not part of `ci`, and part of CI: it needs a Java 11 and a Java 25, and a
+# Java from 17 on to run Gradle. jvm.sh names the steps; `just jvm android`
+# answers the vectors on an emulator, on Linux.
+
+# The JVM packages: their engine compiled to bytecode, and their gates.
+jvm *STEPS:
+    .github/scripts/jvm.sh {{STEPS}}
 
 # The shared vectors through every implementation that exists.
 vectors:
