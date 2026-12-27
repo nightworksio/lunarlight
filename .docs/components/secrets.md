@@ -99,6 +99,8 @@ What is here:
 
 - `Secret<T>`, one value, and `SecretText`, a text with secrets in it,
   such as a URL with a token in its query.
+- `SecretText::without_credentials`, a URL as a log shows it: no secret,
+  no login and no query, though a caller gave them as plain text.
 - `Secret::only_to` and `Bound`, the hosts a secret may be sent to, and
   `Misdirected`, the refusal that names the secret and the host.
 - `Secrets`, the port a component asks for a secret by name, and

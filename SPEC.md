@@ -152,7 +152,11 @@ HTTP fixtures, and `doctor` reports.
    `Credential`, each of whose fields the test holds to the same, or is a
    variant that holds nothing. It goes
    by the name, so it is a net under the per-crate tests of P1.1, not a
-   proof. A secret's bytes leave only through a method whose name starts
+   proof. A type that holds a URL shows it by
+   `SecretText::without_credentials`, never whole: a URL is where a
+   credential is given as plain text by mistake, so its query is withheld
+   in every language, and whoever needs it whole asks for it by name.
+   A secret's bytes leave only through a method whose name starts
    with `expose`, in every language, so every place they do is found by
    its name. Outside `http`, a header whose name carries a credential's
    word is written from a `Credential`, never from a value built from a
