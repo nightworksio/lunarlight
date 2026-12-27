@@ -18,12 +18,11 @@
 
 #![no_main]
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use libfuzzer_sys::fuzz_target;
 use lunarlight_aws::lambda::{self, RequestPayload};
 use lunarlight_aws::s3;
 use lunarlight_aws::secrets::SecretValue;
+use lunarlight_crypto::decode_base64;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::SecretText;
 
@@ -129,7 +128,7 @@ fn answered(status: u16, body: &[u8]) {
     assert_eq!(json["cookies"], serde_json::json!(["session=1"]));
     let text = json["body"].as_str().unwrap();
     let read = if json["isBase64Encoded"] == serde_json::json!(true) {
-        STANDARD.decode(text).unwrap()
+        decode_base64(text).unwrap()
     } else {
         text.as_bytes().to_vec()
     };

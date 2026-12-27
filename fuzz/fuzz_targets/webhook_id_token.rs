@@ -26,12 +26,12 @@ use std::future::Future;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::{Algorithm, Hash, JwkSet, Material, PrivateKey, SigningKey};
+use lunarlight_crypto::{
+    Algorithm, Hash, JwkSet, Material, PrivateKey, SigningKey, encode_base64url, encode_hex,
+};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -68,8 +68,7 @@ fn pair(byte: u8) -> (PrivateKey, Value) {
     let Material::Ed25519(x) = public.material() else {
         panic!("the key is an Ed25519 key");
     };
-    let key =
-        json!({ "kty": "OKP", "crv": "Ed25519", "x": URL_SAFE_NO_PAD.encode(x), "kid": "one" });
+    let key = json!({ "kty": "OKP", "crv": "Ed25519", "x": encode_base64url(x), "kid": "one" });
     (private, key)
 }
 
@@ -161,7 +160,7 @@ fn secret(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Option<Secre
 /// The left half of the hash of `text` by `hash`, in base64url.
 fn half(hash: Hash, text: &str) -> String {
     let digest = hash.digest(text.as_bytes());
-    URL_SAFE_NO_PAD.encode(&digest[..digest.len() / 2])
+    encode_base64url(&digest[..digest.len() / 2])
 }
 
 /// A claim of a time, as many seconds from now as given, or written as the
@@ -339,7 +338,7 @@ impl Token {
 
 /// The compact token of `head` and `claims`, signed by the target's key.
 fn signed(head: &Value, claims: &Map<String, Value>) -> String {
-    let part = |value: &Value| URL_SAFE_NO_PAD.encode(value.to_string());
+    let part = |value: &Value| encode_base64url(value.to_string().as_bytes());
     let input = format!("{}.{}", part(head), part(&Value::Object(claims.clone())));
     let signature = signer()
         .signed(
@@ -348,7 +347,7 @@ fn signed(head: &Value, claims: &Map<String, Value>) -> String {
             input.as_bytes(),
         )
         .expect("the key signs with Ed25519");
-    format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature))
+    format!("{input}.{}", encode_base64url(&signature))
 }
 
 fuzz_target!(|token: Token| {
@@ -385,10 +384,9 @@ fuzz_target!(|token: Token| {
     assert_eq!(verified.proof(), ProofKind::Presented);
     let input = compact.rsplit_once('.').map_or("", |(input, _)| input);
     let digest = Hash::Sha256.digest(input.as_bytes());
-    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     assert_eq!(
         verified.id(),
-        Some(format!("openid:{hex}").as_str()),
+        Some(format!("openid:{}", encode_hex(&digest)).as_str()),
         "a token is named by the SHA-256 of what it signs"
     );
     assert!(

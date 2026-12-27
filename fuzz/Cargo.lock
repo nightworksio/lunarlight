@@ -1118,7 +1118,6 @@ dependencies = [
 name = "lunarlight-fuzz"
 version = "0.0.0"
 dependencies = [
- "base64",
  "jiff",
  "libfuzzer-sys",
  "lunarlight-activitypub",

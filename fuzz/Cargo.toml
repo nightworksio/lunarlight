@@ -123,9 +123,6 @@ lunarlight-xml = { path = "../crates/lunarlight-xml", features = ["html"] }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
 jiff = { version = "1", default-features = false, features = ["std"] }
-# How a body that is not text is written in a Lambda response, which the aws
-# target reads back.
-base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 # A second reader of JSON, which the json targets are held to.
 serde_json = "1"
 # What tells whether a text is JSON without reading it into a value, as the
