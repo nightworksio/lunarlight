@@ -147,6 +147,10 @@ wasm *FEATURES:
 page *ARGS:
     .github/scripts/page.sh {{ARGS}}
 
+# An app lunarlight-bundle builds, served by Moth and opened in a real Chrome.
+built-app *ARGS:
+    .github/scripts/built.sh {{ARGS}}
+
 # Not part of `ci`: it installs icu4x-datagen, which downloads CLDR's data,
 # and builds a module for each list of languages.
 

@@ -87,7 +87,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
         self.assertIn("      - run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
-        page = (HERE / "page.sh").read_text()
+        self.assertIn("      - run: .github/scripts/built.sh\n", jobs("ci")["wasm"])
+        page = (HERE / "page.sh").read_text() + (HERE / "built.sh").read_text()
         self.assertEqual(set(re.findall(PACKAGE, page)) | affected.hosted("node"),
                          affected.CRATES["wasm"])
         windows = jobs("ci")["windows"]
@@ -166,7 +167,7 @@ class Suites(unittest.TestCase):
 
     def test_a_host_s_adapter_reaches_its_backend_and_the_hosts(self):
         found = suites(["crates/lunarlight-moth-tokio/src/lib.rs"], "crate lunarlight-moth-tokio\n")
-        self.assertEqual(found, {"clippy", "rust", "coverage", "postgres", "moth-hosts"})
+        self.assertEqual(found, {"clippy", "rust", "coverage", "postgres", "moth-hosts", "wasm"})
 
     def test_the_files_adapter_and_what_it_builds_from_reach_its_tests_on_windows(self):
         found = suites(["crates/lunarlight-files-std/src/looked.rs"], "crate lunarlight-files-std\n")
