@@ -1,8 +1,9 @@
 //! Why a sitemap is not read, or not written.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a sitemap. None of them holds a part of it, as no
 /// [`Reason`] does: an address in a sitemap may carry what its site never
@@ -55,20 +56,22 @@ impl Kind {
     }
 }
 
-/// What the kind says, the same in every language: the limit it passed is
-/// a field of its own, and the words of an XML error are the reader's.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLarge { .. } => "the sitemap is larger than is read",
-            Self::Encoding => "the sitemap is not UTF-8",
-            Self::Xml(_) => "the sitemap is not XML that is read",
-            Self::TooDeep { .. } => "the sitemap nests deeper than is read",
-            Self::NotASitemap => "the document is no sitemap or sitemap index",
-            Self::TooMany { .. } => "the sitemap holds more entries than are read",
-        })
+impl Kind {
+    /// What the kind says, the same in every language: the limit it passed
+    /// is a field of its own, and the words of an XML error are the reader's.
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLarge { .. } => messages::kind_too_large(),
+            Self::Encoding => messages::kind_encoding(),
+            Self::Xml(_) => messages::kind_xml(),
+            Self::TooDeep { .. } => messages::kind_too_deep(),
+            Self::NotASitemap => messages::kind_not_a_sitemap(),
+            Self::TooMany { .. } => messages::kind_too_many(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line ends at `\n`, as the XML reader counts lines.
 impl Reason for Kind {
@@ -137,25 +140,25 @@ impl WriteError {
     }
 }
 
-/// What went wrong, without the entry's text.
-impl fmt::Display for WriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl WriteError {
+    /// What went wrong, without the entry's text.
+    fn message(&self) -> Message<'static> {
         match self {
-            Self::Unwritable { entry } => {
-                write!(f, "entry {entry} holds a character XML cannot hold")
-            }
-            Self::TooMany { limit } => {
-                write!(f, "a sitemap holds at most {limit} entries")
-            }
-            Self::TooLarge { limit } => write!(f, "a sitemap is at most {limit} bytes"),
+            Self::Unwritable { entry } => messages::write_unwritable(*entry),
+            Self::TooMany { limit } => messages::write_too_many(*limit),
+            Self::TooLarge { limit } => messages::write_too_large(*limit),
         }
     }
 }
+
+lunarlight_said::says!(WriteError);
 
 impl std::error::Error for WriteError {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -170,6 +173,7 @@ mod tests {
         ];
         for (kind, name) in names {
             assert_eq!(kind.name(), name);
+            assert_eq!(kind.said().id(), format!("crawl.kind.{name}"));
             assert_eq!(Reason::name(kind), name);
         }
     }
@@ -227,6 +231,7 @@ mod tests {
         for (error, kind, said) in cases {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), said);
+            assert_eq!(error.said().id(), format!("crawl.write.{kind}"));
         }
     }
 }

@@ -1,0 +1,87 @@
+# Why a sitemap is not read or not written. A sitemap is a file in which a site
+# lists the addresses of its pages.
+
+# Why a sitemap is not read, in one sentence.
+
+[kind.too_large]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "the sitemap is larger than is read"
+
+[kind.encoding]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. UTF-8 is the name of an encoding."
+message = "the sitemap is not UTF-8"
+
+[kind.xml]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. It is written in XML."
+message = "the sitemap is not XML that is read"
+
+[kind.too_deep]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. An element of XML may hold other elements."
+message = "the sitemap nests deeper than is read"
+
+[kind.not_a_sitemap]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. A sitemap index lists other sitemaps."
+message = "the document is no sitemap or sitemap index"
+
+[kind.too_many]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "the sitemap holds more entries than are read"
+
+# Why a sitemap is not written, in one sentence.
+
+[write.unwritable]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. The entry is a number, counted from 0."
+message = "entry {$entry :integer useGrouping=never} holds a character XML cannot hold"
+arguments.entry = { kind = "whole", shown = "public" }
+
+[write.too_many]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "a sitemap holds at most {$limit :integer useGrouping=never} entries"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[write.too_large]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "a sitemap is at most {$limit :integer useGrouping=never} bytes"
+arguments.limit = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.not_a_sitemap]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "The address does not answer with a sitemap."
+
+[explained.what.unread]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "The sitemap cannot be read."
+
+[explained.what.unwritable]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "An entry of the sitemap cannot be written in XML."
+
+[explained.what.larger]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. The protocol says how large one may be."
+message = "The sitemap is larger than one sitemap may be."
+
+[explained.means.unwritten]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "No sitemap was written."
+
+[explained.todo.not_a_sitemap]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
+message = "Check that the address is the sitemap's, and not a page of its site."
+
+[explained.todo.encoding]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. UTF-8 is the name of an encoding."
+message = "Ask the site's owner to write it in UTF-8, as the sitemap protocol asks."
+
+[explained.todo.larger]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. The limit is one of the application."
+message = "Check that the address is the sitemap you meant, or raise the limit if it is."
+
+[explained.todo.unwritable]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. A control character is one that is not shown."
+message = "Take the control character out of the entry's address or dates."
+
+[explained.todo.split]
+note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry. A sitemap index lists other sitemaps."
+message = "Split the entries over several sitemaps, and list those in a sitemap index."

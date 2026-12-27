@@ -2391,6 +2391,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-xml",
  "serde",

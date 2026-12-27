@@ -1001,6 +1001,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-encoding",
  "lunarlight-lines",
+ "lunarlight-said",
  "lunarlight-xml",
 ]
 

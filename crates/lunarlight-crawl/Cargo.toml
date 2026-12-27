@@ -21,6 +21,8 @@ lunarlight-encoding.workspace = true
 # The line a sitemap's refusal is on, in the one shape of every reader's.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A sitemap's XML, read an element at a time with no document type and no
 # entity it declares, and its text escaped as it is written.
 lunarlight-xml.workspace = true

@@ -70,6 +70,9 @@
 
 mod error;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod path;
 #[cfg(feature = "problem")]
 mod problem;
@@ -85,3 +88,12 @@ pub use sitemap::{
     Entry, IMAGE_NAMESPACE, MOST_DEPTH, MOST_ENTRIES, MOST_IMAGES, MOST_SITEMAP_BYTES, NAMESPACE,
     Sitemap,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused sitemap into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

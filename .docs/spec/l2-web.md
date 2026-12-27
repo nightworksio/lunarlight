@@ -104,6 +104,8 @@ The others are in [L2 engines](l2.md),
   never the text, and behind the `problem` feature it and a `WriteError`
   explain themselves as a `Problem`. Vectors under `vectors/crawl/`, RFC
   9309's examples among them.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 - The TS package reads and writes the same files with its own code and
   answers the same vectors, a question spent at the step the crate spends
   it; a crawl delay is a number of milliseconds. The extension's

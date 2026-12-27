@@ -1,15 +1,9 @@
 //! A sitemap that cannot be read, or written, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Kind, WriteError};
-
-/// What it means that a sitemap passes a limit.
-const LARGER: &str = file::larger(Held::Read);
-
-/// What it means that a sitemap was not written: nothing of it was.
-const UNWRITTEN: &str = "No sitemap was written.";
+use crate::{Kind, WriteError, messages};
 
 /// A sitemap refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
@@ -18,23 +12,27 @@ impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Kind::NotASitemap => (
-                "The address does not answer with a sitemap.",
-                UNREAD,
-                "Check that the address is the sitemap's, and not a page of its site.",
+                messages::explained_what_not_a_sitemap(),
+                said::unread(),
+                messages::explained_todo_not_a_sitemap(),
             ),
             Kind::Encoding => (
-                "The sitemap cannot be read.",
-                UNREAD,
-                "Ask the site's owner to write it in UTF-8, as the sitemap protocol asks.",
+                messages::explained_what_unread(),
+                said::unread(),
+                messages::explained_todo_encoding(),
             ),
-            Kind::Xml(_) => ("The sitemap cannot be read.", UNREAD, REPAIR),
+            Kind::Xml(_) => (
+                messages::explained_what_unread(),
+                said::unread(),
+                said::repair(),
+            ),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } | Kind::TooMany { .. } => (
-                "The sitemap cannot be read.",
-                LARGER,
-                "Check that the address is the sitemap you meant, or raise the limit if it is.",
+                messages::explained_what_unread(),
+                said::larger(Held::Read),
+                messages::explained_todo_larger(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -42,22 +40,27 @@ impl Explain for WriteError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Unwritable { .. } => (
-                "An entry of the sitemap cannot be written in XML.",
-                "Take the control character out of the entry's address or dates.",
+                messages::explained_what_unwritable(),
+                messages::explained_todo_unwritable(),
             ),
             Self::TooMany { .. } | Self::TooLarge { .. } => (
-                "The sitemap is larger than one sitemap may be.",
-                "Split the entries over several sitemaps, and list those in a sitemap index.",
+                messages::explained_what_larger(),
+                messages::explained_todo_split(),
             ),
         };
-        Problem::new(code, what, UNWRITTEN, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_means_unwritten(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, UNREAD};
+
     use super::*;
     use crate::{Entry, Error, Limits, Sitemap};
+
+    const UNWRITTEN: &str = "No sitemap was written.";
+    const LARGER: &str = file::larger(Held::Read);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
