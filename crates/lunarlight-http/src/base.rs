@@ -155,7 +155,7 @@ impl std::error::Error for BaseError {}
 /// It is kept as written. [`origin`](Self::origin) is the form it is
 /// compared in, and [`holds`](Self::holds) says whether another URL is
 /// below it, where its credential may go.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Base {
     text: String,
 }
@@ -311,6 +311,15 @@ fn host_past_ascii(url: &str) -> bool {
         let host = after.split_once(':').map_or(after, |(host, _)| host);
         !host.is_ascii()
     })
+}
+
+/// As a URL is shown, without the query an endpoint may have: a token may be
+/// written there. `Display` writes it whole, for a URL below it is made so.
+impl fmt::Debug for Base {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = SecretText::plain(self.text.as_str()).without_credentials();
+        f.debug_tuple("Base").field(&shown).finish()
+    }
 }
 
 impl fmt::Display for Base {

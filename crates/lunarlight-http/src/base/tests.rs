@@ -609,3 +609,13 @@ fn a_url_written_from_a_bound_secret_stays_bound() {
         assert_eq!(led_from(&free, url, LED), led(url, LED), "{url}");
     }
 }
+
+#[test]
+fn a_base_is_shown_without_the_query_of_an_endpoint() {
+    let base = Base::endpoint("https://a.example/v1?token=given", Plain::Refused).unwrap();
+    assert_eq!(
+        format!("{base:?}"),
+        r#"Base("https://a.example/v1?[REDACTED]")"#
+    );
+    assert_eq!(base.to_string(), "https://a.example/v1?token=given");
+}
