@@ -193,8 +193,8 @@ pub(super) const ROWS: &[Component] = &[
     // converts its error behind the same feature, reads its document
     // through `json` and its message's headers through `http`, holds a URI
     // and a moment to the formats of `schema`, and carries a span's context
-    // as `trace` writes one. The last two are a rank below it.
-    at(3, core("lunarlight-cloudevents", Layer::Values)),
+    // as `trace` writes one, a rank below it.
+    at(4, core("lunarlight-cloudevents", Layer::Values)),
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
     // behind the same feature, reads every document through `json`, and
@@ -211,9 +211,9 @@ pub(super) const ROWS: &[Component] = &[
     // `redact`, above it, is one. It converts its errors behind the same
     // feature; an export is a request of `http`'s, sent through its port,
     // and a trace is read from a request's headers and carried on in them;
-    // and it quotes a string and writes a double as `json` does. Both are
-    // a rank below it.
-    at(2, core("lunarlight-trace", Layer::Values)),
+    // it quotes a string and writes a double as `json` does; and
+    // Prometheus' text is written by `exposition`, a rank below it.
+    at(3, core("lunarlight-trace", Layer::Values)),
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,

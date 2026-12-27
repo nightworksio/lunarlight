@@ -636,6 +636,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-exposition"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+]
+
+[[package]]
 name = "lunarlight-files"
 version = "0.0.0"
 dependencies = [
@@ -998,6 +1007,7 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-encoding",
+ "lunarlight-exposition",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-rand",

@@ -1,23 +1,24 @@
 //! Metrics written as Prometheus' text exposition format, version 0.0.4,
 //! for a native process that a Prometheus server scrapes.
 //!
-//! A name is written as Prometheus reads one: each character it does not
-//! take, such as the `.` OpenTelemetry's names hold, is a `_`, and one that
-//! begins with a digit begins with a `_` before it. A counter's samples are
-//! named with `_total` after, as OpenTelemetry writes a monotonic sum for
-//! Prometheus; a sum that may fall is a gauge. A histogram's buckets are
-//! written as Prometheus counts them, each holding every value at most its
-//! bound, with `+Inf` last. A number is written as ECMAScript writes it,
-//! so that every language writes the same text, and one that is no number
-//! or is infinite as Prometheus spells it.
+//! The text is `lunarlight-exposition`'s, the one writer of the format:
+//! this says which family each metric is. A name is written as Prometheus
+//! reads one, each character it does not take, such as the `.`
+//! OpenTelemetry's names hold, a `_`. A counter's samples are named with
+//! `_total` after, as OpenTelemetry writes a monotonic sum for Prometheus; a
+//! sum that may fall is a gauge. A histogram's buckets are written as
+//! Prometheus counts them, each holding every value at most its bound, with
+//! `+Inf` last. A number is written as ECMAScript writes it, so that every
+//! language writes the same text, and one that is no number or is infinite
+//! as Prometheus spells it.
 
-use std::fmt::Write as _;
+use lunarlight_exposition::{Family, MetricType, Part, Sample, Writing, name, number};
 
 use crate::attribute::{Attribute, Value};
-use crate::metric::{Data, Metric, Number};
+use crate::metric::{Data, HistogramPoint, Metric, Number};
 
 /// The media type of what [`text`] writes.
-pub const CONTENT_TYPE: &str = "text/plain; version=0.0.4; charset=utf-8";
+pub const CONTENT_TYPE: &str = Writing::text().content_type();
 
 /// `metrics` as Prometheus' text, each metric's lines together, a line
 /// feed after each line. Prometheus reads every counter as counted from
@@ -25,114 +26,67 @@ pub const CONTENT_TYPE: &str = "text/plain; version=0.0.4; charset=utf-8";
 /// `Meter::cumulative` reads them whatever the meter's temporality.
 #[must_use]
 pub fn text(metrics: &[Metric]) -> String {
-    let mut out = String::new();
-    for metric in metrics {
-        let base = name(metric.name());
-        match metric.data() {
-            Data::Sum {
-                monotonic, points, ..
-            } => {
-                let (named, kind) = if *monotonic {
-                    let total = if base.ends_with("_total") {
-                        base.clone()
-                    } else {
-                        format!("{base}_total")
-                    };
-                    (total, "counter")
-                } else {
-                    (base, "gauge")
+    let families: Vec<Family> = metrics.iter().map(family).collect();
+    Writing::text().write(&families)
+}
+
+/// `metric` as the family it is to Prometheus.
+fn family(metric: &Metric) -> Family {
+    let base = name::metric(metric.name());
+    let family = match metric.data() {
+        Data::Sum {
+            monotonic, points, ..
+        } => {
+            let family = if !*monotonic {
+                Family::new(base, MetricType::Gauge)
+            } else if base.ends_with(Part::Total.suffix()) {
+                Family::new(base, MetricType::Counter)
+            } else {
+                let total = format!("{base}{}", Part::Total.suffix());
+                Family::new(total, MetricType::Counter)
+            };
+            points.iter().fold(family, |family, point| {
+                let sample = match point.value() {
+                    Number::Int(value) => Sample::new(Part::Value, value),
+                    Number::Double(value) => Sample::new(Part::Value, value),
                 };
-                head(&mut out, &named, metric.description(), kind);
-                for point in points {
-                    out.push_str(&named);
-                    labels(&mut out, point.attributes(), None);
-                    out.push(' ');
-                    match point.value() {
-                        Number::Int(value) => {
-                            let _ = write!(out, "{value}");
-                        }
-                        Number::Double(value) => double(&mut out, value),
-                    }
-                    out.push('\n');
-                }
-            }
-            Data::Histogram { points, .. } => {
-                head(&mut out, &base, metric.description(), "histogram");
-                for point in points {
-                    let counted = point.counted();
-                    let mut below = 0_u64;
-                    let bounds = point.bounds().iter().map(|bound| Some(*bound));
-                    for (bound, count) in bounds.chain([None]).zip(&counted.buckets) {
-                        below = below.saturating_add(*count);
-                        let le = bound.map_or_else(
-                            || "+Inf".to_owned(),
-                            |bound| {
-                                let mut le = String::new();
-                                double(&mut le, bound);
-                                le
-                            },
-                        );
-                        let _ = write!(out, "{base}_bucket");
-                        labels(&mut out, point.attributes(), Some(&le));
-                        let _ = writeln!(out, " {below}");
-                    }
-                    let _ = write!(out, "{base}_sum");
-                    labels(&mut out, point.attributes(), None);
-                    out.push(' ');
-                    double(&mut out, counted.sum);
-                    let _ = write!(out, "\n{base}_count");
-                    labels(&mut out, point.attributes(), None);
-                    let _ = writeln!(out, " {}", counted.count);
-                }
-            }
+                family.sample(labelled(sample, point.attributes()))
+            })
         }
-    }
-    out
+        Data::Histogram { points, .. } => points
+            .iter()
+            .flat_map(counted)
+            .fold(Family::new(base, MetricType::Histogram), Family::sample),
+    };
+    family.help(metric.description())
 }
 
-/// The lines that say what a metric is: its help, where it has any, and
-/// its type.
-fn head(out: &mut String, name: &str, description: &str, kind: &str) {
-    if !description.is_empty() {
-        let help = description.replace('\\', "\\\\").replace('\n', "\\n");
-        let _ = writeln!(out, "# HELP {name} {help}");
-    }
-    let _ = writeln!(out, "# TYPE {name} {kind}");
+/// The samples of a histogram's `point`: its buckets, each with every value
+/// at most its bound, its sum and its count.
+fn counted(point: &HistogramPoint) -> Vec<Sample> {
+    let counted = point.counted();
+    let of = |part, value: lunarlight_exposition::Value| {
+        labelled(Sample::new(part, value), point.attributes())
+    };
+    let mut below = 0_u64;
+    let bounds = point.bounds().iter().copied().chain([f64::INFINITY]);
+    let mut samples: Vec<Sample> = bounds
+        .zip(&counted.buckets)
+        .map(|(bound, count)| {
+            below = below.saturating_add(*count);
+            of(Part::Bucket, below.into()).label("le", spelled(bound))
+        })
+        .collect();
+    samples.push(of(Part::Sum, counted.sum.into()));
+    samples.push(of(Part::Count, counted.count.into()));
+    samples
 }
 
-/// `attributes` as a sample's labels, `le` among them where a bucket has
-/// one, written onto the end of `out`; nothing where there are none.
-/// Attributes whose keys are written alike are one label, their values
-/// joined by `;` in the order of their keys, as OpenTelemetry joins them.
-fn labels(out: &mut String, attributes: &[Attribute], le: Option<&str>) {
-    let mut joined: Vec<(String, String)> = Vec::new();
-    for attribute in attributes {
-        let key = label(attribute.key());
-        let value = shown(attribute.value());
-        match joined.iter_mut().find(|(held, _)| *held == key) {
-            Some((_, held)) => {
-                held.push(';');
-                held.push_str(&value);
-            }
-            None => joined.push((key, value)),
-        }
-    }
-    joined.extend(le.map(|le| ("le".to_owned(), le.to_owned())));
-    if joined.is_empty() {
-        return;
-    }
-    out.push('{');
-    for (place, (key, value)) in joined.iter().enumerate() {
-        if place > 0 {
-            out.push(',');
-        }
-        let escaped = value
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n");
-        let _ = write!(out, "{key}=\"{escaped}\"");
-    }
-    out.push('}');
+/// `sample` with `attributes` as its labels.
+fn labelled(sample: Sample, attributes: &[Attribute]) -> Sample {
+    attributes.iter().fold(sample, |sample, attribute| {
+        sample.label(attribute.key(), shown(attribute.value()))
+    })
 }
 
 /// `value` as a label's value is written.
@@ -141,52 +95,14 @@ fn shown(value: &Value) -> String {
         Value::Text(text) => text.clone(),
         Value::Bool(value) => value.to_string(),
         Value::Int(value) => value.to_string(),
-        Value::Double(value) => {
-            let mut out = String::new();
-            double(&mut out, *value);
-            out
-        }
+        Value::Double(value) => spelled(*value),
         Value::List(_) => value.text(),
     }
 }
 
-/// `text` as a metric's name: each character but a letter, a digit, `_`
-/// and `:` written as `_`, and a `_` before a digit that begins it.
-fn name(text: &str) -> String {
-    written(text, |character| {
-        character.is_ascii_alphanumeric() || matches!(character, '_' | ':')
-    })
-}
-
-/// `text` as a label's name: each character but a letter, a digit and `_`
-/// written as `_`, and a `_` before a digit that begins it.
-fn label(text: &str) -> String {
-    written(text, |character| {
-        character.is_ascii_alphanumeric() || character == '_'
-    })
-}
-
-/// `text`, each character `taken` does not take written as `_`, with a `_`
-/// before a digit that begins it.
-fn written(text: &str, taken: impl Fn(char) -> bool) -> String {
-    let mut out: String = text
-        .chars()
-        .map(|character| if taken(character) { character } else { '_' })
-        .collect();
-    if out.starts_with(|first: char| first.is_ascii_digit()) {
-        out.insert(0, '_');
-    }
-    out
-}
-
-/// The double `value` as Prometheus reads it, onto the end of `out`.
-fn double(out: &mut String, value: f64) {
-    match lunarlight_json::number(value) {
-        Some(digits) => out.push_str(&digits),
-        None if value.is_nan() => out.push_str("NaN"),
-        None if value.is_sign_positive() => out.push_str("+Inf"),
-        None => out.push_str("-Inf"),
-    }
+/// The double `value` as Prometheus reads it.
+fn spelled(value: f64) -> String {
+    lunarlight_json::number(value).unwrap_or_else(|| number::general(value))
 }
 
 #[cfg(test)]

@@ -137,7 +137,5 @@ fn a_histogram_writes_each_bucket_with_every_value_at_most_its_bound() {
         )
     );
     assert_eq!(text(&[]), "");
-    let mut infinite = String::new();
-    double(&mut infinite, f64::INFINITY);
-    assert_eq!(infinite, "+Inf");
+    assert_eq!(spelled(f64::INFINITY), "+Inf");
 }
