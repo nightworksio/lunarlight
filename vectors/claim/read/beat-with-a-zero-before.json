@@ -1,0 +1,11 @@
+{
+  "component": "claim",
+  "case": "read/beat-with-a-zero-before",
+  "input": {
+    "text": "lunarlight-claim 1\nstate held\nbeat 012\nlifetime-ms 30000\npresence web-1/3f9a\nholder the nightly import\n"
+  },
+  "expect": {
+    "error": "malformed",
+    "value": "beat"
+  }
+}

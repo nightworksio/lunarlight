@@ -1,0 +1,50 @@
+{
+  "component": "claim",
+  "case": "silence/gone-and-back",
+  "input": {
+    "looks": [
+      {
+        "slept_ms": 0,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "far"
+          }
+        }
+      },
+      {
+        "slept_ms": 3000,
+        "standing": {}
+      },
+      {
+        "slept_ms": 3000,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "far"
+          }
+        }
+      },
+      {
+        "slept_ms": 3999,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "far"
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [],
+      [],
+      [],
+      []
+    ]
+  }
+}

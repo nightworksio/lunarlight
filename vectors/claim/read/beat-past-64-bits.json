@@ -1,0 +1,11 @@
+{
+  "component": "claim",
+  "case": "read/beat-past-64-bits",
+  "input": {
+    "text": "lunarlight-claim 1\nstate held\nbeat 18446744073709551616\nlifetime-ms 30000\npresence web-1/3f9a\nholder the nightly import\n"
+  },
+  "expect": {
+    "error": "malformed",
+    "value": "beat"
+  }
+}

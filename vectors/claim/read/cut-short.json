@@ -1,0 +1,11 @@
+{
+  "component": "claim",
+  "case": "read/cut-short",
+  "input": {
+    "text": "lunarlight-claim 1\nstate held\nbeat "
+  },
+  "expect": {
+    "error": "malformed",
+    "value": "beat"
+  }
+}

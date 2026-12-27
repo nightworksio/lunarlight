@@ -1,0 +1,45 @@
+{
+  "component": "claim",
+  "case": "silence/another-holder-at-the-number",
+  "input": {
+    "looks": [
+      {
+        "slept_ms": 0,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "far"
+          }
+        }
+      },
+      {
+        "slept_ms": 3000,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "near"
+          }
+        }
+      },
+      {
+        "slept_ms": 3000,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "near"
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [],
+      [],
+      []
+    ]
+  }
+}

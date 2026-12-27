@@ -1,0 +1,65 @@
+{
+  "component": "claim",
+  "case": "silence/each-by-its-own-lifetime",
+  "input": {
+    "looks": [
+      {
+        "slept_ms": 0,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 1000,
+            "holder": "far"
+          },
+          "2": {
+            "beat": 0,
+            "lifetime_ms": 2000,
+            "holder": "far"
+          }
+        }
+      },
+      {
+        "slept_ms": 1000,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 1000,
+            "holder": "far"
+          },
+          "2": {
+            "beat": 0,
+            "lifetime_ms": 2000,
+            "holder": "far"
+          }
+        }
+      },
+      {
+        "slept_ms": 1000,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 1000,
+            "holder": "far"
+          },
+          "2": {
+            "beat": 0,
+            "lifetime_ms": 2000,
+            "holder": "far"
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [],
+      [
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ]
+  }
+}

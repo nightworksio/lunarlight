@@ -1,0 +1,10 @@
+{
+  "component": "claim",
+  "case": "read/no-text",
+  "input": {
+    "hex": "6c756e61726c696768742d636c61696d20310aff"
+  },
+  "expect": {
+    "error": "not_a_claim"
+  }
+}

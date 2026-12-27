@@ -1,0 +1,10 @@
+{
+  "component": "claim",
+  "case": "read/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "not_a_claim"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "claim",
+  "case": "read/unknown-state",
+  "input": {
+    "text": "lunarlight-claim 1\nstate lost\nbeat 12\nlifetime-ms 30000\npresence web-1/3f9a\nholder the nightly import\n"
+  },
+  "expect": {
+    "error": "malformed",
+    "value": "state"
+  }
+}

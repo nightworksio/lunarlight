@@ -1,0 +1,11 @@
+{
+  "component": "claim",
+  "case": "read/values-in-another-order",
+  "input": {
+    "text": "lunarlight-claim 1\nbeat 12\nstate held\nlifetime-ms 30000\npresence -\nholder x\n"
+  },
+  "expect": {
+    "error": "malformed",
+    "value": "state"
+  }
+}

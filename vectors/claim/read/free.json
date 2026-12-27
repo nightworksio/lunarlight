@@ -1,0 +1,16 @@
+{
+  "component": "claim",
+  "case": "read/free",
+  "input": {
+    "text": "lunarlight-claim 1\nstate free\nbeat 12\nlifetime-ms 30000\npresence web-1/3f9a\nholder the nightly import\n"
+  },
+  "expect": {
+    "ok": {
+      "free": true,
+      "beat": 12,
+      "lifetime_ms": 30000,
+      "presence": "web-1/3f9a",
+      "holder": "the nightly import"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "claim",
+  "case": "silence/one-look-says-nothing",
+  "input": {
+    "looks": [
+      {
+        "slept_ms": 4000,
+        "standing": {
+          "1": {
+            "beat": 0,
+            "lifetime_ms": 4000,
+            "holder": "far"
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      []
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "claim",
+  "case": "read/line-ends-of-windows",
+  "input": {
+    "text": "lunarlight-claim 1\r\nstate held\r\nbeat 12\r\nlifetime-ms 30000\r\npresence web-1/3f9a\r\nholder the nightly import\r\n"
+  },
+  "expect": {
+    "error": "not_a_claim"
+  }
+}

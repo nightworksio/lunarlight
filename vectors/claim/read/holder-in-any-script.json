@@ -1,0 +1,16 @@
+{
+  "component": "claim",
+  "case": "read/holder-in-any-script",
+  "input": {
+    "text": "lunarlight-claim 1\nstate held\nbeat 12\nlifetime-ms 30000\npresence web-1/3f9a\nholder de nachtelijke import – 夜間\n"
+  },
+  "expect": {
+    "ok": {
+      "free": false,
+      "beat": 12,
+      "lifetime_ms": 30000,
+      "presence": "web-1/3f9a",
+      "holder": "de nachtelijke import – 夜間"
+    }
+  }
+}
