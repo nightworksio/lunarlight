@@ -51,6 +51,10 @@ for a while so that two consumers never take one. Over another queue,
 `Sender` is the port to write, and `Once` keeps a mark in any `Kv` so that
 a message delivered twice is done once.
 
+`KvQueue` keeps one in a key-value store and `MemoryQueue` in the process's
+memory, which a stop empties: both keep what `SqlQueue` promises, and a host
+polls each as a `Backlog`.
+
 A message is never printed: a delivery's `Debug` shows its length. See
 Moth's [queues page](../moth/queues.md), the
 [crate README](../../crates/lunarlight-queue/README.md) and

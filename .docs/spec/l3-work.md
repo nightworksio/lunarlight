@@ -87,6 +87,25 @@ an application, and a program takes each with no crate of Moth, as
 - Messages are claimed in the order they are due and handed over in the
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
+- **A queue the program keeps.** `Backlog` is the port a host polls:
+  a claim, its verdict, the messages set aside, and those done forgotten.
+  `SqlQueue` is one. `KvQueue` is one over a store's `Kv`, for a host with no
+  database, and `MemoryQueue` is that over `MemoryKv`, whose `lasts` answers
+  `false`: a stop loses what it holds. `queue_conformance` of `testkit` holds
+  each to the same promises.
+- **In a key-value store.** A message is one value under its queue and its
+  id, moved on by conditional writes alone. A store has no index by time, so a claim reads every message that
+  waits, a page of keys at a time: it is a queue for hundreds of them. A
+  sending of several writes them one by one, and is safe to make again.
+- **What is done is let go of.** A message that is done leaves a mark there,
+  for a day, an hour in memory, or what `KvQueue::remembering` says. A claim
+  that finds messages due looks at twice as many marks as it hands messages
+  over, from a place the store keeps, and deletes the old ones. So the marks
+  stay within about twice those of that while; `forget` clears the rest.
+- **One consumer.** That holds where of several writers one wins, which
+  `Kv::one_wins` says. `KvQueue::new` refuses a store that does not say it,
+  as `unproven`. `KvQueue::shared` takes one all the same: two consumers may
+  be handed one message at once, which its handlers are then to bear.
 - **A queue for each of many.** Whoever keeps a queue for each of many
   things, known by how their names begin, asks `SqlQueue::due` which of them
   has a message due, the one due longest first. `SqlQueue::rest` holds back
