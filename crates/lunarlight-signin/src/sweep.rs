@@ -106,7 +106,8 @@ impl Sessions {
         match kind.as_str() {
             kind::SESSION => {
                 let at = past(SWEPT_AFTER);
-                removed_where(kv, key, |value| self.over(value, at)).await
+                // The mark of a session begun again says when it ends itself.
+                removed_where(kv, key, |value| self.over(value, at) || ended(value, at)).await
             }
             kind::ENROLMENT
             | kind::HALF

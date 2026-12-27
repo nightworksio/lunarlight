@@ -122,15 +122,16 @@ fn a_record_that_is_still_there_is_never_said_to_be_gone() {
 }
 
 #[test]
-fn a_record_is_ended_by_one_request_alone() {
+fn a_record_is_removed_as_it_was_read_and_never_as_it_was_written_since() {
     let kv = FakeKv::default();
     let key = Place::new("auth", "session").of_token("t");
-    assert_eq!(run(ended(&kv, &key)), Ok(false));
-    run(put(&kv, &key, "{}".to_owned())).unwrap();
-    let busy = Busy::writing(&kv, TRIES);
-    assert_eq!(run(ended(&busy, &key)), Err(CONTENDED));
-    assert_eq!(run(ended(&kv, &key)), Ok(true));
-    assert_eq!(run(ended(&kv, &key)), Ok(false));
+    let read_as = run(put(&kv, &key, "{}".to_owned())).unwrap();
+    run(put_over(&kv, &key, "1")).unwrap();
+    assert_eq!(run(removed_as(&kv, &key, read_as)), Ok(false));
+    let stamped = run(read(&kv, &key)).unwrap().unwrap();
+    assert_eq!(stamped.value, b"1");
+    assert_eq!(run(removed_as(&kv, &key, stamped.versionstamp)), Ok(true));
+    assert!(run(read(&kv, &key)).unwrap().is_none());
 }
 
 #[test]

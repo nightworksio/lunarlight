@@ -7,6 +7,7 @@ use super::*;
 use crate::testing::{Between, NOW, Ports, carrying, headers, proven, run, written};
 
 mod ended;
+mod renewed;
 
 fn started(ports: &Ports, sessions: &Sessions, before: &HeaderMap, subject: &str) -> Started {
     let proven = proven(ports, sessions, subject);

@@ -246,6 +246,10 @@
 //! way makes no such change either: [`Sessions::stands`] is asked just before
 //! one is kept.
 //!
+//! A sign-out that comes while the session is begun again, before the browser was
+//! handed the new id, ends the session it was begun as: the old record gives way
+//! to a mark that names the new one's hash, and is followed for five minutes.
+//!
 //! # What is kept, and where
 //!
 //! A sign-in by a provider, a device's sign-in and a passkey ceremony each

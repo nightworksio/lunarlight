@@ -309,8 +309,8 @@ fn where_the_kept_session_cannot_be_begun_every_one_is_ended() {
         loaded(&ports, &sessions, &carrying(begun.cookie())),
         Err(SignInRefusal::NoSession)
     );
-    // The epoch and nothing else: the session's record went with it.
-    assert_eq!(run(ports.kv.list(&[])).unwrap().len(), 1);
+    // The epoch, and the session's record as it was, for the sweep.
+    assert_eq!(run(ports.kv.list(&[])).unwrap().len(), 2);
 }
 
 #[test]

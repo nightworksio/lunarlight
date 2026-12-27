@@ -52,6 +52,8 @@ use crate::kind;
 use crate::proven::{Proven, Proving};
 use crate::refused::{SignInRefusal, stored};
 
+mod renewed;
+
 /// The session cookie's name unless the application names another: with
 /// the `__Host-` prefix, which a browser takes only from this host, over
 /// TLS, for the path `/`, so that no other host of the same site can set
@@ -279,12 +281,13 @@ impl Sessions {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
+        let now = whole_second(clock.now());
         if let Presented::One(before) = self.jar.presented(headers) {
             // Where it cannot be ended nobody is signed in: a copy of its
             // cookie would be of use still.
-            kept::gone(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
+            let key = self.place.of_session(&SessionKey::of(before.expose()));
+            self.ended_from(kv, key, Some(now)).await?;
         }
-        let now = whole_second(clock.now());
         // Under the number read before they were judged: where the subject's
         // sessions are ended before this one is written, this one was begun
         // under the number they were ended at, and is ended with them.
@@ -346,7 +349,11 @@ impl Sessions {
             .await?
             .ok_or(SignInRefusal::NoSession)?;
         let Some(found) = Kept::read(&stamped.value) else {
-            kept::remove(kv, &key).await?;
+            // What marks a session begun again stays, for a sign-out that
+            // carries the old id still.
+            if !renewed::is_mark(&stamped.value) {
+                kept::removed_as(kv, &key, stamped.versionstamp).await?;
+            }
             return Err(SignInRefusal::NoSession);
         };
         let (epoch, _) = self.epoch(kv, &found.subject).await?;
@@ -359,7 +366,9 @@ impl Sessions {
         let now = whole_second(clock.now());
         let standing = self.limits.standing(found.created, found.seen, now);
         if !standing.holds() {
-            kept::remove(kv, &key).await?;
+            // As it was read alone: what another request put there since is
+            // a session used just now, or the mark of one begun again.
+            kept::removed_as(kv, &key, stamped.versionstamp).await?;
             return Err(if standing == Standing::Expired {
                 SignInRefusal::SessionExpired
             } else {
@@ -402,12 +411,22 @@ impl Sessions {
     where
         K: Kv + ?Sized,
     {
-        let kept = kept::read(kv, &session.key).await?.is_some();
-        if kept && self.under(kv, &session.subject).await? == session.epoch {
+        if self.keeps(kv, session).await?
+            && self.under(kv, &session.subject).await? == session.epoch
+        {
             Ok(())
         } else {
             Err(SignInRefusal::NoSession)
         }
+    }
+
+    /// Whether the store keeps `session` as one, under the id it was found by.
+    async fn keeps<K>(&self, kv: &K, session: &Session) -> Result<bool, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let kept = kept::read(kv, &session.key).await?;
+        Ok(kept.is_some_and(|stamped| Kept::read(&stamped.value).is_some()))
     }
 
     /// `session`, begun again under a new id, its form's token drawn anew,
@@ -417,11 +436,17 @@ impl Sessions {
     /// sign-in's time, so its absolute lifetime is counted as it was.
     ///
     /// One that was ended since it was found is not begun again: whoever
-    /// signed out stays so, whatever another request of the session does.
+    /// signed out stays so, whatever another request of the session does. A
+    /// sign-out that comes with the old id, before the browser was handed the
+    /// new one, ends the new one.
+    ///
+    /// Whoever is refused is handed no new id, and the session stands as it
+    /// did, or was ended by another request.
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where it is kept no more,
+    /// [`SignInRefusal::NoSession`] where it is kept no more, begun again by
+    /// another request among them,
     /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
     /// [`SignInRefusal::Store`] where the store did not answer.
     pub async fn rotate<K, R, C>(
@@ -436,15 +461,10 @@ impl Sessions {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        if !kept::ended(kv, &session.key).await? {
-            return Err(SignInRefusal::NoSession);
-        }
-        let now = whole_second(clock.now());
         // Under the number it was found under: one whose subject's sessions
         // were ended since is begun again as ended as it was.
-        let times = (session.created, now);
-        self.begun(kv, random, &session.subject, session.epoch, times)
-            .await
+        let now = whole_second(clock.now());
+        self.renewed(kv, random, session, session.epoch, now).await
     }
 
     /// Every session of `subject` ended, whichever browsers hold them and
@@ -505,20 +525,17 @@ impl Sessions {
         C: Clock + ?Sized,
     {
         // Asked first, so that one that was signed out of ends nothing.
-        if kept::read(kv, &session.key).await?.is_none() {
+        if !self.keeps(kv, session).await? {
             return Err(SignInRefusal::NoSession);
         }
         let held = Some(session.epoch);
         let epoch = self.moved(kv, clock, &session.subject, held).await?;
-        // Taken after the number has moved, so that a store that does not
-        // move it leaves the session as it was. The record is there still
+        // Begun again after the number has moved, so that a store that does
+        // not move it leaves the session as it was. The record is there still
         // unless somebody signed out, or in again, as no request removes one
         // for the number it was begun under.
-        if !kept::ended(kv, &session.key).await? {
-            return Err(SignInRefusal::NoSession);
-        }
-        let times = (session.created, whole_second(clock.now()));
-        self.begun(kv, random, &session.subject, epoch, times).await
+        let now = whole_second(clock.now());
+        self.renewed(kv, random, session, epoch, now).await
     }
 
     /// The second every session of `subject` was last ended at, by
@@ -569,7 +586,8 @@ impl Sessions {
     }
 
     /// `session` ended: no longer kept, and the cookie that takes its id
-    /// away from the browser.
+    /// away from the browser. Where another request began it again since it
+    /// was found, the one it was begun as is ended.
     ///
     /// # Errors
     ///
@@ -581,7 +599,7 @@ impl Sessions {
         kv: &K,
         session: &Session,
     ) -> Result<SetCookie, SignInRefusal> {
-        kept::gone(kv, &session.key).await?;
+        self.ended_from(kv, session.key.clone(), None).await?;
         self.cleared()
     }
 
@@ -601,6 +619,7 @@ impl Sessions {
     }
 
     /// Whether `value` keeps a session whose time was up by the second `at`.
+    /// What marks one begun again is none, and ends as a link does.
     pub(crate) fn over(&self, value: &[u8], at: i64) -> bool {
         Kept::read(value)
             .is_some_and(|kept| !self.limits.standing(kept.created, kept.seen, at).holds())
