@@ -34,6 +34,10 @@ A backend of either kind holds each statement to leaving the transaction
 to the store through `uncontrolled`, which `checked` calls, so that
 none ends it early.
 
+A standby answers what was there before the last write, for as long as it
+lags. A backend asks `IN_RECOVERY` on each connection it makes, or is told
+by the server, and refuses one with `standby`.
+
 The refusal of a column of a type no `Value`
 holds is here too, which `typed` words alike for every backend, and
 the longest timeout Postgres holds, as a wait (`MOST_TIMEOUT`) and as

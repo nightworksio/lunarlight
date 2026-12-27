@@ -32,6 +32,10 @@
 //! to the store through [`uncontrolled`], which [`checked`] calls, so that
 //! none ends it early.
 //!
+//! A standby answers what was there before the last write, for as long as it
+//! lags. A backend asks [`IN_RECOVERY`] on each connection it makes, or is told
+//! by the server, and refuses one with [`standby`].
+//!
 //! The refusal of a column of a type no [`Value`](lunarlight_store::Value)
 //! holds is here too, which [`typed`] words alike for every backend, and
 //! the longest timeout Postgres holds, as a wait ([`MOST_TIMEOUT`]) and as
@@ -49,6 +53,22 @@ use jiff::SignedDuration;
 use lunarlight_secret::REDACTED;
 use lunarlight_store::scan::{Lexeme, Tokens};
 use lunarlight_store::{Column, Dialect, Said, Statement, StoreError, Unreadable};
+
+/// The question whether a server is a standby, which answers one row of one
+/// integer: 0 of a server that takes writes, and 1 of one that follows it. An
+/// integer, as a host may hand over no boolean.
+///
+/// It is asked on a connection before anything else is, as a standby answers
+/// what was there before the last write for as long as it lags. A server that
+/// takes writes becomes no standby while a connection to it is open, so once
+/// for each is enough.
+pub const IN_RECOVERY: &str = "SELECT CAST(pg_is_in_recovery() AS integer)";
+
+/// The refusal of a server that is a standby, or does not say that it is none.
+#[must_use]
+pub fn standby() -> StoreError {
+    StoreError::standby("the server did not say that it takes writes, as a standby does not")
+}
 
 /// The longest timeout a backend over Postgres is given: 2³¹ − 1
 /// milliseconds, about 24.8 days, the most a statement timeout of Postgres
