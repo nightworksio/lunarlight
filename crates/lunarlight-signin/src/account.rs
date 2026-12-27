@@ -160,6 +160,11 @@ lunarlight_port::port! {
     /// password's hash is text of at most 256 bytes, kept as it is handed
     /// over and handed back as it was kept.
     ///
+    /// A [`keep`](Self::keep) that looks and then writes, or that leaves out
+    /// what it is told the hash was, signs everybody in all the same and lets
+    /// an old password undo a reset. `accounts_conformance` of
+    /// `lunarlight-testkit` is the suite an application holds its own to.
+    ///
     /// Each method returns `impl Future + Send` and is no `async fn`, so that
     /// a host may move the work to another thread.
     pub trait Accounts: Sync {
