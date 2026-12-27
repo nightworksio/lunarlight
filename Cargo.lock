@@ -1824,6 +1824,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
+ "lunarlight-claim",
  "lunarlight-client",
  "lunarlight-clock",
  "lunarlight-cloudevents",
@@ -2205,6 +2206,20 @@ dependencies = [
  "lunarlight-shown",
  "lunarlight-testkit",
  "lunarlight-yaml",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-claim"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-files",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
  "serde_json",
 ]
 
@@ -4132,6 +4147,7 @@ dependencies = [
  "lunarlight-aws",
  "lunarlight-aws-lambda",
  "lunarlight-bytes",
+ "lunarlight-claim",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-egress",

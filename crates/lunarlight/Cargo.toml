@@ -140,6 +140,7 @@ engines = [
 ]
 edges = [
   "cache",
+  "claim",
   "egress",
   "files",
   "mailer",
@@ -183,6 +184,7 @@ cassette = ["dep:lunarlight-cassette"]
 cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
+claim = ["dep:lunarlight-claim"]
 client = ["dep:lunarlight-client"]
 clock = ["dep:lunarlight-clock"]
 cloudevents = ["dep:lunarlight-cloudevents"]
@@ -302,6 +304,7 @@ problem = [
   "lunarlight-cassette?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
+  "lunarlight-claim?/problem",
   "lunarlight-client?/problem",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
@@ -440,6 +443,7 @@ lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-chat = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
+lunarlight-claim = { workspace = true, optional = true }
 lunarlight-client = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-cloudevents = { workspace = true, optional = true }

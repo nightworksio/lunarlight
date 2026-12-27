@@ -43,6 +43,7 @@ lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-cbor = { path = "crates/lunarlight-cbor" }
 lunarlight-chat = { path = "crates/lunarlight-chat" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }
+lunarlight-claim = { path = "crates/lunarlight-claim" }
 lunarlight-client = { path = "crates/lunarlight-client" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }
 lunarlight-cloudevents = { path = "crates/lunarlight-cloudevents" }

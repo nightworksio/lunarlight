@@ -307,6 +307,9 @@ pub use lunarlight_webpush as webpush;
 #[cfg(feature = "cache")]
 pub use lunarlight_cache as cache;
 
+#[cfg(feature = "claim")]
+pub use lunarlight_claim as claim;
+
 #[cfg(feature = "egress")]
 pub use lunarlight_egress as egress;
 

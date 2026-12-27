@@ -17,6 +17,7 @@ publish.workspace = true
 [features]
 default = [
     "aws-lambda",
+    "claim",
     "clock",
     "crypto",
     "described",
@@ -51,6 +52,8 @@ aws-lambda = [
     "dep:lunarlight-http",
     "dep:lunarlight-secret",
 ]
+# Whether the holder of a claim lives, as a test says.
+claim = ["dep:lunarlight-claim"]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
 # How a test component answers the host that serves it, over `wasi:http`,
 # on wasm32-wasip2. Off by default: it is no port's fake.
@@ -120,6 +123,7 @@ jiff = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
 lunarlight-aws-lambda = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
+lunarlight-claim = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
