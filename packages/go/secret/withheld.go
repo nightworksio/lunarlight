@@ -295,91 +295,137 @@ func LoginIn(value string) (Login, bool) {
 // URL does.
 func hasScheme(url string) bool {
 	scheme, _, found := strings.Cut(url, "://")
-	if !found || scheme == "" || !asciiAlphanumeric(scheme[0]) || '0' <= scheme[0] && scheme[0] <= '9' {
+	return found && isScheme(scheme)
+}
+
+// isScheme answers whether text is written as a scheme is.
+func isScheme(text string) bool {
+	if text == "" || !asciiAlphanumeric(text[0]) || isDigit(text[0]) {
 		return false
 	}
-	for at := range len(scheme) {
-		if b := scheme[at]; !asciiAlphanumeric(b) && b != '+' && b != '-' && b != '.' {
-			return false
-		}
+	return holdsOnly(text, func(b byte) bool { return asciiAlphanumeric(b) || b == '+' || b == '-' || b == '.' })
+}
+
+// loginWritten is where the login ends in rest, which stands for standing and
+// follows an address's `://`: as it is written first, since a `/` that is
+// percent-encoded is a part of a login, and then as it is read, where its `@`
+// is percent-encoded.
+func loginWritten(rest, standing string) (int, bool) {
+	if at, ok := loginEnds(rest); ok {
+		return at, true
 	}
-	return true
+	read, ok := loginEnds(standing)
+	if !ok {
+		return 0, false
+	}
+	at := writtenAt(rest, read)
+	return at, !inGiven(rest, at)
+}
+
+// inGiven answers whether at is within the parameters of a segment of
+// address, which are withheld as such: a percent-encoded `@` there closes no
+// login.
+func inGiven(address string, at int) bool {
+	starts := strings.LastIndexByte(address[:at], '/') + 1
+	ends := at + indexOr(address[at:], endsAuthority)
+	name, _, _ := nameAndGiven(address[starts:ends])
+	return at >= starts+len(name)
 }
 
 // loginWithoutScheme is what follows the login of a URL written without its
-// scheme, from its @ on, where it has one. A text that opens with a / is a
-// path, whose @ is its own.
+// scheme, from its `@` on, and whether it has one. A text that opens with a
+// `/` is a path, whose `@` is its own, and so is an `@` past the first `/`,
+// as in `packages/@scope/name`. A version after it makes a package of what
+// stands in front, `name@1.2.3`, unless that holds a `:`.
 func loginWithoutScheme(url string) (string, bool) {
-	address := url[:indexOr(url, func(r rune) bool { return r == '?' || r == '#' })]
-	at := strings.LastIndexByte(address, '@')
-	if at < 0 || strings.HasPrefix(url, "/") {
+	at, found := loginWritten(url, standsFor(url))
+	if !found {
+		// A scheme with a slash too few, `https:/<login>@host`.
+		cut := schemeCut(url)
+		if at, found = loginWritten(url[cut:], standsFor(url[cut:])); !found || cut == 0 {
+			return "", false
+		}
+		at += cut
+	}
+	login := standsFor(url[:at])
+	if login == "" || strings.HasPrefix(login, "/") {
+		return "", false
+	}
+	host := standsFor(url[at:])[1:]
+	if isVersion(host[:indexOr(host, endsAuthority)]) && !strings.Contains(login, ":") {
 		return "", false
 	}
 	return url[at:], true
 }
 
+// schemeCut is where the scheme url opens with ends, with the slashes after
+// its `:`, or 0 where it opens with none.
+func schemeCut(url string) int {
+	scheme, rest, found := strings.Cut(url, ":")
+	after := strings.TrimLeft(rest, `/\`)
+	if !found || !isScheme(scheme) || len(after) == len(rest) {
+		return 0
+	}
+	return len(url) - len(after)
+}
+
+// isVersion answers whether host is a version, `1.2.3-rc.1` or `v2`, and no
+// address of a machine.
+func isVersion(host string) bool {
+	number, prefixed := strings.CutPrefix(host, "v")
+	labels := strings.Split(number, ".")
+	numbers := 0
+	for at, label := range labels {
+		digits := label != "" && allDigits(label)
+		if digits {
+			numbers++
+		}
+		written := holdsOnly(label, func(b byte) bool { return asciiAlphanumeric(b) || b == '+' || b == '-' })
+		if at == 0 && !digits || label == "" || !written {
+			return false
+		}
+	}
+	return prefixed || len(labels) != 4 || numbers != 4
+}
+
+// openerAt is what opens the parameters text starts with, or nothing where
+// it starts with none: a `;`, or a `;`, a `?` or a `#` that is
+// percent-encoded, so that what follows stands in the path.
+func openerAt(text string) string {
+	if strings.HasPrefix(text, ";") {
+		return ";"
+	}
+	if len(text) >= escapeLength {
+		switch opens := text[:escapeLength]; upper(opens) {
+		case "%3B", "%3F", encodedFragment:
+			return opens
+		default:
+		}
+	}
+	return ""
+}
+
+// encodedFragment is a `#` that is percent-encoded.
+const encodedFragment = "%23"
+
 // nameAndGiven is a path segment's name, what opens the parameters it is
-// given, and those: from the first ;, or ? that is percent-encoded, where a =
-// stands somewhere after it. Without them the name is the whole segment and
-// the rest is empty.
+// given, and those: from the first opener, where a `=` stands somewhere
+// after it, or where a key stands after a percent-encoded `#`. Without them
+// the name is the whole segment and the rest is empty.
 func nameAndGiven(segment string) (string, string, string) {
 	for at := range len(segment) {
-		length := 0
-		if segment[at] == ';' {
-			length = 1
-		} else if at+3 <= len(segment) && strings.EqualFold(segment[at:at+3], "%3F") {
-			length = 3
-		}
-		if length == 0 {
+		opens := openerAt(segment[at:])
+		if opens == "" {
 			continue
 		}
-		given := segment[at+length:]
-		if strings.Contains(given, "=") || strings.Contains(given, "%3D") || strings.Contains(given, "%3d") {
-			return segment[:at], segment[at : at+length], given
+		given := segment[at+len(opens):]
+		if strings.Contains(given, "=") || strings.Contains(given, "%3D") || strings.Contains(given, "%3d") ||
+			opens == encodedFragment && readsAsKey(standsFor(given)) {
+			return segment[:at], opens, given
 		}
 		break
 	}
 	return segment, "", ""
-}
-
-// readsAsKey answers whether a path segment reads as a key: long, and of
-// ASCII letters and digits alone and holding both, or [mixed].
-func readsAsKey(segment string) bool {
-	if len(segment) < KeyLength {
-		return false
-	}
-	upper, lower, digit, joined := kinds(segment)
-	return digit && (upper && lower || !joined && (upper || lower))
-}
-
-// mixed answers whether text is a key by the letters it mixes: long, with an
-// upper-case letter, a lower-case one and a digit, and between them -, _ and :
-// at the most, as the token of a chat's webhook and a bot's bot<id>:<token>
-// are. A slug, a date, a UUID and a hash are written in one case.
-func mixed(text string) bool {
-	upper, lower, digit, _ := kinds(text)
-	return len(text) >= KeyLength && upper && lower && digit
-}
-
-// kinds answers whether text holds an upper-case ASCII letter, a lower-case
-// one, a digit, and one of -, _ and :, and none of them where it holds any
-// other byte.
-func kinds(text string) (upper, lower, digit, joined bool) {
-	for at := range len(text) {
-		switch b := text[at]; {
-		case 'A' <= b && b <= 'Z':
-			upper = true
-		case 'a' <= b && b <= 'z':
-			lower = true
-		case '0' <= b && b <= '9':
-			digit = true
-		case b == '-' || b == '_' || b == ':':
-			joined = true
-		default:
-			return false, false, false, false
-		}
-	}
-	return upper, lower, digit, joined
 }
 
 // lines is the lines of text as Rust reads them: cut at each line feed,
@@ -572,7 +618,8 @@ func (w *Withholder) withoutFragment(value string) string {
 // holds a parameter or a key.
 func (w *Withholder) withoutParameters(value string) string {
 	address, fragment, _ := strings.Cut(value, "#")
-	if strings.Contains(fragment, "=") || mixed(fragment) {
+	standing := standsFor(fragment)
+	if strings.Contains(standing, "=") || readsAsKey(standing) {
 		return address + "#" + w.mark()
 	}
 	return value
@@ -584,22 +631,26 @@ func (w *Withholder) addressed(value string) string {
 }
 
 // withoutLogins is the value with the login in front of every host in it
-// withheld, whole: a token can be the name.
+// withheld, whole: a token can be the name. An address inside another's path
+// may be percent-encoded, and so may the `@` that closes a login, so each is
+// found in what the value stands for, and what is not withheld is kept as it
+// is written.
 func (w *Withholder) withoutLogins(value string) string {
 	var shown strings.Builder
-	rest := value
+	rest, standing := value, standsFor(value)
 	for {
-		before, after, found := strings.Cut(rest, "://")
+		before, after, found := strings.Cut(standing, "://")
 		if !found {
 			break
 		}
-		shown.WriteString(before)
-		shown.WriteString("://")
-		if at, ok := loginEnds(after); ok {
+		standing = after
+		opens := writtenAt(rest, len(before)+len("://"))
+		shown.WriteString(rest[:opens])
+		rest = rest[opens:]
+		if at, ok := loginWritten(rest, standing); ok {
 			shown.WriteString(w.mark())
-			rest = after[at:]
-		} else {
-			rest = after
+			standing = standing[len(standsFor(rest[:at])):]
+			rest = rest[at:]
 		}
 	}
 	shown.WriteString(rest)
@@ -638,21 +689,80 @@ func (w *Withholder) withoutGiven(path string) string {
 
 // withoutKeys is path, with its query and its fragment, with every segment
 // that is a key withheld: one after a segment that names a credential, and
-// one that is long and dense enough to read as a key on its own.
+// one that is long and dense enough to read as a key on its own. A segment is
+// read by what it stands for, so `bot<id>%3A<token>` is the key that
+// `bot<id>:<token>` is, and is withheld as it is written.
 func (w *Withholder) withoutKeys(path string) string {
 	ends := indexOr(path, func(r rune) bool { return r == '?' || r == '#' })
 	afterAName := false
 	segments := strings.Split(w.withoutTokens(path[:ends]), "/")
 	for at, segment := range segments {
 		name, opener, given := nameAndGiven(segment)
-		named := namesAKey(name)
-		keyed := afterAName && !named || readsAsKey(name)
-		afterAName = named
-		if keyed && name != "" && !w.alreadyWithheld(name) {
-			segments[at] = w.mark() + opener + given
+		if afterAName && !namesAKey(name) {
+			// What follows a credential's name is the credential, whole.
+			afterAName = false
+			segments[at] = w.withheldPiece(name) + opener + given
+			continue
 		}
+		var shown string
+		shown, afterAName = w.withoutPieces(name, afterAName)
+		segments[at] = shown + opener + given
 	}
 	return strings.Join(segments, "/") + path[ends:]
+}
+
+// withoutPieces is name, a segment's, with every part of it that is a key
+// withheld, and whether its last part names a credential. A `/` that is
+// percent-encoded parts it as one does a path, and afterAName is whether the
+// part in front names a credential.
+func (w *Withholder) withoutPieces(name string, afterAName bool) (string, bool) {
+	var shown strings.Builder
+	for rest := name; ; {
+		slash := escapedSlash(rest)
+		piece := rest
+		if slash >= 0 {
+			piece = rest[:slash]
+		}
+		standing := standsFor(piece)
+		named := namesAKey(standing)
+		if afterAName && !named || w.holdsKey(standing) {
+			shown.WriteString(w.withheldPiece(piece))
+		} else {
+			shown.WriteString(piece)
+		}
+		afterAName = named
+		if slash < 0 {
+			return shown.String(), afterAName
+		}
+		after := slash + escapeLength
+		shown.WriteString(rest[slash:after])
+		rest = rest[after:]
+	}
+}
+
+// escapedSlash is where in text the first `/` that is percent-encoded is, or
+// -1 where there is none.
+func escapedSlash(text string) int {
+	for at := range len(text) {
+		if written := text[at:]; strings.HasPrefix(written, "%2F") || strings.HasPrefix(written, "%2f") {
+			return at
+		}
+	}
+	return -1
+}
+
+// withheldPiece is a piece of a path, a credential, withheld, or as it is
+// where it is empty or an earlier pass withheld it.
+func (w *Withholder) withheldPiece(piece string) string {
+	if w.alreadyWithheld(standsFor(piece)) {
+		return piece
+	}
+	return w.mark()
+}
+
+// holdsKey answers whether name reads as a key, or holds a JWT.
+func (w *Withholder) holdsKey(name string) bool {
+	return readsAsKey(name) || w.withoutTokens(name) != name
 }
 
 // alreadyWithheld answers whether what stands after a separator is the
