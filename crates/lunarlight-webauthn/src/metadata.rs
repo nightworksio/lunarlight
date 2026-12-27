@@ -43,7 +43,7 @@ use lunarlight_crypto::x509::{
 };
 use lunarlight_crypto::{Algorithm, Verifier};
 use lunarlight_encoding::decode_base64;
-use lunarlight_http::{Http, Method, Request, Response, ServiceAnswer, status};
+use lunarlight_http::{Http, Method, Request, Response, ServiceAnswer, Validators};
 use lunarlight_secret::SecretText;
 use serde_json::{Map, Value};
 
@@ -199,11 +199,10 @@ impl MetadataService {
     {
         // The service's entity tag is the number (section 3.2).
         let tag = held.map(|number| format!("\"{number}\""));
-        let request = Request::new(Method::Get, self.url.clone())
-            .conditional(tag.as_deref(), None)
-            .at_most(MOST_METADATA_BYTES);
-        let response = http.send(request).await?;
-        if tag.is_some() && response.status == status::NOT_MODIFIED {
+        let known = Validators::given(tag.as_deref(), None);
+        let request = Request::new(Method::Get, self.url.clone()).at_most(MOST_METADATA_BYTES);
+        let response = http.send(known.asked(request)).await?;
+        if known.unchanged(&response) {
             return Ok(None);
         }
         let metadata = body(response)?;
