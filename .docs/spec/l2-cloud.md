@@ -271,7 +271,8 @@ registries images and packages are published to; the others are in
   takes a `/`. A pattern that spells nothing is refused. `claiming` holds
   what else Fulcio wrote.
 - The `TrustedRoot` is handed in as JSON. TUF is not read here: a client of
-  it keeps state between runs to notice a rollback, and has a network. Each
+  it, `tuf`, keeps state between runs to notice a rollback, and has a
+  network. Each
   key and authority counts only for the period the root gives it. A root
   that names two logs of a kind by one id is refused, as their order would
   say whose word is taken.

@@ -92,10 +92,12 @@
 //!
 //! Sigstore publishes its root through TUF. A TUF client must remember what
 //! it last saw to notice an older root handed to it again, and so has a
-//! disk and a network; this has neither. Fetch the file with one (`cosign
-//! trusted-root create`, `gh attestation trusted-root`) or pin it with a
-//! release, and renew it: a root that is a year old may not know the log a
-//! bundle of today is in, which is then refused.
+//! store and a network; this has neither.
+//!
+//! Fetch the file with one (`lunarlight-tuf`, `cosign trusted-root create`,
+//! `gh attestation trusted-root`) or pin it with a release, and renew it: a
+//! root that is a year old may not know the log a bundle of today is in,
+//! which is then refused.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
