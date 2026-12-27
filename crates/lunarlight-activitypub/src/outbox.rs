@@ -19,7 +19,7 @@ use jiff::fmt::rfc2822::DateTimePrinter;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Curve, KeyKind, PrivateKey, Signer, SigningKey};
 use lunarlight_http::{Method, Request, Response, status};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_signature::cavage::{self, AlgorithmName, Input, Refused};
 use lunarlight_signature::digest::Hash;
 use lunarlight_url::Url;
@@ -118,7 +118,8 @@ pub fn sign<'a>(
                 },
             )
             .await?;
-        Ok(request.replacing("Signature", SecretText::plain(header)))
+        let signature = SecretText::default().and_secret(Secret::new(header));
+        Ok(request.replacing("Signature", signature))
     }
 }
 
