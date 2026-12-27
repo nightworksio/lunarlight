@@ -42,8 +42,8 @@ web-sys = { workspace = true, features = [
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 js-sys = { workspace = true, features = ["unsafe-eval"] }
 wasm-bindgen-test.workspace = true
-# What the page of examples/ looks for its rows with.
-web-sys = { workspace = true, features = ["NodeList"] }
+# What the page of examples/ looks for its rows with, and keeps their place in.
+web-sys = { workspace = true, features = ["NodeList", "Storage"] }
 
 [lints]
 workspace = true

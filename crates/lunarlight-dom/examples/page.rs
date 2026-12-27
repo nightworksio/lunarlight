@@ -11,20 +11,22 @@ pub(crate) mod shown {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
-    use js_sys::Reflect;
+    use js_sys::{JSON, Math, Reflect};
     use lunarlight_dom::{
-        Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, moment,
-        open, platform, pressed, say, scroll, settle, view,
+        Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, mark_of,
+        mark_value, moment, open, platform, pressed, say, scroll, settle, view,
     };
     use lunarlight_parts::{
-        Activation, Asking, Axis, Changed, Dialog, Field, Key, Leave, Leaving, List, Move, Name,
-        Notices, Plan, Role, State, Step, Tabs, Urgency, Way, id,
+        Activation, Asking, Axis, Changed, Dialog, Field, Key, Leave, Leaving, List, Mark, Move,
+        Name, Notices, Plan, Role, State, Step, Tabs, Urgency, Way, id,
     };
     use lunarlight_shortcuts::{
         Error, Keys, Platform, Scope, Shortcut, Shortcuts, Way as Spared, english,
     };
     use wasm_bindgen::prelude::*;
-    use web_sys::{Document, Element, Event, HtmlElement, KeyboardEvent, Window};
+    use web_sys::{
+        Document, Element, Event, EventTarget, HtmlElement, KeyboardEvent, Storage, Window,
+    };
 
     /// How many rows the list has.
     const ROWS: usize = 5_000;
@@ -129,6 +131,33 @@ pub(crate) mod shown {
             .unwrap_or_default()
     }
 
+    /// What the browser keeps for as long as the tab is there.
+    fn kept(page: &Page) -> Result<Storage, JsValue> {
+        let storage = page.window.session_storage()?;
+        storage.ok_or_else(|| "the browser keeps nothing".into())
+    }
+
+    /// The name of this entry of the browser's history, given where it has
+    /// none. The entry has it for its state, so that a list that was gone to
+    /// twice has two places, and a page that is loaded again finds its own.
+    fn entry(page: &Page) -> Result<String, JsValue> {
+        let history = page.window.history()?;
+        if let Some(name) = history.state()?.as_string() {
+            return Ok(name);
+        }
+        let name = format!("rows {}", Math::random());
+        history.replace_state(&name.as_str().into(), "")?;
+        Ok(name)
+    }
+
+    /// Where the person was in the list the last time the page was at
+    /// `entry`, where it was.
+    fn left(page: &Page, entry: &str) -> Result<Option<Mark>, JsValue> {
+        let text = kept(page)?.get_item(entry)?;
+        let value = text.and_then(|text| JSON::parse(&text).ok());
+        Ok(value.as_ref().and_then(mark_of))
+    }
+
     /// The list of rows, and what it is filtered from and by.
     struct Rows {
         list: List,
@@ -176,23 +205,46 @@ pub(crate) mod shown {
                 };
                 dress(&row, &self.list.row(key).unwrap_or_default())?;
                 let top = self.list.top(key).unwrap_or_default();
-                row.set_attribute("style", &format!("top: {top}px"))?;
+                // Some messages are longer than others.
+                let more = key.parse::<usize>().unwrap_or_default() % 3;
+                let style = format!("top: {top}px; padding-bottom: {more}rem");
+                row.set_attribute("style", &style)?;
                 after = Some(row);
             }
             Ok(())
         }
 
-        /// Goes where `moved` says, with the row in view.
-        fn go(&self, page: &Page, moved: Option<Move>) -> Done {
+        /// Draws the rows with the list scrolled to `top`. It is as high as
+        /// its rows are first, or the browser would not scroll it so far.
+        fn draw_at(&self, page: &Page, top: u64) -> Done {
+            self.draw(page)?;
+            scroll(&page.element("scroller")?, top);
+            self.draw(page)
+        }
+
+        /// Goes where `moved` says, with the row in view. The rows it comes
+        /// to are as high as was guessed until they are drawn, so it is
+        /// brought into view again once they are measured.
+        fn go(&mut self, page: &Page, moved: Option<Move>) -> Done {
             let Some(moved) = moved else {
                 return Ok(());
             };
             let scroller = page.element("scroller")?;
-            if let Some(top) = self.list.reveal(&view(&scroller, 0)) {
-                scroll(&scroller, top);
+            for _ in 0..2 {
+                if let Some(top) = self.list.reveal(&view(&scroller, 0)) {
+                    scroll(&scroller, top);
+                }
+                self.draw(page)?;
+                self.measure(page)?;
             }
-            self.draw(page)?;
             page.focus(&moved.id)
+        }
+
+        /// Keeps where the person is in the list for when they come back.
+        fn keep(&self, page: &Page, entry: &str) -> Done {
+            let mark = self.list.mark(&view(&page.element("scroller")?, 0));
+            let text = JSON::stringify(&mark_value(&mark)?)?;
+            kept(page)?.set_item(entry, &String::from(text))
         }
 
         /// Gives the list the rows that the filter leaves, and answers what
@@ -204,8 +256,7 @@ pub(crate) mod shown {
                 .list
                 .change(keys.cloned().collect(), view(&scroller, 0).top)
                 .map_err(|error| JsValue::from(error.to_string()))?;
-            self.draw(page)?;
-            scroll(&scroller, changed.top);
+            self.draw_at(page, changed.top)?;
             Ok(changed)
         }
 
@@ -260,14 +311,37 @@ pub(crate) mod shown {
     /// before one is deleted.
     fn rows(page: &Rc<Page>) -> Result<Rc<RefCell<Rows>>, JsValue> {
         let all: Vec<String> = (1..=ROWS).map(|at| at.to_string()).collect();
-        let list = List::new("rows", Role::Listbox, all.clone(), 32)
+        let mut list = List::new("rows", Role::Listbox, all.clone(), 32)
             .map_err(|error| JsValue::from(error.to_string()))?;
+        // A page that is come back to is made anew, and its list with it.
+        let entry = entry(page)?;
+        let top = left(page, &entry)?.map(|mark| {
+            let seen = page
+                .element("scroller")
+                .map(|scroller| view(&scroller, 0).height);
+            list.resume(&mark, seen.unwrap_or_default()).top
+        });
         let rows = Rc::new(RefCell::new(Rows {
             list,
             all,
             filter: String::new(),
         }));
-        rows.borrow().draw(page)?;
+        rows.borrow().draw_at(page, top.unwrap_or_default())?;
+
+        // The page is told that it is left by the first, and by the second
+        // that it is hidden, which on a phone is often the last it hears.
+        let targets: [(&EventTarget, &'static str); 2] = [
+            (&page.window, "pagehide"),
+            (&page.document, "visibilitychange"),
+        ];
+        for (target, event) in targets {
+            let (page, rows, entry) = (Rc::clone(page), Rc::clone(&rows), entry.clone());
+            keep(Listener::new(target, event, move |_| {
+                if let Ok(rows) = rows.try_borrow() {
+                    let _ = rows.keep(&page, &entry);
+                }
+            })?);
+        }
 
         let scrolled = Rc::clone(&rows);
         page.on("scroller", "scroll", move |page, _| {
