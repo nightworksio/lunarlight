@@ -37,6 +37,15 @@ of a name are as long on the average at the least."""
 _MOST_NUMBER: Final = 4
 """The most digits of a number that ends words written together."""
 
+_COMMIT: Final = 40
+"""The length of a commit's hash."""
+
+_JOINTS: Final = "_:.=+-"
+"""What parts the pieces of a name or of a key."""
+
+KEY_PIECES: Final = {"COMMIT": _COMMIT, "JOINTS": _JOINTS, "MOST_NUMBER": _MOST_NUMBER, "SHORT": _SHORT}
+"""What tells a key from a name, as the crate's tables name it."""
+
 _KINDS: Final = ("digit", "capital", "small")
 
 KEY_LENGTH: Final = 20
@@ -67,11 +76,10 @@ _OPENING: Final = "eyJ"
 _SHORTEST_HEADER: Final = 14
 _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 _HEX: Final = frozenset("0123456789abcdefABCDEF")
-_KEYED: Final = re.compile(r"[A-Za-z0-9_:.=+-]+")
-_JOINT: Final = re.compile(r"[_:.=+-]")
+_KEYED: Final = re.compile(f"[A-Za-z0-9{_JOINTS}]+")
+_JOINT: Final = re.compile(f"[{_JOINTS}]")
 _NUMBERED: Final = re.compile(r"([A-Za-z]*)([0-9]*)")
 _SCHEME_CUT: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[/\\]+")
-_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 _DIGEST: Final = re.compile(r"[0-9a-f]+")
 _HASH: Final = re.compile(r"sha[0-9]+|md5", re.IGNORECASE)
 _VERSION: Final = re.compile(r"v?[0-9]+(?:\.[0-9A-Za-z+-]+)*")
@@ -362,9 +370,9 @@ def _reads_as_key(text: str) -> bool:
     worded = keyed = False
     before = ""
     for piece in _JOINT.split(text):
-        digest = _HASH.fullmatch(before) is not None and _DIGEST.fullmatch(piece) is not None
+        hashed = len(piece) == _COMMIT or _HASH.fullmatch(before) is not None
         before = piece
-        if piece == "" or digest or _COMMIT.fullmatch(piece) is not None:
+        if piece == "" or (hashed and _DIGEST.fullmatch(piece) is not None):
             continue
         if _is_words(piece):
             worded = worded or len(piece) > _SHORT

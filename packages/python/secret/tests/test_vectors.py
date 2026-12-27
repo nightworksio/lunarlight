@@ -183,6 +183,14 @@ def answer(case: str, given: dict[str, Any]) -> Any:
     if kind == "path":
         (path,) = fields(given, "path")
         return {"ok": path_without_credentials(path)}
+    if kind == "drawn":
+        (texts,) = fields(given, "texts")
+        return {
+            "ok": [
+                {"address": SecretText.of(text).without_credentials(), "path": path_without_credentials(text)}
+                for text in texts
+            ]
+        }
     if kind == "redaction":
         (name,) = fields(given, "redaction")
         return {"ok": redaction(name)}

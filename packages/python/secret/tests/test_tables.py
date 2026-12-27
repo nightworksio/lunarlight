@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from lunarlight.secret import KEY_LENGTH, _names
+from lunarlight.secret import KEY_LENGTH, _names, _withheld
 from lunarlight_testing import tables
 
 
@@ -25,3 +25,7 @@ def test_the_words_of_a_name_are_the_crates(crate: str, key: str, own: tuple[str
 
 def test_the_shortest_key_is_the_crates() -> None:
     assert tables("secret")["KEY_LENGTH"] == KEY_LENGTH
+
+
+def test_what_tells_a_key_from_a_name_is_the_crates() -> None:
+    assert tables("secret")["KEY_PIECES"] == _withheld.KEY_PIECES
