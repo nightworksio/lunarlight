@@ -6,6 +6,8 @@
 // than text is taken here, since what asks quotes a text that is, and quotes make it the same text
 // to them all.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 /**
  * The words of a boolean, in small letters: the definition lists each with a capital first and in
  * capitals too, and some readers take any mix. Then the merge key, and the key of a mapping's
@@ -50,7 +52,7 @@ const FORMS: readonly RegExp[] = [
  * for anything else.
  */
 export function typed(text: string): boolean {
-    return WORDS.has(text.toLowerCase()) || FORMS.some((form) => form.test(text)) || sixty(text);
+    return WORDS.has(lower(text)) || FORMS.some((form) => form.test(text)) || sixty(text);
 }
 
 /**
