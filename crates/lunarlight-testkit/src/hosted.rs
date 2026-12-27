@@ -28,6 +28,7 @@
 use std::fmt;
 use std::io;
 use std::process::Output;
+use std::time::Duration;
 
 #[cfg(all(
     feature = "egress",
@@ -52,6 +53,11 @@ pub use component::serve;
 /// What a script writes where the suite passed inside its host.
 pub const CONFORMS: &str = "it conforms";
 
+/// The script that runs another within a limit of time, which
+/// [`conforms_in_node!`](crate::conforms_in_node) hands each to.
+#[doc(hidden)]
+pub const LIMITED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/node/limited.mjs");
+
 /// Runs `node` on the script at `$script`, a path below the manifest of the
 /// crate whose test this is, with each `$argument` after it, and answers
 /// whether it wrote that the suite conforms, as [`conforms`] reads it.
@@ -59,16 +65,51 @@ pub const CONFORMS: &str = "it conforms";
 /// ```no_run
 /// lunarlight_testkit::conforms_in_node!("tests/workerd.mjs").unwrap();
 /// ```
+///
+/// A script whose host never answers would wait for it without end. So one
+/// that says nothing for two minutes, to either output, or that runs for four,
+/// is ended with every program it started, and the error names it and holds its
+/// last lines. What a script leaves behind as it ends by itself is ended too,
+/// but on Windows. A suite that needs other limits says so, the silence first:
+///
+/// ```no_run
+/// use std::time::Duration;
+///
+/// let (silent, whole) = (Duration::from_secs(10), Duration::from_secs(60));
+/// lunarlight_testkit::conforms_in_node!(within(silent, whole), "tests/workerd.mjs").unwrap();
+/// ```
 #[macro_export]
 macro_rules! conforms_in_node {
-    ($script:literal $(, $argument:expr)* $(,)?) => {
+    (within($silent:expr, $whole:expr), $script:literal $(, $argument:expr)* $(,)?) => {
+        $crate::conforms_in_node!(
+            @given ::core::option::Option::Some($crate::hosted::within($silent, $whole)),
+            $script $(, $argument)*
+        )
+    };
+    (@given $limits:expr, $script:literal $(, $argument:expr)*) => {
         $crate::hosted::conforms(
             ::std::process::Command::new("node")
+                .arg($crate::hosted::LIMITED)
+                .args($limits)
                 .arg(::core::concat!(::core::env!("CARGO_MANIFEST_DIR"), "/", $script))
                 $(.arg($argument))*
                 .output(),
         )
     };
+    ($script:literal $(, $argument:expr)* $(,)?) => {
+        $crate::conforms_in_node!(
+            @given ::core::option::Option::<&str>::None,
+            $script $(, $argument)*
+        )
+    };
+}
+
+/// The limits [`conforms_in_node!`](crate::conforms_in_node) hands
+/// [`LIMITED`], in seconds.
+#[doc(hidden)]
+#[must_use]
+pub fn within(silent: Duration, whole: Duration) -> String {
+    format!("--within={},{}", silent.as_secs_f64(), whole.as_secs_f64())
 }
 
 /// What a suite run inside a host answers its script: [`CONFORMS`] where
@@ -224,6 +265,12 @@ mod tests {
                 "{shown:?}"
             );
         }
+    }
+
+    #[test]
+    fn limits_are_handed_over_in_seconds() {
+        let (silent, whole) = (Duration::from_millis(1500), Duration::from_mins(1));
+        assert_eq!(within(silent, whole), "--within=1.5,60");
     }
 
     fn wrote(stdout: &str, stderr: &str) -> Output {

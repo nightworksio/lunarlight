@@ -78,8 +78,9 @@
 //! - [`hosted`], a suite run inside a host such as workerd, wasmtime or
 //!   Spin: [`conforms_in_node!`] has `node` run a script of the crate's that
 //!   starts the host and runs the suite there, and answers whether it wrote
-//!   [`hosted::CONFORMS`]; inside the host, [`hosted::said`] is what the
-//!   suite answers its script. `hosted::egress_conformance`, on a wasm
+//!   [`hosted::CONFORMS`]. A script that says nothing for two minutes, or
+//!   runs for four, is ended with all it started. Inside the host,
+//!   [`hosted::said`] is what the suite answers its script. `hosted::egress_conformance`, on a wasm
 //!   target, is the suite every egress adapter is held to inside its host,
 //!   told by `hosted::HeaderBytes` how the host reads a header's byte past
 //!   ASCII.
