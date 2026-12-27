@@ -1,6 +1,10 @@
 # CodeQL over the workflows, the Rust code, and the JavaScript and TypeScript
 # packages, by .github/codeql/codeql-config.yml, which says what it leaves
-# out and why. The report job fails while an alert is open in what it reads.
+# out and why. The alerts job fails while an alert is open in what it reads,
+# on a pull request, on the weekly run and on one started by hand. A push
+# fails for the alerts it opened, until they are gone, and names any other
+# (codeql.py): an alert only the default branch can raise is the weekly
+# run's, which the ci-red issue then names.
 name: codeql
 
 on:
@@ -9,6 +13,8 @@ on:
   pull_request:
   schedule:
     - cron: "0 6 * * 2"
+  # What shows an alert the weekly run failed for to be gone before the next.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -68,7 +74,8 @@ jobs:
 
   # Every analysis is uploaded and processed before this job asks GitHub for
   # the alerts open on the run's ref. An alert dismissed in the repository's
-  # Security tab is not open.
+  # Security tab is not open. A push is held against the last one where this
+  # job passed (green-base.sh), and against nothing where none did.
   # Its name is its own: main requires the check `report`, which is ci.yml's.
   alerts:
     needs: [reach, analyze]
@@ -77,12 +84,26 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
       security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - id: base
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: codeql.yml
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          base="$(.github/scripts/green-base.sh alerts "")"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
       - env:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ steps.base.outputs.base }}
         run: python3 .github/scripts/codeql.py

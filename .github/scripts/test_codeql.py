@@ -1,6 +1,11 @@
 """codeql.py's reading of what CodeQL leaves out, and of the alerts in what
 is left: python3 -m unittest discover .github/scripts"""
+import contextlib
 import io
+import json
+import os
+import pathlib
+import tempfile
 import unittest
 import unittest.mock
 import urllib.error
@@ -61,6 +66,104 @@ class Ignored(unittest.TestCase):
             codeql.ignored("name: x\n")
 
 
+REF = "refs/heads/main"
+BASE, HEAD = "a" * 40, "b" * 40
+ALONE = "actions/cache-poisoning/poisonable-step"
+
+
+class Run(unittest.TestCase):
+    """What a run fails for, over a code scanning API answered from here."""
+
+    def ends(self, alerts: list[dict], *, event: str = "push", base: str = BASE,
+             analyses: tuple[dict, ...] = ({"id": 1, "commit_sha": BASE, "error": ""},),
+             held: tuple[int, ...] = ()) -> tuple[int, str, str]:
+        """The exit code, the log and the summary, where the analysis of the
+        base holds the alerts `held`."""
+        self.asked = []
+
+        def ask(_token: str, _repository: str, path: str, accept: str = codeql.JSON) -> object:
+            self.asked.append(path)
+            if path.startswith("alerts?"):
+                return alerts
+            if path.startswith("analyses?"):
+                return list(analyses)
+            self.assertEqual((path, accept), ("analyses/1", codeql.SARIF))
+            return {"runs": [{"results": [{"properties": {"github/alertNumber": number}} for number in held] + [{}]}]}
+        with tempfile.TemporaryDirectory() as directory:
+            summary = pathlib.Path(directory) / "summary"
+            summary.touch()
+            env = {"GH_TOKEN": "t", "GITHUB_REPOSITORY": "acme/app", "REF": REF, "EVENT": event, "BASE": base,
+                   "GITHUB_STEP_SUMMARY": str(summary)}
+            said = io.StringIO()
+            with unittest.mock.patch.object(codeql, "ask", ask), unittest.mock.patch.dict(os.environ, env), \
+                    contextlib.redirect_stdout(said):
+                return codeql.main(), said.getvalue(), summary.read_text()
+
+    @staticmethod
+    def alert(number: int, rule: str = "js/polynomial-redos") -> dict:
+        return {**alert("packages/ts/http/src/link.ts"), "number": number, "rule": {"id": rule}}
+
+    def test_a_push_fails_for_an_alert_it_opened(self):
+        status, said, _ = self.ends([self.alert(7), self.alert(8)], held=(7,))
+        self.assertEqual(status, 1)
+        self.assertEqual(said.count("::error "), 1)
+        self.assertIn("2 open alerts in shipped code on refs/heads/main, of 2 open, and this run fails for 1", said)
+
+    def test_a_push_names_an_alert_that_was_open_before_it_and_the_weekly_run_fails_for_it(self):
+        status, said, summary = self.ends([self.alert(7)], held=(7,))
+        self.assertEqual(status, 0)
+        self.assertNotIn("::error ", said)
+        self.assertIn("The weekly run fails for them", summary)
+        self.assertIn("js/polynomial-redos in `packages/ts/http/src/link.ts`", summary)
+        for event in ("schedule", "workflow_dispatch", "pull_request"):
+            with self.subTest(event=event):
+                self.assertEqual(self.ends([self.alert(7)], held=(7,), event=event)[0], 1)
+
+    def test_an_alert_the_default_branch_alone_can_raise_fails_the_weekly_run_and_no_push(self):
+        """Runs 51196090837 and 51375989101."""
+        for rule in codeql.DEFAULT_BRANCH_ALONE:
+            with self.subTest(rule=rule):
+                status, _, summary = self.ends([self.alert(119, rule)])
+                self.assertEqual((status, len(self.asked)), (0, 1))
+                self.assertIn(rule, summary)
+                status, said, summary = self.ends([self.alert(119, rule)], event="schedule")
+                self.assertEqual((status, summary), (1, ""))
+                self.assertIn(f"::{rule}: ", said)
+        # One beside it that the push opened fails it all the same, and so does another query of its kind.
+        self.assertEqual(self.ends([self.alert(119, ALONE), self.alert(8)])[0], 1)
+        self.assertEqual(self.ends([self.alert(9, "actions/cache-poisoning/new")])[0], 1)
+
+    def test_an_alert_no_analysis_can_place_counts_as_opened(self):
+        for given in [{"base": ""}, {"analyses": ()}, {"analyses": ({"id": 1, "commit_sha": HEAD, "error": ""},)},
+                      {"analyses": ({"id": 1, "commit_sha": BASE, "error": "it broke"},)}]:
+            with self.subTest(given=given):
+                self.assertEqual(self.ends([self.alert(7)], held=(7,), **given)[0], 1)
+
+    def test_no_open_alert_passes_every_run(self):
+        for event in ("push", "schedule"):
+            with self.subTest(event=event):
+                status, said, summary = self.ends([], event=event)
+                self.assertEqual((status, summary), (0, ""))
+                self.assertIn("this run fails for 0", said)
+
+
+class Analyses(unittest.TestCase):
+    def test_a_commit_s_analyses_are_looked_for_past_the_first_page_and_not_for_ever(self):
+        def pages(*given: list[dict]) -> tuple[list[dict], int]:
+            with unittest.mock.patch.object(codeql, "ask", side_effect=[*given]) as asked:
+                return codeql.analyses("t", "acme/app", REF, BASE), asked.call_count
+        other = [{"id": 2, "commit_sha": HEAD}] * 100
+        mine = {"id": 1, "commit_sha": BASE}
+        self.assertEqual(pages(other, [mine]), ([mine], 2))
+        self.assertEqual(pages(other[:3]), ([], 1))
+        self.assertEqual(pages(*[other] * 9), ([], codeql.PAGES))
+
+    def test_an_alert_s_number_is_read_from_the_sarif(self):
+        sarif = json.loads('{"runs": [{"results": [{"properties": {"github/alertNumber": 97}}, {"ruleId": "x"}]}, {}]}')
+        self.assertEqual(codeql.numbers(sarif), {97})
+        self.assertEqual(codeql.numbers({}), set())
+
+
 class Report(unittest.TestCase):
     def test_an_alert_is_named_with_its_place_rule_and_link(self):
         self.assertEqual(codeql.report([alert("packages/ts/http/src/link.ts")]), [
@@ -73,6 +176,17 @@ class Workflow(unittest.TestCase):
         text = (codeql.ROOT / ".github/workflows/codeql.yml").read_text()
         self.assertIn("config-file: ./.github/codeql/codeql-config.yml", text)
         self.assertIn("run: python3 .github/scripts/codeql.py", text)
+
+    def test_a_push_is_held_against_the_last_that_passed_and_the_weekly_run_against_nothing(self):
+        text = (codeql.ROOT / ".github/workflows/codeql.yml").read_text()
+        job = text[text.index("\n  alerts:\n"):]
+        self.assertIn("      - id: base\n        if: ${{ github.event_name == 'push' }}\n", job)
+        # No commit to fall back on: where no push passed, a push fails for every alert.
+        self.assertIn('base="$(.github/scripts/green-base.sh alerts "")"', job)
+        self.assertIn("          WORKFLOW: codeql.yml\n", job)
+        self.assertIn("          EVENT: ${{ github.event_name }}\n          BASE: ${{ steps.base.outputs.base }}\n", job)
+        self.assertRegex(text, r'(?m)^  schedule:\n    - cron: "0 6 \* \* 2"$')
+        self.assertRegex(text, r"(?m)^  workflow_dispatch:$")
 
 
 if __name__ == "__main__":
