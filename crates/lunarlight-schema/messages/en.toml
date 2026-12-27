@@ -1,0 +1,190 @@
+# Why a schema is not taken, or a value not checked against one. A schema
+# is a JSON document that says what another may hold, and a keyword is a word of
+# the language it is written in.
+
+# What is wrong, the first half of a sentence that ends in the place.
+
+[kind.json]
+note = "The limits are how large and how deeply nested a text may be."
+message = "the text is not JSON within the limits"
+
+[kind.untaken]
+note = "A keyword is a word of the language schemas are written in."
+message = "the keyword is not one this reader takes"
+
+[kind.dialect]
+note = "The number names the edition of JSON Schema and stays as it is."
+message = "the schema is of another dialect than 2020-12"
+
+[kind.invalid]
+note = "Each keyword takes a value of its own kind, such as a number."
+message = "the keyword holds what it does not take"
+
+[kind.pattern]
+note = "A pattern is a regular expression a text is matched by."
+message = "the pattern is not one this reader takes"
+
+[kind.remote]
+note = "A reference names another schema. Nothing is fetched from the network."
+message = "the reference names a document that was not handed over"
+
+[kind.unresolved]
+note = "A reference names another schema by its place in a document."
+message = "the reference names no schema of its document"
+
+[kind.duplicate]
+note = "The name is that of a document, a schema, a key or a type."
+message = "the name is given twice"
+
+[kind.cycle]
+note = "The value is the one that is checked; a check of this schema would never end."
+message = "the schema reaches itself without reading into the value"
+
+[kind.too_large]
+note = "The limits are set by the application."
+message = "the schema is larger than the limits take"
+
+[kind.too_deep]
+note = "The check applies schemas within each other."
+message = "the check nests deeper than the limits take"
+
+[kind.too_much]
+note = "The work of a check is counted, and the limits hold it."
+message = "the check does more work than the limits take"
+
+[kind.unmodelled]
+note = "A model of types is what code is written from."
+message = "the schema has no place in a model of types"
+
+# The whole sentence: what is wrong, and where.
+
+[place.schema]
+note = "What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's, and the other text a place in it."
+message = "{$what}, in {$document :lunarlight:quoted} at {$at :lunarlight:quoted}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.document = { kind = "text", shown = "private", holds = "name" }
+arguments.at = { kind = "text", shown = "private", holds = "name" }
+
+[place.keyword]
+note = "What is one of the messages under `kind`, the first half of this sentence. The keyword is one of the schema's own, the document its name, and the last a place in it."
+message = "{$what}: `{$keyword}`, in {$document :lunarlight:quoted} at {$at :lunarlight:quoted}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.keyword = { kind = "text", shown = "private", holds = "name" }
+arguments.document = { kind = "text", shown = "private", holds = "name" }
+arguments.at = { kind = "text", shown = "private", holds = "name" }
+
+[place.schema_byte]
+note = "What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its bytes are counted from 0."
+message = "{$what}, in {$document :lunarlight:quoted} at byte {$byte :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.document = { kind = "text", shown = "private", holds = "name" }
+arguments.byte = { kind = "whole", shown = "public" }
+
+[place.value_byte]
+note = "What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its bytes are counted from 0."
+message = "{$what}, in the value checked at byte {$byte :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.byte = { kind = "whole", shown = "public" }
+
+[place.value]
+note = "What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked."
+message = "{$what}, in the value checked"
+arguments.what = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unchecked]
+note = "It is said of a schema that is not taken: it checks nothing, rather than a part."
+message = "Nothing was checked against the schema."
+
+[explained.unfinished]
+note = "The value is the document that was checked; the check stopped before its end."
+message = "The value was neither taken nor refused."
+
+[explained.untyped]
+note = "It is said of a schema that no code can be written from."
+message = "No types were read from the schema."
+
+[explained.json.value]
+note = "It is said of the document that is checked."
+message = "The JSON cannot be read."
+
+[explained.json.schema]
+note = "It is said of the schema, which is JSON too."
+message = "The schema cannot be read."
+
+[explained.untaken.what]
+note = "A keyword is a word of the language schemas are written in."
+message = "The schema uses a keyword that is not taken."
+
+[explained.untaken.todo]
+note = "JSON Schema is the name of the language, and 2020-12 its edition."
+message = "Spell the keyword as JSON Schema 2020-12 does, or write the schema without it."
+
+[explained.dialect.what]
+note = "A dialect is an edition of the language schemas are written in."
+message = "The schema is of another dialect."
+
+[explained.dialect.todo]
+note = "JSON Schema is the name of the language, and 2020-12 its edition. What is in backquotes is written so and stays as it is."
+message = "Write the schema in JSON Schema 2020-12, and say so in `$schema` or leave it out."
+
+[explained.invalid.what]
+note = "Each keyword takes a value of its own kind, such as a number."
+message = "The schema holds a keyword it cannot."
+
+[explained.invalid.todo]
+note = "The detail beside it names the place."
+message = "Correct the keyword at that place."
+
+[explained.remote.what]
+note = "A schema can refer to another by its address."
+message = "The schema refers to a document that was not given."
+
+[explained.remote.todo]
+note = "Nothing is fetched from the network."
+message = "Hand over every document the schema refers to; nothing is fetched."
+
+[explained.unresolved.what]
+note = "A schema can refer to a place in a document."
+message = "The schema refers to a place that is not a schema."
+
+[explained.unresolved.todo]
+note = "A schema can refer to a place in a document."
+message = "Point the reference at a schema of its document."
+
+[explained.duplicate.what]
+note = "The name is that of a document, a schema, a key or a type."
+message = "The schema gives one name twice."
+
+[explained.duplicate.todo]
+note = "What is in backquotes is written so in a schema and stays as it is."
+message = "Give each document, `$id`, `$anchor`, key and type a name of its own."
+
+[explained.cycle.what]
+note = "A check of this schema would never end."
+message = "The schema reaches itself."
+
+[explained.cycle.todo]
+note = "To read into the value is to go on to a part of it, such as a member."
+message = "Read into the value before a schema refers back to itself."
+
+[explained.too_large.what]
+note = "How large a schema may be is set by the application."
+message = "The schema is larger than this application takes."
+
+[explained.too_much.what]
+note = "The value is the document that was checked."
+message = "The value is larger than this application checks."
+
+[explained.too_much.todo]
+note = "The limits are set by the application."
+message = "Check a smaller value, or raise the limits."
+
+[explained.unmodelled.what]
+note = "A model of types is what code is written from."
+message = "The schema has no model of types."
+
+[explained.unmodelled.todo]
+note = "The names are those of kinds of type; a closed set is a type of a few fixed values."
+message = "Write the type at that place as a struct, a union, a list, a map or a closed set."

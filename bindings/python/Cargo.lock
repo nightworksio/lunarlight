@@ -1013,6 +1013,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-json",
+ "lunarlight-said",
 ]
 
 [[package]]

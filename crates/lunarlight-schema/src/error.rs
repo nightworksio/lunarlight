@@ -2,6 +2,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
+
+use crate::messages;
+
 /// What is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -88,25 +92,27 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Json => "the text is not JSON within the limits",
-            Self::Untaken => "the keyword is not one this reader takes",
-            Self::Dialect => "the schema is of another dialect than 2020-12",
-            Self::Invalid => "the keyword holds what it does not take",
-            Self::Pattern => "the pattern is not one this reader takes",
-            Self::Remote => "the reference names a document that was not handed over",
-            Self::Unresolved => "the reference names no schema of its document",
-            Self::Duplicate => "the name is given twice",
-            Self::Cycle => "the schema reaches itself without reading into the value",
-            Self::TooLarge => "the schema is larger than the limits take",
-            Self::TooDeep => "the check nests deeper than the limits take",
-            Self::TooMuch => "the check does more work than the limits take",
-            Self::Unmodelled => "the schema has no place in a model of types",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Json => messages::kind_json(),
+            Self::Untaken => messages::kind_untaken(),
+            Self::Dialect => messages::kind_dialect(),
+            Self::Invalid => messages::kind_invalid(),
+            Self::Pattern => messages::kind_pattern(),
+            Self::Remote => messages::kind_remote(),
+            Self::Unresolved => messages::kind_unresolved(),
+            Self::Duplicate => messages::kind_duplicate(),
+            Self::Cycle => messages::kind_cycle(),
+            Self::TooLarge => messages::kind_too_large(),
+            Self::TooDeep => messages::kind_too_deep(),
+            Self::TooMuch => messages::kind_too_much(),
+            Self::Unmodelled => messages::kind_unmodelled(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A schema that is not taken, a check that was not finished, or a model
 /// that was not read, with where it is.
@@ -201,20 +207,23 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.kind)?;
-        if let Some(keyword) = &self.keyword {
-            write!(f, ": `{keyword}`")?;
-        }
+impl Error {
+    fn message(&self) -> Message<'_> {
         match (&self.document, self.offset) {
-            (Some(document), Some(offset)) => write!(f, ", in {document:?} at byte {offset}"),
-            (None, Some(offset)) => write!(f, ", in the value checked at byte {offset}"),
-            (Some(document), None) => write!(f, ", in {document:?} at {:?}", self.at),
-            (None, None) => f.write_str(", in the value checked"),
+            (Some(document), Some(offset)) => {
+                messages::place_schema_byte(&self.kind, document, offset)
+            }
+            (None, Some(offset)) => messages::place_value_byte(&self.kind, offset),
+            (Some(document), None) => match &self.keyword {
+                Some(keyword) => messages::place_keyword(&self.kind, keyword, document, &self.at),
+                None => messages::place_schema(&self.kind, document, &self.at),
+            },
+            (None, None) => messages::place_value(&self.kind),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 /// As [`Display`](fmt::Display) writes it, which names places and never a
 /// value of the document checked.
@@ -234,6 +243,8 @@ impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -311,6 +322,50 @@ mod tests {
         assert_eq!(
             deep.to_string(),
             "the check nests deeper than the limits take, in the value checked"
+        );
+    }
+
+    /// The place is in a schema, whose author may be a stranger, so its texts
+    /// are private; what is wrong and a byte are for whoever reads it.
+    #[test]
+    fn what_an_error_says_names_its_kind_and_keeps_its_place_private() {
+        let what = |kind: Kind| {
+            format!(
+                r#""what":{{"id":"schema.kind.{}","arguments":{{}}}}"#,
+                kind.name()
+            )
+        };
+        for (error, id, more) in [
+            (
+                Error::new(Kind::Remote, "a.json", "/x", None),
+                "schema",
+                r#","document":null,"at":null"#,
+            ),
+            (
+                Error::new(Kind::Untaken, "a.json", "/x", Some("x")),
+                "keyword",
+                r#","keyword":null,"document":null,"at":null"#,
+            ),
+            (
+                Error::json(Some("a.json"), 3),
+                "schema_byte",
+                r#","document":null,"byte":3"#,
+            ),
+            (Error::json(None, 7), "value_byte", r#","byte":7"#),
+            (Error::unfinished(Kind::TooMuch), "value", ""),
+        ] {
+            let what = what(error.reason());
+            assert_eq!(
+                error.said().json(),
+                format!(r#"{{"id":"schema.place.{id}","arguments":{{{what}{more}}}}}"#)
+            );
+        }
+        for kind in Kind::ALL {
+            assert_eq!(kind.said().id(), format!("schema.kind.{}", kind.name()));
+        }
+        assert_eq!(
+            Error::new(Kind::Remote, "a.json", "/x", None).to_string(),
+            "the reference names a document that was not handed over, in \"a.json\" at \"/x\""
         );
     }
 }

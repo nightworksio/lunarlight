@@ -107,6 +107,9 @@ mod format;
 mod index;
 mod keyword;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod model;
 mod number;
 #[cfg(feature = "problem")]
@@ -126,3 +129,12 @@ pub use format::{FORMATS, is_date_time, is_uri, is_uri_reference};
 pub use keyword::{DIALECT, KEYWORDS};
 pub use limits::Limits;
 pub use model::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused schema into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

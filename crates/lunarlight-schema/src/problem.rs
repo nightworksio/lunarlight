@@ -1,93 +1,96 @@
 //! A schema that is not taken, a check that was not finished, or a model
 //! that was not read, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that a document passes a limit.
-const LARGER: &str = file::larger(Held::Read);
-
-/// What it means that a schema is not taken: it checks nothing, rather
-/// than some of what its author meant.
-const UNTAKEN: &str = "Nothing was checked against the schema.";
-
-/// What it means that a check was not finished: the value is neither taken
-/// nor refused by the schema.
-const UNFINISHED: &str = "The value was neither taken nor refused.";
-
-/// What it means that a schema has no model of types: no types were read
-/// from it, so nothing was generated or compared.
-const UNMODELLED: &str = "No types were read from the schema.";
+use crate::{Error, Kind, messages};
 
 /// Each kind says what went wrong and what to do; the detail is the error
 /// as it writes itself, with its document and place, and never a value of
 /// the document checked.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        // It checks nothing, rather than some of what its author meant.
+        let unchecked = messages::explained_unchecked();
+        // The value is neither taken nor refused by the schema.
+        let unfinished = messages::explained_unfinished();
         let (what, means, todo) = match self.reason() {
-            Kind::Json if self.document().is_none() => ("The JSON cannot be read.", UNREAD, REPAIR),
-            Kind::Json => ("The schema cannot be read.", UNREAD, REPAIR),
+            Kind::Json => {
+                let what = if self.document().is_none() {
+                    messages::explained_json_value()
+                } else {
+                    messages::explained_json_schema()
+                };
+                (what, said::unread(), said::repair())
+            }
             Kind::Untaken => (
-                "The schema uses a keyword that is not taken.",
-                UNTAKEN,
-                "Spell the keyword as JSON Schema 2020-12 does, or write the schema without it.",
+                messages::explained_untaken_what(),
+                unchecked,
+                messages::explained_untaken_todo(),
             ),
             Kind::Dialect => (
-                "The schema is of another dialect.",
-                UNTAKEN,
-                "Write the schema in JSON Schema 2020-12, and say so in `$schema` or leave it out.",
+                messages::explained_dialect_what(),
+                unchecked,
+                messages::explained_dialect_todo(),
             ),
             Kind::Invalid | Kind::Pattern => (
-                "The schema holds a keyword it cannot.",
-                UNTAKEN,
-                "Correct the keyword at that place.",
+                messages::explained_invalid_what(),
+                unchecked,
+                messages::explained_invalid_todo(),
             ),
             Kind::Remote => (
-                "The schema refers to a document that was not given.",
-                UNTAKEN,
-                "Hand over every document the schema refers to; nothing is fetched.",
+                messages::explained_remote_what(),
+                unchecked,
+                messages::explained_remote_todo(),
             ),
             Kind::Unresolved => (
-                "The schema refers to a place that is not a schema.",
-                UNTAKEN,
-                "Point the reference at a schema of its document.",
+                messages::explained_unresolved_what(),
+                unchecked,
+                messages::explained_unresolved_todo(),
             ),
             Kind::Duplicate => (
-                "The schema gives one name twice.",
-                UNTAKEN,
-                "Give each document, `$id`, `$anchor`, key and type a name of its own.",
+                messages::explained_duplicate_what(),
+                unchecked,
+                messages::explained_duplicate_todo(),
             ),
             Kind::Cycle => (
-                "The schema reaches itself.",
-                UNTAKEN,
-                "Read into the value before a schema refers back to itself.",
+                messages::explained_cycle_what(),
+                unchecked,
+                messages::explained_cycle_todo(),
             ),
             Kind::TooLarge => (
-                "The schema is larger than this application takes.",
-                LARGER,
-                SPLIT,
+                messages::explained_too_large_what(),
+                said::larger(Held::Read),
+                said::split(),
             ),
             Kind::TooDeep | Kind::TooMuch => (
-                "The value is larger than this application checks.",
-                UNFINISHED,
-                "Check a smaller value, or raise the limits.",
+                messages::explained_too_much_what(),
+                unfinished,
+                messages::explained_too_much_todo(),
             ),
             Kind::Unmodelled => (
-                "The schema has no model of types.",
-                UNMODELLED,
-                "Write the type at that place as a struct, a union, a list, a map or a closed set.",
+                messages::explained_unmodelled_what(),
+                messages::explained_untyped(),
+                messages::explained_unmodelled_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file;
+
     use super::*;
     use crate::{Limits, Schema};
+
+    const UNREAD: &str = file::UNREAD;
+    const LARGER: &str = file::larger(Held::Read);
+    const UNTAKEN: &str = "Nothing was checked against the schema.";
+    const UNFINISHED: &str = "The value was neither taken nor refused.";
+    const UNMODELLED: &str = "No types were read from the schema.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -171,6 +174,14 @@ mod tests {
             assert_eq!(problem.what(), what, "{error}");
             assert_eq!(problem.means(), means, "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            // What to do is of the same group as what happened, where it is
+            // the schema's own and not every file's.
+            let said = problem.said().unwrap();
+            if let Some(group) = said.what().id().strip_suffix(".what")
+                && error.reason() != Kind::TooLarge
+            {
+                assert_eq!(said.todo().id(), format!("{group}.todo"));
+            }
         }
     }
 }

@@ -31,6 +31,8 @@ lunarlight-ip.workspace = true
 # Every document and every value read, with the bytes of each value.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the constants

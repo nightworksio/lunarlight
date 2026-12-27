@@ -3941,6 +3941,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde_json",
 ]
