@@ -54,8 +54,8 @@ impl Holding for Logger {
 
 /// What sends what `S` holds through `http` after its application has
 /// answered: all of it where the host may stop once it is done, and
-/// otherwise what is due, a whole batch or one whose oldest record has
-/// waited its most.
+/// otherwise what is due: a whole batch, half of the bytes that may be
+/// held, or one whose oldest record has waited its most.
 ///
 /// One send at a time is under way where the host goes on, so a host that
 /// asks again before the collector has answered does not send what the

@@ -152,7 +152,8 @@
 //! shows a request's lines beside its spans.
 //!
 //! No line waits for the collector. One that comes while the logger's queue
-//! is full is lost, and so are those the collector did not take, each
+//! is full, of 2048 records or of 8 MiB unless its [`Limits`] say
+//! otherwise, is lost, and so are those the collector did not take, each
 //! counted in the logger's [`Counts`]: an application that must not lose a
 //! line writes it to its host's own log as well.
 //!
