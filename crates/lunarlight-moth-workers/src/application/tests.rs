@@ -120,18 +120,14 @@ fn it_has_the_consumers_of_its_queues_where_it_consumes_any() {
 }
 
 #[test]
-fn it_has_its_workflows_where_it_keeps_any() {
-    assert!(kept().workflows().is_none());
+fn it_has_its_workflows_and_none_where_it_keeps_none() {
+    assert_eq!(kept().workflows().names().count(), 0);
     let flow: Flow<String> = Flow::new(WorkflowName::new("orders").unwrap());
     let body = |_: Steps, _: String| async { Ok::<(), Stop>(()) };
     let workflows = Workflows::new().with(Workflow::new(flow, body)).unwrap();
     let app: Box<dyn Application> = Box::new(App::new(()).keep_workflows(workflows));
-    let names: Vec<&str> = app
-        .workflows()
-        .unwrap()
-        .names()
-        .map(WorkflowName::as_str)
-        .collect();
+    let workflows = app.workflows();
+    let names: Vec<&str> = workflows.names().map(WorkflowName::as_str).collect();
     assert_eq!(names, ["orders"]);
 }
 

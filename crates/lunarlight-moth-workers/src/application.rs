@@ -96,8 +96,10 @@ pub(crate) trait Application {
     /// The consumers of its queues, where it consumes any.
     fn queues(&self) -> Option<&Queues>;
 
-    /// Its workflows, where it keeps any.
-    fn workflows(&self) -> Option<&Workflows>;
+    /// Its workflows: none where it keeps none, so that an instance another
+    /// version started waits for that version, as one of any workflow it has
+    /// not does.
+    fn workflows(&self) -> Workflows;
 
     /// Each job due after `after` and no later than `until`, by its name,
     /// with the instant it is due at, in the order they are due.
@@ -161,8 +163,8 @@ impl<C: Send + Sync + 'static, K: Hold> Application for App<C, K> {
         AppQueues::queues(self)
     }
 
-    fn workflows(&self) -> Option<&Workflows> {
-        AppWorkflows::workflows(self)
+    fn workflows(&self) -> Workflows {
+        AppWorkflows::workflows(self).cloned().unwrap_or_default()
     }
 
     fn due(&self, after: SystemTime, until: SystemTime) -> Vec<(String, SystemTime)> {

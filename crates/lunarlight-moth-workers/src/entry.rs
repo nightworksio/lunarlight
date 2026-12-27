@@ -222,14 +222,14 @@ where
 /// names, of a workflow of the application that `build` makes, its steps
 /// recorded as the platform's through `step`.
 ///
-/// The platform calls it again for each step it waits on, as each sleep
-/// ends, and after a restart; each step recorded answers its value, and
-/// the run goes on at the first that was not.
+/// The platform calls it again after a restart, and as a sleep ends where it
+/// let go of the run meanwhile, which it may or may not; each step recorded
+/// answers its value, and the run goes on at the first that was not.
 ///
 /// # Errors
 ///
 /// An error saying why the run stopped, which ends the instance as failed:
-/// the application did not start or keeps no workflows, the instance's
+/// the application did not start, the instance's
 /// input is none this host wrote, or the workflow stopped it. Where the
 /// run stopped because a step of the platform's threw, it throws what that
 /// step threw, which the platform deals with as its own.
@@ -249,9 +249,7 @@ where
         .await
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
     let app = host.app.as_ref();
-    let Some(workflows) = app.workflows() else {
-        return Err(thrown(&"the application keeps no workflows"));
-    };
+    let workflows = app.workflows();
     let payload = member(&event, "payload");
     let read = |name: &str| member(&payload, name).as_string();
     let unread = || thrown(&"the instance's input is none this host wrote");

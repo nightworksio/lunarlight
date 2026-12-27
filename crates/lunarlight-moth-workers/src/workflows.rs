@@ -12,16 +12,19 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use js_sys::{Array, Function, Object, Promise, Reflect};
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_store_js::{member, message};
 use lunarlight_workflow::{
-    InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work, WorkflowName,
+    Backoff, InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work,
+    WorkflowName,
 };
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 
 use crate::instance::{platform_id, status};
+use crate::passes::{Pass, since_epoch};
 use crate::settle::First;
 
 /// The instances of an application's workflows in one Workflow of
@@ -165,6 +168,14 @@ impl Platform {
     }
 }
 
+/// Asks `target`, the platform's steps, for the sleep `name` of `wait`: in
+/// whole milliseconds, as the platform counts it, and no shorter than asked.
+async fn slept(target: &JsValue, name: &str, wait: Duration) -> Result<(), JsValue> {
+    let millis = (wait.as_secs_f64() * 1000.0).ceil();
+    let asked = [JsValue::from_str(name), JsValue::from_f64(millis)];
+    called(target, "sleep", &asked).await.map(drop)
+}
+
 /// `thrown`, kept in `first` where it is the first, as the stop of a run
 /// that cannot go on.
 fn stopped(first: &RefCell<First<JsValue>>, thrown: JsValue) -> Stop {
@@ -199,14 +210,10 @@ impl Journal for Platform {
 
     fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
         let (target, thrown) = (self.step.clone(), self.thrown.clone());
-        let name = JsValue::from_str(step);
-        // A wait in whole milliseconds, as the platform counts it, and no
-        // shorter than asked.
-        let millis = (wait.as_secs_f64() * 1000.0).ceil();
+        let name = step.to_owned();
         SendWrapper::new(async move {
-            called(&target, "sleep", &[name, JsValue::from_f64(millis)])
+            slept(&target, &name, wait)
                 .await
-                .map(drop)
                 .map_err(|error| stopped(&thrown, error))
         })
     }
@@ -225,6 +232,40 @@ impl Journal for Platform {
                 .await
                 .map(drop)
                 .map_err(|error| stopped(&thrown, error))
+        })
+    }
+
+    /// Each pass is a `step.do`, which writes its line and records the pass, so
+    /// that every run finds each wait as long as it was, and then a
+    /// `step.sleep`. A run the platform keeps in memory over the sleep goes on
+    /// to the next pass, without an end.
+    fn unread(&self, step: &str, said: &str, waits: Backoff) -> impl Future<Output = Stop> + Send {
+        let (target, thrown, say) = (self.step.clone(), self.thrown.clone(), self.say.clone());
+        let (step, said) = (step.to_owned(), said.to_owned());
+        SendWrapper::new(async move {
+            let mut last = None;
+            let mut turn = 0_u32;
+            loop {
+                turn = turn.saturating_add(1);
+                let name = format!("{step}/unread/{turn}");
+                let (say, said) = (say.clone(), said.clone());
+                let callback = Closure::once_into_js(move || {
+                    let now = since_epoch(SystemClock.now().as_millisecond());
+                    let pass = Pass::after(last, now, &waits);
+                    (**say)(&format!("{said}, after pass {}", pass.number()));
+                    JsValue::from_str(&pass.written())
+                });
+                let asked = [JsValue::from_str(&name), untried(), callback];
+                let pass = match called(&target, "do", &asked).await {
+                    Ok(kept) => Pass::read(&kept.as_string().unwrap_or_default()),
+                    Err(error) => return stopped(&thrown, error),
+                };
+                let wait = pass.wait();
+                if let Err(error) = slept(&target, &format!("{name}/wait"), wait).await {
+                    return stopped(&thrown, error);
+                }
+                last = Some(pass);
+            }
         })
     }
 }

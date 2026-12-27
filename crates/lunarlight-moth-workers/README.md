@@ -273,6 +273,17 @@ again what the platform threw. So the platform deals with its own error
 as it deals with any, as a run over a store leaves a store that did not
 answer to the run after it.
 
+Steps a body asks for at once each wait by themselves in the platform, so no
+step stops another: a branch goes on as its own wait is over, and a body is
+handed no stop of a step that sleeps or cannot be read. Over a store it is,
+once every branch waits. A body that hands each stop on does the same on
+both.
+
+A step that fails, or a `step.do` that throws, is handed to the body once
+the `step.do`s under way beside it are recorded, as over a store. No
+`step.sleep` is waited for: a body that returns lets go of its sleeping
+branches.
+
 A step's work is done at least once, as on every host: an isolate that
 stops after the work and before the platform recorded it leaves the
 work to the next run.
@@ -282,16 +293,31 @@ Cloudflare does not document which version runs it while one is rolled out.
 So an input and a step's value are read by later code, and may be by
 earlier: `lunarlight-workflow` says how each changes.
 
-What a run cannot read it waits for, ten passes over some four hours, each
-wait a `step.sleep`: the platform may let the isolate go meanwhile, and calls
-the workflow from its start in the one after, which may be of the version
-that reads it. The platform's own retry of a step is not used for it, as it
-calls the same version's work again. At each wait a line on the console names
-the instance, written in a `step.do`, so once.
+What a run cannot read it waits for, and so does an instance of a workflow
+the Worker has not. Each wait is a `step.sleep`, from a minute to six hours,
+and no pass is the last: the instance does not fail while a version that
+reads it may be live.
 
-An instance ended as errored is not started again under its id here. The
-platform's `restart` starts one again from a step it is given, and keeps
-what the steps before it recorded.
+Cloudflare says that an instance may hibernate in a sleep, and that `run` is
+then called again as it wakes. It promises neither. A run that stays in
+memory is of the version it began with however often it waits, and it goes
+on waiting. workerd as Miniflare runs it keeps a run of three seconds' sleep
+in memory.
+
+The platform's own retry of a step is not used for it, as it calls the same
+version's work again. At each pass a line on the console names the instance,
+written in a `step.do`, so once. That is a step in the platform's count of
+them, four a day in the end: the 1,024 a free account's instance may have
+last some eight months, and the 10,000 of a paid one years.
+
+The waits start from the first again where a run comes back more than an hour
+after its last wait was over, as another version went on with the instance
+in between.
+
+An instance ended as errored, by its workflow or a step that failed for
+good, is not started again under its id here. The platform's `restart`
+starts one again from a step it is given. It keeps what the steps before it
+recorded, and does that step and each after it again.
 
 ## Connections held in the isolate
 

@@ -93,7 +93,7 @@ const logged = [];
 // to the console as a line of its own, and held to here exactly. The glue
 // reaches a binding and a message by their members alone, so a stand-in of
 // the same members is one to it.
-const watch = `import worker from "./worker.js";
+const watch = `import worker, { Flow as Running } from "./worker.js";
 export * from "./worker.js";
 
 const said = (what, value) => console.log("watched " + what + " " + JSON.stringify(value));
@@ -123,6 +123,14 @@ const message = (one) =>
       };
     },
   });
+
+// Each run of an instance the platform asks for, by the instance's id.
+export class Flow extends Running {
+  run(event, step) {
+    said("run", event.payload.id);
+    return super.run(event, step);
+  }
+}
 const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map(message) : member(all, name)) });
 
 export default {
@@ -471,6 +479,7 @@ try {
     // is shipped, under the key of its shipping's try; one whose charge is
     // refused for good; one whose charge answers more than the platform
     // records, which the platform tries once and fails with its own error;
+    // one whose charge is refused beside a sleep of a day, which it gives up;
     // and the first started again under its id, once the platform holds it.
     const order = async (id, word, status) => {
       answer = await ask(`/flows/${id}`, { method: "POST", body: word });
@@ -481,6 +490,7 @@ try {
     await order("o-1", "milk", 201);
     await order("o-2", "never", 201);
     await order("o-4", "huge", 201);
+    await order("o-6", "beside", 201);
     const settled = async (id, tries = 60) => {
       let status = "";
       for (let tried = 0; tried < tries && status !== "done" && !status.startsWith("failed"); tried += 1) {
@@ -495,25 +505,41 @@ try {
     check(`the order cools off three seconds at least, not ${took} ms in all`, took >= 3000);
     const refused = await settled("o-2");
     check(`the order whose charge is refused fails, not ${JSON.stringify(refused)}`, refused === "failed: lunarlight-moth-workers: the run stopped, failed: the step `charge` failed: the card was refused");
+    const beside = await settled("o-6");
+    check(`the order whose charge is refused beside a day's sleep fails as well, not ${JSON.stringify(beside)}`, beside === refused);
     const huge = await settled("o-4", 10);
     check(`the order whose charge the platform does not record fails at its first try, not ${JSON.stringify(huge)}`, huge === "failed: Step charge-1/1-1 output is too large. Maximum allowed size is 1MiB.");
     await order("o-1", "eggs", 200);
     answer = await ask("/flowed");
     const flowed = await answer.text();
+    const [shipped, ...refunds] = flowed.split(",");
     check(
-      `the order was shipped once, its charge done at its second try, of its first word, not ${JSON.stringify(flowed)}`,
-      /^milk:2:orders\/o-1\/[0-9]{13}\/ship-1\/1$/.test(flowed),
+      `the order was shipped once, its charge done at its second try, of its first word, not ${JSON.stringify(shipped)}`,
+      /^milk:2:orders\/o-1\/[0-9]{13}\/ship-1\/1$/.test(shipped),
+    );
+    // Only a charge that failed is refunded, at the refund's second try, and not one
+    // the platform could not record.
+    const refunded = refunds.map((said) => said.replace(/\/[0-9]{13}\//, "/then/")).join(",");
+    check(
+      `each charge that was refused is refunded before its order fails, not ${JSON.stringify(refunds)}`,
+      refunded === "refunded:2:orders/o-2/then/refund-1/2,refunded:2:orders/o-6/then/refund-1/2",
     );
     answer = await ask("/flows/o-3");
     check("an order never started is not found", answer.status === 404);
     await answer.arrayBuffer();
+
+    // Cloudflare says that a run may be let go of over a sleep and called again,
+    // and does not promise it. Here the run stays in memory over its waits, so
+    // whatever waits for another version waits without a last pass.
+    const runs = watchedOf("run").filter((id) => id === "o-1").length;
+    check(`the order runs once over its sleeps, not ${runs} times`, runs === 1);
 
     // An order this version cannot read, as another may have written it, is
     // left open, and a line says that it waits, once.
     answer = await ask("/flows/o-5/torn", { method: "POST" });
     check(`an order whose word is no text is started, not ${answer.status}`, answer.status === 201);
     await answer.arrayBuffer();
-    const untold = "the instance `o-5` of `orders` waits for a version that reads its input, after pass 1 of 10";
+    const untold = "the instance `o-5` of `orders` waits for a version that reads its input, after pass 1";
     const toldOf = () => logged.filter(({ message }) => message.includes(untold)).length;
     for (let tried = 0; tried < 60 && toldOf() === 0; tried += 1) await sleep(500);
     check(`a line says once that the order waits, not ${toldOf()} times`, toldOf() === 1);
