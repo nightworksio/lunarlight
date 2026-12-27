@@ -382,7 +382,10 @@ runtime and the kit's Workers adapters.
   stops throws, and the platform ends its instance as errored; one
   stopped by a `step.do` or a `step.sleep` that threw throws the
   platform's own error again, which the platform deals with as it deals
-  with any of its own.
+  with any of its own. What a run cannot read it waits for, each wait a
+  `step.sleep`, with a line on the console written in a `step.do`, so once. The
+  platform's retry of a step is not used for it, as it calls the same version's
+  work again.
 - **Held routes.** A route of `App::events` or `App::socket` is held in
   the isolate that answered it, for as long as the runtime keeps the
   request: a stream through a `TransformStream` whose writer is fed as

@@ -98,14 +98,22 @@ its steps shows their names alone.
 ## Deploying a new version
 
 An instance outlives the version that started it, and while a version is
-rolled out, a copy of the one before may run what the new one started. A run
-that cannot read an input or a step's value fails the instance for good.
+rolled out, a copy of the one before may run what the new one started.
 
-An instance of a workflow the running version has not fails for good on
-Cloudflare. Elsewhere it waits, unsaid, until a version that has it runs.
+A run that cannot read an input or a step's value leaves the instance open and
+comes back to it: ten passes over some four hours, or as `Workflows::unread`
+says. The log has a line at each, with the instance and the pass. After the last
+the instance fails. No step is done again meanwhile: one that charged has its
+record, and keeps its key.
+
+On Cloudflare an instance of a workflow the running version has not waits so
+too. Elsewhere it waits until a version that has it runs, and the log says once
+an hour how many are due, and of which workflows.
 
 No run is told that a body changed. A recorded step the body does not ask for
-is passed over, and a renamed one does its work again, under another key.
+is passed over, and a renamed one does its work again, under another key. Except
+on Cloudflare, the log names such steps once the instance came to its end, and
+`Engine::unasked` answers them.
 
 - **First the reader, then the writer.** Deploy the code that reads a new
   input or value, and only then the code that writes it. Read the old one

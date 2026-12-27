@@ -634,7 +634,8 @@ lists, `app.schedule`, and no host runs one it was not given.
 
 `moth-workflow` keeps an application's workflows with
 `app.keep_workflows`, for a host with workflows of its own, or runs them
-over a store with `app.run_workflows`, from a scheduled job.
+over a store with `app.run_workflows`, from a scheduled job, whose log warns of
+an instance that waits for another version, and of steps nobody asked for.
 
 What a workflow is, its steps, their tries and the engine that runs one
 over a store, is [`workflow`](l3-work.md)'s, a component of the kit. An

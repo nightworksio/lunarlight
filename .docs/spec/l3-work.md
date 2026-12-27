@@ -289,12 +289,27 @@ started first.
   the platform made the instance at, so an instance forgotten and
   started again under its id never reuses a key.
 - **Two versions.** An instance outlives the version that started it, and
-  while one is rolled out a copy of the version before may run it. A run that
-  cannot read the input or a step's value fails the instance for good. One of
-  a workflow the application has not fails so on Workers, and waits under
-  `Engine`. A record of a step the body does not ask for is passed over, and a
-  step renamed is done again. So an application reads what is new in one
-  deployment and writes it in the next.
+  while one is rolled out a copy of the version before may run it. So an
+  application reads what is new in one deployment and writes it in the next.
+- **What a version cannot read.** An input, a step's value, or an instance of
+  a workflow the application has not, leaves the instance open:
+  `Workflows::unread` says how often a run comes back, ten passes from a minute
+  to an hour apart unless told otherwise. Each place has passes of its own.
+  Each wait is a sleep of the instance's, so every host counts them alike, and
+  the last pass fails the instance. No step's work is done again meanwhile, and
+  a try's key stays the same. `Journal::note` tells an operator at each wait
+  which instance waits, for what, and on which pass, and never a value.
+- **What nobody asked for.** A record of a step the body does not ask for is
+  passed over, and a step renamed is done again. Where an instance came to its
+  end beside such records, the engine names their steps, to
+  `run_due_saying` and in `Engine::unasked`, and fails nothing. A platform with
+  workflows of its own does not tell a run what it recorded, so no other host
+  says it.
+- **Workflows a version has not.** A pass runs the instances of the workflows it
+  is given, so one of another name waits for a version that has it. A start
+  keeps the name of its workflow, and a pass reads those names: once an hour it
+  counts what is due under each it was not given, and `run_due_saying` tells
+  the names and their number in one sentence, from one runner alone.
 
 A host with workflows of its own gives its own `Instances` and `Journal`.
 Any other runs `Engine`, over the store's `Kv`.
