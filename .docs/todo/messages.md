@@ -55,10 +55,14 @@ A box is ticked once its batch passes.
       sentences written in Rust. They get a catalog in the order of who
       reads them:
   - whoever sends a request: `token`, `session`, `webauthn`, `oauth` and
-    `schema` have theirs. The words of `crypto` and `rand`, which the first
-    four end an error in, stay English until those two have a catalog;
+    `schema` have theirs. The words of `crypto`, which the first four end
+    an error in, stay English until it has a catalog, and they take what
+    `rand` says as a text, though it is a message;
   - whoever hands over a text or a file: `ident`, `csv`, `statement`,
-    `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar`, `gzip`;
+    `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar` and
+    `gzip` have theirs. The detail of a problem made of a `Refusal` is
+    English until every reader's kinds are messages: those of `crawl`,
+    `hls`, `jsonld` and `egress`'s list of pins are not;
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
     `files`, `queue`, `workflow`, `schedule`, `mailer`, `egress`, `cache`.
     `store`'s has what a server that follows another and a write nobody
