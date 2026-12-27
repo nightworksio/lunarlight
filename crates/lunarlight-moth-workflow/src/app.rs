@@ -4,7 +4,7 @@
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, Feature, Hold, JobError};
 use lunarlight_rand::Random;
-use lunarlight_schedule::Schedule;
+use lunarlight_schedule::When;
 use lunarlight_store::Kv;
 use lunarlight_workflow::{Engine, Workflows};
 
@@ -66,13 +66,13 @@ pub trait AppWorkflows: Sized {
     fn keep_workflows(self, workflows: Workflows) -> Self;
 
     /// The application, keeping `workflows` and running each of their
-    /// instances that is due over `engine`, from the job [`JOB`], each
-    /// time `schedule` fires: for a host with a store and scheduled jobs,
+    /// instances that is due over `engine`, from the job [`JOB`], at each
+    /// instant of `when`: for a host with a store and scheduled jobs,
     /// and no workflows of its own.
     ///
     /// An instance that sleeps goes on at the first firing at or after
-    /// the instant it sleeps until, so the schedule is how late it may be.
-    /// A firing whose pass could not reach the store fails, and the next
+    /// the instant it sleeps until, so the time between two is how late it
+    /// may be. A firing whose pass could not reach the store fails, and the next
     /// goes on from the last step recorded.
     ///
     /// # Errors
@@ -83,7 +83,7 @@ pub trait AppWorkflows: Sized {
         self,
         workflows: Workflows,
         engine: Engine<K, C, R>,
-        schedule: Schedule,
+        when: impl Into<When>,
     ) -> Result<Self, JobError>
     where
         K: Kv + Send + 'static,
@@ -123,7 +123,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
         self,
         workflows: Workflows,
         engine: Engine<K, C, R>,
-        schedule: Schedule,
+        when: impl Into<When>,
     ) -> Result<Self, JobError>
     where
         K: Kv + Send + 'static,
@@ -135,7 +135,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
             workflows,
             scheduled: true,
         };
-        self.keep(kept).schedule(JOB, schedule, move |_, _| {
+        self.keep(kept).schedule(JOB, when, move |_, _| {
             let (engine, workflows) = (engine.clone(), run.clone());
             async move { engine.run_due(&workflows).await.map(drop) }
         })
