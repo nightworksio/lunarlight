@@ -28,6 +28,13 @@ cd "$(dirname "$0")/../.."
 
 module=packages/go
 engine="${module}/internal/native/lunarlight.wasm"
+# The components the module has a package of, and their parts: the engine it
+# embeds carries these and no other, since every program that takes the
+# module carries the engine whole.
+carried=cassette,cloudevents,doctor,egress,locale
+carried+=,messageformat,messageformat-dates,messageformat-lists,messageformat-numbers
+carried+=,problem,redact,secret,statement,trace
+carried+=,webhook,webhook-id-token,webhook-sign
 export GOTOOLCHAIN=local
 export CGO_ENABLED=0
 
@@ -56,7 +63,7 @@ step() {
   echo "go: ${name}"
   case "$name" in
     wasm)
-      .github/scripts/c.sh wasm
+      LUNARLIGHT_C_FEATURES="$carried" .github/scripts/c.sh wasm
       install -m 0644 target/wasm32-unknown-unknown/release/lunarlight_c.wasm "$engine"
       ;;
     fmt)

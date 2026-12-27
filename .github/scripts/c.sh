@@ -14,6 +14,10 @@
 #           pins, which finds undefined behaviour in what its unsafe
 #           blocks read and free.
 #   Without a step, every one but `write`.
+#
+# `native` and `wasm` build every component, or those LUNARLIGHT_C_FEATURES
+# names, the crate's features with commas between them, for a library that
+# carries no more than its language or its application uses.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -63,18 +67,28 @@ remapped() {
   export CARGO_ENCODED_RUSTFLAGS
 }
 
+# Which components a library carries, as cargo is told it.
+carrying() {
+  if [[ -n "${LUNARLIGHT_C_FEATURES:-}" ]]; then
+    printf '%s' "--no-default-features --features=${LUNARLIGHT_C_FEATURES}"
+  fi
+}
+
 # The crate is an rlib for the workspace, so that no build of the workspace
 # links a library it does not use; each library is asked for here.
 native() {
+  local features
+  read -ra features <<<"$(carrying)"
   remapped
-  cargo rustc --locked -p lunarlight-c --release --crate-type cdylib
-  cargo rustc --locked -p lunarlight-c --release --crate-type staticlib
+  cargo rustc --locked -p lunarlight-c --release ${features[@]+"${features[@]}"} --crate-type cdylib
+  cargo rustc --locked -p lunarlight-c --release ${features[@]+"${features[@]}"} --crate-type staticlib
 }
 
 wasm() {
-  local module=target/wasm32-unknown-unknown/release/lunarlight_c.wasm
+  local module=target/wasm32-unknown-unknown/release/lunarlight_c.wasm features
+  read -ra features <<<"$(carrying)"
   remapped
-  cargo rustc --locked -p lunarlight-c --release \
+  cargo rustc --locked -p lunarlight-c --release ${features[@]+"${features[@]}"} \
     --target wasm32-unknown-unknown --crate-type cdylib
   # The import section is section 2 of a module, and holds a count before
   # its imports; a module with none has no such section or a count of 0.
