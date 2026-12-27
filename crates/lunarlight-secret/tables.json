@@ -1632,6 +1632,10 @@
     "COOKIE",
     "SET-COOKIE"
   ],
+  "SEGMENT_WORDS": [
+    "PASSCODE",
+    "PASSKEY"
+  ],
   "STAND_IN": "stand-in",
   "UNICODE_VERSION": "17.0.0",
   "WHITE_SPACE": [

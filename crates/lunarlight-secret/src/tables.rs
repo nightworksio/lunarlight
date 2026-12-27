@@ -14,7 +14,7 @@ use serde_json::json;
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
 use crate::withheld::address::KEY_LENGTH;
-use crate::withheld::names::SECRET_HEADERS;
+use crate::withheld::names::{SECRET_HEADERS, SEGMENT_WORDS};
 use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
 
 /// The ranges of the characters `holds` takes, each written `FIRST..LAST`
@@ -50,6 +50,7 @@ fn the_tables_are_the_constants() {
             "REDACTED": REDACTED,
             "REDACTED_PREFIX": REDACTED_PREFIX,
             "SECRET_HEADERS": SECRET_HEADERS,
+            "SEGMENT_WORDS": SEGMENT_WORDS,
             "STAND_IN": STAND_IN,
             "UNICODE_VERSION": lunarlight_unicode::UNICODE,
             "WHITE_SPACE": ranges(lunarlight_unicode::is_white_space),

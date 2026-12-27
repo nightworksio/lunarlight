@@ -60,6 +60,10 @@ pub const CREDENTIAL_ENDINGS: &[&str] = &[
 /// and neither `bypass` nor `compass`.
 pub const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
 
+/// Words that name a credential where a path segment holds one whole, beside
+/// [`CREDENTIAL_WORDS`] and what a credential's name ends with.
+pub(crate) const SEGMENT_WORDS: &[&str] = &["PASSCODE", "PASSKEY"];
+
 /// Headers whose whole value is a credential, whatever it is written in.
 ///
 /// A scheme comes first and the credential second (`Bearer …`, `Basic …`) and a cookie
@@ -169,8 +173,61 @@ pub(super) fn trimmed(text: &str) -> &str {
 }
 
 /// Whether a path segment names a credential, so the segment after it is that
-/// credential.
+/// credential: one of its words does, whole. `/keys/` and `/accessTokens/` do, while
+/// `/keyboard/` and `/monkey/` only hold the letters, and what follows them is a route
+/// somebody came to read.
 pub(super) fn names_a_key(segment: &str) -> bool {
-    let upper = segment.to_ascii_uppercase();
-    CREDENTIAL_WORDS.iter().any(|marker| upper.contains(marker))
+    segment_words(segment)
+        .iter()
+        .any(|word| is_credential(&word.to_ascii_uppercase()))
+}
+
+/// Whether `word`, in capitals, or the one it is the plural of, is a credential's name
+/// or ends with one.
+fn is_credential(word: &str) -> bool {
+    [word, word.strip_suffix('S').unwrap_or(word)]
+        .iter()
+        .any(|one| {
+            CREDENTIAL_WORDS.contains(one)
+                || SEGMENT_WORDS.contains(one)
+                || CREDENTIAL_ENDINGS
+                    .iter()
+                    .any(|ending| one.ends_with(&plain_name(ending).to_ascii_uppercase()))
+        })
+}
+
+/// The words of a path segment, each written in one case or with a capital first: what
+/// stands between digits, separators and changes of case, so `APIKeys2` is `API` and
+/// `Keys`. A letter outside ASCII is part of a word, and has no case here.
+fn segment_words(segment: &str) -> Vec<&str> {
+    let mut words = Vec::new();
+    let mut rest = segment;
+    while let Some(at) =
+        rest.find(|character: char| character.is_ascii_uppercase() || is_small(character))
+    {
+        let (_, from) = rest.split_at(at);
+        let raised = run(from, |character| character.is_ascii_uppercase());
+        let small = run(from.get(raised..).unwrap_or_default(), is_small);
+        let ends = if raised > 1 && small > 0 {
+            // The last capital opens the next word.
+            raised.saturating_sub(1)
+        } else {
+            raised.saturating_add(small)
+        };
+        let (word, after) = from.split_at(ends);
+        words.push(word);
+        rest = after;
+    }
+    words
+}
+
+/// Whether a character of a segment's word is no capital.
+fn is_small(character: char) -> bool {
+    character.is_ascii_lowercase() || !character.is_ascii()
+}
+
+/// The length of what `text` opens with that `holds` takes.
+fn run(text: &str, holds: impl Fn(char) -> bool) -> usize {
+    text.find(|character| !holds(character))
+        .unwrap_or(text.len())
 }
