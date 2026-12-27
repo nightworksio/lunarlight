@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "versions/304-nobody-asked-for",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

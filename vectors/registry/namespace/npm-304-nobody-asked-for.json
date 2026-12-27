@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "namespace/npm-304-nobody-asked-for",
+  "input": {
+    "registry": "npm",
+    "namespace": "@acme",
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}
