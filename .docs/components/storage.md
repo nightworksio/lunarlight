@@ -274,6 +274,14 @@ of [`store`](#store). See the
 | [`files-r2`](../../crates/lunarlight-files-r2/README.md) | `Files` | a Cloudflare R2 bucket |
 | [`files-forge`](../../crates/lunarlight-files-forge/README.md) | `Files` | a branch on GitHub, GitLab or Forgejo |
 
+Every one of them but `store-forge` answers what was last written, and is
+`Current`, as sign-in, workflows and a queue's `Once` ask. `SqlKv` is where its
+database is.
+
+A DynamoDB table is one that all your hosts reach in one region, or a global
+table with multi-Region strong consistency. Any other global table lets a
+writer through in each region, so a lease would have a holder in each.
+
 On Spin, the key-value store is opened by its name:
 
 <!-- from: crates/lunarlight-store-spin/src/lib.rs -->

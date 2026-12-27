@@ -39,6 +39,24 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   port cuts a page from `keys`, in the order of the keys' parts; `SqlKv`
   reads the names after the cursor's, one more than the page holds, and
   `Sealed` and `Pieced` hand on the page of the store beneath.
+- `Current` is the promise that a read sees every write answered before it. It
+  has no method: an adapter has it where its store promises as much by its
+  own documentation, or is known to do so by its source, and a wrapper where
+  what it wraps has it. `CurrentKv` keeps such a store as one type and
+  `CurrentSql` such a database, and neither `dyn DynKv` nor `dyn DynSql` is
+  ever `Current`.
+- **Who asks for it.** What acts on what it read asks for `Kv + Current`:
+  `signin`, `workflow`, and `queue`'s `Once` and `KvQueue::new`. `Lease`,
+  `Limiter` and `Once` here do not, as each is decided by a conditional write,
+  which a store that lags refuses where the value moved. A limit that fails
+  open lets through what comes while the reads are old. `cache` does not ask
+  either, and may serve a value that was forgotten for as long as the store
+  lags.
+- **Who has it.** SQLite, Postgres, D1, a Durable Object, Spin's three, Deno KV,
+  DynamoDB and `MemoryKv`. Over Postgres a standby is refused as `standby`,
+  natively as a connection is made and in Spin before each transaction; D1
+  refuses a session of its Sessions API. Fastly KV and a branch on a forge are
+  not `Current`.
 - `scan` reads a text of SQL as a `Dialect` reads it, for every caller
   that cuts one or checks one: where each statement ends, with a body of
   statements, a trigger's of SQLite's or a function's or a procedure's
@@ -57,8 +75,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 - A `StoreError` says which side failed and why, in words that print
   anywhere: the store could not be reached (`unavailable`), it refused
   (`refused`), the address it was given could not be read
-  (`unaddressed`), or what stands where it keeps a value is not one it
-  wrote (`foreign`), which a caller passes over and goes on from. An
+  (`unaddressed`), the server that answered follows another and may answer
+  what was there before (`standby`), or what stands where it keeps a value is
+  not one it wrote (`foreign`), which a caller passes over and goes on from. An
   address may hold a login, so that error quotes none
   of it, and a caller words it by its kind. What the database's driver
   said is kept beside them for a
@@ -254,7 +273,11 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   where writing that key gives the name back, so an item another program
   named otherwise is listed under no key. DynamoDB's table is laid out as
   the crate says, and every expression names its attributes through
-  placeholders. A DynamoDB store made with the process's nonce
+  placeholders. Its store is made by `one_region_or_mrsc` alone: every host
+  reaches the table in one region, or it is a global table with multi-Region
+  strong consistency. A global table whose regions lag checks a write in each
+  region alone, so two writers come first and it is no `Kv`.
+  One given the process's nonce
   (`DynamoDb::with_nonce`) draws nothing: each versionstamp is the nonce,
   a `-` and how many had been made from it in the process before, which
   the stores of one process given one nonce count together. No other

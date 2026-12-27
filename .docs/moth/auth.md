@@ -382,6 +382,9 @@ of your own that a handler makes with `Allowed::of`.
   cookie names, and the one another tab's request is just beginning in its
   place. Take the request's `HeaderMap` and a `SameOrigin` in that route, and
   no `Session`, which refuses a sign-out that comes with the old id.
+- **The store answers what was last written.** Each of these asks for a store
+  that is `Current`, so one that lags, such as a Fastly KV store, does not
+  compile. Whoever signed out would otherwise be let in for a while.
 - **A session ends** once it is unused for its idle time, or older than
   its absolute lifetime.
 - **Every session of an account ends at once.** `Sessions::end_all`
