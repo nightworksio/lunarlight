@@ -56,8 +56,6 @@ lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 # The error a WebSocket's work is told its socket broke off with.
 lunarlight-http.workspace = true
-# The network a client's address is counted by.
-lunarlight-ip.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
@@ -66,6 +64,8 @@ lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 lunarlight-moth-queue.workspace = true
 # The TLS a server speaks, over the provider every native adapter has.
 lunarlight-native = { workspace = true, optional = true }
+# The places each client holds, and how often a line is due.
+lunarlight-places.workspace = true
 # Two futures raced: a stop against a wait, an accept or the grace.
 lunarlight-port.workspace = true
 # The queues of the application, a table of the database that is polled for

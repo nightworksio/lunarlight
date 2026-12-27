@@ -304,15 +304,16 @@ each is the application's code to set and no variable of the environment.
 - **A line for each bound, once a minute at most.** Accepts that failed,
   a full process and streams refused are each said with a count where it
   tells more, as a client could otherwise fill the log.
-- **A limit for each client, off by default.** `PerClient` says how many
-  places one may hold. A client is an IPv4 address, or a network of IPv6, a
+- **A limit for each client, off by default.** `PerClient`, `places`'s, says
+  how many places one may hold. A client is an IPv4 address, or a network of IPv6, a
   `/64` unless its length is set. What it holds is its connections, those of
   a stream and a WebSocket among them. One more is closed as it is accepted,
   before a byte is read or TLS begins.
 - **Behind a trusted proxy a request takes the place.** A connection of a
   proxy the application trusts is not counted. Each request on it is, for
   the client the proxy names, until it is answered, or what it is answered
-  piece by piece, its stream or its WebSocket ends. One more is answered `429` before its body is read.
+  piece by piece, its stream or its WebSocket ends. One more is answered
+  `429` before its body is read.
 - **What a proxy asks for itself takes no place**: a request without the
   header it names clients in. One that has the header, and names nobody that
   can be read, counts for the proxy, as its client may have broken it.

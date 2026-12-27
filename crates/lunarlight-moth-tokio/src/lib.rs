@@ -237,7 +237,6 @@ mod timer;
 #[cfg(feature = "tls")]
 mod tls;
 
-pub use clients::PerClient;
 #[cfg(feature = "host")]
 pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
 pub use connections::{Connections, Protocols};
@@ -250,6 +249,7 @@ pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_address};
 #[cfg(feature = "tls")]
 pub use lunarlight_native::{Clients, Identity, PIN, Roots, TlsError};
+pub use lunarlight_places::PerClient;
 pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, trusted_proxies};
 pub use queued::Queued;
 pub use redirecting::ToTls;

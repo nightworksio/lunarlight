@@ -5,7 +5,7 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use crate::clients::PerClient;
+use lunarlight_places::PerClient;
 
 /// How many connections a process serves at a time, unless it is told: half
 /// of the 1,024 files a process may usually have open, which leaves the
@@ -97,6 +97,41 @@ pub struct Connections {
     /// always one client's: behind a proxy that `App::trusting` does not name
     /// every client has the proxy's, and all of them would be held to one's
     /// places.
+    ///
+    /// ```
+    /// use std::num::NonZeroU32;
+    ///
+    /// use lunarlight_moth_tokio::{Connections, PerClient, Server};
+    ///
+    /// let twenty = NonZeroU32::new(20).ok_or("twenty is not zero")?;
+    /// let mut connections = Connections::new();
+    /// connections.per_client = Some(PerClient::new(twenty));
+    /// let server = Server::new().connections(connections);
+    /// # drop(server);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// A client is the address that connects, and what it holds is each of its
+    /// connections, one that carries a stream or a WebSocket among them. One
+    /// more is closed as soon as it is accepted, before a byte of it is read.
+    /// [`PerClient::clients`] is set no lower than [`most`](Self::most).
+    ///
+    /// A connection of a proxy that `App::trusting` names is not counted, as
+    /// it carries the requests of many clients. Each request it carries is,
+    /// for the client the proxy names: until it is answered, and for as long
+    /// as an answer is written piece by piece, or its stream or its WebSocket
+    /// is open. One more is answered `429`,
+    /// `lunarlight_moth::Unserved::Crowding`, before its body is read. The
+    /// time a client takes to read an answer is then the proxy's to bound.
+    ///
+    /// Requests a proxy passed on without a client that can be read, as where
+    /// a client wrote half a header, share the places of one, the proxy's.
+    /// Those a proxy sends for itself, with no such header, take none.
+    ///
+    /// The log says at `warning` that a client was refused, once a minute
+    /// however many were, with the last one's address, an IPv6 one's network:
+    /// an operator blocks a client by it. Who may read the log reads who the
+    /// client was.
     pub per_client: Option<PerClient>,
     /// How long a client has to send a request's head, from when the
     /// connection could carry one to the head's last byte: thirty seconds

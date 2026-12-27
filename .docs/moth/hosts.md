@@ -125,7 +125,7 @@ WebSocket more than `held` is answered `503`. The host's log says both.
 Without `per_client`, one client that keeps connecting can take every
 place. Set it where clients reach the process themselves:
 
-<!-- from: crates/lunarlight-moth-tokio/src/clients.rs -->
+<!-- from: crates/lunarlight-moth-tokio/src/connections.rs -->
 
 ```rust
 let mut connections = Connections::new();

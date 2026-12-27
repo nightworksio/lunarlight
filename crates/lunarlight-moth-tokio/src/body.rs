@@ -18,11 +18,11 @@ use hyper::upgrade::OnUpgrade;
 use lunarlight_moth::{
     App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Taken, Unread, Unserved, Writing,
 };
+use lunarlight_places::Seat;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
-use crate::clients::Seat;
 use crate::notes::Notes;
 use crate::open::{Holding, Open};
 use crate::places::{Place, Places};

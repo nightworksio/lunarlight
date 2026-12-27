@@ -20,6 +20,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
 use lunarlight_moth::{App, Encrypted, Hold, Level, Peer, Unserved};
+use lunarlight_places::Seat;
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
@@ -29,7 +30,7 @@ use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 
 use crate::body::{Carrying, Sent, respond};
-use crate::clients::{Clients, Crowding, Seat};
+use crate::clients::{Clients, Crowding};
 use crate::connections::{Connections, Protocols, Terms};
 use crate::doors::Through;
 use crate::notes::Notes;
@@ -92,7 +93,7 @@ pub(crate) struct Serving<C, K: Hold> {
     /// The places of what they hold open, a stream or a WebSocket each.
     held: Arc<Places>,
     /// The clients that hold a place, where each is bounded.
-    clients: Option<Arc<Clients>>,
+    clients: Option<Clients>,
     /// Whether the process stops.
     pub(crate) told: watch::Receiver<bool>,
     pub(crate) notes: Notes,
@@ -111,10 +112,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             app,
             terms,
             held: Arc::new(Places::new(terms.connections.held)),
-            clients: terms
-                .connections
-                .per_client
-                .map(|bounds| Arc::new(Clients::new(bounds))),
+            clients: terms.connections.per_client.map(Clients::new),
             told,
             notes,
         }

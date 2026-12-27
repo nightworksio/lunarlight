@@ -4,7 +4,7 @@ use lunarlight_http::proxy::Forwarding;
 use lunarlight_moth::{AnswerStream, EventStream, TrustedProxies};
 
 use super::*;
-use crate::clients::PerClient;
+use crate::PerClient;
 
 /// A listener that hands over what a test gave it with the address of each
 /// client, in order, and then waits for ever.

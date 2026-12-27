@@ -3,16 +3,11 @@
 //! as each line an application logs does, by the core's `host_line`.
 
 use std::io;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::Arc;
 
 use lunarlight_moth::{App, Hold, Level, Line, host_line};
 use lunarlight_redact::Redactor;
 use tokio::time::Instant;
-
-/// How long a line that may come up many times a second is held back after
-/// it was written: a minute.
-const SELDOM: Duration = Duration::from_mins(1);
 
 /// Where the host's lines are written.
 pub(crate) type Sink = Arc<dyn Fn(&Line) + Send + Sync>;
@@ -52,36 +47,35 @@ impl Notes {
 }
 
 /// A line that may come up many times a second, a client able to bring it
-/// up at will, written once each [`SELDOM`] at most: a log it fills would
-/// hide every other line.
-#[derive(Default)]
-pub(crate) struct Seldom(Mutex<Unsaid>);
+/// up at will, written once a minute at most, by tokio's clock: a log it fills
+/// would hide every other line.
+pub(crate) struct Seldom {
+    line: lunarlight_places::Seldom,
+    /// The moment its time is counted from.
+    began: Instant,
+}
 
-/// What came up since the line was last written.
-#[derive(Default)]
-struct Unsaid {
-    /// When it was written, where it was.
-    last: Option<Instant>,
-    /// How many times it came up since.
-    count: u64,
+impl Default for Seldom {
+    fn default() -> Self {
+        Self {
+            line: lunarlight_places::Seldom::default(),
+            began: Instant::now(),
+        }
+    }
 }
 
 impl Seldom {
     /// Counts one more time it came up, and answers how many a line written
     /// at this moment stands for, where one is due.
     pub(crate) fn due(&self) -> Option<u64> {
-        let mut unsaid = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        unsaid.count = unsaid.count.saturating_add(1);
-        if unsaid.last.is_some_and(|last| last.elapsed() < SELDOM) {
-            return None;
-        }
-        unsaid.last = Some(Instant::now());
-        Some(std::mem::take(&mut unsaid.count))
+        self.line.due(self.began.elapsed())
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::testing::kept;
 
@@ -117,11 +111,8 @@ mod tests {
         let seldom = Seldom::default();
         assert_eq!(seldom.due(), Some(1));
         assert_eq!(seldom.due(), None);
-        tokio::time::advance(Duration::from_millis(59_999)).await;
-        assert_eq!(seldom.due(), None);
-        tokio::time::advance(Duration::from_millis(1)).await;
-        assert_eq!(seldom.due(), Some(3));
-        assert_eq!(seldom.due(), None);
+        tokio::time::advance(Duration::from_mins(1)).await;
+        assert_eq!(seldom.due(), Some(2));
     }
 
     #[test]
