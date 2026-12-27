@@ -246,6 +246,12 @@ fn an_error_says_its_kind_and_place_and_never_the_text() {
             error.to_string(),
             format!("the host name {said}, at byte 7")
         );
+        assert_eq!(
+            lunarlight_said::Says::said(&error).json(),
+            format!(
+                r#"{{"id":"http.host.at_byte","arguments":{{"fault":{{"id":"idna.host.{kind}","arguments":{{}}}},"at":7}}}}"#
+            )
+        );
     }
 
     let error = HostName::new("https://ana:word@api.example").unwrap_err();

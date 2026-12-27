@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Message, Sentence, Whole};
+use lunarlight_said::{Message, Says, Sentence, Whole};
 
 /// The form is one a browser sent.
 ///
@@ -214,4 +214,15 @@ pub(crate) const fn base_query() -> Message<'static> {
 /// `http.base.fragment`
 pub(crate) const fn base_fragment() -> Message<'static> {
     Message::plain("http.base.fragment", "the URL has a fragment")
+}
+
+/// It is said of a text that is no name of a host. The fault is a message of its own that says what is wrong with it, and the byte where in the text it is, counted from 0.
+///
+/// `http.host.at_byte`
+pub(crate) fn host_at_byte(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
+    let at: Whole = at.into();
+    let english = format!("{fault}, at byte {at}");
+    Message::new("http.host.at_byte", english)
+        .public("fault", fault.said())
+        .public("at", at)
 }

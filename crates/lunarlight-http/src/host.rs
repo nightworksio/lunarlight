@@ -22,6 +22,9 @@ use std::str::FromStr;
 
 pub use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
 use lunarlight_idna::host::{Rules, check};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What parts the labels of a name, and what one more at its end stands for
 /// the root.
@@ -323,11 +326,13 @@ impl HostNameError {
     }
 }
 
-impl fmt::Display for HostNameError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}, at byte {}", self.fault, self.at)
+impl HostNameError {
+    fn message(&self) -> Message<'_> {
+        messages::host_at_byte(&self.fault, self.at)
     }
 }
+
+lunarlight_said::says!(HostNameError);
 
 impl std::error::Error for HostNameError {}
 

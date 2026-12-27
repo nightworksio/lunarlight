@@ -141,3 +141,8 @@ source = "3f946c34c4fe2960"
 message = "de URL heeft een fragment"
 state = "draft"
 source = "48adf9e8b8750f30"
+
+[host.at_byte]
+message = "{$fault}, bij byte {$at :integer useGrouping=never}"
+state = "draft"
+source = "3f5ee63487c81bfc"
