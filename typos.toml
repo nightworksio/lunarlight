@@ -86,6 +86,8 @@ Hel = "Hel"
 # The function `:test:locale` of messageformat's vectors, which selects by
 # the locale it is given, as each language's runner names it.
 localed = "localed"
+# The switch of Windows' `schtasks` that names the form it answers in.
+FO = "FO"
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).
