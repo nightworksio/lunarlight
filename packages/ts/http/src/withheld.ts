@@ -10,6 +10,8 @@ import {
     REDACTED,
     REDACTED_PREFIX,
     SecretText,
+    namesAKey,
+    pathWithoutCredentials,
     plainName,
 } from '@nightworksio/lunarlight-secret';
 
@@ -34,18 +36,33 @@ export const CREDENTIAL_HEADERS: ReadonlySet<string> = new Set([
     'x-vault-token',
 ]);
 
-/** Headers that carry a credential and end in none of {@link CREDENTIAL_ENDINGS}. */
-export const WITHHELD_HEADERS: ReadonlySet<string> = new Set([
-    'openticket-identifier',
-    'x-gotify-key',
-]);
+/** Headers that carry a credential, which no ending of their name says. */
+export const WITHHELD_HEADERS: ReadonlySet<string> = new Set(['openticket-identifier']);
 
-/** Headers whose value is a URL. */
+/**
+ * What the few headers end with that end in `-key` and open nothing: the name of a request, of what
+ * a cache holds, of a handshake's nonce, and a key that is published.
+ */
+export const OPEN_KEYS: readonly string[] = [
+    'cache-key',
+    'idempotency-key',
+    'public-key',
+    'sec-websocket-key',
+    'surrogate-key',
+];
+
+/** Headers whose value is a URL, beside those {@link ADDRESS_LAST_WORDS} tells. */
 export const ADDRESS_HEADERS: ReadonlySet<string> = new Set([
+    'azure-asyncoperation',
     'content-location',
+    'destination',
     'location',
+    'operation-location',
     'referer',
 ]);
+
+/** The last word of a header's name that says its value is a URL, as `X-Original-URL` does. */
+export const ADDRESS_LAST_WORDS: readonly string[] = ['uri', 'url'];
 
 /** The longest name a marker has, in characters: what does not end within them is text. */
 export const MOST_MARKER_CHARS = 128;
@@ -58,8 +75,8 @@ export function carriesCredential(name: string): boolean {
 /**
  * Whether what shows the header `name` withholds its value: it {@link carriesCredential}, or its
  * name says that it does, as one of {@link WITHHELD_HEADERS} or as a credential's key says it
- * ({@link CREDENTIAL_ENDINGS}): each vendor names its own. A `key` alone says nothing, since
- * `Idempotency-Key` opens nothing.
+ * ({@link CREDENTIAL_ENDINGS}), or as a `-key` at its end does: each vendor names its own. The few
+ * keys that open nothing, such as `Idempotency-Key`, are {@link OPEN_KEYS}.
  */
 export function withholdsHeader(name: string): boolean {
     const own = spelled(name);
@@ -67,8 +84,14 @@ export function withholdsHeader(name: string): boolean {
         CREDENTIAL_HEADERS.has(own) ||
         WITHHELD_HEADERS.has(own) ||
         CREDENTIAL_ENDINGS.some((ending) => plainName(own).endsWith(plainName(ending))) ||
-        CREDENTIAL_LAST_WORDS.some((word) => own.split('-').at(-1) === plainName(word))
+        CREDENTIAL_LAST_WORDS.some((word) => lastWord(own) === plainName(word)) ||
+        (lastWord(own) === 'key' && !OPEN_KEYS.some((open) => own.endsWith(open)))
     );
+}
+
+/** The last word of `name`, spelled as the lists write one. */
+function lastWord(name: string): string {
+    return name.slice(name.lastIndexOf('-') + 1);
 }
 
 /** `name` as the lists write one. */
@@ -165,12 +188,13 @@ export function credentialsOf(name: string, value: string): string[] {
  * `value` as the header `name` is shown with it: each secret in it by its redaction, and where
  * {@link withholdsHeader}, what was given as plain text withheld too. One that holds a URL, such as
  * `Location`, or several, as `Link` does, shows each as a URL is shown, and withholds what does not
- * read as one.
+ * read as one. A sub-protocol that carries a credential is withheld by {@link shownProtocols}, and
+ * an `Authorization` whose scheme reads as a key is withheld whole.
  */
 export function shownHeader(name: string, value: SecretText): string {
     const own = spelled(name);
     const bare = value.redactedWith(() => REDACTED);
-    if (ADDRESS_HEADERS.has(own)) {
+    if (ADDRESS_HEADERS.has(own) || ADDRESS_LAST_WORDS.includes(lastWord(own))) {
         return address(bare);
     }
     if (own === 'link') {
@@ -179,28 +203,109 @@ export function shownHeader(name: string, value: SecretText): string {
     if (own === 'refresh') {
         return refresh(bare);
     }
+    if (own === 'sec-websocket-protocol') {
+        return protocols(bare);
+    }
+    if (/^(?:proxy-)?authorization$/.test(own) && isKey(String(bare.split(' ', 1)))) {
+        return REDACTED;
+    }
     return withholdsHeader(name) ? maskedHeader(name, value.redacted()) : value.redacted();
 }
 
+/** Whether `text`, of no `/`, reads as a key. */
+function isKey(text: string): boolean {
+    return pathWithoutCredentials(`/${text}`) !== `/${text}`;
+}
+
 /**
- * `value` of a `Link`, with the target of each link in it, which stands between `<` and `>`, shown
- * as a URL is, or a marker where it is no list of links: a target is never told from what is beside
- * it then.
+ * The sub-protocols of a WebSocket handshake as they are shown. Some services take a credential as
+ * one, since a browser sends no header of its own: after a name that says so, `api-key.<key>` or
+ * `access_token, <token>`, or as it is. Each such one is withheld, and what names it stays.
+ */
+export function shownProtocols(offered: readonly string[]): string[] {
+    let afterAName = false;
+    return offered.map((protocol) => {
+        const named = afterAName;
+        afterAName = false;
+        const parts = protocol.split('.');
+        const names = parts.slice(0, -1).findIndex(namesAKey);
+        if (names !== -1) {
+            return `${parts.slice(0, names + 1).join('.')}.${REDACTED}`;
+        }
+        afterAName = namesAKey(protocol);
+        return (named && !afterAName) || isKey(protocol) ? REDACTED : protocol;
+    });
+}
+
+/** `value` of a `Sec-WebSocket-Protocol`, each in it shown as {@link shownProtocols} shows it. */
+function protocols(value: string): string {
+    const offered = value.split(',').map((protocol) => protocol.replace(/^[\t ]+|[\t ]+$/g, ''));
+    const shown = shownProtocols(offered);
+    return shown.every((protocol, at) => protocol === offered[at]) ? value : shown.join(', ');
+}
+
+/** What a link of a `Link` opens with: what parts it from the one before, and its target. */
+const LINK = /([\t ,]*)<([^>]*)>/y;
+
+/** A parameter of a link: what parts it from what is before, its name, and its value. */
+const PARAMETER =
+    /([\t ]*;[\t ]*)(?:([!#$%&'*+.^_`|~0-9A-Za-z-]+)([\t ]*)(?:(=[\t ]*)(?:"((?:[^"\\]|\\[^])*)"|([^\t ;,"]*)))?)?/y;
+
+/** What stands after the parameters of a link: the comma in front of the next, or the end. */
+const ENDS = /[\t ]*(?=,|$)/y;
+
+/**
+ * `value` of a `Link`, read by RFC 8288, with the target of each link in it and each parameter that
+ * holds a URL shown as a URL is, or a marker where it is no list of links: where a credential
+ * stands is not told then.
  */
 function links(value: string): string {
-    const [before = '', ...parts] = value.split('<');
-    if (trimmedWhite(before) !== '') {
-        return REDACTED;
-    }
-    let shown = before;
-    for (const part of parts) {
-        const at = part.indexOf('>');
-        if (at < 0 || !/^\s*(?:[;,]|$)/.test(part.slice(at + 1))) {
+    let shown = '';
+    let at = 0;
+    const next = (pattern: RegExp): RegExpExecArray | null => {
+        pattern.lastIndex = at;
+        const found = pattern.exec(value);
+        at += found?.[0].length ?? 0;
+        return found;
+    };
+    for (let link = next(LINK); link !== null; link = next(LINK)) {
+        const [, before = '', target = ''] = link;
+        shown += `${before}<${address(target)}>`;
+        for (let one = next(PARAMETER); one !== null; one = next(PARAMETER)) {
+            const [, opens = '', name = '', blank = '', equals = '', quoted, plain = ''] = one;
+            const held =
+                quoted === undefined
+                    ? parameterValue(name, plain)
+                    : `"${parameterValue(name, quoted)}"`;
+            shown += `${opens}${name}${blank}${equals}${held}`;
+        }
+        const ends = next(ENDS);
+        if (ends === null) {
             return REDACTED;
         }
-        shown += `<${address(part.slice(0, at))}${part.slice(at)}`;
+        shown += ends[0];
     }
-    return shown;
+    const rest = value.slice(at);
+    // An empty element of a list is passed over.
+    return /^[\t ,]*$/.test(rest) ? shown + rest : REDACTED;
+}
+
+/**
+ * `held`, the value of a link's parameter `name`, as it is shown: `anchor` is a URL, and so is each
+ * word of another that holds a `://`. One with an escape in it is no URL as it is written, and is
+ * withheld where it is one without.
+ */
+function parameterValue(name: string, held: string): string {
+    const anchor = lower(name) === 'anchor';
+    if (held.includes('\\') && (anchor || held.replaceAll('\\', '').includes('://'))) {
+        return REDACTED;
+    }
+    return anchor
+        ? address(held)
+        : held
+              .split(' ')
+              .map((word) => (word.includes('://') ? address(word) : word))
+              .join(' ');
 }
 
 /** The time of a `Refresh` and what parts it from the URL, by the HTML standard's reading of one. */

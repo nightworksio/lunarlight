@@ -236,13 +236,16 @@ export {
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, timestamp } from './timestamp.ts';
 export {
     ADDRESS_HEADERS,
+    ADDRESS_LAST_WORDS,
     CREDENTIAL_HEADERS,
     MOST_MARKER_CHARS,
+    OPEN_KEYS,
     WITHHELD_HEADERS,
     carriesCredential,
     credentialsOf,
     isMarker,
     maskedHeader,
     shownHeader,
+    shownProtocols,
     withholdsHeader,
 } from './withheld.ts';

@@ -4,8 +4,10 @@ import { tables } from '../../tools/files.ts';
 
 import {
     ADDRESS_HEADERS,
+    ADDRESS_LAST_WORDS,
     CREDENTIAL_HEADERS,
     MOST_MARKER_CHARS,
+    OPEN_KEYS,
     WITHHELD_HEADERS,
     carriesCredential,
     credentialsOf,
@@ -42,8 +44,10 @@ test('the credentials of a value are what is masked in it', () => {
 test('the headers are the crate’s', () => {
     expect({
         ADDRESSES: [...ADDRESS_HEADERS],
+        ADDRESS_LAST_WORDS,
         HEADERS: [...CREDENTIAL_HEADERS],
         NAMED: [...WITHHELD_HEADERS],
+        OPEN_KEYS,
     }).toEqual(tables('http')['WITHHELD']);
 });
 
@@ -53,12 +57,21 @@ test('a header withholds what its name says is a credential', () => {
         'x_shopify_access_token',
         'Token',
         'X-Gotify-Key',
+        'Ocp-Apim-Subscription-Key',
+        'X-Functions-Key',
+        'DD-APPLICATION-KEY',
         'X-Pass',
         'Cookie',
     ]) {
         expect(withholdsHeader(name), name).toBe(true);
     }
-    for (const name of ['Idempotency-Key', 'X-Tokens', 'X-Bypass', 'X-Token-Count']) {
+    for (const name of [
+        'Idempotency-Key',
+        'X-Surrogate-Key',
+        'X-Tokens',
+        'X-Bypass',
+        'X-Token-Count',
+    ]) {
         expect(withholdsHeader(name), name).toBe(false);
     }
     expect(carriesCredential('x-gitlab-token')).toBe(false);
