@@ -6,6 +6,9 @@ Layer 3, edges, runtime adapter: the SQL port over Cloudflare D1.
 database. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 has the binding: anywhere else this crate is empty.
 
+Every transaction is run by the database's primary, so its reads are never
+old. A session of D1's Sessions API may read a replica, and is refused.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Object};
-use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Current, Dialect, Sql, Statement, StoreError, Value};
 use lunarlight_store_js::{bound, checked, failed, member, message, read};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -40,6 +40,10 @@ extern "C" {
 /// - Every number is bound as a fraction, so `?1 / 2` of 5 is 2.5. A column that
 ///   holds integers makes it one, and so does `CAST(?1 AS INTEGER)`.
 /// - An integer past [`EXACT_INTEGER`](lunarlight_store::EXACT_INTEGER) is refused.
+///
+/// Every transaction is run by the database's primary, so a read sees all that
+/// was written before it. D1 asks a read replica only through a session of its
+/// Sessions API, and what `withSession` answers is refused here.
 pub struct D1 {
     database: SendWrapper<Database>,
 }
@@ -62,6 +66,9 @@ impl fmt::Debug for D1 {
     }
 }
 
+/// D1 runs what is asked outside a session on the primary alone.
+impl Current for D1 {}
+
 impl Sql for D1 {
     fn dialect(&self) -> Dialect {
         Dialect::Sqlite
@@ -73,6 +80,12 @@ impl Sql for D1 {
     ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
         let database = self.database.clone();
         SendWrapper::new(async move {
+            // A session alone tells how far it has read.
+            if member(&database, "getBookmark").is_function() {
+                return Err(StoreError::refused(
+                    "the binding is a session of D1's, whose reads may be of a replica that lags: give the database itself",
+                ));
+            }
             checked(&statements)?;
             // D1 refuses a batch of none.
             if statements.is_empty() {

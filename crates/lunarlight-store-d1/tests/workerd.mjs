@@ -17,7 +17,7 @@ import module from "./suite_bg.wasm";
 initSync({ module });
 export default {
   async fetch(request, env) {
-    return new Response(await conformance(env.DB));
+    return new Response(await conformance(env.DB, env.DB.withSession()));
   },
 };`;
 
