@@ -135,8 +135,9 @@ fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
     let request = Request::new(Method::Post, url)
         .header("Content-Type", SecretText::plain(media::JSON))
         .body(r#"{"content":"hi"}"#);
-    let head = "POST https://example.org/hook/[REDACTED:TOKEN]\nContent-Type: application/json";
+    let head = "POST https://example.org/hook/[REDACTED]\nContent-Type: application/json";
     assert_eq!(request.to_string(), format!("{head}\n\n16 bytes"));
+    let head = "POST https://example.org/hook/[REDACTED:TOKEN]\nContent-Type: application/json";
     let one = Request::new(Method::Post, SecretText::plain("https://example.org/")).body("1");
     assert_eq!(one.to_string(), "POST https://example.org/\n\n1 byte");
     assert!(format!("{one:?}").contains("body: 1 byte,"), "{one:?}");
@@ -144,6 +145,27 @@ fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
         request.with_body().to_string(),
         format!("{head}\n\n{{\"content\":\"hi\"}}")
     );
+}
+
+#[test]
+fn a_plain_credential_in_a_url_is_shown_by_a_dry_run_alone() {
+    let url = "https://api.example/v1?token=given&page=2";
+    for request in [
+        Request::new(Method::Post, SecretText::plain(url)),
+        Request::new(Method::Post, SecretText::plain(url)).body("hi"),
+        Request::new(Method::Post, SecretText::plain(url)).sealed_body("hi"),
+    ] {
+        let shown = "https://api.example/v1?[REDACTED]";
+        assert!(request.to_string().starts_with(&format!("POST {shown}")));
+        let debugged = format!("{request:?} {:?}", request.with_body());
+        assert!(
+            debugged.contains(&format!("url: \"{shown}\"")),
+            "{debugged}"
+        );
+        assert!(!debugged.contains("given"), "{debugged}");
+        let dry = request.with_body().to_string();
+        assert!(dry.starts_with(&format!("POST {url}")), "{dry}");
+    }
 }
 
 #[test]

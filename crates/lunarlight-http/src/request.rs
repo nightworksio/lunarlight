@@ -17,9 +17,11 @@ use crate::response::bytes;
 /// One request, as a value.
 ///
 /// Its URL and its header values may carry secrets, which its `Debug` and
-/// its `Display` redact. A body is bytes, in which nothing can be found to
+/// its `Display` redact. Both show the URL as an [`HttpError`] does, by
+/// [`SecretText::without_credentials`], so a `?token=` given as plain text
+/// is not shown either. A body is bytes, in which nothing can be found to
 /// redact, so both show its length alone. [`with_body`](Self::with_body)
-/// shows it in full for a dry run, unless it is `sealed`.
+/// shows the URL's query and the body, unless it is `sealed`, for a dry run.
 ///
 /// A secret bound to hosts is held to them here. The URL and each header
 /// value hold their secrets as secrets, binding and all, and a body sealed
@@ -387,20 +389,31 @@ impl Request {
         matches!(self.method, Method::Get | Method::Head) || self.repeatable
     }
 
-    /// The request as its `Display` shows it, with its body in full in place
-    /// of its length: for a dry run, which shows what would be sent. A
-    /// sealed body is still shown by its length.
+    /// The request with its URL's query and its body in full, for a dry run,
+    /// which shows what would be sent. It is not for a log: whatever the
+    /// query or the body holds as plain text is shown, a credential among
+    /// it. What is held as a secret is redacted still, and a sealed body
+    /// shown by its length.
     #[must_use]
     pub const fn with_body(&self) -> WithBody<'_> {
         WithBody(self)
     }
 
-    /// What comes before the body.
-    fn head(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}", self.method, self.url)?;
+    /// The request as HTTP writes it, its URL as `url` and its body in full
+    /// where `whole` says so and it is not sealed, and by its length
+    /// otherwise.
+    fn written(&self, f: &mut fmt::Formatter<'_>, url: &str, whole: bool) -> fmt::Result {
+        write!(f, "{} {url}", self.method)?;
         self.headers
             .iter()
-            .try_for_each(|(name, value)| write!(f, "\n{name}: {value}"))
+            .try_for_each(|(name, value)| write!(f, "\n{name}: {value}"))?;
+        if self.body.is_empty() {
+            Ok(())
+        } else if whole && !self.sealed {
+            write!(f, "\n\n{}", String::from_utf8_lossy(&self.body))
+        } else {
+            write!(f, "\n\n{} {}", self.body.len(), bytes(self.body.len()))
+        }
     }
 }
 
@@ -409,7 +422,7 @@ impl fmt::Debug for Request {
         let mut shown = f.debug_struct("Request");
         shown
             .field("method", &self.method)
-            .field("url", &self.url.redacted())
+            .field("url", &self.url.without_credentials())
             .field("headers", &self.headers)
             .field(
                 "body",
@@ -428,30 +441,23 @@ impl fmt::Debug for Request {
     }
 }
 
-/// The request as HTTP writes it, with its secrets redacted and its body
-/// shown by its length.
+/// The request as HTTP writes it, with its secrets redacted, its URL's
+/// query withheld and its body shown by its length.
 impl fmt::Display for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.head(f)?;
-        if self.body.is_empty() {
-            return Ok(());
-        }
-        write!(f, "\n\n{} {}", self.body.len(), bytes(self.body.len()))
+        self.written(f, &self.url.without_credentials(), false)
     }
 }
 
-/// A request shown with its body in full, its secrets still redacted.
+/// A request shown with its URL's query and its body in full, what it holds
+/// as a secret still redacted: for a dry run, and not for a log.
 #[derive(Debug, Clone, Copy)]
 pub struct WithBody<'r>(&'r Request);
 
 impl fmt::Display for WithBody<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self(request) = self;
-        if request.sealed || request.body.is_empty() {
-            return fmt::Display::fmt(request, f);
-        }
-        request.head(f)?;
-        write!(f, "\n\n{}", String::from_utf8_lossy(&request.body))
+        request.written(f, &request.url.redacted(), true)
     }
 }
 
