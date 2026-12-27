@@ -2,6 +2,7 @@
 // TOML writes one, as the Rust crate's `spelt` reads it. Reading a file leaves the spelling of
 // such a value to the program the file is for; a caller that is that program asks here.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 /**
@@ -96,7 +97,7 @@ function fractional(word: string): boolean {
         return true;
     }
     // An exponent's `E` is its `e`, and no other letter is of a float.
-    const [mantissa, exponent] = cut(body.toLowerCase(), 'e');
+    const [mantissa, exponent] = cut(lower(body), 'e');
     const [whole, fraction] = cut(mantissa, '.');
     return (
         unsigned(whole) &&
