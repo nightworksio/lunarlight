@@ -1,0 +1,6 @@
+description = 'Bank statements, read from the export of any bank whose format is known.'
+
+dependencies {
+    api project(':engine')
+    implementation project(':engine-full')
+}
