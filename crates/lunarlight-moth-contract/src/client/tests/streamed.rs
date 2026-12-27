@@ -269,7 +269,7 @@ fn a_client_of_a_file_in_memory_alone_writes_the_file_and_how_its_name_is_read()
 
     let files = written(Language::Python);
     let python = text(&files, "client.py");
-    assert!(python.contains("class Download:"));
+    assert!(python.contains("class Download(_Unpickled):"));
     assert!(python.contains("def _header(headers: dict[str, str], name: str) -> str | None:"));
 
     let files = written(Language::Php);

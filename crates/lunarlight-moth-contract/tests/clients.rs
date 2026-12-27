@@ -388,6 +388,10 @@ fn the_rust_client_reads_the_places_a_422_names() {
         })
     );
     assert_eq!(
+        format!("{:?}", refused(places).invalid()),
+        "Some(Invalid { errors: [InvalidPlace { pointer: 5, reason: 9 }], cut: true })"
+    );
+    assert_eq!(
         refused(br#"{"errors":[],"errors_cut":false}"#).invalid(),
         Some(rust::Invalid {
             errors: Vec::new(),

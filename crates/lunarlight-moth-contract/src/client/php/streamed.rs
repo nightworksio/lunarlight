@@ -55,7 +55,7 @@ pub(super) fn written(
             return true;
         };
         writer.open(
-            "return new Events(new Opened($_status, $_headers, $_body), static function (string $_data) use ($_status) {",
+            "return new Events(new Opened($_status, $_headers, $_body), static function (#[\\SensitiveParameter] string $_data) use ($_status) {",
         );
         let class = class(name);
         writer.line(&format!(
@@ -85,12 +85,13 @@ interface Streams extends Transport
      * Sends a request to the service, as `send` does, and answers its
      * status, its headers, each by its name in lower case, and its body:
      * unread where the status is a success, and its text read whole
-     * otherwise.
+     * otherwise. As with `send`, a transport writes `#[\SensitiveParameter]`
+     * on the headers and the body itself.
      *
      * @param array<string, string> $headers
      * @return array{int, array<string, string>, mixed}
      */
-    public function open(string $method, string $target, array $headers, ?string $body): array;
+    public function open(string $method, string $target, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] ?string $body): array;
 }";
 
 /// `Opened.php`, after its namespace.
@@ -222,7 +223,7 @@ final class Headers
      *
      * @param array<string, string> $headers
      */
-    public static function of(array $headers, string $name): ?string
+    public static function of(#[\SensitiveParameter] array $headers, string $name): ?string
     {
         foreach ($headers as $key => $value) {
             if (strtolower((string) $key) === $name) {
@@ -239,7 +240,7 @@ final class Headers
      *
      * @param array<string, string> $headers
      */
-    public static function fileName(array $headers): ?string
+    public static function fileName(#[\SensitiveParameter] array $headers): ?string
     {
         $disposition = self::of($headers, 'content-disposition');
         if ($disposition === null) {
@@ -285,7 +286,7 @@ final class Events
      * @return E
      * @throws ClientError where it is not JSON of its type.
      */
-    public function read(string $data): mixed
+    public function read(#[\SensitiveParameter] string $data): mixed
     {
         return ($this->reader)($data);
     }

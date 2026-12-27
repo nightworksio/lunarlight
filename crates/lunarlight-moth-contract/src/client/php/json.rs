@@ -14,7 +14,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      * The value `json` reads as, of `type`, a class or an interface or a
      * union of them as phpstan writes one, or null where it is none.
      */
-    public static function read(string $type, string $json): ?object
+    public static function read(string $type, #[\SensitiveParameter] string $json): ?object
     {
         $at = 0;
         try {
@@ -32,7 +32,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @throws \JsonException
      */
-    public static function write(string $type, object $value): string
+    public static function write(string $type, #[\SensitiveParameter] object $value): string
     {
         $at = 0;
         $flags = \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION;
@@ -45,7 +45,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @return list<object>|null
      */
-    public static function readList(string $type, string $json): ?array
+    public static function readList(string $type, #[\SensitiveParameter] string $json): ?array
     {
         $at = 0;
         try {
@@ -64,7 +64,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      * @throws \JsonException
      * @throws \TypeError where it is no list, or holds what is not of `type`.
      */
-    public static function writeList(string $type, array $values): string
+    public static function writeList(string $type, #[\SensitiveParameter] array $values): string
     {
         $at = 0;
         $item = self::union($type, $at, '');
@@ -80,7 +80,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @param list<array{string, string|list<string>|null}> $pairs
      */
-    public static function query(array $pairs): string
+    public static function query(#[\SensitiveParameter] array $pairs): string
     {
         $given = [];
         foreach ($pairs as [$name, $value]) {
@@ -98,7 +98,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @param array<string, string> $headers
      */
-    public static function problem(array $headers): bool
+    public static function problem(#[\SensitiveParameter] array $headers): bool
     {
         $type = array_change_key_case($headers)['content-type'] ?? '';
         return str_starts_with(strtolower(ltrim($type)), 'application/problem+json');
@@ -110,7 +110,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      * @param array{string, mixed} $type
      * @return array{bool, mixed}
      */
-    private static function value(array $type, mixed $value): array
+    private static function value(array $type, #[\SensitiveParameter] mixed $value): array
     {
         [$kind, $of] = $type;
         switch ($kind) {
@@ -175,7 +175,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @return array{bool, mixed}
      */
-    private static function instance(string $class, mixed $value): array
+    private static function instance(string $class, #[\SensitiveParameter] mixed $value): array
     {
         if (enum_exists($class)) {
             if (!is_subclass_of($class, \BackedEnum::class) || !is_string($value)) {
@@ -237,7 +237,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @param array{string, mixed} $type
      */
-    private static function out(array $type, mixed $value): mixed
+    private static function out(array $type, #[\SensitiveParameter] mixed $value): mixed
     {
         [$kind, $of] = $type;
         if ($kind === 'union') {
@@ -292,7 +292,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
      *
      * @param array{string, mixed} $type
      */
-    private static function holds(array $type, mixed $value): bool
+    private static function holds(array $type, #[\SensitiveParameter] mixed $value): bool
     {
         [$kind, $of] = $type;
         return match ($kind) {
@@ -317,7 +317,7 @@ pub(super) const JSON_BODY: &str = r#"    ];
     }
 
     /** `value`, its objects as arrays of their members. */
-    private static function plain(mixed $value): mixed
+    private static function plain(#[\SensitiveParameter] mixed $value): mixed
     {
         if ($value instanceof \stdClass) {
             $value = get_object_vars($value);
@@ -531,7 +531,7 @@ pub(super) const OPENED: [(&str, &str); 3] = [
      * @param array{list<string>, ?string} $known
      * @return array{bool, mixed}
      */
-    private static function other(string $class, array $known, mixed $value): array
+    private static function other(string $class, array $known, #[\SensitiveParameter] mixed $value): array
     {
         [$names, $tag] = $known;
         $members = $value instanceof \stdClass ? get_object_vars($value) : null;

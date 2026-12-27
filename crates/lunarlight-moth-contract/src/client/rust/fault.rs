@@ -2,8 +2,17 @@
 
 /// What the error holds of a body that is not JSON of its type: the place and
 /// the kind of the fault, and not the text of `serde_json`, which may quote a
-/// value of the body.
-pub(super) const FAULT: &str = r#"/// Where and how a body is not JSON of its type. It says nothing of what the
+/// value of the body. A place an answer names is shown by its lengths alike.
+pub(super) const FAULT: &str = r#"impl ::std::fmt::Debug for InvalidPlace {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("InvalidPlace")
+            .field("pointer", &self.pointer.len())
+            .field("reason", &self.reason.len())
+            .finish()
+    }
+}
+
+/// Where and how a body is not JSON of its type. It says nothing of what the
 /// body holds, which may be a credential.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JsonFault {

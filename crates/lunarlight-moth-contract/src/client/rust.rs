@@ -78,8 +78,9 @@ impl ::std::fmt::Debug for Answer {
     }
 }
 
-/// One place of a request's body that is off its type.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One place of a request's body that is off its type. `Debug` shows it by its
+/// lengths, as its texts are the answer's.
+#[derive(Clone, PartialEq, Eq)]
 pub struct InvalidPlace {
     /// Its JSON Pointer in the body.
     pub pointer: String,

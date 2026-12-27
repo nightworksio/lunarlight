@@ -22,13 +22,18 @@ interface Transport
      * Sends a request to the service, and answers its status, its body
      * and its headers, each by its name in lower case.
      *
+     * The headers hold the client's credential. PHP keeps an argument out of
+     * a trace by the attribute of the method that runs, so a transport writes
+     * `#[\SensitiveParameter]` on these two itself, and on those of whatever
+     * it hands them to.
+     *
      * @param string $method The method, in upper case.
      * @param string $target The path and the query, which the transport joins to the service's address.
      * @param array<string, string> $headers
      * @param string|null $body JSON, where the request has a body.
      * @return array{int, string, array<string, string>}
      */
-    public function send(string $method, string $target, array $headers, ?string $body): array;
+    public function send(string $method, string $target, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] ?string $body): array;
 }";
 
 /// `ClientError.php` of a contract that names a refusal, after its
@@ -435,9 +440,9 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
         .collect();
     if let Some(body) = &operation.body {
         parameters.push(if operation.body_carried.is_list() {
-            "array $body".to_owned()
+            "#[\\SensitiveParameter] array $body".to_owned()
         } else {
-            format!("{} $body", class(body))
+            format!("#[\\SensitiveParameter] {} $body", class(body))
         });
     }
     let key = variable(keyed::NAME);

@@ -103,8 +103,9 @@ impl ::std::fmt::Debug for Answer {
     }
 }
 
-/// One place of a request's body that is off its type.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One place of a request's body that is off its type. `Debug` shows it by its
+/// lengths, as its texts are the answer's.
+#[derive(Clone, PartialEq, Eq)]
 pub struct InvalidPlace {
     /// Its JSON Pointer in the body.
     pub pointer: String,
@@ -186,6 +187,15 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
 }
 
 impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}
+
+impl ::std::fmt::Debug for InvalidPlace {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.debug_struct("InvalidPlace")
+            .field("pointer", &self.pointer.len())
+            .field("reason", &self.reason.len())
+            .finish()
+    }
+}
 
 /// Where and how a body is not JSON of its type. It says nothing of what the
 /// body holds, which may be a credential.

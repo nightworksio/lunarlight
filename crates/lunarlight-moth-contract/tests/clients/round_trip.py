@@ -1,10 +1,13 @@
 """The notes client in Python, run over a transport that answers as each
 call below says: what it sends, and the types it reads back."""
 
+import copy
 import dataclasses
 import json
+import pickle
 import re
 import sys
+import traceback
 
 sys.path.insert(0, sys.argv[1])
 
@@ -204,6 +207,34 @@ off = ClientError(500, b"s3cret", "off")
 assert off.body == b"s3cret" and "s3cret" not in repr(off) + repr(vars(off)), "an error prints its body"
 for holder in (Client(filing, "s3cret"), Download(None, None, b"s3cret"), Opened(200, {"x-token": "s3cret"}, b"s3cret")):
     assert not hasattr(holder, "__dict__") and not dataclasses.is_dataclass(holder), f"{type(holder)} shows what it holds"
+for holder in (off, Client(filing, "s3cret"), Download(None, None, b"s3cret"), Opened(200, {}, b"s3cret")):
+    for written in (pickle.dumps, copy.copy, lambda one: one.__reduce__(), lambda one: one.__getstate__()):
+        try:
+            written(holder)
+        except TypeError as error:
+            assert "is not pickled" in str(error), error
+        else:
+            raise AssertionError(f"{type(holder)} was written out")
+
+
+class Raising:
+    """A transport that does not reach the service."""
+
+    def send(self, method, target, headers, body):
+        assert headers["x-token"] == "s3cret", headers
+        raise OSError("the service is not reached")
+
+
+for transport in (Raising(), Fake([(500, b"s3cret", {"x-token": "s3cret"})]), Fake([(200, b'"s3cret"', {})])):
+    try:
+        Client(transport, "s3cret").show_note("n")
+    except (OSError, ClientError) as error:
+        shown = traceback.TracebackException.from_exception(error, capture_locals=True).stack
+        frames = [frame for frame in shown if frame.filename.endswith("client.py")]
+        assert frames, "no frame of the client is in the trace"
+        assert "s3cret" not in repr([frame.locals for frame in frames]), [frame.locals for frame in frames]
+    else:
+        raise AssertionError("an answer that is none was taken")
 try:
     filed.export_note("n")
 except ClientError as error:

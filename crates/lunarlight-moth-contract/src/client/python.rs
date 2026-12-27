@@ -38,7 +38,38 @@ class Transport(_typing.Protocol):
         """
         ...
 
-class ClientError(Exception):
+class _Unpickled:
+    """What holds a credential, or an answer that may: a pickle of it, or a copy
+    made as one is, would write it out."""
+
+    __slots__ = ()
+
+    def __reduce_ex__(self, protocol: object) -> _typing.NoReturn:
+        self.__getstate__()
+
+    def __reduce__(self) -> _typing.NoReturn:
+        self.__getstate__()
+
+    def __getstate__(self) -> _typing.NoReturn:
+        raise TypeError(
+            f"a {type(self).__name__} is not pickled: what it holds may be a credential"
+        )
+
+class _Headers(dict[str, str]):
+    """Headers, of which a traceback that shows a frame's names shows no
+    value."""
+
+    def __repr__(self) -> str:
+        return f"headers {list(self)}"
+
+class _Body(bytes):
+    """A body, of which a traceback that shows a frame's names shows its
+    length."""
+
+    def __repr__(self) -> str:
+        return f"{len(self)} bytes"
+
+class ClientError(_Unpickled, Exception):
     """An answer whose status is not a success, or whose body is not of its
     type, with its status and its body: a problem, as RFC 9457 writes one,
     where it is not a success, and the refusal its `code` says, where the
@@ -52,7 +83,7 @@ class ClientError(Exception):
         super().__init__(message)
         self.status = status
         self.refusal = refusal
-        self._body = body
+        self._body = bytes(body)
 
     @property
     def body(self) -> bytes:
@@ -134,7 +165,7 @@ class Streams(Transport, _typing.Protocol):
         ...
 
 
-class Opened:
+class Opened(_Unpickled):
     """An answer whose body the transport hands over unread, as it streams
     it."""
 
@@ -191,12 +222,15 @@ def _open(
     body unread; an error of its status, or of one of `refused` where its
     problem says so, where it is not a success. `hint` is the type of
     nothing it reads."""
+    credentialed = _Headers(credentialed or {})
     if not isinstance(transport, Streams):
         raise TypeError("the transport does not stream an answer")
     headers, sent = _headed(accept, body, credentialed)
     status, answered, stream = transport.open(method, target, headers, sent)
     if not 200 <= status <= 299:
-        raise _failed(status, stream if isinstance(stream, bytes) else b"", refused)
+        stream = _Body(stream if isinstance(stream, bytes) else b"")
+        answered = _Headers(answered)
+        raise _failed(status, stream, refused)
     return Opened(status, answered, stream)"#;
 
 /// What a client of an operation that answers with a stream of events
@@ -217,7 +251,9 @@ const EVENTS: &str = r#"class Events[E]:
             # What the reader says may quote the event, so the error raised
             # below follows no other.
             pass
-        raise ClientError(self.opened.status, data.encode(), "the event is not of its type")
+        error = ClientError(self.opened.status, data.encode(), "the event is not of its type")
+        del data
+        raise error
 
 
 def _events(
@@ -231,6 +267,7 @@ def _events(
 ) -> _typing.Any:
     """Sends a request whose answer is a stream of events, each one's data
     of `hint`, and answers the stream unread, as `_open` does."""
+    credentialed = _Headers(credentialed or {})
     opened = _open(
         transport, method, target, body, hint, credentialed, refused, "text/event-stream"
     )
@@ -241,7 +278,7 @@ def _events(
 const DOWNLOAD: &str = r#"_Bytes = bytes
 
 
-class Download:
+class Download(_Unpickled):
     """A file the service answered with, held in memory."""
 
     __slots__ = ("_bytes", "_content_type", "_name")
@@ -284,10 +321,11 @@ def _download(
 ) -> _typing.Any:
     """Sends a request that asks for `accept`, whose answer is a file, and
     answers the file, read whole. `hint` is the type of nothing it reads."""
+    credentialed = _Headers(credentialed or {})
     _, answer, answered = _sent(
         transport, method, target, body, credentialed, refused, accept
     )
-    return Download(_file_name(answered), _header(answered, "content-type"), answer)"#;
+    return Download(_file_name(answered), _header(answered, "content-type"), bytes(answer))"#;
 
 /// What a client of an operation that answers with a file, or hands its
 /// answer over unread, writes, after its client: how it reads a header
@@ -355,6 +393,7 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>, keys: bool) {
         return;
     };
     let (start, _) = opening.split_at(opening.find(CONSTRUCTOR).unwrap_or(opening.len()));
+    let start = start.replace("class Client:", "class Client(_Unpickled):");
     writer.line(start.replace(
         "\"\"\"The service's operations, each sent through its transport.\"\"\"",
         "\"\"\"The service's operations, each sent through its transport, and each but a\n    public one with its credential.\"\"\"",
@@ -425,8 +464,10 @@ def _sent(
     key's, and answers the status, the body and the headers of its answer,
     which is a success, or of a status of `declined` and no problem; an
     error of one of `refused` where its problem says so."""
+    credentialed = _Headers(credentialed or {})
     headers, sent = _headed(accept, body, credentialed)
     status, answer, answered = transport.send(method, target, headers, sent)
+    answer, answered = _Body(answer), _Headers(answered)
     wrong = not 200 <= status <= 299 and status not in declined
     if wrong or (declined and _problem(answered)):
         raise _failed(status, answer, refused)
@@ -459,13 +500,14 @@ def _headed(
 ) -> tuple[dict[str, str], bytes | None]:
     """The headers of a request that asks for `accept`, with those of
     `credentialed`, and its body, `body` as JSON where it is not None."""
-    headers = {"accept": accept, **(credentialed or {})}
+    headers = _Headers({"accept": accept, **(credentialed or {})})
     sent = None
     if body is not None:
         headers["content-type"] = "application/json"
-        sent = _json.dumps(
+        written = _json.dumps(
             _written(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
-        ).encode()
+        )
+        sent = _Body(written.encode())
     return headers, sent
 
 def _call(
@@ -479,6 +521,7 @@ def _call(
 ) -> _typing.Any:
     """Sends a request and answers the body of its answer, of any status of
     success, read as JSON of `hint`."""
+    credentialed = _Headers(credentialed or {})
     status, answer, _ = _sent(transport, method, target, body, credentialed, refused)
     return _answered(status, answer, hint)
 
@@ -493,6 +536,7 @@ def _calls(
 ) -> _typing.Any:
     """Sends a request and answers the status of its answer and its body,
     read as JSON of the type `hints` gives the status, which names it."""
+    credentialed = _Headers(credentialed or {})
     declined = [status for status in hints if status >= 400]
     status, answer, _ = _sent(
         transport, method, target, body, credentialed, refused, declined=declined

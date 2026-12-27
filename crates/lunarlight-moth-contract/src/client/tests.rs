@@ -235,7 +235,7 @@ fn php_sends_each_operation_through_the_caller_s_transport() {
         "    public function showNote(string $id, ?string $version = null): \\Acme\\Notes\\Types\\Note\n    {\n        $_target = '/notes/' . rawurlencode($id) . Json::query([['version', $version]]);\n"
     ), "{client}");
     assert!(client.contains(
-        "    public function writeNote(string $draft, \\Acme\\Notes\\Types\\NewNote $body): \\Acme\\Notes\\Types\\Note"
+        "    public function writeNote(string $draft, #[\\SensitiveParameter] \\Acme\\Notes\\Types\\NewNote $body): \\Acme\\Notes\\Types\\Note"
     ));
     assert!(client.contains(r"$_body = Json::write('\\Acme\\Notes\\Types\\NewNote', $body);"));
     assert!(client.contains(r"$_read = Json::read('\\Acme\\Notes\\Types\\Note', $_answer);"));
@@ -507,7 +507,9 @@ fn php_reads_and_writes_one_of_a_few_objects_as_each_class() {
     let client = text(&files, "Client.php");
     let classes = r"\Contract\Types\Note|\Contract\Types\Shape";
     assert!(
-        client.contains(&format!("public function swap({classes} $body): {classes}")),
+        client.contains(&format!(
+            "public function swap(#[\\SensitiveParameter] {classes} $body): {classes}"
+        )),
         "{client}"
     );
     assert!(client.contains(&format!(
@@ -554,7 +556,9 @@ fn each_client_names_an_object_of_one_member_after_its_union_and_that_member() {
     ]
     .join("|");
     assert!(
-        client.contains(&format!("public function set({classes} $body): {classes}")),
+        client.contains(&format!(
+            "public function set(#[\\SensitiveParameter] {classes} $body): {classes}"
+        )),
         "{client}"
     );
 }
@@ -579,7 +583,9 @@ fn a_name_made_of_a_member_that_is_taken_is_refused_or_numbered() {
     let client = text(&files, "Client.php");
     let classes = r"\Contract\Types\SettingSize2|\Contract\Types\SettingColour";
     assert!(
-        client.contains(&format!("public function set({classes} $body): void")),
+        client.contains(&format!(
+            "public function set(#[\\SensitiveParameter] {classes} $body): void"
+        )),
         "{client}"
     );
 }
@@ -625,7 +631,7 @@ fn each_client_writes_a_type_by_the_name_made_of_its_own() {
         (
             Language::Php,
             "Client.php",
-            r"setUp(\Contract\Types\BodySetupAnswerHouse|\Contract\Types\BodySetupAnswerServiceUser $body): \Contract\Types\PanelArray_of_Downloader",
+            r"setUp(#[\SensitiveParameter] \Contract\Types\BodySetupAnswerHouse|\Contract\Types\BodySetupAnswerServiceUser $body): \Contract\Types\PanelArray_of_Downloader",
         ),
     ] {
         let files = Client::new(language).files(&contract).unwrap();

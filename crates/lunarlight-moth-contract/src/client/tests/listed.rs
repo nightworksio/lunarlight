@@ -105,13 +105,17 @@ fn the_php_client_takes_and_answers_a_list_whose_items_it_checks_by_their_class(
     assert!(php.contains(
         " * @return array{status: 200, body: list<\\Contract\\Types\\Note>}|array{status: 202, body: null}\n"
     ));
-    assert!(php.contains("    public function replaceNotes(array $body): array\n"));
+    assert!(php.contains(
+        "    public function replaceNotes(#[\\SensitiveParameter] array $body): array\n"
+    ));
     assert!(php.contains(r"$_body = Json::writeList('\\Contract\\Types\\NewNote', $body);"));
-    assert!(php.contains("    public function drawAll(array $body): array\n"));
+    assert!(
+        php.contains("    public function drawAll(#[\\SensitiveParameter] array $body): array\n")
+    );
     assert!(php.contains(r"$_each instanceof \Contract\Types\Shape)) {"));
     // One value is taken and answered by its class, which PHP declares.
     assert!(php.contains(
-        "    public function writeNote(string $draft, \\Contract\\Types\\NewNote $body): \\Contract\\Types\\Note\n"
+        "    public function writeNote(string $draft, #[\\SensitiveParameter] \\Contract\\Types\\NewNote $body): \\Contract\\Types\\Note\n"
     ));
     assert!(php.contains(r"$_body = Json::write('\\Contract\\Types\\NewNote', $body);"));
     assert!(php.contains(r"$_read = Json::read('\\Contract\\Types\\Note', $_answer);"));
@@ -120,9 +124,9 @@ fn the_php_client_takes_and_answers_a_list_whose_items_it_checks_by_their_class(
     assert!(php.contains("    public function forgetNote(string $id): void\n"));
 
     let json = listing_text(Language::Php, "Json.php");
-    assert!(json.contains("public static function readList(string $type, string $json): ?array"));
+    assert!(json.contains("public static function readList(string $type, #[\\SensitiveParameter] string $json): ?array"));
     assert!(json.contains("[$fits, $read] = self::value(['list', self::union($type, $at, '')], $value);\n        return $fits ? $read : null;"));
-    assert!(json.contains("public static function writeList(string $type, array $values): string"));
+    assert!(json.contains("public static function writeList(string $type, #[\\SensitiveParameter] array $values): string"));
     assert!(json.contains("if (!array_is_list($values) || !array_all($values, fn (mixed $value): bool => self::holds($item, $value))) {\n            throw new \\TypeError('the body is not a list of its type');"));
     assert!(json.contains("return json_encode(self::out(['list', $item], $values), $flags);"));
 }

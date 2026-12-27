@@ -68,7 +68,11 @@ fn each_client_answers_with_what_a_request_is_declined_with_and_a_problem_is_an_
         }
     }
     let json = client(Language::Php, "Json.php");
-    assert!(json.contains("public static function problem(array $headers): bool"));
+    assert!(
+        json.contains(
+            "public static function problem(#[\\SensitiveParameter] array $headers): bool"
+        )
+    );
 }
 
 #[test]

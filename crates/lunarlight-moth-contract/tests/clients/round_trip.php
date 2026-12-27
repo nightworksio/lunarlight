@@ -249,6 +249,21 @@ foreach ([
         holds(!str_contains($shown, $secret), $holder::class . ' is exported as ' . $shown);
     }
 }
+// What a trace holds of a call whose transport fails, where PHP keeps the arguments.
+ini_set('zend.exception_ignore_args', '0');
+$failing = new class implements Transport {
+    public function send(string $method, string $target, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] ?string $body): array
+    {
+        holds($headers['x-token'] === 's3cret', 'the credential is not sent');
+        throw new LogicException('the service is not reached');
+    }
+};
+try {
+    (new Client($failing, 's3cret'))->showNote('n');
+    throw new RuntimeException('a failure was taken');
+} catch (LogicException $error) {
+    holds(!str_contains(print_r($error->getTrace(), true), 's3cret'), 'a trace holds the credential');
+}
 try {
     $filed->exportNote('n');
     throw new RuntimeException('an answer of 404 was taken');
