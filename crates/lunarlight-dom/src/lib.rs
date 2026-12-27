@@ -37,7 +37,8 @@
 //! - `pressed` reads the key a part may answer, and `direction` the way the
 //!   part is shown.
 //! - `view`, `height` and `scroll` are for a list that draws only the rows
-//!   near its view.
+//!   near its view. `mark_value` and `mark_of` are where a person was in
+//!   one, as an object the browser keeps until they come back.
 //! - `open` and `closed` are for a `<dialog>`, and `settle` puts the focus
 //!   where a plan says after any other action.
 //! - `say` has a notice read aloud. `moment` reads an event's time, and
@@ -59,6 +60,8 @@ mod keys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod listener;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod mark;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod timer;
@@ -67,6 +70,8 @@ mod timer;
 pub use keys::{listen, moment, platform, press};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use listener::Listener;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use mark::{mark_of, mark_value};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use page::{
     ask_before_closing, closed, direction, dress, height, open, pressed, say, scroll, settle, stay,

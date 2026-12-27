@@ -39,7 +39,8 @@ For the parts:
 - `pressed` reads the key a part may answer, and `direction` the way the
   part is shown.
 - `view`, `height` and `scroll` are for a list that draws only the rows
-  near its view.
+  near its view. `mark_value` and `mark_of` are where a person was in
+  one, as an object the browser keeps until they come back.
 - `open` and `closed` are for a `<dialog>`, and `settle` puts the focus
   where a plan says after any other action.
 - `say` has a notice read aloud. `moment` reads an event's time, and

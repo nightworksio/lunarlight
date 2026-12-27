@@ -17,10 +17,12 @@ use std::rc::Rc;
 
 use js_sys::{Function, Object, Reflect};
 use lunarlight_dom::{
-    Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, open, platform,
-    press, pressed, say, scroll, settle, stay, view,
+    Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, mark_of,
+    mark_value, open, platform, press, pressed, say, scroll, settle, stay, view,
 };
-use lunarlight_parts::{Attribute, Dialog, Direction, Key, List, Name, Notices, Plan, Role, View};
+use lunarlight_parts::{
+    Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Role, View,
+};
 use lunarlight_shortcuts::{Answer, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -288,6 +290,57 @@ fn a_list_is_measured_and_scrolled_in_pixels() {
     let pulled: Element =
         object(&[("scrollTop", (-5).into()), ("clientHeight", 0.into())]).unchecked_into();
     assert_eq!(view(&pulled, 0).top, 0);
+}
+
+#[wasm_bindgen_test]
+fn where_a_person_was_in_a_list_is_kept_as_a_value() {
+    let mark = Mark {
+        active: Some("b".to_owned()),
+        at: 9,
+        first: 1,
+        into: 4,
+        rows: vec![("a".to_owned(), 20), ("b".to_owned(), 30)],
+    };
+    let written = |mark: &Mark| {
+        let value = mark_value(mark).unwrap();
+        assert_eq!(mark_of(&value).as_ref(), Some(mark));
+        String::from(js_sys::JSON::stringify(&value).unwrap())
+    };
+    let text = r#"{"active":"b","at":9,"first":1,"into":4,"rows":[{"key":"a","height":20},{"key":"b","height":30}]}"#;
+    assert_eq!(written(&mark), text);
+    let read = |text: &str| mark_of(&js_sys::JSON::parse(text).unwrap());
+    assert_eq!(read(text), Some(mark));
+    let none = Mark {
+        active: None,
+        at: 0,
+        first: 0,
+        into: 0,
+        rows: Vec::new(),
+    };
+    let empty = r#"{"at":0,"first":0,"into":0,"rows":[]}"#;
+    assert_eq!(written(&none), empty);
+    assert_eq!(read(empty), Some(none));
+}
+
+#[wasm_bindgen_test]
+fn what_is_no_mark_is_not_read_as_one() {
+    let read = |text: &str| mark_of(&js_sys::JSON::parse(text).unwrap());
+    for text in [
+        "null",
+        "7",
+        "{}",
+        r#"{"at":0,"first":0,"into":0,"rows":"ab"}"#,
+        r#"{"active":7,"at":0,"first":0,"into":0,"rows":[]}"#,
+        r#"{"active":null,"at":0,"first":0,"into":0,"rows":[]}"#,
+        r#"{"first":0,"into":0,"rows":[]}"#,
+        r#"{"at":0,"first":1.5,"into":0,"rows":[]}"#,
+        r#"{"at":0,"first":0,"into":-1,"rows":[]}"#,
+        r#"{"at":0,"first":0,"into":0,"rows":[7]}"#,
+        r#"{"at":0,"first":0,"into":0,"rows":[{"key":"a"}]}"#,
+        r#"{"at":0,"first":0,"into":0,"rows":[{"key":1,"height":2}]}"#,
+    ] {
+        assert_eq!(read(text), None, "{text}");
+    }
 }
 
 #[wasm_bindgen_test]
