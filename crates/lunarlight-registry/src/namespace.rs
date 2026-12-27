@@ -17,7 +17,7 @@ use crate::hub::Listing;
 use crate::name::{self, Namespace as Named};
 use crate::packagist::VendorListing;
 use crate::registry::Registry;
-use crate::release::Answered;
+use crate::release::{Answered, holds_more};
 use crate::{crates_io, hub, npm};
 
 /// One package a namespace's listing names.
@@ -61,7 +61,7 @@ impl Packages {
     }
 
     /// How many packages the registry says the namespace holds, where its
-    /// first page says: Docker Hub's does. It is the registry's count, which
+    /// first page says: Docker Hub's and crates.io's do. It is the registry's count, which
     /// may be more than is listed here, and more than the registry lists: a
     /// request without an account is refused every page of Docker Hub's past
     /// the first hundred repositories.
@@ -70,7 +70,8 @@ impl Packages {
         self.counted
     }
 
-    /// Whether every package the listing names was read. A package it does
+    /// Whether every package the listing names was read: not where the
+    /// registry counts more than its pages name. A package it does
     /// not name is gone from the namespace only where this is so.
     #[must_use]
     pub const fn whole(&self) -> bool {
@@ -146,6 +147,8 @@ pub struct Namespace {
     /// How many pages were read.
     pages: usize,
     counted: Option<u64>,
+    /// How many names the pages read list.
+    names: usize,
     found: Vec<Listed>,
     answered_with: Validators,
 }
@@ -163,6 +166,7 @@ impl Namespace {
             first: String::new(),
             pages: 0,
             counted: None,
+            names: 0,
             found: Vec::new(),
             answered_with: Validators::none(),
         }
@@ -267,12 +271,11 @@ impl Namespace {
             Named::Scope(_) => plain(npm::org_packages(body)?),
             Named::Vendor(_) => plain(self.api.vendors().0.packages(body)?),
             Named::User(_) | Named::Team(_) => {
-                let (names, query) = crates_io::crates(body)?;
-                let next = query.map(|query| format!("{}/crates{query}", self.api.base()));
-                Listing {
-                    next,
-                    ..plain(names)
-                }
+                let page = crates_io::crates(body)?;
+                let next = page
+                    .next
+                    .map(|query| format!("{}/crates{query}", self.api.base()));
+                Listing { next, ..page }
             }
             Named::Hub(_) => hub::repositories(body)?,
         })
@@ -283,6 +286,7 @@ impl Namespace {
         let page = self.page(checked(response)?)?;
         self.pages = self.pages.saturating_add(1);
         self.counted = self.counted.or(page.counted);
+        self.names = self.names.saturating_add(page.named.len());
         let next = page.next.filter(|_| !page.named.is_empty());
         for (name, private) in page.named {
             if !self.takes(&name)? {
@@ -297,7 +301,8 @@ impl Namespace {
             return Err(Error::new(Kind::TooMany));
         }
         let Some(next) = next else {
-            return Ok(self.done(true, None));
+            let whole = !holds_more(self.counted, self.names);
+            return Ok(self.done(whole, None));
         };
         if self.alone {
             return Ok(self.done(false, None));
@@ -343,6 +348,7 @@ impl Flow for Namespace {
         self.exchanged = None;
         self.pages = 0;
         self.counted = None;
+        self.names = 0;
         self.found.clear();
         self.answered_with = Validators::none();
         match self.api.exchange() {

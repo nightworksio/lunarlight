@@ -260,6 +260,32 @@ fn tags_asked_for_by_name_are_read_to_their_end_or_their_bound() {
 }
 
 #[test]
+fn versions_the_registry_counts_more_of_than_its_pages_list_are_not_whole() {
+    let version = |yanked: bool| json!({ "num": "1.0.0", "created_at": "2026-01-01T00:00:00Z", "yanked": yanked });
+    let crates = |total: u64| {
+        json!({ "versions": [version(false), version(true)], "meta": { "total": total } })
+            .to_string()
+    };
+    let hub = |count: u64| {
+        let tag = |name: &str| json!({ "name": name });
+        json!({ "count": count, "next": null, "results": [tag("1"), tag("2")] }).to_string()
+    };
+    for (registry, page) in [
+        (Registry::CratesIo, &crates as &dyn Fn(u64) -> String),
+        (Registry::DockerHub, &hub),
+    ] {
+        // Each reading of the one flow counts from its own first page.
+        let mut flow = package(registry, "caddy").versions();
+        for (counted, whole) in [(3, false), (2, true), (1, true), (3, false)] {
+            flow.start();
+            let found = done(flow.answer(response(200, &[], page(counted))).unwrap());
+            let releases = found.unwrap().found().unwrap();
+            assert_eq!(releases.whole(), whole, "{registry:?} {counted}");
+        }
+    }
+}
+
+#[test]
 fn a_registry_that_answers_at_once_reaches_back_by_its_versions() {
     let body = r#"{"versions": {"1.0.0": {}, "2.0.0": {}},
         "time": {"1.0.0": "2026-01-01T00:00:00Z", "2.0.0": "2026-02-01T00:00:00Z"}}"#;

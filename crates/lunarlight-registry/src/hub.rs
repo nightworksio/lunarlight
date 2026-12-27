@@ -73,6 +73,7 @@ pub(crate) fn page(name: &str, tag: &str) -> String {
 
 #[derive(Deserialize)]
 struct Tags {
+    count: Option<u64>,
     results: Vec<Tag>,
     next: Option<String>,
 }
@@ -108,6 +109,7 @@ pub(crate) fn found(body: &[u8], order: TagOrder) -> Result<Page, Error> {
         TagOrder::LastUpdated => page.results.iter().filter_map(|tag| tag.updated).min(),
         TagOrder::Name => None,
     };
+    let listed = page.results.len();
     let found = page
         .results
         .into_iter()
@@ -118,6 +120,8 @@ pub(crate) fn found(body: &[u8], order: TagOrder) -> Result<Page, Error> {
         .collect();
     Ok(Page {
         found,
+        listed,
+        counted: page.count,
         oldest,
         next: page.next,
     })

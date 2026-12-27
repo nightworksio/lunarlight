@@ -77,9 +77,14 @@ fn an_owner_is_a_user_or_a_team_by_its_id() {
 fn an_owner_s_crates_are_listed_by_name_page_by_page() {
     let body = br#"{"crates": [{"id": "serde", "name": "serde"}, {"name": "serde_core"}],
         "meta": {"total": 5, "next_page": "?team_id=8138&per_page=2&page=2", "prev_page": null}}"#;
-    let (names, next) = crates(body).unwrap();
+    let page = crates(body).unwrap();
+    assert_eq!(page.counted, Some(5));
+    let names: Vec<&str> = page.named.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["serde", "serde_core"]);
-    assert_eq!(next.as_deref(), Some("?team_id=8138&per_page=2&page=2"));
+    assert_eq!(
+        page.next.as_deref(),
+        Some("?team_id=8138&per_page=2&page=2")
+    );
     assert_eq!(
         crates(br#"{"crates": {}}"#).unwrap_err().reason(),
         Kind::Malformed

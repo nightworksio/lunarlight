@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use crate::answer::{json, moment};
 use crate::error::{Error, Kind};
+use crate::hub::Listing;
 use crate::release::{Page, Release};
 
 /// The path `name`'s versions are listed at, which a listing's next page
@@ -29,10 +30,12 @@ pub(crate) fn page(name: &str, version: &str) -> String {
     )
 }
 
-/// Where a listing's next page is, as crates.io names it.
+/// Where a listing's next page is, and how many the whole listing holds, as
+/// crates.io says them.
 #[derive(Deserialize, Default)]
 struct Meta {
     next_page: Option<String>,
+    total: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +77,7 @@ fn next(meta: Meta) -> Result<Option<String>, Error> {
 pub(crate) fn found(body: &[u8]) -> Result<Page, Error> {
     let page: Versions = json(body)?;
     let oldest = page.versions.iter().map(|version| version.created_at).min();
+    let listed = page.versions.len();
     let found = page
         .versions
         .into_iter()
@@ -82,6 +86,8 @@ pub(crate) fn found(body: &[u8]) -> Result<Page, Error> {
         .collect();
     Ok(Page {
         found,
+        listed,
+        counted: page.meta.total,
         oldest,
         next: next(page.meta)?,
     })
@@ -124,16 +130,21 @@ struct Named {
     name: String,
 }
 
-/// The crates a page of an owner's listing names, and the query of the
-/// page after it, where there is one.
+/// The crates a page of an owner's listing names, how many the owner has
+/// where it says, and as the next page the query it is asked by, where there
+/// is one.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where the body is no such page.
-pub(crate) fn crates(body: &[u8]) -> Result<(Vec<String>, Option<String>), Error> {
+pub(crate) fn crates(body: &[u8]) -> Result<Listing, Error> {
     let page: Crates = json(body)?;
-    let names = page.crates.into_iter().map(|named| named.name).collect();
-    Ok((names, next(page.meta)?))
+    let names = page.crates.into_iter().map(|named| (named.name, None));
+    Ok(Listing {
+        named: names.collect(),
+        counted: page.meta.total,
+        next: next(page.meta)?,
+    })
 }
 
 #[cfg(test)]

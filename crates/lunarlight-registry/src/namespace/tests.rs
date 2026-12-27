@@ -423,6 +423,11 @@ fn the_first_page_alone_says_how_many_the_namespace_holds() {
     let answer = response(200, &[], page(1, None));
     let packages = done(flow.answer(answer).unwrap()).unwrap().found().unwrap();
     assert_eq!((packages.counted(), packages.whole()), (Some(1), true));
+    // One counted more, where no page is said to follow, is not.
+    flow.start();
+    let answer = response(200, &[], page(2, None));
+    let packages = done(flow.answer(answer).unwrap()).unwrap().found().unwrap();
+    assert_eq!((packages.counted(), packages.whole()), (Some(2), false));
     // Read on, it keeps what its first page counted.
     let mut on = api.namespace("acme").unwrap();
     on.start();

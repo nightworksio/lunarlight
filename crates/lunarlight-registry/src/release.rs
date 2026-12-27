@@ -185,7 +185,8 @@ impl Releases {
     }
 
     /// Whether every version the registry lists was read: it answered
-    /// them all at once, or the last page of its listing was read.
+    /// them all at once, or the last page of its listing was read, and
+    /// not where the registry counts more than its pages listed.
     #[must_use]
     pub const fn whole(&self) -> bool {
         self.whole
@@ -255,6 +256,10 @@ fn plainer(version: &Version, best: &Version) -> bool {
 pub(crate) struct Page {
     /// The versions found on it.
     pub(crate) found: Vec<Release>,
+    /// How many it lists, those left out among them.
+    pub(crate) listed: usize,
+    /// How many the whole listing holds, where the registry says.
+    pub(crate) counted: Option<u64>,
     /// The earliest moment on it of those the listing is ordered by, where
     /// it is ordered by any: everything on the pages after it is as early or
     /// earlier. It is no version's publication where the two differ.
@@ -269,6 +274,8 @@ impl Page {
     pub(crate) fn whole(found: Vec<Release>) -> Self {
         let oldest = found.iter().filter_map(Release::published).min();
         Self {
+            listed: found.len(),
+            counted: None,
             found,
             oldest,
             next: None,
@@ -283,6 +290,12 @@ pub(crate) struct Read {
     pub(crate) reached: bool,
     pub(crate) elsewhere: Option<Elsewhere>,
     pub(crate) validators: Validators,
+}
+
+/// Whether a registry that counted `counted` holds more than the `listed` its
+/// pages listed, the last of which names no next.
+pub(crate) fn holds_more(counted: Option<u64>, listed: usize) -> bool {
+    counted.is_some_and(|counted| u64::try_from(listed).is_ok_and(|listed| listed < counted))
 }
 
 #[cfg(test)]

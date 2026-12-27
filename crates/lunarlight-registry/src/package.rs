@@ -11,7 +11,7 @@ use crate::conditional::{Conditional, Held};
 use crate::error::{Error, Kind};
 use crate::hub::TagOrder;
 use crate::registry::Registry;
-use crate::release::{Answered, Page, Read, Release, Releases};
+use crate::release::{Answered, Page, Read, Release, Releases, holds_more};
 use crate::{crates_io, hub, npm, packagist, pypi};
 
 /// One package on a registry, named as the registry names it.
@@ -116,6 +116,10 @@ pub struct Versions {
     stage: Stage,
     exchanged: Option<Credential>,
     found: Vec<Release>,
+    /// How many versions the pages read list, those left out among them.
+    listed: usize,
+    /// How many the registry lists in all, as its first page says.
+    counted: Option<u64>,
     pages: usize,
     read: Read,
 }
@@ -131,6 +135,8 @@ impl Versions {
             stage: Stage::First,
             exchanged: None,
             found: Vec::new(),
+            listed: 0,
+            counted: None,
             pages: 0,
             read: Read::default(),
         }
@@ -240,6 +246,8 @@ impl Versions {
     fn read(&mut self, response: &Response) -> Result<Step<Answered<Releases>>, Error> {
         let Page {
             found,
+            listed,
+            counted,
             oldest,
             next,
         } = self.page(response)?;
@@ -249,11 +257,13 @@ impl Versions {
             .zip(oldest)
             .is_some_and(|(since, oldest)| oldest <= since);
         self.found.extend(found);
+        self.listed = self.listed.saturating_add(listed);
+        self.counted = self.counted.or(counted);
         if self.found.len() > self.package.api.read_within().most_versions() {
             return Err(Error::new(Kind::TooMany));
         }
         let Some(next) = next else {
-            self.read.whole = true;
+            self.read.whole = !holds_more(self.counted, self.listed);
             return Ok(self.done());
         };
         let back = self.since.is_some()
@@ -298,6 +308,8 @@ impl Flow for Versions {
     fn start(&mut self) -> Request {
         self.exchanged = None;
         self.found.clear();
+        self.listed = 0;
+        self.counted = None;
         self.pages = 0;
         self.read = Read::default();
         if let Some(exchange) = self.package.api.exchange() {
