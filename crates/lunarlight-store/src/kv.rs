@@ -180,6 +180,17 @@ lunarlight_port::port! {
             let keys = self.keys(prefix);
             async move { Page::cut(prefix, keys.await?, after.as_ref(), size) }
         }
+
+        /// Whether it is known that of several writers that expect the same,
+        /// one is answered a versionstamp, as [`set_if`](Kv::set_if) says.
+        ///
+        /// Every store says so but one whose host does not promise it. What
+        /// has a thing done once by a conditional write, such as a queue whose
+        /// messages are claimed, asks this as it is made, and refuses such a
+        /// store or is told to do without the promise.
+        fn one_wins(&self) -> bool => one_wins_erased {
+            true
+        }
     }
 
     /// [`Kv`] as a trait object: every `Kv` is one.

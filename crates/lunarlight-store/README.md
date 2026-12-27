@@ -103,6 +103,9 @@ keys of that one, no more than a piece's bytes at each, behind a head that
 a write is conditional on, and read back whole. Each generation of pieces
 is drawn through `lunarlight-rand`.
 
+`MemoryKv` is a `Kv` in the process's own memory, for a program that
+has no store: a stop empties it.
+
 The backends are crates of their own, `lunarlight-store-<backend>`, so
 that a runtime stays out of this one, and each passes the suite
 `lunarlight-testkit` has for its port.

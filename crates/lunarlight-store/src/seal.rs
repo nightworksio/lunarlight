@@ -127,6 +127,12 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
         self.kv.set_if(key, sealed, expected).await
     }
 
+    /// The store beneath says it, as every write is conditional on one of
+    /// its own.
+    fn one_wins(&self) -> bool {
+        self.kv.one_wins()
+    }
+
     /// A key is deleted without its value being opened, so one that does
     /// not open can still be cleared away.
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {

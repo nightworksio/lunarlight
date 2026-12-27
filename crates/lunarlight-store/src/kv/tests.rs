@@ -188,6 +188,46 @@ fn a_store_that_reads_all_its_keys_pages_them_in_the_order_of_their_parts() {
     assert_eq!(whole.next, None);
 }
 
+/// A store whose host promises no single winner.
+struct Unproven(crate::MemoryKv);
+
+impl Kv for Unproven {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+
+    fn one_wins(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_store_says_whether_one_of_several_writers_wins_through_whatever_holds_it() {
+    assert!(Noted::default().one_wins());
+    let unproven = Unproven(crate::MemoryKv::new());
+    let erased: Box<dyn DynKv + Send + '_> = Box::new(&unproven);
+    assert!(!erased.one_wins());
+    drop(erased);
+    assert!(!Arc::new(unproven).one_wins());
+}
+
 #[test]
 fn a_store_that_reads_all_its_keys_refuses_a_cursor_of_another_prefix() {
     let kv = Shelf(vec![key(&["notes", "a"]), key(&["drafts", "a"])]);

@@ -101,6 +101,9 @@
 //! a write is conditional on, and read back whole. Each generation of pieces
 //! is drawn through `lunarlight-rand`.
 //!
+//! [`MemoryKv`] is a [`Kv`] in the process's own memory, for a program that
+//! has no store: a stop empties it.
+//!
 //! The backends are crates of their own, `lunarlight-store-<backend>`, so
 //! that a runtime stays out of this one, and each passes the suite
 //! `lunarlight-testkit` has for its port.
@@ -128,6 +131,7 @@ mod kv;
 mod lease;
 #[cfg(feature = "limit")]
 mod limit;
+mod memory;
 mod migrate;
 pub mod names;
 #[cfg(feature = "once")]
@@ -159,6 +163,7 @@ pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
 #[cfg(feature = "limit")]
 pub use lunarlight_backoff::Rate;
 pub use lunarlight_port::Boxed;
+pub use memory::MemoryKv;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "once")]
 pub use once::{Begun, Claim, Done, Once, Swept};

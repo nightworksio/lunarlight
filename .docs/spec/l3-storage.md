@@ -21,6 +21,12 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   the keys its `list` would, in the same order, without their values: a
   store that reads its keys apart from them, as a branch reads one tree,
   does so, and every other drops the values of its list.
+- `Kv`'s `one_wins` says whether it is known that of several writers that
+  expect the same, one wins. Every store says so but `store-fastly-kv`, whose
+  host does not promise it, and `Sealed` and `Pieced` say what the store
+  beneath them does. A queue whose messages are claimed asks it as it is made.
+- `MemoryKv` is a `Kv` in the process's memory, for a program with no store. A
+  stop empties it, and a write past its bytes, 64 MiB unless told, is not made.
 - `Kv`'s `page` answers at most a `PageSize` of the keys under a prefix,
   one to 1000 and refused as a `NoPage` outside that, with the `Cursor` the
   next page is asked with, or none where the listing is done. The order is

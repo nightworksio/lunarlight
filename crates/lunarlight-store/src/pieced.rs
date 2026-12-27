@@ -356,6 +356,12 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         Ok(Some(versionstamp))
     }
 
+    /// The store beneath says it, as every write is conditional on one of
+    /// its own.
+    fn one_wins(&self) -> bool {
+        self.kv.one_wins()
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let at = head(key);
         let Some(held) = self.kv.get(&at).await? else {
