@@ -1,34 +1,34 @@
 //! A file that cannot be read, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that a file passes a limit.
-const LARGER: &str = file::larger(Held::Read);
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self.reason() {
-            Kind::NotText => (UNREAD, "Save the file as UTF-8, and send it again."),
+            Kind::NotText => (said::unread(), messages::explained_todo_not_text()),
             Kind::TooLarge { .. }
             | Kind::TooManyRows { .. }
             | Kind::RowTooLong { .. }
             | Kind::TooManyCells { .. }
             | Kind::TooManyFileCells { .. }
-            | Kind::CellTooLong { .. } => (LARGER, SPLIT),
-            Kind::Unclosed => (UNREAD, REPAIR),
+            | Kind::CellTooLong { .. } => (said::larger(Held::Read), said::split()),
+            Kind::Unclosed => (said::unread(), said::repair()),
         };
-        Problem::new(code, "The CSV file cannot be read.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, REPAIR, SPLIT, UNREAD};
+
     use super::*;
     use crate::{Limits, Reading};
+
+    const LARGER: &str = file::larger(Held::Read);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

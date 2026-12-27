@@ -797,6 +797,8 @@ in [L1 names](l1-names.md), the readers of archives in
   `Delimiter` and `Reason`, and `CsvError`, whose `fileLine`, `at` and
   `most` say where and which limit, and which implements
   `Problem\Explain` where the build carries `problem`.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L1 `lunarlight-gitconfig` (Rust only)
 

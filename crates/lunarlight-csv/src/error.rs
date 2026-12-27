@@ -2,7 +2,10 @@
 
 use std::fmt;
 
-use lunarlight_lines::DecodeError;
+use lunarlight_lines::{DecodeError, on_line};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a file.
 ///
@@ -67,47 +70,41 @@ impl Kind {
             Self::CellTooLong { .. } => "cell_too_long",
         }
     }
+}
 
-    /// The limit the file passed, for a kind that is one.
-    const fn most(self) -> Option<usize> {
+impl Kind {
+    /// What is wrong, without where or how much: `a row is longer than is
+    /// read`.
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { most }
-            | Self::TooManyRows { most }
-            | Self::RowTooLong { most }
-            | Self::TooManyCells { most }
-            | Self::TooManyFileCells { most }
-            | Self::CellTooLong { most } => Some(most),
-            Self::NotText | Self::Unclosed => None,
+            Self::TooLarge { .. } => messages::kind_too_large(),
+            Self::NotText => messages::kind_not_text(),
+            Self::Unclosed => messages::kind_unclosed(),
+            Self::TooManyRows { .. } => messages::kind_too_many_rows(),
+            Self::RowTooLong { .. } => messages::kind_row_too_long(),
+            Self::TooManyCells { .. } => messages::kind_too_many_cells(),
+            Self::TooManyFileCells { .. } => messages::kind_too_many_file_cells(),
+            Self::CellTooLong { .. } => messages::kind_cell_too_long(),
         }
     }
 
-    /// What the limit counts, as one and as many, so that a message says
-    /// `1 row` and `2 rows`.
-    const fn units(self) -> [&'static str; 2] {
+    /// `what`, and the limit the file passed for a kind that is one: `, which
+    /// is 2 rows`.
+    fn within(self, what: Message<'static>) -> Message<'static> {
         match self {
-            Self::TooManyRows { .. } => ["row", "rows"],
-            Self::TooManyCells { .. } | Self::TooManyFileCells { .. } => ["cell", "cells"],
-            _ => ["byte", "bytes"],
+            Self::NotText | Self::Unclosed => what,
+            Self::TooManyRows { most } => messages::part_rows(&what, most).into_owned(),
+            Self::TooManyCells { most } | Self::TooManyFileCells { most } => {
+                messages::part_cells(&what, most).into_owned()
+            }
+            Self::TooLarge { most } | Self::RowTooLong { most } | Self::CellTooLong { most } => {
+                messages::part_bytes(&what, most).into_owned()
+            }
         }
     }
 }
 
-/// What is wrong, without where or how much: `a row is longer than is
-/// read`.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLarge { .. } => "the file is larger than is read",
-            Self::NotText => "a byte is not text in an encoding that is read",
-            Self::Unclosed => "a quoted cell has no closing quote",
-            Self::TooManyRows { .. } => "the file has more rows than are read",
-            Self::RowTooLong { .. } => "a row is longer than is read",
-            Self::TooManyCells { .. } => "a row has more cells than are read",
-            Self::TooManyFileCells { .. } => "the file has more cells than are read",
-            Self::CellTooLong { .. } => "a cell is longer than is read",
-        })
-    }
-}
+lunarlight_said::says!(Kind);
 
 /// Why a file was refused, and where.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -183,23 +180,22 @@ impl Error {
     }
 }
 
-/// `line 3: a row is longer than is read, which is 4096 bytes`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(line) = self.line {
-            write!(f, "line {line}: ")?;
-        }
-        write!(f, "{}", self.kind)?;
+impl Error {
+    /// `line 3: a row is longer than is read, which is 4096 bytes`.
+    fn message(&self) -> Message<'static> {
+        let mut what = self.kind.message();
         if let Some(at) = self.at {
-            write!(f, ", at byte {at}")?;
+            what = messages::part_at(&what, at).into_owned();
         }
-        match (self.kind.most(), self.kind.units()) {
-            (Some(1), [one, _]) => write!(f, ", which is 1 {one}"),
-            (Some(most), [_, many]) => write!(f, ", which is {most} {many}"),
-            (None, _) => Ok(()),
+        let what = self.kind.within(what);
+        match self.line {
+            Some(line) => on_line(line, &what).into_owned(),
+            None => what,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 /// The kind, the line and the byte, each a field of its own, as a log reads
 /// them.
@@ -286,9 +282,15 @@ mod tests {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.reason().name(), kind);
             assert_eq!(error.to_string(), message);
+            let id = format!("csv.kind.{kind}");
+            assert_eq!(lunarlight_said::Says::said(&error.reason()).id(), id);
             let boxed: Box<dyn std::error::Error> = Box::new(error);
             assert_eq!(boxed.to_string(), message);
         }
+        assert_eq!(
+            lunarlight_said::Says::said(&Error::on(Kind::TooManyCells { most: 3 }, 4)).json(),
+            r#"{"id":"lines.on_line","arguments":{"line":4,"fault":{"id":"csv.part.cells","arguments":{"what":{"id":"csv.kind.too_many_cells","arguments":{}},"most":3}}}}"#
+        );
         let placed = Error::decoded(Decoding::new(64).decode(b"\xFF").unwrap_err(), 64);
         assert_eq!((placed.line(), placed.at()), (Some(1), Some(0)));
         assert_eq!(

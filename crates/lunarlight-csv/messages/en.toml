@@ -1,0 +1,87 @@
+# Why a CSV file is not read. CSV is a table written as text, a row on each line
+# and its cells split by commas.
+
+# What is wrong, without where or how much.
+
+[kind.too_large]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "the file is larger than is read"
+
+[kind.not_text]
+note = "CSV is a table written as text: a row on each line, its cells split by commas. An encoding is a way to write characters as bytes."
+message = "a byte is not text in an encoding that is read"
+
+[kind.unclosed]
+note = "CSV is a table written as text: a row on each line, its cells split by commas. A cell that holds a comma stands between quotes."
+message = "a quoted cell has no closing quote"
+
+[kind.too_many_rows]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "the file has more rows than are read"
+
+[kind.row_too_long]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "a row is longer than is read"
+
+[kind.too_many_cells]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "a row has more cells than are read"
+
+[kind.too_many_file_cells]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "the file has more cells than are read"
+
+[kind.cell_too_long]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "a cell is longer than is read"
+
+# What is said after it, each part a sentence that begins with the one before.
+
+[part.at]
+note = "What is one of the messages under `kind`. The bytes are those of the file, counted from 0."
+message = "{$what}, at byte {$at :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[part.bytes]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} byte}}
+* {{{$what}, which is {$most :integer useGrouping=never} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.rows]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} row}}
+* {{{$what}, which is {$most :integer useGrouping=never} rows}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.cells]
+note = "What is one of the messages under `kind`. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} cell}}
+* {{{$what}, which is {$most :integer useGrouping=never} cells}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "CSV is a table written as text: a row on each line, its cells split by commas."
+message = "The CSV file cannot be read."
+
+[explained.todo.not_text]
+note = "UTF-8 is the name of an encoding, which a program asks for when it saves a file."
+message = "Save the file as UTF-8, and send it again."

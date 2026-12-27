@@ -101,6 +101,9 @@
 mod error;
 mod guard;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
@@ -114,3 +117,12 @@ pub use limits::Limits;
 pub use lunarlight_lines::Encoding;
 pub use read::{DELIMITERS, Reading, Row, Table};
 pub use write::{Delimiter, MARK, Writer};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused file into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

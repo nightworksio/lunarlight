@@ -802,6 +802,7 @@ name = "lunarlight-csv"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "lunarlight-said",
 ]
 
 [[package]]
