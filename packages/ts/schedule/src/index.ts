@@ -26,9 +26,9 @@
  */
 
 export { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, seconds, weekday } from './calendar.ts';
-export { Cron, MOST_BYTES, SHORTCUTS } from './cron.ts';
-export { type Field, type Reason, ScheduleError } from './error.ts';
-export { Interval, MOST_MINUTES } from './interval.ts';
+export { Cron, SHORTCUTS } from './cron.ts';
+export { type Field, MOST_BYTES, MOST_MINUTES, type Reason, ScheduleError } from './error.ts';
+export { Interval } from './interval.ts';
 export { Quiet, Stretch } from './quiet.ts';
 export { Schedule } from './schedule.ts';
 export { Days, Part, Weekly } from './weekly.ts';

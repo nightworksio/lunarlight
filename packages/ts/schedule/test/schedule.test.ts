@@ -154,8 +154,13 @@ describe('Cron', () => {
             [new ScheduleError('always'), 'the window holds every minute of the week'],
             [new ScheduleError('interval'), 'the interval is not 1 to 525600 minutes'],
         ];
+        expect(JSON.parse(JSON.stringify(new ScheduleError('step', 'day').said))).toEqual({
+            id: 'schedule.kind.step',
+            arguments: { field: { id: 'schedule.field.day', arguments: {} }, high: 31 },
+        });
         for (const [error, message] of said) {
             expect(error.message).toBe(message);
+            expect(error.said.id).toBe(`schedule.kind.${error.kind}`);
         }
     });
 });

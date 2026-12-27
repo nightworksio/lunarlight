@@ -11,8 +11,7 @@ import { days, weekday } from '@nightworksio/lunarlight-calendar';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { type Wall, at, fromSeconds, seconds } from './calendar.ts';
-import { MOST_BYTES } from './cron.ts';
-import { ScheduleError } from './error.ts';
+import { MOST_BYTES, ScheduleError } from './error.ts';
 import { DAY, Stretch, clock, hours } from './quiet.ts';
 import { formatter, instant, wallOf } from './zone.ts';
 

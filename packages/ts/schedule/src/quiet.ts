@@ -4,8 +4,7 @@ import { byteLength, cut } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { at, fromSeconds, seconds } from './calendar.ts';
-import { MOST_BYTES } from './cron.ts';
-import { ScheduleError } from './error.ts';
+import { MOST_BYTES, ScheduleError } from './error.ts';
 import { formatter, instant, wallOf } from './zone.ts';
 
 /** The minutes in a day. */

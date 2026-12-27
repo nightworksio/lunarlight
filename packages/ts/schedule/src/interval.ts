@@ -3,10 +3,7 @@
 import { LATEST_TIMESTAMP, secondInDate } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
-import { ScheduleError } from './error.ts';
-
-/** The most minutes between two instants of an {@link Interval}: those of 365 days. */
-export const MOST_MINUTES = 525_600;
+import { MOST_MINUTES, ScheduleError } from './error.ts';
 
 /**
  * An instant every so many minutes: each that is a whole number of them after 1 January 1970 at

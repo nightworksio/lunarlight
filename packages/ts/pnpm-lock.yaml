@@ -995,6 +995,9 @@ importers:
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   schema:
     dependencies:

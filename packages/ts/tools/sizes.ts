@@ -426,8 +426,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `calendar`'s.
     // Raised for quiet hours on chosen days of the week: days read and written, parts joined on
     // the wall clock around the week, and the stretches placed day by day and joined again where
-    // the clocks bring two together.
-    schedule: 5_100,
+    // the clocks bring two together. Raised for the id and the arguments of what a refusal says.
+    schedule: 5_200,
     // A schema read, checked against and read into types: the index of every schema and the names
     // it is reached by, each keyword read, the checker with its decimals, the linear-time pattern
     // machine with its reader and classes, the model of types and its comparison. JSON, the pointer

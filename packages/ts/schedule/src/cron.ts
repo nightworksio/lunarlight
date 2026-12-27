@@ -5,10 +5,7 @@ import { byteLength, cut, lower, trimmed } from '@nightworksio/lunarlight-bytes'
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
-import { BOUNDS, type Field, ScheduleError } from './error.ts';
-
-/** The most bytes an expression may have, as UTF-8. */
-export const MOST_BYTES = 1024;
+import { BOUNDS, type Field, MOST_BYTES, ScheduleError } from './error.ts';
 
 /** The shortcuts an expression may be, each with the expression it stands for. */
 export const SHORTCUTS: Readonly<Record<string, string>> = {
