@@ -131,6 +131,15 @@ def names_a_key(segment: str) -> bool:
     return any(_is_credential(word) for word in segment_words(segment))
 
 
+def is_a_key_name(text: str) -> bool:
+    """Whether ``text`` is, whole, the name of a credential, ``access_token``
+    or ``API-Keys``, and not a text with such a word in it: after a name,
+    ``my-secret-9f2`` is the credential the name announced. A route's
+    placeholder, ``{key}``, is one too."""
+    placeholder = text.startswith("{") and text.endswith("}")
+    return _is_credential(plain_name(text[1:-1] if placeholder else text))
+
+
 def segment_words(segment: str) -> list[str]:
     """The words of a path segment, each written in one case or with a
     capital first."""

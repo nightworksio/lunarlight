@@ -571,16 +571,21 @@ class Withholder:
         segments: list[str] = []
         for segment in self._without_tokens(path[:ends]).split("/"):
             name, opener, given = _name_and_given(segment)
-            # What follows a credential's name is the credential, whole. In any
-            # other name, a `/` that is percent-encoded parts it as one does a
-            # path.
-            after = after_a_name and not names.names_a_key(name)
+            # An empty segment is none, and stands between a name and its
+            # credential.
+            if name == "":
+                segments.append(segment)
+                continue
+            # What follows a credential's name is the credential, whole,
+            # whatever it says, but for another name. In any other name, a `/`
+            # that is percent-encoded parts it as one does a path.
+            after = after_a_name and not names.is_a_key_name(name)
             pieces = [name] if after else _SLASH.split(name)
             for at in range(0, len(pieces), 2):
                 piece = _read(pieces[at])
-                named = names.names_a_key(piece)
-                keyed = after or (after_a_name and not named) or self._holds_key(piece)
-                after_a_name = named and not after
+                keyed = after or (after_a_name and not names.is_a_key_name(piece)) or self._holds_key(piece)
+                if piece != "":
+                    after_a_name = not keyed and names.names_a_key(piece)
                 if keyed and piece != "" and not self._already_withheld(piece):
                     pieces[at] = self._marker
             segments.append(f"{''.join(pieces)}{opener}{given}")
