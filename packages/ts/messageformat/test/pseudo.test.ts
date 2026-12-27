@@ -366,6 +366,13 @@ test('a tag is one from its < to its >, through the values within it', () => {
 test('what is no tag is text like any other', () => {
     expect(ACCENTED.write('a <b c')).toBe('á <ƀ ç');
     expect(ACCENTED.write('a < b > c')).toBe('á < ƀ > ç');
+    expect(ACCENTED.write('<a.b@c>d')).toBe('<á.ƀ@ç>ð');
+    expect(ACCENTED.write('</a@b')).toBe('</á@ƀ');
+    // An `@` past the name of a tag is no part of it.
+    expect(ACCENTED.write('<a b=c@d>e')).toBe('<a b=c@d>é');
+    expect(ACCENTED.write('<a\tb@c>d')).toBe('<a\tb@c>ð');
+    expect(ACCENTED.write('<b>c@d')).toBe('<b>ç@ð');
+    expect(ACCENTED.write('<b/>c@d')).toBe('<b/>ç@ð');
     expect(ACCENTED.write('<1a>b')).toBe('<1á>ƀ');
     expect(ACCENTED.write('<-a>b')).toBe('<-á>ƀ');
     expect(ACCENTED.write('</>a<>b< a>')).toBe('</>á<>ƀ< á>');

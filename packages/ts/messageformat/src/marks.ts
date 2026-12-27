@@ -128,7 +128,13 @@ class Tags {
 /** The tag whose `<` is before `text`, if it is one. */
 function tag(text: string, part: Text): Mark | undefined {
     const close = text.startsWith('/');
-    const name = (close ? text.slice(1) : text).replace(/[^A-Za-z0-9-][\s\S]*/, '');
+    const rest = close ? text.slice(1) : text;
+    // What holds an `@` before it ends or has an attribute is an address in brackets, as in
+    // `Ann <ann@example.org>`, and no tag.
+    if (/^[^\t\n\f\r />]*@/.test(rest)) {
+        return undefined;
+    }
+    const name = rest.replace(/[^A-Za-z0-9-][\s\S]*/, '');
     return /^[A-Za-z]/.test(name)
         ? [close ? 'close' : 'open', name, part.start, part.end]
         : undefined;
