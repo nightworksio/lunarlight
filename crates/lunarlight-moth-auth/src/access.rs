@@ -21,7 +21,7 @@ use lunarlight_moth::{
 use lunarlight_oauth::{
     AccessTokens, BearerChallenge, BearerFault, Error, Introspector, ProtectedResource, Refused,
 };
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Sentence};
 use lunarlight_signin::{Bearers, SignInRefusal};
 
 use crate::messages;
@@ -213,7 +213,7 @@ impl AccessRefused {
     }
 
     /// The same three as messages, each with its id.
-    pub(crate) const fn sentences(&self) -> [Message<'static>; 3] {
+    pub(crate) const fn sentences(&self) -> [Sentence<'static>; 3] {
         match self {
             Self::Absent => [
                 messages::access_explained_absent_what(),
