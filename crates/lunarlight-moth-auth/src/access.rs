@@ -21,7 +21,7 @@ use lunarlight_moth::{
 use lunarlight_oauth::{
     AccessTokens, BearerChallenge, BearerFault, Error, Introspector, ProtectedResource, Refused,
 };
-use lunarlight_said::{Message, Sentence};
+use lunarlight_said::Sentence;
 use lunarlight_signin::{Bearers, SignInRefusal};
 
 use crate::messages;
@@ -261,11 +261,11 @@ impl AccessRefused {
             Some(fault) => challenge.fault(fault),
             None => challenge,
         };
-        let [what, means, todo] = self.explanation();
+        let (sentence, explained) = (self.message(), self.sentences());
         let (kind, status, cause) = (self.kind(), self.status(), self.cause());
         let refused = FeatureRefusal::new(self, kind, status)
             .because(cause)
-            .explained(what, means, todo);
+            .saying(sentence, explained);
         // A challenge that cannot be written is of a scope that is none,
         // whose application does not start.
         let written = challenge.header().ok();
@@ -280,7 +280,7 @@ impl AccessRefused {
 }
 
 impl AccessRefused {
-    const fn message(&self) -> Message<'static> {
+    const fn message(&self) -> Sentence<'static> {
         match self {
             Self::Absent => messages::access_absent(),
             Self::Unread => messages::access_unread(),

@@ -3,41 +3,41 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Message, Sentence};
+use lunarlight_said::Sentence;
 
 /// The token is a text a program sends to show that it may use an API.
 ///
 /// `moth_auth.access.absent`
-pub(crate) const fn access_absent() -> Message<'static> {
-    Message::plain("moth_auth.access.absent", "the request carries no access token")
+pub(crate) const fn access_absent() -> Sentence<'static> {
+    Sentence::plain("moth_auth.access.absent", "the request carries no access token")
 }
 
 /// The credentials are the line of the request the token is sent in.
 ///
 /// `moth_auth.access.unread`
-pub(crate) const fn access_unread() -> Message<'static> {
-    Message::plain("moth_auth.access.unread", "the request's credentials cannot be read")
+pub(crate) const fn access_unread() -> Sentence<'static> {
+    Sentence::plain("moth_auth.access.unread", "the request's credentials cannot be read")
 }
 
 /// A scope is a part of an API a token is good for.
 ///
 /// `moth_auth.access.scope`
-pub(crate) const fn access_scope() -> Message<'static> {
-    Message::plain("moth_auth.access.scope", "the access token lacks a scope the route needs")
+pub(crate) const fn access_scope() -> Sentence<'static> {
+    Sentence::plain("moth_auth.access.scope", "the access token lacks a scope the route needs")
 }
 
 /// Whoever issued the token could not be asked about it.
 ///
 /// `moth_auth.access.unchecked`
-pub(crate) const fn access_unchecked() -> Message<'static> {
-    Message::plain("moth_auth.access.unchecked", "the access token could not be checked")
+pub(crate) const fn access_unchecked() -> Sentence<'static> {
+    Sentence::plain("moth_auth.access.unchecked", "the access token could not be checked")
 }
 
 /// The token is a text a program sends to show that it may use an API.
 ///
 /// `moth_auth.access.refused`
-pub(crate) const fn access_refused() -> Message<'static> {
-    Message::plain("moth_auth.access.refused", "the access token is not accepted")
+pub(crate) const fn access_refused() -> Sentence<'static> {
+    Sentence::plain("moth_auth.access.refused", "the access token is not accepted")
 }
 
 /// What the request asked for did not happen.

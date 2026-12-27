@@ -1,7 +1,7 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "moth_auth"
 # What a problem says to whoever called, in English.
-sentences = ["access.explained", "access.undone"]
+sentences = ["access"]
 
 [[written]]
 language = "rust"
