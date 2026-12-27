@@ -77,6 +77,21 @@
 //! recorded answers its value and does no work, and the first that was not
 //! does its work.
 //!
+//! Steps of several names may be asked for at once. Over a store a run ends
+//! once every branch of the body sleeps or came to its end, and the next is due
+//! at the earliest instant any of them waits for. A platform that waits itself
+//! stops no branch.
+//!
+//! A step that fails for good is handed to the body once the work under way
+//! beside it is recorded, so a charge that was made has its record. The body may
+//! take a step for the failure, a refund say. No sleep is waited for: a body that
+//! returns lets go of the branches it was handed no stop of.
+//!
+//! A step that sleeps or cannot be read answers a [`Stop`], and no step begins
+//! after. An instance ends, by a value or a failure, only in a run in which the
+//! body was handed none. So a charge that waits is not refunded, and a refund
+//! that is to be tried again is made before the instance fails.
+//!
 //! So a body does all it does through its steps, and asks for them in the
 //! same order on every run.
 //!
@@ -212,6 +227,7 @@ mod problem;
 mod steps;
 mod stop;
 mod tries;
+mod under_way;
 mod workflow;
 
 pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};

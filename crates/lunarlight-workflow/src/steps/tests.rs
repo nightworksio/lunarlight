@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 use lunarlight_backoff::Backoff;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Record, Unfit};
-use lunarlight_testkit::{answered, sendable};
+use lunarlight_testkit::{FakeTimer, StillWaiting, a_turn, poll_once, sendable};
 
 use super::*;
 use crate::journal::Journal;
@@ -28,6 +28,8 @@ struct Notebook {
     /// How many sleeps are over before one lasts, where it is not awake.
     dawns: AtomicU32,
     lost: AtomicBool,
+    /// The step whose record is out of reach.
+    away: Mutex<Option<&'static str>>,
 }
 
 impl Notebook {
@@ -46,6 +48,9 @@ impl Journal for Notebook {
     }
 
     async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
+        if *self.away.lock().unwrap() == Some(step) {
+            return Err(Stop::unreached("the store went away"));
+        }
         let found = self.records.lock().unwrap().get(step).cloned();
         if let Some(found) = found {
             return Ok(found);
@@ -75,6 +80,12 @@ impl Journal for Notebook {
             Ok(())
         })
     }
+}
+
+/// What `asked` answers, given the turns it asks for: a step that sleeps gives
+/// the other branches of its body one.
+fn answered<F: Future>(asked: F) -> Result<F::Output, StillWaiting> {
+    FakeTimer::default().ran(asked)
 }
 
 /// The steps of the instance `o-1` of `orders`, over `notebook`.
@@ -273,10 +284,9 @@ fn a_record_that_cannot_be_read_back_is_waited_for_whichever_part_of_it_is_unrea
     let notebook = Arc::new(Notebook::default());
     notebook.keep("text-1/1", b"d\xff".to_vec());
     notebook.keep("other-1/1", b"?".to_vec());
-    let steps = steps(&notebook);
     let work = |_: Attempt| std::future::ready(Ok(String::new()));
     for step in ["text", "other"] {
-        let stopped = answered(steps.run(step, TRIES, work)).unwrap();
+        let stopped = answered(steps(&notebook).run(step, TRIES, work)).unwrap();
         assert_eq!(stopped.unwrap_err().reason(), StopKind::Asleep);
         let (at, said) = notebook.noted.lock().unwrap().pop().unwrap();
         assert_eq!(at, format!("{step}-1/unread/1"));
@@ -319,6 +329,40 @@ fn what_no_version_reads_is_come_back_to_without_an_end_and_its_work_is_not_done
 }
 
 #[test]
+fn a_store_that_does_not_answer_beside_a_charge_is_told_once_the_charge_is_recorded() {
+    let notebook = Arc::new(Notebook::default());
+    *notebook.away.lock().unwrap() = Some("check-1/1");
+    let steps = steps(&notebook);
+    let charge = |_: Attempt| async {
+        for _ in 0..9 {
+            a_turn().await;
+        }
+        Ok::<String, Failure>(String::new())
+    };
+    let check = |_: Attempt| std::future::ready(Ok::<String, Failure>(String::new()));
+    let mut charging = Box::pin(steps.run("charge", TRIES, charge));
+    assert!(poll_once(charging.as_mut()).is_pending());
+    // The body lets go of the charge as the check stops the run.
+    let stopped = answered(steps.run("check", TRIES, check)).unwrap();
+    drop(charging);
+    assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreached);
+    assert_eq!(notebook.keys(), ["charge-1/1"]);
+}
+
+#[test]
+fn a_run_that_lost_the_instance_waits_for_no_work() {
+    let notebook = Arc::new(Notebook::default());
+    notebook.keep("check-1/1", b"?".to_vec());
+    notebook.lost.store(true, Ordering::SeqCst);
+    let steps = steps(&notebook);
+    let work = |_: Attempt| std::future::pending::<Result<String, Failure>>();
+    let mut charging = Box::pin(steps.run("charge", TRIES, work));
+    assert!(poll_once(charging.as_mut()).is_pending());
+    let stopped = answered(steps.run("check", TRIES, work)).unwrap();
+    assert_eq!(stopped.unwrap_err().reason(), StopKind::Lost);
+}
+
+#[test]
 fn a_run_that_cannot_tell_of_what_it_cannot_read_stops_before_it_waits() {
     let notebook = Arc::new(Notebook::default());
     notebook.lost.store(true, Ordering::SeqCst);
@@ -348,22 +392,22 @@ fn a_step_whose_name_is_no_steps_stops_the_run() {
 #[test]
 fn a_sleep_is_a_step_of_its_own_that_answers_once_its_wait_is_over() {
     let notebook = Arc::new(Notebook::default());
-    let steps = steps(&notebook);
     let minute = Duration::from_mins(1);
-    let asleep = answered(steps.sleep("cool off", minute))
-        .unwrap()
-        .unwrap_err();
+    let stopping = steps(&notebook);
+    let asleep = answered(stopping.sleep("cool off", minute)).unwrap();
+    let asleep = asleep.unwrap_err();
     assert_eq!(asleep.reason(), StopKind::Asleep);
+    // The run is stopped: no step of it begins after.
+    let after = answered(stopping.sleep("nap", minute)).unwrap();
+    assert_eq!(after, Err(asleep));
     notebook.awake.store(true, Ordering::SeqCst);
-    answered(steps.sleep("cool off", minute)).unwrap().unwrap();
-    let slept: Vec<String> = notebook
-        .slept
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|(key, _)| key.clone())
-        .collect();
-    assert_eq!(slept, ["cool off-1", "cool off-2"]);
+    let again = steps(&notebook);
+    for _ in 0..2 {
+        answered(again.sleep("cool off", minute)).unwrap().unwrap();
+    }
+    let slept = notebook.slept.lock().unwrap();
+    let slept: Vec<&str> = slept.iter().map(|(key, _)| key.as_str()).collect();
+    assert_eq!(slept, ["cool off-1", "cool off-1", "cool off-2"]);
 }
 
 #[test]

@@ -426,9 +426,9 @@ where
     /// Runs each instance of `workflows` that is due, as
     /// [`run_due`](Self::run_due) does, and hands `say` a sentence for each
     /// that an operator is to know of: one that waits for a version that reads
-    /// it, at each pass that could not; and one that came to its end with
-    /// records of steps its run did not ask for, which
-    /// [`unasked`](Self::unasked) answers after.
+    /// it, at each pass that could not; one that came to its end with records of
+    /// steps its run did not ask for, which [`unasked`](Self::unasked) answers
+    /// after; and one whose body ended it in a run in which a step waits.
     ///
     /// And once an hour a sentence says how many are due of workflows that are
     /// none of `workflows`, of which, and which `workflows` are: only an

@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime};
 
 use lunarlight_backoff::Backoff;
 use lunarlight_pace::Failure;
@@ -16,6 +16,8 @@ use crate::journal::{DynJournal, Work};
 use crate::name::{InstanceId, WorkflowName, step};
 use crate::stop::{Stop, StopKind};
 use crate::tries::{Outcome, Tries};
+use crate::under_way::UnderWay;
+use crate::workflow::Running;
 
 /// The steps of one run of an instance: what a workflow does its work
 /// through, so that the work survives a restart.
@@ -35,6 +37,35 @@ use crate::tries::{Outcome, Tries};
 /// once: which of them would be the first could not be told on the next
 /// run.
 ///
+/// Steps of several names may be asked for at once, and the work of one is cut
+/// off by no other:
+///
+/// - One that sleeps, over a store, holds its stop back until every other branch
+///   of the body sleeps too or came to its end. The instance goes on at the
+///   earliest instant any of them waits for. A host that waits itself, as
+///   Cloudflare's Workflows do, stops no branch, and each goes on as its own wait
+///   is over.
+/// - One that fails for good holds its failure back until the work under way
+///   beside it is done and recorded. It waits for no sleep, and nothing is begun
+///   meanwhile. Then the body is handed it, and may take a step for it, a refund
+///   say.
+///
+/// A step that answers a [`Stop`] with which the instance is not over, as
+/// [`StopKind::ends`](crate::StopKind::ends) says, has stopped the run, and a
+/// body hands it on, as `?` does. Every step asked for after answers the same
+/// stop and does nothing.
+///
+/// The run comes to that stop whatever the body answers, a value or a failure:
+/// a charge that waits has not failed, and a refund that is to be tried again
+/// keeps its instance open. A branch the body let go of before it was handed a
+/// stop holds nothing: the body gave it up.
+///
+/// A step's work asks for no step itself: one asked for there fails, and says
+/// so, unless it was handed to a task of its own, where both wait for ever. And
+/// one branch waits for another through steps alone. One that waits for word of
+/// another by a channel may be handed the stop before the word comes, and goes
+/// on in the next run.
+///
 /// Its clones are the same steps.
 #[derive(Clone)]
 pub struct Steps {
@@ -45,12 +76,28 @@ pub struct Steps {
 struct Inner {
     workflow: WorkflowName,
     instance: InstanceId,
-    journal: Box<dyn DynJournal + Send>,
+    journal: Arc<dyn DynJournal + Send>,
     random: Box<dyn Random + Send>,
     /// How long it waits before it comes back to what it cannot read.
     waits: Backoff,
+    /// The records under way.
+    under_way: UnderWay,
+    /// What the steps came to that stopped, or failed.
+    stops: Mutex<Stops>,
     /// How many steps of each name were asked for so far.
     turns: Mutex<HashMap<String, u32>>,
+}
+
+/// The stops of one run.
+#[derive(Default)]
+struct Stops {
+    /// The earliest instant a step sleeps until.
+    until: Option<SystemTime>,
+    /// The step that first handed the body a stop the instance goes on after,
+    /// and the stop.
+    handed: Option<(String, Stop)>,
+    /// What each step answered that failed, or was refused.
+    failed: Vec<Stop>,
 }
 
 /// The instance by its workflow and its id; its journal and its source of
@@ -112,9 +159,11 @@ impl Steps {
             inner: Arc::new(Inner {
                 workflow: workflow.clone(),
                 instance: instance.clone(),
-                journal: Box::new(journal),
+                journal: Arc::new(journal),
                 random: Box::new(random),
                 waits,
+                under_way: UnderWay::default(),
+                stops: Mutex::default(),
                 turns: Mutex::new(HashMap::new()),
             }),
         }
@@ -130,6 +179,22 @@ impl Steps {
     #[must_use]
     pub fn instance(&self) -> &InstanceId {
         &self.inner.instance
+    }
+
+    /// The key of the step `name`, which the body asks for.
+    ///
+    /// One asked for by a step's work is refused at once, and names both: that
+    /// work would wait for the step, and the step for all work.
+    async fn asked(&self, name: &str) -> Result<String, Stop> {
+        if let Some(asking) = self.inner.under_way.asking() {
+            let stop = Stop::failed(format!(
+                "the step `{name}` was asked for by the work of the step `{asking}`, and a step's work asks for none"
+            ));
+            self.stops().failed.push(stop.clone());
+            return Err(stop);
+        }
+        let key = self.next(name);
+        self.left(name, "", key).await
     }
 
     /// The key of the next step named `name`: its name and its turn among
@@ -160,16 +225,103 @@ impl Steps {
         journal.unread_boxed(at, &said, self.inner.waits).await
     }
 
-    /// What the step `name`, whose key is `base`, `came` to, or the stop of a
-    /// wait for a version that reads its record, where this one cannot.
-    async fn left<T>(&self, name: &str, base: &str, came: Result<T, Stop>) -> Result<T, Stop> {
-        match came {
-            Err(stop) if stop.reason() == StopKind::Unreadable => {
-                let lacks = format!("reads its step `{name}`");
-                Err(self.unread(base, &lacks).await)
-            }
-            came => came,
+    /// The stops of the run so far.
+    fn stops(&self) -> MutexGuard<'_, Stops> {
+        let stops = self.inner.stops.lock();
+        stops.unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What `work` records for the step `name`, `waits` saying that it is a
+    /// wait, or the stop the body was handed before, with nothing begun.
+    async fn recorded(
+        &self,
+        name: &str,
+        waits: bool,
+        work: Boxed<'static, Result<Vec<u8>, Stop>>,
+    ) -> Result<Vec<u8>, Stop> {
+        self.inner.under_way.settled().await;
+        let handed = self.stops().handed.clone();
+        if let Some((_, stop)) = handed {
+            return Err(stop);
         }
+        self.inner.under_way.begin(name, waits, work).came().await
+    }
+
+    /// The sleep of `wait` the step `name` asks for, recorded at `key`.
+    async fn slept(&self, name: &str, key: &str, wait: Duration) -> Result<(), Stop> {
+        let (journal, key) = (Arc::clone(&self.inner.journal), key.to_owned());
+        let sleeping = async move {
+            let slept = journal.sleep_boxed(&key, wait).await;
+            slept.map(|()| Vec::new())
+        };
+        self.recorded(name, true, Box::pin(sleeping))
+            .await
+            .map(drop)
+    }
+
+    /// What the step `name`, whose key is `base`, `came` to, as the body is
+    /// handed it.
+    ///
+    /// A record this version cannot read is a wait for one that does. A step
+    /// that sleeps waits here until the body is still, and then answers the
+    /// earliest instant any of its steps sleeps until. One that failed, or whose
+    /// record is out of reach, waits for the work beside it, and for no sleep. A
+    /// run that lost the instance can record nothing, and waits for nothing.
+    async fn left<T>(&self, name: &str, base: &str, came: Result<T, Stop>) -> Result<T, Stop> {
+        let mut stop = match came {
+            Ok(value) => return Ok(value),
+            Err(stop) => stop,
+        };
+        if stop.reason() == StopKind::Unreadable {
+            let (steps, at) = (self.clone(), base.to_owned());
+            let lacks = format!("reads its step `{name}`");
+            let waiting = async move { Err(steps.unread(&at, &lacks).await) };
+            let begun = self.inner.under_way.begin(name, true, Box::pin(waiting));
+            stop = begun.came().await.err().unwrap_or(stop);
+        }
+        if let Some(until) = stop.until() {
+            let earliest = self.stops().until.map_or(until, |other| other.min(until));
+            self.stops().until = Some(earliest);
+            self.inner.under_way.still().await;
+            stop = Stop::asleep(self.stops().until.unwrap_or(until));
+        } else if stop.reason() != StopKind::Lost {
+            self.inner.under_way.worked().await;
+        }
+        let mut stops = self.stops();
+        if stop.reason().ends() {
+            stops.failed.push(stop.clone());
+            return Err(stop);
+        }
+        let (_, handed) = stops.handed.get_or_insert_with(|| (name.to_owned(), stop));
+        Err(handed.clone())
+    }
+
+    /// What the run of the body `running` comes to: the stop a step handed it,
+    /// where one did, and else what it came to itself.
+    ///
+    /// So no instance ends in a run whose body was told that a step waits, by a
+    /// value or a failure. A step's failure is recorded, and is answered the same
+    /// in the run that ends it. A body that answered of its own accord is told
+    /// of.
+    pub(crate) async fn ended(&self, running: Running) -> Result<(), Stop> {
+        let came = self.inner.under_way.driven(running).await;
+        let (handed, theirs) = {
+            let stops = self.stops();
+            let theirs = came.as_ref().is_err_and(|stop| stops.failed.contains(stop));
+            (stops.handed.clone(), theirs)
+        };
+        let Some((name, stop)) = handed else {
+            return came;
+        };
+        if !theirs && came.as_ref() != Err(&stop) {
+            let (workflow, instance) = (self.workflow(), self.instance());
+            let said = format!(
+                "the body of `{workflow}` ended its instance `{instance}` in a run in which its step `{name}` waits, so the instance goes on once that wait is over"
+            );
+            // The stop stands whether or not it could be told.
+            drop(self.inner.journal.note_boxed("stopped", &said).await);
+        }
+        Err(stop)
     }
 
     /// The step `name`: the value `work` answered, recorded, or the one it
@@ -195,7 +347,7 @@ impl Steps {
         F: Fn(Attempt) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<T, Failure>> + Send + 'static,
     {
-        let base = self.next(name)?;
+        let base = self.asked(name).await?;
         let came = self.tried(name, &base, tries, work).await;
         self.left(name, &base, came).await
     }
@@ -237,7 +389,9 @@ impl Steps {
                     outcome.written()
                 })
             });
-            let recorded = self.inner.journal.record_boxed(&key, begun).await?;
+            let (journal, at) = (Arc::clone(&self.inner.journal), key.clone());
+            let recording = async move { journal.record_boxed(&at, begun).await };
+            let recorded = self.recorded(name, false, Box::pin(recording)).await?;
             match Outcome::read(&recorded) {
                 Some(Outcome::Done(value)) => {
                     return T::from_bytes(&value).map_err(|unfit| {
@@ -246,7 +400,7 @@ impl Steps {
                 }
                 Some(Outcome::Again(wait)) => {
                     let slept = format!("{key}/wait");
-                    self.inner.journal.sleep_boxed(&slept, wait).await?;
+                    self.slept(name, &slept, wait).await?;
                 }
                 Some(Outcome::Spent(reason)) => {
                     return Err(Stop::failed(format!("the step `{name}` failed: {reason}")));
@@ -272,8 +426,8 @@ impl Steps {
     /// instance asleep where its runner does not wait so long itself, which
     /// a later run goes on from once the wait is over.
     pub async fn sleep(&self, name: &str, wait: Duration) -> Result<(), Stop> {
-        let key = self.next(name)?;
-        let came = self.inner.journal.sleep_boxed(&key, wait).await;
+        let key = self.asked(name).await?;
+        let came = self.slept(name, &key, wait).await;
         self.left(name, &key, came).await
     }
 }

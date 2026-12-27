@@ -79,9 +79,10 @@ lunarlight_port::port! {
         fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send => sleep_boxed;
 
         /// Tells whoever runs the application `said`, about the instance,
-        /// once for the step `step`: that it waits for a version that reads
-        /// what this one cannot. It names the instance, its workflow and a
-        /// step, and never a value.
+        /// once for the step `step`: that its body ended it in a run in which a
+        /// step waits, or that it waits for a version that reads what this one
+        /// cannot. It names the instance, its workflow and a step, and never a
+        /// value.
         ///
         /// A run after a restart tells it again, so a host that writes it at
         /// once records that it did. One that says nothing of its own keeps

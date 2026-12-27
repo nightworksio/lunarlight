@@ -188,7 +188,10 @@ trait Declared: Send + Sync {
 impl<I: Record + Send + 'static, B: Body<I>> Declared for Workflow<I, B> {
     fn run(&self, steps: Steps, input: &[u8]) -> Running {
         match I::from_bytes(input) {
-            Ok(input) => self.body.run(steps, input),
+            Ok(input) => {
+                let running = self.body.run(steps.clone(), input);
+                Running::new(async move { steps.ended(running).await })
+            }
             Err(_) => {
                 Running::new(async move { Err(steps.unread("input", "reads its input").await) })
             }
