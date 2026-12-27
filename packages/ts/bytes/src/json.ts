@@ -98,18 +98,19 @@ export function jsonObject(
 }
 
 /**
- * The object `json` holds, read as {@link jsonTree} reads it, or nothing where it holds another
- * value or none, or where an object in it, at any depth, names a member twice: of two values one
+ * The object `json` holds, read as {@link jsonTree} reads it, `exact` or not, or nothing where it
+ * holds another value or none, or where an object in it, at any depth, names a member twice: of two values one
  * reader keeps the last and another the first, so such a one says two things.
  */
 export function jsonUnique(
     json: string | Uint8Array,
+    exact = false,
 ): Readonly<Record<string, unknown>> | undefined {
     const text = textIn(json);
     if (text === undefined) {
         return undefined;
     }
-    const members = jsonObject(text);
+    const members = jsonObject(text, exact);
     // Each member is written with one colon outside a string, so where more are written than are
     // kept, one was written twice.
     return membersKept(members) === membersWritten(text) ? members : undefined;

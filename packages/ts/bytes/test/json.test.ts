@@ -103,6 +103,9 @@ test('read exact, a number written as an integer is its exact value, and no othe
     expect(exact('[1e400]')).toBeUndefined();
     expect(read('[7,1.0]')).toEqual([7, 1]);
     expect(jsonObject('{"a":7}', true)).toEqual({ a: 7n });
+    expect(jsonUnique('{"a":7}', true)).toEqual({ a: 7n });
+    expect(jsonUnique('{"a":7}')).toEqual({ a: 7 });
+    expect(jsonUnique('{"a":7,"a":7}', true)).toBeUndefined();
     expect(jsonObject('{"a":7}')).toEqual({ a: 7 });
 });
 
