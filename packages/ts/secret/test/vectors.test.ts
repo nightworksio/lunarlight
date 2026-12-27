@@ -10,7 +10,7 @@ import { boundRead, boundSent, places } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
 import { takenOut } from './taken.ts';
-import { drawn, shownOf, wholeOf } from './whole.ts';
+import { drawn, repeated, shownOf, wholeOf } from './whole.ts';
 
 /** What this package answers for `input`, by the kind its case's first directories name. */
 function answer(input: Fields): unknown {
@@ -36,6 +36,8 @@ function answer(input: Fields): unknown {
             return shownOf(fields(rest, ['address']));
         case 'drawn':
             return drawn(fields(rest, ['texts']));
+        case 'repeated':
+            return repeated(fields(rest, ['repeated', 'front', 'bytes']));
         case 'path':
             return pathWithoutCredentials(text(fields(rest, ['path'])['path']));
         case 'redaction':

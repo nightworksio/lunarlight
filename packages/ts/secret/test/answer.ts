@@ -8,17 +8,18 @@ import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
 import { takenOut } from './taken.ts';
 import { templated } from './templated.ts';
-import { drawn, shownOf, wholeOf } from './whole.ts';
+import { drawn, repeated, shownOf, wholeOf } from './whole.ts';
 
 export { places } from './bound.ts';
 export { templated } from './templated.ts';
 
 /**
- * What this package answers for `input`: what a secret shows, an excerpt of `vectors/secret/excerpt/`,
- * every answer to each line of a vector of `vectors/secret/withheld/`, a text with the secrets of a
- * vector of `vectors/secret/without-secrets/` taken out, a text as one secret, what is shown of a
- * URL, of a path alone and of a text as each, the redaction of a name, whether a secret has expired, the hosts a secret is bound to,
- * whether a bound secret may be sent to a host, or whether a setting's name holds a credential.
+ * What this package answers for `input`: what a secret shows, an excerpt of
+ * `vectors/secret/excerpt/`, every answer to each line of a vector of `vectors/secret/withheld/`, a
+ * text with the secrets of a vector of `vectors/secret/without-secrets/` taken out, a text as one
+ * secret, what is shown of a URL, of a path alone and of a text as each, how much is of a long one,
+ * the redaction of a name, whether a secret has expired, the hosts a secret is bound to, whether a
+ * bound secret may be sent to a host, or whether a setting's name holds a credential.
  */
 export function answer(input: Fields): unknown {
     if ('hosts' in input) {
@@ -35,6 +36,9 @@ export function answer(input: Fields): unknown {
     }
     if ('texts' in input) {
         return drawn(fields(input, ['texts']));
+    }
+    if ('repeated' in input) {
+        return repeated(fields(input, ['repeated', 'front', 'bytes']));
     }
     if ('bound' in input) {
         return boundSent(fields(input, ['bound', 'name', 'value', 'derived', 'host', 'secure']));

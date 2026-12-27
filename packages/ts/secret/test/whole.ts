@@ -1,8 +1,8 @@
 // What this package makes of a vector of `vectors/secret/whole/` or `vectors/secret/address/`: in
 // Node and inside workerd.
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { Secret, SecretText, pathWithoutCredentials } from '../src/index.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
+import { Secret, SecretText, pathWithoutCredentials, withheldText } from '../src/index.ts';
 import { bindingOf } from './bound.ts';
 import { templated } from './templated.ts';
 
@@ -42,6 +42,23 @@ export function drawn({ texts }: Fields): { address: string; path: string }[] {
         address: SecretText.of(text(one)).withoutCredentials(),
         path: pathWithoutCredentials(text(one)),
     }));
+}
+
+/**
+ * How much is shown of a long text of each piece of a vector of `vectors/secret/repeated/`, alone
+ * and behind a long word: as the path of a URL, as a path and as lines of prose.
+ */
+export function repeated({ repeated: pieces, front, bytes }: Fields): unknown {
+    const size = number(bytes);
+    const shown = (long: string) => ({
+        address: SecretText.of(`https://a/${long}`).withoutCredentials().length,
+        path: pathWithoutCredentials(long).length,
+        withheld: withheldText(long).length,
+    });
+    return list(pieces).map((one) => {
+        const alone = text(one).repeat(Math.floor(size / text(one).length));
+        return { alone: shown(alone), behind: shown(text(front).repeat(size) + alone) };
+    });
 }
 
 /** One piece of a text: the text of `plain`, or the secret of a `value`. */
