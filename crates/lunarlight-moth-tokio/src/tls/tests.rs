@@ -111,9 +111,7 @@ async fn served<T>(
 
 /// An application that answers with the client it sees.
 fn seeing() -> App<()> {
-    let seen = |peer: Option<Peer>| async move {
-        peer.map_or("nobody".to_owned(), |peer| peer.address().to_string())
-    };
+    let seen = |peer: Option<Peer>| async move { peer.map(Peer::subject).unwrap_or_default() };
     App::new(()).get("/", seen).unwrap()
 }
 

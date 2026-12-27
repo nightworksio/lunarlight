@@ -131,10 +131,10 @@ async fn behind_a_trusted_proxy_each_request_counts_for_the_client_it_names() {
         let proxy = "10.0.0.1";
         let ([mut one, mut more, mut other, mut own, mut after], listener) = arriving([proxy; 5]);
         let asking = async {
-            let head = String::from_utf8(HANDSHAKE.to_vec()).unwrap();
-            let held = head.replace("/socket", held);
-            let held = held.replacen("\r\n", "\r\nForwarded: for=192.0.2.7\r\n", 1);
-            one.write_all(held.as_bytes()).await.unwrap();
+            let upgrading = String::from_utf8(HANDSHAKE.to_vec()).unwrap();
+            let asked = upgrading.replace("/socket", held);
+            let asked = asked.replacen("\r\n", "\r\nForwarded: for=192.0.2.7\r\n", 1);
+            one.write_all(asked.as_bytes()).await.unwrap();
             tokio::time::sleep(SECOND).await;
             more.write_all(&greeting("192.0.2.7")).await.unwrap();
             let refused = answer(more).await;
