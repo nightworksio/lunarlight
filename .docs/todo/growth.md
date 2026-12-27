@@ -112,7 +112,7 @@ pull request of its own or a stack of them.
       (agent: `lunarlight-extractor`, M)
 - [ ] **P9.139 `moth`: a caller admitted before a route is looked for,
       and a route of last resort.** (agent: `lunarlight-extractor`, M)
-- [ ] **P9.140 `moth-tokio`: TLS, several listeners, and bounds for a
+- [x] **P9.140 `moth-tokio`: TLS, several listeners, and bounds for a
       peer.** (agent: `lunarlight-extractor`, L) With them, a deadline for
       a request's headers and one for its body.
 - [x] **P9.141 `moth-tokio`: a host without a database.** (agent:
