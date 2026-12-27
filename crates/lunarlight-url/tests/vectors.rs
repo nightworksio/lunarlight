@@ -17,8 +17,9 @@
 //!   as the host of `https://<text>/x`, which is answered with its `href`,
 //!   or `null` where it is no URL.
 //! - `shown/…`: `input` is `{ "urls": [<text>, …] }`, and each URL is
-//!   answered as it is shown, its login, where it has one, as
-//!   `[REDACTED]`, or `null` where the text is no URL.
+//!   answered as it is shown, its login, its query, a fragment of
+//!   parameters and a key in its path, where it has one, as `[REDACTED]`,
+//!   or `null` where the text is no URL.
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each item in turn.
 //! The cases of `wpt/` are the web-platform-tests', written into vectors

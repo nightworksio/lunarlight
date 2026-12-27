@@ -14,7 +14,7 @@
   },
   "expect": {
     "ok": [
-      "https://[REDACTED]@example.com/a?b#c",
+      "https://[REDACTED]@example.com/a?[REDACTED]",
       "https://[REDACTED]@example.com/",
       "https://[REDACTED]@example.com/",
       "ftp://[REDACTED]@example.com/",

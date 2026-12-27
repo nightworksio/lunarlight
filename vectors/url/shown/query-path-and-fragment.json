@@ -1,0 +1,24 @@
+{
+  "component": "url",
+  "case": "shown/query-path-and-fragment",
+  "input": {
+    "urls": [
+      "https://example.com/a?token=not-a-real-key&page=2#top",
+      "https://example.com/a?",
+      "https://example.com/cb#access_token=not-a-real-key",
+      "https://example.com/a#top",
+      "https://example.com/0123456789abcdef0123456789abcdef/a",
+      "mailto:user@example.com?subject=a"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "https://example.com/a?[REDACTED]",
+      "https://example.com/a?[REDACTED]",
+      "https://example.com/cb#[REDACTED]",
+      "https://example.com/a#top",
+      "https://example.com/[REDACTED]/a",
+      "mailto:user@example.com?[REDACTED]"
+    ]
+  }
+}

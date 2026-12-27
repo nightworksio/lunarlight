@@ -12,7 +12,7 @@
   },
   "expect": {
     "ok": [
-      "https://example.com/a?b#c",
+      "https://example.com/a?[REDACTED]",
       "http://example.com/b",
       "mailto:user@example.com",
       "file:///C:/x",
