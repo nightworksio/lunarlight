@@ -1,5 +1,6 @@
 //! How a WebSocket is opened.
 
+use std::fmt;
 use std::net::IpAddr;
 
 use lunarlight_http::{Headers, Method, Request, is_token};
@@ -30,7 +31,11 @@ const OWN: [&str; 7] = [
 /// connect with in its query, and the headers' values are too. A socket to a
 /// `ws:` URL is never secured, so it sends no secret, in its handshake or
 /// after, unless the handshake [allows cleartext](Self::cleartext_allowed).
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows the URL as a request's does, by
+/// [`SecretText::without_credentials`], so a ticket given as plain text is
+/// not shown either.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Handshake {
     /// Where: a `wss:` URL, or a `ws:` one.
     pub url: SecretText,
@@ -48,6 +53,19 @@ pub struct Handshake {
     /// The addresses the URL's host was checked against, and the only ones
     /// the socket may be opened to, as a [`Dial`](crate::Dial)'s are.
     pub addresses: Option<Vec<IpAddr>>,
+}
+
+impl fmt::Debug for Handshake {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Handshake")
+            .field("url", &self.url.without_credentials())
+            .field("headers", &self.headers)
+            .field("protocols", &self.protocols)
+            .field("most", &self.most)
+            .field("cleartext", &self.cleartext)
+            .field("addresses", &self.addresses)
+            .finish()
+    }
 }
 
 impl Handshake {

@@ -29,6 +29,20 @@ fn a_handshake_is_written_as_a_request_is() {
 }
 
 #[test]
+fn a_debugged_handshake_shows_no_ticket_given_as_plain_text() {
+    let handshake = Handshake::new("wss://gateway.example/live?ticket=given")
+        .header("authorization", SecretText::secret(Secret::new("tok-4f9a")))
+        .protocol("json")
+        .at_most(9);
+    assert_eq!(
+        format!("{handshake:?}"),
+        "Handshake { url: \"wss://gateway.example/live?[REDACTED]\", \
+         headers: {\"authorization\": \"[REDACTED]\"}, protocols: [\"json\"], most: 9, \
+         cleartext: false, addresses: None }"
+    );
+}
+
+#[test]
 fn a_handshake_reads_16_mib_by_default_and_allows_no_cleartext() {
     let handshake = Handshake::new("ws://localhost:8080/");
     assert_eq!(handshake.most, 16_777_216);
