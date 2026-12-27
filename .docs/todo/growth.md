@@ -95,9 +95,11 @@ pull request of its own or a stack of them.
       writes of one path fail, once or always, or every write does, until
       `mend`; and `after_read` runs another writer between a read and what
       follows from it. Any clone sees the same.
-- [ ] **P9.136 A lock across processes.** (agent: `lunarlight-extractor`,
-      M) A claim file that says who holds it, a claim whose process is
-      gone taken over, and a wait for a turn.
+- [x] **P9.136 A lock across processes.** (agent: `lunarlight-extractor`,
+      M) `claim` keeps a claim in a file that says who holds it, takes over
+      one whose process is gone, waits for a turn within a bound, and gives
+      each holder a fencing number. `claim-std` tells whether a holder
+      lives by a lock the system lets go of as its process ends.
 - [ ] **P9.137 A service installed.** (agent: `lunarlight-extractor`, L)
       A unit of systemd, an agent of launchd and a task of Windows' Task
       Scheduler, written, installed, asked after and taken away.

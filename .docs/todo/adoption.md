@@ -462,14 +462,11 @@ which is taken when; each box earns its place by P8's rule.
       the caller asks for ASCII or takes any.
       `Unpack` names the limits, what is kept, the segments left out and
       the names taken. A failed unpack leaves what it made.
-- [ ] **P9.161 a lock held across processes.** (open, unbuilt) A file
-      made only where nothing stands decides which caller wins, and that
-      is all it gives. A lock still lacks:
-      - a home: which component and layer own it;
-      - waiting and expiry, which need the clock port;
-      - a way to tell a holder that died from one that lives: a port
-        that asks, or a lease with a time;
-      - a release only the holder can do.
+- [x] **P9.161 a lock held across processes.** (agent:
+      `lunarlight-extractor`, M) `claim`, in the edges layer over `files`'
+      port, built as P9.136 says. A holder that died is told from one that
+      lives by asking its host, or by its silence for a whole lifetime; a
+      wait has a bound; and only the holder has what lets the claim go.
 - [x] **P9.162 `translate`: requests to machine translation services.**
       (agent: `lunarlight-extractor`, M) A new L2 component, Rust only
       and sans-IO, for a translation tool: the request each service takes
