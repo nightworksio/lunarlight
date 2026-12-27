@@ -19,7 +19,7 @@
 // against `Limits.mostExpanded`.
 
 import { byteLength } from '@nightworksio/lunarlight-bytes';
-import { percentDecodeText, split } from '@nightworksio/lunarlight-http';
+import { percentDecoded, split } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { quotable } from './value.ts';
@@ -158,19 +158,10 @@ export function queryParameter(
     }
     for (const pair of query.split('&')) {
         const at = pair.indexOf('=');
-        if (at !== -1 && decoded(pair.slice(0, at)) === name) {
-            const value = decoded(pair.slice(at + 1));
+        if (at !== -1 && percentDecoded(pair.slice(0, at)) === name) {
+            const value = percentDecoded(pair.slice(at + 1));
             return value !== undefined && quotable(value) ? { value } : 'bad';
         }
     }
     return 'missing';
-}
-
-/** `text` percent-decoded, or nothing where a `%` is not followed by two hexadecimal digits or the bytes are not UTF-8. */
-function decoded(text: string): string | undefined {
-    try {
-        return percentDecodeText(text);
-    } catch {
-        return undefined;
-    }
 }
