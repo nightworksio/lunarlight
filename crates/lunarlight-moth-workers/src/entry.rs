@@ -272,7 +272,9 @@ where
         .or_else(|| made.as_f64())
         .filter(|millis| millis.is_finite())
         .ok_or_else(|| thrown(&"the platform gave no instant the instance was made at"))?;
-    let platform = Platform::new(step, format!("{made:.0}"));
+    let told = Rc::clone(&host);
+    let say = move |line: &str| said(Some(told.app.as_ref()), line);
+    let platform = Platform::new(step, format!("{made:.0}"), Rc::new(say));
     let platform_threw = platform.thrown();
     let ran = workflows
         .run(&workflow, &id, &input, platform, SystemRandom)

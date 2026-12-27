@@ -508,6 +508,19 @@ try {
     check("an order never started is not found", answer.status === 404);
     await answer.arrayBuffer();
 
+    // An order this version cannot read, as another may have written it, is
+    // left open, and a line says that it waits, once.
+    answer = await ask("/flows/o-5/torn", { method: "POST" });
+    check(`an order whose word is no text is started, not ${answer.status}`, answer.status === 201);
+    await answer.arrayBuffer();
+    const untold = "the instance `o-5` of `orders` waits for a version that reads its input, after pass 1 of 10";
+    const toldOf = () => logged.filter(({ message }) => message.includes(untold)).length;
+    for (let tried = 0; tried < 60 && toldOf() === 0; tried += 1) await sleep(500);
+    check(`a line says once that the order waits, not ${toldOf()} times`, toldOf() === 1);
+    answer = await ask("/flows/o-5");
+    const tornStatus = await answer.text();
+    check(`the order that waits has not failed, not ${JSON.stringify(tornStatus)}`, ["running", "waiting"].includes(tornStatus));
+
     // Connections held in the isolate: a stream of events, which goes on
     // after the last event its client read, and a socket that echoes. The
     // same stream is answered alike in a Durable Object.

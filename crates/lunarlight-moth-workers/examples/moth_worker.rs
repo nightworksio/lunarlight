@@ -68,7 +68,7 @@ mod worker {
     use lunarlight_token::Keys;
     use lunarlight_trace::{Counter, Metering, Temporality};
     use lunarlight_webhook_sender::{Notice, Subscriber, SubscriberId, Subscribers, Webhooks};
-    use lunarlight_workflow::{Flow, InstanceId, Started, Status, WorkflowName};
+    use lunarlight_workflow::{Flow, InstanceId, Instances as _, Started, Status, WorkflowName};
     use send_wrapper::SendWrapper;
 
     use crate::object::{answering, routed};
@@ -234,6 +234,16 @@ mod worker {
             Started::Created => Ok(StatusCode::CREATED),
             Started::Already => Ok(StatusCode::OK),
         }
+    }
+
+    /// Starts an order whose word is no text, as another version of the Worker
+    /// may write one that this one cannot read.
+    async fn torn(notes: Arc<Notes>, Param(id): Param<OrderId>) -> Result<StatusCode, StatusCode> {
+        let (id, word) = (instance(&id)?, vec![0xff]);
+        let started = notes.flows.create(notes.orders.name(), &id, word).await;
+        started
+            .map(|_| StatusCode::CREATED)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
     }
 
     /// Where an order stands, by the name of its status, and why where it
@@ -929,6 +939,7 @@ mod worker {
             .get("/kept", kept)?
             .post("/flows/{id}", order)?
             .get("/flows/{id}", ordered)?
+            .post("/flows/{id}/torn", torn)?
             .get("/flowed", flowed)?
             .events("/ticks", ticks)?
             .events("/rooms/{room}/ticks", ticks)?

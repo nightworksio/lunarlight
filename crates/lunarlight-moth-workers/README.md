@@ -280,8 +280,18 @@ work to the next run.
 An instance outlives the version of the Worker that started it, and
 Cloudflare does not document which version runs it while one is rolled out.
 So an input and a step's value are read by later code, and may be by
-earlier: `lunarlight-workflow` says how each changes. An instance ended as
-errored is not started again under its id here.
+earlier: `lunarlight-workflow` says how each changes.
+
+What a run cannot read it waits for, ten passes over some four hours, each
+wait a `step.sleep`: the platform may let the isolate go meanwhile, and calls
+the workflow from its start in the one after, which may be of the version
+that reads it. The platform's own retry of a step is not used for it, as it
+calls the same version's work again. At each wait a line on the console names
+the instance, written in a `step.do`, so once.
+
+An instance ended as errored is not started again under its id here. The
+platform's `restart` starts one again from a step it is given, and keeps
+what the steps before it recorded.
 
 ## Connections held in the isolate
 

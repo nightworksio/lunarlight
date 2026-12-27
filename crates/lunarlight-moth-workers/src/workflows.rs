@@ -143,16 +143,18 @@ pub(crate) struct Platform {
     step: SendWrapper<JsValue>,
     start: String,
     thrown: SendWrapper<Rc<RefCell<First<JsValue>>>>,
+    say: SendWrapper<Rc<dyn Fn(&str)>>,
 }
 
 impl Platform {
     /// The steps of the run that was handed `step`, of the instance's
-    /// start `start`.
-    pub(crate) fn new(step: JsValue, start: String) -> Self {
+    /// start `start`, `say` writing what it tells an operator.
+    pub(crate) fn new(step: JsValue, start: String, say: Rc<dyn Fn(&str)>) -> Self {
         Self {
             step: SendWrapper::new(step),
             start,
             thrown: SendWrapper::new(Rc::new(RefCell::new(First::new()))),
+            say: SendWrapper::new(say),
         }
     }
 
@@ -203,6 +205,23 @@ impl Journal for Platform {
         let millis = (wait.as_secs_f64() * 1000.0).ceil();
         SendWrapper::new(async move {
             called(&target, "sleep", &[name, JsValue::from_f64(millis)])
+                .await
+                .map(drop)
+                .map_err(|error| stopped(&thrown, error))
+        })
+    }
+
+    /// A `step.do` that writes the line, so that a run after a restart, which
+    /// goes through the waits that are over again, writes none of theirs.
+    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
+        let (target, thrown, say) = (self.step.clone(), self.thrown.clone(), self.say.clone());
+        let (name, said) = (JsValue::from_str(step), said.to_owned());
+        SendWrapper::new(async move {
+            let callback = Closure::once_into_js(move || {
+                (**say)(&said);
+                JsValue::TRUE
+            });
+            called(&target, "do", &[name, untried(), callback])
                 .await
                 .map(drop)
                 .map_err(|error| stopped(&thrown, error))
