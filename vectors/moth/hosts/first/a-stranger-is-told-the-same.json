@@ -1,0 +1,180 @@
+{
+  "component": "moth",
+  "case": "hosts/first/a-stranger-is-told-the-same",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/nowhere",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/nowhere",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "OPTIONS",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "HEAD",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "HEAD",
+        "path": "/nowhere",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/staff",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/elsewhere/a",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/greeting",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 200,
+        "headers": {},
+        "body": "welcome"
+      }
+    ]
+  }
+}

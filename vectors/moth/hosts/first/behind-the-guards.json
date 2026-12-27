@@ -1,0 +1,75 @@
+{
+  "component": "moth",
+  "case": "hosts/first/behind-the-guards",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "host",
+            "attacker.example"
+          ],
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/nowhere",
+        "headers": [
+          [
+            "host",
+            "attacker.example"
+          ],
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ],
+          [
+            "x-stranger",
+            "1"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 421,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "misdirected"
+      },
+      {
+        "status": 421,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "misdirected"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      }
+    ]
+  }
+}

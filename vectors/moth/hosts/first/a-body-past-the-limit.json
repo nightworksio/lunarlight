@@ -1,0 +1,66 @@
+{
+  "component": "moth",
+  "case": "hosts/first/a-body-past-the-limit",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/echo",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ],
+        "body": "seventeen bytes!!"
+      },
+      {
+        "method": "POST",
+        "path": "/nowhere",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ],
+        "body": "seventeen bytes!!"
+      },
+      {
+        "method": "POST",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-stranger",
+            "1"
+          ]
+        ],
+        "body": "seventeen bytes!!"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "who are you?"
+      }
+    ]
+  }
+}
