@@ -12,6 +12,7 @@ use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList};
 
+use crate::clock::read;
 use crate::failure::{answered, guarded};
 use crate::secrets::{held, lent, named};
 
@@ -187,6 +188,9 @@ impl Alike {
 /// Values learned while the process runs, removed by the redactor it hands
 /// out. Each method that sets something answers a new object with the same
 /// values, so calls chain.
+///
+/// The values are behind a lock, under which the clock is read, so each
+/// method but the first lets go of the interpreter, as `clock` says.
 #[pyclass(frozen, module = "lunarlight_native")]
 pub(crate) struct Learned(bridge::Learned);
 
@@ -211,55 +215,57 @@ impl Learned {
     /// that answers the milliseconds since the Unix epoch. One that raises,
     /// or answers no number, reads as `NaN`, the first instant there is, at
     /// which no value is let go.
-    fn timed(&self, now: Py<PyAny>) -> PyResult<Self> {
-        answered(|| {
-            Self(self.0.timed(move || {
-                Python::attach(|py| {
-                    now.bind(py)
-                        .call0()
-                        .ok()
-                        .and_then(|read| read.extract::<f64>().ok())
-                        .unwrap_or(f64::NAN)
-                })
-            }))
-        })
+    fn timed(&self, py: Python<'_>, now: Py<PyAny>) -> PyResult<Self> {
+        answered(|| py.detach(|| Self(self.0.timed(read(now)))))
     }
 
     /// The same, holding a value `seconds` past its expiry.
-    fn margin(&self, seconds: f64) -> PyResult<Self> {
-        guarded(|| self.0.margin(seconds).map(Self))
+    fn margin(&self, py: Python<'_>, seconds: f64) -> PyResult<Self> {
+        guarded(|| py.detach(|| self.0.margin(seconds).map(Self)))
     }
 
     /// The same, holding a value that was only sent for `seconds`.
-    fn retained(&self, seconds: f64) -> PyResult<Self> {
-        guarded(|| self.0.retained(seconds).map(Self))
+    fn retained(&self, py: Python<'_>, seconds: f64) -> PyResult<Self> {
+        guarded(|| py.detach(|| self.0.retained(seconds).map(Self)))
     }
 
     /// The same, taking `many` values for many.
-    fn crowded_past(&self, many: u32) -> PyResult<Self> {
-        guarded(|| self.0.crowded_past(many).map(Self))
+    fn crowded_past(&self, py: Python<'_>, many: u32) -> PyResult<Self> {
+        guarded(|| py.detach(|| self.0.crowded_past(many).map(Self)))
     }
 
     /// The same, removing each value in every spelling as well.
-    fn spelled(&self) -> PyResult<Self> {
-        answered(|| Self(self.0.spelled()))
+    fn spelled(&self, py: Python<'_>) -> PyResult<Self> {
+        answered(|| py.detach(|| Self(self.0.spelled())))
     }
 
     /// The secret `value`, reported under `name` where it is given one,
     /// held for as long as the process runs, or until it can no longer be
     /// valid where it expires `expires` milliseconds after the Unix epoch.
     #[pyo3(signature = (value, name = None, expires = None))]
-    fn keep(&self, value: &str, name: Option<&str>, expires: Option<f64>) -> PyResult<()> {
+    fn keep(
+        &self,
+        py: Python<'_>,
+        value: &str,
+        name: Option<&str>,
+        expires: Option<f64>,
+    ) -> PyResult<()> {
         let secret = Secret::new(value.as_bytes(), name).with_expires_if(expires);
-        guarded(|| self.0.keep(&secret))
+        guarded(|| py.detach(|| self.0.keep(&secret)))
     }
 
     /// The same secret, held until it expires `expires` milliseconds after
     /// the Unix epoch, and can no longer be valid.
     #[pyo3(signature = (value, name, expires))]
-    fn keep_until(&self, value: &str, name: Option<&str>, expires: f64) -> PyResult<()> {
+    fn keep_until(
+        &self,
+        py: Python<'_>,
+        value: &str,
+        name: Option<&str>,
+        expires: f64,
+    ) -> PyResult<()> {
         let secret = Secret::new(value.as_bytes(), name);
-        guarded(|| self.0.keep_until(&secret, expires))
+        guarded(|| py.detach(|| self.0.keep_until(&secret, expires)))
     }
 
     /// Every secret of the text the JSON `text` writes, a list of
@@ -271,6 +277,7 @@ impl Learned {
     #[pyo3(signature = (text, values = Vec::new(), names = None, expires = Vec::new()))]
     fn sent(
         &self,
+        py: Python<'_>,
         text: &str,
         values: Vec<String>,
         names: Option<&Bound<'_, PyList>>,
@@ -282,28 +289,28 @@ impl Learned {
             .into_iter()
             .map(|secret| secret.with_expires_if(expires.next().flatten()))
             .collect();
-        guarded(|| self.0.sent(text, &lent(&secrets)))
+        guarded(|| py.detach(|| self.0.sent(text, &lent(&secrets))))
     }
 
     /// How many values are many, for a caller to warn as it nears it.
-    fn many(&self) -> PyResult<usize> {
-        answered(|| self.0.many())
+    fn many(&self, py: Python<'_>) -> PyResult<usize> {
+        answered(|| py.detach(|| self.0.many()))
     }
 
     /// How many values are held, where more are held than are many, told
     /// once each time it becomes so.
-    fn crowded(&self) -> PyResult<Option<usize>> {
-        answered(|| self.0.crowded())
+    fn crowded(&self, py: Python<'_>) -> PyResult<Option<usize>> {
+        answered(|| py.detach(|| self.0.crowded()))
     }
 
     /// A redactor of the rules and every value held now.
-    fn redactor(&self) -> PyResult<Redactor> {
-        guarded(|| self.0.redactor().map(Redactor))
+    fn redactor(&self, py: Python<'_>) -> PyResult<Redactor> {
+        guarded(|| py.detach(|| self.0.redactor().map(Redactor)))
     }
 
     /// A gate for every value held now of at least the shortest length.
-    fn gate(&self) -> PyResult<Gate> {
-        guarded(|| self.0.gate().map(Gate))
+    fn gate(&self, py: Python<'_>) -> PyResult<Gate> {
+        guarded(|| py.detach(|| self.0.gate().map(Gate)))
     }
 }
 

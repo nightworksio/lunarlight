@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import faulthandler
 import json
 import traceback
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from types import TracebackType
@@ -187,6 +189,25 @@ def vector(text: str, component: str, case: str) -> tuple[Any, Any]:
     if held.get("component") != component or held.get("case") != case:
         raise AssertionError(f"{case}: filed as {component}/{case}, says {held.get('component')}/{held.get('case')}")
     return held["input"], held["expect"]
+
+
+def at_once(calls: Iterable[Callable[[], object]], seconds: float = 60) -> None:
+    """Makes ``calls`` on threads, all at once, and raises what the first of
+    them that failed raised. Calls that wait for one another for ever may do
+    so with the interpreter in hand, where no test's deadline is read, so the
+    run is ended with every thread's traceback where they are not done within
+    ``seconds``."""
+    wanted = list(calls)
+    faulthandler.dump_traceback_later(seconds, exit=True)
+    try:
+        # A thread is free for another call only once its own is done, so
+        # with one for each no call waits to be begun.
+        with ThreadPoolExecutor(max_workers=len(wanted)) as pool:
+            made = [pool.submit(call) for call in wanted]
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+    for one in made:
+        one.result()
 
 
 class _Raised:

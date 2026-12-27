@@ -106,6 +106,8 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(feature = "redact")]
+mod clock;
 #[cfg(feature = "cloudevents")]
 mod cloudevents;
 mod failure;

@@ -1,14 +1,16 @@
-"""What values learned refuse before the engine is asked."""
+"""What values learned refuse before the engine is asked, and that threads
+share them."""
 
 from __future__ import annotations
 
-from datetime import datetime
+import time
+from datetime import UTC, datetime
 
 import pytest
 
 from lunarlight.redact import Learned
 from lunarlight.secret import Secret
-from lunarlight_testing import Offsetless
+from lunarlight_testing import Offsetless, at_once
 
 
 def test_a_moment_without_an_offset_is_no_instant() -> None:
@@ -25,3 +27,18 @@ def test_a_learner_says_how_many_values_are_many() -> None:
     learned.keep(Secret("swordfish-swordfish"))
     assert learned.crowded() == 2
     assert learned.many() == 1
+
+
+def test_threads_share_what_is_learned_by_a_clock_that_lets_another_run() -> None:
+    def clock() -> datetime:
+        time.sleep(0.001)
+        return datetime(2026, 12, 14, 13, tzinfo=UTC)
+
+    learned = Learned(8).timed(clock)
+
+    def learn(name: str) -> None:
+        for at in range(20):
+            learned.keep(Secret(f"{name}-{at}-hunter2"))
+            assert f"{name}-{at}" not in learned.redactor().text(f"it is {name}-{at}-hunter2")
+
+    at_once([lambda: learn("one"), lambda: learn("two"), lambda: learn("three")])
