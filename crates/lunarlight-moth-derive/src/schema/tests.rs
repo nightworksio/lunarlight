@@ -104,6 +104,26 @@ fn a_struct_that_names_no_type_writes_no_uses_and_one_of_no_required_member_no_l
 }
 
 #[test]
+fn a_struct_that_says_its_crate_is_typed_by_that_one() {
+    let source = r#"
+        #[schema(crate = "lunarlight::typed")]
+        struct Note { owner: Owner }
+    "#;
+    let by_hand = r##"
+        #[automatically_derived]
+        impl lunarlight::typed::Typed for Note {
+            const NAME: &'static str = "Note";
+            const SCHEMA: &'static str = "{\"type\":\"object\",\"properties\":{\"owner\":{\"$ref\":\"#/$defs/Owner\"}},\"required\":[\"owner\"]}";
+            fn uses(types: &mut lunarlight::typed::Types) {
+                types.add::<Owner>();
+            }
+        }
+    "##;
+    let written = derive(tokens(source)).expect("the struct is derived");
+    assert_eq!(flat(&written), flat(&tokens(by_hand)));
+}
+
+#[test]
 fn a_fault_is_handed_to_the_compiler_as_an_error_and_no_impl() {
     let written = flat(&handed(derive(tokens(
         "struct Note { text: &'static str }",

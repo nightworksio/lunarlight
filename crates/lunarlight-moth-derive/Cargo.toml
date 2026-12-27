@@ -38,6 +38,8 @@ lunarlight-port.workspace = true
 lunarlight-sql.workspace = true
 # The formats a schema asserts, which the derive's own list is held to.
 lunarlight-schema.workspace = true
+# The same trait, for a struct that says it has it from its own crate.
+lunarlight-typed.workspace = true
 # The types a body is read into.
 serde = { workspace = true, features = ["derive", "std"] }
 

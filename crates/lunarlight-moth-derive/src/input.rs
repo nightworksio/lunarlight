@@ -3,7 +3,11 @@
 //! `impl` by hand.
 
 use proc_macro2::{Ident, TokenStream};
-use syn::{Error, Field, Fields, GenericArgument, ItemStruct, PathArguments, Type};
+use syn::parse::{Parse, ParseStream};
+use syn::{
+    Attribute, Error, Field, Fields, GenericArgument, ItemStruct, LitStr, Path, PathArguments,
+    Token, Type,
+};
 
 use crate::words::Derive;
 
@@ -12,6 +16,44 @@ use crate::words::Derive;
 pub(crate) struct Shape {
     pub(crate) ident: Ident,
     pub(crate) fields: Vec<(Ident, Field)>,
+    /// The crate the trait is reached by, where the struct says it.
+    pub(crate) home: Option<Path>,
+}
+
+/// `crate = "…"`, the one word a struct itself carries.
+struct Home(LitStr);
+
+impl Parse for Home {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        input.parse::<Token![crate]>()?;
+        input.parse::<Token![=]>()?;
+        let home = input.parse()?;
+        input.parse::<Option<Token![,]>>()?;
+        Ok(Self(home))
+    }
+}
+
+impl Home {
+    /// The home `written` says, where it says one and `derive` takes it.
+    fn read(written: &Attribute, derive: &Derive) -> Option<Self> {
+        let home = written.parse_args::<Self>();
+        home.ok().filter(|_| derive.housed)
+    }
+
+    /// The path it is written as.
+    ///
+    /// # Errors
+    ///
+    /// A text that is no path.
+    fn path(&self) -> syn::Result<Path> {
+        let path = self.0.parse_with(Path::parse_mod_style);
+        path.map_err(|_| {
+            Error::new(
+                self.0.span(),
+                "`crate` takes the path of the crate that holds the trait: write `crate = \"lunarlight_typed\"`",
+            )
+        })
+    }
 }
 
 impl Shape {
@@ -20,8 +62,8 @@ impl Shape {
     /// # Errors
     ///
     /// An item that is no struct, an attribute of the derive's written on
-    /// the struct and not on a field, a struct that takes a parameter, and
-    /// one with no named field.
+    /// the struct and not on a field, unless it says the trait's crate once,
+    /// a struct that takes a parameter, and one with no named field.
     pub(crate) fn read(input: TokenStream, derive: &Derive) -> syn::Result<Self> {
         let Derive {
             name, attribute, ..
@@ -35,17 +77,23 @@ impl Shape {
             )
         })?;
         let ident = item.ident;
-        if let Some(misplaced) = item
-            .attrs
-            .iter()
-            .find(|written| written.path().is_ident(attribute))
-        {
-            return Err(Error::new_spanned(
-                misplaced,
-                format!(
-                    "`#[{attribute}(…)]` is written on a field, and this one is on `{ident}`: move it to the field it is about"
-                ),
-            ));
+        let mut home = None;
+        let own = item.attrs.iter();
+        for written in own.filter(|written| written.path().is_ident(attribute)) {
+            let Some(said) = Home::read(written, derive) else {
+                return Err(Error::new_spanned(
+                    written,
+                    format!(
+                        "`#[{attribute}(…)]` is written on a field, and this one is on `{ident}`: move it to the field it is about"
+                    ),
+                ));
+            };
+            if home.replace(said.path()?).is_some() {
+                return Err(Error::new_spanned(
+                    written,
+                    format!("`crate` is written twice on `{ident}`: write it once"),
+                ));
+            }
         }
         if !item.generics.params.is_empty() {
             return Err(Error::new_spanned(
@@ -72,7 +120,11 @@ impl Shape {
                 ),
             ));
         }
-        Ok(Self { ident, fields })
+        Ok(Self {
+            ident,
+            fields,
+            home,
+        })
     }
 }
 

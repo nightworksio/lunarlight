@@ -130,6 +130,23 @@
 //! `::lunarlight_sql::Named` and `::lunarlight_moth_contract::Typed`,
 //! so the application names that crate in its manifest under the name it
 //! is published by.
+//!
+//! `Typed` is `lunarlight-typed`'s, which the contract hands on. A program
+//! that is no application of Moth's says on each struct which crate it has
+//! the trait from:
+//!
+//! ```
+//! use lunarlight_moth_derive::Typed;
+//! use lunarlight_typed::Typed;
+//!
+//! #[derive(Typed)]
+//! #[schema(crate = "lunarlight_typed")]
+//! struct City {
+//!     city: String,
+//! }
+//!
+//! assert_eq!(City::NAME, "City");
+//! ```
 
 #![forbid(unsafe_code)]
 
@@ -350,6 +367,9 @@ pub fn named(written: TokenStream) -> TokenStream {
 ///
 /// A member's name is the field's own unless `name` gives it, so a field
 /// serde renames is given the same name here.
+///
+/// The struct itself carries one word, `crate = "…"`: the path of the crate
+/// it has `Typed` from, where that is not `lunarlight-moth-contract`.
 ///
 /// ```
 /// use lunarlight_moth_contract::{Described, Typed, Types};

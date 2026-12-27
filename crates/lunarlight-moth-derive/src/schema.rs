@@ -10,7 +10,7 @@ use syn::{Error, Field, Type};
 use crate::input::{Faults, Shape, bare, inner};
 use crate::words::{Derive, Words};
 
-/// The derive of `lunarlight-moth-contract`'s `Typed`.
+/// The derive of `lunarlight-typed`'s `Typed`.
 pub(crate) const TYPED: Derive = Derive {
     name: "Typed",
     attribute: "schema",
@@ -24,6 +24,7 @@ pub(crate) const TYPED: Derive = Derive {
         "format",
     ],
     example: "min_length = 1, max_length = 80",
+    housed: true,
 };
 
 /// The words that hold a member's value to a rule, each a keyword of its
@@ -514,16 +515,19 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
     let schema = New::Object(written.collect()).compact();
     let ident = &shape.ident;
     let name = ident.unraw().to_string();
+    // An application of Moth names the contract, which hands the trait on.
+    let home = shape.home.as_ref();
+    let home = home.map_or_else(|| quote!(::lunarlight_moth_contract), |home| quote!(#home));
     let adds = (!uses.is_empty()).then(|| {
         quote! {
-            fn uses(types: &mut ::lunarlight_moth_contract::Types) {
+            fn uses(types: &mut #home::Types) {
                 #(types.add::<#uses>();)*
             }
         }
     });
     Ok(quote! {
         #[automatically_derived]
-        impl ::lunarlight_moth_contract::Typed for #ident {
+        impl #home::Typed for #ident {
             const NAME: &'static str = #name;
             const SCHEMA: &'static str = #schema;
             #adds

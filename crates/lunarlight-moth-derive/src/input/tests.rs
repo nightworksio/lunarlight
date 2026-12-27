@@ -1,11 +1,12 @@
 use super::*;
-use crate::testing::{faults, refusal, tokens};
+use crate::testing::{faults, flat, one, refusal, tokens};
 
 const TEST: Derive = Derive {
     name: "Named",
     attribute: "column",
     words: &["name"],
     example: "name = \"…\"",
+    housed: false,
 };
 
 /// What a source that is no struct the derive reads is refused with, and
@@ -193,4 +194,65 @@ fn an_impl_is_handed_on_as_it_is_and_a_fault_as_an_error_of_the_compilers() {
     let fault = Error::new(proc_macro2::Span::call_site(), "write it by hand");
     let refused: String = handed(Err(fault)).to_string().split_whitespace().collect();
     assert_eq!(refused, "::core::compile_error!{\"writeitbyhand\"}");
+}
+
+/// The path a struct says the trait's crate by, or what it is refused with.
+fn home(source: &str) -> Result<Option<String>, Vec<(String, String)>> {
+    let housed = Derive {
+        housed: true,
+        ..TEST
+    };
+    let shape = Shape::read(tokens(source), &housed).map_err(faults)?;
+    Ok(shape.home.map(|home| flat(&quote::quote!(#home))))
+}
+
+#[test]
+fn a_struct_says_the_crate_its_trait_is_reached_by() {
+    for (said, path) in [
+        ("lunarlight_typed", "lunarlight_typed"),
+        ("::lunarlight_typed", "::lunarlight_typed"),
+        ("lunarlight::typed", "lunarlight::typed"),
+        ("crate::types", "crate::types"),
+    ] {
+        let source = format!("#[column(crate = \"{said}\",)]\nstruct Note {{ id: i64 }}");
+        assert_eq!(home(&source), Ok(Some(path.to_owned())), "{said}");
+    }
+    assert_eq!(home("#[columns]\nstruct Note { id: i64 }"), Ok(None));
+}
+
+#[test]
+fn a_crate_that_is_said_badly_or_twice_or_of_a_derive_that_takes_none_is_refused() {
+    let refused = |attributes: &str| home(&format!("{attributes}\nstruct Note {{ id: i64 }}"));
+    let says = "`crate` takes the path of the crate that holds the trait: write `crate = \"lunarlight_typed\"`";
+    for text in ["\"\"", "\"a b\"", "\"lunarlight-typed\""] {
+        let attribute = format!("#[column(crate = {text})]");
+        assert_eq!(refused(&attribute), Err(one(says, text)));
+    }
+    let twice = "#[column(crate = \"a\")] #[column(crate = \"b\")]";
+    assert_eq!(
+        refused(twice),
+        Err(one(
+            "`crate` is written twice on `Note`: write it once",
+            "#[column(crate = \"b\")]"
+        ))
+    );
+    let misplaced = "`#[column(…)]` is written on a field, and this one is on `Note`: move it to the field it is about";
+    for attribute in [
+        "#[column(name = \"notes\")]",
+        "#[column(crate)]",
+        "#[column(crate = 5)]",
+        "#[column(crate = \"a\", name = \"b\")]",
+        "#[column]",
+    ] {
+        assert_eq!(
+            refused(attribute),
+            Err(one(misplaced, attribute)),
+            "{attribute}"
+        );
+    }
+    let source = "#[column(crate = \"a\")]\nstruct Note { id: i64 }";
+    assert_eq!(
+        refusal(Shape::read(tokens(source), &TEST)),
+        one(misplaced, "#[column(crate = \"a\")]")
+    );
 }

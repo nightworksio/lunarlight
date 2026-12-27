@@ -14,6 +14,7 @@ pub(crate) const NAMED: Derive = Derive {
     attribute: "column",
     words: &["name", "optional"],
     example: "name = \"…\", optional",
+    housed: false,
 };
 
 /// One field, and the column it is read from.

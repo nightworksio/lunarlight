@@ -7,6 +7,7 @@ const TEST: Derive = Derive {
     attribute: "column",
     words: &["name", "optional", "least"],
     example: "name = \"…\"",
+    housed: false,
 };
 
 /// The words of the one field of a struct, written under `attributes`.

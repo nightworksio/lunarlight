@@ -18,6 +18,9 @@ pub(crate) struct Derive {
     pub(crate) words: &'static [&'static str],
     /// The attribute written well, for a message to show.
     pub(crate) example: &'static str,
+    /// Whether the struct itself may say, by `crate = "…"`, the crate the
+    /// trait is reached by.
+    pub(crate) housed: bool,
 }
 
 /// One word of an attribute: a key alone, or a key and the literal it is

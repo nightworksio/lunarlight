@@ -3320,6 +3320,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-schema",
  "lunarlight-sql",
+ "lunarlight-typed",
  "proc-macro2",
  "quote",
  "serde",

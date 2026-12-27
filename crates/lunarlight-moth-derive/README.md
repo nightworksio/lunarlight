@@ -132,6 +132,23 @@ The `impl` a derive writes names its trait by the crate's own name,
 so the application names that crate in its manifest under the name it
 is published by.
 
+`Typed` is `lunarlight-typed`'s, which the contract hands on. A program
+that is no application of Moth's says on each struct which crate it has
+the trait from:
+
+```rust
+use lunarlight_moth_derive::Typed;
+use lunarlight_typed::Typed;
+
+#[derive(Typed)]
+#[schema(crate = "lunarlight_typed")]
+struct City {
+    city: String,
+}
+
+assert_eq!(City::NAME, "City");
+```
+
 ## Moth
 
 A crate of [Moth](../../.docs/spec/moth.md), the framework built over
