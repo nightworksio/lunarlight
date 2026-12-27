@@ -58,6 +58,16 @@ impl<'a> Message<'a> {
         }
     }
 
+    /// The same message, with every argument its own: for one made of a
+    /// value that goes before it does.
+    #[must_use]
+    pub fn into_owned(self) -> Message<'static> {
+        Message {
+            said: self.said.into_owned(),
+            english: self.english,
+        }
+    }
+
     /// The English.
     #[must_use]
     pub fn english(&self) -> &str {

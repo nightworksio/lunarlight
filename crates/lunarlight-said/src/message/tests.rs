@@ -47,3 +47,24 @@ fn a_type_says_what_its_message_says() {
     assert_eq!(Closed(true).said(), Said::new("acme.closed.early"));
     assert_eq!(Closed(false).said().id(), "acme.closed.late");
 }
+
+struct Shut;
+
+crate::says!(Shut => Message::plain("acme.shut", "the shop is shut"));
+
+#[test]
+fn a_type_that_says_one_thing_names_its_message_beside_it() {
+    assert_eq!(Shut.to_string(), "the shop is shut");
+    assert_eq!(Shut.said(), Said::new("acme.shut"));
+}
+
+#[test]
+fn a_message_outlives_the_text_it_was_made_of() {
+    let owned = {
+        let name = "a".to_owned();
+        let message = Message::new("acme.a", format!("it is {name}"));
+        message.public("name", name.as_str()).into_owned()
+    };
+    assert_eq!(owned.to_string(), "it is a");
+    assert_eq!(owned.said(), Said::new("acme.a").public("name", "a"));
+}
