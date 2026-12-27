@@ -474,7 +474,6 @@ impl Flow for Resolve<'_> {
 /// the blob's, as storage holds no credential of the registry's; and one
 /// anywhere else, or with a login in it, is refused as
 /// [`Kind::Redirected`], at the origin it led to.
-#[derive(Debug)]
 struct Following {
     asking: Asking,
     method: Method,
@@ -487,6 +486,19 @@ struct Following {
     /// credential and no challenge to answer.
     stored: bool,
     hops: usize,
+}
+
+impl fmt::Debug for Following {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Following")
+            .field("asking", &self.asking)
+            .field("method", &self.method)
+            .field("url", &self.url.without_credentials())
+            .field("bound", &self.bound)
+            .field("stored", &self.stored)
+            .field("hops", &self.hops)
+            .finish()
+    }
 }
 
 impl Following {

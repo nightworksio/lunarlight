@@ -1,6 +1,7 @@
 //! One repository's requests to a registry, answering its challenge once
 //! and asking on with what it was given.
 
+use std::fmt;
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
@@ -71,7 +72,7 @@ pub struct Session {
 }
 
 /// A token service, as a `Bearer` challenge names it.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 struct Service {
     /// Where it is asked. A realm is a URL, and may carry what a service
     /// signs, so it is held as a secret.
@@ -82,6 +83,17 @@ struct Service {
     name: Option<String>,
     /// The scope the challenge named, where it is not the session's.
     scope: Option<String>,
+}
+
+impl fmt::Debug for Service {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Service")
+            .field("realm", &self.realm.without_credentials())
+            .field("origin", &self.origin)
+            .field("name", &self.name)
+            .field("scope", &self.scope)
+            .finish()
+    }
 }
 
 impl Session {

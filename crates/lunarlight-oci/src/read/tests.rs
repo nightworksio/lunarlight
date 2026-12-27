@@ -722,7 +722,9 @@ fn a_blob_redirected_is_followed_to_the_registry_with_its_credential_and_to_stor
     assert_eq!(url(&stored), "https://blobs.example/b?sig=s3cr3t");
     assert_eq!(header(&stored, "authorization"), None);
     assert_eq!(stored.most, Some(2));
-    assert!(!format!("{flow:?}").contains("s3cr3t"));
+    let shown = format!("{flow:?}");
+    assert!(!shown.contains("s3cr3t"), "{shown}");
+    assert!(shown.contains("stored: true, hops: 2"), "{shown}");
 }
 
 #[test]

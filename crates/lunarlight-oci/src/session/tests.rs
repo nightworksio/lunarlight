@@ -94,7 +94,9 @@ fn a_bearer_challenge_is_answered_with_an_anonymous_token() {
         again.headers.get("authorization").unwrap().redacted(),
         "Bearer [REDACTED:the registry's token]"
     );
-    assert!(!format!("{session:?}").contains("t0k"));
+    let shown = format!("{session:?}");
+    assert!(!shown.contains("t0k"), "{shown}");
+    assert!(shown.contains("Service { realm: "), "{shown}");
 }
 
 #[test]
