@@ -118,12 +118,12 @@ impl<C: WebSocket> WebSocket for Guarded<C> {
     }
 }
 
-/// Where it goes and what it allows, and nothing of the connection, which
-/// need not say anything of itself.
+/// Where it goes, without the query of a URL, and what it allows, and nothing
+/// of the connection, which need not say anything of itself.
 impl<C> fmt::Debug for Guarded<C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Guarded")
-            .field("place", &self.place)
+            .field("place", &self.place.without_credentials())
             .field("cleartext", &self.cleartext)
             .finish_non_exhaustive()
     }

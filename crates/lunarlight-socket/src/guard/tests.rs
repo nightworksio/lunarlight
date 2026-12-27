@@ -158,6 +158,12 @@ fn a_guard_shows_where_it_goes_and_nothing_of_the_connection() {
     let guarded = Guarded::stream(Kept::default(), &dial);
     assert_eq!(
         format!("{guarded:?}"),
-        "Guarded { place: SecretText([Plain(\"mail.example:465\")]), cleartext: false, .. }"
+        "Guarded { place: \"mail.example:465\", cleartext: false, .. }"
+    );
+    let handshake = Handshake::new("wss://gateway.example/?token=given");
+    let guarded = Guarded::socket(Kept::default(), &handshake);
+    assert_eq!(
+        format!("{guarded:?}"),
+        "Guarded { place: \"wss://gateway.example/?[REDACTED]\", cleartext: false, .. }"
     );
 }
