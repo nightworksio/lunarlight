@@ -25,10 +25,10 @@ pub(crate) fn answer(input: &Input) -> Json {
     let cursor = before.cursor();
     let most = input.most_pages.expect("the vector names the most pages");
     let pages = input.pages.as_deref().expect("the vector names pages");
-    let mut read = if input.whole == Some(true) {
-        ReadBack::whole(cursor, most)
-    } else {
-        ReadBack::new(cursor, most)
+    let mut read = match (input.whole, input.conditional) {
+        (Some(true), Some(true)) => ReadBack::whole(cursor, most).conditional(),
+        (Some(true), _) => ReadBack::whole(cursor, most),
+        _ => ReadBack::new(cursor, most),
     };
     let asked = read.asked(Request::new(
         Method::Get,

@@ -334,26 +334,26 @@
 //!
 //! A case of `poll/read/` is a listing read back by one poll. `input` has
 //! `cursor`, what the poll before left: `{ "etag", "last_modified", "mark",
-//! "seen" }`, each validator `null` where there is none, the mark an RFC
-//! 3339 timestamp or `null`, and the ids seen, newest first. It has
-//! `most_pages`, the most pages the poll reads, `remembered`, the most ids
-//! the cursor keeps, `whole`, where it is `true`, that the read is whole:
-//! it reads on whatever a page holds, a first poll's too, and asks for the
-//! first page with no validators; and `pages`, each page the listing
-//! answers in turn: `{ "status", "headers", "items", "after" }`, its items
-//! each an id and the time it was made or last changed as the page writes
-//! it, `null` where it writes none, and `after`, the page after it: `page`,
-//! the next in the list, `unfollowed`, one the caller does not follow, or
-//! `end`. The first page is weighed, and where it is a success each item it
-//! lists is asked whether it is fresh to the poll; while one says to read
-//! on, the page after it is named, and the read goes on to the page asked
-//! for, if any. `expect` is `{ "ok": { "asked", "pages", "changed", "cut",
-//! "newest", "found", "cursor" } }`: the headers the first page is asked
-//! with, in order, how many pages were weighed, whether the listing
-//! changed, whether the read was cut, the newest time an item read says,
-//! the ids of the items fresh to the poll, in the order the pages listed
-//! them, and the cursor the next poll reads with, as `cursor` writes one; a
-//! time in `expect` is its nanoseconds since 1970 in decimal, or `null`.
+//! "seen" }`, each validator `null` where there is none, the mark an RFC 3339
+//! timestamp or `null`, and the ids seen, newest first. It has `most_pages`,
+//! the most pages the poll reads, `remembered`, the most ids the cursor keeps,
+//! `whole`, where it is `true`, that the read is whole: it reads on whatever a
+//! page holds, a first poll's too, and asks for the first page with no
+//! validators, or with the cursor's where `conditional` is `true` beside it;
+//! and `pages`, each page the listing answers in turn: `{ "status", "headers",
+//! "items", "after" }`, its items each an id and the time it was made or last
+//! changed as the page writes it, `null` where it writes none, and `after`, the
+//! page after it: `page`, the next in the list, `unfollowed`, one the caller
+//! does not follow, or `end`. The first page is weighed, and where it is a
+//! success each item it lists is asked whether it is fresh to the poll; while
+//! one says to read on, the page after it is named, and the read goes on to the
+//! page asked for, if any. `expect` is `{ "ok": { "asked", "pages", "changed",
+//! "cut", "newest", "found", "cursor" } }`: the headers the first page is asked
+//! with, in order, how many pages were weighed, whether the listing changed,
+//! whether the read was cut, the newest time an item read says, the ids of the
+//! items fresh to the poll, in the order the pages listed them, and the cursor
+//! the next poll reads with, as `cursor` writes one; a time in `expect` is its
+//! nanoseconds since 1970 in decimal, or `null`.
 //!
 //! A case of `range/` is a byte range of RFC 9110 §14. Each byte's
 //! position and each length is written as its decimal digits, in its input

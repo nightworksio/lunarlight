@@ -58,6 +58,7 @@ pub(crate) struct Input {
     pub(crate) most_pages: Option<usize>,
     pub(crate) remembered: Option<usize>,
     pub(crate) whole: Option<bool>,
+    pub(crate) conditional: Option<bool>,
     pub(crate) pages: Option<Vec<crate::poll::Page>>,
     pub(crate) method: Option<String>,
     pub(crate) length: Option<String>,

@@ -143,6 +143,20 @@ impl Validators {
     pub fn asked(&self, request: Request) -> Request {
         request.conditional(self.etag(), self.last_modified())
     }
+
+    /// Whether `response`, the answer to a request [`asked`](Self::asked)
+    /// with these, says that nothing changed since them: a `304`, where
+    /// there is one of them to ask with.
+    ///
+    /// A server may answer `304` to a request that carried none. It says
+    /// nothing there: whoever holds nothing would take an empty copy, or an
+    /// old one, for the answer. So it is no success then, and a caller
+    /// refuses it as it refuses any other.
+    #[must_use]
+    pub const fn unchanged(&self, response: &Response) -> bool {
+        (self.etag.is_some() || self.last_modified.is_some())
+            && response.status == status::NOT_MODIFIED
+    }
 }
 
 /// One item a page of a listing lists, as a poll weighs it: its id, and
@@ -341,6 +355,9 @@ enum Until {
 #[derive(Clone, PartialEq, Eq)]
 pub struct ReadBack {
     before: Cursor,
+    /// What the first page is asked only for a change since: none where the
+    /// read is whole, unless the caller says so.
+    asked: Validators,
     most: usize,
     pages: usize,
     first: First,
@@ -368,6 +385,7 @@ impl ReadBack {
     #[must_use]
     pub fn new(before: Cursor, most_pages: usize) -> Self {
         Self {
+            asked: before.validators.clone(),
             before,
             most: most_pages.max(1),
             pages: 0,
@@ -403,27 +421,45 @@ impl ReadBack {
     /// fresh.
     ///
     /// The next cursor keeps the first page's validators all the same, as
-    /// they are harmless to a read that never asks with them. A caller
-    /// whose listing's first page does say whether anything changed, as a
-    /// listing held to what changed since the mark says where it is ordered
-    /// by time, asks for it with the cursor's own [`Cursor::asked`], and an
-    /// answer that nothing changed ends the read, as it ends any.
+    /// they are harmless to a read that never asks with them, and one that
+    /// is [`conditional`](Self::conditional) does.
     #[must_use]
     pub fn whole(before: Cursor, most_pages: usize) -> Self {
         Self {
             until: Until::End,
+            asked: Validators::none(),
             ..Self::new(before, most_pages)
         }
     }
 
+    /// The same read, asking for the first page only where it changed since
+    /// the poll before, as a read that is not whole asks: for a listing read
+    /// whole whose first page says all the same whether anything changed, as
+    /// one held to what changed since the mark says where it is ordered by
+    /// time.
+    #[must_use]
+    pub fn conditional(self) -> Self {
+        Self {
+            asked: self.before.validators.clone(),
+            ..self
+        }
+    }
+
     /// `request` for the first page, asking only for what changed since the
-    /// poll before, or as it is where the read is whole.
+    /// poll before, or as it is where the read is whole and not
+    /// [`conditional`](Self::conditional).
     #[must_use]
     pub fn asked(&self, request: Request) -> Request {
-        match self.until {
-            Until::Reached => self.before.asked(request),
-            Until::End => request,
-        }
+        self.asked.asked(request)
+    }
+
+    /// Whether `response`, the answer to the request for the first page,
+    /// says that nothing changed since the poll before, as
+    /// [`Validators::unchanged`] says of those the page was asked with: not
+    /// where it was asked with none, nor of a later page.
+    #[must_use]
+    pub fn unchanged(&self, response: &Response) -> bool {
+        self.first == First::Unread && self.asked.unchanged(response)
     }
 
     /// Weighs the page `response` answered, which lists `items`, and says
@@ -431,15 +467,16 @@ impl ReadBack {
     /// something, while no item the page lists is one it had read, or,
     /// where the read is whole, whatever the page lists.
     ///
-    /// A first page that answers that nothing changed ends the read, the
-    /// cursor kept as it was. A page that is no success ends it too, its
+    /// A first page that answers that nothing [changed](Self::unchanged)
+    /// ends the read, the cursor kept as it was. A page that is no success ends it too, its
     /// items passed over, for the caller to read as it reads any refusal;
     /// a later one cuts it, as what lies past it is left unread.
     pub fn page(&mut self, response: &Response, items: &[Stamped]) -> bool {
         let first = self.first == First::Unread;
+        let unchanged = self.unchanged(response);
         self.pages = self.pages.saturating_add(1);
         self.onward = false;
-        if first && response.status == status::NOT_MODIFIED {
+        if unchanged {
             self.first = First::Unchanged;
             return false;
         }

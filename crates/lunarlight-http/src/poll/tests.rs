@@ -252,10 +252,18 @@ fn a_later_page_that_is_no_success_cuts_the_read_and_keeps_the_cursor() {
     // changed, and its time would pass for what the failed page held.
     assert_eq!(read.cursor(500), before);
     // A later page that answers that nothing changed is a refusal like any
-    // other: only the first is asked so.
+    // other, whatever the read holds: only the first is asked so.
+    let before = Cursor::new(
+        Validators::given(Some("\"1\""), None),
+        before.mark(),
+        vec!["a".to_owned()],
+    );
     let mut read = ReadBack::new(before.clone(), 4);
+    let unchanged = answer(status::NOT_MODIFIED, None);
+    assert!(read.unchanged(&unchanged));
     assert!(read.page(&ok(), &listing(&["2026-01-05T00:00:00Z"])));
-    assert!(!read.page(&answer(status::NOT_MODIFIED, None), &[]));
+    assert!(!read.unchanged(&unchanged));
+    assert!(!read.page(&unchanged, &[]));
     assert!(read.changed());
     assert!(read.cut());
     assert_eq!(read.cursor(500), before);
@@ -491,12 +499,53 @@ fn a_whole_read_reads_past_an_id_seen_and_asks_with_no_validators() {
     assert!(first_poll.page(&ok(), &first));
     assert_eq!(first_poll.onward(After::<()>::End), None);
     assert!(!first_poll.cut());
-    // Where the caller asks with the cursor's validators, nothing changed
-    // ends the read.
-    let mut unchanged = ReadBack::whole(before.clone(), 4);
-    assert!(!unchanged.page(&answer(304, None), &[]));
-    assert!(!unchanged.changed());
-    assert_eq!(unchanged.cursor(500), before);
+}
+
+#[test]
+fn a_whole_read_that_is_conditional_ends_where_nothing_changed() {
+    let before = Cursor::new(
+        Validators::given(Some("\"1\""), Some("then")),
+        None,
+        vec!["v1".to_owned()],
+    );
+    let mut read = ReadBack::whole(before.clone(), 4).conditional();
+    assert_eq!(read.asked(request()), before.asked(request()));
+    assert!(!read.page(&answer(304, None), &[]));
+    assert!(!read.changed());
+    assert_eq!(read.cursor(500), before);
+    // It is whole all the same.
+    let mut read = ReadBack::whole(before, 4).conditional();
+    assert!(read.page(&ok(), &[Stamped::new("v1", None)]));
+}
+
+#[test]
+fn an_answer_that_nothing_changed_which_nobody_asked_for_is_a_refusal() {
+    let unasked = answer(status::NOT_MODIFIED, Some("\"f\""));
+    assert!(!Validators::none().unchanged(&unasked));
+    for held in [
+        Validators::given(Some("\"e\""), None),
+        Validators::given(None, Some("then")),
+    ] {
+        assert!(held.unchanged(&unasked));
+        assert!(!held.unchanged(&ok()));
+    }
+    // One holds no validators, and one asks with none.
+    let marked = marked("2026-01-01T00:00:00Z");
+    let held = Cursor::new(
+        Validators::given(Some("\"e\""), None),
+        None,
+        vec!["a".to_owned()],
+    );
+    for (before, mut read) in [
+        (marked.clone(), ReadBack::new(marked, 4)),
+        (held.clone(), ReadBack::whole(held, 4)),
+    ] {
+        assert!(!read.unchanged(&unasked));
+        assert!(!read.page(&unasked, &[]));
+        assert!(read.changed());
+        assert!(!read.cut());
+        assert_eq!(read.cursor(500), before);
+    }
 }
 
 #[test]
@@ -515,7 +564,8 @@ fn what_a_poll_found_is_its_items_its_next_cursor_and_how_the_read_went() {
     read.cut_short();
     assert!(read.cut());
     assert!(read.polled(Vec::<u8>::new(), 500).cut());
-    let mut unchanged = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4);
+    let held = Cursor::new(Validators::given(Some("\"1\""), None), None, Vec::new());
+    let mut unchanged = ReadBack::new(held, 4);
     unchanged.page(&answer(304, None), &[]);
     assert!(!unchanged.polled(Vec::<u8>::new(), 500).changed());
 }
