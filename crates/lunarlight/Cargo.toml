@@ -142,6 +142,7 @@ engines = [
 edges = [
   "cache",
   "claim",
+  "daemon",
   "egress",
   "files",
   "mailer",
@@ -196,6 +197,7 @@ config = ["dep:lunarlight-config"]
 crawl = ["dep:lunarlight-crawl"]
 crypto = ["dep:lunarlight-crypto", "lunarlight-crypto/password"]
 csv = ["dep:lunarlight-csv"]
+daemon = ["dep:lunarlight-daemon"]
 crypto-rustcrypto = [
   "dep:lunarlight-crypto-rustcrypto",
   "lunarlight-crypto-rustcrypto/ecdh",
@@ -315,6 +317,7 @@ problem = [
   "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
   "lunarlight-csv?/problem",
+  "lunarlight-daemon?/problem",
   "lunarlight-doctor?/problem",
   "lunarlight-egress?/problem",
   "lunarlight-egress-reqwest?/problem",
@@ -458,6 +461,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-crypto-webcrypto = { workspace = true, optional = true }
+lunarlight-daemon = { workspace = true, optional = true }
 lunarlight-directive = { workspace = true, optional = true }
 lunarlight-dom = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }

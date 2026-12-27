@@ -56,8 +56,8 @@ pub enum Layer {
     /// in the person's browser and names none of them; a rank above them
     /// `cache`, which keeps its values through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
-    /// `signin`, over `store`, `claim`, over `files`, the runtime adapters of
-    /// `egress`, `store`
+    /// `signin`, over `store`, `claim` and `daemon`, over `files`, the
+    /// runtime adapters of `egress`, `store`
     /// and `files`, the two crates of what the backends over one database
     /// share, and `native`, what the native adapters share; above those the
     /// adapters that name `native` or a database's crate, `store-js`, the

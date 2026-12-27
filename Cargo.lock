@@ -1838,6 +1838,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-crypto-webcrypto",
  "lunarlight-csv",
+ "lunarlight-daemon",
  "lunarlight-directive",
  "lunarlight-doctor",
  "lunarlight-dom",
@@ -2441,6 +2442,24 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-daemon"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-config",
+ "lunarlight-crypto",
+ "lunarlight-csv",
+ "lunarlight-files",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-xml",
  "serde",
  "serde_json",
 ]
@@ -4165,6 +4184,7 @@ dependencies = [
  "lunarlight-claim",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-daemon",
  "lunarlight-egress",
  "lunarlight-encoding",
  "lunarlight-files",

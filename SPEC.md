@@ -261,7 +261,7 @@ L3 edges     .0 egress · pace · store · files · open
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow
-                claim
+                claim · daemon
                 mailer · signin
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite · signin-mailer
@@ -334,7 +334,8 @@ What stands above another in its own layer, and why:
   second. `store-d1`, `store-deno-kv` and `store-durable-object` use
   `store-js`, the glue they share.
 - **L3, over `files`.** `claim` keeps a lock between processes in files,
-  through their port.
+  through their port. `daemon` writes the definition of a program that
+  systemd, launchd or Task Scheduler keeps running through it too.
 - **L3, over `pace` and `store`.** `queue` has a message tried again by the
   rule `pace` decides failed work by, and keeps its marks and its table
   through `store`, `sql` runs its statements and its migrations over it,
@@ -451,7 +452,8 @@ Each layer's components are described in a file of their own:
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
-  `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`, `queue`,
+  `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
+  `daemon`, `queue`,
   `sql`, `workflow`, `mailer`, `signin`,
   `signin-mailer`, `webhook-sender`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.

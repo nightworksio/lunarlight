@@ -643,6 +643,10 @@ pub(super) const ROWS: &[Component] = &[
         2,
         adapter("lunarlight-claim-std", Layer::Edges, "lunarlight-claim"),
     ),
+    // A program a machine's manager keeps running: its definition is
+    // written through `files`' port, a rank below it, and marked as
+    // `config` marks a file that is wholly the caller's.
+    at(1, core("lunarlight-daemon", Layer::Edges)),
     // Messages of an application's own type, tried again by the rule `pace`
     // decides failed work by, and marked as done in `store`'s keys and
     // values or kept in a table of its SQL. Its table is tested over SQLite,

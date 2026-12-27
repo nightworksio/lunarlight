@@ -310,6 +310,9 @@ pub use lunarlight_cache as cache;
 #[cfg(feature = "claim")]
 pub use lunarlight_claim as claim;
 
+#[cfg(feature = "daemon")]
+pub use lunarlight_daemon as daemon;
+
 #[cfg(feature = "egress")]
 pub use lunarlight_egress as egress;
 

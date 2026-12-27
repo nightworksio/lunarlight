@@ -14,7 +14,8 @@
 //!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`], [`FakeObjects`] and
 //!   [`FakeKept`] do what their port says, in memory, and [`FakeKept`] can
 //!   be told to fail or to lose its writes to another process.
-//!   [`FakePresence`] says whether the holder of a claim lives.
+//!   [`FakePresence`] says whether the holder of a claim lives, and
+//!   [`FakeCommands`] answers for a manager of programs.
 //!   [`FakeSender`] keeps each message a queue is sent, [`FakeInstances`]
 //!   each instance of a workflow it is asked to start, and [`FakeJournal`]
 //!   the record of each step. [`FakeAccounts`] and [`FakeAddresses`] hold
@@ -129,6 +130,7 @@
 #[cfg(any(
     feature = "claim",
     feature = "crypto",
+    feature = "daemon",
     feature = "egress",
     feature = "files",
     feature = "http",
@@ -145,6 +147,8 @@
 mod awaited;
 #[cfg(feature = "store-spin")]
 mod bucket;
+#[cfg(feature = "daemon")]
+mod commands;
 pub mod conformance;
 mod crc;
 #[cfg(feature = "crypto")]
@@ -162,6 +166,7 @@ pub mod golden;
     feature = "claim",
     feature = "clock",
     feature = "crypto",
+    feature = "daemon",
     feature = "egress",
     feature = "files",
     feature = "http",
@@ -251,6 +256,8 @@ mod testing;
 
 #[cfg(feature = "store-spin")]
 pub use bucket::FakeBucket;
+#[cfg(feature = "daemon")]
+pub use commands::FakeCommands;
 pub use crc::crc32;
 #[cfg(feature = "crypto")]
 pub use crypto::FakeCrypto;

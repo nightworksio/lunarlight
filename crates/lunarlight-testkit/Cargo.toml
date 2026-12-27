@@ -20,6 +20,7 @@ default = [
     "claim",
     "clock",
     "crypto",
+    "daemon",
     "described",
     "egress",
     "files",
@@ -64,6 +65,8 @@ component = ["dep:wasip2"]
 silent = []
 # A coded body's header is read as the crate that codes for real reads it.
 crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
+# A manager's program, which answers as a test says.
+daemon = ["dep:lunarlight-daemon"]
 # The values a vector describes rather than writes out, read back from the
 # JSON an answer is, and the bytes it writes in base64.
 described = ["dep:serde_json"]
@@ -126,6 +129,7 @@ lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-claim = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
+lunarlight-daemon = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 # The bytes a vector writes in hex and in base64, read and written as every
 # component reads and writes them.
