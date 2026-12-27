@@ -2,7 +2,7 @@
 # The gates of the C ABI, `bindings/c`, that the workspace's own do not
 # run (SPEC 2.3). Its tests and its vectors run with the workspace's.
 #
-# usage: c.sh [header|native|wasm|miri]...
+# usage: c.sh [header|native|wasm|miri|apple]...
 #   header  writes bindings/c/lunarlight.h again with the cbindgen
 #           .github/tools.json pins, and fails where it differs from the
 #           header that is committed. `c.sh write` writes it and stops.
@@ -13,11 +13,14 @@
 #   miri    runs the crate's tests under Miri, on the nightly nightly.sh
 #           pins, which finds undefined behaviour in what its unsafe
 #           blocks read and free.
-#   Without a step, every one but `write`.
+#   apple   builds it as a static library for each of Apple's platforms, in
+#           target/apple/<platform>, which swift.sh packs. It needs a Mac.
+#   Without a step, every one but `write` and `apple`.
 #
-# `native` and `wasm` build every component, or those LUNARLIGHT_C_FEATURES
-# names, the crate's features with commas between them, for a library that
-# carries no more than its language or its application uses.
+# `native`, `wasm` and `apple` build every component, or those
+# LUNARLIGHT_C_FEATURES names, the crate's features with commas between
+# them, for a library that carries no more than its language or its
+# application uses.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -122,6 +125,33 @@ print(f"c: {sys.argv[1]} imports nothing")
 PY
 }
 
+# The oldest systems a library is built for, which the platforms of
+# packages/swift/Package.swift name too (test_swift_engine.py). The archives
+# are rustc's, which dates nothing in one, and lipo puts those of a platform
+# side by side, so the same commit and toolchain write the same bytes.
+apple() {
+  local features platform triples triple
+  read -ra features <<<"$(carrying)"
+  remapped
+  export MACOSX_DEPLOYMENT_TARGET=13.0 IPHONEOS_DEPLOYMENT_TARGET=16.0
+  # Nothing in the loop reads the list it goes through.
+  while read -r platform triples; do
+    local archives=()
+    for triple in $triples; do
+      rustup target add "$triple" </dev/null
+      cargo rustc --locked -p lunarlight-c --release ${features[@]+"${features[@]}"} \
+        --target "$triple" --crate-type staticlib </dev/null
+      archives+=("target/${triple}/release/liblunarlight_c.a")
+    done
+    mkdir -p "target/apple/${platform}"
+    xcrun lipo -create "${archives[@]}" -output "target/apple/${platform}/liblunarlight_c.a"
+  done <<'PLATFORMS'
+ios aarch64-apple-ios
+simulator aarch64-apple-ios-sim x86_64-apple-ios
+macos aarch64-apple-darwin x86_64-apple-darwin
+PLATFORMS
+}
+
 miri() {
   local toolchain
   toolchain="$(.github/scripts/nightly.sh)"
@@ -137,7 +167,7 @@ fi
 for step in "${steps[@]}"; do
   case "$step" in
     write) written "$header" ;;
-    header | native | wasm | miri)
+    header | native | wasm | miri | apple)
       echo "c: ${step}"
       "$step"
       ;;

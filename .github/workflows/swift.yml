@@ -1,0 +1,56 @@
+# The Swift package on Apple's systems (SPEC 2.3): the engine built for iOS,
+# its simulator and macOS and packed as the XCFramework the package links,
+# the package's tests on a Mac under AddressSanitizer, every module built for
+# an iPhone and a simulator, what each module adds to an application, in the
+# run's summary, and the package written as it is published (swift.sh).
+# `just swift` runs the same.
+#
+# A minute of a Mac costs ten of a Linux runner, so this runs only where a
+# change touches the package, the C ABI or how either is built. Every other
+# change to a component is asked of the package on Linux, by the c job of
+# ci.yml, which answers every vector there. Nothing is published here.
+name: swift
+
+on:
+  pull_request:
+    paths: &paths
+      - packages/swift/**
+      - bindings/c/**
+      - .github/scripts/c.sh
+      - .github/scripts/swift.sh
+      - .github/scripts/swift_engine.py
+      - .github/workflows/swift.yml
+      - rust-toolchain.toml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request pushed again cancels the run on its old head. A push to main
+# is grouped by its own run, so it never cancels one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  apple:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Nothing is cached: the crates build on a handful of others, and five
+      # targets of them would push the caches other jobs read out.
+      - run: .github/scripts/swift.sh engine
+      - run: .github/scripts/swift.sh sizes
+      - run: .github/scripts/swift.sh vectors uncovered
+      - run: .github/scripts/swift.sh ios
+      - run: .github/scripts/swift.sh package "${RUNNER_TEMP}/lunarlight-swift"

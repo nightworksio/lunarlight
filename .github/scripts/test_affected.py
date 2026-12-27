@@ -208,21 +208,23 @@ class Suites(unittest.TestCase):
         self.assertEqual(suites(["bindings/php/src/lib.rs"]), rules | {"php", "php-platforms"})
         self.assertEqual(suites(["packages/python/uv.lock"]), rules | {"python", "wheels"})
         self.assertEqual(suites(["packages/go/doc.go"]), rules | {"go"})
+        self.assertEqual(suites(["packages/swift/hls/Playlist.swift"]), rules | {"c"})
         self.assertEqual(suites(["standalone/lunarlight-moth-fastly/src/lib.rs"]), rules | {"moth-hosts"})
         self.assertEqual(suites(["fuzz/Cargo.lock"]), rules)
 
     def test_a_vector_reaches_every_language_that_answers_it(self):
         found = suites(["vectors/locale/a.json"], "crate lunarlight-locale\nts locale\nvectors locale\n")
-        self.assertLessEqual({"vectors", "ts", "php", "python", "go"}, found)
+        self.assertLessEqual({"vectors", "ts", "php", "python", "go", "c"}, found)
         found = suites(["vectors/codegen/a.json"], "crate lunarlight-codegen\nvectors codegen\n")
         self.assertIn("php", found)
-        self.assertFalse({"go", "python"} & found, "neither has a package of it")
+        self.assertFalse({"go", "python", "c"} & found, "none has a package of it")
 
-    def test_every_component_go_and_python_read_vectors_of_has_a_directory(self):
+    def test_every_component_go_python_and_swift_read_vectors_of_has_a_directory(self):
         for packages, reading in (("packages/go", r'\bvectors\.(?:Read|Files)\(t, "([a-z]+)"'),
-                                  ("packages/python", r'\b(?:files|read|shared)\("([a-z]+)"')):
-            files = [path for path in (ROOT / packages).rglob("*") if path.suffix in (".go", ".py") and
-                     not {".venv", "node_modules"} & set(path.parts)]
+                                  ("packages/python", r'\b(?:files|read|shared)\("([a-z]+)"'),
+                                  ("packages/swift", r'\bVectors\.(?:read|files)\("([a-z]+)"')):
+            files = [path for path in (ROOT / packages).rglob("*") if path.suffix in (".go", ".py", ".swift") and
+                     not {".venv", "node_modules", ".build"} & set(path.parts)]
             read = {f"vectors/{name}/" for path in files for name in re.findall(reading, path.read_text())
                     if (ROOT / "vectors" / name).is_dir()}
             with self.subTest(packages=packages):

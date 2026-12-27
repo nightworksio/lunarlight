@@ -99,8 +99,8 @@ BINDINGS = {"bridge", "c", "wasm"}
 # What the workspace's crates neither build from nor carry: the workspaces
 # of their own and the packages of the other languages. Their own suites
 # read them, and so do the architecture rules, the tests of RULES.
-APART = ("bindings/php/", "bindings/python/", "packages/php/", "packages/python/", "packages/go/", "fuzz/",
-         STANDALONE)
+APART = ("bindings/php/", "bindings/python/", "packages/php/", "packages/python/", "packages/go/",
+         "packages/swift/", "fuzz/", STANDALONE)
 RULES = "lunarlight-arch"
 # A workflow no suite but its own is run by. ci.yml and the kit's are every
 # suite's.
@@ -291,6 +291,8 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         "php-platforms": carried(reach, root, php),
         "wheels": carried(reach, root, python),
         "go": under(reach, "packages/go/", *answered(root, "packages/go")),
+        # The Swift package's tests link the library this job builds.
+        "c": under(reach, "packages/swift/", *answered(root, "packages/swift")),
         # The extension answers every component's vectors.
         "php": carried(reach, root, php) or under(reach, "vectors/"),
         "python": carried(reach, root, python) or under(reach, *answered(root, "packages/python")),

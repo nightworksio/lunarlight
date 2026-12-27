@@ -441,6 +441,15 @@ python *STEPS:
 go *STEPS:
     .github/scripts/go.sh {{STEPS}}
 
+# Not part of `ci`, and part of CI: it needs Swift 6.3, or Docker with
+# `just swift container fmt vectors`, and the Rust toolchain the engine is
+# built with. swift.sh names the steps: `just swift engine vectors` builds the
+# engine and runs the tests. A Mac needs Xcode.
+
+# The Swift package: its engine built, and its gates.
+swift *STEPS:
+    .github/scripts/swift.sh {{STEPS}}
+
 # The shared vectors through every implementation that exists.
 vectors:
     vectors/run.sh
