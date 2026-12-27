@@ -248,7 +248,7 @@ impl Handshake {
     }
 
     /// What a dump shows: its URL withheld, the names of its headers, its
-    /// sub-protocols, its bound and whether it allows cleartext.
+    /// sub-protocols, a credential in one withheld, its bound and whether it allows cleartext.
     ///
     /// # Errors
     ///
@@ -259,7 +259,8 @@ impl Handshake {
         shown.insert("url", handshake.url.without_credentials())?;
         let names = handshake.headers.iter().map(|(name, _)| name.clone());
         shown.insert("headers", names.collect::<Vec<_>>())?;
-        shown.insert("protocols", handshake.protocols.clone())?;
+        let protocols = lunarlight_http::withheld::shown_protocols(&handshake.protocols);
+        shown.insert("protocols", protocols)?;
         shown.insert("most", whole(handshake.most))?;
         shown.insert("cleartext", handshake.cleartext)?;
         Ok(shown)

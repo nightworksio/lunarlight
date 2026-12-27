@@ -264,6 +264,14 @@ final class SocketClassesTest extends TestCase
         self::assertFalse(new Handshake('wss://example.com/')->cleartext);
     }
 
+    public function testADumpOfAHandshakeShowsNoKeyGivenAsASubProtocol(): void
+    {
+        $handshake = new Handshake('wss://example.com/')->protocol('realtime')->protocol('api-key.given');
+
+        self::assertSame(['realtime', 'api-key.[REDACTED]'], $handshake->__debugInfo()['protocols']);
+        self::assertSame(['realtime', 'api-key.given'], $handshake->protocols);
+    }
+
     public function testAHandshakeTakesTheWebUrlAPolicySpelledAnew(): void
     {
         $handshake = new Handshake('ws://example.com/a')->atWeb(new Secret('https://example.org/b?t=1'));
