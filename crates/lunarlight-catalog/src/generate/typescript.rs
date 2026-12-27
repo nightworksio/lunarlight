@@ -1,0 +1,196 @@
+//! A module of a TypeScript package, over `@nightworksio/lunarlight-said`.
+
+use lunarlight_codegen::{Indent, Language, Place, Quote, Style, Writer};
+use lunarlight_said::Marking;
+
+use super::sentence::{How, Piece, Sentence, When};
+use super::{Told, camel, doc};
+use crate::{ArgumentKind, Entry};
+
+/// The comment at the head of the module.
+const HEAD: &str = concat!(
+    "What this package says to a person, each message a function of its arguments.\n",
+    "\n",
+    "Written from the crate's `messages/en.toml` by `lunarlight-check messages --write`, and never by\n",
+    "hand: a test fails where the two differ.",
+);
+
+/// The names a module or a function has of its own, which no argument has.
+const OWN: [&str; 2] = ["said", "given"];
+
+pub(super) fn module(told: &[&Told<'_>]) -> String {
+    let mut writer = Writer::indented(Language::TypeScript, Indent::Spaces(4));
+    writer
+        .comment(HEAD)
+        .blank()
+        .line("import * as said from '@nightworksio/lunarlight-said';");
+    for one in told {
+        writer.blank();
+        function(&mut writer, one);
+    }
+    writer.finish()
+}
+
+fn function(writer: &mut Writer, one: &Told<'_>) {
+    let (id, entry) = (literal(&one.id), one.entry);
+    let Sentence { chosen, otherwise } = &one.sentence;
+    let parameters: Vec<String> = entry
+        .arguments()
+        .iter()
+        .map(|argument| format!("{}: {}", variable(argument.name()), ty(argument.kind())))
+        .collect();
+    writer.doc(&doc(one)).open(&format!(
+        "export function {}({}): said.Message {{",
+        Language::TypeScript.unreserved(&camel(entry.id()), Place::Function),
+        parameters.join(", ")
+    ));
+    let message = |pieces: &[Piece]| format!("return new said.Message({id}, {}", english(pieces));
+    if chosen.is_empty() && entry.arguments().is_empty() {
+        writer.line(&format!("{});", message(otherwise)));
+    } else if chosen.is_empty() {
+        writer.open(&format!("{}, [", message(otherwise)));
+        given(writer, entry);
+        writer.close("]);");
+    } else {
+        writer.open("const given = [");
+        given(writer, entry);
+        writer.close("];");
+        for (when, pieces) in chosen {
+            let asked: Vec<String> = when.iter().map(condition).collect();
+            writer.open(&format!("if ({}) {{", asked.join(" && ")));
+            writer
+                .line(&format!("{}, given);", message(pieces)))
+                .close("}");
+        }
+        writer.line(&format!("{}, given);", message(otherwise)));
+    }
+    writer.close("}");
+}
+
+/// A line for each argument, given under its name.
+fn given(writer: &mut Writer, entry: &Entry) {
+    for argument in entry.arguments() {
+        let marked = match argument.marking() {
+            Marking::Public => "publicly",
+            Marking::Private => "privately",
+        };
+        let name = variable(argument.name());
+        let value = match argument.kind() {
+            ArgumentKind::Text => format!("said.text({name})"),
+            ArgumentKind::Whole => format!("said.whole({name})"),
+            ArgumentKind::Lasting => format!("said.lasting({name})"),
+            ArgumentKind::Bytes => format!("said.bytes({name})"),
+            ArgumentKind::List => format!("said.list({name})"),
+            ArgumentKind::Name => format!("said.name({name})"),
+            ArgumentKind::Message => format!("said.nested({name}.said)"),
+            ArgumentKind::Decimal | ArgumentKind::Instant => name,
+        };
+        writer.line(&format!(
+            "said.{marked}({}, {value}),",
+            literal(argument.name())
+        ));
+    }
+}
+
+const fn ty(kind: ArgumentKind) -> &'static str {
+    match kind {
+        ArgumentKind::Text | ArgumentKind::Name => "string",
+        ArgumentKind::Whole => "number | bigint",
+        ArgumentKind::Lasting | ArgumentKind::Bytes => "number",
+        ArgumentKind::List => "readonly string[]",
+        ArgumentKind::Decimal => "said.Decimal",
+        ArgumentKind::Instant => "said.Instant",
+        ArgumentKind::Message => "said.Message",
+    }
+}
+
+fn condition(when: &When) -> String {
+    match when {
+        When::Exactly(name, number) => format!("String({}) === '{number}'", variable(name)),
+        When::One(name) => format!("said.one({})", variable(name)),
+        When::Many(name) => format!("said.many({})", variable(name)),
+        When::Is(name, _, text) => format!("{} === {}", variable(name), literal(text)),
+    }
+}
+
+/// The name of the argument `name` in the function: one that is taken, or
+/// that the language keeps, has a `_` after it.
+fn variable(name: &str) -> String {
+    let cased = camel(name);
+    if OWN.contains(&cased.as_str()) {
+        format!("{cased}_")
+    } else {
+        Language::TypeScript
+            .unreserved(&cased, Place::Variable)
+            .into_owned()
+    }
+}
+
+fn literal(text: &str) -> String {
+    Language::TypeScript.literal(text, Style::default().prefer(Quote::Single))
+}
+
+/// The expression that writes a sentence as a string: a literal of words
+/// alone, a value alone as it is, and a template of anything else.
+fn english(pieces: &[Piece]) -> String {
+    match pieces {
+        [Piece::Value(name, ArgumentKind::Whole, How::Plain)] => {
+            return format!("String({})", variable(name));
+        }
+        [Piece::Value(name, kind, how)] => return value(name, *kind, *how),
+        _ => {}
+    }
+    let mut template = String::new();
+    let mut words = String::new();
+    for piece in pieces {
+        match piece {
+            Piece::Words(said) => {
+                words.push_str(said);
+                template.push_str(&within(said));
+            }
+            Piece::Value(name, kind, how) => {
+                template.push_str("${");
+                template.push_str(&value(name, *kind, *how));
+                template.push('}');
+            }
+        }
+    }
+    if pieces.iter().all(|piece| matches!(piece, Piece::Words(_))) {
+        literal(&words)
+    } else {
+        format!("`{template}`")
+    }
+}
+
+/// `words` within a template: each character as a literal escapes it but a
+/// quote, which is itself there, and each that would end the template or
+/// open a value escaped besides.
+fn within(words: &str) -> String {
+    let mut written = String::new();
+    for character in words.chars() {
+        match character {
+            '\'' | '"' => written.push(character),
+            _ => {
+                let quoted = literal(character.encode_utf8(&mut [0; 4]));
+                written.push_str(quoted.trim_matches('\''));
+            }
+        }
+    }
+    written.replace('`', "\\`").replace("${", "\\${")
+}
+
+/// The value of the argument `name`, which is a `kind`, as a sentence
+/// writes it.
+fn value(name: &str, kind: ArgumentKind, how: How) -> String {
+    let read = variable(name);
+    match (how, kind) {
+        (How::Quoted, _) => format!("said.quoted({read})"),
+        (How::Grouped, _) => format!("said.grouped({read})"),
+        (How::Plain, ArgumentKind::Lasting) => format!("said.seconds({read})"),
+        (How::Plain, ArgumentKind::Bytes) => format!("said.sized({read})"),
+        (How::Plain, ArgumentKind::List) => format!("said.listed({read})"),
+        (How::Plain, ArgumentKind::Decimal | ArgumentKind::Instant) => format!("{read}.value"),
+        (How::Plain, ArgumentKind::Message) => format!("{read}.english"),
+        (How::Plain, _) => read,
+    }
+}

@@ -3,6 +3,7 @@ lunarlight-redact
 lunarlight-webhook
 lunarlight-statement
 lunarlight-messageformat
+lunarlight-catalog
 lunarlight-facts
 lunarlight-markdown
 lunarlight-prose

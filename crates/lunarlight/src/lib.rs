@@ -217,6 +217,9 @@ pub use lunarlight_aws as aws;
 #[cfg(feature = "browser")]
 pub use lunarlight_browser as browser;
 
+#[cfg(feature = "catalog")]
+pub use lunarlight_catalog as catalog;
+
 #[cfg(feature = "chat")]
 pub use lunarlight_chat as chat;
 

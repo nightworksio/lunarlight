@@ -20,7 +20,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 116);
+    assert_eq!(core.len(), 117);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -41,6 +41,7 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-webhook",
             "lunarlight-statement",
             "lunarlight-messageformat",
+            "lunarlight-catalog",
             "lunarlight-facts",
             "lunarlight-markdown",
             "lunarlight-prose",
@@ -393,7 +394,12 @@ fn no_crate_is_listed_twice() {
 
 #[test]
 fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer() {
-    for component in COMPONENTS {
+    // What the tooling lists is what its own tests hold the workspace with, of
+    // whichever layer.
+    let of_a_layer = COMPONENTS
+        .iter()
+        .filter(|component| component.role != Role::Tooling);
+    for component in of_a_layer {
         let adapted = match component.role {
             Role::Adapter { of } => Some(of),
             Role::Core | Role::Host | Role::Tooling => None,
@@ -493,6 +499,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
     assert_eq!(
         ranked(Layer::Engines),
         [
+            ("catalog", 1),
             ("aws-lambda", 1),
             ("gateway", 1),
             ("llm-workers", 1),

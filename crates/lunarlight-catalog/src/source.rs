@@ -1,0 +1,206 @@
+//! The messages in English: `en.toml`.
+
+use lunarlight_crypto::Hash;
+use lunarlight_encoding::encode_hex;
+use lunarlight_said::Marking;
+
+use crate::read::{File, Table, named};
+use crate::{Error, ErrorKind, Limits};
+
+/// What an argument is, by the word a catalog writes: the kinds of
+/// `lunarlight_said::Argument`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ArgumentKind {
+    /// A text, which is written as it is.
+    Text,
+    /// A whole number.
+    Whole,
+    /// A decimal, as it is written.
+    Decimal,
+    /// An instant.
+    Instant,
+    /// A length of time.
+    Lasting,
+    /// A size in bytes.
+    Bytes,
+    /// Several texts.
+    List,
+    /// A name of a closed set, which no language translates.
+    Name,
+    /// Another message.
+    Message,
+}
+
+// `ArgumentKind::named`, by the word a catalog writes.
+lunarlight_named::named!(ArgumentKind);
+
+impl ArgumentKind {
+    /// Every kind.
+    pub const ALL: [Self; 9] = [
+        Self::Text,
+        Self::Whole,
+        Self::Decimal,
+        Self::Instant,
+        Self::Lasting,
+        Self::Bytes,
+        Self::List,
+        Self::Name,
+        Self::Message,
+    ];
+
+    /// The word a catalog writes.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Whole => "whole",
+            Self::Decimal => "decimal",
+            Self::Instant => "instant",
+            Self::Lasting => "lasting",
+            Self::Bytes => "bytes",
+            Self::List => "list",
+            Self::Name => "name",
+            Self::Message => "message",
+        }
+    }
+}
+
+/// An argument a message declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declared {
+    name: String,
+    kind: ArgumentKind,
+    marking: Marking,
+}
+
+impl Declared {
+    /// The name the message knows it by.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// What it is.
+    #[must_use]
+    pub const fn kind(&self) -> ArgumentKind {
+        self.kind
+    }
+
+    /// Whether whoever reads the message may see it. A catalog says so of
+    /// every argument, and one that does not is refused.
+    #[must_use]
+    pub const fn marking(&self) -> Marking {
+        self.marking
+    }
+}
+
+/// A message in English, as `en.toml` has it:
+///
+/// ```toml
+/// [tag.too_long]
+/// note = "A language tag, such as nl-BE, was longer than one is read."
+/// message = "the language tag is longer than {$most :integer useGrouping=never} bytes"
+/// arguments.most = { kind = "whole", shown = "public" }
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    id: String,
+    note: String,
+    message: String,
+    arguments: Vec<Declared>,
+}
+
+impl Entry {
+    /// Its id, without the prefix of the catalog: `tag.too_long`.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// What a translator is told of it: where it is said, and of what.
+    #[must_use]
+    pub fn note(&self) -> &str {
+        &self.note
+    }
+
+    /// The message, in `MessageFormat` 2.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// The arguments it declares, in the order they are given in.
+    #[must_use]
+    pub fn arguments(&self) -> &[Declared] {
+        &self.arguments
+    }
+
+    /// What a translation of it says it was made from: [`source_of`] its
+    /// message.
+    #[must_use]
+    pub fn source(&self) -> String {
+        source_of(&self.message)
+    }
+}
+
+/// How many bytes of the hash of a message a translation names it by.
+const SOURCE_BYTES: usize = 8;
+
+/// What a translation of the English `message` writes as its `source`: the
+/// first 16 digits of the message's SHA-256, in hexadecimal. A message that
+/// is reworded has another, so a translation made from the old words is
+/// found.
+///
+/// ```
+/// assert_eq!(lunarlight_catalog::source_of(""), "e3b0c44298fc1c14");
+/// ```
+#[must_use]
+pub fn source_of(message: &str) -> String {
+    let mut digest = Hash::Sha256.digest(message.as_bytes());
+    digest.truncate(SOURCE_BYTES);
+    encode_hex(&digest)
+}
+
+/// The messages `file` holds.
+pub(crate) fn read(file: File<'_>, limits: Limits) -> Result<Vec<Entry>, Error> {
+    let root = file.root(limits)?;
+    let mut entries = Vec::new();
+    Table::of(file, Vec::new(), &root)?.messages(limits, &entry, &mut entries)?;
+    Ok(entries)
+}
+
+fn entry(table: &Table<'_>) -> Result<Entry, Error> {
+    table.only(&["note", "message", "arguments"])?;
+    let arguments = table.tables("arguments")?;
+    Ok(Entry {
+        id: table.path().join("."),
+        note: table.needed("note")?.to_owned(),
+        message: table.needed("message")?.to_owned(),
+        arguments: arguments
+            .iter()
+            .map(|(name, table)| declared(name, table))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+fn declared(name: &str, table: &Table<'_>) -> Result<Declared, Error> {
+    table.only(&["kind", "shown"])?;
+    if !named(name) {
+        return Err(table.refused(ErrorKind::BadName));
+    }
+    let kind = ArgumentKind::named(table.needed("kind")?);
+    let marking = match table.needed("shown")? {
+        "public" => Marking::Public,
+        "private" => Marking::Private,
+        _ => return Err(table.error(ErrorKind::UnknownWord, "shown")),
+    };
+    Ok(Declared {
+        name: name.to_owned(),
+        kind: kind.ok_or_else(|| table.error(ErrorKind::UnknownWord, "kind"))?,
+        marking,
+    })
+}
+
+#[cfg(test)]
+mod tests;

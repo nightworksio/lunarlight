@@ -1,0 +1,93 @@
+# Every shape a message is written as code in.
+
+[plain.closed]
+note = "Said on the door."
+message = "it's \\{closed\\}: \"until\" `eight` $\\{soon\\} \\\\"
+
+[plain.literal]
+note = "Two lines of note.\nThe second."
+message = "a {|literal|} stands"
+
+[value.words]
+note = "An argument of each kind that is a text or some of them."
+message = "{$text}, {$quoted :lunarlight:quoted}, {$list}, {$name} and {$because}"
+arguments.text = { kind = "text", shown = "public" }
+arguments.quoted = { kind = "text", shown = "private" }
+arguments.list = { kind = "list", shown = "public" }
+arguments.name = { kind = "name", shown = "public" }
+arguments.because = { kind = "message", shown = "private" }
+
+[value.numbers]
+note = "An argument of each kind that is a number or a time."
+message = "{$whole}, {$digits :integer useGrouping=never}, {$decimal}, {$instant}, {$lasting} and {$bytes}"
+arguments.whole = { kind = "whole", shown = "public" }
+arguments.digits = { kind = "whole", shown = "public" }
+arguments.decimal = { kind = "decimal", shown = "public" }
+arguments.instant = { kind = "instant", shown = "public" }
+arguments.lasting = { kind = "lasting", shown = "public" }
+arguments.bytes = { kind = "bytes", shown = "public" }
+
+[value.braces]
+note = "Words that hold what a template and a format string open with, and an argument Rust keeps the name of."
+message = "\\{{$type}\\} `$\\{{$english}\\}` \\\\ \"it's\""
+arguments.type = { kind = "text", shown = "public" }
+arguments.english = { kind = "text", shown = "public" }
+
+[value.alone]
+note = "A text alone."
+message = "{$said :string}"
+arguments.said = { kind = "text", shown = "public" }
+
+[value.digits]
+note = "A number alone."
+message = "{$count :number useGrouping=never}"
+arguments.count = { kind = "whole", shown = "public" }
+
+[value.because]
+note = "A message alone."
+message = "{$because}"
+arguments.because = { kind = "message", shown = "public" }
+
+[choice.files]
+note = "By a number: itself, its plural, and anything else."
+message = """
+.input {$count :integer}
+.match $count
+* {{never}}
+one {{{$count} file}}
+other {{{$count} files}}
+0 {{no files}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[choice.sent]
+note = "By a name and then a number."
+message = """
+.input {$vendor :string}
+.input {$count :number}
+.match $vendor $count
+stripe one {{Stripe sent it}}
+stripe * {{Stripe sent {$count :integer useGrouping=never}}}
+* one {{{$vendor} sent it}}
+* * {{{$vendor} sent {$count}}}
+"""
+arguments.vendor = { kind = "name", shown = "public" }
+arguments.count = { kind = "whole", shown = "public" }
+
+[choice.text]
+note = "By a text."
+message = """
+.input {$given :string}
+.match $given
+|| {{nothing}}
+* {{{$given}}}
+"""
+arguments.given = { kind = "text", shown = "private" }
+
+[behind.first]
+note = "Behind one feature."
+message = "behind one"
+
+[behind.both.second]
+note = "Behind two."
+message = "behind both"

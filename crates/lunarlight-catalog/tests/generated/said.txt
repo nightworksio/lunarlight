@@ -1,0 +1,17 @@
+{"id":"acme.plain.closed","arguments":{}}
+{"id":"acme.plain.literal","arguments":{}}
+{"id":"acme.value.words","arguments":{"text":"t","quoted":null,"list":["a","b","c"],"name":"acme","because":null}}
+{"id":"acme.value.numbers","arguments":{"whole":1234,"digits":5678,"decimal":"1.50","instant":"2026-01-02T15:04:06Z","lasting":"PT1.5S","bytes":1}}
+{"id":"acme.value.braces","arguments":{"type":"{t}","english":"`"}}
+{"id":"acme.value.alone","arguments":{"said":"$&"}}
+{"id":"acme.value.digits","arguments":{"count":1000}}
+{"id":"acme.value.because","arguments":{"because":{"id":"acme.plain.closed","arguments":{}}}}
+{"id":"acme.choice.files","arguments":{"count":0}}
+{"id":"acme.choice.files","arguments":{"count":1}}
+{"id":"acme.choice.files","arguments":{"count":1000}}
+{"id":"acme.choice.sent","arguments":{"vendor":"stripe","count":1}}
+{"id":"acme.choice.sent","arguments":{"vendor":"stripe","count":1000}}
+{"id":"acme.choice.sent","arguments":{"vendor":"acme","count":1}}
+{"id":"acme.choice.sent","arguments":{"vendor":"acme","count":1000}}
+{"id":"acme.choice.text","arguments":{"given":null}}
+{"id":"acme.choice.text","arguments":{"given":null}}

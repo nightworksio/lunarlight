@@ -1821,6 +1821,7 @@ dependencies = [
  "lunarlight-cache",
  "lunarlight-calendar",
  "lunarlight-cassette",
+ "lunarlight-catalog",
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
@@ -2176,6 +2177,23 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-catalog"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-codegen",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-locale",
+ "lunarlight-messageformat",
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-said",
+ "lunarlight-testkit",
+ "lunarlight-toml",
  "serde_json",
 ]
 

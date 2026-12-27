@@ -1,0 +1,45 @@
+[package]
+name = "lunarlight-catalog"
+description = "A crate's messages in TOML files, one for each language: read, checked against each other, and written as the code that says them in English"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# The code that says the messages in English, written for Rust and for
+# TypeScript. Off by default, so that an application that reads catalogs
+# where it runs carries no generator.
+generate = ["dep:lunarlight-codegen"]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-toml/problem"]
+
+[dependencies]
+# String literals, doc comments and the words each language keeps.
+lunarlight-codegen = { workspace = true, optional = true }
+# The hash of the English a translation was made from, and its digits.
+lunarlight-crypto.workspace = true
+lunarlight-encoding.workspace = true
+# The language a file is in, by its tag.
+lunarlight-locale.workspace = true
+# Every message is one of MessageFormat 2.
+lunarlight-messageformat.workspace = true
+# A kind of argument and a state found by the word a catalog writes.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# Who may see an argument, as `said` marks one.
+lunarlight-said.workspace = true
+# The files, read within bounds, and the line a setting is on.
+lunarlight-toml.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

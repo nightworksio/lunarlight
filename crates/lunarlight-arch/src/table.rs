@@ -46,7 +46,7 @@ pub enum Layer {
     /// `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
     /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
     /// `spa`, `client`, `shortcuts`, `parts` and `promql`, which name no
-    /// engine; a rank above them `gateway`, `activitypub`, `aws-lambda`,
+    /// engine; a rank above them `gateway`, `activitypub`, `catalog`, `aws-lambda`,
     /// the adapter of `aws`, `llm-workers` and `llm-spin`, the adapters of `llm`, and `dom`, the
     /// adapter of `shortcuts`; and above those `chat`, and `leptos`, the
     /// adapter of `dom`. These are the engines, and they answer the shared

@@ -1,0 +1,234 @@
+//! What a catalog is of: `catalog.toml`.
+
+use std::collections::BTreeMap;
+
+use crate::read::{File, Table, named};
+use crate::{Error, ErrorKind, Limits};
+
+/// A language code is written in, from a catalog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Target {
+    /// A module of a Rust crate, over `lunarlight-said`.
+    Rust,
+    /// A module of a TypeScript package, over
+    /// `@nightworksio/lunarlight-said`.
+    TypeScript,
+}
+
+// `Target::named`, by the word a catalog writes.
+lunarlight_named::named!(Target);
+
+impl Target {
+    /// Every target.
+    pub const ALL: [Self; 2] = [Self::Rust, Self::TypeScript];
+
+    /// The word a catalog writes.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Rust => "rust",
+            Self::TypeScript => "typescript",
+        }
+    }
+}
+
+/// A file of code written from the catalog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    pub(crate) target: Target,
+    pub(crate) file: String,
+    pub(crate) groups: Vec<String>,
+}
+
+impl Written {
+    /// What it is written in.
+    #[must_use]
+    pub const fn target(&self) -> Target {
+        self.target
+    }
+
+    /// The file, from the directory that holds `messages/`.
+    #[must_use]
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
+    /// The groups whose messages it holds, by their ids without the prefix,
+    /// and every message where it names none.
+    #[must_use]
+    pub fn groups(&self) -> &[String] {
+        &self.groups
+    }
+}
+
+/// An id nothing is said under any more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Retired {
+    since: String,
+    successor: Option<String>,
+}
+
+impl Retired {
+    /// The version or the date it was retired in.
+    #[must_use]
+    pub fn since(&self) -> &str {
+        &self.since
+    }
+
+    /// The id said in its place, without the prefix, where one is.
+    #[must_use]
+    pub fn successor(&self) -> Option<&str> {
+        self.successor.as_deref()
+    }
+}
+
+/// What a catalog is of, as its `catalog.toml` says:
+///
+/// ```toml
+/// # What every id of the catalog begins with.
+/// prefix = "locale"
+///
+/// # The feature of the crate a group of messages is behind.
+/// [features]
+/// explained = ["problem"]
+///
+/// # The code written from the catalog, from the directory above this one.
+/// [[written]]
+/// language = "rust"
+/// file = "src/messages.rs"
+///
+/// [[written]]
+/// language = "typescript"
+/// file = "../../packages/ts/locale/src/messages.ts"
+/// groups = ["tag"]
+///
+/// # An id nothing is said under, kept here for good.
+/// [retired."tag.too_big"]
+/// since = "0.2.0"
+/// successor = "tag.too_long"
+/// ```
+///
+/// A retired id stays here for as long as the catalog does. A log, a stored
+/// document or a client of an older version may hold it, and an id given to
+/// another message would say something else there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settings {
+    prefix: String,
+    features: Vec<(String, Vec<String>)>,
+    written: Vec<Written>,
+    retired: BTreeMap<String, Retired>,
+}
+
+impl Settings {
+    /// The settings `text` holds.
+    pub(crate) fn read(file: File<'_>, limits: Limits) -> Result<Self, Error> {
+        let root = file.root(limits)?;
+        let table = Table::of(file, Vec::new(), &root)?;
+        table.only(&["prefix", "features", "written", "retired"])?;
+        let prefix = table.needed("prefix")?;
+        if !named(prefix) {
+            return Err(table.error(ErrorKind::BadName, "prefix"));
+        }
+        let features = match table.below_at("features")? {
+            Some(features) => features.lists()?,
+            None => Vec::new(),
+        };
+        let written = table.listed("written")?;
+        let retired = table.tables("retired")?;
+        Ok(Self {
+            prefix: prefix.to_owned(),
+            features,
+            written: written.iter().map(output).collect::<Result<_, _>>()?,
+            retired: retired
+                .iter()
+                .map(|(id, table)| Ok(((*id).to_owned(), gone(table)?)))
+                .collect::<Result<_, Error>>()?,
+        })
+    }
+
+    /// What every id of the catalog begins with, before a `.`: the crate's
+    /// short name, or an application's.
+    #[must_use]
+    pub fn prefix(&self) -> &str {
+        &self.prefix
+    }
+
+    /// The code written from the catalog.
+    #[must_use]
+    pub fn written(&self) -> &[Written] {
+        &self.written
+    }
+
+    /// Each retired id, without the prefix, with what is known of it.
+    pub fn retired(&self) -> impl Iterator<Item = (&str, &Retired)> {
+        self.retired
+            .iter()
+            .map(|(id, retired)| (id.as_str(), retired))
+    }
+
+    /// The features of the crate the message `id`, without the prefix, is
+    /// behind, in the order the settings name them: those of every group it
+    /// is in.
+    #[must_use]
+    pub fn features(&self, id: &str) -> Vec<&str> {
+        let mut behind: Vec<&str> = Vec::new();
+        for (group, features) in &self.features {
+            if within(id, group) {
+                let new = features.iter().map(String::as_str);
+                behind.extend(
+                    new.filter(|feature| !behind.contains(feature))
+                        .collect::<Vec<_>>(),
+                );
+            }
+        }
+        behind
+    }
+
+    /// The id said in the place of the retired `id`, both without the
+    /// prefix, past each that was retired after it, and nothing where the
+    /// last of them has no successor. Each step is to another retired id,
+    /// so as many steps as there are of them reach the end, or a circle.
+    pub(crate) fn successor(&self, id: &str) -> Option<&str> {
+        let mut at = self.retired.get(id)?.successor()?;
+        for _ in &self.retired {
+            match self.retired.get(at) {
+                None => return Some(at),
+                Some(next) => at = next.successor()?,
+            }
+        }
+        None
+    }
+
+    /// Whether `id`, without the prefix, is retired.
+    pub(crate) fn is_retired(&self, id: &str) -> bool {
+        self.retired.contains_key(id)
+    }
+}
+
+/// Whether `id` is `group`, or a message in it.
+pub(crate) fn within(id: &str, group: &str) -> bool {
+    id.strip_prefix(group)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+fn output(table: &Table<'_>) -> Result<Written, Error> {
+    table.only(&["language", "file", "groups"])?;
+    let target = Target::named(table.needed("language")?);
+    Ok(Written {
+        target: target.ok_or_else(|| table.error(ErrorKind::UnknownWord, "language"))?,
+        file: table.needed("file")?.to_owned(),
+        groups: table.texts("groups")?,
+    })
+}
+
+fn gone(table: &Table<'_>) -> Result<Retired, Error> {
+    table.only(&["since", "successor"])?;
+    Ok(Retired {
+        since: table.needed("since")?.to_owned(),
+        successor: table.text("successor")?.map(str::to_owned),
+    })
+}
+
+#[cfg(test)]
+mod tests;

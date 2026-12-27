@@ -108,6 +108,7 @@ engines = [
   "activitypub",
   "aws",
   "browser",
+  "catalog",
   "chat",
   "ci",
   "client",
@@ -190,6 +191,8 @@ bytes = ["dep:lunarlight-bytes"]
 cache = ["dep:lunarlight-cache"]
 calendar = ["dep:lunarlight-calendar"]
 cassette = ["dep:lunarlight-cassette"]
+# With the code that says a catalog's messages in English.
+catalog = ["dep:lunarlight-catalog", "lunarlight-catalog/generate"]
 cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
@@ -316,6 +319,7 @@ problem = [
   "lunarlight-browser?/problem",
   "lunarlight-cache?/problem",
   "lunarlight-cassette?/problem",
+  "lunarlight-catalog?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
   "lunarlight-claim?/problem",
@@ -463,6 +467,7 @@ lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-cache = { workspace = true, optional = true }
 lunarlight-calendar = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
+lunarlight-catalog = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-chat = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }

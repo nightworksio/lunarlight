@@ -9,6 +9,7 @@ every language that ships it.
 | [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
 | [`said`](#said) | what was said to a person: an id, its arguments and its English | yes | | yes |
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
+| [`catalog`](#catalog) | a crate's messages in a file for each language, checked, and written as code | yes | | |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
 | [`prose`](#prose) | whether a text is prose or a token | yes | yes | yes |
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
@@ -172,6 +173,49 @@ compared.
 See the [crate README](../../crates/lunarlight-messageformat/README.md),
 [the spec](../spec/l2-text.md) and
 [`vectors/messageformat`](../../vectors/messageformat).
+
+## `catalog`
+
+A crate's messages in TOML files, one for each language, and everything
+that is wrong with them or left to translate:
+
+<!-- from: crates/lunarlight-catalog/src/catalog.rs -->
+
+```rust
+use lunarlight_catalog::{Catalog, Limits};
+
+let catalog = Catalog::read(
+    [
+        ("catalog.toml", "prefix = \"acme\""),
+        ("en.toml", "[closed]\nnote = \"On the door.\"\nmessage = \"it is closed\""),
+        ("nl.toml", "[closed]\nmessage = \"gesloten\"\nstate = \"draft\"\nsource = \"0\""),
+    ],
+    Limits::new(),
+)?;
+assert_eq!(catalog.messages()[0].id(), "closed");
+let found: Vec<_> = lunarlight_catalog::check(&catalog)
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+assert_eq!(
+    found,
+    [
+        "nl.toml: acme.closed: the English was reworded after it was translated; its source is 858ab065acb4faaf",
+        "nl.toml: acme.closed: no reader of the language has approved it",
+    ]
+);
+```
+
+Each message is one of Unicode MessageFormat 2, with a note for whoever
+translates it and a kind for each argument. A translation says how far it
+is and which English it was made from, so one made from older words is
+found.
+
+With its `generate` feature, `Catalog::code` writes the functions that say
+the messages in English over [`said`](#said), in Rust and in TypeScript.
+
+See the [crate README](../../crates/lunarlight-catalog/README.md) and the
+[specification](../spec/l2-text.md).
 
 ## `markdown`
 

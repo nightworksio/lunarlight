@@ -275,6 +275,9 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),
     core("lunarlight-messageformat", Layer::Engines),
+    // A crate's messages, each one of `messageformat`'s, in a file for each
+    // language: read, checked, and written as code over `said`.
+    at(1, core("lunarlight-catalog", Layer::Engines)),
     core("lunarlight-facts", Layer::Engines),
     core("lunarlight-markdown", Layer::Engines),
     // Whether a text is prose or a token: a URL as `url` reads one, in the

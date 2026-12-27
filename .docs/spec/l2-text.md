@@ -118,6 +118,43 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - Vectors: the MessageFormat working group's MF2 conformance suite, and ICU
   cases for MF1.
 
+## L2 `lunarlight-catalog` (Rust only)
+
+- A catalog is a directory, `messages/` beside a crate's manifest.
+  `catalog.toml` says what it is of, `en.toml` holds each message in
+  English, and `nl.toml`, `pt-BR.toml` and the others each hold it in the
+  language they are named by, in the one spelling of its tag.
+- A message has an id, the prefix and its key path
+  (`locale.tag.too_long`), a `note` for whoever translates it, and the
+  message in MessageFormat 2. Each argument is declared with its kind,
+  one of `said`'s, and with `shown`, `public` or `private`; a file that
+  leaves either out is refused.
+- A translation has its message, a `state`, `draft` or `reviewed`, and a
+  `source`, the first 16 digits of the SHA-256 of the English it was made
+  from.
+- `Catalog::read` takes the files as text, within `Limits`, and refuses
+  one that is not written as a catalog's is, with its file, line and key.
+  The caller reads the disk.
+- `check` finds everything at once. A `Finding` is a fault: a message that
+  is not MessageFormat 2 or lacks a plural of its language, an argument
+  that is not declared, not used, or written as another kind, a
+  translation whose arguments or markup are not the English's or whose id
+  is of no message, and a retired id that is said again or leads nowhere.
+- Or it is work: a translation that is stale, missing or a draft. It is no
+  fault, so the English can be reworded by whoever reads no other
+  language. `FindingKind::is_fault` tells the two apart.
+- A retired id is listed in `catalog.toml` with the version it was retired
+  in and its successor, and stays listed for as long as the catalog does,
+  since a log or a client of an older version may hold it.
+- With the `generate` feature, `Catalog::code` writes a Rust module and a
+  TypeScript one, a function for each message that writes the English and
+  gives its arguments to `said`. A message that needs a locale's data in
+  English, a date or a currency, is refused and not written otherwise.
+- `:lunarlight:quoted` writes a text in double quotes with what hides in
+  it escaped, as Rust's `Debug` does.
+- It renders no other language: a message by its id, with its state and
+  its source, is what a renderer is handed.
+
 ## L2 `lunarlight-facts` (Rust only)
 
 - Facts about source code, read by a real parser per language, each behind a

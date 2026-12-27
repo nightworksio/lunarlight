@@ -1,0 +1,18 @@
+prefix = "acme"
+
+[features]
+behind = ["generate"]
+"behind.both" = ["generate", "problem"]
+
+[[written]]
+language = "rust"
+file = "messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../../../packages/ts/said/test/messages.ts"
+
+[[written]]
+language = "rust"
+file = "plain.rs"
+groups = ["plain.closed"]

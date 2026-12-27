@@ -3,3 +3,7 @@ dist/
 coverage/
 reports/
 .stryker-tmp/
+
+# The modules `lunarlight-catalog` writes, laid out one way whatever the settings here.
+*/src/messages.ts
+said/test/messages.ts

@@ -256,7 +256,8 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 jsonld · translate · mcp · browser · prose · spa · client
                 shortcuts · parts
                 promql
-             .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
+             .1 gateway · activitypub · catalog · aws-lambda · llm-workers
+                llm-spin
                 dom
              .2 chat · leptos
 L3 edges     .0 egress · pace · store · files · open · stop-tokio
@@ -321,7 +322,8 @@ What stands above another in its own layer, and why:
   `cloudevents` holds a URI and a moment to `schema`'s formats, and
   carries a span's context as `trace` writes one.
 - **L2.** `gateway` reads Slack's error codes from `slack`, the one list
-  `chat` reads too. `activitypub` checks a signature through `signature`.
+  `chat` reads too. `catalog` reads each message, and holds it to its
+  language, through `messageformat`. `activitypub` checks a signature through `signature`.
   `chat` writes a post through `markdown`'s chat profiles, signs a Teams
   bot in through `oauth`, reads what a chat sends in once `webhook` has
   vouched for it, and reads a Discord interaction from `gateway`'s.
@@ -453,7 +455,7 @@ Each layer's components are described in a file of their own:
   browser](.docs/spec/l2-app.md), [those of a
   page](.docs/spec/l2-page.md), and [the one of
   metrics](.docs/spec/l2-metrics.md): `slack`, `redact`, `webhook`,
-  `statement`, `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`,
+  `statement`, `messageformat`, `catalog`, `facts`, `markdown`, `aws`, `aws-lambda`,
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `sigstore`,
   `mail`, `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,

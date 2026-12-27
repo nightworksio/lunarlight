@@ -1,0 +1,117 @@
+//! Layer 2, engines: the messages a crate or an application says to a
+//! person, in a TOML file for each language.
+//!
+//! A text written into code can be translated by nobody who does not read
+//! the code, and one copied into a second language of code drifts from the
+//! first. So a crate's texts are in one place, its catalog: the directory
+//! `messages/` beside its manifest.
+//!
+//! | File | Holds |
+//! |------|-------|
+//! | `catalog.toml` | what the catalog is of, and the ids that are retired |
+//! | `en.toml` | each message in English, with a note for whoever translates it and the kind of each argument |
+//! | `nl.toml`, `pt-BR.toml`, … | each message in that language, how far it is, and which English it was made from |
+//!
+//! - [`Catalog::read`] reads the files within [`Limits`], and refuses one
+//!   that is not written as a catalog's is, at its line.
+//! - [`check`] finds everything wrong with what the messages say, and what
+//!   is left to translate. A [`Finding`] is a fault, or work to do:
+//!   [`FindingKind::is_fault`] tells them apart.
+//! - [`source_of`] is what a translation names the English it was made from
+//!   by, so that one made from older words is found.
+//!
+//! ```toml
+//! # messages/en.toml
+//! [tag.too_long]
+//! note = "A language tag, such as nl-BE, was longer than one is read."
+//! message = "the language tag is longer than {$most :integer useGrouping=never} bytes"
+//! arguments.most = { kind = "whole", shown = "public" }
+//! ```
+//!
+//! ```toml
+//! # messages/nl.toml
+//! [tag.too_long]
+//! message = "de taaltag is langer dan {$most :integer useGrouping=never} bytes"
+//! state = "draft"
+//! source = "4fb427c1eff17538"
+//! ```
+//!
+//! # A message
+//!
+//! A message is one of Unicode `MessageFormat` 2, read by
+//! `lunarlight-messageformat`. Its id is the catalog's prefix and its key
+//! path, `locale.tag.too_long`.
+//!
+//! Each argument is declared with its kind, one of [`ArgumentKind`], and
+//! with `shown`, which says whether whoever reads the message may see it:
+//! `public` or `private`. A catalog that leaves either out is refused. A
+//! text a stranger sent, or a path on the machine the program runs on, is
+//! private, and `lunarlight-said` keeps it back.
+//!
+//! A text a stranger sent is quoted by `{$subtag :lunarlight:quoted}`,
+//! [`QUOTED`], a function of our own: in double quotes, with what hides in
+//! it escaped.
+//!
+//! # An id
+//!
+//! A message that is reworded keeps its id, and its translations are stale
+//! until someone looks at them. One that means something else, or takes
+//! other arguments, is another message with an id of its own. The old id is
+//! listed as [`Retired`] with its successor, stays listed for good, and is
+//! never given to a message again.
+//!
+//! # The code
+//!
+//! With the `generate` feature, which is off by default,
+//! `Catalog::code` writes the code that says the messages in English: a
+//! Rust module, and a module for the crate's TypeScript twin, each with a
+//! function for a message, over `lunarlight-said`. The files are kept beside
+//! the code that calls them, and a test holds them to the catalog.
+//!
+//! # Another language
+//!
+//! What is read here is what a renderer needs: a message by its id, in each
+//! language, with its state and its source. The crate renders none itself:
+//! which language is shown, what stands in for a message that is a draft,
+//! stale or missing, and how a number or a date is written are the
+//! renderer's to say.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! The answers are in `vectors/catalog/`, for every implementation that
+//! reads them.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod catalog;
+mod check;
+mod error;
+mod fit;
+#[cfg(feature = "generate")]
+mod generate;
+mod limits;
+#[cfg(feature = "problem")]
+mod problem;
+mod read;
+mod settings;
+mod source;
+mod translation;
+
+pub use catalog::{Catalog, SETTINGS, SOURCE};
+pub use check::{Finding, FindingKind, check};
+pub use error::{Error, ErrorKind};
+pub use fit::QUOTED;
+#[cfg(feature = "generate")]
+pub use generate::Code;
+pub use limits::Limits;
+pub use settings::{Retired, Settings, Target, Written};
+pub use source::{ArgumentKind, Declared, Entry, source_of};
+pub use translation::{State, Translated, Translation};
+
+/// The longest id of a message that is read, in bytes, without the prefix.
+/// An id is a few words, and each of its parts is a table of the file.
+pub const MOST_ID_BYTES: usize = 128;

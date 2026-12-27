@@ -40,6 +40,7 @@ lunarlight-bytes = { path = "crates/lunarlight-bytes" }
 lunarlight-cache = { path = "crates/lunarlight-cache" }
 lunarlight-calendar = { path = "crates/lunarlight-calendar" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
+lunarlight-catalog = { path = "crates/lunarlight-catalog" }
 lunarlight-cbor = { path = "crates/lunarlight-cbor" }
 lunarlight-chat = { path = "crates/lunarlight-chat" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }

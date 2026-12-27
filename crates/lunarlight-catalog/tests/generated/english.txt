@@ -1,0 +1,17 @@
+it's {closed}: "until" `eight` ${soon} \
+a literal stands
+t, "\"q\"\n", a, b, and c, acme and it's {closed}: "until" `eight` ${soon} \
+1,234, 5678, 1.50, 2026-01-02T15:04:06Z, 1.5 seconds and 1 byte
+{{t}} `${`}` \ "it's"
+$&
+1000
+it's {closed}: "until" `eight` ${soon} \
+no files
+1 file
+1,000 files
+Stripe sent it
+Stripe sent 1000
+acme sent it
+acme sent 1,000
+nothing
+x

@@ -106,8 +106,9 @@ the areas.
 - [`statement`](components/money.md#statement): bank statements in one
   model.
 - [`messageformat`](components/text.md#messageformat),
-  [`markdown`](components/text.md#markdown): translated messages, and
-  Markdown with spans.
+  [`catalog`](components/text.md#catalog): translated messages, and a
+  crate's own in a file for each language.
+- [`markdown`](components/text.md#markdown): Markdown with spans.
 - [`prose`](components/text.md#prose): whether a text is prose or a
   token.
 - [`config`](components/formats.md#config): `.env`, INI and TOML edited
