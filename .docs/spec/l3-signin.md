@@ -139,6 +139,11 @@ nothing prints one.
   `end_others` begin no session again that was signed out of. So the record of
   a session ended with its subject's others is left to the sweep: `end_others`
   reads one that is gone as a sign-out.
+- **A verification.** The link says that its reader has the mailbox, and not
+  that they asked for the account: anybody asks for one by any address, with
+  a password of their own. So an account that has a password is verified by
+  the two together. A wrong one is `credentials`, counted against the account
+  as a change's is, and leaves the link as it was, as an outage does.
 - **A reset.** The token is taken before the account is read, so of
   requests that carry it one sets a password. Every session of the
   account is ended before the new password is kept and again once it

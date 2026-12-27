@@ -160,19 +160,28 @@ assert_eq!(
 );
 ```
 
-The application writes the notice's token into a link, and the route
-that link names hands it to `verify`:
+The application writes the notice's token into a link. The page it opens asks
+for the password, and hands both to `verify`:
 
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
 assert_eq!(
-    run(passwords().verify(&ports(&book, &held), token.expose())),
+    run(passwords().verify(&ports(&book, &held), token.expose(), &secret(GOOD))),
     Ok("u0".to_owned())
 );
 assert!(book.account("u0").is_verified());
 ```
+
+The password is asked for because anybody can ask for an account by somebody
+else's address. The person whose address it is gets the link, and by opening it
+alone would let a stranger in who chose the password. A wrong password leaves
+the link as it was. Whoever forgot theirs resets it, and opens the link after.
+
+Until an address is verified, let nobody add a passkey or a second factor:
+neither goes when the password is reset. `verified_only` sees to it, as nobody
+is signed in before.
 
 An address that has an account answers the same, and its holder is sent
 `Notice::Taken`. So nobody learns from the answer, or from the time it
@@ -230,9 +239,25 @@ assert_eq!(answered.unwrap_err(), throttled);
 assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 ```
 
-`Passwords::guesses` and `Passwords::mails` name other rates. This limit
-is by address. A limit by client, on the route, is
-[`App::rate_limits`](routing.md).
+`Passwords::guesses` and `Passwords::mails` name other rates.
+
+Anybody can use up an address's guesses, and its holder waits as well. That is
+the price of a password nobody can guess at. What keeps one client from doing
+it to many addresses, or from trying one password at each, is a limit by
+client. Put one on the route beside it:
+
+<!-- from: crates/lunarlight-moth/src/limit.rs -->
+
+```rust
+/// The client a sign-in is sent from: the one route a guess is made at.
+fn signing_in(request: &Parts) -> Option<String> {
+    (request.uri.path() == "/sign-in").then(|| Peer::subject_of(request)).flatten()
+}
+```
+
+[Rate limits](routing.md) shows how it is added. Limit the routes that call
+`register`, `forgot` and `verify` alike, as each hashes a password or sends a
+mail.
 
 A password kept under another way of hashing still checks, and is
 hashed again as its holder signs in.
@@ -254,7 +279,7 @@ assert_eq!(
     SignInRefusal::Credentials
 );
 assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
-run(strict.verify(&ports(&book, &held), &token)).unwrap();
+run(strict.verify(&ports(&book, &held), &token, &secret(GOOD))).unwrap();
 assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
 ```
 

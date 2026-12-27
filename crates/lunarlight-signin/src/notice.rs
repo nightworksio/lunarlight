@@ -38,7 +38,7 @@ pub enum Notice {
         /// The address the account signs in by.
         address: String,
         /// The token [`Passwords::verify`](crate::Passwords::verify)
-        /// takes.
+        /// takes, beside the account's password.
         token: Token,
         /// How long the token lasts from when it was made.
         lasts: Duration,

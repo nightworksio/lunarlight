@@ -218,7 +218,7 @@ fn what_is_kept_for_nobody_opens_nothing() {
     planted(&held, "address-verify", "guessed", verifies.as_bytes());
     let opened = reset(&nameless, &held, "guessed", "a new password");
     assert_eq!(opened, Err(SignInRefusal::NoToken));
-    let proven = run(passwords().verify(&ports(&nameless, &held), "guessed"));
+    let proven = run(passwords().verify(&ports(&nameless, &held), "guessed", &secret(GOOD)));
     assert_eq!(proven, Err(SignInRefusal::NoToken));
 }
 
@@ -298,13 +298,13 @@ fn a_link_made_for_one_thing_opens_no_other() {
         Err(SignInRefusal::NoToken)
     );
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &resets)),
+        run(passwords().verify(&ports(&book, &held), &resets, &secret(GOOD))),
         Err(SignInRefusal::NoToken)
     );
     assert!(!book.account("u0").is_verified());
     // Each is still kept for what it was made for.
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &verifies)),
+        run(passwords().verify(&ports(&book, &held), &verifies, &secret(GOOD))),
         Ok("u0".to_owned())
     );
     assert_eq!(reset(&book, &held, &resets, "a new password"), Ok(()));
@@ -617,7 +617,7 @@ fn a_link_the_store_could_not_keep_is_not_sent() {
     // The one link kept is the one the account was sent as it was made.
     assert_eq!(keys(&held, &["auth", "address-verify"]).len(), 1);
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &verifies)),
+        run(passwords().verify(&ports(&book, &held), &verifies, &secret(GOOD))),
         Ok("u0".to_owned())
     );
 }
@@ -674,7 +674,7 @@ fn a_store_that_does_not_answer_opens_nothing() {
     );
     held.kv.fail_next(StoreError::unavailable("down"));
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::Store {
             failed: FailedKind::Unavailable
         })
@@ -699,11 +699,11 @@ fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
     assert_eq!(record[0].key[2], Hash::of(&token).hex());
     held.later(86_399);
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Ok("u0".to_owned())
     );
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::NoToken)
     );
     // At the day it opens nothing.
@@ -711,7 +711,7 @@ fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
     let token = registered(&book, &held, ADA, GOOD);
     held.later(86_400);
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::TokenExpired)
     );
     assert!(!book.account("u0").is_verified());
@@ -726,7 +726,7 @@ fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
     assert_eq!(*lasts, Duration::from_mins(1));
     held.later(60);
     assert_eq!(
-        run(brief.verify(&ports(&book, &held), token.expose())),
+        run(brief.verify(&ports(&book, &held), token.expose(), &secret(GOOD))),
         Err(SignInRefusal::TokenExpired)
     );
 }
@@ -744,7 +744,7 @@ fn the_link_is_sent_again_to_an_account_that_is_not_verified_and_to_no_other() {
     assert_eq!((sent.kind(), sent.address()), ("verify", ADA));
     let token = sent.token().unwrap().expose().to_owned();
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Ok("u0".to_owned())
     );
     // Verified, it is sent nothing, and nor is an account that is none;
@@ -768,7 +768,7 @@ fn a_verification_of_an_address_the_account_left_opens_nothing() {
         "ada@elsewhere.test".clone_into(&mut account.address);
     });
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::NoToken)
     );
     assert!(!book.account("u0").is_verified());
@@ -778,26 +778,65 @@ fn a_verification_of_an_address_the_account_left_opens_nothing() {
     let token = registered(&book, &held, ADA, GOOD);
     book.unread.store(true, SeqCst);
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::Accounts)
     );
     book.unread.store(false, SeqCst);
-    let sender = Recorded::new();
-    run(passwords().verification(&ports(&book, &held), &sender, "u0")).unwrap();
-    let token = sender.last().unwrap().token().unwrap().expose().to_owned();
     book.unwritten.store(true, SeqCst);
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::Accounts)
     );
     book.unwritten.store(false, SeqCst);
-    run(passwords().verification(&ports(&book, &held), &sender, "u0")).unwrap();
-    let token = sender.last().unwrap().token().unwrap().expose().to_owned();
+    // No outage spent it, and an account that is gone does.
+    assert_eq!(keys(&held, &["auth", "address-verify"]).len(), 1);
     book.remove("u0");
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), &token)),
+        run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
         Err(SignInRefusal::NoToken)
     );
+}
+
+/// A stranger asks for an account by Ada's address, with a password of
+/// theirs, and Ada follows the link she is sent.
+#[test]
+fn a_stranger_s_password_is_not_on_an_account_the_address_s_holder_verified() {
+    let (book, held) = fresh();
+    let link = registered(&book, &held, ADA, "the stranger's own");
+    let verify = |password: &str| {
+        let password = secret(password);
+        run(passwords().verify(&ports(&book, &held), &link, &password))
+    };
+    for guess in ["", GOOD, "not the stranger's"] {
+        assert_eq!(verify(guess), Err(SignInRefusal::Credentials), "{guess}");
+    }
+    assert!(!book.account("u0").is_verified());
+    let strict = passwords().verified_only();
+    let stranger = signed_in(&strict, &book, &held, ADA, "the stranger's own");
+    assert_eq!(stranger.unwrap_err(), SignInRefusal::Unverified);
+    // She sets a password of hers, and the link she has verifies her address.
+    let reset_link = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    assert_eq!(reset(&book, &held, &reset_link, GOOD), Ok(()));
+    assert_eq!(verify(GOOD), Ok("u0".to_owned()));
+    assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
+    assert_eq!(verify(GOOD), Err(SignInRefusal::NoToken));
+}
+
+#[test]
+fn a_link_that_verifies_lets_nobody_guess_at_the_password() {
+    let (book, held) = fresh();
+    let link = registered(&book, &held, ADA, GOOD);
+    let verify = |password: &str| {
+        let password = secret(password);
+        run(passwords().verify(&ports(&book, &held), &link, &password))
+    };
+    for _ in 0..5 {
+        assert_eq!(verify("a wrong one"), Err(SignInRefusal::Credentials));
+    }
+    let wait = Some(Duration::from_mins(1));
+    assert_eq!(verify(GOOD), Err(SignInRefusal::Throttled { wait }));
+    held.later(60);
+    assert_eq!(verify(GOOD), Ok("u0".to_owned()));
 }
 
 #[test]
@@ -812,7 +851,7 @@ fn a_record_that_is_no_verification_s_opens_nothing() {
     for record in records {
         planted(&held, "address-verify", "planted", record);
         assert_eq!(
-            run(passwords().verify(&ports(&book, &held), "planted")),
+            run(passwords().verify(&ports(&book, &held), "planted", &secret(GOOD))),
             Err(SignInRefusal::NoToken)
         );
     }
@@ -824,7 +863,7 @@ fn a_record_that_is_no_verification_s_opens_nothing() {
     run(passwords().verification(&ports(&odd, &held), &sender, "u\"0\\")).unwrap();
     let token = sender.last().unwrap().token().unwrap().expose().to_owned();
     assert_eq!(
-        run(passwords().verify(&ports(&odd, &held), &token)),
+        run(passwords().verify(&ports(&odd, &held), &token, &secret(GOOD))),
         Ok("u\"0\\".to_owned())
     );
 }

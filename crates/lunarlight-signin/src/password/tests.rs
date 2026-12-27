@@ -435,7 +435,7 @@ fn an_account_asked_for_is_made_unverified_and_sent_the_link_that_verifies_it() 
     };
     assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
     assert_eq!(
-        run(passwords().verify(&ports(&book, &held), token.expose())),
+        run(passwords().verify(&ports(&book, &held), token.expose(), &secret(GOOD))),
         Ok("u0".to_owned())
     );
     assert!(book.account("u0").is_verified());

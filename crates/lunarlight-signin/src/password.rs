@@ -645,21 +645,42 @@ impl Passwords {
     }
 
     /// The address a verification's `token` was made for, kept as
-    /// verified: the subject of its account.
+    /// verified, where `password` is the account's: the subject of its
+    /// account.
     ///
-    /// The token is taken as it is read. One made for an address the
-    /// account no longer signs in by opens nothing.
+    /// Anybody may ask for an account by another person's address, with a
+    /// password of their own. That person is sent the link, and by following
+    /// it alone would hand their address to a stranger who signs in. So the
+    /// link says that its reader has the mailbox, and the password that they
+    /// are who asked for the account. Whoever asked just chose it, and whoever
+    /// forgot it since resets it and follows the link after.
+    ///
+    /// An account with no password is verified by the link alone, as no
+    /// stranger holds one to it.
+    ///
+    /// The password tried is counted against the account, as
+    /// [`change`](Self::change) counts one. The token is taken as it is read,
+    /// and put back where a wrong password, a limit, accounts or a store
+    /// refused it, to be followed again until its time is up. One made for an
+    /// address the account no longer signs in by opens nothing.
+    ///
+    /// Nobody is signed in by it. The page that has the password at hand may
+    /// hand it to [`prove`](Self::prove) next.
     ///
     /// # Errors
     ///
     /// [`SignInRefusal::NoToken`] where the token opens nothing, and
     /// [`SignInRefusal::TokenExpired`] where its time is up;
+    /// [`SignInRefusal::Credentials`] where the password is not the
+    /// account's; [`SignInRefusal::Throttled`] past the account's guesses;
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
-    /// did not answer.
+    /// did not answer; and [`SignInRefusal::Setting`] where the account's kept
+    /// hash is none `crypto` reads.
     pub async fn verify<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
         token: &str,
+        password: &Secret<String>,
     ) -> Result<String, SignInRefusal>
     where
         A: Accounts + ?Sized,
@@ -668,16 +689,49 @@ impl Passwords {
         C: Clock + ?Sized,
     {
         let opened = self.verify.take(ports.kv, ports.clock, token).await?;
-        let (subject, address) =
-            pair(opened.expose(), SUBJECT, ADDRESS).ok_or(SignInRefusal::NoToken)?;
+        match self.vouched(ports, opened.expose(), password).await {
+            Ok(subject) => Ok(subject),
+            // The token's own: it opens nothing, now or ever.
+            Err(SignInRefusal::NoToken) => Err(SignInRefusal::NoToken),
+            Err(refused) => {
+                // Whether it went back or not, what is answered is why the
+                // address is not verified.
+                let back = self.verify.put_back(ports.kv, token, opened.expose());
+                let _ = back.await;
+                Err(refused)
+            }
+        }
+    }
+
+    /// The address of the account a verification's record `taken` names, kept
+    /// as verified where `password` is the account's or it has none: the
+    /// account's subject.
+    async fn vouched<A, K, R, C>(
+        &self,
+        ports: &PasswordPorts<'_, A, K, R, C>,
+        taken: &str,
+        password: &Secret<String>,
+    ) -> Result<String, SignInRefusal>
+    where
+        A: Accounts + ?Sized,
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let (subject, address) = pair(taken, SUBJECT, ADDRESS).ok_or(SignInRefusal::NoToken)?;
         let found = ports.accounts.of(&subject).await.map_err(unkept)?;
         let account = found.ok_or(SignInRefusal::NoToken)?;
         if account.address != address {
             return Err(SignInRefusal::NoToken);
         }
-        let verified = ports.accounts.verify(&account.subject).await;
+        if account.has_password() {
+            self.held(ports, &self.guesses, &by_subject(&subject))
+                .await?;
+            self.proven(ports.random, Some(account), password)?;
+        }
+        let verified = ports.accounts.verify(&subject).await;
         verified.map_err(unkept)?;
-        Ok(account.subject)
+        Ok(subject)
     }
 
     /// A token that verifies `address` for the account of `subject`,

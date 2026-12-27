@@ -376,7 +376,7 @@ fn an_unverified_address_is_refused_only_where_the_application_says_and_the_pass
         SignInRefusal::Credentials
     );
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
-    run(strict.verify(&ports(&book, &held), &token)).unwrap();
+    run(strict.verify(&ports(&book, &held), &token, &secret(GOOD))).unwrap();
     assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
 }
 
