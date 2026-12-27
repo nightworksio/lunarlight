@@ -7,6 +7,8 @@
 // with no body, that each request's id is drawn from the host's random bytes or kept
 // where the client sent one, that a body is read as far as the application reads one
 // whether its length is announced or not, that the KV store keeps what it is given,
+// that a setting is read from the store that holds it and one that is absent, one that is
+// no text and a store the service is not linked to are told as such,
 // that a message a request sends is consumed once an answer was sent,
 // that its liveness and its readiness answer as health checks, and that doctor's
 // report is answered to the operator alone.
@@ -16,7 +18,8 @@ import { join } from "node:path";
 
 import { started } from "../../../crates/lunarlight-moth/tests/hosts.mjs";
 
-// The key the service's bearer tokens are signed with, as its example holds it.
+// The key the service's bearer tokens are signed with, as `viceroy.toml` has it
+// in the service's Secret Store.
 const tokenKey = "the operator's key of the tests, 32 bytes or more";
 
 // A bearer token of lunarlight-token's, made as the application's keys read one:
@@ -48,7 +51,7 @@ try {
   // it answers it is started again on another port, and its first answer is the
   // answer to the first request the one that runs was sent.
   const serve = (port) =>
-    (host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { stdio: ["ignore", "ignore", "inherit"] }));
+    (host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { cwd: crate, stdio: ["ignore", "ignore", "inherit"] }));
   const { port, first } = await started(serve, (port) => fetch(`http://127.0.0.1:${port}/started`));
   const url = `http://127.0.0.1:${port}`;
 
@@ -128,6 +131,19 @@ try {
   } catch (error) {
     failures.push(`GET /doctor is no JSON: ${error}`);
   }
+
+  // A setting is there in either store, and none is made up for one that cannot be read.
+  for (const [name, told] of [
+    ["MOST_BODY", "there"],
+    ["TOKEN_KEY", "there"],
+    ["ABSENT", "missing"],
+    ["NO_TEXT", "unavailable"],
+  ]) {
+    const answer = await ask(`/settings/${name}`);
+    checkEqual(`GET /settings/${name}`, `${answer.status} ${answer.body}`, `200 ${told}`);
+  }
+  const unlinked = await ask("/unlinked");
+  checkEqual("GET /unlinked", `${unlinked.status} ${unlinked.body}`, "200 unopened no-config, unopened no-secrets");
 
   // The KV store keeps a note, and a note replaced.
   checkEqual("GET /notes/greeting, none", (await ask("/notes/greeting")).status, 404);

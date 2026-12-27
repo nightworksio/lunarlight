@@ -47,7 +47,7 @@ let host;
 let log;
 try {
   const serve = (port) => {
-    host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { stdio: ["ignore", "pipe", "pipe"] });
+    host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { cwd: crate, stdio: ["ignore", "pipe", "pipe"] });
     log = heard(host);
     return host;
   };

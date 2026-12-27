@@ -73,6 +73,10 @@
 //!   has no store of files a service keeps.
 //! - **The time**, [`SystemClock`], and **random bytes**, [`SystemRandom`],
 //!   which `serve` also draws each request's id from.
+//! - **Its settings**: `Stores`, Fastly's Config Store and Secret Store read
+//!   as one through `lunarlight_settings`' `Reader`, each setting a secret. One
+//!   that is in both is refused, and one whose name neither can hold is told
+//!   with every other that is wrong, before the application is built.
 //! - **No SQL database and no scheduled job.** Fastly Compute has none, so
 //!   an application that asks for a database fails to build here, by a port
 //!   this host does not give, and one with a job does not start.
@@ -164,12 +168,16 @@
 mod body;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod fastly;
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+mod fastly_settings;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod received;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod served;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod service;
+#[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
+mod settings;
 #[cfg(test)]
 mod testing;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
@@ -179,6 +187,8 @@ mod unserved;
 pub use crate::fastly::serve;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use crate::service::Service;
+#[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
+pub use crate::settings::{Stores, Unopened};
 pub use lunarlight_clock::SystemClock;
 pub use lunarlight_egress_fastly as egress;
 pub use lunarlight_files_s3 as files;

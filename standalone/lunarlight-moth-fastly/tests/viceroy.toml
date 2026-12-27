@@ -1,8 +1,22 @@
 # What Viceroy runs the tests with and serves the example with, linked to an
-# empty KV store of the name the example opens.
+# empty KV store of the name the example opens, and to the stores its settings
+# are in.
 manifest_version = 3
 name = "lunarlight-moth-fastly"
 language = "rust"
 
 [local_server.kv_stores]
 moth-test = []
+
+[local_server.config_stores.moth-config]
+format = "inline-toml"
+
+[local_server.config_stores.moth-config.contents]
+MOST_BODY = "16"
+
+[local_server.secret_stores]
+moth-secrets = [
+  { key = "TOKEN_KEY", data = "the operator's key of the tests, 32 bytes or more" },
+  # From the folder of the crate, where Viceroy is started.
+  { key = "NO_TEXT", file = "tests/no-text.bin" },
+]

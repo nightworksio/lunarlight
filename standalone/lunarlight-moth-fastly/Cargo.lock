@@ -814,6 +814,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
+ "lunarlight-settings",
  "lunarlight-signin",
  "lunarlight-store",
  "lunarlight-store-fastly-kv",
@@ -987,6 +988,14 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-rand",
+ "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-settings"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
  "lunarlight-secret",
 ]
 

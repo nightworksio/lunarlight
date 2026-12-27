@@ -9,7 +9,9 @@
 //! the note of the key once an answer was sent. Its health: liveness
 //! (`GET /livez`), readiness over the KV store (`GET /readyz`), and
 //! doctor's report to a bearer token of an operator's alone
-//! (`GET /doctor`).
+//! (`GET /doctor`). Its settings are in its Config Store and its Secret
+//! Store: whether one is there (`GET /settings/{name}`), and what is told of
+//! stores it is not linked to (`GET /unlinked`).
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod service {
@@ -17,6 +19,7 @@ mod service {
     use std::error::Error;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::Poll;
     use std::time::Duration;
 
     use http::StatusCode;
@@ -28,13 +31,15 @@ mod service {
     use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-    use lunarlight_moth_fastly::{Service as Served, SystemRandom, serve};
+    use lunarlight_moth_fastly::{Service as Served, Stores, SystemRandom, Unopened, serve};
     use lunarlight_moth_queue::AppQueues as _;
+    use lunarlight_port::poll_once;
     use lunarlight_queue::{
         Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
     use lunarlight_rand::Undrawn;
-    use lunarlight_secret::Secret;
+    use lunarlight_secret::{Secret, Secrets as _};
+    use lunarlight_settings::Reader;
     use lunarlight_signin::Bearers;
     use lunarlight_store::Kv as _;
     use lunarlight_token::Keys;
@@ -42,10 +47,37 @@ mod service {
     /// The KV store the service is linked to.
     const STORE: &str = "moth-test";
 
-    /// The key the tests' bearer tokens are signed with, which
-    /// `tests/viceroy.mjs` signs with too. A service of its own reads its
-    /// key from its secret store.
-    const TOKEN_KEY: &str = "the operator's key of the tests, 32 bytes or more";
+    /// What the service is told: the key its operator's bearer tokens are
+    /// signed with, in its Secret Store, and how many bytes of a body it
+    /// reads, in its Config Store.
+    struct Told {
+        key: Secret<String>,
+        most: usize,
+    }
+
+    /// The two stores the service's settings are in.
+    fn stores() -> Result<Stores, Unopened> {
+        Stores::new().config("moth-config")?.secrets("moth-secrets")
+    }
+
+    /// The service's settings, every one that is missing or wrong told at
+    /// once.
+    fn told() -> Result<Told, Box<dyn Error>> {
+        let stores = stores()?;
+        let reading = Reader::whole(&stores, async |from| {
+            let key = from.needed("TOKEN_KEY").await;
+            let most = from.needed("MOST_BODY").await;
+            Ok(Told {
+                key: key?,
+                most: most?,
+            })
+        });
+        // Fastly answers each lookup before the program runs on.
+        match poll_once(reading) {
+            Poll::Ready(told) => Ok(told?),
+            Poll::Pending => Err("the settings waited".into()),
+        }
+    }
 
     /// The service's KV store, as the kit's key-value port.
     type Notes = FastlyKv<Fastly, SystemRandom>;
@@ -92,6 +124,38 @@ mod service {
     /// The body it was handed.
     async fn echo(Body(body): Body) -> Vec<u8> {
         body
+    }
+
+    /// The name of the setting a path names.
+    struct SettingName;
+
+    impl Parameter for SettingName {
+        const NAME: &str = "name";
+        type Value = String;
+    }
+
+    /// That the setting is there, and nothing of its value, or the kind of the
+    /// error it is told by.
+    async fn setting(Param(name): Param<SettingName>) -> &'static str {
+        let stores = match stores() {
+            Ok(stores) => stores,
+            Err(unopened) => return unopened.kind(),
+        };
+        match stores.get(&name).await {
+            Ok(_) => "there",
+            Err(error) => error.kind(),
+        }
+    }
+
+    /// What is told of a store of either kind that the service is not linked to.
+    async fn unlinked() -> String {
+        let told = |opened: Result<Stores, Unopened>| match opened {
+            Ok(_) => "opened".to_owned(),
+            Err(unopened) => format!("{} {}", unopened.kind(), unopened.store()),
+        };
+        let config = told(Stores::new().config("no-config"));
+        let secrets = told(Stores::new().secrets("no-secrets"));
+        format!("{config}, {secrets}")
     }
 
     /// The key of the note a path names.
@@ -171,6 +235,7 @@ mod service {
 
     /// The application: its store opened, and its routes; and its queue.
     fn application() -> Result<Served<Service>, Box<dyn Error>> {
+        let told = told()?;
         let (notes, asked, kept) = (opened()?, opened()?, Arc::new(opened()?));
         // A note written twice reads as one written once, so two requests may
         // be handed one message.
@@ -190,7 +255,7 @@ mod service {
             marked.store(true, Ordering::SeqCst);
             Ok::<(), Infallible>(())
         };
-        let key = SharedKey::from_text(&Secret::named("TOKEN_KEY", TOKEN_KEY.to_owned()))?;
+        let key = SharedKey::from_text(&told.key)?;
         let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
         let service = Service {
             notes,
@@ -199,10 +264,12 @@ mod service {
         };
         let app = App::new(service)
             .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)
-            .limits(Limits::new().body(16))
+            .limits(Limits::new().body(told.most))
             .starting("mark", mark)
             .get("/started", has_started)?
             .post("/echo", echo)?
+            .get("/settings/{name}", setting)?
+            .get("/unlinked", unlinked)?
             .get("/notes/{key}", read)?
             .put("/notes/{key}", write)?
             .post("/queue/{key}", later)?
