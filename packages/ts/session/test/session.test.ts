@@ -19,6 +19,7 @@ import {
     SessionId,
     SessionKey,
     holds,
+    refused,
     says,
 } from '../src/index.ts';
 
@@ -214,6 +215,15 @@ test('each kind explains itself as the crate does', () => {
         const problem = new SessionError(kind).explain(code);
         expect([problem.what, problem.means, problem.todo], kind).toEqual(explained[kind]);
         expect(problem.detail).toBe(says(kind));
+        expect(problem.detailSaid?.id, kind).toBe(new SessionError(kind).said.id);
+        const group = refused(kind) ? 'refused' : 'unmade';
+        expect(problem.detailSaid?.id).toBe(`session.${group}.${kind}`);
+        const ids = [problem.said?.what.id, problem.said?.means.id, problem.said?.todo.id];
+        expect(ids, kind).toEqual([
+            `session.explained.${kind}.what`,
+            `session.explained.${group}`,
+            `session.explained.${kind}.todo`,
+        ]);
     }
 });
 
@@ -222,4 +232,7 @@ test('an error is named, and says its kind and what caused it', () => {
     expect([plain.name, plain.message]).toEqual(['SessionError', says('bad_key')]);
     const caused = new SessionError('unrandom', 'Error: no entropy');
     expect(caused.message).toBe(`${says('unrandom')}: Error: no entropy`);
+    expect(JSON.stringify(caused.said)).toBe(
+        '{"id":"session.unmade.unrandom_because","arguments":{"reason":null}}',
+    );
 });

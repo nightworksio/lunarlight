@@ -457,8 +457,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
-    // and the refusal where a package requires it and none is given.
-    session: 2_900,
+    // and the refusal where a package requires it and none is given. Raised for the id of what each
+    // refusal says.
+    session: 3_300,
     // The keys a shortcut is, read, written and held against each other, who keeps them already, the
     // list with its scopes and the sequence under way, and the words of each key and punctuation
     // mark for the help, near 900 of it. Raised for what the number pad's signs and the keys a
