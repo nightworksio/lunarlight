@@ -231,6 +231,7 @@ test('each refusal is worded as the Rust crate words it', () => {
         [refused.tooManyEntries(1), 'too_many_entries', 'the file holds more than 1 entry'],
         [refused.tooDeep(1), 'too_deep', 'the XML nests deeper than 1 element'],
         [refused.notText(), 'not_text', 'the file is not text in the encoding its format uses'],
+        [refused.unreadable('timed out'), 'unreadable', 'the file could not be read (timed out)'],
         [refused.dtd(3), 'dtd', 'line 3 declares a document type'],
         [refused.entity(3), 'entity', 'line 3 refers to an entity XML does not define'],
         [refused.notThisFormat(), 'not_this_format', 'the file is not the format it was read as'],
@@ -276,8 +277,19 @@ test('each refusal is worded as the Rust crate words it', () => {
     ];
     for (const [error, kind, message] of said) {
         expect([error.kind, error.message]).toEqual([kind, message]);
-        expect(error.said?.id).toBe(`statement.kind.${kind}`);
+        expect(error.said.id).toBe(`statement.kind.${kind}`);
+        // The wasm module hands over the kind, and each value as a text by its name.
+        const values: Record<string, string> = {};
+        for (const { name, argument } of error.said.given) {
+            if (argument.kind === 'whole' || argument.kind === 'text') {
+                values[name] = String(argument.value);
+            }
+        }
+        const again = refused.refusal(kind, values);
+        expect([again?.kind, again?.message, again?.said]).toEqual([kind, message, error.said]);
+        expect(again?.said.given).toEqual(error.said.given);
     }
+    expect(refused.refusal('torn', {})).toBeUndefined();
 });
 
 describe('a format', () => {

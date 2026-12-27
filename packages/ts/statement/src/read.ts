@@ -4,14 +4,13 @@
 import { handoff, through } from '@nightworksio/lunarlight-handoff';
 import { nearest } from '@nightworksio/lunarlight-named';
 
-import { StatementError } from './error.ts';
 import * as messages from './messages.ts';
 import { check } from './own/check.ts';
 import { DEFAULTS, EARLIEST_YEAR, type Held, LATEST_YEAR } from './own/limit.ts';
 import { detect as detected, readAs } from './own/format.ts';
 import { written as answered } from './own/model.ts';
-import { notThisFormat } from './own/refused.ts';
-import type { Format, Kind, Read } from './statement.ts';
+import { notThisFormat, refusal } from './own/refused.ts';
+import type { Format, Read } from './statement.ts';
 
 export { StatementError } from './error.ts';
 
@@ -104,7 +103,7 @@ export function detect(bytes: Uint8Array): Format | null {
 /**
  * Every statement of the file `bytes` hold, in the order of the file, and the check of each.
  *
- * @throws {@link StatementError} where the file cannot be read, and `TypeError` where `options`
+ * @throws `StatementError` where the file cannot be read, and `TypeError` where `options`
  * give a year no reader reads in or a limit that is no whole number of zero or more, or name a
  * limit or a format there is not. Each is refused in the words every language refuses it in, a
  * name quoted as Rust's `{:?}` writes a string, and the year is looked at first, then each
@@ -121,7 +120,7 @@ export function read(bytes: Uint8Array, options: Options): Read {
     const written = JSON.stringify({ format, year, limits });
     return through(
         () => JSON.parse(module.readStatements(bytes, written)) as Read,
-        (kind, said) => new StatementError(kind as Kind, said),
+        (kind, _english, detail) => refusal(kind, detail),
     );
 }
 

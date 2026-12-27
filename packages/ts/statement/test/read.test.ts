@@ -30,7 +30,8 @@ function fake(failure?: unknown) {
     return { module, asked };
 }
 
-const failed = (kind: string, message: string) => Object.assign(new Error(message), { kind });
+const failed = (kind: string, message: string, detail: Record<string, string> = {}) =>
+    Object.assign(new Error(message), { kind, detail });
 
 test('the version is the one of the package', () => {
     const manifest = JSON.parse(
@@ -126,15 +127,20 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         }
         throw new Error('nothing was thrown');
     };
-    const refused = await thrown(failed('too_large', 'the file is larger than 8 bytes'));
+    const refused = await thrown(
+        failed('too_large', 'the file is larger than 8 bytes', { limit: '8' }),
+    );
     expect(refused).toBeInstanceOf(StatementError);
     expect(refused).toMatchObject({
         kind: 'too_large',
         name: 'StatementError',
         message: 'the file is larger than 8 bytes',
-        // The module hands over no id.
-        said: undefined,
     });
+    expect(JSON.stringify((refused as StatementError).said)).toBe(
+        '{"id":"statement.kind.too_large","arguments":{"limit":8}}',
+    );
+    const unknown = failed('torn', 'the file is torn');
+    expect(await thrown(unknown)).toBe(unknown);
     const typed = await thrown(failed('request', 'there is no format "pdf"'));
     expect(typed).toBeInstanceOf(TypeError);
     expect((typed as Error).message).toBe('there is no format "pdf"');
