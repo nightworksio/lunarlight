@@ -265,6 +265,7 @@ fn signatures_too_long_together_are_refused_before_one_is_fetched() {
         }
         tagged(written.to_string().into_bytes(), vec!["x"])
     };
+    assert_eq!(MOST_SIGNATURES_BYTES, 67_108_864);
     let half = MOST_SIGNATURES_BYTES / 2;
     assert_eq!(sized([half, half, 1]), Err(Kind::TooLong));
     // Within the bound, the first is fetched, and is not as long as that.
