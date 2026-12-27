@@ -211,6 +211,11 @@ write. What is missing is refused as the application starts.
       least once: again as Cloudflare retries it, after a wait the failure
       names, or never. A Worker's call to an object and its reply are typed
       by one trait at both ends, and an error says where the call stopped.
+- [x] **P10.94 Settings from Spin's variables and Fastly's stores.** (S)
+      Each is read through the one reader of `settings`, a secret as it is
+      read. A name that cannot be written there, a setting in both of
+      Fastly's stores and a store that does not answer are told at the
+      start, with every other setting that is wrong.
 
 ## Running it
 
