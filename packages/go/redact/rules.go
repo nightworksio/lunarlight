@@ -161,6 +161,19 @@ func (k Keys) And(others Keys) Keys {
 	return k.with(others.pieces...)
 }
 
+// Holds answers whether one of these keys is name: whether that name alone
+// says that what is under it is to be removed, compared as a redactor of
+// them compares a key. The value is not asked.
+func (k Keys) Holds(name string) (bool, error) {
+	is, err := native.Run(component, func(f *native.Frame) (bool, error) {
+		if _, err := f.Call("lunarlight_redact_holds", f.JSON(k.written()), f.Text(name), f.OutBool()); err != nil {
+			return false, err
+		}
+		return f.ReadBool()
+	})
+	return is, raised(err)
+}
+
 // written is the keys as the engine reads them.
 func (k Keys) written() []map[string]any {
 	return append([]map[string]any{}, k.pieces...)

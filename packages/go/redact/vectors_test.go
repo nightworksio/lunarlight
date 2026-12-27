@@ -591,6 +591,14 @@ func answer(given map[string]any) (any, error) {
 		is, err := redact.IsReference(name)
 		return map[string]any{"is": is}, err
 	}
+	if name, ok := given["holds"].(string); ok {
+		held, err := keys(vectors.Object(given["keys"]))
+		if err != nil {
+			return nil, err
+		}
+		is, err := held.Holds(name)
+		return map[string]any{"is": is}, err
+	}
 	if _, ok := given["gate"]; ok {
 		return gated(given)
 	}
