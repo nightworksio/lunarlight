@@ -98,12 +98,12 @@ were.
 
 | Host | Sink | What it writes | A line it loses |
 |---|---|---|---|
-| a native process | `Queued` | the form it is given, on a thread of its own | past 4096 that wait, counted in a line once its output takes one again |
+| a native process | `Queued` | the form it is given, on a thread of its own | the newest, past 4096 or 8 MiB that wait, counted in a line once its output takes one again |
 | Cloudflare Workers | `Console` | an object to the console, whose fields Workers Logs indexes | none: the console keeps what an event writes |
 | Spin | `Host::log` | JSON lines to the standard error | one that cannot be written |
 | AWS Lambda | `Host::log` | JSON lines to the standard error, whose `level` and `timestamp` Lambda filters by | one that cannot be written |
 | Fastly Compute | `LogLines` | text to the standard error, which the log tail shows a person | one that cannot be written |
-| any | `App::recorded` | records over OTLP | past `trace`'s limit of 2048 that wait, or that the collector did not take, each in the logger's counts |
+| any | `App::recorded` | records over OTLP | the newest, past `trace`'s limits of 2048 and 8 MiB that wait, or one that the collector did not take, each in the logger's counts |
 
 Spin, Lambda and Fastly hand a component's standard error to the platform,
 which takes a line at once, and may stop the component once it has
