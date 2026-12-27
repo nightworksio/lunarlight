@@ -68,10 +68,14 @@ impl Shared {
         .unwrap()
     }
 
-    /// Each key kept, its parts joined by `|`.
+    /// Each key kept, its parts joined by `|`, but for the names of the
+    /// workflows, which stay.
     fn keys(&self) -> Vec<String> {
         let pairs = answered(self.kv.list(&[])).unwrap().unwrap();
-        let mut keys: Vec<String> = pairs.into_iter().map(|pair| pair.key.join("|")).collect();
+        let keys = pairs.into_iter().map(|pair| pair.key.join("|"));
+        let mut keys: Vec<String> = keys
+            .filter(|key| !key.starts_with("lunarlight-workflow|_workflows|"))
+            .collect();
         keys.sort();
         keys
     }
@@ -168,12 +172,28 @@ fn an_instance_of_a_workflow_the_application_has_not_waits_for_a_version_that_ha
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let older = answered(engine.run_due(&Workflows::new())).unwrap();
-    assert_eq!(older, Ok(Ran::default()));
+    started(&engine, "o-2");
+    let told = Mutex::new(Vec::new());
+    let say = |said: &str| told.lock().unwrap().push(said.to_owned());
+    let without = || answered(engine.run_due_saying(&Workflows::new(), &say)).unwrap();
+    // It is told of at the first pass, and then once an hour.
+    let said = "2 due of workflows this version has not, and which wait for a version that has them: `orders` 2";
+    assert_eq!(without(), Ok(Ran::default()));
+    assert_eq!(*told.lock().unwrap(), [said]);
+    shared.clock.advance(Duration::from_mins(59));
+    assert_eq!(without(), Ok(Ran::default()));
+    assert_eq!(told.lock().unwrap().len(), 1);
+    shared.clock.advance(Duration::from_mins(1));
+    assert_eq!(without(), Ok(Ran::default()));
+    assert_eq!(*told.lock().unwrap(), [said, said]);
     assert_eq!(status(&engine, "o-1"), Some(Status::Running));
     let workflows = workflows(&log, Duration::ZERO, None);
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
-    assert_eq!(ran.done, 1);
+    assert_eq!(ran.done, 2);
+    // One that came to its end is due no more, and is not told of.
+    shared.clock.advance(Duration::from_hours(1));
+    assert_eq!(without(), Ok(Ran::default()));
+    assert_eq!(told.lock().unwrap().len(), 2);
 }
 
 #[test]

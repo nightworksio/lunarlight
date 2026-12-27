@@ -28,6 +28,9 @@
 //! And under `lunarlight-workflow` and `_leases`, which no workflow's name can
 //! be, the lease of each instance, as `lunarlight-store`'s `Leases` keeps
 //! one, by the workflow's name and the id.
+//!
+//! And under `lunarlight-workflow` and `_workflows`, the name of each workflow an
+//! instance was started of, so that a pass finds those it was not given.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -48,6 +51,7 @@ use crate::workflow::Workflows;
 
 mod ledger;
 mod unasked;
+mod unknown;
 
 use self::ledger::Ledger;
 use self::unasked::{mark, marked, told, unasked};
@@ -401,7 +405,9 @@ where
     /// that an operator is to know of: one that waits for a version that reads
     /// it, at each pass that could not; and one that came to its end with
     /// records of steps its run did not ask for, which
-    /// [`unasked`](Self::unasked) answers after. A sentence names the instance, its
+    /// [`unasked`](Self::unasked) answers after. And once an hour a sentence says
+    /// how many are due of workflows that are none of `workflows`, and of which:
+    /// nothing runs those until a version that has the workflow does. A sentence names the instance, its
     /// workflow and its steps, and never a value.
     ///
     /// # Errors
@@ -441,6 +447,9 @@ where
                     Err(stop) => first = first.or(Some(stop)),
                 }
             }
+        }
+        if let Err(error) = self.unknown(workflows, say).await {
+            first = first.or(Some(Stop::unreached(error)));
         }
         first.map_or(Ok(ran), Err)
     }
@@ -863,6 +872,7 @@ where
             start,
             input,
         };
+        self.named(name).await.map_err(unreached)?;
         let at = key(name, "instances", id);
         let written = self
             .kv

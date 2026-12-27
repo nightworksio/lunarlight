@@ -170,3 +170,46 @@ fn an_input_this_version_cannot_read_waits_too() {
     assert_eq!(told, [said]);
     assert_eq!(*log.lock().unwrap(), Vec::<String>::new());
 }
+
+/// What a pass says of one instance of `workflow` that is due, where it was
+/// not given that workflow.
+fn one_unknown(workflow: &str) -> String {
+    format!(
+        "1 due of workflows this version has not, and which wait for a version that has them: `{workflow}` 1"
+    )
+}
+
+#[test]
+fn only_the_workflows_a_pass_was_not_given_are_told_of() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let refunds = WorkflowName::new("refunds").unwrap();
+    let created = answered(engine.create(&refunds, &id("r-1"), b"input".to_vec()));
+    assert_eq!(created.unwrap(), Ok(Started::Created));
+    let (ran, told) = passed(&engine, &workflows(&log, Duration::ZERO, None));
+    assert_eq!((ran.done, told), (1, vec![one_unknown("refunds")]));
+}
+
+#[test]
+fn of_runners_that_count_at_once_the_one_that_wrote_first_tells() {
+    let shared = Shared::new();
+    started(&shared.engine("a"), "o-1");
+    let told = Mutex::new(Vec::new());
+    let say = |said: &str| told.lock().unwrap().push(said.to_owned());
+    // Another counted between this one's reading of the name and its writing.
+    let counted = |kv: &FakeKv| {
+        let at = ["lunarlight-workflow", "_workflows", "orders"].map(str::to_owned);
+        let found = kept_at(kv, &at).unwrap();
+        let written = answered(kv.set_if(&at, b"0".to_vec(), Some(found.versionstamp)));
+        assert!(written.unwrap().unwrap().is_some());
+    };
+    let overtaken = Meddling::new(&shared.kv, "orders", counted).engine(&shared.clock);
+    let none = Workflows::new();
+    let ran = answered(overtaken.run_due_saying(&none, &say)).unwrap();
+    assert_eq!(ran, Ok(Ran::default()));
+    assert!(told.lock().unwrap().is_empty());
+    // One alone tells.
+    let (_, said) = passed(&shared.engine("b"), &none);
+    assert_eq!(said, [one_unknown("orders")]);
+}

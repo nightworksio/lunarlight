@@ -122,9 +122,10 @@
 //! not asked to charge again, and a try that was not recorded is made again on
 //! the key it had.
 //!
-//! [`Engine::run_due`] looks at the instances of the workflows it is given
-//! alone: one of another name waits, and nothing says so, until a version that
-//! has it runs.
+//! [`Engine::run_due`] runs the instances of the workflows it is given alone:
+//! one of another name waits until a version that has it runs, however long.
+//! [`Engine::run_due_saying`] tells once an hour how many are due so, and of
+//! which workflows, since one taken out too early shows by nothing else.
 //!
 //! No run is told that a body changed. A record of a step the body does not
 //! ask for is passed over, so an older copy may end an instance without the

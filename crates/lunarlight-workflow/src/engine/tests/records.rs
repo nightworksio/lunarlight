@@ -44,6 +44,12 @@ fn a_store_that_does_not_answer_fails_the_pass_and_runs_the_others() {
         answered(engine.run_due(&workflows)).unwrap().unwrap().done,
         1
     );
+    // With no workflow to list, the names are the first thing it asks for.
+    shared
+        .kv
+        .fail_next(StoreError::unavailable("the store went away"));
+    let stopped = answered(engine.run_due(&Workflows::new())).unwrap();
+    assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreached);
 }
 
 #[test]

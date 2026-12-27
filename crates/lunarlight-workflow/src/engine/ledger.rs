@@ -16,7 +16,7 @@ use crate::journal::{Journal, Work};
 use crate::stop::Stop;
 
 /// `millis` as the text a record keeps it in.
-fn millis_text(millis: i64) -> Vec<u8> {
+pub(super) fn millis_text(millis: i64) -> Vec<u8> {
     millis.to_string().into_bytes()
 }
 
