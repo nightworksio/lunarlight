@@ -3,7 +3,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use serde_json::value::RawValue;
+
+use crate::messages;
 
 /// How many extension members a problem holds at most.
 pub const MOST_MEMBERS: usize = 16;
@@ -78,21 +81,21 @@ impl MemberError {
     }
 }
 
-impl fmt::Display for MemberError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Name => {
-                "the name of an extension member is not a letter and then letters, digits and `_`"
-            }
-            Self::Reserved => "the name of an extension member is one the document writes itself",
-            Self::Repeated => "the problem has an extension member of the name already",
-            Self::TooMany => "the problem has as many extension members as it holds",
-            Self::TooLong => "the value of an extension member is longer than one holds",
-            Self::TooDeep => "the value of an extension member nests deeper than one holds",
-            Self::Json => "the value of an extension member is not one JSON value",
-        })
+impl MemberError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Name => messages::member_name(),
+            Self::Reserved => messages::member_reserved(),
+            Self::Repeated => messages::member_repeated(),
+            Self::TooMany => messages::member_too_many(),
+            Self::TooLong => messages::member_too_long(),
+            Self::TooDeep => messages::member_too_deep(),
+            Self::Json => messages::member_json(),
+        }
     }
 }
+
+lunarlight_said::says!(MemberError);
 
 impl std::error::Error for MemberError {}
 

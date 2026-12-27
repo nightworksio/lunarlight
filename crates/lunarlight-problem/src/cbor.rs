@@ -7,6 +7,7 @@
 use lunarlight_cbor::{Error, Reason};
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error holds nothing of the bytes, so its own sentence, with the
@@ -16,16 +17,12 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self.reason() {
-            Reason::TooLong | Reason::Depth | Reason::Items => (
-                "Nothing in it is read: it is larger than is read here.",
-                "Send less, or raise the limit where the bytes are known to be this large.",
-            ),
-            _ => (
-                "Nothing in it is read: CBOR is read in the one form CTAP2 writes it.",
-                "Send it as its writer wrote it, unchanged; a writer that wrote it so has a fault to mend.",
-            ),
+            Reason::TooLong | Reason::Depth | Reason::Items => {
+                (messages::cbor_means_larger(), messages::cbor_todo_larger())
+            }
+            _ => (messages::cbor_means_other(), messages::cbor_todo_other()),
         };
-        Problem::new(code, "CBOR could not be read.", means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::cbor_what(), &means, &todo).with_detail(&self.to_string())
     }
 }
 

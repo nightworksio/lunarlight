@@ -7,6 +7,7 @@
 use lunarlight_ip::Error;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error is the kind of fault and holds nothing of the text, so its own
@@ -14,26 +15,13 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Zone => {
-                "Leave out the `%` and the zone after it, or list the address on the link it names."
-            }
-            Self::HostBits => {
-                "Write the range from its first address, or write the one address alone."
-            }
-            Self::Prefix => {
-                "Write the prefix as a whole number, at most 32 for IPv4 and 128 for IPv6."
-            }
-            _ => {
-                "Write it as four numbers from 0 to 255 parted by dots, or as IPv6 without brackets."
-            }
+            Self::Zone => messages::ip_todo_zone(),
+            Self::HostBits => messages::ip_todo_host_bits(),
+            Self::Prefix => messages::ip_todo_prefix(),
+            _ => messages::ip_todo_other(),
         };
-        Problem::new(
-            code,
-            "An IP address or range could not be read.",
-            "Nothing is matched by it.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        Problem::saying(code, &messages::ip_what(), &messages::ip_means(), &todo)
+            .with_detail(&self.to_string())
     }
 }
 

@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use crate::code::Code;
-use crate::plural;
+use crate::messages;
 use crate::problem::Problem;
 
 /// One problem, with how many times it happened.
@@ -51,8 +51,7 @@ impl Repeated {
     /// ```
     #[must_use]
     pub fn said(&self) -> Option<String> {
-        (self.times > 1)
-            .then(|| format!("this happened {} time{}", self.times, plural::s(self.times)))
+        (self.times > 1).then(|| messages::folded_times(self.times).to_string())
     }
 }
 

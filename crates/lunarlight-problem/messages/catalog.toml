@@ -1,0 +1,23 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "problem"
+
+[features]
+bytes = ["bytes"]
+cbor = ["cbor"]
+clock = ["clock"]
+glob = ["glob"]
+idna = ["idna"]
+index = ["index"]
+ip = ["ip"]
+lock = ["lock"]
+rand = ["rand"]
+units = ["units"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/problem/src/messages.ts"
+groups = ["folded", "member", "tried"]

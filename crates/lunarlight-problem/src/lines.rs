@@ -8,17 +8,18 @@
 use lunarlight_lines::{DecodeError, DecodeKind, Error, Reason, Refusal};
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error holds numbers and nothing of the text, so its own sentence is
 /// what happened.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            format!("The text has no such place: {self}."),
-            "Nothing can be shown or changed there.",
-            "Ask for a place within the text as it is: it may have changed since the place was found.",
+            &messages::lines_place_what(&self.to_string()),
+            &messages::lines_place_means(),
+            &messages::lines_place_todo(),
         )
     }
 }
@@ -28,17 +29,12 @@ impl Explain for Error {
 impl Explain for DecodeError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            DecodeKind::TooLarge { .. } => {
-                "Send a shorter text, or raise the bound where a text this long is expected."
-            }
-            _ => "Save the file as UTF-8, and send it again.",
+            DecodeKind::TooLarge { .. } => messages::lines_bytes_todo_too_large(),
+            _ => messages::lines_bytes_todo_other(),
         };
-        Problem::new(
-            code,
-            format!("The bytes are not text that is read: {self}."),
-            "Nothing of them was read.",
-            todo,
-        )
+        let fault = self.to_string();
+        let what = messages::lines_bytes_what(&fault);
+        Problem::saying(code, &what, &messages::lines_bytes_means(), &todo)
     }
 }
 

@@ -7,17 +7,18 @@
 use lunarlight_rand::RandomError;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The host's own account is the detail, for whoever runs it: it names the
 /// failure and never a byte that was drawn.
 impl Explain for RandomError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "This host gave no random bytes.",
-            "Nothing that has to be impossible to guess, such as a token, a key or a nonce, can be made.",
-            "Check that this host has a source of random bytes, then try again.",
+            &messages::rand_what(),
+            &messages::rand_means(),
+            &messages::rand_todo(),
         )
         .with_detail(&self.to_string())
     }

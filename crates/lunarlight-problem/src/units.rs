@@ -8,6 +8,7 @@ use lunarlight_units::Error;
 use lunarlight_units::time;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error is the kind of fault and holds nothing of the text, so its own
@@ -15,25 +16,14 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Ambiguous => {
-                "Write the unit's symbol: kB, MB or GB for thousands, KiB, MiB or GiB for 1024s."
-            }
-            Self::Unit { .. } => {
-                "Write the unit as one of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB."
-            }
-            Self::TooLarge => "Write a size of at most 8 EiB less a byte.",
-            Self::PartialByte => "Write a whole number of bytes, or the size in a larger unit.",
-            _ => {
-                "Write a number, with a point and no comma for a fraction, then the unit, as 1.5 GB."
-            }
+            Self::Ambiguous => messages::units_size_todo_ambiguous(),
+            Self::Unit { .. } => messages::units_size_todo_unit(),
+            Self::TooLarge => messages::units_size_todo_too_large(),
+            Self::PartialByte => messages::units_size_todo_partial_byte(),
+            _ => messages::units_size_todo_other(),
         };
-        Problem::new(
-            code,
-            "A size could not be read.",
-            "Nothing is held to it.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        let what = messages::units_size_what();
+        Problem::saying(code, &what, &messages::units_means(), &todo).with_detail(&self.to_string())
     }
 }
 
@@ -42,22 +32,13 @@ impl Explain for Error {
 impl Explain for time::Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Ambiguous | Self::Unit { .. } => {
-                "Write the unit as one of ms, s, m, h, d and w, in small letters: m is a minute."
-            }
-            Self::TooLarge => "Write a length of time of at most 9007199254740991 milliseconds.",
-            Self::Rate | Self::Zero | Self::TooMany => {
-                "Write a count from 1 to 4294967295, a slash and a unit, as 120/m."
-            }
-            _ => "Write a whole number, with no point, then the unit, as 90m.",
+            Self::Ambiguous | Self::Unit { .. } => messages::units_time_todo_unit(),
+            Self::TooLarge => messages::units_time_todo_too_large(),
+            Self::Rate | Self::Zero | Self::TooMany => messages::units_time_todo_rate(),
+            _ => messages::units_time_todo_other(),
         };
-        Problem::new(
-            code,
-            "A length of time or a rate could not be read.",
-            "Nothing is held to it.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        let what = messages::units_time_what();
+        Problem::saying(code, &what, &messages::units_means(), &todo).with_detail(&self.to_string())
     }
 }
 

@@ -5,8 +5,10 @@
 //! principle 5).
 
 use lunarlight_glob::Error;
+use lunarlight_said::Message;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error holds a length at most and nothing of the glob, so its own
@@ -15,41 +17,25 @@ use crate::problem::{Explain, Problem};
 /// wildcard does not take writes no path back.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let unwritten = "No path is written from it.";
+        let unwritten = messages::glob_means_unwritten();
         let (means, todo) = match self {
-            Self::Unfilled | Self::Untaken => (
-                unwritten,
-                "Fill it from what a glob with the same wildcards, in the same order, took, or give each wildcard a text it takes.",
-            ),
-            Self::Slash => (
-                unwritten,
-                "Give a wildcard within a segment a text without `/`, or read the glob over a name.",
-            ),
-            Self::SlotTooLong { .. } => (
-                unwritten,
-                "Give the slot a shorter text, or read the glob within limits whose slot takes it.",
-            ),
-            other => ("Nothing is matched by it.", matched(*other)),
+            Self::Unfilled | Self::Untaken => (unwritten, messages::glob_todo_fill()),
+            Self::Slash => (unwritten, messages::glob_todo_slash()),
+            Self::SlotTooLong { .. } => (unwritten, messages::glob_todo_slot_too_long()),
+            other => (messages::glob_means_unmatched(), matched(*other)),
         };
-        Problem::new(code, "A glob or a path could not be used.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::glob_what(), &means, &todo).with_detail(&self.to_string())
     }
 }
 
 /// What to do about a glob or a path that matches nothing.
-const fn matched(error: Error) -> &'static str {
+const fn matched(error: Error) -> Message<'static> {
     match error {
-        Error::TooLong { .. } => {
-            "Write it shorter, match its paths with several globs, or read it within limits that take it."
-        }
-        Error::Unclosed => {
-            "Close each class with `]`, or write `\\[` where escapes are read for a bracket that stands for itself."
-        }
-        Error::Backward => "Write each range of a class from its lower end, as `[a-z]`.",
-        Error::UnknownForm { .. } => {
-            "Write each slot as `{name}`, or as `{name:word}` for the whole run up to white space."
-        }
-        _ => "Write it from its root down, its segments parted by `/`, with no `..` and no `\\`.",
+        Error::TooLong { .. } => messages::glob_todo_too_long(),
+        Error::Unclosed => messages::glob_todo_unclosed(),
+        Error::Backward => messages::glob_todo_backward(),
+        Error::UnknownForm { .. } => messages::glob_todo_unknown_form(),
+        _ => messages::glob_todo_other(),
     }
 }
 

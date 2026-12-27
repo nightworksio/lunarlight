@@ -7,6 +7,7 @@
 use lunarlight_idna::Error;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error is the kind of fault and holds nothing of the name, so its own
@@ -14,23 +15,12 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Punycode => {
-                "Write the label in its own script, or as the `xn--` its registry gave it."
-            }
-            Self::Length | Self::TooLong => {
-                "Write each label in 1 to 63 bytes once it is in ASCII, and the name in at most 253."
-            }
-            _ => {
-                "Write the name as it is registered, in letters, digits and hyphens of one script a label."
-            }
+            Self::Punycode => messages::idna_todo_punycode(),
+            Self::Length | Self::TooLong => messages::idna_todo_length(),
+            _ => messages::idna_todo_other(),
         };
-        Problem::new(
-            code,
-            "A domain name could not be read.",
-            "Nothing is sent to it or matched by it.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        Problem::saying(code, &messages::idna_what(), &messages::idna_means(), &todo)
+            .with_detail(&self.to_string())
     }
 }
 

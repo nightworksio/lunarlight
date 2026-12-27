@@ -1,0 +1,430 @@
+# What a problem says of itself, and how it explains the errors of the crates
+# below it.
+
+# Why a problem did not take an extension member, a value its document holds
+# beside the ones every problem has.
+
+[member.name]
+note = "The name is of an extension member of a problem document, and `_` is the character itself."
+message = "the name of an extension member is not a letter and then letters, digits and `_`"
+
+[member.reserved]
+note = "The document is a problem document, which has members of its own, such as its title."
+message = "the name of an extension member is one the document writes itself"
+
+[member.repeated]
+note = "Two extension members of one problem have the same name."
+message = "the problem has an extension member of the name already"
+
+[member.too_many]
+note = "A problem holds a set number of extension members at most."
+message = "the problem has as many extension members as it holds"
+
+[member.too_long]
+note = "The value is the text of the member, which has a most number of bytes."
+message = "the value of an extension member is longer than one holds"
+
+[member.too_deep]
+note = "The value is JSON with lists and objects within each other."
+message = "the value of an extension member nests deeper than one holds"
+
+[member.json]
+note = "JSON is the name of a format and stays as it is."
+message = "the value of an extension member is not one JSON value"
+
+# How often something happened, or was tried.
+
+[folded.times]
+note = "Beside a problem that is shown once and came several times. It is never said for one time."
+message = """
+.input {$times :integer useGrouping=never}
+.match $times
+one {{this happened {$times} time}}
+* {{this happened {$times} times}}
+"""
+arguments.times = { kind = "whole", shown = "public" }
+
+[tried.still_failing]
+note = "How a failure reads that was still there after it was tried again, the first attempt counted. There are at least two."
+message = "still failing after {$attempts :integer useGrouping=never} attempts"
+arguments.attempts = { kind = "whole", shown = "public" }
+
+# Why an index of error codes may not take the place of the one that is
+# published. Whoever maintains the codes reads it.
+
+[index.removed]
+note = "The code is one of an error, such as ACME-1, that is no longer declared."
+message = "{$code} was published and is gone; declare it again, and say when it was retired"
+arguments.code = { kind = "text", shown = "public" }
+
+[index.revived]
+note = "The code is one of an error that had been withdrawn."
+message = "{$code} was retired and is raised again; give the problem a code of its own"
+arguments.code = { kind = "text", shown = "public" }
+
+[index.reused]
+note = "The title and the docs are the texts published about the code."
+message = "{$code} has another title and other docs than were published; give a new problem a code of its own, or reword one at a time"
+arguments.code = { kind = "text", shown = "public" }
+
+[index.twice]
+note = "Two problems were given one code."
+message = "{$code} is declared more than once; give each problem a code of its own"
+arguments.code = { kind = "text", shown = "public" }
+
+[index.unexplained]
+note = "What was declared about the code breaks one of the rules named."
+message = "{$code :lunarlight:quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
+arguments.code = { kind = "text", shown = "public" }
+
+# A place a text does not have, and bytes that are not text.
+
+[lines.place.what]
+note = "The fault says why, as a part of a sentence in English, such as 'byte 9 is past the end of a text of 4 bytes'."
+message = "The text has no such place: {$fault}."
+arguments.fault = { kind = "text", shown = "public" }
+
+[lines.place.means]
+note = "The place is in a text that was to be shown or edited."
+message = "Nothing can be shown or changed there."
+
+[lines.place.todo]
+note = "The place was found in an earlier state of the text."
+message = "Ask for a place within the text as it is: it may have changed since the place was found."
+
+[lines.bytes.what]
+note = "The fault says why, as a part of a sentence in English, such as 'line 2: byte 2 is not UTF-8'."
+message = "The bytes are not text that is read: {$fault}."
+arguments.fault = { kind = "text", shown = "public" }
+
+[lines.bytes.means]
+note = "It is the bytes that were not read."
+message = "Nothing of them was read."
+
+[lines.bytes.todo.too_large]
+note = "There were more bytes than are read."
+message = "Send a shorter text, or raise the bound where a text this long is expected."
+
+[lines.bytes.todo.other]
+note = "UTF-8 is the name of an encoding and stays as it is."
+message = "Save the file as UTF-8, and send it again."
+
+# A secret, such as a password or a key, that could not be read or would have
+# been sent to the wrong place. A secret is named and its value never shown.
+
+[secret.missing.what]
+note = "The name is that of a secret, such as SMTP_LOGIN."
+message = "No secret is named {$name}."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.missing.todo]
+note = "The platform is where the program runs."
+message = "Set {$name} where this platform keeps its secrets."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.needed]
+note = "What was asked for needs the secret."
+message = "What needs it cannot be done without it."
+
+[secret.clashing.what]
+note = "The secret was found in more than one of the places it may be kept."
+message = "The secret {$name} is given more than one way."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.clashing.means]
+note = "The secret has several values, which may differ."
+message = "Which value is meant is unclear, so none of them is used."
+
+[secret.clashing.todo]
+note = "The four are the places a secret may be kept: two environment variables, a file and a store."
+message = "Keep one of {$name}, {$name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.unreadable.what]
+note = "A secret may be kept in a file."
+message = "The file that holds the secret {$name} could not be read."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.unreadable.todo]
+note = "The path is of the file that holds the secret; the process is the program that reads it."
+message = "Check that {$path} exists and that this process may read it."
+arguments.path = { kind = "text", shown = "private" }
+
+[secret.unavailable.what]
+note = "The secret store of the platform gave an error."
+message = "The secret {$name} could not be read where this platform keeps its secrets."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.unavailable.means]
+note = "No second store was tried."
+message = "What needs it cannot be done without it, and no other place was looked in for it."
+
+[secret.unavailable.todo]
+note = "The process is the program that reads the secret."
+message = "Check that the secret store answers, and that this process may read {$name} from it."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.unbound.what]
+note = "A secret can be bound to hosts, the only ones it may be sent to. One of the hosts is written wrong."
+message = "A secret is bound to a host that is not a host name or an address on its own."
+
+[secret.unbound.means]
+note = "The secret cannot be used until its hosts are right."
+message = "The secret is not bound, so nothing that needs it is sent."
+
+[secret.unbound.todo]
+note = "`api.example` is an example of a host and stays as it is."
+message = "Write each host as a name or an address alone, such as api.example, with no scheme, port, path or wildcard, as the detail says."
+
+[secret.misdirected.plain]
+note = "A request with the secret was to go out unencrypted, and was held back."
+message = "The secret {$name} would have been sent over plain HTTP."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.misdirected.plain_unnamed]
+note = "As the one with a name, for a secret that has none."
+message = "A secret would have been sent over plain HTTP."
+
+[secret.misdirected.elsewhere]
+note = "A secret can be bound to hosts, the only ones it may be sent to."
+message = "The secret {$name} would have been sent to a host it is not bound to."
+arguments.name = { kind = "text", shown = "public" }
+
+[secret.misdirected.elsewhere_unnamed]
+note = "As the one with a name, for a secret that has none."
+message = "A secret would have been sent to a host it is not bound to."
+
+[secret.misdirected.means]
+note = "The request was held back before it left."
+message = "The request was not sent, so the secret went nowhere."
+
+[secret.misdirected.todo]
+note = "The code is the program's own, which says where a secret may go."
+message = "Check the URL the request was made for: a secret goes only to the hosts the code that reads it binds it to, over HTTPS unless that code takes plain HTTP."
+
+# A structure's bytes.
+
+[bytes.what]
+note = "Bytes with a set structure, such as a key or a certificate, were read."
+message = "Bytes could not be read."
+
+[bytes.means]
+note = "They were read as a structure they do not have."
+message = "Nothing in them is read: they are not written as the structure they were read as."
+
+[bytes.todo.trailing]
+note = "There are bytes after the end of the structure."
+message = "Send the structure alone, as its writer wrote it; a writer that adds bytes after it has a fault to mend."
+
+[bytes.todo.other]
+note = "The bytes end before the structure does."
+message = "Send the structure whole, as its writer wrote it; bytes cut short on their way are sent again."
+
+# CBOR, a binary format. CTAP2 is the standard that says how it is written here.
+
+[cbor.what]
+note = "CBOR is the name of a format and stays as it is."
+message = "CBOR could not be read."
+
+[cbor.means.larger]
+note = "It passed a limit on its size, its depth or its number of items."
+message = "Nothing in it is read: it is larger than is read here."
+
+[cbor.means.other]
+note = "CTAP2 is the name of a standard and stays as it is."
+message = "Nothing in it is read: CBOR is read in the one form CTAP2 writes it."
+
+[cbor.todo.larger]
+note = "The limit is a setting of the program that reads."
+message = "Send less, or raise the limit where the bytes are known to be this large."
+
+[cbor.todo.other]
+note = "The writer is the program that made the bytes."
+message = "Send it as its writer wrote it, unchanged; a writer that wrote it so has a fault to mend."
+
+# A timeout, the longest time something is waited for.
+
+[clock.what]
+note = "A length of time was given that is no timeout."
+message = "A timeout could not be made for the time given."
+
+[clock.means]
+note = "The work that would have waited did not start."
+message = "Nothing was begun that would wait on it, so nothing was changed."
+
+[clock.todo]
+note = "The ceiling is the longest timeout that is taken."
+message = "Give the timeout more than no time, and no more than the detail says where it names a ceiling."
+
+# A glob, a pattern that paths are matched by, such as `src/*.ts`.
+
+[glob.what]
+note = "A pattern or a path was refused."
+message = "A glob or a path could not be used."
+
+[glob.means.unwritten]
+note = "A path was to be made by filling in the pattern."
+message = "No path is written from it."
+
+[glob.means.unmatched]
+note = "The pattern was to find paths."
+message = "Nothing is matched by it."
+
+[glob.todo.fill]
+note = "A wildcard is a part of the pattern, such as `*`, that takes any text."
+message = "Fill it from what a glob with the same wildcards, in the same order, took, or give each wildcard a text it takes."
+
+[glob.todo.slash]
+note = "A segment is what stands between two slashes of a path."
+message = "Give a wildcard within a segment a text without `/`, or read the glob over a name."
+
+[glob.todo.slot_too_long]
+note = "A slot is a named part of the pattern that is filled in."
+message = "Give the slot a shorter text, or read the glob within limits whose slot takes it."
+
+[glob.todo.too_long]
+note = "The pattern or the path has more bytes than are read."
+message = "Write it shorter, match its paths with several globs, or read it within limits that take it."
+
+[glob.todo.unclosed]
+note = "A class is a set of characters in brackets, such as `[a-z]`."
+message = "Close each class with `]`, or write `\\\\[` where escapes are read for a bracket that stands for itself."
+
+[glob.todo.backward]
+note = "A class is a set of characters in brackets."
+message = "Write each range of a class from its lower end, as `[a-z]`."
+
+[glob.todo.unknown_form]
+note = "What is in backquotes is how a slot is written, and stays as it is."
+message = "Write each slot as `\\{name\\}`, or as `\\{name:word\\}` for the whole run up to white space."
+
+[glob.todo.other]
+note = "A segment is what stands between two slashes of a path."
+message = "Write it from its root down, its segments parted by `/`, with no `..` and no `\\\\`."
+
+# A domain name, such as example.com.
+
+[idna.what]
+note = "A domain name was given that breaks the rules of one."
+message = "A domain name could not be read."
+
+[idna.means]
+note = "The name is that of a host a request would go to, or that a rule names."
+message = "Nothing is sent to it or matched by it."
+
+[idna.todo.punycode]
+note = "A label is a part of a domain name between two dots, and `xn--` begins one that is written in ASCII."
+message = "Write the label in its own script, or as the `xn--` its registry gave it."
+
+[idna.todo.length]
+note = "A label is a part of a domain name between two dots."
+message = "Write each label in 1 to 63 bytes once it is in ASCII, and the name in at most 253."
+
+[idna.todo.other]
+note = "A label is a part of a domain name between two dots, and a script how a language is written."
+message = "Write the name as it is registered, in letters, digits and hyphens of one script a label."
+
+# An IP address, or a range of them.
+
+[ip.what]
+note = "A text was given that is no address."
+message = "An IP address or range could not be read."
+
+[ip.means]
+note = "The address is in a list that others are compared with."
+message = "Nothing is matched by it."
+
+[ip.todo.zone]
+note = "The zone is what stands after `%` in an address such as `fe80::1%eth0`."
+message = "Leave out the `%` and the zone after it, or list the address on the link it names."
+
+[ip.todo.host_bits]
+note = "A range is written as its first address and a length, such as `10.0.0.0/8`."
+message = "Write the range from its first address, or write the one address alone."
+
+[ip.todo.prefix]
+note = "The prefix is the number after the slash of a range, such as 8 of `10.0.0.0/8`."
+message = "Write the prefix as a whole number, at most 32 for IPv4 and 128 for IPv6."
+
+[ip.todo.other]
+note = "IPv6 is sometimes written in brackets."
+message = "Write it as four numbers from 0 to 255 parted by dots, or as IPv6 without brackets."
+
+# A lock, which lets one piece of work at a time have what it guards. Each key
+# has a lock of its own.
+
+[lock.what]
+note = "More work asked for a lock at one moment than there is room for."
+message = "More keys were asked for at once than the lock keeps."
+
+[lock.means]
+note = "The work did not start."
+message = "The key was not kept, so the work it guards was not begun and nothing was changed."
+
+[lock.todo]
+note = "The detail names the most keys there is room for."
+message = "Try again once other work is done, or give the lock room for more keys than the detail says it keeps."
+
+# Random bytes, which secrets are made from.
+
+[rand.what]
+note = "The host is the machine or the platform the program runs on."
+message = "This host gave no random bytes."
+
+[rand.means]
+note = "A nonce is a value that is used once."
+message = "Nothing that has to be impossible to guess, such as a token, a key or a nonce, can be made."
+
+[rand.todo]
+note = "The host is the machine or the platform the program runs on."
+message = "Check that this host has a source of random bytes, then try again."
+
+# A size, a length of time or a rate, written with its unit.
+
+[units.size.what]
+note = "A text was given that is no size, such as 1.5 GB."
+message = "A size could not be read."
+
+[units.size.todo.ambiguous]
+note = "The symbols of the units stay as they are."
+message = "Write the unit's symbol: kB, MB or GB for thousands, KiB, MiB or GiB for 1024s."
+
+[units.size.todo.unit]
+note = "The symbols of the units stay as they are."
+message = "Write the unit as one of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB."
+
+[units.size.todo.too_large]
+note = "The symbol of the unit stays as it is."
+message = "Write a size of at most 8 EiB less a byte."
+
+[units.size.todo.partial_byte]
+note = "The size came to a part of a byte."
+message = "Write a whole number of bytes, or the size in a larger unit."
+
+[units.size.todo.other]
+note = "The example is written so whatever the language."
+message = "Write a number, with a point and no comma for a fraction, then the unit, as 1.5 GB."
+
+[units.time.what]
+note = "A text was given that is no length of time, such as 90m, and no rate, such as 120/m."
+message = "A length of time or a rate could not be read."
+
+[units.time.todo.unit]
+note = "The symbols of the units stay as they are."
+message = "Write the unit as one of ms, s, m, h, d and w, in small letters: m is a minute."
+
+[units.time.todo.too_large]
+note = "It is the longest time that is counted."
+message = "Write a length of time of at most 9007199254740991 milliseconds."
+
+[units.time.todo.rate]
+note = "A rate is a count in a length of time, such as 120/m."
+message = "Write a count from 1 to 4294967295, a slash and a unit, as 120/m."
+
+[units.time.todo.other]
+note = "The example is written so whatever the language."
+message = "Write a whole number, with no point, then the unit, as 90m."
+
+[units.means]
+note = "The size, the time or the rate was to be a limit."
+message = "Nothing is held to it."

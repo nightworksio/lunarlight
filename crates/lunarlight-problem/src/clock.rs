@@ -7,6 +7,7 @@
 use lunarlight_clock::NoTimeout;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// A timeout is the program's own choice, so the fault is its to change;
@@ -15,18 +16,15 @@ use crate::problem::{Explain, Problem};
 /// timeout was held to one.
 impl Explain for NoTimeout {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A timeout could not be made for the time given.",
-            "Nothing was begun that would wait on it, so nothing was changed.",
-            TODO,
+            &messages::clock_what(),
+            &messages::clock_means(),
+            &messages::clock_todo(),
         )
         .with_detail(&self.to_string())
     }
 }
-
-/// What to do about a timeout refused, whatever it was held to.
-const TODO: &str = "Give the timeout more than no time, and no more than the detail says where it names a ceiling.";
 
 #[cfg(test)]
 mod tests {
@@ -54,7 +52,6 @@ mod tests {
             problem.means(),
             "Nothing was begun that would wait on it, so nothing was changed."
         );
-        assert_eq!(problem.todo(), TODO);
         assert_eq!(problem.detail(), Some("a timeout is more than no time"));
     }
 

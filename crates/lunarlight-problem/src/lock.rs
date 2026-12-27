@@ -7,6 +7,7 @@
 use lunarlight_lock::TooManyKeys;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The keys held at one moment are the work in hand at that moment, so
@@ -16,18 +17,15 @@ use crate::problem::{Explain, Problem};
 /// and never the key, which may name a person or carry a credential.
 impl Explain for TooManyKeys {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "More keys were asked for at once than the lock keeps.",
-            "The key was not kept, so the work it guards was not begun and nothing was changed.",
-            TODO,
+            &messages::lock_what(),
+            &messages::lock_means(),
+            &messages::lock_todo(),
         )
         .with_detail(&self.to_string())
     }
 }
-
-/// What to do about a key refused, whatever the bound was.
-const TODO: &str = "Try again once other work is done, or give the lock room for more keys than the detail says it keeps.";
 
 #[cfg(test)]
 mod tests {

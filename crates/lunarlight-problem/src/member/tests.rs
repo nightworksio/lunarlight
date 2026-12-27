@@ -196,3 +196,9 @@ fn a_refusal_names_its_reason_in_one_word_and_in_a_sentence() {
         "the value of an extension member is not one JSON value"
     );
 }
+
+#[test]
+fn a_refusal_says_its_message_in_no_language_too() {
+    let said = lunarlight_said::Says::said(&MemberError::TooMany).json();
+    assert_eq!(said, r#"{"id":"problem.member.too_many","arguments":{}}"#);
+}

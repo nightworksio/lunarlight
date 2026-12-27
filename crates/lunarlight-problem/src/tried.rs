@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 
+use crate::messages;
+
 /// How often to try, and how long to wait in between, before a failure is
 /// reported.
 ///
@@ -100,7 +102,7 @@ impl Default for Retry {
 /// ```
 #[must_use]
 pub fn still_failing(attempts: u32) -> Option<String> {
-    (attempts >= 2).then(|| format!("still failing after {attempts} attempts"))
+    (attempts >= 2).then(|| messages::tried_still_failing(attempts).to_string())
 }
 
 #[cfg(test)]

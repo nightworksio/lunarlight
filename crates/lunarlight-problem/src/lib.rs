@@ -80,6 +80,9 @@ mod lines;
 #[cfg(feature = "lock")]
 mod lock;
 mod member;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 pub mod plural;
 mod problem;
 #[cfg(feature = "rand")]

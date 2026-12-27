@@ -2,7 +2,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
+
 use super::Entry;
+use crate::messages;
 
 /// One way an index may not take the place of the published one. Each holds
 /// the code it is about.
@@ -35,32 +38,19 @@ impl Refusal {
     }
 }
 
-impl fmt::Display for Refusal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Refusal {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Removed(code) => write!(
-                f,
-                "{code} was published and is gone; declare it again, and say when it was retired"
-            ),
-            Self::Revived(code) => write!(
-                f,
-                "{code} was retired and is raised again; give the problem a code of its own"
-            ),
-            Self::Reused(code) => write!(
-                f,
-                "{code} has another title and other docs than were published; give a new problem a code of its own, or reword one at a time"
-            ),
-            Self::Twice(code) => write!(
-                f,
-                "{code} is declared more than once; give each problem a code of its own"
-            ),
-            Self::Unexplained(code) => write!(
-                f,
-                "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
-            ),
+            Self::Removed(code) => messages::index_removed(code),
+            Self::Revived(code) => messages::index_revived(code),
+            Self::Reused(code) => messages::index_reused(code),
+            Self::Twice(code) => messages::index_twice(code),
+            Self::Unexplained(code) => messages::index_unexplained(code),
         }
     }
 }
+
+lunarlight_said::says!(Refusal);
 
 /// Every way an index may not take the place of the published one, and at
 /// least one: all of them, so they are put right in one go.

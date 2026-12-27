@@ -60,3 +60,18 @@ fn the_first_of_the_same_is_kept_as_it_was_reported() {
 fn nothing_folds_to_nothing() {
     assert_eq!(folded(Vec::new()), []);
 }
+
+/// Once is never said, and is written as English has it all the same: the
+/// catalog holds a message for each number.
+#[test]
+fn a_count_is_in_the_singular_for_one() {
+    let said = [1_usize, 2, 1_000].map(|times| messages::folded_times(times).to_string());
+    assert_eq!(
+        said,
+        [
+            "this happened 1 time",
+            "this happened 2 times",
+            "this happened 1000 times"
+        ]
+    );
+}

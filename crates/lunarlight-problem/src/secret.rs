@@ -8,41 +8,33 @@
 use lunarlight_secret::{BoundError, Misdirected, MisdirectedKind, SecretError};
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 impl Explain for SecretError {
     fn explain(&self, code: Code) -> Problem {
+        let needed = messages::secret_needed();
         match self {
-            Self::Missing { name } => Problem::new(
+            Self::Missing { name } => {
+                let what = messages::secret_missing_what(name);
+                Problem::saying(code, &what, &needed, &messages::secret_missing_todo(name))
+            }
+            Self::Clashing { name } => Problem::saying(
                 code,
-                format!("No secret is named {name}."),
-                "What needs it cannot be done without it.",
-                format!("Set {name} where this platform keeps its secrets."),
+                &messages::secret_clashing_what(name),
+                &messages::secret_clashing_means(),
+                &messages::secret_clashing_todo(name),
             ),
-            Self::Clashing { name } => Problem::new(
+            Self::Unreadable { name, path, reason } => {
+                let what = messages::secret_unreadable_what(name);
+                let todo = messages::secret_unreadable_todo(path);
+                Problem::saying(code, &what, &needed, &todo).with_detail(reason)
+            }
+            Self::Unavailable { name, reason } => Problem::saying(
                 code,
-                format!("The secret {name} is given more than one way."),
-                "Which value is meant is unclear, so none of them is used.",
-                format!(
-                    "Keep one of {name}, {name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
-                ),
-            ),
-            Self::Unreadable { name, path, reason } => Problem::new(
-                code,
-                format!("The file that holds the secret {name} could not be read."),
-                "What needs it cannot be done without it.",
-                format!("Check that {path} exists and that this process may read it."),
-            )
-            .with_detail(reason),
-            Self::Unavailable { name, reason } => Problem::new(
-                code,
-                format!(
-                    "The secret {name} could not be read where this platform keeps its secrets."
-                ),
-                "What needs it cannot be done without it, and no other place was looked in for it.",
-                format!(
-                    "Check that the secret store answers, and that this process may read {name} from it."
-                ),
+                &messages::secret_unavailable_what(name),
+                &messages::secret_unavailable_means(),
+                &messages::secret_unavailable_todo(name),
             )
             .with_detail(reason),
         }
@@ -51,12 +43,11 @@ impl Explain for SecretError {
 
 impl Explain for BoundError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A secret is bound to a host that is not a host name or an address on its own.",
-            "The secret is not bound, so nothing that needs it is sent.",
-            "Write each host as a name or an address alone, such as api.example, with no \
-             scheme, port, path or wildcard, as the detail says.",
+            &messages::secret_unbound_what(),
+            &messages::secret_unbound_means(),
+            &messages::secret_unbound_todo(),
         )
         .with_detail(&self.to_string())
     }
@@ -64,24 +55,15 @@ impl Explain for BoundError {
 
 impl Explain for Misdirected {
     fn explain(&self, code: Code) -> Problem {
-        let secret = match self.secret() {
-            Some(name) => format!("The secret {name}"),
-            None => "A secret".to_owned(),
+        let what = match (self.reason(), self.secret()) {
+            (MisdirectedKind::Plain, Some(name)) => messages::secret_misdirected_plain(name),
+            (MisdirectedKind::Plain, None) => messages::secret_misdirected_plain_unnamed(),
+            (_, Some(name)) => messages::secret_misdirected_elsewhere(name),
+            (_, None) => messages::secret_misdirected_elsewhere_unnamed(),
         };
-        let what = match self.reason() {
-            MisdirectedKind::Plain => {
-                format!("{secret} would have been sent over plain HTTP.")
-            }
-            _ => format!("{secret} would have been sent to a host it is not bound to."),
-        };
-        Problem::new(
-            code,
-            what,
-            "The request was not sent, so the secret went nowhere.",
-            "Check the URL the request was made for: a secret goes only to the hosts the code \
-             that reads it binds it to, over HTTPS unless that code takes plain HTTP.",
-        )
-        .with_detail(&self.to_string())
+        let means = messages::secret_misdirected_means();
+        Problem::saying(code, &what, &means, &messages::secret_misdirected_todo())
+            .with_detail(&self.to_string())
     }
 }
 

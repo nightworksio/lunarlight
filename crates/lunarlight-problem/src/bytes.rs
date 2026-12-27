@@ -7,6 +7,7 @@
 use lunarlight_bytes::Error;
 
 use crate::code::Code;
+use crate::messages;
 use crate::problem::{Explain, Problem};
 
 /// The error is the kind of fault and holds nothing of the bytes, so its
@@ -16,18 +17,14 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Trailing => {
-                "Send the structure alone, as its writer wrote it; a writer that adds bytes after it has a fault to mend."
-            }
-            _ => {
-                "Send the structure whole, as its writer wrote it; bytes cut short on their way are sent again."
-            }
+            Self::Trailing => messages::bytes_todo_trailing(),
+            _ => messages::bytes_todo_other(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "Bytes could not be read.",
-            "Nothing in them is read: they are not written as the structure they were read as.",
-            todo,
+            &messages::bytes_what(),
+            &messages::bytes_means(),
+            &todo,
         )
         .with_detail(&self.to_string())
     }
