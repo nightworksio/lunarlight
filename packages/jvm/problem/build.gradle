@@ -1,0 +1,6 @@
+description = 'Problems with a declared code, as RFC 9457 writes one, and the waits of a retry.'
+
+dependencies {
+    api project(':engine')
+    implementation project(':engine-full')
+}
