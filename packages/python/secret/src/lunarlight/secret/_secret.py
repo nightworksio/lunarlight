@@ -9,6 +9,8 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Final, NoReturn, final
 
+from lunarlight_native import whole
+
 from ._bound import Bound, Carried, Misdirected, misdirected
 
 REDACTED: Final = "[REDACTED]"
@@ -107,6 +109,10 @@ class Secret(_Redacted):
     code that reads it says which hosts it is for (:meth:`only_to`), it
     carries them, and :meth:`misdirected` says why a request to any other
     is not sent.
+
+    :raises ValueError: where the value holds half of a character, as an
+        environment variable that is no UTF-8 reads in Python. No engine is
+        handed such a text, and Python's own error of it carries all of it.
     """
 
     __slots__ = ("_bound", "_expires", "_name", "_value")
@@ -121,6 +127,8 @@ class Secret(_Redacted):
             raise TypeError("a secret's value is a str")
         if name is not None and not isinstance(name, str):
             raise TypeError("a secret's name is a str")
+        if whole(value) != value:
+            raise ValueError("a secret's value holds half of a character, which is no text in UTF-8")
         object.__setattr__(self, "_value", _held(value))
         object.__setattr__(self, "_name", name)
         object.__setattr__(self, "_expires", None)
@@ -272,7 +280,8 @@ class Secret(_Redacted):
         The name and the expiry are not asked, since what was presented has
         neither: whether the secret is still good is :meth:`expired_at`'s
         to say."""
-        given = presented.encode() if isinstance(presented, str) else bytes(presented)
+        # Half of a character is in no secret, and is compared all the same.
+        given = presented.encode(errors="surrogatepass") if isinstance(presented, str) else bytes(presented)
         return hmac.compare_digest(hashlib.sha256(self._value().encode()).digest(), hashlib.sha256(given).digest())
 
 

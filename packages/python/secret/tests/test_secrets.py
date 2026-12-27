@@ -9,6 +9,7 @@ import json
 import logging
 import pickle
 import pprint
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
@@ -18,11 +19,15 @@ from lunarlight.secret import (
     REDACTED,
     REDACTED_PREFIX,
     STAND_IN,
+    Bound,
+    BoundError,
     HoldsSecret,
     Login,
     Secret,
     SecretText,
+    Withholder,
     instant,
+    login,
     redaction,
     without_secrets,
 )
@@ -245,6 +250,47 @@ def test_what_is_made_of_wrong_parts_is_refused() -> None:
         SecretText([1])  # type: ignore[list-item]
     with pytest.raises(TypeError):
         Key("not a secret")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        b"\xff".decode("utf-8", "surrogateescape") + VALUE,
+        VALUE + "\ud83d",
+        "\ud83d\ude00" + VALUE,
+    ],
+)
+def test_a_value_that_is_no_text_in_utf_8_is_refused_and_not_shown(value: str) -> None:
+    # Python's own error, raised as such a value is handed to an engine,
+    # holds the whole of it.
+    with pytest.raises(UnicodeEncodeError) as python:
+        value.encode()
+    assert VALUE in repr(python.value)
+    makes: list[Callable[[], Secret]] = [lambda: Secret(value), lambda: Secret(VALUE).derived(value)]
+    for made in makes:
+        with pytest.raises(ValueError, match=r"^a secret's value holds half of a character") as refused:
+            made()
+        assert type(refused.value) is ValueError
+        assert VALUE not in repr(refused.value)
+        assert refused.value.__context__ is None
+    assert Secret("\U0001f600" + VALUE).expose() == "\U0001f600" + VALUE
+
+
+def test_half_of_a_character_beside_a_secret_raises_nothing() -> None:
+    # Each is handed over by a stranger, or is a line of a log, and Python's
+    # own error of it would carry it.
+    half = "\udcff"
+    held = Secret(VALUE)
+    assert not held.matches(VALUE + half)
+    address = f"https://user{half}:{VALUE}@api.example/{half}"
+    assert Withholder().without_credentials(address) == f"https://{REDACTED}@api.example/{half}"
+    found = login(address)
+    assert found is not None
+    assert found.expose_login() == f"user\ufffd:{VALUE}"
+    assert held.only_to(["api.example"]).misdirected(f"api{half}.example", True) is not None
+    with pytest.raises(BoundError) as refused:
+        Bound([f"https://user:{VALUE}@api{half}.example"])
+    assert VALUE not in repr(refused.value)
 
 
 def test_secrets_are_taken_out_of_a_text_the_longest_first() -> None:

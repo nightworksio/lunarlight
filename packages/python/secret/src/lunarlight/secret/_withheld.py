@@ -23,6 +23,8 @@ import re
 from collections.abc import Callable
 from typing import Final, NoReturn, final
 
+from lunarlight_native import whole
+
 from . import _names as names
 from ._secret import REDACTED, Secret, _Redacted
 from ._unicode import WHITE, trimmed, words
@@ -146,7 +148,7 @@ class Login(_Redacted):
 
     def __init__(self, scheme: str, login: str, rest: str) -> None:
         object.__setattr__(self, "_scheme", scheme)
-        object.__setattr__(self, "_login", Secret(login))
+        object.__setattr__(self, "_login", Secret(whole(login)))
         object.__setattr__(self, "_rest", rest)
 
     def __init_subclass__(cls, **kwargs: object) -> NoReturn:
@@ -237,8 +239,8 @@ def _reads_as_key(segment: str) -> bool:
     """Whether a path segment reads as a key: long, of ASCII letters and
     digits alone, and holding both."""
     return (
-        len(segment.encode()) >= KEY_LENGTH
-        and _KEYED.fullmatch(segment) is not None
+        _KEYED.fullmatch(segment) is not None
+        and len(segment) >= KEY_LENGTH
         and any(character.isdigit() for character in segment)
         and any(not character.isdigit() for character in segment)
     )

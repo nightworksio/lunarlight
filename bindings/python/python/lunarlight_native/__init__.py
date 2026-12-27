@@ -10,13 +10,14 @@ whose one argument is the failure as JSON, ``{"kind", "message", "detail"}``.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final, NamedTuple, TypeVar
 
 from lunarlight_native import _native
 from lunarlight_native._native import Failure
 
-__all__ = ["VERSION", "Failed", "Failure", "Fault", "asked", "carried", "error", "failed", "require"]
+__all__ = ["VERSION", "Failed", "Failure", "Fault", "asked", "carried", "error", "failed", "require", "whole"]
 
 VERSION: Final = "0.0.0"
 """The version of this build. A package refuses a build of another version."""
@@ -91,6 +92,17 @@ def require(component: str, version: str) -> None:
         raise ImportError(f"lunarlight-native {VERSION} is built without {component}")
     if found != version:
         raise ImportError(f"lunarlight-native carries {component} {found}, and this package is {version}")
+
+
+_HALVES: Final = re.compile("[\ud800-\udfff]")
+
+
+def whole(text: str) -> str:
+    """``text`` with ``U+FFFD`` for each half of a character, which no engine
+    can be handed, as every binding reads bytes that are no UTF-8. An
+    environment variable or a file's name that is no UTF-8 holds one in
+    Python, whose own error of such a text carries all of it."""
+    return _HALVES.sub("\ufffd", text)
 
 
 def asked(step: object, answer: Callable[[dict[str, Any]], dict[str, Any]]) -> object:

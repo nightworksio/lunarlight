@@ -21,7 +21,7 @@ from enum import StrEnum
 from typing import NoReturn, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure
+from lunarlight_native import Failed, Failure, whole
 from lunarlight_native import _native as native
 
 
@@ -159,7 +159,7 @@ class Bound:
             if not isinstance(entry, str):
                 raise TypeError("a host a secret is bound to is a str")
         try:
-            read = native.secret_hosts(written)
+            read = native.secret_hosts([whole(entry) for entry in written])
         except Failure as failure:
             raise lunarlight_native.error(failure, {"not_a_host": _refused}) from None
         object.__setattr__(self, "_hosts", tuple(read))
@@ -232,7 +232,7 @@ def misdirected(bound: Bound, name: str | None, host: str | None, secure: bool) 
     to ``host``, or ``None`` where it may: the one judgement every check of
     a bound secret makes. The host is read first, so a request over plain
     ``http`` to a host that is not listed is refused for the host."""
-    read = None if host is None else native.secret_host(host)
+    read = None if host is None else native.secret_host(whole(host))
     if read is None:
         return Misdirected(MisdirectedKind.HOSTLESS, name, None)
     if read not in bound.hosts:
