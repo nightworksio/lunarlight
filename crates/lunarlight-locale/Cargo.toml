@@ -15,6 +15,7 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What a word is made of, and a capital's small letter, at the one version
 # of Unicode every component reads a character by.

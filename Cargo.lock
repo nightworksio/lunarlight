@@ -2839,6 +2839,7 @@ name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [
  "lunarlight-encoding",
+ "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-unicode",

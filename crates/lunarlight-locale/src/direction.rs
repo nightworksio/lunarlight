@@ -12,16 +12,21 @@ pub enum Direction {
 }
 
 impl Direction {
-    /// Its name, as HTML's `dir` and Unicode `MessageFormat` 2's `u:dir`
-    /// write it: `ltr` or `rtl`.
+    /// Both directions.
+    pub const ALL: [Self; 2] = [Self::Ltr, Self::Rtl];
+
+    /// Its name, as HTML's `dir`, CSS's `direction` and Unicode
+    /// `MessageFormat` 2's `u:dir` write it: `ltr` or `rtl`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Ltr => "ltr",
             Self::Rtl => "rtl",
         }
     }
 }
+
+lunarlight_named::named!(Direction);
 
 impl Tag {
     /// Which way the language is written: as its script is, which is the
