@@ -1,0 +1,43 @@
+# LunarlightSecret
+
+A secret's value, which nothing prints, and the rules that keep a
+credential out of what an operator is shown. It is written in Swift, with
+the answers of the Rust crate `lunarlight-secret`; the engine reads a host a
+secret is bound to, and nothing else.
+
+```swift
+import LunarlightSecret
+
+let key = Secret("sk_live_…", named: "STRIPE")
+print(key)          // [REDACTED:STRIPE]
+dump(key)           // [REDACTED:STRIPE]
+key.expose()        // the value, for the code that sends it
+
+let url: SecretText = "https://api.example/v1?key=\(key)"
+print(url)          // https://api.example/v1?key=[REDACTED:STRIPE]
+
+let bound = try key.only(to: "api.example")
+try bound.check(host: "evil.example", secure: true)  // throws Misdirected
+
+Withholder.standard.withheld("connect failed: postgres://app:hunter2@db/app")
+// connect failed: postgres://[REDACTED]@db/app
+```
+
+A `Secret` and a `SecretText`, a text that carries secrets among its
+pieces, are shown by their redaction wherever Swift shows a value: in an
+interpolation, by `print`, `dump` and a debugger's `po`, and by a `Mirror`. A
+type of yours that holds one prints none of it. The value leaves through
+`expose()` alone.
+
+`text.whole()` is a whole text as one secret, which goes where the text may.
+
+A `Withholder` takes credentials out of a line of prose, a URL or an error
+another service wrote.
+
+`swift test` holds the module to the vectors of `vectors/secret/` and to
+the crate's constants.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components, under
+`MIT OR Apache-2.0`.

@@ -20,7 +20,8 @@ func component(_ name: String, in directory: String, over needs: [String] = []) 
     .target(
         name: "Lunarlight\(name)",
         dependencies: ["CLunarlight", "Lunarlight"] + needs.map { .byName(name: "Lunarlight\($0)") },
-        path: directory
+        path: directory,
+        exclude: ["README.md"]
     )
 }
 
