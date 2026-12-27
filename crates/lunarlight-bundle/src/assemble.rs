@@ -10,7 +10,7 @@ use lunarlight_spa::{Coding, Entry, Keeping, Kind, List, Spa, media_of};
 
 use crate::failed::{Failed, Step};
 use crate::pack::packed;
-use crate::sheet::{names, restyled, rewritten};
+use crate::sheet::{names, restyled, rewritten, texts};
 
 /// The file the list is written as.
 pub const LIST: &str = "list.json";
@@ -32,7 +32,8 @@ const BYTES: &str = "application/octet-stream";
 /// What a build made and was handed, before any of it is named.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Parts {
-    /// What the app is called, which its page writes as `/name.js`.
+    /// What the app is called: its page writes the script that starts it as
+    /// `/name.js`.
     pub name: String,
     /// The module, bound and shrunk.
     pub module: Vec<u8>,
@@ -42,10 +43,11 @@ pub struct Parts {
     /// Each snippet the glue imports, by the path it imports it by from
     /// beside itself, `snippets/<crate>/inline0.js`.
     pub snippets: BTreeMap<String, Vec<u8>>,
-    /// The page, which names each file by the path it had before its hash.
+    /// The page, which names each file by the path it had before its hash,
+    /// and each script by the `src` of an element.
     pub page: String,
-    /// Each other file that is named by its hash, by the path the page or a
-    /// stylesheet writes, such as `/style.css`.
+    /// Each other file that is named by its hash, by the path the page, a
+    /// stylesheet or a script writes, such as `/style.css`.
     pub hashed: BTreeMap<String, Vec<u8>>,
     /// Each file that keeps its name, by its path, such as `/robots.txt`.
     pub named: BTreeMap<String, Vec<u8>>,
@@ -98,60 +100,33 @@ impl Assembled {
 ///
 /// # Errors
 ///
-/// [`Step::Name`] where the page does not name the app's script, the glue
-/// does not name its module, a file named by its hash is named by nothing, or
-/// two files have one name; and [`Step::Check`] where a server would not
-/// serve the app.
+/// [`Step::Name`] where nothing names the script that starts the app or an
+/// inline script does, the glue does not name its module, a file named by its
+/// hash is named by nothing, or two files have one name; and [`Step::Check`]
+/// where a server would not serve the app.
 pub fn assemble(parts: &Parts) -> Result<Assembled, Failed> {
     let mut made = Made::default();
-    let (script, module) = (
-        format!("{}.js", parts.name),
-        format!("{}_bg.wasm", parts.name),
-    );
+    let app = made.app(parts)?;
+    let start = app.start.from.clone();
+    // The start imports the glue, and that loads the module.
+    let loaded = [app.glue.from.clone(), app.module.from.clone()];
+    let file = app.module.to.trim_start_matches('/').to_owned();
+    let mut known = vec![app.start, app.glue, app.module];
 
-    let hashed = hashed_name(&module, &parts.module);
-    let mut glue = renamed(&parts.glue, &module, &hashed).ok_or_else(|| {
-        let why = format!("the glue names no `{module}`, which it loads");
-        Failed::at(Step::Name, why)
-    })?;
-    made.add(&format!("/{hashed}"), Keeping::Year, &parts.module)?;
-    let module = Renamed {
-        from: format!("/{module}"),
-        to: format!("/{hashed}"),
-    };
-    let file = hashed;
-    for (path, bytes) in &parts.snippets {
-        let name = path
-            .rsplit_once('/')
-            .map_or(path.as_str(), |(_, name)| name);
-        let hashed = hashed_name(name, bytes);
-        glue = imported(&glue, path, &hashed);
-        made.once(&format!("/{hashed}"), Keeping::Year, bytes)?;
+    let mut named = made.others(&parts.hashed, &mut known)?;
+    from_files(&parts.page, &known)?;
+    if !named.contains(&start) && !stands(&parts.page, &start) {
+        let why = format!("the page names no `{start}`, so nothing starts the app");
+        return Err(Failed::at(Step::Name, why));
     }
-    let hashed = hashed_name(&script, glue.as_bytes());
-    made.add(&format!("/{hashed}"), Keeping::Year, glue.as_bytes())?;
-    let script = Renamed {
-        from: format!("/{script}"),
-        to: format!("/{hashed}"),
-    };
-
-    let (others, mut named) = made.others(&parts.hashed)?;
-    let mut page = renamed(&parts.page, &script.from, &script.to).ok_or_else(|| {
-        let why = format!(
-            "the page names no `{}`, so nothing starts the app",
-            script.from
-        );
-        Failed::at(Step::Name, why)
-    })?;
-    page = renamed(&page, &module.from, &module.to).unwrap_or(page);
-    page = restyled(&page, |address| found(&others, &mut named, address));
-    for other in &others {
+    let mut page = restyled(&parts.page, |address| found(&known, &mut named, address));
+    for other in &known {
         match renamed(&page, &other.from, &other.to) {
             Some(with) => page = with,
-            None if named.contains(&other.from) => {}
+            None if named.contains(&other.from) || loaded.contains(&other.from) => {}
             None => {
                 let why = format!(
-                    "neither the page nor a stylesheet names `{}`, and nothing else finds a file named by its hash",
+                    "neither the page nor a stylesheet or a script names `{}`, and nothing else finds a file named by its hash",
                     other.from
                 );
                 return Err(Failed::at(Step::Name, why));
@@ -164,10 +139,44 @@ pub fn assemble(parts: &Parts) -> Result<Assembled, Failed> {
     made.whole(&page, file)
 }
 
+/// Refuses a `page` that names a script of `known` in an inline one: the
+/// app is started by files alone, so that it runs under a policy that lets
+/// in the files of its origin and no script of the page's own text.
+fn from_files(page: &str, known: &[Renamed]) -> Result<(), Failed> {
+    let inline = texts(page, "script");
+    let inline: Vec<&str> = inline.into_iter().filter_map(|at| page.get(at)).collect();
+    let mut scripts = known.iter().filter(|it| is_script(&it.from));
+    match scripts.find(|it| inline.iter().any(|text| stands(text, &it.from))) {
+        Some(script) => {
+            let path = &script.from;
+            let why = format!(
+                "an inline script of the page names `{path}`, and a policy of the origin's files alone stops it: write `<script type=\"module\" src=\"{path}\"></script>`, and give what more the page does as a script of its own with --asset"
+            );
+            Err(Failed::at(Step::Name, why))
+        }
+        None => Ok(()),
+    }
+}
+
+/// The script that starts the app whose glue is the file `glue` beside it.
+///
+/// It hands on what the glue does, so that a script of the page's own that
+/// imports from it finds the app started.
+fn starting(glue: &str) -> String {
+    format!("import start from './{glue}';\nexport * from './{glue}';\n\nawait start();\n")
+}
+
 /// A file's path before its hash and with it.
 struct Renamed {
     from: String,
     to: String,
+}
+
+/// The files that are the app itself.
+struct App {
+    start: Renamed,
+    glue: Renamed,
+    module: Renamed,
 }
 
 /// The files as they are made.
@@ -179,48 +188,108 @@ struct Made {
 }
 
 impl Made {
-    /// Adds each file of `hashed` named by its hash, and answers each one's
-    /// name before and after, with the names a stylesheet wrote.
+    /// Adds the module, the snippets, the glue that loads both and the script
+    /// that starts them, each with the name of the one before it written in.
+    fn app(&mut self, parts: &Parts) -> Result<App, Failed> {
+        let name = &parts.name;
+        let module = format!("{name}_bg.wasm");
+        let hashed = hashed_name(&module, &parts.module);
+        let mut glue = renamed(&parts.glue, &module, &hashed).ok_or_else(|| {
+            let why = format!("the glue names no `{module}`, which it loads");
+            Failed::at(Step::Name, why)
+        })?;
+        let module = self.hashed(&format!("/{module}"), &parts.module)?;
+        for (path, bytes) in &parts.snippets {
+            let file = path.rsplit_once('/').map_or(path.as_str(), |(_, it)| it);
+            let hashed = hashed_name(file, bytes);
+            glue = imported(&glue, path, &hashed);
+            self.once(&format!("/{hashed}"), Keeping::Year, bytes)?;
+        }
+        let beside = hashed_name(&format!("{name}_glue.js"), glue.as_bytes());
+        let glue = self.hashed(&format!("/{name}_glue.js"), glue.as_bytes())?;
+        let start = starting(&beside);
+        let start = self.hashed(&format!("/{name}.js"), start.as_bytes())?;
+        Ok(App {
+            start,
+            glue,
+            module,
+        })
+    }
+
+    /// Adds each file of `hashed` named by its hash, each one's name before
+    /// and after to `known`, and answers the names a stylesheet or a script
+    /// wrote.
     ///
-    /// A stylesheet names pictures, fonts and the stylesheets it imports, so
-    /// each has its name before one that names it.
+    /// A stylesheet names pictures, fonts and the stylesheets it imports, and
+    /// a script any file, so each has its name before one that names it.
     fn others(
         &mut self,
         hashed: &BTreeMap<String, Vec<u8>>,
-    ) -> Result<(Vec<Renamed>, Vec<String>), Failed> {
-        let (mut others, mut named) = (Vec::new(), Vec::new());
+        known: &mut Vec<Renamed>,
+    ) -> Result<Vec<String>, Failed> {
+        let mut named = Vec::new();
         let (styles, rest): (Vec<_>, Vec<_>) = hashed
             .iter()
             .partition(|(path, _)| path.rsplit_once('.').is_some_and(|(_, it)| it == "css"));
+        let (scripts, rest): (Vec<_>, Vec<_>) =
+            rest.into_iter().partition(|(path, _)| is_script(path));
         for (path, bytes) in rest {
-            others.push(self.hashed(path, bytes)?);
+            known.push(self.hashed(path, bytes)?);
         }
-        let mut sheets: Vec<(&String, String)> = Vec::new();
-        for (path, bytes) in styles {
-            let sheet = String::from_utf8(bytes.clone())
+        self.in_turn("stylesheets", styles, known, names, |sheet, at, known| {
+            rewritten(sheet, at, |address| found(known, &mut named, address))
+        })?;
+        let held = |script: &str, _: &str, path: &str| stands(script, path);
+        self.in_turn("scripts", scripts, known, held, |script, _, known| {
+            let mut script = script.to_owned();
+            for other in known {
+                if let Some(with) = renamed(&script, &other.from, &other.to) {
+                    named.push(other.from.clone());
+                    script = with;
+                }
+            }
+            script
+        })?;
+        Ok(named)
+    }
+
+    /// Adds each of `texts`, which are of one `kind`, once those it `names`
+    /// have their hashes, as `write` writes it with the names that are
+    /// `known` by then.
+    fn in_turn(
+        &mut self,
+        kind: &str,
+        texts: Vec<(&String, &Vec<u8>)>,
+        known: &mut Vec<Renamed>,
+        names: impl Fn(&str, &str, &str) -> bool,
+        mut write: impl FnMut(&str, &str, &[Renamed]) -> String,
+    ) -> Result<(), Failed> {
+        let mut left: Vec<(&String, String)> = Vec::new();
+        for (path, bytes) in texts {
+            let text = String::from_utf8(bytes.clone())
                 .map_err(|_| Failed::at(Step::Name, format!("`{path}` is no text in UTF-8")))?;
-            sheets.push((path, sheet));
+            left.push((path, text));
         }
-        // Each turn takes one out, so there are as many as there are sheets.
-        for _ in 0..sheets.len() {
-            let unnamed = |at: &str, sheet: &str| {
-                let mut paths = sheets.iter().map(|(path, _)| path);
-                paths.any(|path| names(sheet, at, path))
+        // Each turn takes one out, so there are as many as there are texts.
+        for _ in 0..left.len() {
+            let waits = |at: &str, text: &str| {
+                let mut paths = left.iter().map(|(path, _)| path);
+                paths.any(|path| names(text, at, path))
             };
-            let next = sheets.iter().position(|(at, sheet)| !unnamed(at, sheet));
+            let next = left.iter().position(|(at, text)| !waits(at, text));
             let Some(next) = next else {
-                let paths: Vec<String> = sheets.iter().map(|(at, _)| format!("`{at}`")).collect();
+                let paths: Vec<String> = left.iter().map(|(at, _)| format!("`{at}`")).collect();
                 let why = format!(
-                    "stylesheets name each other, so none has its hash first: {}",
+                    "{kind} name each other, so none has its hash first: {}",
                     paths.join(", ")
                 );
                 return Err(Failed::at(Step::Name, why));
             };
-            let (path, sheet) = sheets.remove(next);
-            let sheet = rewritten(&sheet, path, |address| found(&others, &mut named, address));
-            others.push(self.hashed(path, sheet.as_bytes())?);
+            let (path, text) = left.remove(next);
+            let text = write(&text, path, known);
+            known.push(self.hashed(path, text.as_bytes())?);
         }
-        Ok((others, named))
+        Ok(())
     }
 
     /// Adds `bytes` as the file at `path`, named by its hash.
@@ -362,11 +431,26 @@ fn found(others: &[Renamed], named: &mut Vec<String>, path: &str) -> Option<Stri
     Some(other.to.clone())
 }
 
+/// Whether the file at `path` is a script.
+fn is_script(path: &str) -> bool {
+    path.rsplit_once('.')
+        .is_some_and(|(_, it)| matches!(it, "js" | "mjs"))
+}
+
+/// What an address stands between, in a page or in a script.
+const QUOTES: [char; 3] = ['"', '\'', '`'];
+
+/// Whether `path` stands whole in `text` between two quotes of one kind.
+fn stands(text: &str, path: &str) -> bool {
+    let mut quotes = QUOTES.iter();
+    quotes.any(|quote| text.contains(&format!("{quote}{path}{quote}")))
+}
+
 /// `text` with `from` written as `to` wherever it stands whole between two
 /// quotes of one kind, or nothing where it stands nowhere so.
 fn renamed(text: &str, from: &str, to: &str) -> Option<String> {
     let mut found = text.to_owned();
-    for quote in ['"', '\''] {
+    for quote in QUOTES {
         found = found.replace(
             &format!("{quote}{from}{quote}"),
             &format!("{quote}{to}{quote}"),

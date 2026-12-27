@@ -6,6 +6,7 @@
 //! may hold escapes, and neither is one inside a comment.
 
 use std::fmt::Write as _;
+use std::ops::Range;
 
 /// `sheet`, which is at the path `at`, with each address of the app's own
 /// written as `to` answers for its path, or left as it is where that answers
@@ -52,10 +53,32 @@ pub(crate) fn names(sheet: &str, at: &str, path: &str) -> bool {
 /// [`rewritten`] makes it, at the root, as a page of many paths names a file
 /// from there.
 pub(crate) fn restyled(page: &str, mut to: impl FnMut(&str) -> Option<String>) -> String {
-    let lower = page.to_ascii_lowercase();
     let mut written = String::with_capacity(page.len());
     let mut done = 0;
-    for (tag, _) in lower.match_indices("<style") {
+    for at in texts(page, "style") {
+        let end = at.end;
+        if let (Some(before), Some(sheet)) = (page.get(done..at.start), page.get(at)) {
+            written.push_str(before);
+            written.push_str(&rewritten(sheet, "/", &mut to));
+            done = end;
+        }
+    }
+    written.push_str(page.get(done..).unwrap_or_default());
+    written
+}
+
+/// Where the text of each `element` of `page` is, one whose text holds no
+/// element: a `style` or a `script`. It begins with the `>` of the tag before
+/// it, and goes on to the end of the page where nothing closes it.
+pub(crate) fn texts(page: &str, element: &str) -> Vec<Range<usize>> {
+    let lower = page.to_ascii_lowercase();
+    let (opening, closing) = (format!("<{element}"), format!("</{element}"));
+    let mut texts: Vec<Range<usize>> = Vec::new();
+    for (tag, _) in lower.match_indices(&opening) {
+        // One inside the text of the one before is no element.
+        if texts.last().is_some_and(|before| before.contains(&tag)) {
+            continue;
+        }
         let after = |from: usize, end: &str| {
             let found = lower.get(from..)?.find(end)?;
             Some(from.saturating_add(found))
@@ -63,16 +86,9 @@ pub(crate) fn restyled(page: &str, mut to: impl FnMut(&str) -> Option<String>) -
         let Some(open) = after(tag, ">") else {
             continue;
         };
-        let close = after(open, "</style").unwrap_or(page.len());
-        // One inside the text of the one before is no element.
-        if let (Some(before), Some(sheet)) = (page.get(done..open), page.get(open..close)) {
-            written.push_str(before);
-            written.push_str(&rewritten(sheet, "/", &mut to));
-            done = close;
-        }
+        texts.push(open..after(open, &closing).unwrap_or(page.len()));
     }
-    written.push_str(page.get(done..).unwrap_or_default());
-    written
+    texts
 }
 
 /// A part of a stylesheet: how many bytes it has, and the address it holds.

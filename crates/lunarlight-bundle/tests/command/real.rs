@@ -52,21 +52,23 @@ const PAGE: &str = r#"<!doctype html>
 <title>Notes</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="preload" as="fetch" crossorigin href="/notes_bg.wasm">
+<link rel="modulepreload" href="/notes_glue.js">
 <p id="greeting"></p>
-<script type="module">
-import start, { greeted } from "/notes.js";
-await start();
-document.getElementById("greeting").textContent = greeted("you");
-</script>
+<script type="module" src="/greet.js"></script>
 "#;
 
-/// Loads what a build wrote as its page does, and says what it answers.
+/// The page's own script, which finds the app started.
+const GREET: &str = r#"import { greeted } from "/notes.js";
+document.getElementById("greeting").textContent = greeted("you");
+"#;
+
+/// Runs the script a build wrote to start its app, as its page does, and says
+/// what the app answers.
 const SCRIPT: &str = r#"const directory = `file://${Deno.args[0]}/`;
 const { files } = JSON.parse(await Deno.readTextFile(new URL("list.json", directory)));
-const file = (pattern) => new URL(files.find(({ path }) => pattern.test(path)).path.slice(1), directory);
-const glue = await import(file(/^\/notes-.*\.js$/).href);
-await glue.default({ module_or_path: await Deno.readFile(file(/\.wasm$/)) });
-console.log(glue.greeted("you"));
+const start = files.find(({ path }) => /\/notes-[0-9a-f]{16}\.js$/.test(path));
+const { greeted } = await import(new URL(start.path.slice(1), directory).href);
+console.log(greeted("you"));
 "#;
 
 /// Where a build is left for the tests of what serves one, where the tests
@@ -91,6 +93,7 @@ fn written(scratch: &Scratch, at: &str) {
         ("Cargo.lock", lock.as_slice()),
         ("src/lib.rs", CRATE.as_bytes()),
         ("web/index.html", PAGE.as_bytes()),
+        ("web/greet.js", GREET.as_bytes()),
         ("web/style.css", b"p { margin: 0 }".as_slice()),
         ("web/robots.txt", b"User-agent: *".as_slice()),
     ] {
@@ -111,6 +114,7 @@ fn built(scratch: &Scratch, at: &str, out: &Path) -> BTreeMap<String, Vec<u8>> {
         .args(["--package", "notes-page", "--name", "notes"])
         .args(["--directory", at, "--page", &of("web/index.html")])
         .args(["--asset", &of("web/style.css")])
+        .args(["--asset", &of("web/greet.js")])
         .args(["--file", &of("web/robots.txt")])
         .args(["--budget", "40000", "--tools", "tools", "--out"])
         .arg(out)
@@ -155,10 +159,11 @@ fn a_crate_is_the_same_bytes_wherever_it_is_built_and_runs() {
     let site = served(&made);
     let paths: Vec<&str> = site.paths().collect();
     let ending = |end: &str| paths.iter().filter(|path| path.ends_with(end)).count();
-    // The glue and its snippet, the module and the stylesheet, each once.
+    // The page's script, the start, the glue and its snippet, the module and
+    // the stylesheet, each once.
     assert_eq!(
         [ending(".js"), ending(".wasm"), ending(".css")],
-        [2, 1, 1],
+        [4, 1, 1],
         "{paths:?}"
     );
     scratch.write("run.mjs", SCRIPT).unwrap();

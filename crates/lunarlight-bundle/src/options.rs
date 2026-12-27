@@ -13,11 +13,12 @@ Makes a crate for the browser into the files that are served.
 usage: lunarlight-bundle --package <crate> --page <file> --out <directory> [options]
 
   --package <crate>       the crate, a cdylib over wasm-bindgen
-  --page <file>           the page, which names the app's script `/<name>.js`
+  --page <file>           the page, which loads the app's script `/<name>.js`
   --out <directory>       where the files and their list are written
   --name <name>           what the app is called (the crate's name)
-  --asset [<path>=]<file> a file named by its hash, which the page or a
-                          stylesheet names by its path; may be repeated
+  --asset [<path>=]<file> a file named by its hash, which the page, a
+                          stylesheet or a script names by its path; may be
+                          repeated
   --file [<path>=]<file>  a file that keeps its name; may be repeated
   --features <list>       the crate's features, as cargo takes them
   --budget <bytes>        the most a visitor may download of the module

@@ -18,17 +18,31 @@
 //!
 //! ```text
 //! <link rel="stylesheet" href="/style.css">
-//! <script type="module">import start from "/notes.js"; start();</script>
+//! <script type="module" src="/notes.js"></script>
 //! ```
 //!
-//! The command writes the name with the hash in its place, in the page and in
-//! a stylesheet that names a picture, a font or another stylesheet. There an
-//! address is read as CSS says: in `url(…)` without quotes too, with its
-//! escapes, and against the stylesheet's own path.
+//! The command writes the name with the hash in its place, in the page, in a
+//! script, and in a stylesheet that names a picture, a font or another
+//! stylesheet. There an address is read as CSS says: in `url(…)` without
+//! quotes too, with its escapes, and against the stylesheet's own path.
 //!
-//! `/<name>.js` is the script that loads the module, and `/<name>_bg.wasm` the
-//! module, which a page may preload. The inline script runs under the policy
-//! `lunarlight-spa` makes of the page, which holds its hash.
+//! `/<name>.js` is a script the command writes, which starts the app. A page
+//! that does more has a script of its own, given with `--asset` and named by
+//! its `src`. It imports what the crate exports from that same script, and
+//! finds the app started:
+//!
+//! ```text
+//! import { greeted } from "/notes.js";
+//! document.title = greeted("you");
+//! ```
+//!
+//! So the app needs no inline script, and runs under a policy that lets in
+//! the files of its own origin, with no nonce and no hash. An inline script
+//! that names one of the app's is refused.
+//!
+//! `/<name>_bg.wasm` is the module and `/<name>_glue.js` the script of
+//! `wasm-bindgen` that loads it. The start names both, and a page may have
+//! them fetched ahead: the one by `preload`, the other by `modulepreload`.
 //!
 //! # What it writes
 //!

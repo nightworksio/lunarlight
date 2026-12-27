@@ -26,7 +26,7 @@ if [ "$1" = --version ]; then echo "wasm-opt version 134 (version_134.a)"; exit 
 /bin/cp "${10}" "${12}"
 "#;
 
-const PAGE: &str = "<script type=\"module\">import start from \"/notes.js\"; start();</script>";
+const PAGE: &str = "<script type=\"module\" src=\"/notes.js\"></script>";
 
 /// A workspace with its page, and the programs a build runs, below one
 /// directory.
@@ -178,7 +178,9 @@ fn a_crate_is_built_into_the_files_a_server_serves() {
     let site = Spa::of(&list, |name| std::fs::read(directory.join(name)).ok());
     let site = site.unwrap().path("/").site().unwrap();
     let paths: Vec<&str> = site.paths().collect();
-    assert_eq!(paths.len(), 5, "{paths:?}");
+    // The start, the glue and its snippet, the module, the file, and the
+    // path of the page.
+    assert_eq!(paths.len(), 6, "{paths:?}");
     assert!(paths.contains(&"/robots.txt"), "{paths:?}");
     let snippet = paths.iter().any(|path| path.contains("inline0"));
     assert!(snippet, "{paths:?}");

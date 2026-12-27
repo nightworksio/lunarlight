@@ -74,7 +74,7 @@ impl Step {
                 "Read what wasm-opt says of the module, and report it where the crate is not at fault."
             }
             Self::Name => {
-                "Write the address in the page in quotes and from the root, or in a stylesheet as CSS has it."
+                "Write the address in the page or in a script in quotes and from the root, or in a stylesheet as CSS has it."
             }
             Self::Check => {
                 "Mend the page or the file it names: the server would refuse to serve the app."

@@ -17,7 +17,7 @@ fn parts() -> Parts {
         page: concat!(
             "<link rel=\"stylesheet\" href=\"/style.css\">",
             "<link rel=\"preload\" as=\"fetch\" href=\"/notes_bg.wasm\">",
-            "<script type=\"module\">import start from \"/notes.js\"; start();</script>",
+            "<script type=\"module\" src=\"/notes.js\"></script>",
         )
         .to_owned(),
         hashed: BTreeMap::from([
@@ -61,9 +61,16 @@ fn each_file_is_named_by_its_hash_and_each_name_is_written_where_it_stands() {
     let module = format!("notes_bg-{}.wasm", of(&parts().module));
     assert_eq!(made.module(), module);
     let snippet = format!("inline0-{}.js", of(b"export {};"));
-    let glue = named(&made, "notes-", ".js");
+    let glue = named(&made, "notes_glue-", ".js");
     let script = text(&made, &glue);
-    assert_eq!(glue, format!("notes-{}.js", of(script.as_bytes())));
+    assert_eq!(glue, format!("notes_glue-{}.js", of(script.as_bytes())));
+    let start = named(&made, "notes-", ".js");
+    let starts = text(&made, &start);
+    assert_eq!(start, format!("notes-{}.js", of(starts.as_bytes())));
+    assert_eq!(
+        starts,
+        format!("import start from './{glue}';\nexport * from './{glue}';\n\nawait start();\n")
+    );
     // The module knows its import by the name it was bound with.
     assert_eq!(
         script,
@@ -78,7 +85,7 @@ fn each_file_is_named_by_its_hash_and_each_name_is_written_where_it_stands() {
         format!("p {{ background: url(\"/{picture}\") }}")
     );
     let page = text(&made, "index.html");
-    for name in [&sheet, &module, &glue] {
+    for name in [&sheet, &module, &start] {
         assert!(page.contains(&format!("\"/{name}\"")), "{name}\n{page}");
     }
     let kept = made.files().get("robots.txt").map(Vec::as_slice);
@@ -144,14 +151,104 @@ fn a_file_nothing_names_or_that_names_nothing_is_refused() {
 }
 
 #[test]
-fn a_stylesheet_that_is_no_text_is_refused() {
-    let (step, why) = refused(|parts| {
-        parts.hashed.insert("/style.css".to_owned(), vec![0xff]);
-    });
-    assert_eq!(
-        (step, why.as_str()),
-        (Step::Name, "`/style.css` is no text in UTF-8")
+fn a_stylesheet_or_a_script_that_is_no_text_is_refused() {
+    for path in ["/style.css", "/more.js"] {
+        let (step, why) = refused(|parts| {
+            parts.hashed.insert(path.to_owned(), vec![0xff]);
+        });
+        let said = format!("`{path}` is no text in UTF-8");
+        assert_eq!((step, why), (Step::Name, said));
+    }
+}
+
+#[test]
+fn an_app_starts_by_a_file_under_a_policy_of_no_script_s_hash() {
+    let made = assemble(&parts()).unwrap();
+    let site = Spa::of(made.list(), |name| made.files().get(name).cloned());
+    let site = site.unwrap().path("/").site().unwrap();
+    let policy = &site.security_headers()[0].1;
+    assert!(
+        policy.contains("script-src 'self' 'wasm-unsafe-eval';"),
+        "{policy}"
     );
+
+    let inline = "<script type=\"module\">import { a } from '/notes.js'; a();</script>";
+    for page in [inline.to_owned(), format!("{}{inline}", parts().page)] {
+        let (step, why) = refused(|parts| parts.page = page);
+        assert_eq!(step, Step::Name);
+        let begins = "an inline script of the page names `/notes.js`, and a policy";
+        assert!(why.starts_with(begins), "{why}");
+        let instead = "write `<script type=\"module\" src=\"/notes.js\"></script>`";
+        assert!(why.contains(instead), "{why}");
+    }
+    // One that starts nothing is the page's own, which its server hashes.
+    let mut own = parts();
+    own.page.push_str("<script>show(\"/a.png\")</script>");
+    let made = assemble(&own).unwrap();
+    let shown = format!("show(\"/{}\")", named(&made, "a-", ".png"));
+    assert!(text(&made, "index.html").contains(&shown));
+}
+
+#[test]
+fn a_script_of_the_page_s_own_names_what_it_loads_and_may_start_the_app() {
+    let mut parts = parts();
+    let mut script = |path: &str, script: &str| {
+        let script = script.as_bytes().to_vec();
+        parts.hashed.insert(path.to_owned(), script);
+    };
+    // `/a.js` comes before what it imports, and `/more.mjs` after.
+    script(
+        "/a.js",
+        "import '/b.js';\nimport { greeted } from '/notes.js';",
+    );
+    script("/b.js", "show(`/c.png`, \"/style.css\")");
+    script("/more.mjs", "import \"/a.js\";");
+    script("/c.png", "c");
+    parts.page = "<script type=\"module\" src=\"/more.mjs\"></script>".to_owned();
+    let made = assemble(&parts).unwrap();
+    let name = |start: &str, end: &str| named(&made, start, end);
+    let page = text(&made, "index.html");
+    let more = name("more-", ".mjs");
+    assert!(page.contains(&format!("src=\"/{more}\"")), "{page}");
+    let a = name("a-", ".js");
+    assert_eq!(text(&made, &more), format!("import \"/{a}\";"));
+    let b = name("b-", ".js");
+    assert_eq!(
+        text(&made, &a),
+        format!(
+            "import '/{b}';\nimport {{ greeted }} from '/{}';",
+            name("notes-", ".js")
+        )
+    );
+    assert_eq!(
+        text(&made, &b),
+        format!(
+            "show(`/{}`, \"/{}\")",
+            name("c-", ".png"),
+            name("style-", ".css")
+        )
+    );
+
+    let (step, why) = refused(|parts| {
+        for (path, script) in [("/a.js", "import '/b.js'"), ("/b.js", "import '/a.js'")] {
+            let script = script.as_bytes().to_vec();
+            parts.hashed.insert(path.to_owned(), script);
+        }
+    });
+    let said = "scripts name each other, so none has its hash first: `/a.js`, `/b.js`";
+    assert_eq!((step, why.as_str()), (Step::Name, said));
+}
+
+#[test]
+fn a_page_may_have_the_glue_fetched_ahead() {
+    let mut parts = parts();
+    parts
+        .page
+        .push_str("<link rel=\"modulepreload\" href=\"/notes_glue.js\">");
+    let made = assemble(&parts).unwrap();
+    let glue = named(&made, "notes_glue-", ".js");
+    let page = text(&made, "index.html");
+    assert!(page.contains(&format!("href=\"/{glue}\"")), "{page}");
 }
 
 #[test]
@@ -304,7 +401,7 @@ fn one_snippet_that_two_crates_bring_is_one_file() {
         .push_str("import { b } from \"./snippets/y-2/inline0.js\";\n");
     let made = assemble(&parts).unwrap();
     let snippet = named(&made, "inline0-", ".js");
-    let script = text(&made, &named(&made, "notes-", ".js"));
+    let script = text(&made, &named(&made, "notes_glue-", ".js"));
     assert!(script.contains(&format!("import {{ b }} from \"./{snippet}\";")));
 }
 
@@ -329,8 +426,8 @@ fn a_file_keeps_its_directory_and_its_extension() {
         assert_eq!(hashed_name(path, b"a"), expected);
     }
     assert_eq!(
-        renamed("'/a' \"/a\" /a \"/a/b\"", "/a", "/c").unwrap(),
-        "'/c' \"/c\" /a \"/a/b\""
+        renamed("'/a' \"/a\" `/a` /a \"/a/b\"", "/a", "/c").unwrap(),
+        "'/c' \"/c\" `/c` /a \"/a/b\""
     );
     assert_eq!(renamed("/a", "/a", "/c"), None);
 }
