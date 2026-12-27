@@ -201,6 +201,75 @@ func binding(one any) (secret.Bound, error) {
 	return bound, nil
 }
 
+// boundInTurn is held bound in turn to each of the bindings listed.
+func boundInTurn(held secret.Secret, listed any) (secret.Secret, error) {
+	bindings, _ := listed.([]any)
+	for _, one := range bindings {
+		bound, err := binding(one)
+		if err != nil {
+			return secret.Secret{}, err
+		}
+		held = held.BoundTo(bound)
+	}
+	return held, nil
+}
+
+// piece is one piece of the text of a vector of whole/.
+func piece(one any) (secret.Segment, error) {
+	given := vectors.Object(one)
+	if _, plain := given["plain"]; plain {
+		values, err := fields(given, "plain")
+		if err != nil {
+			return secret.Segment{}, err
+		}
+		text, _ := values[0].(string)
+		return secret.Plain(text), nil
+	}
+	values, err := fields(given, "value", "name", "bound")
+	if err != nil {
+		return secret.Segment{}, err
+	}
+	value, _ := values[0].(string)
+	held := secret.New(value)
+	if name, named := values[1].(string); named {
+		held = secret.NewNamed(name, value)
+	}
+	held, err = boundInTurn(held, values[2])
+	return secret.Of(held), err
+}
+
+// whole is the secret the text of a vector of whole/ is as a whole, or, with
+// derived, the one of that value made from it, and whether any rendering of
+// it shows its value.
+func whole(given map[string]any) (any, error) {
+	values, err := fields(given, "pieces", "derived")
+	if err != nil {
+		return nil, err
+	}
+	listed, _ := values[0].([]any)
+	pieces := make([]secret.Segment, 0, len(listed))
+	for _, one := range listed {
+		read, err := piece(one)
+		if err != nil {
+			return nil, err
+		}
+		pieces = append(pieces, read)
+	}
+	text := secret.TextOf(pieces...)
+	held := text.Whole()
+	if derived, again := values[1].(string); again {
+		held = text.Derived(derived)
+	}
+	var bound any
+	if hosts, isBound := held.Bound(); isBound {
+		bound = map[string]any{"hosts": hosts.Hosts(), "plain": hosts.TakesPlain()}
+	}
+	printed := slices.ContainsFunc(renderings(held, &held), func(one string) bool { return strings.Contains(one, held.Expose()) })
+	return map[string]any{"ok": map[string]any{
+		"value": held.Expose(), "name": optional(held.Name()), "bound": bound, "printed": printed,
+	}}, nil
+}
+
 // boundSent is why the secret of a vector of bound/sent/, bound in turn to
 // each of its bindings, is not sent to its host, and whether any rendering
 // of the secret, of what a request keeps of it or of the refusal shows its
@@ -216,13 +285,9 @@ func boundSent(given map[string]any) (any, error) {
 	if name, named := values[1].(string); named {
 		held = secret.NewNamed(name, value)
 	}
-	bindings, _ := values[0].([]any)
-	for _, one := range bindings {
-		bound, err := binding(one)
-		if err != nil {
-			return nil, err
-		}
-		held = held.BoundTo(bound)
+	held, err = boundInTurn(held, values[0])
+	if err != nil {
+		return nil, err
 	}
 	if derived, _ := values[5].(bool); derived {
 		held = held.Derived(value + "-derived")
@@ -257,6 +322,8 @@ func answer(name string, given map[string]any) (any, error) {
 		return boundRead(given)
 	case "bound/sent":
 		return boundSent(given)
+	case "whole":
+		return whole(given)
 	case "setting":
 		values, err := fields(given, "name")
 		if err != nil {

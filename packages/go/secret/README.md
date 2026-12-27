@@ -83,6 +83,11 @@ keeps of a secret it writes into bytes. An error of `Misdirected` that is
 no `*Misdirected` is the engine failing to read the host, and the secret is
 not sent then either.
 
+`Text.Whole()` is a whole text as one secret, and `Text.Derived(value)` a
+secret of another value made from one, such as a URL spelled again. Either
+goes where the text may, under the name of the one bound secret in it, or of
+its one secret where none is bound.
+
 ## Withholding
 
 `IsSecret` is the one rule for a setting's name that holds a credential,

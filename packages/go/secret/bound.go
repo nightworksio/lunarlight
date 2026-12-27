@@ -429,8 +429,8 @@ func (t Text) Carried() []Carried {
 // Bound is where the whole text may be sent, and whether any of its secrets
 // is bound: what every bound secret in it lets through, narrowed to what
 // all of them do. A text none of whose secrets is bound may go anywhere. It
-// is the binding of a secret made from the whole text, such as a URL
-// spelled again and held as one secret.
+// is the binding of a secret made from the whole text, as [Text.Whole] and
+// [Text.Derived] make one.
 func (t Text) Bound() (Bound, bool) {
 	carried := t.Carried()
 	if len(carried) == 0 {
@@ -441,4 +441,36 @@ func (t Text) Bound() (Bound, bool) {
 		bound = bound.Narrowed(held.bound)
 	}
 	return bound, true
+}
+
+// Whole is the whole text as one secret: its plain pieces and the values of
+// its secrets, under the name and held to the hosts that [Text.Derived]
+// gives what is made from it. It is for a text no part of which may be
+// shown, such as an address whose path is a credential too.
+func (t Text) Whole() Secret {
+	return t.Derived(t.Expose())
+}
+
+// Derived is a secret whose value is value, made from the whole text, such
+// as a URL spelled again. It is held to the hosts every bound secret of the
+// text may go to, so what is made from the text goes where the text may and
+// nowhere else.
+//
+// It keeps the name of the one bound secret of the text, so that a refusal
+// still says which secret it is, and where none is bound the name of the one
+// secret. Of several, no one name is the right one, and it has none. When a
+// secret of the text expires is not kept, as [Secret.Derived] does not keep
+// it.
+func (t Text) Derived(value string) Secret {
+	made := New(value)
+	bound, isBound := t.Bound()
+	naming := t.Secrets()
+	if isBound {
+		naming = slices.DeleteFunc(naming, func(held Secret) bool { return held.bound == nil })
+		made.bound = &bound
+	}
+	if len(naming) == 1 {
+		made.name, made.named = naming[0].name, naming[0].named
+	}
+	return made
 }
