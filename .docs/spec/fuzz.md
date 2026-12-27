@@ -123,6 +123,9 @@ this is what each of them holds:
 - `hls_read`: any playlist read, its addresses where they say, and every
   rewrite read back.
 - Every key reader of `crypto` with its keys written back and read again.
+- `crypto_lists`: a certificate revocation list, read from any bytes, and
+  a chain held to it, refused by its kind and never taken where no list
+  answers.
 - `crypto_names`: the names any certificate bears and the name constraints of
   any authority read, each name held to them, and several let through only
   where each alone is.

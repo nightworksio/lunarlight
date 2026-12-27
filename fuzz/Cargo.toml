@@ -371,6 +371,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "crypto_lists"
+path = "fuzz_targets/crypto_lists.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "crypto_names"
 path = "fuzz_targets/crypto_names.rs"
 test = false
