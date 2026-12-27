@@ -4,6 +4,7 @@ application's settings by, and what a name says about the value after it."""
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from ._unicode import is_alphabetic, is_alphanumeric, is_lowercase, words
@@ -28,6 +29,32 @@ SECRET_HEADERS: Final = ("AUTHORIZATION", "PROXY-AUTHORIZATION", "COOKIE", "SET-
 scheme comes first and the credential second, and a cookie line is a list
 of pairs, so the rest of the line goes."""
 
+CREDENTIAL_ENDINGS: Final = (
+    "_password",
+    "_passwd",
+    "_pwd",
+    "_wachtwoord",
+    "_passphrase",
+    "_secret",
+    "_token",
+    "_api_key",
+    "_access_key",
+    "_auth_key",
+    "_private_key",
+    "_secret_key",
+    "_signing_key",
+)
+"""What the name of a credential ends with, whatever it is for."""
+
+SEGMENT_WORDS: Final = ("PASSCODE", "PASSKEY")
+"""Words that name a credential where a path segment holds one whole, beside
+the credential words and what the name of a credential ends with."""
+
+_WORD: Final = re.compile(r"[A-Z]+(?![a-z\u0080-\U0010ffff])|[A-Z]?[a-z\u0080-\U0010ffff]+")
+"""A word of a path segment, written in one case or with a capital first:
+what stands between digits, separators and changes of case. A letter outside
+ASCII is part of a word, and has no case here."""
+
 _ASCII_UPPER: Final = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 _ASCII_LOWER: Final = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 _ASCII_ALPHANUMERIC: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
@@ -44,6 +71,9 @@ def plain_name(name: str) -> str:
     without the ``_``, ``-`` and spaces that part its words, so ``TO_KEN``,
     ``to-ken`` and ``token`` are one name."""
     return "".join(character for character in name if character not in "_- ").translate(_ASCII_LOWER)
+
+
+_ENDINGS: Final = tuple(upper(plain_name(ending)) for ending in CREDENTIAL_ENDINGS)
 
 
 def is_secret(name: str) -> bool:
@@ -95,6 +125,17 @@ def reads_as_setting(name: str, value: str) -> bool:
 
 def names_a_key(segment: str) -> bool:
     """Whether a path segment names a credential, so the segment after it is
-    that credential."""
-    raised = upper(segment)
-    return any(word in raised for word in CREDENTIAL_WORDS)
+    that credential: one of its words does, whole. ``/keys/`` and
+    ``/accessTokens/`` do, ``/keyboard/`` and ``/monkey/`` only hold the
+    letters."""
+    return any(_is_credential(word) for word in _WORD.findall(segment))
+
+
+def _is_credential(word: str) -> bool:
+    """Whether ``word``, or the one it is the plural of, is a credential's
+    name or ends with one."""
+    raised = upper(word)
+    return any(
+        one in CREDENTIAL_WORDS or one in SEGMENT_WORDS or one.endswith(_ENDINGS)
+        for one in (raised, raised.removesuffix("S"))
+    )
