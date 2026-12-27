@@ -124,6 +124,10 @@ namespace Lunarlight\Redact {
         public function and(self $others): self
         {
         }
+
+        public function holds(string $key): bool
+        {
+        }
     }
 
     final class Shape

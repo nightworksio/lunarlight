@@ -144,6 +144,13 @@ impl Keys {
         pieces.extend(others.0.iter().cloned());
         Self(pieces)
     }
+
+    /// Whether one of these is `key`: whether that name alone says that what
+    /// is under it is to be removed, compared as a redactor of them compares
+    /// a key. The value is not asked.
+    pub fn holds(&self, key: &str) -> Result<bool, PhpException> {
+        bridge::holds(&json!(self.0).to_string(), key).map_err(invalid)
+    }
 }
 
 /// Text that only a credential is written as, as a pattern.

@@ -154,6 +154,16 @@ final class RedactAnswersTest extends TestCase
         self::assertFalse(Reference::is("SERVER_TOKEN\xFF"));
     }
 
+    public function testKeysSayOfANameAloneWhetherItIsOneOfThem(): void
+    {
+        $keys = Keys::credentials()->ending('_pin');
+
+        self::assertTrue($keys->holds('DB_PASSWORD'));
+        self::assertTrue($keys->holds('door-pin'));
+        self::assertFalse($keys->holds('max_tokens'));
+        self::assertFalse(Keys::none()->holds('password'));
+    }
+
     public function testValuesThatDifferOnlyInWhatIsDrawnAreAlike(): void
     {
         $alike = new Alike(true, [32], true);

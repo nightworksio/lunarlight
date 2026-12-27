@@ -78,6 +78,9 @@ final class RedactVectorsTest extends VectorsTestCase
             return match (true) {
                 $input->has('spell') => ['ok' => self::spelled($input->text('spell'))],
                 $input->has('reference') => ['ok' => ['is' => Reference::is($input->text('reference'))]],
+                $input->has('holds') => ['ok' => [
+                    'is' => self::keys($input->object('keys'))->holds($input->text('holds')),
+                ]],
                 $input->has('gate') => self::gated($input),
                 $input->has('alike') => ['ok' => self::compared($input->object('alike'))],
                 $input->has('learned') => ['ok' => self::learning($input)],
