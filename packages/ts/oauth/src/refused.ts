@@ -1,24 +1,26 @@
 // Why an access token is not taken.
 
+import { Message, type Said, type Says } from '@nightworksio/lunarlight-said';
+
 import type { BearerFault } from './bearer.ts';
 import type { Failure } from './failure.ts';
+import * as messages from './messages.ts';
 
-/** What each refusal means, by the name it has in every language. */
-const SAYS = {
-    malformed: 'the access token is not written as its specification writes it',
-    wrong_type: 'the token does not say it is an access token',
-    wrong_algorithm: 'the access token is signed with an algorithm that is not accepted',
-    wrong_issuer: 'the access token is of no issuer that is accepted',
-    bound: 'the access token is bound to a key, whose proof is not checked',
-    wrong_audience: 'the access token is not meant for this API',
-    expired: 'the access token has expired',
-    not_yet_valid: 'the access token is not valid yet',
-    unknown_key: 'the access token names a key its issuer does not publish',
-    unfit_key: 'the key the access token names does not fit how it is signed',
-    wrong_signature: "the access token's signature is not its key's",
-    inactive: "the access token's issuer says it is not active",
-    insufficient_scope: 'the access token lacks a scope that is asked for',
-    unchecked: 'the access token could not be checked',
+/** What each refusal but `unchecked` says, by the name it has in every language. */
+const SAID = {
+    malformed: (): Message => messages.refusedMalformed(),
+    wrong_type: (): Message => messages.refusedWrongType(),
+    wrong_algorithm: (): Message => messages.refusedWrongAlgorithm(),
+    wrong_issuer: (): Message => messages.refusedWrongIssuer(),
+    bound: (): Message => messages.refusedBound(),
+    wrong_audience: (): Message => messages.refusedWrongAudience(),
+    expired: (): Message => messages.refusedExpired(),
+    not_yet_valid: (): Message => messages.refusedNotYetValid(),
+    unknown_key: (): Message => messages.refusedUnknownKey(),
+    unfit_key: (): Message => messages.refusedUnfitKey(),
+    wrong_signature: (): Message => messages.refusedWrongSignature(),
+    inactive: (): Message => messages.refusedInactive(),
+    insufficient_scope: (): Message => messages.refusedInsufficientScope(),
 } as const;
 
 /**
@@ -47,7 +49,7 @@ const SAYS = {
  *   did not answer what it was asked, as {@link Refused.unchecked} says. The API answers that it
  *   cannot serve the request, and not that the token is bad.
  */
-export type RefusedKind = keyof typeof SAYS;
+export type RefusedKind = keyof typeof SAID | 'unchecked';
 
 /**
  * Why an access token is not taken.
@@ -56,19 +58,25 @@ export type RefusedKind = keyof typeof SAYS;
  * presented the token is told what {@link Refused.fault} says, which is the same for every one but a
  * scope that is missing. It names what is wrong and never a part of the token.
  */
-export class Refused extends Error {
+export class Refused extends Error implements Says {
     override readonly name = 'Refused';
     /** Why, by the name a vector expects. */
     readonly kind: RefusedKind;
     /** Why it could not be checked, where it could not. */
     readonly unchecked: Failure | undefined;
+    /** What it says in no language, why it could not be checked a message within it. */
+    readonly said: Said;
 
     /** The refusal of `kind`; one that is `unchecked` is made from why, by {@link Refused.of}. */
     constructor(kind: Exclude<RefusedKind, 'unchecked'> | Failure) {
-        super(
-            typeof kind === 'string' ? SAYS[kind] : `${SAYS.unchecked}: ${kind.message}`,
-            typeof kind === 'string' ? undefined : { cause: kind },
-        );
+        const message =
+            typeof kind === 'string'
+                ? SAID[kind]()
+                : messages.refusedUnchecked(
+                      new Message(kind.said.id, kind.message, kind.said.given),
+                  );
+        super(message.english, typeof kind === 'string' ? undefined : { cause: kind });
+        this.said = message.said;
         this.kind = typeof kind === 'string' ? kind : 'unchecked';
         this.unchecked = typeof kind === 'string' ? undefined : kind;
     }

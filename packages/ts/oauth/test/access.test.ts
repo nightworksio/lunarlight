@@ -300,6 +300,10 @@ describe('a JWT access token', () => {
             'the access token could not be checked: nothing answered the request',
         );
         expect(refused.cause).toBe(refused.unchecked);
+        expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
+            id: 'oauth.refused.unchecked',
+            arguments: { reason: { id: 'oauth.reason.unanswered', arguments: {} } },
+        });
     });
 
     test('that meets a fault that is no refusal hands it on', async () => {
@@ -529,6 +533,7 @@ describe('a refusal', () => {
             const fault = kind === 'insufficient_scope' ? kind : 'invalid_token';
             expect([refused.kind, refused.message, refused.fault]).toEqual([kind, message, fault]);
             expect([refused.unchecked, refused.cause]).toEqual([undefined, undefined]);
+            expect(refused.said.id).toBe(`oauth.refused.${kind}`);
         }
     });
 

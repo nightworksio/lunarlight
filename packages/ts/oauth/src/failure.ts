@@ -1,23 +1,26 @@
-import { type BaseFault, tooLongClause } from '@nightworksio/lunarlight-http';
+import type { BaseFault } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
+import * as messages from './messages.ts';
+
 /** What each reason means, as the end of a sentence, by the name it has in every language. */
-const SAYS = {
-    bad_setting: 'a value given for it cannot be sent as it is',
-    bad_url: 'a URL is not one a credential may be sent to',
-    refused: 'the service refused',
-    busy: 'the service asked to be asked again later',
-    too_large: 'the answer is longer than is read',
-    malformed: 'the answer is not written as its specification writes it',
-    tokenless: 'the answer holds no token or code that can be sent',
-    wrong_issuer: 'the answer names another issuer than the one asked',
-    wrong_resource: 'the metadata names another API than the one it was asked for',
-    wrong_state: 'the browser came back with another state than it was sent with',
-    unsigned: 'the assertion could not be signed',
-    unrandom: 'no random bytes could be drawn',
-    unanswered: 'nothing answered the request',
-    unknown_key: 'the provider publishes no key the token names',
-    unfit_key: 'the provider publishes no key that fits how the token is signed',
+const SAID = {
+    bad_setting: (): Message => messages.reasonBadSetting(),
+    bad_url: (): Message => messages.reasonBadUrl(),
+    refused: (): Message => messages.reasonRefused(),
+    busy: (): Message => messages.reasonBusy(),
+    too_large: (): Message => messages.reasonTooLarge(),
+    malformed: (): Message => messages.reasonMalformed(),
+    tokenless: (): Message => messages.reasonTokenless(),
+    wrong_issuer: (): Message => messages.reasonWrongIssuer(),
+    wrong_resource: (): Message => messages.reasonWrongResource(),
+    wrong_state: (): Message => messages.reasonWrongState(),
+    unsigned: (): Message => messages.reasonUnsigned(),
+    unrandom: (): Message => messages.reasonUnrandom(),
+    unanswered: (): Message => messages.reasonUnanswered(),
+    unknown_key: (): Message => messages.reasonUnknownKey(),
+    unfit_key: (): Message => messages.reasonUnfitKey(),
 } as const;
 
 /**
@@ -46,7 +49,7 @@ const SAYS = {
  * - `unfit_key`: the key a token names is not one for the algorithm the token is signed with, or
  *   cannot be read; or the token names none, and its provider does not publish one alone.
  */
-export type Reason = keyof typeof SAYS;
+export type Reason = keyof typeof SAID;
 
 /** What a {@link Failure} says beside its reason, where it says it. */
 export interface Details {
@@ -92,7 +95,7 @@ export interface Details {
  * credential. The error code is kept only where it is a short word of lower-case letters and `_`,
  * as every code OAuth registers is.
  */
-export class Failure extends Error {
+export class Failure extends Error implements Says {
     override readonly name = 'Failure';
     /** Its reason's name, the word a vector expects, the same in every language. */
     readonly kind: Reason;
@@ -104,9 +107,13 @@ export class Failure extends Error {
     readonly mostBytes: number | undefined;
     readonly fault: BaseFault | undefined;
     readonly endpoint: string | undefined;
+    /** What it says in no language, the service's error code private in it. */
+    readonly said: Said;
 
     constructor(kind: Reason, details: Details = {}) {
-        super(said(kind, details));
+        const message = messageOf(kind, details);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.status = details.status;
         this.code = details.code;
@@ -127,29 +134,37 @@ export function unfailed<T>(answered: T | Failure): T {
     return answered;
 }
 
-/** The number a service's error carries, as a message writes it: in parentheses after a code. */
-function numbered(number: number | undefined, coded: boolean): string | undefined {
-    if (number === undefined) {
-        return undefined;
+/** What a refusal is named by, after `what`: the service's code, its number, both or neither. */
+function named(what: Message, code: string | undefined, number: number | undefined): Message {
+    if (code === undefined) {
+        return number === undefined ? what : messages.partNumber(what, number);
     }
-    return coded ? `(${number})` : `${number}`;
+    return number === undefined
+        ? messages.partCode(what, code)
+        : messages.partCodeAndNumber(what, code, number);
 }
 
-/** The message of a failure of `kind`, with what it names. */
-function said(
+/**
+ * What a failure of `kind` says, with each part it names after it: a part is a message that begins
+ * with the one before, so whichever are there are said together in another language.
+ */
+function messageOf(
     kind: Reason,
     { status, code, number, retryAfter, mostBytes, fault, endpoint }: Details,
-): string {
-    const named = [code, numbered(number, code !== undefined)]
-        .filter((part) => part !== undefined)
-        .join(' ');
-    return [
-        SAYS[kind],
-        tooLongClause(mostBytes),
-        named === '' ? '' : `: ${named}`,
-        status === undefined ? '' : `, status ${status}`,
-        retryAfter === undefined ? '' : `, for ${String(wholeSeconds(retryAfter))}s`,
-        endpoint === undefined ? '' : `, ${endpoint}`,
-        fault === undefined ? '' : `: ${fault}`,
-    ].join('');
+): Message {
+    let said = SAID[kind]();
+    if (mostBytes !== undefined) {
+        said = messages.partLimit(said, mostBytes);
+    }
+    said = named(said, code, number);
+    if (status !== undefined) {
+        said = messages.partStatus(said, status);
+    }
+    if (retryAfter !== undefined) {
+        said = messages.partWait(said, wholeSeconds(retryAfter));
+    }
+    if (endpoint !== undefined) {
+        said = messages.partEndpoint(said, endpoint);
+    }
+    return fault === undefined ? said : messages.namedFault(said, fault);
 }
