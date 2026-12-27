@@ -294,7 +294,8 @@ impl RateLimits {
     /// that fail closed are asked again alone, as the chain says no more
     /// than that one of them failed: the request goes where they let it,
     /// and is refused where they fail again. What a chain took is given
-    /// back where it fails, so a request asked twice is counted once.
+    /// back where it fails, so a request asked twice is counted once, but by
+    /// a limit whose count the store may have kept without an answer.
     ///
     /// A store that does not answer and a bucket every try at which lost
     /// to other writers are what a limit's [`Fails`] decides, and the log
@@ -329,7 +330,11 @@ impl RateLimits {
         }
         let fault = match self.held(&holding, cost, carried).await {
             Ok(held) => return held,
-            Err(fault @ (RecordError::Store(_) | RecordError::Contended { .. })) => fault,
+            Err(
+                fault @ (RecordError::Store(_)
+                | RecordError::Unsettled(_)
+                | RecordError::Contended { .. }),
+            ) => fault,
             Err(fault) => return Err(Refusal::LimitUnkept { fault }),
         };
         let what = if matches!(fault, RecordError::Contended { .. }) {

@@ -451,6 +451,37 @@ mod limits {
         }
     }
 
+    /// A store that answers no write.
+    #[derive(Default)]
+    struct Unheard(FakeKv);
+
+    impl Kv for Unheard {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.0.get(key).await
+        }
+
+        fn set_if(
+            &self,
+            _: &[String],
+            _: Vec<u8>,
+            _: Option<Versionstamp>,
+        ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+            std::future::ready(Err(StoreError::unavailable("no answer")))
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.0.list(prefix).await
+        }
+    }
+
     /// Whoever sends a request, as one subject.
     fn everyone() -> impl Fn(&http::request::Parts) -> Option<String> + Send + Sync + 'static {
         |_| Some(String::new())
@@ -658,6 +689,24 @@ mod limits {
             answered(&app, request(Method::GET, &[])).status(),
             StatusCode::OK
         );
+    }
+
+    #[test]
+    fn a_count_the_store_does_not_answer_is_as_its_limit_fails() {
+        for (fails, status) in [
+            (Fails::Open, StatusCode::OK),
+            (Fails::Closed, StatusCode::SERVICE_UNAVAILABLE),
+        ] {
+            let ran = Arc::new(AtomicUsize::new(0));
+            let limiter = Limiter::new(
+                Unheard::default(),
+                FakeClock::default(),
+                vec!["limits".to_owned()],
+            );
+            let limits = RateLimits::new(limiter).limit(per_second("one", 5), fails, everyone());
+            let answer = answered(&notes(&ran).rate_limits(limits), request(Method::GET, &[]));
+            assert_eq!(answer.status(), status, "{fails:?}");
+        }
     }
 
     #[test]
