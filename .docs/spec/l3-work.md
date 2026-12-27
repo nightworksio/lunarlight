@@ -394,6 +394,9 @@ as this one's.
 
 `testkit`'s `FakeInstances` and `FakeJournal` stand in for a host's.
 
+What each refusal and each stop says is a message of the crate's
+catalog. The reason a store or the application gives is private in it.
+
 ## L3 `lunarlight-mailer` (Rust only)
 
 `mailer` is a mailer a program builds once: whom its mail is from, the

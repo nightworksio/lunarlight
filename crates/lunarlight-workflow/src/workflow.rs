@@ -13,10 +13,12 @@ use std::time::Duration;
 use lunarlight_backoff::Backoff;
 use lunarlight_port::Boxed;
 use lunarlight_rand::Random;
+use lunarlight_said::Message;
 use lunarlight_store::Record;
 
 use crate::instances::{InstanceError, Instances, Started, Status};
 use crate::journal::DynJournal;
+use crate::messages;
 use crate::name::{InstanceId, WorkflowName};
 use crate::steps::Steps;
 use crate::stop::Stop;
@@ -331,11 +333,13 @@ impl Doubled {
     }
 }
 
-impl fmt::Display for Doubled {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the application has a workflow `{}` already", self.0)
+impl Doubled {
+    fn message(&self) -> Message<'_> {
+        messages::doubled(self.0.as_str())
     }
 }
+
+lunarlight_said::says!(Doubled);
 
 impl std::error::Error for Doubled {}
 

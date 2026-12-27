@@ -3,6 +3,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
+
+use crate::messages;
+
 /// The most bytes of a workflow's name.
 ///
 /// A host with workflows of its own runs every workflow of an application
@@ -40,7 +44,7 @@ impl WorkflowName {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || (at > 0 && byte == b'-')
         };
-        checked(name, "a workflow's name", MOST_NAME_BYTES, takes).map(Self)
+        checked(name, Named::Workflow, MOST_NAME_BYTES, takes).map(Self)
     }
 
     /// The name, as written.
@@ -80,7 +84,7 @@ impl InstanceId {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_alphanumeric() || byte == b'_' || (at > 0 && byte == b'-')
         };
-        checked(id, "an instance's id", MOST_ID_BYTES, takes).map(Self)
+        checked(id, Named::Instance, MOST_ID_BYTES, takes).map(Self)
     }
 
     /// The id, as written.
@@ -101,14 +105,14 @@ impl fmt::Display for InstanceId {
 /// a step's record is written with.
 pub(crate) fn step(name: &str) -> Result<(), Misnamed> {
     let takes = |_: usize, byte: u8| !byte.is_ascii_control() && byte != b'/';
-    checked(name, "a step's name", MOST_STEP_BYTES, takes).map(drop)
+    checked(name, Named::Step, MOST_STEP_BYTES, takes).map(drop)
 }
 
 /// `text`, where it is not empty, holds no more than `most` bytes, and
 /// each of its bytes is one `takes` takes at its place.
 fn checked(
     text: &str,
-    of: &'static str,
+    of: Named,
     most: usize,
     takes: impl Fn(usize, u8) -> bool,
 ) -> Result<String, Misnamed> {
@@ -153,6 +157,14 @@ impl MisnamedKind {
     }
 }
 
+/// What was to be named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Named {
+    Workflow,
+    Instance,
+    Step,
+}
+
 /// A workflow's name, an instance's id or a step's name that is not one:
 /// which of them, why, and at which byte.
 ///
@@ -160,7 +172,7 @@ impl MisnamedKind {
 /// be anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Misnamed {
-    of: &'static str,
+    of: Named,
     reason: MisnamedKind,
     at: usize,
 }
@@ -186,16 +198,22 @@ impl Misnamed {
     }
 }
 
-impl fmt::Display for Misnamed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { of, reason, at } = self;
-        match reason {
-            MisnamedKind::Empty => write!(f, "{of} is empty"),
-            MisnamedKind::Long => write!(f, "{of} is longer than {at} bytes"),
-            MisnamedKind::Byte => write!(f, "{of} holds a byte it may not at {at}"),
+impl Misnamed {
+    fn message(&self) -> Message<'static> {
+        let name = match self.of {
+            Named::Workflow => messages::named_workflow(),
+            Named::Instance => messages::named_instance(),
+            Named::Step => messages::named_step(),
+        };
+        match self.reason {
+            MisnamedKind::Empty => messages::misnamed_empty(&name).into_owned(),
+            MisnamedKind::Long => messages::misnamed_long(&name, self.at).into_owned(),
+            MisnamedKind::Byte => messages::misnamed_byte(&name, self.at).into_owned(),
         }
     }
 }
+
+lunarlight_said::says!(Misnamed);
 
 impl std::error::Error for Misnamed {}
 
@@ -257,6 +275,18 @@ mod tests {
         assert_eq!(empty.to_string(), "an instance's id is empty");
         let long = step(&"a".repeat(200)).unwrap_err();
         assert_eq!(long.to_string(), "a step's name is longer than 128 bytes");
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            r#"{"id":"workflow.misnamed.byte","arguments":{"name":{"id":"workflow.named.workflow","arguments":{}},"at":2}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&empty).json(),
+            r#"{"id":"workflow.misnamed.empty","arguments":{"name":{"id":"workflow.named.instance","arguments":{}}}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&long).json(),
+            r#"{"id":"workflow.misnamed.long","arguments":{"name":{"id":"workflow.named.step","arguments":{}},"most":128}}"#
+        );
         let names: Vec<&str> = [MisnamedKind::Empty, MisnamedKind::Long, MisnamedKind::Byte]
             .into_iter()
             .map(MisnamedKind::name)

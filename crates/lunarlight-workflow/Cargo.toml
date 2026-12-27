@@ -31,6 +31,8 @@ lunarlight-pace.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The draws that spread a wait.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A reason kept with every credential in it withheld.
 lunarlight-secret.workspace = true
 # How an input and a step's value are written and read back, the store

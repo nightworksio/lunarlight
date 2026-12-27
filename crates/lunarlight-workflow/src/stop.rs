@@ -3,7 +3,10 @@
 use std::fmt;
 use std::time::SystemTime;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// Why a run of an instance stopped before its end, by kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -89,17 +92,14 @@ impl Stop {
     pub fn asleep(until: SystemTime) -> Self {
         Self {
             until: Some(until),
-            ..Self::of(StopKind::Asleep, "it sleeps until an instant still to come")
+            ..Self::of(StopKind::Asleep, messages::reason_asleep())
         }
     }
 
     /// The runner lost its lease on the instance.
     #[must_use]
     pub fn lost() -> Self {
-        Self::of(
-            StopKind::Lost,
-            "its runner's lease was taken over, or ran out, while it ran",
-        )
+        Self::of(StopKind::Lost, messages::reason_lost())
     }
 
     /// The store or the host the steps are kept in did not answer, as
@@ -148,11 +148,21 @@ impl Stop {
     }
 }
 
-impl fmt::Display for Stop {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the run stopped, {}: {}", self.kind(), self.said)
+impl Stop {
+    fn message(&self) -> Message<'_> {
+        let said = self.said();
+        match self.reason {
+            StopKind::Failed => messages::stopped_failed(said),
+            StopKind::Asleep => messages::stopped_asleep(&messages::reason_asleep()).into_owned(),
+            StopKind::Lost => messages::stopped_lost(&messages::reason_lost()).into_owned(),
+            StopKind::Unreached => messages::stopped_unreached(said),
+            StopKind::Unreadable => messages::stopped_unreadable(said),
+            StopKind::Misnamed => messages::stopped_misnamed(said),
+        }
     }
 }
+
+lunarlight_said::says!(Stop);
 
 impl std::error::Error for Stop {}
 
@@ -183,6 +193,46 @@ mod tests {
             );
         }
         assert_eq!(Stop::asleep(at).until(), Some(at));
+        assert_eq!(
+            lunarlight_said::Says::said(&Stop::failed("refused")).json(),
+            r#"{"id":"workflow.stopped.failed","arguments":{"reason":null}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Stop::unreached("no answer")).json(),
+            r#"{"id":"workflow.stopped.unreached","arguments":{"reason":null}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Stop::unreadable("damaged")).json(),
+            r#"{"id":"workflow.stopped.unreadable","arguments":{"reason":null}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Stop::misnamed("a/b")).json(),
+            r#"{"id":"workflow.stopped.misnamed","arguments":{"reason":null}}"#
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Stop::asleep(at)).json(),
+            r#"{"id":"workflow.stopped.asleep","arguments":{"reason":{"id":"workflow.reason.asleep","arguments":{}}}}"#
+        );
+        assert_eq!(
+            Stop::asleep(at).to_string(),
+            "the run stopped, asleep: it sleeps until an instant still to come"
+        );
+        assert_eq!(
+            Stop::asleep(at).said(),
+            "it sleeps until an instant still to come"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&Stop::lost()).json(),
+            r#"{"id":"workflow.stopped.lost","arguments":{"reason":{"id":"workflow.reason.lost","arguments":{}}}}"#
+        );
+        assert_eq!(
+            Stop::lost().to_string(),
+            "the run stopped, lost: its runner's lease was taken over, or ran out, while it ran"
+        );
+        assert_eq!(
+            Stop::lost().said(),
+            "its runner's lease was taken over, or ran out, while it ran"
+        );
         assert_eq!(Stop::lost().until(), None);
     }
 

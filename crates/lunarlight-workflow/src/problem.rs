@@ -8,83 +8,82 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::instances::{InstanceError, InstanceErrorKind};
+use crate::messages;
 use crate::name::Misnamed;
 use crate::stop::{Stop, StopKind};
 use crate::workflow::Doubled;
 
-/// What it means that the application is not set up as it is to be: it
-/// does not run as it was written until it is mended.
-const UNSET: &str = "The application does not run as it was written.";
-
 /// A workflow's name, an instance's id or a step's name that is not one.
 impl Explain for Misnamed {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A workflow's name, an instance's id or a step's name is not one.",
-            UNSET,
-            "Name each workflow in lower-case letters, digits and `-`, each instance in letters, digits, `_` and `-`, and each step without `/`.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_bad_name_what(),
+            &messages::explained_unset(),
+            &messages::explained_bad_name_todo(),
+        )
+        .detailed(self)
     }
 }
 
 /// A workflow added twice.
 impl Explain for Doubled {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A workflow was added twice.",
-            UNSET,
-            "Add each workflow once, under a name of its own.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_added_twice_what(),
+            &messages::explained_unset(),
+            &messages::explained_added_twice_todo(),
+        )
+        .detailed(self)
     }
 }
 
 /// An instance not started, or its status not read.
 impl Explain for InstanceError {
     fn explain(&self, code: Code) -> Problem {
-        let said = match self.reason() {
-            InstanceErrorKind::Unfit => [
-                "An instance's input cannot be written.",
-                "The instance was not started.",
-                "Start it with an input its type writes, as the detail says.",
-            ],
-            InstanceErrorKind::Unreached => [
-                "The instances could not be reached.",
-                "The instance was not started, or where it stands is not known.",
-                "Try again later; an instance started again under its id runs once.",
-            ],
+        let (what, means, todo) = match self.reason() {
+            InstanceErrorKind::Unfit => (
+                messages::explained_unfit_what(),
+                messages::explained_unfit_means(),
+                messages::explained_unfit_todo(),
+            ),
+            InstanceErrorKind::Unreached => (
+                messages::explained_unreached_what(),
+                messages::explained_unreached_means(),
+                messages::explained_unreached_todo(),
+            ),
         };
-        Problem::of(code, said, self)
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 /// A run that stopped, by whether its instance goes on.
 impl Explain for Stop {
     fn explain(&self, code: Code) -> Problem {
-        let said = match self.reason() {
-            StopKind::Asleep => [
-                "An instance sleeps.",
-                "It goes on once the instant it sleeps until has come.",
-                "Nothing; it is how a wait is kept.",
-            ],
-            StopKind::Lost => [
-                "A runner lost an instance to another.",
-                "The other goes on with it, and may do the step under way again.",
-                "Key what a step must do once by its try's key; choose a lease longer than the longest step.",
-            ],
-            StopKind::Unreached => [
-                "The steps of an instance could not be recorded or read.",
-                "It goes on from its last step recorded, on a later run.",
-                "Try again later, once the store answers.",
-            ],
-            _ => [
-                "An instance failed.",
-                "It is run no more, and keeps why.",
-                "Read why in the detail, mend it, and start the instance anew.",
-            ],
+        let (what, means, todo) = match self.reason() {
+            StopKind::Asleep => (
+                messages::explained_stopped_asleep_what(),
+                messages::explained_stopped_asleep_means(),
+                messages::explained_stopped_asleep_todo(),
+            ),
+            StopKind::Lost => (
+                messages::explained_stopped_lost_what(),
+                messages::explained_stopped_lost_means(),
+                messages::explained_stopped_lost_todo(),
+            ),
+            StopKind::Unreached => (
+                messages::explained_stopped_unreached_what(),
+                messages::explained_stopped_unreached_means(),
+                messages::explained_stopped_unreached_todo(),
+            ),
+            _ => (
+                messages::explained_stopped_failed_what(),
+                messages::explained_stopped_failed_means(),
+                messages::explained_stopped_failed_todo(),
+            ),
         };
-        Problem::of(code, said, self)
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 

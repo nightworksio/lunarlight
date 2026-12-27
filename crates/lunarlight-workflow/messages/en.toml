@@ -1,0 +1,184 @@
+# Why a workflow is not set up, started or taken to its end. A workflow is a piece of
+# work in steps, and an instance one time it is done.
+
+# Why a workflow, or an instance of it, is not started.
+
+[doubled]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "the application has a workflow `{$name}` already"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[unfit]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English."
+message = "the instance's input cannot be written: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unreached]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English."
+message = "the instances could not be reached: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# Why a workflow's name, an instance's id or a step's name is not one.
+
+[named.workflow]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. It stands before what is wrong with the name."
+message = "a workflow's name"
+
+[named.instance]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. It stands before what is wrong with the name. An id is a text by which one is known."
+message = "an instance's id"
+
+[named.step]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. It stands before what is wrong with the name."
+message = "a step's name"
+
+[misnamed.empty]
+note = "The name is one of the messages under `named`."
+message = "{$name} is empty"
+arguments.name = { kind = "message", shown = "public" }
+
+[misnamed.long]
+note = "The name is one of the messages under `named`."
+message = "{$name} is longer than {$most :integer useGrouping=never} bytes"
+arguments.name = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[misnamed.byte]
+note = "The name is one of the messages under `named`. The byte is a place in it, counted from 0."
+message = "{$name} holds a byte it may not at {$at :integer useGrouping=never}"
+arguments.name = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+# Why a run of an instance stopped before its end.
+
+[stopped.failed]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English. A run is one go at an instance, which a later run may take further."
+message = "the run stopped, failed: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[stopped.asleep]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English. A run is one go at an instance, which a later run may take further. The reason is the message `reason.asleep`."
+message = "the run stopped, asleep: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[stopped.lost]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English. A run is one go at an instance, which a later run may take further. The reason is the message `reason.lost`."
+message = "the run stopped, lost: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[stopped.unreached]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English. A run is one go at an instance, which a later run may take further."
+message = "the run stopped, unreached: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[stopped.unreadable]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English. A run is one go at an instance, which a later run may take further."
+message = "the run stopped, unreadable: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[stopped.misnamed]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The reason is in English. A run is one go at an instance, which a later run may take further. It is said of a step whose name is not one."
+message = "the run stopped, misnamed: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[reason.asleep]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. It is said of an instance that waits."
+message = "it sleeps until an instant still to come"
+
+[reason.lost]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. A runner is a program that does its steps, and a lease says for how long the instance is its own."
+message = "its runner's lease was taken over, or ran out, while it ran"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unset]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "The application does not run as it was written."
+
+[explained.bad_name.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. An id is a text by which one is known."
+message = "A workflow's name, an instance's id or a step's name is not one."
+
+[explained.bad_name.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "Name each workflow in lower-case letters, digits and `-`, each instance in letters, digits, `_` and `-`, and each step without `/`."
+
+[explained.added_twice.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "A workflow was added twice."
+
+[explained.added_twice.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "Add each workflow once, under a name of its own."
+
+[explained.unfit.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "An instance's input cannot be written."
+
+[explained.unfit.means]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "The instance was not started."
+
+[explained.unfit.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "Start it with an input its type writes, as the detail says."
+
+[explained.unreached.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "The instances could not be reached."
+
+[explained.unreached.means]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "The instance was not started, or where it stands is not known."
+
+[explained.unreached.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. An id is a text by which one is known."
+message = "Try again later; an instance started again under its id runs once."
+
+[explained.stopped.asleep.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "An instance sleeps."
+
+[explained.stopped.asleep.means]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "It goes on once the instant it sleeps until has come."
+
+[explained.stopped.asleep.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "Nothing; it is how a wait is kept."
+
+[explained.stopped.lost.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. A runner is a program that does its steps, and a lease says for how long the instance is its own."
+message = "A runner lost an instance to another."
+
+[explained.stopped.lost.means]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. A runner is a program that does its steps, and a lease says for how long the instance is its own."
+message = "The other goes on with it, and may do the step under way again."
+
+[explained.stopped.lost.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. A runner is a program that does its steps, and a lease says for how long the instance is its own. A try is one time a step is begun, and its key a text that is the same for no other."
+message = "Key what a step must do once by its try's key; choose a lease longer than the longest step."
+
+[explained.stopped.unreached.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "The steps of an instance could not be recorded or read."
+
+[explained.stopped.unreached.means]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. A run is one go at an instance."
+message = "It goes on from its last step recorded, on a later run."
+
+[explained.stopped.unreached.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done. The store is where its steps are kept."
+message = "Try again later, once the store answers."
+
+[explained.stopped.failed.what]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "An instance failed."
+
+[explained.stopped.failed.means]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "It is run no more, and keeps why."
+
+[explained.stopped.failed.todo]
+note = "A workflow is a piece of work in steps, and an instance one time it is done."
+message = "Read why in the detail, mend it, and start the instance anew."

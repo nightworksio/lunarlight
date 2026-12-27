@@ -141,6 +141,10 @@ fn a_second_workflow_of_one_name_is_refused() {
         doubled.to_string(),
         "the application has a workflow `orders` already"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&doubled).json(),
+        r#"{"id":"workflow.doubled","arguments":{"name":"orders"}}"#
+    );
     assert_eq!(format!("{workflows:?}"), r#"{WorkflowName("orders")}"#);
     let declared = seeing(&seen);
     assert_eq!(declared.flow().name().as_str(), "orders");

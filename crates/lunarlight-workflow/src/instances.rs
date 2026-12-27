@@ -3,8 +3,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
+use crate::messages;
 use crate::name::{InstanceId, WorkflowName};
 
 /// What asking for an instance came to.
@@ -152,15 +154,16 @@ impl InstanceError {
     }
 }
 
-impl fmt::Display for InstanceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let opening = match self.reason {
-            InstanceErrorKind::Unfit => "the instance's input cannot be written",
-            InstanceErrorKind::Unreached => "the instances could not be reached",
-        };
-        write!(f, "{opening}: {}", self.said)
+impl InstanceError {
+    fn message(&self) -> Message<'_> {
+        match self.reason {
+            InstanceErrorKind::Unfit => messages::unfit(self.said()),
+            InstanceErrorKind::Unreached => messages::unreached(self.said()),
+        }
     }
 }
+
+lunarlight_said::says!(InstanceError);
 
 impl std::error::Error for InstanceError {}
 
@@ -196,8 +199,16 @@ mod tests {
             unfit.to_string(),
             "the instance's input cannot be written: too deep"
         );
+        assert_eq!(
+            lunarlight_said::Says::said(&unfit).json(),
+            r#"{"id":"workflow.unfit","arguments":{"reason":null}}"#
+        );
         let unreached = InstanceError::unreached("postgres://app:hunter2@db/app is down");
         assert_eq!(unreached.kind(), "unreached");
+        assert_eq!(
+            lunarlight_said::Says::said(&unreached).json(),
+            r#"{"id":"workflow.unreached","arguments":{"reason":null}}"#
+        );
         assert!(
             unreached
                 .to_string()
