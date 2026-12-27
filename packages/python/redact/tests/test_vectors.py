@@ -252,6 +252,8 @@ def answer(given: dict[str, Any]) -> Any:
             }
         if isinstance(given.get("reference"), str):
             return {"ok": {"is": is_reference(given["reference"])}}
+        if isinstance(given.get("holds"), str):
+            return {"ok": {"is": keys(given["keys"]).holds(given["holds"])}}
         if "gate" in given:
             return {"ok": gated(given)}
         if "alike" in given:

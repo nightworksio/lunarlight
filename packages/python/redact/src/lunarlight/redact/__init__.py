@@ -195,6 +195,12 @@ class Keys:
         """These keys, and then ``others``."""
         return Keys((*self._pieces, *others._pieces))
 
+    def holds(self, name: str) -> bool:
+        """Whether one of these keys is ``name``: whether that name alone
+        says that what is under it is to be removed, compared as a redactor
+        of them compares a key. The value is not asked."""
+        return native.redact_holds(json.dumps(self._written()), name)
+
     def _written(self) -> list[Mapping[str, Any]]:
         return list(self._pieces)
 

@@ -57,6 +57,8 @@ Beside the redactor:
   It shares no code with the redactor.
 - `spellings(secret)` is a known value as a URL, a form, a JSON string and
   Base64 write it, each a secret to hand a redactor.
+- `Keys.holds(name)` answers whether a name alone says that what is under it
+  is to be removed, before there is a value: `Keys.credentials().holds("DB_PASSWORD")`.
 - `is_reference(name)` answers whether a name is one a redactor leaves as a
   reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
 - `Learned(shortest)` holds the values learned while the process runs,

@@ -1,5 +1,5 @@
-//! The functions of `redact`: what is asked of a shape, a spelling or a name,
-//! with no redactor made.
+//! The functions of `redact`: what is asked of a shape, a spelling, a set of
+//! keys or a name, with no redactor made.
 
 use lunarlight_bridge::redact as bridge;
 use pyo3::prelude::*;
@@ -12,6 +12,7 @@ pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(redact_check_shape, module)?)?;
     module.add_function(wrap_pyfunction!(redact_spelled, module)?)?;
     module.add_function(wrap_pyfunction!(redact_spellings, module)?)?;
+    module.add_function(wrap_pyfunction!(redact_holds, module)?)?;
     module.add_function(wrap_pyfunction!(redact_is_reference, module)?)?;
     Ok(())
 }
@@ -40,6 +41,12 @@ fn redact_spelled(spelling: &str, value: &str) -> PyResult<String> {
 #[pyfunction]
 fn redact_spellings(value: &str, either_case: bool) -> PyResult<String> {
     answered(|| bridge::spellings(value, either_case))
+}
+
+/// Whether one of `keys`, the keys of rules as JSON, is `name`.
+#[pyfunction]
+fn redact_holds(keys: &str, name: &str) -> PyResult<bool> {
+    guarded(|| bridge::holds(keys, name))
 }
 
 /// Whether `name`, the bytes of a text's UTF-8, is plainly the name of a
