@@ -216,7 +216,9 @@ impl<K: Kv, C: Clock, T: Timer, R: Random> Cache<K, C, T, R> {
 
     /// Forgets the value at `key`, so the next reader works it out: for a
     /// value that is no longer right. A value that is being worked out as
-    /// this is called is not kept either, as it may be of before.
+    /// this is called is not kept either, as it may be of before. Over a
+    /// store whose reads lag behind its writes it may be served for as long
+    /// as they do.
     ///
     /// A mark is left in its place, which holds nothing and which
     /// [`sweep`](Self::sweep) removes.

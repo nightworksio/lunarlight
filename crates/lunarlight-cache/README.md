@@ -61,7 +61,10 @@ assert_eq!(served.unwrap().value, "Ben");
   stands before a service speaks it. Only the meanings of the two stale
   lifetimes are taken from it.
 - No memory of its own. A value is kept in the store alone, so a process
-  never serves what another has already replaced.
+  never serves what another has already replaced, where the store's reads
+  are never old. Over one that lags, a value replaced or forgotten may be
+  served for as long as it does, so what says who may do what is not
+  kept there.
 
 ## Whom a value is for
 

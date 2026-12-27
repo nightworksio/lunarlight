@@ -21,7 +21,7 @@ mod cache {
     use lunarlight_lock::MOST_KEYS;
     use lunarlight_store::{Kv, Lease, PageSize, Record, StoreError, Unfit};
     use lunarlight_testkit::{
-        FakeClock, FakeKv, FakeRandom, FakeTimer, answered, poll_once, sendable,
+        FakeClock, FakeKv, FakeRandom, FakeTimer, LaggingKv, answered, poll_once, sendable,
     };
 
     use crate::store::{Trouble, Troubled};
@@ -499,6 +499,18 @@ mod cache {
         }
         keep(&cache, PAGE, "again");
         done(cache.forget(&key)).unwrap();
+        assert_eq!(done(cache.look(&key)), Look::Miss);
+    }
+
+    #[test]
+    fn a_value_forgotten_is_served_for_as_long_as_the_store_lags() {
+        let (kv, clock) = (LaggingKv::new(1), FakeClock::default());
+        let cache = process(&kv, &clock, 1);
+        let key = keep(&cache, PAGE, "kept");
+        // The one read that does not see it yet.
+        assert_eq!(done(cache.look(&key)), Look::Miss);
+        done(cache.forget(&key)).unwrap();
+        assert_eq!(done(cache.look(&key)), Look::Fresh("kept".to_owned()));
         assert_eq!(done(cache.look(&key)), Look::Miss);
     }
 
