@@ -8,9 +8,11 @@ import {
     type Unanswered,
     header,
     httpRequest,
+    misdirected,
     succeeded,
 } from '@nightworksio/lunarlight-http';
 import {
+    type Misdirected,
     Secret,
     SecretText,
     type SecretTextLike,
@@ -65,7 +67,12 @@ export class Endpoint {
         const whole = url.expose();
         this.encoding = encoding;
         this.host = hostOf(whole);
-        this.#url = SecretText.of(new Secret(whole));
+        // Under the name of the one bound secret the address held, so that a refusal says which it
+        // is; of several, no one name is the right one.
+        const [only, ...others] = url.carried();
+        const secret = new Secret(whole, others.length === 0 ? only?.name : undefined);
+        const bound = url.bound();
+        this.#url = SecretText.of(bound === undefined ? secret : secret.boundTo(bound));
         this.#headers = headers;
     }
 
@@ -105,6 +112,16 @@ export class Endpoint {
             ...this.#headers,
             [name, SecretText.of(value)],
         ]);
+    }
+
+    /**
+     * The bound secret an export would take where it may not go, of the address or of a header, and
+     * the host, or nothing where each may go to the collector. A client asks it of every request it
+     * sends. This asks it of the endpoint, for whoever hands an export to a client that does not.
+     * The address, held whole as a secret, has the name of the one bound secret in it.
+     */
+    misdirected(): Misdirected | undefined {
+        return misdirected(this.#request(new Uint8Array()));
     }
 
     /** The export of `records` records of `signal`, `body` the request that sends them. */

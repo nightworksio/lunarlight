@@ -7,6 +7,7 @@ import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import { Redactor } from '@nightworksio/lunarlight-redact';
+import { Bound, Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
@@ -19,6 +20,8 @@ import {
     Logging,
     Metering,
     SEVERITIES,
+    SIGNALS,
+    type Signal,
     SpanContext,
     Status,
     TEMPORALITIES,
@@ -50,6 +53,8 @@ export function answer(input: Fields): unknown {
             return logs(String(encoding), rest);
         case 'answers':
             return answers(rest);
+        case 'endpoint':
+            return collector(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -88,6 +93,49 @@ function shown(context: SpanContext): unknown {
         sampled: context.sampled,
         tracestate: context.state.members(),
     };
+}
+
+/** `value`, a secret bound as `bound` says: `{ name, hosts, plain }`, or `null` for nothing. */
+function held(value: string, bound: unknown): Secret {
+    if (bound === null) {
+        return new Secret(value);
+    }
+    const { name, hosts, plain } = fields(bound, ['name', 'hosts', 'plain']);
+    const named = Bound.of(list(hosts).map(text));
+    return new Secret(value, text(name)).boundTo(plain === true ? named.overPlain() : named);
+}
+
+/** The host of a collector, refused as `misdirected` where a secret of it is bound elsewhere. */
+function collector(input: Fields): unknown {
+    const given = fields(input, ['encoding', 'signal', 'url', 'url_bound', 'key_bound']);
+    const url = held(text(given['url']), given['url_bound']);
+    const encoding = text(given['encoding']);
+    const made =
+        encoding === 'grpc' ? Endpoint.grpc(url, signalOf(given['signal'])) : at(encoding, url);
+    const endpoint = made.header('authorization', held('Bearer tok-4f9a', given['key_bound']));
+    if (endpoint.misdirected() !== undefined) {
+        throw new Elsewhere();
+    }
+    return { host: endpoint.host };
+}
+
+/** A secret of a collector bound to another host, as the kind a vector writes. */
+class Elsewhere extends Error {
+    readonly kind = 'misdirected';
+}
+
+/** The collector at `url`, posted to over HTTP in `encoding`. */
+function at(encoding: string, url: Secret): Endpoint {
+    return encoding === 'protobuf' ? Endpoint.protobuf(url) : Endpoint.json(url);
+}
+
+/** The signal named `name`. */
+function signalOf(name: unknown): Signal {
+    const found = SIGNALS.find((one) => one === name);
+    if (found === undefined) {
+        throw new TypeError(`no signal ${String(name)}`);
+    }
+    return found;
 }
 
 /** The endpoint of the encoding a case's directory names. */

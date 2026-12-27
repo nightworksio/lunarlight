@@ -1,9 +1,9 @@
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { HttpError, type HttpResponse } from '@nightworksio/lunarlight-http';
+import { HttpError, type HttpResponse, misdirected } from '@nightworksio/lunarlight-http';
 import { Redactor } from '@nightworksio/lunarlight-redact';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
@@ -24,6 +24,27 @@ const URL = `https://user:pass@collector.example:4318/v1/traces?token=${TOKEN}`;
 function shown(value: { toString: () => string }): string {
     return [value.toString(), JSON.stringify(value), inspect(value, { depth: 8 })].join('\n');
 }
+
+test('an endpoint keeps the hosts its secrets are bound to', () => {
+    const at = 'https://collector.example:4317';
+    const bound = (value: string, host: string): Secret =>
+        new Secret(value, 'COLLECTOR_KEY').onlyTo([host]);
+    for (const made of [
+        Endpoint.json(bound(at, 'other.example')),
+        Endpoint.grpc(bound(at, 'other.example'), 'logs'),
+        Endpoint.json(at).header('authorization', bound(`Bearer ${TOKEN}`, 'other.example')),
+    ]) {
+        expect(made.misdirected()?.kind).toBe('unlisted');
+        expect(made.misdirected()?.secretName).toBe('COLLECTOR_KEY');
+        const { request } = made.exported('logs', 1, new Uint8Array());
+        expect(misdirected(request)?.host).toBe('collector.example');
+    }
+    const several = SecretText.of(bound(at, 'other.example')).andSecret(
+        bound('/v1/logs', 'other.example'),
+    );
+    expect(Endpoint.json(several).misdirected()?.secretName).toBeUndefined();
+    expect(Endpoint.json(bound(at, 'collector.example')).misdirected()).toBeUndefined();
+});
 
 test('an endpoint, its export and whatever holds them show the host alone', () => {
     const endpoint = Endpoint.json(URL).header('authorization', new Secret(`Bearer ${TOKEN}`));
