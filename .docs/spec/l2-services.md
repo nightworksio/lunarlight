@@ -139,7 +139,8 @@ one that speaks to GitHub, GitLab and Forgejo in
 - An answer that refuses one is kept too, as RFC 7662 lets any answer be
   (sections 2.2 and 4), for ten seconds and no longer than the others, in a
   table of 1024 of its own. A token that is not valid yet, or that was not
-  checked, is asked after again.
+  checked, is asked after again. `Introspector::keep_refused` keeps them for
+  less, and none at zero, where a token has to work the moment it is given.
 - `Introspector::prefix` names what the issuer's tokens start with. One that
   starts otherwise is `malformed`, and nobody is asked after it.
 - Either answers an `AccessToken`: the issuer, the audiences, the subject, the

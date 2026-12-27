@@ -123,7 +123,9 @@ application answers itself, so a client learns where to ask for a token.
 An issuer is asked only for a route that takes an `AccessToken`, and after a
 token it knows nothing of once in ten seconds. Where it writes its tokens
 alike, name how with `Introspector::prefix`, and any other is refused with
-nobody asked. A stranger who makes up another each time still has it asked,
+nobody asked. Where a token has to work the moment it is given, turn off what
+is remembered of a refusal with `Introspector::keep_refused` and no time at
+all. A stranger who makes up another each time still has it asked,
 so hold such routes to a rate limit.
 
 ## On a real host
