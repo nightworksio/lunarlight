@@ -101,8 +101,7 @@ fn limits(registry: Registry, most: Option<usize>) -> Limits {
     }
 }
 
-/// What was found, where it was: nothing was asked with a validator, so no
-/// answer is that nothing changed.
+/// What was found, where it was.
 fn present<T>(found: Answered<T>, what: &str) -> Result<T, Problem> {
     found.found().ok_or_else(|| missing(what))
 }
