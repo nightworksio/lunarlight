@@ -257,6 +257,11 @@ export function answer(input: Fields): unknown {
             credential === undefined ? value : value.andSecret(new Secret(credential, named)),
         );
     }
+    if (path.startsWith('credential/drawn/')) {
+        const given = fields(input, ['case', 'name', 'texts']);
+        const name = text(given['name']);
+        return list(given['texts']).map((one) => shownHeader(name, SecretText.of(text(one))));
+    }
     if (path.startsWith('credential/lines/')) {
         const given = fields(input, ['case', 'name', 'lines']);
         const name = text(given['name']);

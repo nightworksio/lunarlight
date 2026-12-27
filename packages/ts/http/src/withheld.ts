@@ -268,22 +268,33 @@ class Offered {
         if (names !== -1) {
             return `${parts.slice(0, names + 1).join('.')}.${REDACTED}`;
         }
+        if (isKey(protocol)) {
+            return REDACTED;
+        }
         this.#afterAName = namesAKey(protocol);
-        return !this.#afterAName && isKey(protocol) ? REDACTED : protocol;
+        return protocol;
     }
 
     /** `value` of a `Sec-WebSocket-Protocol`, a list of the next ones, each shown in its place. */
     value(value: string): string {
-        return value.replace(/[^,\t ](?:[^,]*[^,\t ])?/g, (protocol) => this.shown(protocol));
+        return value
+            .split(',')
+            .map((element) => {
+                const protocol = element.replace(/^[\t ]+|(?<![\t ])[\t ]+$/g, '');
+                return element.replace(protocol, () => this.shown(protocol));
+            })
+            .join(',');
     }
 }
 
 /** What a link of a `Link` opens with: what parts it from the one before, and its target. */
 const LINK = /([\t ,]*)<([^>]*)>/y;
 
-/** A parameter of a link: what parts it from what is before, its name, and its value. */
-const PARAMETER =
-    /([\t ]*;[\t ]*)(?:([!#$%&'*+.^_`|~0-9A-Za-z-]+)([\t ]*)(?:(=[\t ]*)(?:"((?:[^"\\]|\\[^])*)"|([^\t ;,"]*)))?)?/y;
+/** A parameter of a link up to its value: what parts it from what is before, its name, and a `=`. */
+const PARAMETER = /([\t ]*;[\t ]*)(?:([!#$%&'*+.^_`|~0-9A-Za-z-]+)([\t ]*)(=[\t ]*)?)?/y;
+
+/** A value that is not quoted, which may hold any character that ends none. */
+const PLAIN = /[^\t ;,"]*/y;
 
 /** What stands after the parameters of a link: the comma in front of the next, or the end. */
 const ENDS = /[\t ]*(?=,|$)/y;
@@ -303,15 +314,20 @@ function links(value: string): string {
         return found;
     };
     for (let link = next(LINK); link !== null; link = next(LINK)) {
-        const [, before = '', target = ''] = link;
-        shown += `${before}<${address(target)}>`;
+        shown += `${String(link[1])}<${address(String(link[2]))}>`;
         for (let one = next(PARAMETER); one !== null; one = next(PARAMETER)) {
-            const [, opens = '', name = '', blank = '', equals = '', quoted, plain = ''] = one;
-            const held =
-                quoted === undefined
-                    ? parameterValue(name, plain)
-                    : `"${parameterValue(name, quoted)}"`;
-            shown += `${opens}${name}${blank}${equals}${held}`;
+            const [opens, , name, , equals] = one;
+            shown += opens;
+            if (equals === undefined) {
+                continue;
+            }
+            const end = value.startsWith('"', at) ? closing(value, at + 1) : undefined;
+            if (end === undefined) {
+                shown += parameterValue(String(name), String(next(PLAIN)));
+            } else {
+                shown += `"${parameterValue(String(name), value.slice(at + 1, end))}"`;
+                at = end + 1;
+            }
         }
         const ends = next(ENDS);
         if (ends === null) {
@@ -322,6 +338,19 @@ function links(value: string): string {
     const rest = value.slice(at);
     // An empty element of a list is passed over.
     return /^[\t ,]*$/.test(rest) ? shown + rest : REDACTED;
+}
+
+/** A quote, or a backslash and what stands after it, which closes nothing. */
+const QUOTE = /\\[^]|"/g;
+
+/** Where the quote is that closes the text at `from`: the first no backslash stands in front of. */
+function closing(text: string, from: number): number | undefined {
+    QUOTE.lastIndex = from;
+    let found = QUOTE.exec(text);
+    while (found !== null && found[0] !== '"') {
+        found = QUOTE.exec(text);
+    }
+    return found?.index;
 }
 
 /**
