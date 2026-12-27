@@ -5,7 +5,7 @@ use lunarlight_clock::Clock;
 use lunarlight_moth::{App, Feature, Hold, JobError};
 use lunarlight_rand::Random;
 use lunarlight_schedule::When;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 use lunarlight_workflow::{Engine, Workflows};
 
 /// The name of the job [`AppWorkflows::run_workflows`] adds.
@@ -92,7 +92,7 @@ pub trait AppWorkflows: Sized {
         when: impl Into<When>,
     ) -> Result<Self, JobError>
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         C: Clock + Send + 'static,
         R: Random + Send + 'static;
 
@@ -132,7 +132,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
         when: impl Into<When>,
     ) -> Result<Self, JobError>
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         C: Clock + Send + 'static,
         R: Random + Send + 'static,
     {
