@@ -157,13 +157,12 @@ type Renumbering struct {
 }
 
 // Scrub is what a cassette is scrubbed of, each part left out, empty or
-// nil, for what ships: the redactor's Marker, Keys and Shapes, none where
-// Shapes is empty but not nil; the secrets it is told of, Knowing; the
-// Replacing of each secret with a text of its own; the Renumbering of ids;
-// the response headers it Keeps beside those that ship; and the longest
-// body it keeps, AtMost bytes.
+// nil, for what ships: the redactor's Keys and Shapes, none where Shapes is
+// empty but not nil; the secrets it is told of, Knowing; the Replacing of
+// each secret with a text of its own; the Renumbering of ids; the response
+// headers it Keeps beside those that ship; and the longest body it keeps,
+// AtMost bytes. The marker it writes is always a cassette's own.
 type Scrub struct {
-	Marker      string
 	Keys        *redact.Keys
 	Shapes      []redact.Shape
 	Knowing     []secret.Secret
@@ -177,9 +176,6 @@ type Scrub struct {
 // place among those it adds to secrets.
 func (s Scrub) written(secrets *[]secret.Secret) map[string]any {
 	rules := map[string]any{}
-	if s.Marker != "" {
-		rules["marker"] = s.Marker
-	}
 	if s.Keys != nil {
 		rules["keys"] = *s.Keys
 	}
