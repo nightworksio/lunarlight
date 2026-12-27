@@ -13,8 +13,9 @@
 //! - a question cancelled in the batch that asks it, which is dropped before
 //!   the application sees it.
 //!
-//! A case whose lines are too short for a greeting is not spoken, and the
-//! cases of another kind are not this crate's.
+//! A case whose lines are too short for a greeting is not spoken, nor one
+//! that asks before it greets on a transport that has headers, which is
+//! refused otherwise here. The cases of another kind are not this crate's.
 
 #[cfg(test)]
 #[path = "../../lunarlight-mcp/tests/vectors/given.rs"]
@@ -45,6 +46,10 @@ mod runner {
 
     /// The case whose lines are too short for a greeting.
     const SHORT: &str = "/a-message-longer-than-the-limits";
+
+    /// The case that asks before it greets where a transport has headers. The
+    /// cases of `session/lines/` ask on this one.
+    const HEADED: &str = "/only-ping-before-it-is-greeted";
 
     /// What an application was asked, and where its answer goes.
     struct Question {
@@ -218,8 +223,8 @@ mod runner {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/mcp"),
             "mcp",
             |case, text| {
-                let spoken = case.starts_with("session/") && !case.ends_with(SHORT);
-                spoken.then_some(text)
+                let other = case.ends_with(SHORT) || case.ends_with(HEADED);
+                (case.starts_with("session/") && !other).then_some(text)
             },
             |vector: Vector| {
                 let spoken = runtime.block_on(spoken(&vector.input, &vector.expect));

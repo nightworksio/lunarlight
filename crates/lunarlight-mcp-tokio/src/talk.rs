@@ -60,7 +60,7 @@ impl Talk {
     pub(crate) fn new(server: Server, noting: Noting) -> Self {
         let (telling, told) = mpsc::channel(TOLD);
         Self {
-            session: Session::new(),
+            session: Session::on_lines(),
             most: server.limits().most_pending(),
             offered: Arc::new(Offered::new(server)),
             telling,

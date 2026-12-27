@@ -144,18 +144,7 @@ mod process {
     impl Running {
         /// `program`, greeted.
         fn started(program: &str) -> Self {
-            let mut child = Program::new(std::env::current_exe().unwrap())
-                .arguments(["--exact", "process::program", "--nocapture"])
-                .variable(PROGRAM, program)
-                .started()
-                .unwrap();
-            let input = child.stdin.take();
-            let output = BufReader::new(child.stdout.take().unwrap());
-            let mut running = Self {
-                child,
-                input,
-                output,
-            };
+            let mut running = Self::begun(program);
             running.say(concat!(
                 r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"#,
                 r#""protocolVersion":"2025-11-25","capabilities":{},"#,
@@ -164,6 +153,22 @@ mod process {
             assert!(running.reply().contains("2025-11-25"));
             running.say(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
             running
+        }
+
+        /// `program`, to which nothing was said yet.
+        fn begun(program: &str) -> Self {
+            let mut child = Program::new(std::env::current_exe().unwrap())
+                .arguments(["--exact", "process::program", "--nocapture"])
+                .variable(PROGRAM, program)
+                .started()
+                .unwrap();
+            let input = child.stdin.take();
+            let output = BufReader::new(child.stdout.take().unwrap());
+            Self {
+                child,
+                input,
+                output,
+            }
         }
 
         fn say(&mut self, message: &str) {
@@ -248,6 +253,42 @@ mod process {
         drop(running.input.take());
         let (output, said) = running.ended();
         assert!(output.contains("ended by Input"), "{output}{said}");
+    }
+
+    #[test]
+    fn a_client_of_the_newest_revision_is_served_without_a_greeting() {
+        let mut running = Running::begun("weather");
+        let mut ask = |method: &str, params: &str| {
+            running.say(&format!(
+                concat!(
+                    r#"{{"jsonrpc":"2.0","id":"{method}","method":"{method}","params":{{{params}"#,
+                    r#""_meta":{{"io.modelcontextprotocol/protocolVersion":"2026-07-28","#,
+                    r#""io.modelcontextprotocol/clientCapabilities":{{}}}}}}}}"#,
+                ),
+                method = method,
+                params = params,
+            ));
+            running.reply()
+        };
+        let discovered = ask("server/discover", "");
+        assert!(
+            discovered.contains(r#""supportedVersions":["2026-07-28","#),
+            "{discovered}"
+        );
+        let called = ask(
+            "tools/call",
+            r#""name":"forecast","arguments":{"city":"Ee"},"#,
+        );
+        for part in [
+            r#""resultType":"complete""#,
+            r#""text":"Rain.""#,
+            r#""id":"tools/call""#,
+        ] {
+            assert!(called.contains(part), "{called}");
+        }
+        drop(running.input.take());
+        let (output, _) = running.ended();
+        assert!(output.contains("ended by Input"), "{output}");
     }
 
     #[test]

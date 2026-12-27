@@ -158,7 +158,9 @@ impl Caller {
     /// not said it is ready yet is told once it has.
     ///
     /// A client is told only by a server that is
-    /// [`changing`](Server::changing), as the greeting says it. How long a
+    /// [`changing`](Server::changing), as the greeting says it. One of
+    /// `2026-07-28`, which is not greeted, is never told, and goes by how long
+    /// it may keep a list ([`fresh_for`](Server::fresh_for)). How long a
     /// line may be stays what the server it was begun with says.
     pub fn changed(&self, list: List, server: Server) {
         self.offered.change(list, server);

@@ -46,6 +46,20 @@
 //!   the application's. Its schema comes from the types, so none is written
 //!   beside the code that reads the arguments.
 //!
+//! # The revisions of the protocol
+//!
+//! `2026-07-28` and the three revisions before it are spoken, to one client
+//! or to several behind one stream. A client of `2026-07-28` sends no
+//! `initialize`: each of its requests states its revision and what the client
+//! can do, and is answered by itself. `server/discover` tells it what is
+//! spoken and offered.
+//!
+//! A client of `2025-11-25`, `2025-06-18` or `2025-03-26` begins with
+//! `initialize` and is held in the revision it asked for. One that asks for
+//! another, such as `2024-11-05`, is answered with `2025-11-25`, which it
+//! takes or leaves. A request before `initialize` that states no revision is
+//! refused, but for `ping`.
+//!
 //! # What runs at once
 //!
 //! Each question is a task of its own, as many at once as the server's
@@ -105,8 +119,8 @@
 //!
 //! It is a host crate: it runs tasks and takes the process's streams, so no
 //! core crate names it, and nothing of it is of use on a wasm32 target.
-//! The streamable HTTP transport of the protocol is not here: that is a route
-//! of a web server.
+//! The streamable HTTP transport of the protocol, over which the same
+//! revisions are spoken, is not here: that is a route of a web server.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
