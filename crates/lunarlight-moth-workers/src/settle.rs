@@ -5,7 +5,7 @@ use lunarlight_port::Boxed;
 use lunarlight_queue::{
     Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
 };
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use lunarlight_queue::SenderError;
 use lunarlight_workflow::{Stop, StopKind};
@@ -43,7 +43,7 @@ pub(crate) trait Marked: Send + Sync {
 
 impl<K, C> Marked for Once<K, C>
 where
-    K: Kv + Send + 'static,
+    K: Kv + Current + Send + 'static,
     C: Clock + Send + 'static,
 {
     fn deliver<'a>(

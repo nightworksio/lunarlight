@@ -14,7 +14,7 @@ use lunarlight_moth::{App, Hold, Log as _, StartError, Unheld, note_panics};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use crate::application::{Application, runs};
 use crate::connections::Connections;
@@ -86,7 +86,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     #[must_use]
     pub fn once<S, T>(mut self, once: Once<S, T>) -> Self
     where
-        S: Kv + Send + 'static,
+        S: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         self.once = Some(Box::new(once));
