@@ -66,12 +66,33 @@ impl ArgumentKind {
     }
 }
 
+/// Whose a text is that a message is given, so that no sentence of our own
+/// is put into another in English.
+///
+/// A sentence that is handed over as a text stays in English inside a
+/// message in any other language. One of our own is a message itself, an
+/// argument of the kind [`Message`](ArgumentKind::Message). What is left is
+/// one of these two, and a catalog says which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Holds {
+    /// A name, the same in every language: of a header, a setting, a host or
+    /// a path.
+    Name,
+    /// The words of somebody else, such as a server or an operating system,
+    /// in whatever language they come. A message a reader may see them in
+    /// introduces them, by a colon or in quotes, so that they read as
+    /// theirs.
+    Words,
+}
+
 /// An argument a message declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
     name: String,
     kind: ArgumentKind,
     marking: Marking,
+    holds: Option<Holds>,
 }
 
 impl Declared {
@@ -92,6 +113,12 @@ impl Declared {
     #[must_use]
     pub const fn marking(&self) -> Marking {
         self.marking
+    }
+
+    /// Whose text it is, where it is one and says so.
+    #[must_use]
+    pub const fn holds(&self) -> Option<Holds> {
+        self.holds
     }
 }
 
@@ -185,7 +212,7 @@ fn entry(table: &Table<'_>) -> Result<Entry, Error> {
 }
 
 fn declared(name: &str, table: &Table<'_>) -> Result<Declared, Error> {
-    table.only(&["kind", "shown"])?;
+    table.only(&["kind", "shown", "holds"])?;
     if !named(name) {
         return Err(table.refused(ErrorKind::BadName));
     }
@@ -195,10 +222,17 @@ fn declared(name: &str, table: &Table<'_>) -> Result<Declared, Error> {
         "private" => Marking::Private,
         _ => return Err(table.error(ErrorKind::UnknownWord, "shown")),
     };
+    let holds = match table.text("holds")? {
+        None => None,
+        Some("name") => Some(Holds::Name),
+        Some("words") => Some(Holds::Words),
+        Some(_) => return Err(table.error(ErrorKind::UnknownWord, "holds")),
+    };
     Ok(Declared {
         name: name.to_owned(),
         kind: kind.ok_or_else(|| table.error(ErrorKind::UnknownWord, "kind"))?,
         marking,
+        holds,
     })
 }
 

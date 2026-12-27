@@ -4,7 +4,7 @@
   "input": {
     "files": {
       "catalog.toml": "prefix = \"acme\"\nsentences = [\"told\", \"sent.todo\"]\n",
-      "en.toml": "[told.what]\nnote = \"Said to whoever called.\"\nmessage = '{$name} is not in {$path}'\narguments.name = { kind = \"text\", shown = \"public\" }\narguments.path = { kind = \"text\", shown = \"private\" }\n\n[sent.todo]\nnote = \"Said to whoever called.\"\nmessage = 'ask {$who}'\narguments.who = { kind = \"text\", shown = \"private\" }\n\n[sent.detail]\nnote = \"Said in the log.\"\nmessage = 'it is in {$path}'\narguments.path = { kind = \"text\", shown = \"private\" }\n"
+      "en.toml": "[told.what]\nnote = \"Said to whoever called.\"\nmessage = '{$name} is not in {$path}'\narguments.name = { kind = \"text\", shown = \"public\", holds = \"name\" }\narguments.path = { kind = \"text\", shown = \"private\", holds = \"name\" }\n\n[sent.todo]\nnote = \"Said to whoever called.\"\nmessage = 'ask {$who}'\narguments.who = { kind = \"text\", shown = \"private\", holds = \"name\" }\n\n[sent.detail]\nnote = \"Said in the log.\"\nmessage = 'it is in {$path}'\narguments.path = { kind = \"text\", shown = \"private\", holds = \"name\" }\n"
     }
   },
   "expect": {

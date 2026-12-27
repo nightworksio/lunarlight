@@ -11,9 +11,9 @@ message = "a {|literal|} stands"
 [value.words]
 note = "An argument of each kind that is a text or some of them."
 message = "{$text}, {$quoted :lunarlight:quoted}, {$list}, {$name} and {$because}"
-arguments.text = { kind = "text", shown = "public" }
-arguments.quoted = { kind = "text", shown = "private" }
-arguments.list = { kind = "list", shown = "public" }
+arguments.text = { kind = "text", shown = "public", holds = "name" }
+arguments.quoted = { kind = "text", shown = "private", holds = "name" }
+arguments.list = { kind = "list", shown = "public", holds = "name" }
 arguments.name = { kind = "name", shown = "public" }
 arguments.because = { kind = "message", shown = "private" }
 
@@ -30,13 +30,13 @@ arguments.bytes = { kind = "bytes", shown = "public" }
 [value.braces]
 note = "Words that hold what a template and a format string open with, and an argument Rust keeps the name of."
 message = "\\{{$type}\\} `$\\{{$english}\\}` \\\\ \"it's\""
-arguments.type = { kind = "text", shown = "public" }
-arguments.english = { kind = "text", shown = "public" }
+arguments.type = { kind = "text", shown = "public", holds = "name" }
+arguments.english = { kind = "text", shown = "public", holds = "name" }
 
 [value.alone]
 note = "A text alone."
 message = "{$said :string}"
-arguments.said = { kind = "text", shown = "public" }
+arguments.said = { kind = "text", shown = "public", holds = "name" }
 
 [value.digits]
 note = "A number alone."
@@ -90,7 +90,7 @@ message = """
 || {{nothing}}
 * {{{$given}}}
 """
-arguments.given = { kind = "text", shown = "private" }
+arguments.given = { kind = "text", shown = "private", holds = "name" }
 
 [behind.first]
 note = "Behind one feature."
@@ -107,7 +107,7 @@ message = "The shop is closed."
 [told.because]
 note = "Another sentence within one."
 message = "{$name} was not sent: {$because}"
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 arguments.because = { kind = "message", shown = "public" }
 
 [told.again]

@@ -202,7 +202,7 @@ const BOTH: &str = "[[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n\
 #[test]
 fn two_arguments_that_give_one_name_are_not_written() {
     for (one, other, name) in [("a_b", "a__b", "aB"), ("type", "type_", "type")] {
-        let shown = "{ kind = \"text\", shown = \"public\" }";
+        let shown = "{ kind = \"text\", shown = \"public\", holds = \"name\" }";
         let english = format!(
             "[a]\nnote = \"n\"\nmessage = \"{{${one}}}{{${other}}}\"\n\
              arguments.{one} = {shown}\narguments.{other} = {shown}\n"
@@ -222,7 +222,7 @@ fn two_arguments_that_give_one_name_are_not_written() {
 #[test]
 fn words_that_meet_open_no_value_of_a_template() {
     let english = "[a]\nnote = \"n\"\nmessage = \"${|{|}run()\\\\} {$x}\"\n\
-                   arguments.x = { kind = \"text\", shown = \"public\" }\n";
+                   arguments.x = { kind = \"text\", shown = \"public\", holds = \"name\" }\n";
     let code = catalog(BOTH, english).code().unwrap();
     assert!(code[0].text().contains("format!(\"${{run()}} {x}\")"));
     assert!(

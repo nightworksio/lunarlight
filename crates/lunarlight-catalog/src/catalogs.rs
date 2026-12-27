@@ -29,7 +29,7 @@ const ENGLISH: &str = "en";
 /// use lunarlight_said::Said;
 ///
 /// let english = "[sent]\nnote = \"n\"\nmessage = \"Order {$order} was sent.\"\n\
-///                arguments.order = { kind = \"text\", shown = \"public\" }";
+///                arguments.order = { kind = \"text\", shown = \"public\", holds = \"name\" }";
 /// let dutch = format!(
 ///     "[sent]\nmessage = \"Bestelling {{$order}} is verstuurd.\"\nstate = \"reviewed\"\nsource = \"{}\"",
 ///     source_of("Order {$order} was sent.")

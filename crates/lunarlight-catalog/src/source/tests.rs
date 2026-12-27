@@ -14,7 +14,7 @@ fn a_message_is_read_with_its_note_and_its_arguments() {
     let entries = read_text(
         "[tag.long]\nnote = \"n\"\nmessage = \"over {$most}\"\n\
          arguments.most = { kind = \"whole\", shown = \"public\" }\n\
-         arguments.tag = { kind = \"text\", shown = \"private\" }\n\
+         arguments.tag = { kind = \"text\", shown = \"private\", holds = \"name\" }\n\
          [closed]\nnote = \"o\"\nmessage = \"m\"\n\
          [tag.short]\nnote = \"p\"\nmessage = \"q\"\n",
     )
@@ -76,7 +76,7 @@ fn a_message_that_is_not_written_so_is_refused_at_its_line() {
             "en.toml:1: a.note: this is no name of a part of an id or of an argument",
         ),
         (
-            "[a]\nnote = \"n\"\nmessage = \"m\"\narguments.B = { kind = \"text\", shown = \"public\" }",
+            "[a]\nnote = \"n\"\nmessage = \"m\"\narguments.B = { kind = \"text\", shown = \"public\", holds = \"name\" }",
             "en.toml:4: a.arguments.B: this is no name of a part of an id or of an argument",
         ),
         (

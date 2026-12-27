@@ -50,6 +50,12 @@ with `shown`, which says whether whoever reads the message may see it:
 text a stranger sent, or a path on the machine the program runs on, is
 private, and `lunarlight-said` keeps it back.
 
+A text says whose it is, by `holds`, as `Holds` has it. A `name` is the
+same in every language. The `words` of somebody else, such as a server's,
+are introduced by a colon or in quotes wherever they are shown. A sentence
+of our own is neither: handed over as a text it would stay in English, so
+it is an argument of the kind `message`.
+
 A message that a stranger reads in English, as a problem's document has
 it, is in a group `catalog.toml` lists under `sentences`. A private
 argument in one is a fault, and its function answers a

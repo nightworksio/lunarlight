@@ -4,7 +4,7 @@
   "input": {
     "files": {
       "catalog.toml": "prefix = \"acme\"\n",
-      "en.toml": "[a]\nnote = \"Said.\"\nmessage = '{$given}'\narguments.told = { kind = \"text\", shown = \"public\" }\n\n[b]\nnote = \"Said.\"\nmessage = '{$n :string}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n\n[c]\nnote = \"Said.\"\nmessage = '{$n}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = '{$given}'\narguments.told = { kind = \"text\", shown = \"public\", holds = \"name\" }\n\n[b]\nnote = \"Said.\"\nmessage = '{$n :string}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n\n[c]\nnote = \"Said.\"\nmessage = '{$n}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n",
       "nl.toml": "[a]\nmessage = '{$given}'\nstate = \"reviewed\"\nsource = \"53d5036daf9a4ea3\"\n\n[b]\nmessage = '{$n}'\nstate = \"reviewed\"\nsource = \"0c6806c7ef778c87\"\n\n[c]\nmessage = 'geen'\nstate = \"reviewed\"\nsource = \"f4f053506d3fbb47\"\n"
     }
   },
