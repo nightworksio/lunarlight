@@ -12,7 +12,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`aws-lambda`](#aws) | a function run under Lambda's runtime API | yes | | |
 | [`llm`](#llm) | a language model asked for JSON within a schema | yes | | |
 | [`mail`](#mail) | a message written as RFC 5322, and an SMTP dialogue | yes | | yes |
-| [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy or Gotify | yes | | |
+| [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy, Gotify, Apprise or a webhook | yes | | |
 | [`slack`](#chat) | Slack's address and error codes | yes | | |
 | [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | | yes |
 | [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | yes |
@@ -304,6 +304,20 @@ use lunarlight_slack::{Refusal, is_code};
 assert_eq!(Refusal::of("token_revoked"), Some(Refusal::Token));
 assert_eq!(Refusal::of("ratelimited"), Some(Refusal::RateLimited));
 ```
+
+An ntfy topic and an Apprise API are logged in to by name and password:
+
+<!-- from: crates/lunarlight-chat/src/target/credential.rs -->
+
+```rust
+let topic = Secret::new("deploys".to_owned());
+let password = Secret::new("a-password".to_owned());
+let target = Target::ntfy("https://ntfy.example", topic, None)?
+    .logged_in("ann", &password)?;
+```
+
+A notice refused by an Apprise API as `refused` with the status `424` may
+have reached some of its services, so sending it again tells those twice.
 
 See the [crate README](../../crates/lunarlight-chat/README.md),
 [`slack`](../../crates/lunarlight-slack/README.md) and

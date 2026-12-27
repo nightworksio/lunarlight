@@ -48,8 +48,8 @@ others are in [L2 engines](l2.md).
   any target but a webhook another token, and `addressed` any webhook
   another URL.
 - A post to Slack, Discord, Microsoft Teams, a Matrix room, a Mastodon
-  account, an ntfy topic or a Gotify server, written as the request each
-  vendor takes within its limits, and its answer read; nothing is sent,
+  account, an ntfy topic, a Gotify server, an Apprise API or a plain
+  webhook, written as the request each vendor takes within its limits, and its answer read; nothing is sent,
   read from a clock or fetched. A `Post`
   is a title of one line, a text in Markdown and the link it leads to,
   with the colour and the time Discord shows, and each `Mention` of a
@@ -57,9 +57,9 @@ others are in [L2 engines](l2.md).
   how it is reached: Slack's, Discord's or a Teams Workflows incoming
   webhook, Slack's Web API or a Discord bot posting to a channel, a Teams
   bot posting to a conversation, a Matrix room, a Mastodon account with
-  its `Statuses`, an ntfy topic, whose name is a secret, or a Gotify
-  application, each notice of the last two with the priority the target
-  gives. A Teams bot's `Cloud` names where it signs in, through `oauth`'s
+  its `Statuses`, an ntfy topic, whose name is a secret, a Gotify
+  application, each notice of these two with the priority the target
+  gives, an Apprise API or a plain webhook. A Teams bot's `Cloud` names where it signs in, through `oauth`'s
   client credentials grant, where it posts and who vouches for what Teams
   posts to it.
 - The text is written in the vendor's markup through `markdown`'s chat
@@ -324,4 +324,22 @@ others are in [L2 engines](l2.md).
 - The id read back is held to what a button may be given there, by the
   one rule: every id a Matrix answer carries presses, and a member that
   is no such id presses nothing.
+- An ntfy topic is reached with a token or, `logged_in`, a user's name and
+  password; an Apprise API with a login alone. Each ntfy notice may carry
+  `tags`, 512 bytes of them at most, none that ntfy would read as two.
+- An ntfy topic is read back whole, or after the notice a cursor names,
+  16 MiB at most. No notice says who posted it, so `Account::of_topic`
+  finds every one, and an application knows its own by the marker on the
+  link. One deleted since is left out, a line that is not read refuses the
+  page, and a page the server cut says so (`truncated`).
+- An Apprise API passes a notice on to the services of the configuration
+  its key names, a secret in the URL: those with any of the target's
+  `tags`, told what the notice's `Tone` is. The text goes as Markdown.
+- Its `404`, and the `204` of a server up to version 1.2, is `gone`, as
+  nobody was notified. Its `424` is `refused` and never one to send again
+  of itself: some services were notified.
+- A plain webhook (`json_webhook`) is sent the crate's own object: `title`,
+  `text` in plain text, `link`, `time`, `marker` and `route`, and a later
+  message its `text` alone. It is bounded by the caller's limits alone, and
+  signed by nothing.
 - Vectors under `vectors/chat/`, from each vendor's pages and answers.
