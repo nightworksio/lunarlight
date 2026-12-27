@@ -72,6 +72,10 @@ name = "sealed"
 required-features = ["seal"]
 
 [[test]]
+name = "lagging"
+required-features = ["lease", "limit", "once"]
+
+[[test]]
 name = "lease"
 required-features = ["lease"]
 

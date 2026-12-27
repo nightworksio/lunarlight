@@ -9,6 +9,13 @@
 //! conditional write, so of the isolates that take its last request at once
 //! one is let through.
 //!
+//! A store whose reads lag behind its writes lets no more through, so it does
+//! not ask for a [`Current`](crate::Current) one: a request is let through by
+//! a write alone, and one made at an old versionstamp is refused and tried
+//! again. At worst a request is refused that the limit had room for, or is not
+//! counted, as [`RecordError::Contended`] says, while every read of its count is
+//! old. Whoever lets such a request go has no limit for as long.
+//!
 //! A window also keeps whether it refused a request yet, and marks the
 //! first refusal through the same conditional write, so of the isolates
 //! refused at once one is told it was the first: a caller that logs a

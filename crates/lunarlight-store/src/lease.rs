@@ -25,6 +25,14 @@
 //!   lease still holds by its clock, after a renewal that was answered.
 //! - It releases the lease once the work is done, or handed back.
 //!
+//! A store whose reads lag behind its writes does it no harm, so it does not
+//! ask for a [`Current`](crate::Current) one: a runner that read an old value
+//! writes at an old versionstamp, and the store refuses that. At worst it is
+//! told that a lease is busy or lost which is free. What the lease guards is
+//! another matter: a holder that takes up another's work reads what that one
+//! wrote, and over a store that lags may not find it. Keep that in a store that
+//! is.
+//!
 //! And for the runner that takes up work whose lease lapsed: a lease taken
 //! over counts the lapse, so [`Held::lapses`] says how many holders in a row
 //! stopped without releasing it, none where the work starts afresh. Work

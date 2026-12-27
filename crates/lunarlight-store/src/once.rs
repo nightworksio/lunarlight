@@ -17,6 +17,15 @@
 //! a person finds out what became of it. A key is not taken over as a
 //! lease is: a runner that stopped may have done the work.
 //!
+//! A store whose reads lag behind its writes has no work done twice, so it
+//! does not ask for a [`Current`](crate::Current) one: the work is done by
+//! whoever wrote the key, and a write at an old versionstamp is refused. At
+//! worst a caller is told what was so a moment ago: that work is under way, or
+//! its end not known, which was answered, or that the key is another request's,
+//! which was undone. And work may be left undone: a caller whose first write was
+//! kept without an answer, and which reads the key as it was before, is refused,
+//! and the key is held.
+//!
 //! A key is its caller's. Two callers that send the same key hold two, so
 //! nobody is given another's answer by guessing one. And a key names one
 //! request: asked with another, it is [`Begun::Other`], and what the first
