@@ -37,7 +37,7 @@ fn token() -> Token {
 
 fn verify() -> Notice {
     Notice::Verify {
-        address: ADA.to_owned(),
+        to: ADA.into(),
         token: token(),
         lasts: Duration::from_mins(60),
     }
@@ -45,16 +45,14 @@ fn verify() -> Notice {
 
 fn reset() -> Notice {
     Notice::Reset {
-        address: ADA.to_owned(),
+        to: ADA.into(),
         token: token(),
         lasts: Duration::from_mins(15),
     }
 }
 
 fn taken() -> Notice {
-    Notice::Taken {
-        address: ADA.to_owned(),
-    }
+    Notice::Taken { to: ADA.into() }
 }
 
 /// A wording of every notice, each told from the others by its subject.
@@ -186,45 +184,18 @@ fn each_notice_is_worded_as_its_kind_is_with_its_token_in_its_link() {
 #[test]
 fn a_change_to_an_account_is_worded_as_its_kind_is_and_a_key_by_its_name() {
     let notifier = notifier();
-    let address = || ADA.to_owned();
+    let to = || ADA.into();
     let name = "a script".to_owned();
     let mails = [
+        (Notice::PasswordChanged { to: to() }, "New", "It is new."),
+        (Notice::Passkey { to: to() }, "Pass", "One was added."),
+        (Notice::FactorOn { to: to() }, "On", "It is on."),
+        (Notice::FactorOff { to: to() }, "Off", "It is off."),
+        (Notice::AppOff { to: to() }, "Wrong", "Too many were."),
+        (Notice::RecoveryCodes { to: to() }, "Codes", "They are new."),
+        (Notice::RecoveryUsed { to: to() }, "Used", "One was used."),
         (
-            Notice::PasswordChanged { address: address() },
-            "New",
-            "It is new.",
-        ),
-        (
-            Notice::Passkey { address: address() },
-            "Pass",
-            "One was added.",
-        ),
-        (Notice::FactorOn { address: address() }, "On", "It is on."),
-        (
-            Notice::FactorOff { address: address() },
-            "Off",
-            "It is off.",
-        ),
-        (
-            Notice::AppOff { address: address() },
-            "Wrong",
-            "Too many were.",
-        ),
-        (
-            Notice::RecoveryCodes { address: address() },
-            "Codes",
-            "They are new.",
-        ),
-        (
-            Notice::RecoveryUsed { address: address() },
-            "Used",
-            "One was used.",
-        ),
-        (
-            Notice::AccessKey {
-                address: address(),
-                name,
-            },
+            Notice::AccessKey { to: to(), name },
             "Key",
             "a script was made.",
         ),
@@ -345,7 +316,7 @@ fn an_address_no_mail_is_sent_to_is_unsent_and_named_by_nothing() {
     let heard = Arc::new(Heard::default());
     let notifier = hearing(&heard);
     let notice = Notice::Taken {
-        address: "ada@example.test\r\nBcc: eve@example.test".to_owned(),
+        to: "ada@example.test\r\nBcc: eve@example.test".into(),
     };
     assert_eq!(run(Notices::send(&notifier, notice)), Err(Unsent));
     let told = heard.all();

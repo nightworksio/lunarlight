@@ -16,7 +16,7 @@ const NONE: [(usize, &str); 0] = [];
 /// The `n`th notice of a test, told from the others by its address.
 fn taken(n: usize) -> Notice {
     Notice::Taken {
-        address: format!("{n}-{ADA}"),
+        to: format!("{n}-{ADA}").into(),
     }
 }
 

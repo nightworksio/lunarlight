@@ -22,6 +22,8 @@ nothing prints one.
 - **Refusals.** Each refusal is its own kind with its own status. Its
   sentence names what was refused and never which check of a component's
   failed, which the component's reason, kept beside it, names for the log.
+  Its sentence and its explanation are messages of the crate's catalog. A
+  `setting` has no sentence as one, as it names a part of the application.
 - **Bearer tokens.** A client carries a `token` made for one purpose
   under the application's keys in its `Authorization` (RFC 6750). None,
   or credentials of another scheme, is `no_bearer`, answered `401` with
@@ -374,6 +376,15 @@ nothing prints one.
   800-63B, section 4.6; OWASP ASVS 5.0, 6.3.7). It goes to the address the
   application's `Contacts` name, asked for before anything is changed: where
   they do not answer nothing is, and where they know none nobody is told.
+- **In whose language.** A notice names a language, which its sender words it
+  by: the one the application keeps of whoever it is for, on the `Account` or
+  in the `Contact` its `Contacts` answer. None is guessed from an address.
+- **Where none is kept,** a link that verifies or resets is in the language of
+  the request, which `Outbox::read_in` is told of. A notice of something done
+  names none: an intruder who did it would choose the language of the warning.
+- **A link that signs in** is the exception: its mail is in the request's
+  language whatever is kept, by `MagicLinks::also`, as `Addresses` answers a
+  subject alone. A stranger chooses among the application's own wordings.
 - **A sign-in of just now.** `Session::signed_in_within` refuses a session
   signed in to longer ago, `not_fresh`. A route asks it before it changes
   an address.

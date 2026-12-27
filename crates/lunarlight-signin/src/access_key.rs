@@ -346,10 +346,7 @@ impl AccessKeys {
         let listed = self.owned.of_each(&entry.subject, &hash);
         kept::put(kv, &listed, String::new()).await?;
         let name = entry.name.clone();
-        tell(ports.outbox, told, |address| Notice::AccessKey {
-            address,
-            name,
-        });
+        tell(ports.outbox, told, |to| Notice::AccessKey { to, name });
         Ok(MadeKey { secret, entry })
     }
 

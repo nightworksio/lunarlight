@@ -4050,6 +4050,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-locale",
  "lunarlight-oauth",
  "lunarlight-port",
  "lunarlight-problem",

@@ -37,7 +37,7 @@ use lunarlight_port::Boxed;
 /// }
 ///
 /// async fn forgot(outbox: Outbox) -> &'static str {
-///     outbox.put(Notice::Taken { address: "ada@example.test".to_owned() });
+///     outbox.put(Notice::Taken { to: "ada@example.test".into() });
 ///     "Look for our mail."
 /// }
 ///

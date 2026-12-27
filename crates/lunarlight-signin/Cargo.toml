@@ -49,6 +49,8 @@ lunarlight-json.workspace = true
 # device's sign-in, a token's revocation and a provider's keys kept; and
 # the challenge that names the scopes a credential lacks.
 lunarlight-oauth = { workspace = true, optional = true }
+# The language a notice is worded in, by its tag.
+lunarlight-locale.workspace = true
 # What declares the ports a program's accounts and its notices are reached
 # through, each with its twin that is a trait object.
 lunarlight-port.workspace = true

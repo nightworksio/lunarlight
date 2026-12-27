@@ -441,7 +441,7 @@ impl Passkeys {
             sessions.stands(ports.kv, session).await?;
         }
         let cleared = self.flow.cleared()?;
-        tell(ports.outbox, told, |address| Notice::Passkey { address });
+        tell(ports.outbox, told, |to| Notice::Passkey { to });
         Ok(PasskeyRegistered {
             registered,
             cleared,

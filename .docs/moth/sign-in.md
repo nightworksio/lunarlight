@@ -166,7 +166,7 @@ for the password, and hands both to `verify`:
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
-assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
+assert_eq!((to.address(), *lasts), (ADA, VERIFY_LASTS));
 assert_eq!(
     run(passwords().verify(&ports(&book, &held), token.expose(), &secret(GOOD))),
     Ok("u0".to_owned())
@@ -198,12 +198,7 @@ assert_eq!(
     signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
     SignInRefusal::Credentials
 );
-assert_eq!(
-    sender.sent(),
-    [Notice::Taken {
-        address: ADA.to_owned()
-    }]
-);
+assert_eq!(sender.sent(), [Notice::Taken { to: ADA.into() }]);
 ```
 
 ### Signing in
@@ -341,7 +336,7 @@ assert_eq!(
 <!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
 
 ```rust
-assert_eq!((address.as_str(), *lasts), (ADA, RESET_LASTS));
+assert_eq!((to.address(), *lasts), (ADA, RESET_LASTS));
 assert_eq!(
     reset(&book, &held, token.expose(), "a new password"),
     Ok(())
@@ -402,7 +397,7 @@ Hand the application the outbox, and take it as an argument:
 
 ```rust
 async fn forgot(outbox: Outbox) -> &'static str {
-    outbox.put(Notice::Taken { address: "ada@example.test".to_owned() });
+    outbox.put(Notice::Taken { to: "ada@example.test".into() });
     "Look for our mail."
 }
 
@@ -418,6 +413,33 @@ let app = App::new(()).outbox(outbox).post("/forgot", forgot)?;
 | past the bound | the notice is let go of, and the answer is the same |
 | as a process stops | within its grace, and five seconds more |
 | not sent | told to the function you give, by its kind and why alone |
+
+#### In whose language
+
+A notice names a language, by which its sender words it: the one you keep of
+whoever it is for. Where you keep none:
+
+- A link, to verify an address, set a password or sign in, is in the language
+  of the request that asked for it.
+- A notice of something done names none, and is in your sender's first wording.
+  Whoever did it may be an intruder, who is not to choose a language the holder
+  does not read for the mail that warns of them.
+
+A link that signs in is in the language of the request always, as it is asked
+for on a page its reader is still at.
+
+| You say | Where |
+|---|---|
+| the language an account's person chose | `Account::reads`, or `Contact::reads` in your `Contacts` |
+| the language of a request | `outbox.read_in(language.tag())`, of the [`Language`](languages.md) your handler takes |
+| the words of a notice in a language | `Notifier::also(&tag, wording)` |
+| the words of a link's mail in a language | `MagicLinks::also(&tag, mail)` |
+
+Keep a language of a person who is signed in and chose it. Whoever asks for an
+account, a reset or a link may be anybody, so theirs is for that notice alone.
+None is guessed from an address.
+
+#### Kept in memory
 
 The list is in memory, as a notice holds a link that signs its reader in:
 a process that is killed loses it, and whoever asked asks again. A route

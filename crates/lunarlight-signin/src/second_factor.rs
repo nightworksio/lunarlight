@@ -563,7 +563,7 @@ impl SecondFactor {
         };
         let place = self.sessions.factor_key(subject);
         kept::put_over(ports.kv, &place, &factor.written()).await?;
-        tell(ports.outbox, told, |address| Notice::FactorOn { address });
+        tell(ports.outbox, told, |to| Notice::FactorOn { to });
         let started = self
             .sessions
             .rotate(ports.kv, ports.random, ports.clock, session)
@@ -602,7 +602,7 @@ impl SecondFactor {
             let told = reached(ports.contacts, subject).await?;
             self.sessions.stands(ports.kv, session).await?;
             kept::gone(ports.kv, &self.sessions.factor_key(subject)).await?;
-            tell(ports.outbox, told, |address| Notice::FactorOff { address });
+            tell(ports.outbox, told, |to| Notice::FactorOff { to });
         }
         self.sessions
             .rotate(ports.kv, ports.random, ports.clock, session)
@@ -650,9 +650,7 @@ impl SecondFactor {
             };
             let stamp = Some(stamped.versionstamp);
             if kept::written(ports.kv, &key, &factor.written(), stamp).await? {
-                tell(ports.outbox, told, |address| Notice::RecoveryCodes {
-                    address,
-                });
+                tell(ports.outbox, told, |to| Notice::RecoveryCodes { to });
                 return Ok(codes);
             }
         }
@@ -708,9 +706,7 @@ impl SecondFactor {
             Given::Recovery(_) => reached(ports.contacts, subject).await?,
         };
         let recovery_left = self.spend(ports, subject, given).await?;
-        tell(ports.outbox, told, |address| Notice::RecoveryUsed {
-            address,
-        });
+        tell(ports.outbox, told, |to| Notice::RecoveryUsed { to });
         Flow::end(kv, &half).await?;
         // Under the half sign-in's own number: a password reset while the
         // code was judged ends this session as it ends the half sign-in.
@@ -771,7 +767,7 @@ impl SecondFactor {
                 if holds {
                     return Ok(factor.recovery.left());
                 }
-                tell(ports.outbox, told, |address| Notice::AppOff { address });
+                tell(ports.outbox, told, |to| Notice::AppOff { to });
                 return Err(SignInRefusal::SecondFactor);
             }
         }

@@ -252,6 +252,24 @@
 //! Sign a person out by [`Sessions::sign_out`], which reads the request's cookie
 //! itself: a route that asks for a session refuses that sign-out.
 //!
+//! # In whose language
+//!
+//! A notice is sent once the request that led to it was answered, so it takes
+//! the language along: the one the application keeps of whoever it is for, on
+//! their [`Account`] or in the [`Contact`] its [`Contacts`] answer.
+//!
+//! Where it keeps none, a link is in the one of the request that asked for it, which
+//! [`Outbox::read_in`] is told of, and a notice of something done is in whichever
+//! the application's sender words first: who did it may be an intruder, and is
+//! not to choose the language of the warning. None is guessed from an address.
+//!
+//! [`Notice::language`] says which it is, and [`MagicLinks::also`] words the
+//! mail of a link in another.
+//!
+//! A refusal is a message of this crate's catalog, [`MESSAGES`], by its
+//! [`sentence`](SignInRefusal::sentence) and what it
+//! [`explained`](SignInRefusal::explained).
+//!
 //! # What is kept, and where
 //!
 //! A sign-in by a provider, a device's sign-in and a passkey ceremony each
@@ -352,7 +370,7 @@ pub use access_key::{
 };
 pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, NewHash, Unkept};
 pub use bearer::{Bearer, Bearers};
-pub use contacts::{AccountContacts, Contacts, DynContacts};
+pub use contacts::{AccountContacts, Contact, Contacts, DynContacts};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
 #[cfg(feature = "oauth")]
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};

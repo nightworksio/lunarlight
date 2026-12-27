@@ -28,7 +28,10 @@ components of the kit. `moth-locale` joins them to an application.
   the headers that were asked to find it, and none where the path settled it.
 - **Entity tags.** A page of several languages has a tag for each, which
   `Language::etag` makes of the one the application has.
-- **A mail** a handler sends is worded by the same `say`. A notice of
-  `signin`'s is worded by the application's one `Wording`, in one language.
+- **A mail** to whoever sent the request is worded by the same `say`, and one
+  to anybody else as a job words one. A notice of `signin`'s takes a language
+  along ([sign-in](l3-signin.md)).
+- **A job** has no reader. It renders a message by the `Catalogs` in the
+  language the application keeps of whoever it is about.
 
 A log line is in English, whoever asked.

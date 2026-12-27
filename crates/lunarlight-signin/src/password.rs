@@ -31,6 +31,7 @@ use lunarlight_store::{Kv, Limit, Rate};
 use lunarlight_token::Hash;
 
 use crate::account::{Account, Accounts, NewHash, named, unkept};
+use crate::contacts::Contact;
 use crate::kept::Record;
 use crate::kind;
 use crate::limited::{self, by_address, by_subject};
@@ -234,6 +235,11 @@ impl Passwords {
     /// kept, either way: so whoever asks learns nothing of the address, and
     /// nobody is signed in by asking.
     ///
+    /// A new account has no language until the application keeps one with it,
+    /// so its notice is in the one `outbox` was told of by
+    /// [`Outbox::read_in`]. Keep that of a person who is signed in, and not of
+    /// whoever asks here: they may be anybody.
+    ///
     /// # Errors
     ///
     /// [`SignInRefusal::Address`] and [`SignInRefusal::PasswordShort`] or
@@ -260,14 +266,18 @@ impl Passwords {
         self.fits(password)?;
         self.held(ports, &self.mails, &by_address(&name)).await?;
         let hash = self.made(ports.random, password)?;
+        // Asked for either way, and before anything is made: whoever has the
+        // address is told in their own language, not in that of who asked.
+        let holder = ports.accounts.find(&name).await.map_err(unkept)?;
         let added = ports.accounts.add(&name, &hash.written()).await;
         let notice = if let Some(subject) = added.map_err(unkept)? {
-            self.verifying(ports, &subject, &name).await?
+            self.verifying(ports, &subject, name.into()).await?
         } else {
             // Kept for nobody, and let go of, so that the store is asked
             // for as much as for a new address.
-            self.verifying(ports, NOBODY, NOBODY).await?;
-            Notice::Taken { address: name }
+            self.verifying(ports, NOBODY, NOBODY.into()).await?;
+            let to = holder.map_or_else(|| name.into(), Account::contact);
+            Notice::Taken { to }
         };
         outbox.put(notice);
         Ok(())
@@ -427,7 +437,7 @@ impl Passwords {
             return Err(SignInRefusal::Credentials);
         }
         outbox.put(Notice::PasswordChanged {
-            address: account.address,
+            to: account.contact(),
         });
         let begun = sessions
             .end_others(ports.kv, ports.random, ports.clock, session)
@@ -489,7 +499,7 @@ impl Passwords {
             outbox.put(Notice::Reset {
                 token,
                 lasts: self.reset.lasts(),
-                address: account.address,
+                to: account.contact(),
             });
         }
         Ok(())
@@ -547,8 +557,10 @@ impl Passwords {
         let opened = self.reset.take(ports.kv, ports.clock, token).await?;
         match self.set(ports, sessions, opened.expose(), new).await {
             Ok(account) => {
-                let (subject, address) = (account.subject, account.address);
-                outbox.put(Notice::PasswordChanged { address });
+                let subject = account.subject.clone();
+                outbox.put(Notice::PasswordChanged {
+                    to: account.contact(),
+                });
                 sessions.end_all(ports.kv, ports.clock, &subject).await
             }
             // The token's own: it opens nothing, now or ever.
@@ -638,7 +650,7 @@ impl Passwords {
         let address = by_address(&account.address);
         self.held(ports, &self.mails, &address).await?;
         let notice = self
-            .verifying(ports, &account.subject, &account.address)
+            .verifying(ports, &account.subject.clone(), account.contact())
             .await?;
         outbox.put(notice);
         Ok(())
@@ -734,14 +746,14 @@ impl Passwords {
         Ok(subject)
     }
 
-    /// A token that verifies `address` for the account of `subject`,
-    /// kept, and the notice that carries it. Whoever never gets it asks for
+    /// A token that verifies the address of `to` for the account of
+    /// `subject`, kept, and the notice that carries it. Whoever never gets it asks for
     /// it again.
     async fn verifying<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
         subject: &str,
-        address: &str,
+        to: Contact,
     ) -> Result<Notice, SignInRefusal>
     where
         A: ?Sized,
@@ -751,7 +763,7 @@ impl Passwords {
     {
         let members = vec![
             (SUBJECT, New::String(subject)),
-            (ADDRESS, New::String(address)),
+            (ADDRESS, New::String(to.address())),
         ];
         let issued = self
             .verify
@@ -759,7 +771,7 @@ impl Passwords {
         Ok(Notice::Verify {
             token: issued.await?,
             lasts: self.verify.lasts(),
-            address: address.to_owned(),
+            to,
         })
     }
 

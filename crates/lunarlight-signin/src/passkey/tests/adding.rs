@@ -3,6 +3,7 @@
 use std::future::ready;
 
 use super::*;
+use crate::contacts::Contact;
 use crate::testing::{begun, keys};
 
 /// The account a passkey is added to.
@@ -46,11 +47,11 @@ fn added(
 struct Whose;
 
 impl Contacts for Whose {
-    fn address(
+    fn contact(
         &self,
         subject: &str,
-    ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
-        ready(Ok(Some(format!("{subject}@example.org"))))
+    ) -> impl Future<Output = Result<Option<Contact>, Unkept>> + Send {
+        ready(Ok(Some(format!("{subject}@example.org").into())))
     }
 }
 
@@ -62,8 +63,8 @@ fn a_passkey_is_added_to_the_account_of_a_session_signed_in_to_just_now() {
     let asked = begun_adding(&ports, &passkeys, &session, &[]).unwrap();
     let (added, sent) = added(&ports, &passkeys, &carrying(asked.cookie()), &session);
     assert!(added.is_ok());
-    let address = "account-7@example.org".to_owned();
-    assert_eq!(sent, [Notice::Passkey { address }]);
+    let to = "account-7@example.org".into();
+    assert_eq!(sent, [Notice::Passkey { to }]);
 }
 
 #[test]

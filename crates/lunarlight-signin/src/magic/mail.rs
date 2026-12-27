@@ -5,6 +5,7 @@
 //! a mark where the link goes. The link is written in here, so it reaches
 //! the HTML part escaped whatever the application's address of it holds.
 
+use lunarlight_locale::{Tag, fallbacks};
 use lunarlight_secret::Secret;
 
 use crate::refused::SignInRefusal;
@@ -73,6 +74,41 @@ impl LinkMail {
             html,
             link,
         }
+    }
+}
+
+/// The mail of a sign-in link in each language the application words it in.
+#[derive(Debug, Clone)]
+pub(crate) struct Mails {
+    first: LinkMail,
+    others: Vec<(Tag, LinkMail)>,
+}
+
+impl Mails {
+    /// `mail` for every reader.
+    pub(crate) const fn new(mail: LinkMail) -> Self {
+        Self {
+            first: mail,
+            others: Vec::new(),
+        }
+    }
+
+    /// The same, saying `mail` to a reader of `language`, in place of any it
+    /// said to them before.
+    pub(crate) fn also(&mut self, language: &Tag, mail: LinkMail) {
+        let language = language.canonical();
+        self.others.retain(|(tag, _)| *tag != language);
+        self.others.push((language, mail));
+    }
+
+    /// The mail for a reader of `language`: in it, or in what is left of it
+    /// as subtags are dropped, else the first.
+    pub(crate) fn of(&self, language: Option<&Tag>) -> &LinkMail {
+        let wanted: Vec<Tag> = language.map(Tag::canonical).into_iter().collect();
+        fallbacks(&wanted)
+            .iter()
+            .find_map(|tag| self.others.iter().find(|(other, _)| other == tag))
+            .map_or(&self.first, |(_, mail)| mail)
     }
 }
 
@@ -229,5 +265,27 @@ mod tests {
         assert!(!shown.contains("k.secret.s"), "{shown}");
         assert!(!shown.contains("notes.example"), "{shown}");
         assert!(!shown.contains("Follow"), "{shown}");
+    }
+
+    #[test]
+    fn a_mail_is_in_the_nearest_language_it_is_worded_in() {
+        let worded = |subject: &str| LinkMail::new(subject, "{link}").unwrap();
+        let tag = |text: &str| -> Tag { text.parse().unwrap() };
+        let mut mails = Mails::new(worded("Sign in"));
+        mails.also(&tag("nl"), worded("Oud"));
+        mails.also(&tag("NL"), worded("Inloggen"));
+        mails.also(&tag("pt-BR"), worded("Entrar"));
+        assert_eq!(mails.others.len(), 2);
+        for (language, subject) in [
+            (Some("nl"), "Inloggen"),
+            (Some("nl-BE"), "Inloggen"),
+            (Some("pt-BR"), "Entrar"),
+            (Some("pt"), "Sign in"),
+            (Some("fr"), "Sign in"),
+            (None, "Sign in"),
+        ] {
+            let mail = mails.of(language.map(tag).as_ref());
+            assert_eq!(mail.subject, subject, "{language:?}");
+        }
     }
 }

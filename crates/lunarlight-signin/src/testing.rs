@@ -18,7 +18,7 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
 
 use crate::account::Unkept;
-use crate::contacts::Contacts;
+use crate::contacts::{Contact, Contacts};
 use crate::notice::{Notice, Notices, Unsent};
 use crate::outbox::Outbox;
 use crate::proven::Proven;
@@ -412,8 +412,8 @@ impl Notices for Recorded {
 pub(crate) struct Reached(pub(crate) Result<Option<&'static str>, Unkept>);
 
 impl Contacts for Reached {
-    fn address(&self, _: &str) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
-        ready(self.0.map(|address| address.map(str::to_owned)))
+    fn contact(&self, _: &str) -> impl Future<Output = Result<Option<Contact>, Unkept>> + Send {
+        ready(self.0.map(|address| address.map(Contact::from)))
     }
 }
 

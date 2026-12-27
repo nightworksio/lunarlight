@@ -425,15 +425,10 @@ fn an_account_asked_for_is_made_unverified_and_sent_the_link_that_verifies_it() 
     assert!(kept.verifies(&secret(GOOD)));
     let sent = sender.sent();
     assert_eq!(sent.len(), 1);
-    let Notice::Verify {
-        address,
-        token,
-        lasts,
-    } = &sent[0]
-    else {
+    let Notice::Verify { to, token, lasts } = &sent[0] else {
         panic!("{:?}", sent[0]);
     };
-    assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
+    assert_eq!((to.address(), *lasts), (ADA, VERIFY_LASTS));
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), token.expose(), &secret(GOOD))),
         Ok("u0".to_owned())
@@ -462,12 +457,7 @@ fn an_address_that_has_an_account_answers_the_same_and_its_holder_is_told() {
         signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
         SignInRefusal::Credentials
     );
-    assert_eq!(
-        sender.sent(),
-        [Notice::Taken {
-            address: ADA.to_owned()
-        }]
-    );
+    assert_eq!(sender.sent(), [Notice::Taken { to: ADA.into() }]);
 }
 
 #[test]
@@ -724,9 +714,7 @@ fn a_notice_shows_its_kind_its_address_and_its_token_as_a_token_shows_itself() {
             )
         );
     }
-    let taken = Notice::Taken {
-        address: ADA.to_owned(),
-    };
+    let taken = Notice::Taken { to: ADA.into() };
     assert_eq!(
         format!("{taken:?}"),
         "Notice { kind: \"taken\", address: \"ada@example.test\" }"
@@ -762,9 +750,7 @@ fn accounts_and_a_sender_handed_over_as_trait_objects_or_owned_are_the_ports() {
     assert_eq!(book.keeps.load(SeqCst), 1);
 
     let recorded = Arc::new(Recorded::new());
-    let notice = Notice::Taken {
-        address: ADA.to_owned(),
-    };
+    let notice = Notice::Taken { to: ADA.into() };
     let erased: &dyn DynNotices = &*recorded;
     assert_eq!(polled(erased.send_boxed(notice.clone())).unwrap(), Ok(()));
     let boxed: Box<dyn DynNotices> = Box::new(Arc::clone(&recorded));
@@ -795,9 +781,7 @@ fn a_sender_that_fails_changes_no_answer_and_was_handed_the_notice() {
     let kinds: Vec<&str> = sender.sent().iter().map(Notice::kind).collect();
     assert_eq!(kinds, ["verify", "taken", "reset"]);
     // The port itself says what happened, for a sender that wraps it.
-    let notice = Notice::Taken {
-        address: ADA.to_owned(),
-    };
+    let notice = Notice::Taken { to: ADA.into() };
     assert_eq!(run(sender.send(notice.clone())), Err(Unsent));
     assert_eq!(sender.last(), Some(notice.clone()));
     assert_eq!(run(Recorded::new().send(notice)), Ok(()));

@@ -61,6 +61,7 @@ use http::{HeaderMap, Uri};
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::{Signer, Verifier};
 use lunarlight_json::New;
+use lunarlight_locale::Tag;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Limit, Rate, Stamped};
@@ -80,6 +81,7 @@ use crate::session::{Sessions, Started};
 mod mail;
 mod who;
 
+use mail::Mails;
 pub use mail::{LINK_MARK, Letter, LinkMail};
 pub use who::{Addresses, DynAddresses};
 
@@ -206,7 +208,7 @@ pub struct MagicLinks {
     signing: Signing,
     keys: Keys,
     callback: String,
-    mail: LinkMail,
+    mail: Mails,
     lasts: Duration,
     mails: Limit,
     clients: Limit,
@@ -256,7 +258,7 @@ impl MagicLinks {
             signing,
             keys,
             callback: callback.to_owned(),
-            mail,
+            mail: Mails::new(mail),
             lasts: MAGIC_LASTS,
             mails: Limit::new(
                 "magic-link-mail",
@@ -269,6 +271,18 @@ impl MagicLinks {
             limits: limited::below(crate::PREFIX),
             sent: Place::new(crate::PREFIX, kind::LINK),
         })
+    }
+
+    /// The same, its mail saying `mail` to whoever asks in `language`, by its
+    /// tag or by one it is the beginning of. Anybody else is sent the mail the
+    /// links were made with.
+    ///
+    /// The language is the one [`Outbox::read_in`] was told of the request: a
+    /// link is asked for on a page, and its reader is at that page still.
+    #[must_use]
+    pub fn also(mut self, language: &Tag, mail: LinkMail) -> Self {
+        self.mail.also(language, mail);
+        self
     }
 
     /// A link lasting `lasts`, its whole seconds, from when it is asked
@@ -376,10 +390,11 @@ impl MagicLinks {
             whole_second(minted.expires()),
         );
         kept::put(ports.kv, &self.sent.of_hash(minted.hash()), record).await?;
-        let letter = self.mail.written(self.link(minted.token().expose()));
+        let mail = self.mail.of(outbox.language());
+        let letter = mail.written(self.link(minted.token().expose()));
         if found.is_some() {
             outbox.put(Notice::SignIn {
-                address: name,
+                to: name.into(),
                 letter: Box::new(letter),
                 lasts: self.lasts,
             });

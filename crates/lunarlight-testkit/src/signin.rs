@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use lunarlight_secret::Secret;
 use lunarlight_signin::{
-    Account, Accounts, Addresses, Contacts, NewHash, Notice, Notices, Unkept, Unsent,
+    Account, Accounts, Addresses, Contact, Contacts, NewHash, Notice, Notices, Unkept, Unsent,
 };
 
 use crate::awaited::awaited;
@@ -126,19 +126,27 @@ impl Accounts for FakeAccounts {
 /// subject beside it, and nobody by any other. It can be told to fail.
 #[derive(Debug, Default)]
 pub struct FakeAddresses {
-    held: Held<Known>,
+    held: Held<Known<String>>,
 }
 
 /// What a test named by a text, each under it.
-#[derive(Default)]
-struct Known {
-    named: BTreeMap<String, String>,
+struct Known<T> {
+    named: BTreeMap<String, T>,
     fails: bool,
 }
 
-impl Known {
+impl<T> Default for Known<T> {
+    fn default() -> Self {
+        Self {
+            named: BTreeMap::new(),
+            fails: false,
+        }
+    }
+}
+
+impl<T: Clone> Known<T> {
     /// What is named by `text`, unless it was told to fail this once.
-    fn found(&mut self, text: &str) -> Result<Option<String>, Unkept> {
+    fn found(&mut self, text: &str) -> Result<Option<T>, Unkept> {
         if std::mem::take(&mut self.fails) {
             return Err(Unkept);
         }
@@ -169,14 +177,15 @@ impl Addresses for FakeAddresses {
 /// of nobody else's. It can be told to fail.
 #[derive(Debug, Default)]
 pub struct FakeContacts {
-    held: Held<Known>,
+    held: Held<Known<Contact>>,
 }
 
 impl FakeContacts {
-    /// `subject` reached at `address` from now on.
-    pub fn reach(&self, subject: &str, address: &str) {
+    /// `subject` reached at `contact` from now on, an address or one with the
+    /// language of whoever reads there.
+    pub fn reach(&self, subject: &str, contact: impl Into<Contact>) {
         let mut held = self.held.lock();
-        held.named.insert(subject.to_owned(), address.to_owned());
+        held.named.insert(subject.to_owned(), contact.into());
     }
 
     /// Fails the next call.
@@ -186,7 +195,7 @@ impl FakeContacts {
 }
 
 impl Contacts for FakeContacts {
-    async fn address(&self, subject: &str) -> Result<Option<String>, Unkept> {
+    async fn contact(&self, subject: &str) -> Result<Option<Contact>, Unkept> {
         awaited(|| self.held.lock().found(subject)).await
     }
 }
@@ -254,9 +263,7 @@ mod tests {
 
     /// The notice that `address` signs in already.
     fn taken(address: &str) -> Notice {
-        Notice::Taken {
-            address: address.to_owned(),
-        }
+        Notice::Taken { to: address.into() }
     }
 
     #[test]
@@ -336,10 +343,10 @@ mod tests {
         let contacts = FakeContacts::default();
         contacts.reach("ada", "ada@example.test");
         contacts.fail_next();
-        assert_eq!(finished(contacts.address("ada")), Err(Unkept));
-        let found = Ok(Some("ada@example.test".to_owned()));
-        assert_eq!(finished(contacts.address("ada")), found);
-        assert_eq!(finished(contacts.address("bo")), Ok(None));
+        assert_eq!(finished(contacts.contact("ada")), Err(Unkept));
+        let found = Ok(Some(Contact::new("ada@example.test")));
+        assert_eq!(finished(contacts.contact("ada")), found);
+        assert_eq!(finished(contacts.contact("bo")), Ok(None));
     }
 
     #[test]

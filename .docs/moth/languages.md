@@ -83,6 +83,18 @@ in.
 
 ## A mail
 
-Say its subject and its text before you hand it to your mailer. The notices of
-sign-in are sent after the request that led to them was answered, and are
-worded in one language.
+A mail to whoever sent the request is said by their `Language`, before you hand
+it to your mailer.
+
+One to anybody else, an invitation or a share, is not: the sender's language is
+not its reader's. Render it by the `Catalogs`, in the language you keep of
+whoever it is for, as a job does.
+
+The notices of sign-in take a language along, since they are sent after the
+request was answered: the one you keep of the person. A link they asked for is
+in the one you tell the outbox, `outbox.read_in(language.tag())`, where you keep
+none. [Sign-in](sign-in.md#in-whose-language) has the rest.
+
+A job has no reader either. Keep the `Catalogs` you make, and say a message by
+`catalogs.render(&sentence.said(), &tag)`, in the language you keep of whoever
+the job is about.

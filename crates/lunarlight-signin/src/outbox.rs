@@ -11,6 +11,7 @@ use std::fmt;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use lunarlight_locale::Tag;
 use lunarlight_port::{Boxed, all};
 
 use crate::notice::{DynNotices, Notice, Notices};
@@ -69,7 +70,7 @@ const AT_ONCE: usize = 8;
 /// }
 ///
 /// let outbox = Outbox::new(Mailed, |lost| eprintln!("{lost}"));
-/// outbox.put(Notice::Taken { address: "ada@example.test".to_owned() });
+/// outbox.put(Notice::Taken { to: "ada@example.test".into() });
 /// assert_eq!(SENT.load(Ordering::Relaxed), 0);
 ///
 /// // Once whoever asked was answered.
@@ -83,7 +84,11 @@ const AT_ONCE: usize = 8;
 /// [`begin`]: Self::begin
 /// [`finish`]: Self::finish
 #[derive(Clone)]
-pub struct Outbox(Arc<Shared>);
+pub struct Outbox {
+    shared: Arc<Shared>,
+    /// The language of the request it is held for, where there is one.
+    language: Option<Tag>,
+}
 
 /// What every clone of an outbox shares.
 struct Shared {
@@ -108,8 +113,8 @@ struct Held {
 impl fmt::Debug for Outbox {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Outbox")
-            .field("waiting", &self.0.held().waiting.len())
-            .field("most", &self.0.most)
+            .field("waiting", &self.shared.held().waiting.len())
+            .field("most", &self.shared.most)
             .finish_non_exhaustive()
     }
 }
@@ -133,12 +138,38 @@ impl Outbox {
         sender: impl Notices + Send + 'static,
         lost: impl Fn(Lost) + Send + Sync + 'static,
     ) -> Self {
-        Self(Arc::new(Shared {
-            sender: Box::new(sender),
-            lost: Box::new(lost),
-            most: most.get(),
-            held: Mutex::default(),
-        }))
+        Self {
+            shared: Arc::new(Shared {
+                sender: Box::new(sender),
+                lost: Box::new(lost),
+                most: most.get(),
+                held: Mutex::default(),
+            }),
+            language: None,
+        }
+    }
+
+    /// The same outbox, for a request whose sender reads `language`.
+    ///
+    /// A link put in it, to verify an address, to set a password or to sign
+    /// in, is in that language where the application keeps none of whoever it
+    /// is for: it is sent once the request was answered, and nothing says then
+    /// who asked.
+    ///
+    /// A notice that tells of something done takes none from the request, as
+    /// an intruder may have sent it. It names a language only where the
+    /// application keeps one.
+    #[must_use]
+    pub fn read_in(&self, language: &Tag) -> Self {
+        Self {
+            shared: Arc::clone(&self.shared),
+            language: Some(language.clone()),
+        }
+    }
+
+    /// The language of the request it is held for, where it was told.
+    pub(crate) const fn language(&self) -> Option<&Tag> {
+        self.language.as_ref()
     }
 
     /// `notice`, held to be sent once work is asked for; let go of where as
@@ -147,8 +178,9 @@ impl Outbox {
     /// It waits for nothing and calls nothing of the program's, so whoever
     /// is answered after it cannot tell that there was a notice.
     pub fn put(&self, notice: Notice) {
-        let mut held = self.0.held();
-        if held.waiting.len() < self.0.most {
+        let notice = notice.or_in(self.language());
+        let mut held = self.shared.held();
+        if held.waiting.len() < self.shared.most {
             held.waiting.push_back(notice);
         } else {
             let refused = held.refused.entry(notice.kind()).or_default();
@@ -166,7 +198,7 @@ impl Outbox {
     /// the rest to the next.
     #[must_use]
     pub fn begin(&self) -> Option<Boxed<'static, ()>> {
-        let held = self.0.held();
+        let held = self.shared.held();
         let free = AT_ONCE.saturating_sub(held.lanes);
         self.started(held, free)
     }
@@ -178,7 +210,7 @@ impl Outbox {
     /// under way may have been cut, or be stuck.
     #[must_use]
     pub fn finish(&self) -> Option<Boxed<'static, ()>> {
-        self.started(self.0.held(), AT_ONCE)
+        self.started(self.shared.held(), AT_ONCE)
     }
 
     /// The work of `free` lanes at most, no more than there are notices in
@@ -189,9 +221,9 @@ impl Outbox {
         held.lanes = held.lanes.saturating_add(lanes);
         drop(held);
         let lanes: Vec<Boxed<'static, ()>> = (0..lanes)
-            .map(|_| -> Boxed<'static, ()> { Box::pin(Lane(Arc::clone(&self.0)).run()) })
+            .map(|_| -> Boxed<'static, ()> { Box::pin(Lane(Arc::clone(&self.shared)).run()) })
             .collect();
-        self.0.tell(refused);
+        self.shared.tell(refused);
         (!lanes.is_empty()).then(|| -> Boxed<'static, ()> { Box::pin(all(lanes)) })
     }
 }

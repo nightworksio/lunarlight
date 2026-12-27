@@ -194,8 +194,8 @@ fn a_person_is_told_of_a_passkey_registered_for_them() {
     let ada = Reached(Ok(Some("ada@example.org")));
     let (registered, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
     assert!(registered.is_ok());
-    let address = "ada@example.org".to_owned();
-    assert_eq!(sent, [Notice::Passkey { address }]);
+    let to = "ada@example.org".into();
+    assert_eq!(sent, [Notice::Passkey { to }]);
     let (again, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
     assert_eq!(again.unwrap_err(), SignInRefusal::NoFlow);
     assert_eq!(sent, Vec::<Notice>::new());

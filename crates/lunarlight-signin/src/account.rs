@@ -8,8 +8,10 @@
 
 use std::fmt;
 
+use lunarlight_locale::Tag;
 use lunarlight_secret::Secret;
 
+use crate::contacts::Contact;
 use crate::refused::SignInRefusal;
 
 /// The most bytes of an address: the longest path a mail is sent to (RFC
@@ -18,7 +20,7 @@ pub const MOST_ADDRESS: usize = 254;
 
 /// An account, as much of it as a password's work reads: whose it is, the
 /// address it signs in by, its password's hash where it has a password,
-/// and whether its address is verified.
+/// whether its address is verified, and the language its person reads.
 ///
 /// Its `Debug` shows its subject and its address, which are the
 /// application's own and no secret, and its hash redacted.
@@ -28,6 +30,7 @@ pub struct Account {
     pub(crate) address: String,
     pub(crate) hash: Option<Secret<String>>,
     pub(crate) verified: bool,
+    pub(crate) language: Option<Tag>,
 }
 
 impl Account {
@@ -41,6 +44,7 @@ impl Account {
             address: address.into(),
             hash: None,
             verified: false,
+            language: None,
         }
     }
 
@@ -59,6 +63,17 @@ impl Account {
         self
     }
 
+    /// It, its person reading `language`, as they chose on a page of the
+    /// application's: what a notice is worded in, whatever request led to it.
+    ///
+    /// An address says nothing of a language, so an application that knows
+    /// none leaves it out.
+    #[must_use]
+    pub fn reads(mut self, language: Tag) -> Self {
+        self.language = Some(language);
+        self
+    }
+
     /// Whose it is: the application's id, which a session begun for it
     /// carries.
     #[must_use]
@@ -70,6 +85,12 @@ impl Account {
     #[must_use]
     pub fn address(&self) -> &str {
         &self.address
+    }
+
+    /// The language its person reads, where the application keeps one.
+    #[must_use]
+    pub const fn language(&self) -> Option<&Tag> {
+        self.language.as_ref()
     }
 
     /// Whether its address is verified.
@@ -91,6 +112,14 @@ impl Account {
     #[must_use]
     pub const fn has_password(&self) -> bool {
         self.hash.is_some()
+    }
+
+    /// Where its person is sent a notice, and in which language.
+    pub(crate) fn contact(self) -> Contact {
+        Contact {
+            address: self.address,
+            language: self.language,
+        }
     }
 }
 

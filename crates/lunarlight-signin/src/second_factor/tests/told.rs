@@ -4,13 +4,13 @@ use super::*;
 
 /// The notice of `kind` that is sent to whoever signs in here.
 fn notice(kind: &str) -> Notice {
-    let address = MAIL.to_owned();
+    let to = MAIL.into();
     match kind {
-        "factor_on" => Notice::FactorOn { address },
-        "factor_off" => Notice::FactorOff { address },
-        "app_off" => Notice::AppOff { address },
-        "recovery_codes" => Notice::RecoveryCodes { address },
-        _ => Notice::RecoveryUsed { address },
+        "factor_on" => Notice::FactorOn { to },
+        "factor_off" => Notice::FactorOff { to },
+        "app_off" => Notice::AppOff { to },
+        "recovery_codes" => Notice::RecoveryCodes { to },
+        _ => Notice::RecoveryUsed { to },
     }
 }
 

@@ -60,17 +60,10 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
         Ok(())
     );
     let sent = sender.sent();
-    let [
-        Notice::Reset {
-            address,
-            token,
-            lasts,
-        },
-    ] = sent.as_slice()
-    else {
+    let [Notice::Reset { to, token, lasts }] = sent.as_slice() else {
         panic!("{sent:?}");
     };
-    assert_eq!((address.as_str(), *lasts), (ADA, RESET_LASTS));
+    assert_eq!((to.address(), *lasts), (ADA, RESET_LASTS));
     assert_eq!(
         reset(&book, &held, token.expose(), "a new password"),
         Ok(())
@@ -874,9 +867,7 @@ fn a_person_is_told_that_their_password_was_changed_or_reset() {
     registered(&book, &held, ADA, GOOD);
     let (sessions, told) = (Sessions::new(), Recorded::new());
     let ports = ports(&book, &held);
-    let notice = Notice::PasswordChanged {
-        address: ADA.to_owned(),
-    };
+    let notice = Notice::PasswordChanged { to: ADA.into() };
     let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
     let new = secret("a new password");
     run(passwords().reset(&ports, &told, &sessions, &token, &new)).unwrap();
@@ -897,8 +888,51 @@ fn a_person_with_an_account_is_reached_at_the_address_it_signs_in_by() {
     let (book, held) = fresh();
     registered(&book, &held, ADA, GOOD);
     let contacts = AccountContacts(&book);
-    assert_eq!(run(contacts.address("u0")), Ok(Some(ADA.to_owned())));
-    assert_eq!(run(contacts.address("u1")), Ok(None));
+    assert_eq!(run(contacts.contact("u0")), Ok(Some(ADA.into())));
+    assert_eq!(run(contacts.contact("u1")), Ok(None));
     book.unread.store(true, SeqCst);
-    assert_eq!(run(contacts.address("u0")), Err(Unkept));
+    assert_eq!(run(contacts.contact("u0")), Err(Unkept));
+}
+
+/// The language of the notice `asked` puts in an outbox for a request whose
+/// sender reads French.
+fn told_in(asked: impl FnOnce(&Outbox)) -> Option<String> {
+    let sender = Recorded::new();
+    asked(&sender.read_in(&"fr".parse().unwrap()));
+    let sent = sender.sent();
+    assert_eq!(sent.len(), 1);
+    sent[0].language().map(ToString::to_string)
+}
+
+#[test]
+fn a_notice_is_in_the_language_an_account_keeps_and_else_in_the_request_s() {
+    let (book, held) = fresh();
+    let ports = || ports(&book, &held);
+    let register = |outbox: &Outbox| {
+        run(passwords().register(&ports(), outbox, ADA, &secret(GOOD))).unwrap();
+    };
+    let forgot = |outbox: &Outbox| run(passwords().forgot(&ports(), outbox, ADA)).unwrap();
+    let again = |outbox: &Outbox| run(passwords().verification(&ports(), outbox, "u0")).unwrap();
+    // The account has none as it is made, nor until the application keeps one.
+    assert_eq!(told_in(register).as_deref(), Some("fr"));
+    assert_eq!(told_in(forgot).as_deref(), Some("fr"));
+    book.change("u0", |account| {
+        account.language = Some("nl".parse().unwrap());
+    });
+    // Whoever asks may be anybody: its holder is told in their own.
+    assert_eq!(told_in(forgot).as_deref(), Some("nl"));
+    // An address is let three mails at once, and one more after a while.
+    held.later(600);
+    assert_eq!(told_in(again).as_deref(), Some("nl"));
+}
+
+#[test]
+fn whoever_has_an_address_is_told_in_their_own_language_that_somebody_asked_for_it() {
+    let dutch = "nl".parse().unwrap();
+    let book = Book::holding(Account::new("u0", ADA).reads(dutch));
+    let held = fresh().1;
+    let told = told_in(|outbox| {
+        run(passwords().register(&ports(&book, &held), outbox, ADA, &secret(GOOD))).unwrap();
+    });
+    assert_eq!(told.as_deref(), Some("nl"));
 }

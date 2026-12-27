@@ -557,7 +557,7 @@ fn a_person_is_told_of_a_key_made_for_them_by_the_name_it_has() {
     let ada_at = Reached(Ok(Some("ada@example.test")));
     telling(&access, &held, &ada_at, &told, asked).unwrap();
     let notice = Notice::AccessKey {
-        address: "ada@example.test".to_owned(),
+        to: "ada@example.test".into(),
         name: "the nightly build".to_owned(),
     };
     assert_eq!(told.sent(), [notice]);

@@ -266,17 +266,10 @@ fn a_link_asked_for_is_sent_and_signs_its_holder_in_once() {
     // However the address is written, it is the one address.
     let (answer, notices) = asked(&links(), &listed(), &held, " Ada@Example.test ", None);
     assert_eq!(answer, Ok(()));
-    let [
-        Notice::SignIn {
-            address,
-            letter,
-            lasts,
-        },
-    ] = notices.as_slice()
-    else {
+    let [Notice::SignIn { to, letter, lasts }] = notices.as_slice() else {
         panic!("{notices:?}");
     };
-    assert_eq!((address.as_str(), *lasts), (ADA, MAGIC_LASTS));
+    assert_eq!((to.address(), *lasts), (ADA, MAGIC_LASTS));
     let token = token_of(&notices[0]);
     let written = lunarlight_crypto::jws::Compact::read(&token).unwrap();
     assert_eq!(written.key_id(), Some("link-1"));
@@ -410,6 +403,40 @@ fn a_sender_that_fails_changes_no_answer_and_was_handed_the_link() {
 }
 
 #[test]
+fn a_link_s_mail_is_in_the_language_of_the_request_that_asked() {
+    let held = fresh();
+    let dutch = LinkMail::new("Inloggen", "Open {link}.").unwrap();
+    let links = links().also(&"nl".parse().unwrap(), dutch);
+    let (who, crypto) = (listed(), crypto());
+    let kv: &FakeKv = &held.kv;
+    let sender = Recorded::new();
+    let outboxes = [
+        Outbox::clone(&sender),
+        sender.read_in(&"nl-BE".parse().unwrap()),
+        sender.read_in(&"fr".parse().unwrap()),
+    ];
+    for outbox in &outboxes {
+        let ports = over(&who, kv, &crypto, &held);
+        assert_eq!(run(links.ask(&ports, outbox, ADA, None)), Ok(()));
+    }
+    let sent = sender.sent();
+    let subject = |notice: &Notice| notice.letter().unwrap().subject().to_owned();
+    let subjects: Vec<String> = sent.iter().map(subject).collect();
+    let first = mail()
+        .written(Secret::new(String::new()))
+        .subject()
+        .to_owned();
+    assert_eq!(subjects, [first.clone(), "Inloggen".to_owned(), first]);
+    let languages: Vec<_> = sent.iter().map(Notice::language).collect();
+    let tags = languages.iter().map(|tag| tag.map(ToString::to_string));
+    let tags: Vec<Option<String>> = tags.collect();
+    assert_eq!(
+        tags,
+        [None, Some("nl-BE".to_owned()), Some("fr".to_owned())]
+    );
+}
+
+#[test]
 fn an_outbox_that_is_full_answers_a_known_address_as_an_unknown_one() {
     let held = fresh();
     let (who, crypto) = (listed(), crypto());
@@ -418,7 +445,7 @@ fn an_outbox_that_is_full_answers_a_known_address_as_an_unknown_one() {
     let sender = Arc::new(Recorded::new());
     let outbox = Outbox::bounded(std::num::NonZeroUsize::MIN, Arc::clone(&sender), |_| {});
     outbox.put(Notice::Taken {
-        address: "bo@example.test".to_owned(),
+        to: "bo@example.test".into(),
     });
     assert_eq!(run(links().ask(&ports, &outbox, ADA, None)), Ok(()));
     assert_eq!(run(links().ask(&ports, &outbox, EVE, None)), Ok(()));
@@ -733,9 +760,7 @@ fn nothing_shows_a_link_or_its_token() {
     assert!(!shown.contains(&token), "{shown}");
     assert!(!shown.contains("notes.example"), "{shown}");
     // A notice with no mail written for it holds no letter.
-    let plain = Notice::Taken {
-        address: ADA.to_owned(),
-    };
+    let plain = Notice::Taken { to: ADA.into() };
     assert_eq!(plain.letter(), None);
     let followed = following(&token);
     assert_eq!(format!("{followed:?}"), "Followed { .. }");

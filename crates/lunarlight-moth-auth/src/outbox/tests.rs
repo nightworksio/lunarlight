@@ -41,7 +41,7 @@ fn application(answers: bool) -> (App<()>, Arc<Sent>) {
 fn asking() -> App<()> {
     let route = |outbox: Outbox| async move {
         outbox.put(Notice::Taken {
-            address: "ada@example.test".to_owned(),
+            to: "ada@example.test".into(),
         });
         "asked"
     };
