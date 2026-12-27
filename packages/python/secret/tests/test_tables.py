@@ -34,3 +34,4 @@ def test_what_tells_a_key_from_a_name_is_the_crates() -> None:
     assert tables("secret")["KEY_PREFIXES"] == {
         prefix: {"joints": joints, "least": least} for prefix, (joints, least) in _withheld.KEY_PREFIXES.items()
     }
+    assert tables("secret")["KEY_KINDED"] == list(_withheld.KEY_KINDED)

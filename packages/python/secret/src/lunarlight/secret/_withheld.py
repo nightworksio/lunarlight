@@ -74,7 +74,7 @@ KEY_PREFIXES: Final[dict[str, tuple[str, int]]] = {
     "shpss_": ("", 32),
     "sk-": ("", 32),
     "sk-admin-": ("_-", 20),
-    "sk-ant-": ("_-", 25),
+    "sk-ant-": ("_-", 20),
     "sk-proj-": ("_-", 20),
     "sk-svcacct-": ("_-", 20),
     "sk_live_": ("", 10),
@@ -94,6 +94,10 @@ KEY_PREFIXES: Final[dict[str, tuple[str, int]]] = {
 digits that may follow, and how many follow at the least: those make a key of
 it, though they read as words. Fewer are the rest of a name, as in
 ``hf_transfer``. The crate says where each is from."""
+
+KEY_KINDED: Final = ("sk-ant-",)
+"""Those of ``KEY_PREFIXES`` after which a key says its kind and version,
+``api03-``, before what is counted. Without them, ``sk-ant-`` opens a slug."""
 
 _JOINTS: Final = "_:.=+-"
 """What parts the pieces of a name or of a key."""
@@ -135,25 +139,29 @@ _SHORTEST_HEADER: Final = 14
 _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 _HEX: Final = frozenset("0123456789abcdefABCDEF")
 _FOREIGN: Final = re.compile(f"[^A-Za-z0-9{_JOINTS}]+")
+_FOREIGN_ESCAPE: Final = re.compile("%[89A-Fa-f][0-9A-Fa-f]")
 _PREFIXED: Final = re.compile(
     "(?<![A-Za-z0-9])(?:"
-    + "|".join(f"{re.escape(prefix)}[A-Za-z0-9{joints}]{{{least}}}" for prefix, (joints, least) in KEY_PREFIXES.items())
+    + "|".join(
+        f"{re.escape(prefix)}{'[a-z]{2,8}[0-9]{2}-' if prefix in KEY_KINDED else ''}[A-Za-z0-9{joints}]{{{least}}}"
+        for prefix, (joints, least) in KEY_PREFIXES.items()
+    )
     + ")"
 )
 _PATH_OPENS: Final = re.compile(r"[/?#]")
 _HOST_ENDS: Final = re.compile(f"[/?#{re.escape(''.join(sorted(WHITE)))}]")
 _WHITE: Final = re.compile(f"[{re.escape(''.join(sorted(WHITE)))}]")
 _COLON: Final = re.compile(":")
-_NO_DIGIT: Final = re.compile("[^0-9]")
+_NO_DIGIT: Final = re.compile(r"\D", re.ASCII)
 _CLOSES: Final = re.compile("@")
 _ADDRESS_OPENS: Final = re.compile("://")
 _JOINT: Final = re.compile(f"[{_JOINTS}]")
-_NUMBERED: Final = re.compile(r"([A-Za-z]*)([0-9]*)")
+_NUMBERED: Final = re.compile(r"([A-Za-z]*)(\d*)", re.ASCII)
 _SCHEME_CUT: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[/\\]+")
 _DIGEST: Final = re.compile(r"[0-9a-f]+")
-_HASH: Final = re.compile(r"sha[0-9]+|md5", re.IGNORECASE)
-_VERSION: Final = re.compile(r"v?[0-9]+(?:\.[0-9A-Za-z+-]+)*")
-_ADDRESS: Final = re.compile(r"[0-9]+(?:\.[0-9]+){3}")
+_HASH: Final = re.compile(r"sha\d+|md5", re.ASCII | re.IGNORECASE)
+_VERSION: Final = re.compile(r"v?\d+(?:\.[0-9A-Za-z+-]+)*", re.ASCII)
+_ADDRESS: Final = re.compile(r"\d+(?:\.\d+){3}", re.ASCII)
 _SCHEMED: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 _OPENER: Final = re.compile(r";|%3[BbFf]|%23")
 _EQUALS: Final = re.compile(r"=|%3[Dd]")
@@ -351,7 +359,12 @@ class _LastAt:
 class Logins:
     """The logins in a text, each asked for by where an address's ``://``
     ends, for places that only grow: a text of many addresses is read once,
-    and not once for each of them."""
+    and not once for each of them.
+
+    Where a segment ends is asked ahead of them. After an escaped ``@`` that
+    closes no login, since it stands in what a segment is given, an address
+    that opens in front of it is read on from there, so it may lose more than
+    its login, and never less."""
 
     __slots__ = (
         "_address",
@@ -501,10 +514,13 @@ def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
     with what a vendor's keys open with, or a run of ASCII letters and digits
     in it, with ``-``, ``_``, ``:``, ``.``, ``=`` and ``+`` between them, is
     drawn at random, or all its runs together are. Another character, a ``!``
-    or an ``é``, ends a run, and hides none.
+    or an ``é``, percent-encoded or not, ends a run, and hides none.
 
     ``after_a_commit_word`` is whether forty hexadecimal digits in it are a
     commit's hash."""
+    # An escape of a byte past ASCII is a part of a letter, as in
+    # `Universit%C3%A9`, and its digits are none of the text's.
+    text = _FOREIGN_ESCAPE.sub(" ", text)
     if _PREFIXED.search(text) is not None:
         return True
     runs = [run for run in _FOREIGN.split(text) if run != ""]
@@ -524,24 +540,26 @@ def _is_drawn(run: str, after_a_commit_word: bool) -> bool:
     ``sha256:…``, is a name."""
     if len(run) < KEY_LENGTH:
         return False
-    kinds: set[str] = set()
-    worded = keyed = False
-    before = ""
-    for piece in _JOINT.split(run):
+    pieces = _undigested(_JOINT.split(run), after_a_commit_word)
+    drawn = [piece for piece in pieces if not _is_words(piece)]
+    if any(len(piece) >= KEY_LENGTH for piece in drawn):
+        return True
+    kinds = {_kind(character) for piece in drawn for character in piece}
+    keyed = any(len(piece) > _SHORT for piece in drawn)
+    worded = any(len(piece) > _SHORT and _is_words(piece) for piece in pieces)
+    return len(kinds) == len(_KINDS) and (keyed or not worded)
+
+
+def _undigested(pieces: list[str], after_a_commit_word: bool) -> list[str]:
+    """``pieces`` without a digest after the name of its hash, and without a
+    commit's where a word in front says it is one."""
+
+    def is_digest(before: str, piece: str) -> bool:
         commit = after_a_commit_word and len(piece) == _COMMIT
         hashed = commit or _HASH.fullmatch(before) is not None
-        before = piece
-        if piece == "" or (hashed and _DIGEST.fullmatch(piece) is not None):
-            continue
-        if _is_words(piece):
-            worded = worded or len(piece) > _SHORT
-            continue
-        held = {_kind(character) for character in piece}
-        if len(piece) >= KEY_LENGTH:
-            return True
-        keyed = keyed or len(piece) > _SHORT
-        kinds |= held
-    return len(kinds) == len(_KINDS) and (keyed or not worded)
+        return hashed and _DIGEST.fullmatch(piece) is not None
+
+    return [piece for before, piece in zip(["", *pieces], pieces, strict=False) if not is_digest(before, piece)]
 
 
 def _is_words(piece: str) -> bool:
@@ -566,7 +584,9 @@ def _joined(letters: str) -> bool:
 
 def _kind(character: str) -> str:
     """Whether ``character`` is a digit, a capital or a small letter."""
-    return "digit" if character <= "9" else "capital" if character <= "Z" else "small"
+    if character <= "9":
+        return "digit"
+    return "capital" if character <= "Z" else "small"
 
 
 def _lines(text: str) -> list[str]:
