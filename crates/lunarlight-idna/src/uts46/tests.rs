@@ -182,3 +182,25 @@ fn every_error_has_a_kind_and_a_sentence_of_its_own() {
     }
     assert_eq!(said.len(), 10);
 }
+
+#[test]
+fn each_refusal_says_its_id_and_a_sentence_of_its_own() {
+    let mut said = Vec::new();
+    for error in [
+        Error::Disallowed,
+        Error::Punycode,
+        Error::Hyphen,
+        Error::Mark,
+        Error::Normalization,
+        Error::Joiner,
+        Error::Bidi,
+        Error::Std3,
+        Error::Length,
+        Error::TooLong,
+    ] {
+        let id = format!("idna.name.{}", error.kind());
+        assert_eq!(lunarlight_said::Says::said(&error).id(), id);
+        assert!(!said.contains(&error.to_string()), "{error}");
+        said.push(error.to_string());
+    }
+}

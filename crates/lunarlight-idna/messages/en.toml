@@ -27,3 +27,45 @@ message = "the host name has a label that begins or ends with a hyphen"
 [host.numeric]
 note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
 message = "the host name ends in a number, which is read as an address"
+
+# Why a domain name in any script is none.
+
+[name.disallowed]
+note = "A label is a part of a domain name between two dots."
+message = "a label holds a character no label may hold"
+
+[name.punycode]
+note = "A label is a part of a domain name between two dots. Punycode writes a label of any script in plain letters, after `xn--`."
+message = "a label that starts with xn-- writes no label in Punycode"
+
+[name.hyphen]
+note = "A label is a part of a domain name between two dots."
+message = "a label's hyphens are where no label holds them"
+
+[name.mark]
+note = "A label is a part of a domain name between two dots. A combining mark is put on the character before it, as an accent."
+message = "a label begins with a combining mark"
+
+[name.normalization]
+note = "A label is a part of a domain name between two dots. The form is one of the ways Unicode writes the same text."
+message = "a label is not in Normalization Form C"
+
+[name.joiner]
+note = "A label is a part of a domain name between two dots. A joiner is an invisible character that joins or parts two letters."
+message = "a joiner is where its rule does not take it"
+
+[name.bidi]
+note = "A label is a part of a domain name between two dots. The Bidi rule says how scripts of two directions may be mixed."
+message = "a label of a name written right to left breaks the Bidi rule"
+
+[name.std3]
+note = "A label is a part of a domain name between two dots. STD3 is a standard that allows letters, digits and hyphens."
+message = "a label holds ASCII that STD3 does not take"
+
+[name.length]
+note = "A label is a part of a domain name between two dots. DNS is the system that looks names up."
+message = "the name or a label is longer or shorter than DNS takes"
+
+[name.too_long]
+note = "A label is a part of a domain name between two dots."
+message = "a label holds more characters than are read"

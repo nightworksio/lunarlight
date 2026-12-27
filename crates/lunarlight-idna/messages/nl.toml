@@ -36,3 +36,53 @@ source = "db11a0c125af206c"
 message = "de hostnaam eindigt op een getal, wat als een adres wordt gelezen"
 state = "draft"
 source = "43e211391b18bcd5"
+
+[name.disallowed]
+message = "een label bevat een teken dat geen label mag bevatten"
+state = "draft"
+source = "0db76f12abbd581c"
+
+[name.punycode]
+message = "een label dat met xn-- begint, schrijft geen label in Punycode"
+state = "draft"
+source = "7f2a4f7c0b9fbc71"
+
+[name.hyphen]
+message = "de koppeltekens van een label staan waar geen label ze heeft"
+state = "draft"
+source = "8e295c5d6967acf9"
+
+[name.mark]
+message = "een label begint met een combinerend teken"
+state = "draft"
+source = "c3946e165fd61559"
+
+[name.normalization]
+message = "een label staat niet in Normalization Form C"
+state = "draft"
+source = "4761aea13b91e6f7"
+
+[name.joiner]
+message = "een joiner staat waar zijn regel dat niet toestaat"
+state = "draft"
+source = "d6e8498af654346b"
+
+[name.bidi]
+message = "een label van een naam die van rechts naar links wordt geschreven, houdt zich niet aan de Bidi-regel"
+state = "draft"
+source = "2da923d670324075"
+
+[name.std3]
+message = "een label bevat ASCII die STD3 niet toestaat"
+state = "draft"
+source = "b233011337a67a6a"
+
+[name.length]
+message = "de naam of een label is langer of korter dan DNS toestaat"
+state = "draft"
+source = "8ba0b265cc7d93d0"
+
+[name.too_long]
+message = "een label bevat meer tekens dan er worden gelezen"
+state = "draft"
+source = "5db4e18482734276"

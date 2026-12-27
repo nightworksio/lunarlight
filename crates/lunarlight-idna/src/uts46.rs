@@ -7,12 +7,12 @@
 //! the options UTS #46 names, each a field of [`Options`], since a browser
 //! reading a URL and a registry taking a name ask different ones of it.
 
-use std::fmt;
-
+use lunarlight_said::Message;
 use lunarlight_unicode::idna::Tables;
 use lunarlight_unicode::uts46::{Mapping, Status};
 
 use crate::label::{ACE, bidi_rule, hyphens_third_and_fourth, is_bidi, joiners};
+use crate::messages;
 use crate::normal::nfc;
 use crate::punycode;
 
@@ -210,22 +210,24 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Disallowed => "a label holds a character no label may hold",
-            Self::Punycode => "a label that starts with xn-- writes no label in Punycode",
-            Self::Hyphen => "a label's hyphens are where no label holds them",
-            Self::Mark => "a label begins with a combining mark",
-            Self::Normalization => "a label is not in Normalization Form C",
-            Self::Joiner => "a joiner is where its rule does not take it",
-            Self::Bidi => "a label of a name written right to left breaks the Bidi rule",
-            Self::Std3 => "a label holds ASCII that STD3 does not take",
-            Self::Length => "the name or a label is longer or shorter than DNS takes",
-            Self::TooLong => "a label holds more characters than are read",
-        })
+impl Error {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Disallowed => messages::name_disallowed(),
+            Self::Punycode => messages::name_punycode(),
+            Self::Hyphen => messages::name_hyphen(),
+            Self::Mark => messages::name_mark(),
+            Self::Normalization => messages::name_normalization(),
+            Self::Joiner => messages::name_joiner(),
+            Self::Bidi => messages::name_bidi(),
+            Self::Std3 => messages::name_std3(),
+            Self::Length => messages::name_length(),
+            Self::TooLong => messages::name_too_long(),
+        }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
