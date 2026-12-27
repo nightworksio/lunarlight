@@ -423,6 +423,6 @@ describe('a relisting and a dated read', () => {
             answer: () => ({ act: 'send', request }),
         } as unknown as Get<Release>;
         const step = new Dating(asking).answer({ status: 200, headers: [], body: '{}' });
-        expect(step).toEqual({ act: 'send', request });
+        expect(step.act === 'send' && step.request).toBe(request);
     });
 });

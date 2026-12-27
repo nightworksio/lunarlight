@@ -10,6 +10,7 @@ import {
     Grant,
     JWT_BEARER,
     MOST_ANSWER_BYTES,
+    type Preview,
     TOKEN_EXCHANGE,
     tokenType,
 } from '../src/index.ts';
@@ -430,9 +431,9 @@ describe("a grant's preview", () => {
         const basic = grant.preview(endpoint, Client.basic('s6BhdRkqt3', Secret.of('gX1fBat3bV')));
         expect(basic.headers.at(-1)).toEqual(['Authorization', `Basic ${btoa('s6BhdRkqt3:')}`]);
         expect(basic.body).toBe('grant_type=refresh_token&refresh_token=');
-        // @ts-expect-error A preview is no request, so no client takes it.
-        const request: HttpRequest = preview;
-        expect(request).toBe(preview);
+        // A preview is no request, so no client takes it.
+        const taken: Preview extends HttpRequest ? true : false = false;
+        expect(taken).toBe(false);
     });
 
     test('writes the asserting request with its assertion left empty', () => {

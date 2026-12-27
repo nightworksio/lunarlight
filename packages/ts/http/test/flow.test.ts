@@ -9,6 +9,7 @@ import {
     HeaderError,
     HttpRequest,
     type HttpResponse,
+    type RequestParts,
     MOST_RESPONSE,
     type Step,
     exposedBody,
@@ -19,6 +20,7 @@ import {
     replacing,
     run,
 } from '../src/index.ts';
+import { partsOf } from './parts.ts';
 
 function get(url: string): HttpRequest {
     return new HttpRequest({ method: 'GET', url: SecretText.of(url) });
@@ -80,6 +82,23 @@ test('a request is a value whose headers show nothing they carry', () => {
     expect(MOST_RESPONSE).toBe(32 << 20);
 });
 
+test('nothing that walks a request finds a part of it', () => {
+    const request = new HttpRequest({
+        method: 'POST',
+        url: SecretText.of('https://api.example/a?token=given'),
+        headers: [['Authorization', SecretText.of('Bearer given')]],
+        body: 'key=given',
+    });
+    expect(Object.keys(Object.assign({}, request))).toEqual([]);
+    expect(Object.keys(structuredClone(request))).toEqual([]);
+    expect(inspect(request, { customInspect: false, showHidden: true })).not.toContain('given');
+    expect(inspect(request)).not.toContain('given');
+    // It is changed by its parts all the same, and one that is not named stays.
+    const changed = new HttpRequest(request, { method: 'PUT', body: undefined });
+    expect([changed.method, changed.url, changed.body]).toEqual(['PUT', request.url, undefined]);
+    expect(changed.headers).toEqual(request.headers);
+});
+
 test('a request is made with its headers given in order, each held to the header rule', () => {
     const url = SecretText.of('https://api.example/a');
     const made = httpRequest({
@@ -98,9 +117,8 @@ test('a request is made with its headers given in order, each held to the header
     ]);
     expect([made.method, made.url, made.body, made.mostBytes]).toEqual(['POST', url, '{}', 10]);
     // What is left out is no header, no body, and the most an answer is read to.
-    expect(httpRequest({ method: 'GET', url: SecretText.of('https://api.example') })).toEqual(
-        get('https://api.example'),
-    );
+    const least = httpRequest({ method: 'GET', url: SecretText.of('https://api.example') });
+    expect(partsOf(least)).toEqual(partsOf(get('https://api.example')));
     const refused = () =>
         httpRequest({
             method: 'GET',
@@ -232,11 +250,9 @@ test('a request is changed in what its change names, and a copy of its fields is
         request.headers,
     ]);
     expect([request.body, request.repeatable]).toEqual(['a', false]);
-    const { method, url, headers, body, mostBytes, repeatable, carries } = request;
-    const copied = { method, url, headers, body, mostBytes, repeatable, carries };
-    // @ts-expect-error A copy has no printer of its own and is no request, so no client takes it.
-    const taken: HttpRequest = copied;
-    expect(taken).toBe(copied);
+    // A copy of its parts has no printer of its own and is no request, so no client takes it.
+    const taken: RequestParts extends HttpRequest ? true : false = false;
+    expect(taken).toBe(false);
 });
 
 test('a conversation hands each sending its signal, and sends nothing once it is aborted', async () => {

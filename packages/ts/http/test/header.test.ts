@@ -16,6 +16,7 @@ import {
     withHeaders,
     withJson,
 } from '../src/index.ts';
+import { partsOf } from './parts.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
 
@@ -122,7 +123,7 @@ test('headers given together are added in order, and the first refused is thrown
         'X-A: a',
         'X-B: b',
     ]);
-    expect(withHeaders(get(), [])).toEqual(get());
+    expect(partsOf(withHeaders(get(), []))).toEqual(partsOf(get()));
     const error = refused(() =>
         withHeaders(get(), [
             ['X-A', SecretText.of('a')],

@@ -25,6 +25,9 @@ import { shownHeader } from './withheld.ts';
  */
 export const MOST_RESPONSE: number = 32 << 20;
 
+/** What a request sends: a text, bytes, or a text that is a secret whole. */
+type Sent = string | Uint8Array<ArrayBuffer> | Secret;
+
 /** What a request is made of. */
 export interface RequestParts {
     /** What it does to the resource, in upper case: `GET`, `POST`. */
@@ -32,15 +35,15 @@ export interface RequestParts {
     /** The absolute URL, with each secret in it held as one. */
     readonly url: SecretText;
     /** Each header, in the order it is sent; none where left out. */
-    readonly headers?: Iterable<readonly [string, SecretText]>;
+    readonly headers?: Iterable<readonly [string, SecretText]> | undefined;
     /** The body, where the request sends one. */
-    readonly body?: string | Uint8Array<ArrayBuffer> | Secret | undefined;
+    readonly body?: Sent | undefined;
     /** The most bytes of the answer's body that are read; {@link MOST_RESPONSE} where left out. */
-    readonly mostBytes?: number;
+    readonly mostBytes?: number | undefined;
     /** Whether it may be sent again though its method is not `GET` or `HEAD`; not where left out. */
-    readonly repeatable?: boolean;
+    readonly repeatable?: boolean | undefined;
     /** The bound secrets it is held to beside those it holds; none where left out. */
-    readonly carries?: readonly Carried[];
+    readonly carries?: readonly Carried[] | undefined;
 }
 
 /**
@@ -59,39 +62,18 @@ export type RequestChanges = Partial<Omit<RequestParts, 'headers'>>;
  *
  * Its string, its JSON and what Node's inspector prints show its URL without its credentials, as
  * `SecretText.withoutCredentials` does, so a `?token=` given as plain text is not shown either, its
- * headers with their credentials withheld and its body by its length. A copy by its fields alone prints otherwise and is no
- * `HttpRequest`: {@link HttpRequest.with} is how one is changed.
+ * headers with their credentials withheld and its body by its length. It keeps them in private
+ * fields, so a spread, a `structuredClone` and whatever walks its properties find none of it:
+ * {@link HttpRequest.with} is how one is changed.
  */
 export class HttpRequest {
-    /** What it does to the resource, in upper case: `GET`, `POST`. */
-    readonly method: string;
-    /**
-     * The absolute URL, with each secret in it held as one, as the Rust crate holds it. The client
-     * reads it through `expose`.
-     */
-    readonly url: SecretText;
-    /** Each name and value, in the order they are sent. */
-    readonly headers: readonly (readonly [string, SecretText])[];
-    /**
-     * The body, where the request sends one: a text, bytes where it is no text, such as a sealed
-     * push message, or a `Secret` where it carries a credential.
-     */
-    readonly body: string | Uint8Array<ArrayBuffer> | Secret | undefined;
-    /** The most bytes of the answer's body that are read, {@link MOST_RESPONSE} where nothing says otherwise. */
-    readonly mostBytes: number;
-    /**
-     * Whether sending it again changes nothing that sending it once did not, though its method is
-     * not `GET` or `HEAD`: only the caller can say so.
-     */
-    readonly repeatable: boolean;
-    /**
-     * The bound secrets the request is held to beside those its URL, its headers and a body that is
-     * a secret hold, each by its name and its hosts alone: those written into a body sealed from a
-     * text (`sealedFrom`), whose values are in the body alone, and those of a request this
-     * one was redirected from, which whatever follows the redirect puts here, so a secret holds
-     * every request its own led to.
-     */
-    readonly carries: readonly Carried[];
+    readonly #method: string;
+    readonly #url: SecretText;
+    readonly #headers: readonly (readonly [string, SecretText])[];
+    readonly #body: Sent | undefined;
+    readonly #mostBytes: number;
+    readonly #repeatable: boolean;
+    readonly #carries: readonly Carried[];
 
     /**
      * The request of `parts`, with `changes` in place of what they name. Its headers are taken as
@@ -99,22 +81,67 @@ export class HttpRequest {
      * {@link httpRequest} refuses it as the request is made.
      */
     constructor(parts: RequestParts, changes: RequestChanges = {}) {
-        const {
-            method,
-            url,
-            headers = [],
-            body,
-            mostBytes = MOST_RESPONSE,
-            repeatable = false,
-            carries = [],
-        } = { ...parts, ...changes };
-        this.method = method;
-        this.url = url;
-        this.headers = [...headers];
-        this.body = body;
-        this.mostBytes = mostBytes;
-        this.repeatable = repeatable;
-        this.carries = carries;
+        this.#method = changes.method ?? parts.method;
+        this.#url = changes.url ?? parts.url;
+        this.#headers = [...(parts.headers ?? [])];
+        // A body is taken away by naming none.
+        this.#body = 'body' in changes ? changes.body : parts.body;
+        this.#mostBytes = changes.mostBytes ?? parts.mostBytes ?? MOST_RESPONSE;
+        this.#repeatable = changes.repeatable ?? parts.repeatable ?? false;
+        this.#carries = changes.carries ?? parts.carries ?? [];
+    }
+
+    /** What it does to the resource, in upper case: `GET`, `POST`. */
+    get method(): string {
+        return this.#method;
+    }
+
+    /**
+     * The absolute URL, with each secret in it held as one, as the Rust crate holds it. The client
+     * reads it through `expose`.
+     */
+    get url(): SecretText {
+        return this.#url;
+    }
+
+    /** Each name and value, in the order they are sent. */
+    get headers(): readonly (readonly [string, SecretText])[] {
+        return this.#headers;
+    }
+
+    /**
+     * The body, where the request sends one: a text, bytes where it is no text, such as a sealed
+     * push message, or a `Secret` where it carries a credential.
+     */
+    get body(): Sent | undefined {
+        return this.#body;
+    }
+
+    /**
+     * The most bytes of the answer's body that are read, {@link MOST_RESPONSE} where nothing says
+     * otherwise.
+     */
+    get mostBytes(): number {
+        return this.#mostBytes;
+    }
+
+    /**
+     * Whether sending it again changes nothing that sending it once did not, though its method is
+     * not `GET` or `HEAD`: only the caller can say so.
+     */
+    get repeatable(): boolean {
+        return this.#repeatable;
+    }
+
+    /**
+     * The bound secrets the request is held to beside those its URL, its headers and a body that is
+     * a secret hold, each by its name and its hosts alone: those written into a body sealed from a
+     * text (`sealedFrom`), whose values are in the body alone, and those of a request this
+     * one was redirected from, which whatever follows the redirect puts here, so a secret holds
+     * every request its own led to.
+     */
+    get carries(): readonly Carried[] {
+        return this.#carries;
     }
 
     /** The same request with `changes` in place of what they name. */
@@ -128,8 +155,8 @@ export class HttpRequest {
     }
 
     /**
-     * What it is, its URL without its credentials, its headers with each credential in
-     * them withheld, its body by its length, and each bound secret written into its body by its name and
+     * What it is, its URL without its credentials, its headers with each credential in them
+     * withheld, its body by its length, and each bound secret written into its body by its name and
      * its hosts.
      */
     toJSON(): object {
@@ -301,7 +328,8 @@ function headed(
     parts: RequestParts,
     headers: readonly (readonly [string, SecretText])[],
 ): HttpRequest {
-    return new HttpRequest({ ...parts, headers });
+    const { method, url, body, mostBytes, repeatable, carries } = parts;
+    return new HttpRequest({ method, url, headers }, { body, mostBytes, repeatable, carries });
 }
 
 /** Nothing where the header `name: value` can be written as one header; its fault thrown where not. */

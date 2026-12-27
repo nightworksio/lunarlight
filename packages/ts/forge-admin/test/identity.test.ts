@@ -2,7 +2,7 @@
 // shared vectors hold the two to one answer.
 import { inspect } from 'node:util';
 
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import {
     Api,
@@ -15,6 +15,7 @@ import {
 } from '../../forge/src/index.ts';
 import { kindOf, refused } from '../../forge/test/thrown.ts';
 import { headerIn, misdirected } from '../../http/src/index.ts';
+import { partsOf } from '../../http/test/parts.ts';
 import { Secret } from '../../secret/src/index.ts';
 import { driven } from '../../tools/flows.ts';
 import {
@@ -390,7 +391,8 @@ describe('the flow', () => {
             expect(step.act).toBe('send');
             expect(flow.start()).toBe(first);
             const again = flow.answer(said(200, HUB));
-            expect(again).toEqual(step);
+            assert(again.act === 'send' && step.act === 'send');
+            expect(partsOf(again.request)).toEqual(partsOf(step.request));
             const done = flow.answer(said(200, ONE));
             expect(done.act === 'done' ? done.found.email() : undefined).toBe(
                 'octocat@example.com',
