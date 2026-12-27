@@ -144,6 +144,31 @@ export class Problem extends Error {
     }
 
     /**
+     * The problem with its three sentences in other words, as `say` puts each into the language of
+     * whoever reads the document, or `undefined` where it was not made of messages or `say` has none
+     * for one of them: a problem is told in one language.
+     *
+     * All else is as it was, so the log of a problem is written from the one this was made of. A
+     * cause is in other words where all three of its own are.
+     */
+    translated(say: (said: Said) => string | undefined): Problem | undefined {
+        const said = this.#said;
+        if (said === undefined) {
+            return undefined;
+        }
+        const [what, means, todo] = [said.what, said.means, said.todo].map((one) => say(one));
+        if (what === undefined || means === undefined || todo === undefined) {
+            return undefined;
+        }
+        const { retryAfterMs, cause } = this.#beside();
+        const made = new Problem(this.code, what, means, todo, undefined, {
+            retryAfterMs,
+            cause: cause?.translated(say) ?? cause,
+        });
+        return made.#keeping(this);
+    }
+
+    /**
      * What its technical detail says in no language, where {@link Problem.withDetail} was given a
      * message. As the detail itself, it is in no document.
      */
@@ -238,10 +263,15 @@ export class Problem extends Error {
     /** The problem, carrying `beside`. Its detail is withheld already, and is not again. */
     #again(beside: Beside): Problem {
         const made = new Problem(this.code, this.what, this.means, this.todo, undefined, beside);
-        made.#members = this.#members;
-        made.#said = this.#said;
-        made.#detailSaid = this.#detailSaid;
-        return Object.assign(made, { detail: this.detail });
+        return made.#keeping(this);
+    }
+
+    /** This problem, new made, with what `other` holds that no constructor takes. */
+    #keeping(other: Problem): Problem {
+        this.#members = other.#members;
+        this.#said = other.#said;
+        this.#detailSaid = other.#detailSaid;
+        return Object.assign(this, { detail: other.detail });
     }
 
     /** How much it matters: its code's severity. */

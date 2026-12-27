@@ -78,6 +78,9 @@ their English, and in its member `message` what each says in no language: an
 id with its arguments, by the names `detail`, `means` and `todo`.
 Whoever shows the problem in another language finds the sentence by them.
 
+`translated(say)` is the problem with each of the three as `say` puts it into
+the reader's language, or `undefined` where it has not all of them.
+
 A sentence has no private argument, since the document writes its English
 whole. A message that is none throws, and belongs in `withDetail`.
 

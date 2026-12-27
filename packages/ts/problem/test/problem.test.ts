@@ -267,3 +267,35 @@ test('a detail that is a message keeps what it says and is in no document', () =
     expect(problem.withDetail('other').detailSaid).toBeUndefined();
     expect(aProblem().detailSaid).toBeUndefined();
 });
+
+test('a problem is put into other words whole or not at all', () => {
+    const say = ({ id }: { id: string }) => `<${id}>`;
+    const problem = ofMessages()
+        .withDetail('carrier')
+        .withMember('cut', 'false')
+        .withRetryAfter(2_000);
+    const other = problem.translated(say);
+    expect([other?.what, other?.means, other?.todo]).toEqual([
+        '<acme.shipped.what>',
+        '<acme.shipped.means>',
+        '<acme.shipped.todo>',
+    ]);
+    expect([other?.detail, other?.retryAfter, other?.said, other?.members]).toEqual([
+        'carrier',
+        2,
+        problem.said,
+        [['cut', 'false']],
+    ]);
+    for (const missing of ['acme.shipped.what', 'acme.shipped.means', 'acme.shipped.todo']) {
+        expect(problem.translated(({ id }) => (id === missing ? undefined : id))).toBeUndefined();
+    }
+    expect(aProblem().translated(say)).toBeUndefined();
+});
+
+test('a cause is in other words where it has them', () => {
+    const say = ({ id }: { id: string }) => `<${id}>`;
+    const both = ofMessages().causedBy(ofMessages()).translated(say);
+    expect(both?.cause?.what).toBe('<acme.shipped.what>');
+    const one = ofMessages().causedBy(aProblem()).translated(say);
+    expect([one?.what, one?.cause?.what]).toEqual(['<acme.shipped.what>', aProblem().what]);
+});
