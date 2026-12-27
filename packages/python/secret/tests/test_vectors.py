@@ -47,6 +47,16 @@ def fields(given: dict[str, Any], *names: str) -> list[Any]:
     return [given.get(name) for name in names]
 
 
+def shown_of(text: str) -> dict[str, int]:
+    """How much is shown of a long ``text``: as the path of a URL, as a path
+    and as lines of prose."""
+    return {
+        "address": len(SecretText.of(f"https://a/{text}").without_credentials()),
+        "path": len(path_without_credentials(text)),
+        "withheld": len(withheld_text(text)),
+    }
+
+
 def answered(line: str) -> dict[str, Any]:
     """Every answer a vector of ``withheld/`` holds for ``line``."""
     assert WORDED is not None
@@ -191,6 +201,10 @@ def answer(case: str, given: dict[str, Any]) -> Any:
                 for text in texts
             ]
         }
+    if kind == "repeated":
+        pieces, front, size = fields(given, "repeated", "front", "bytes")
+        long = [(piece * (size // len(piece)), front * size) for piece in pieces]
+        return {"ok": [{"alone": shown_of(alone), "behind": shown_of(word + alone)} for alone, word in long]}
     if kind == "redaction":
         (name,) = fields(given, "redaction")
         return {"ok": redaction(name)}
