@@ -36,6 +36,8 @@ func TestTheWordsOfASegmentAreTheCrates(t *testing.T) {
 		crate, key string
 		own        []string
 	}{
+		{"secret", "COMMIT_WORDS", commitWords},
+		{"secret", "KEY_NAMES", keyNames},
 		{"secret", "SEGMENT_WORDS", namingWords},
 		{"redact", "CREDENTIAL_ENDINGS", credentialEndings},
 	} {
@@ -55,6 +57,16 @@ func TestThePiecesOfAKeyAreTheCrates(t *testing.T) {
 	for key, own := range map[string]int64{"COMMIT": commitLength, "MOST_NUMBER": mostNumber, "SHORT": shortPiece} {
 		if crates, ok := vectors.Int(pieces[key]); !ok || crates != own {
 			t.Errorf("%s is %d, and the crate's %v", key, own, pieces[key])
+		}
+	}
+	prefixes, ok := vectors.Tables(t, "secret")["KEY_PREFIXES"].(map[string]any)
+	if !ok || len(prefixes) != len(keyPrefixes) {
+		t.Fatalf("there are %d prefixes, and the crate has %d", len(keyPrefixes), len(prefixes))
+	}
+	for prefix, own := range keyPrefixes {
+		crates, _ := prefixes[prefix].(map[string]any)
+		if least, ok := vectors.Int(crates["least"]); !ok || least != int64(own.least) || crates["joints"] != own.joints {
+			t.Errorf("what follows %s is %v, and the crate's %v", prefix, own, crates)
 		}
 	}
 }

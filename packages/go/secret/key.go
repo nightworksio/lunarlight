@@ -1,6 +1,10 @@
 package secret
 
-import "strings"
+import (
+	"slices"
+	"strings"
+	"unicode"
+)
 
 // What tells a key from a name where it stands in a path, by its letters
 // alone. A key is drawn at random, and a name is written by somebody: a
@@ -21,6 +25,65 @@ const (
 	// joints is what parts the pieces of a name or of a key.
 	joints = "_:.=+-"
 )
+
+// keyBody is what follows the opening of a vendor's key: the characters
+// beside letters and digits it may hold, and how many it has at the least.
+type keyBody struct {
+	joints string
+	least  int
+}
+
+// keyPrefixes is what the keys of a vendor open with, and what follows: that
+// makes a key of it, though it reads as words. Fewer characters are the rest
+// of a name, as in `hf_transfer`. The crate says where each is from.
+var keyPrefixes = map[string]keyBody{
+	"AIza":        {"_-", 30},
+	"AKIA":        {"", 16},
+	"ASIA":        {"", 16},
+	"GOCSPX-":     {"_-", 10},
+	"SG.":         {"._-", 61},
+	"cfat_":       {"_-", 40},
+	"cfk_":        {"_-", 40},
+	"cfoat_":      {"._-", 20},
+	"cfut_":       {"_-", 40},
+	"dop_v1_":     {"", 64},
+	"gho_":        {"", 20},
+	"ghp_":        {"", 20},
+	"ghr_":        {"", 20},
+	"ghs_":        {"", 20},
+	"ghu_":        {"", 20},
+	"github_pat_": {"_", 20},
+	"glpat-":      {"._-", 20},
+	"hf_":         {"", 34},
+	"lin_api_":    {"", 40},
+	"lin_oauth_":  {"", 40},
+	"npm_":        {"", 36},
+	"pypi-AgEI":   {"_-", 61},
+	"rk_live_":    {"", 10},
+	"rk_test_":    {"", 10},
+	"shpat_":      {"", 32},
+	"shpca_":      {"", 32},
+	"shppa_":      {"", 32},
+	"shprt_":      {"", 32},
+	"shpss_":      {"", 32},
+	"sk-":         {"", 32},
+	"sk-admin-":   {"_-", 20},
+	"sk-ant-":     {"_-", 25},
+	"sk-proj-":    {"_-", 20},
+	"sk-svcacct-": {"_-", 20},
+	"sk_live_":    {"", 10},
+	"sk_test_":    {"", 10},
+	"whsec_":      {"+=", 10},
+	"xapp-":       {"-", 10},
+	"xoxa-":       {"-", 10},
+	"xoxb-":       {"-", 10},
+	"xoxe-":       {"-", 10},
+	"xoxo-":       {"-", 10},
+	"xoxp-":       {"-", 10},
+	"xoxr-":       {"-", 10},
+	"xoxs-":       {"-", 10},
+	"ya29.":       {"._-", 10},
+}
 
 // kinds is the kinds of characters a text holds.
 type kinds struct {
@@ -70,21 +133,54 @@ func pieces(text string) []string {
 	return append(found, text[start:])
 }
 
-// readsAsKey answers whether text reads as a key rather than as a name:
-// long, of ASCII letters and digits with `-`, `_`, `:`, `.`, `=` and `+`
-// between them, and holding a run that is long on its own and mixes letters
-// with digits or capitals with small letters, or a capital, a small letter
-// and a digit in what is no word. A commit's hash is a name, and so is a
-// digest after the name of its hash, `sha256:…`.
-func readsAsKey(text string) bool {
-	if len(text) < KeyLength || !holdsOnly(text, func(b byte) bool { return asciiAlphanumeric(b) || joinsPieces(b) }) {
+// readsAsKey answers whether text reads as a key rather than as a name: it
+// opens a word with what a vendor's keys open with, or a run of ASCII letters
+// and digits in it, with `-`, `_`, `:`, `.`, `=` and `+` between them, is
+// drawn at random, or all its runs together are. Another character, a `!` or
+// an `é`, ends a run, and hides none.
+//
+// afterACommitWord is whether forty hexadecimal digits in it are a commit's
+// hash.
+func readsAsKey(text string, afterACommitWord bool) bool {
+	runs := strings.FieldsFunc(text, func(r rune) bool {
+		return r > unicode.MaxASCII || !asciiAlphanumeric(byte(r)) && !joinsPieces(byte(r))
+	})
+	drawn := func(run string) bool { return isDrawn(run, afterACommitWord) }
+	return opensAsAKey(text) || slices.ContainsFunc(runs, drawn) || drawn(strings.Join(runs, "_"))
+}
+
+// opensAsAKey answers whether a word of text opens with one of keyPrefixes,
+// and goes on for as long as its keys do.
+func opensAsAKey(text string) bool {
+	for at := range len(text) {
+		if at > 0 && asciiAlphanumeric(text[at-1]) {
+			continue
+		}
+		for prefix, body := range keyPrefixes {
+			holds := func(b byte) bool { return asciiAlphanumeric(b) || strings.IndexByte(body.joints, b) >= 0 }
+			after, ok := strings.CutPrefix(text[at:], prefix)
+			if ok && len(after) >= body.least && holdsOnly(after[:body.least], holds) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isDrawn answers whether run is long, and holds a piece that is long on its
+// own and mixes letters with digits or capitals with small letters, or a
+// capital, a small letter and a digit, in what is no word. A digest after the
+// name of its hash, `sha256:…`, is a name.
+func isDrawn(run string, afterACommitWord bool) bool {
+	if len(run) < KeyLength {
 		return false
 	}
 	var held kinds
 	worded, keyed := false, false
 	before := ""
-	for _, piece := range pieces(text) {
-		hash := isHash(piece, before)
+	for _, piece := range pieces(run) {
+		commit := afterACommitWord && len(piece) == commitLength
+		hash := (commit || namesAHash(before)) && holdsOnly(piece, func(b byte) bool { return isHex(b) && !isCapital(b) })
 		before = piece
 		long := len(piece) > shortPiece
 		switch {
@@ -101,14 +197,11 @@ func readsAsKey(text string) bool {
 	return held.digit && held.capital && held.small && (keyed || !worded)
 }
 
-// isHash answers whether piece is a commit's hash, or a digest after before,
-// the name of its hash.
-func isHash(piece, before string) bool {
-	if !holdsOnly(piece, func(b byte) bool { return isHex(b) && !isCapital(b) }) {
-		return false
-	}
-	bits, sha := strings.CutPrefix(upper(before), "SHA")
-	return len(piece) == commitLength || sha && bits != "" && allDigits(bits) || upper(before) == "MD5"
+// namesAHash answers whether piece is the name of a hash, after which its
+// digest stands.
+func namesAHash(piece string) bool {
+	bits, sha := strings.CutPrefix(upper(piece), "SHA")
+	return sha && bits != "" && allDigits(bits) || upper(piece) == "MD5"
 }
 
 // isWords answers whether piece is a number, a word in one case or with a

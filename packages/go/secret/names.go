@@ -18,6 +18,25 @@ var (
 // one whole, beside the credential words and the endings.
 var namingWords = []string{"PASSCODE", "PASSKEY"}
 
+// keyNames is the names of a credential, whole: after a path's segment that
+// names a credential, what is one of these is a name too, and anything else
+// is the credential, though it ends in such a word.
+var keyNames = []string{
+	"access_key", "access_token", "api_key", "api_token", "auth_key", "auth_token", "bearer", "bearer_token",
+	"client_key", "client_secret", "credential", "csrf_token", "device_token", "id_token", "key", "pass",
+	"passcode", "passkey", "passphrase", "passwd", "password", "personal_access_token", "private", "private_key",
+	"pwd", "refresh_token", "secret", "secret_key", "session_token", "signing_key", "token", "wachtwoord",
+	"webhook_secret",
+}
+
+// commitWords is the path segments after which forty hexadecimal digits are a
+// commit's hash. Anywhere else they are as likely a token, which several code
+// hosts write so.
+var commitWords = []string{
+	"archive", "blame", "blob", "blobs", "commit", "commits", "compare", "diff", "patch", "raw", "rev",
+	"revision", "revisions", "statuses", "tree", "trees",
+}
+
 // credentialEndings is what the name of a credential ends with, whatever it
 // is for.
 var credentialEndings = []string{
@@ -157,17 +176,28 @@ func namesAKey(segment string) bool {
 }
 
 // isAKeyName answers whether text is, whole, the name of a credential,
-// `access_token` or `API-Keys`, and not a text with such a word in it: after
-// a name, `my-secret-9f2` is the credential the name announced. A route's
-// placeholder, `{key}`, is one too.
+// `access_token` or `API-Keys`, and not a text that holds such a word or ends
+// in one: after a name, `my-secret-9f2` and `hunter2token` are the credential
+// the name announced. A route's placeholder, `{key}`, is a name too.
 func isAKeyName(text string) bool {
 	if opened, ok := strings.CutPrefix(text, "{"); ok {
 		if name, ok := strings.CutSuffix(opened, "}"); ok {
 			text = name
 		}
 	}
-	raised := upper(PlainName(text))
-	return isCredential(raised) || isCredential(strings.TrimSuffix(raised, "S"))
+	name := PlainName(text)
+	one := strings.TrimSuffix(name, "s")
+	return slices.ContainsFunc(keyNames, func(known string) bool {
+		known = PlainName(known)
+		return known == name || known == one
+	})
+}
+
+// namesACommit answers whether forty hexadecimal digits after segment are a
+// commit's hash.
+func namesACommit(segment string) bool {
+	segment = upper(segment)
+	return slices.ContainsFunc(commitWords, func(word string) bool { return upper(word) == segment })
 }
 
 // isCredential answers whether word, in capitals, is a credential's name or

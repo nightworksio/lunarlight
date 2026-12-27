@@ -52,10 +52,9 @@ func standsFor(text string) string {
 	return read.String()
 }
 
-// writtenAt is where in text the byte stands that is at readAt of what it
-// stands for.
-func writtenAt(text string, readAt int) int {
-	at := 0
+// writtenAt is where in text the byte stands that is readAt past the one at
+// at, in what the text stands for.
+func writtenAt(text string, readAt, at int) int {
 	for range readAt {
 		if _, ok := escape(text[at:]); ok {
 			at += escapeLength
