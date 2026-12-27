@@ -85,6 +85,9 @@ impl Kind {
             Self::Chrome | Self::Chromium | Self::Edge => &[
                 "--no-first-run",
                 "--no-default-browser-check",
+                // A page that is gone back to is loaded, as it is where a
+                // browser has let go of it, and not shown as it was left.
+                "--disable-back-forward-cache",
                 "about:blank",
             ],
             Self::Firefox => &["--no-remote", "--new-instance"],
@@ -168,6 +171,7 @@ mod tests {
                     "--user-data-dir=/tmp/fresh",
                     "--no-first-run",
                     "--no-default-browser-check",
+                    "--disable-back-forward-cache",
                     "about:blank"
                 ]
             );
