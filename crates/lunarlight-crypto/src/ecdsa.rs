@@ -25,9 +25,14 @@ impl Curve {
     /// Nothing is answered where `der` is not one `SEQUENCE` of two positive
     /// `INTEGER`s in their shortest form with nothing after them, or where
     /// either is longer than the curve: no signature on the curve is written
-    /// so, and a second spelling of a signature is a second signature to
-    /// whatever remembers the ones it has seen. Whether the two numbers are
-    /// a signature at all is the verifier's to say.
+    /// so. Whether the two numbers are a signature at all is the verifier's
+    /// to say.
+    ///
+    /// One spelling does not make a signature the name of what it signs.
+    /// Where `r` and `s` hold, `r` and the curve's order less `s` do too, and
+    /// whoever sees the first works out the second. FIPS 186-5 takes both,
+    /// and so does every verifier here. Whatever remembers what it has seen
+    /// goes by what was signed.
     #[must_use]
     pub fn signature_from_der(self, der: &[u8]) -> Option<Vec<u8>> {
         let length = self.length();
