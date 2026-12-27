@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { s3 } from "../../../crates/lunarlight-files-s3/tests/s3.mjs";
+import { checked } from "../../../crates/lunarlight-files-s3/tests/stand_in.mjs";
 import { conform, heard, hello, overHttp, panicked, said, started } from "../../../crates/lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
@@ -51,7 +52,9 @@ try {
     return host;
   };
   const { port, gone } = await started(serve, (port) => hello(overHttp(port)));
-  said(await Promise.race([asked(port, { unwinds: false }), gone]));
+  // The stand-in is held to what S3 refuses before the host is held to it.
+  const failures = await checked();
+  said([...failures, ...(await Promise.race([asked(port, { unwinds: false }), gone]))]);
 } finally {
   host?.kill();
   bucket.end();
