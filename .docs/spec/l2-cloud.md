@@ -203,8 +203,16 @@ registries images and packages are published to; the others are in
   referrer listed twice and more than `Limits::referrers` are refused. A
   caller that asks for one artifact type has the registry asked to
   filter, and filters what it answers again; cosign's tag is asked only
-  for its own type. Nothing is fetched but those, and judging a
-  signature stays with the caller.
+  for its own type. Nothing is fetched but those.
+- The signatures kept beside an image (`Session::signatures`), fetched as
+  `Signed`: the layers of its referrers of a Sigstore bundle's type,
+  cosign's and in-toto's, and of the manifests under `sha256-<hex>.sig`
+  and `sha256-<hex>.att`, each told by its `SignedForm`. At most
+  `MOST_SIGNATURES` (64), of `MOST_SIGNATURES_BYTES` (64 MiB) together,
+  are fetched, and more are refused. `lunarlight-sigstore` judges them.
+  Whoever may push to the repository can cause that refusal, by adding
+  signatures until there are too many. The image is then not verified, and
+  the crate's README says what an operator does.
 - The `Content-Type` a manifest is answered with is read strictly by
   default, and leniently where the caller chooses that reading
   (`Registry::media`) for registries that write it otherwise. A

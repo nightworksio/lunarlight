@@ -15,11 +15,10 @@
 //!
 //! What a referrer is worth is the caller's to judge: nothing here reads a
 //! signature, and nothing is fetched but the listings and cosign's
-//! manifest.
-
-use std::fmt;
+//! manifest. [`Session::signatures`] fetches the signatures themselves.
 
 use lunarlight_http::{Flow, Request, Response, Step, encode_segment};
+use lunarlight_version::Tag;
 
 use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
@@ -49,43 +48,29 @@ impl Session {
     /// the one asked for.
     #[must_use]
     pub fn referrers(&mut self, subject: &Digest, artifact_type: Option<&str>) -> Referrers<'_> {
-        let mut path = format!("/referrers/{subject}");
-        if let Some(artifact_type) = artifact_type {
-            path.push_str("?artifactType=");
-            path.push_str(&encode_segment(artifact_type));
-        }
-        let most = self.registry().read_within().most_referrers();
-        let paging = Paging::linked(self, self.url(&path), most, media::OCI_INDEX);
+        let referring = Referring::new(self, subject, artifact_type);
         Referrers {
             session: self,
-            subject: subject.clone(),
-            artifact_type: artifact_type.map(str::to_owned),
-            stage: Stage::Listed(paging),
-            found: Vec::new(),
+            referring,
         }
     }
 }
 
 /// The flow of [`Session::referrers`]: every referrer, the listing's in its
 /// order, then cosign's.
+#[derive(Debug)]
 pub struct Referrers<'s> {
     session: &'s mut Session,
+    referring: Referring,
+}
+
+/// Listing what refers to one manifest.
+#[derive(Debug)]
+pub(crate) struct Referring {
     subject: Digest,
     artifact_type: Option<String>,
     stage: Stage,
     found: Vec<Descriptor>,
-}
-
-impl fmt::Debug for Referrers<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Referrers")
-            .field("session", &self.session)
-            .field("subject", &self.subject)
-            .field("artifact_type", &self.artifact_type)
-            .field("stage", &self.stage)
-            .field("found", &self.found)
-            .finish()
-    }
 }
 
 /// Where the flow is.
@@ -121,6 +106,16 @@ fn indexed(manifest: Manifest) -> Result<Vec<Descriptor>, Error> {
     }
 }
 
+/// The tag cosign keeps what it writes of `subject` under, ending in
+/// `kind`: `sig` or `att`. Cosign writes the whole of a digest's encoded
+/// part in it, which a tag holds of SHA-256's alone.
+pub(crate) fn cosign_tag(subject: &Digest, kind: &str) -> Option<Tag> {
+    if subject.algorithm() != Algorithm::Sha256 {
+        return None;
+    }
+    tag_of(&format!("{}.{kind}", schema_tag(subject))).ok()
+}
+
 /// The tag the referrers tag schema keeps the index of `subject`'s
 /// referrers under: its algorithm, a `-`, and its encoded part, cut to
 /// [`TAG_ENCODED`] characters.
@@ -142,7 +137,25 @@ fn signature(fetched: &Fetched) -> Descriptor {
     .referring(COSIGN_SIGNATURE, manifest.annotations().clone())
 }
 
-impl Referrers<'_> {
+impl Referring {
+    /// Listing the referrers of `subject`, of `artifact_type` where one is
+    /// asked for.
+    pub(crate) fn new(session: &Session, subject: &Digest, artifact_type: Option<&str>) -> Self {
+        let mut path = format!("/referrers/{subject}");
+        if let Some(artifact_type) = artifact_type {
+            path.push_str("?artifactType=");
+            path.push_str(&encode_segment(artifact_type));
+        }
+        let most = session.registry().read_within().most_referrers();
+        let paging = Paging::linked(session, session.url(&path), most, media::OCI_INDEX);
+        Self {
+            subject: subject.clone(),
+            artifact_type: artifact_type.map(str::to_owned),
+            stage: Stage::Listed(paging),
+            found: Vec::new(),
+        }
+    }
+
     /// Whether a referrer of `artifact_type` is one asked for.
     fn wanted(&self, artifact_type: Option<&str>) -> bool {
         self.artifact_type
@@ -152,7 +165,7 @@ impl Referrers<'_> {
 
     /// `listed`, those asked for kept, beside what was found, and no more
     /// than the registry's limits read.
-    fn keep(&mut self, listed: Vec<Descriptor>) -> Result<(), Error> {
+    fn keep(&mut self, session: &Session, listed: Vec<Descriptor>) -> Result<(), Error> {
         for descriptor in listed {
             if !self.wanted(descriptor.artifact_type()) {
                 continue;
@@ -166,20 +179,18 @@ impl Referrers<'_> {
             }
             self.found.push(descriptor);
         }
-        if self.found.len() > self.session.registry().read_within().most_referrers() {
+        if self.found.len() > session.registry().read_within().most_referrers() {
             return Err(Error::new(Kind::TooMany));
         }
         Ok(())
     }
 
-    /// Asks for cosign's signature where its type is asked for and the
-    /// subject is a SHA-256 digest: cosign writes the whole of a digest's
-    /// encoded part in its tag, which a tag holds of SHA-256's alone.
-    fn signed(&mut self) -> Step<Vec<Descriptor>> {
-        let sha256 = self.subject.algorithm() == Algorithm::Sha256;
-        match tag_of(&format!("{}.sig", schema_tag(&self.subject))) {
-            Ok(tag) if sha256 && self.wanted(Some(COSIGN_SIGNATURE)) => {
-                let reading = Reading::new(self.session, Err(tag), None);
+    /// Asks for cosign's signature where its type is asked for and it has a
+    /// tag of the subject.
+    fn signed(&mut self, session: &Session) -> Step<Vec<Descriptor>> {
+        match cosign_tag(&self.subject, "sig") {
+            Some(tag) if self.wanted(Some(COSIGN_SIGNATURE)) => {
+                let reading = Reading::new(session, Err(tag), None);
                 let first = reading.first();
                 self.stage = Stage::Signed(reading);
                 Step::Send(first)
@@ -187,50 +198,45 @@ impl Referrers<'_> {
             _ => Step::Done(std::mem::take(&mut self.found)),
         }
     }
-}
 
-impl Flow for Referrers<'_> {
-    type Output = Vec<Descriptor>;
-    type Error = Error;
-
-    fn start(&mut self) -> Request {
+    /// The request to send first.
+    pub(crate) fn first(&self) -> Request {
         match &self.stage {
             Stage::Listed(paging) => paging.start(),
             Stage::Tagged(reading) | Stage::Signed(reading) => reading.first(),
         }
     }
 
-    /// # Errors
-    ///
-    /// Where the registry answers a status that is neither a listing nor
-    /// `404`, a listing that is too long, not an index or pages to
-    /// another origin, a referrer it listed before, more referrers than
-    /// are read, or a manifest under cosign's tag that cannot be read.
-    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+    /// The referrers, or the request that comes before them.
+    pub(crate) fn answer(
+        &mut self,
+        session: &mut Session,
+        response: Response,
+    ) -> Result<Step<Vec<Descriptor>>, Error> {
         match &mut self.stage {
-            Stage::Listed(paging) => match paging.answer(self.session, response)? {
+            Stage::Listed(paging) => match paging.answer(session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
                 Step::Done(Some(listed)) => {
-                    self.keep(listed.into_entries())?;
-                    Ok(self.signed())
+                    self.keep(session, listed.into_entries())?;
+                    Ok(self.signed(session))
                 }
                 Step::Done(None) => {
                     let tag = tag_of(&schema_tag(&self.subject))?;
-                    let reading = Reading::new(self.session, Err(tag), None);
+                    let reading = Reading::new(session, Err(tag), None);
                     let first = reading.first();
                     self.stage = Stage::Tagged(reading);
                     Ok(Step::Send(first))
                 }
             },
-            Stage::Tagged(reading) => match reading.answer(self.session, response)? {
+            Stage::Tagged(reading) => match reading.answer(session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
-                Step::Done(None) => Ok(self.signed()),
+                Step::Done(None) => Ok(self.signed(session)),
                 Step::Done(Some(fetched)) => {
-                    self.keep(indexed(fetched.manifest().clone())?)?;
-                    Ok(self.signed())
+                    self.keep(session, indexed(fetched.manifest().clone())?)?;
+                    Ok(self.signed(session))
                 }
             },
-            Stage::Signed(reading) => match reading.answer(self.session, response)? {
+            Stage::Signed(reading) => match reading.answer(session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
                 Step::Done(None) => Ok(Step::Done(std::mem::take(&mut self.found))),
                 Step::Done(Some(fetched)) => {
@@ -240,12 +246,31 @@ impl Flow for Referrers<'_> {
                         .iter()
                         .any(|found| found.digest() == signature.digest())
                     {
-                        self.keep(vec![signature])?;
+                        self.keep(session, vec![signature])?;
                     }
                     Ok(Step::Done(std::mem::take(&mut self.found)))
                 }
             },
         }
+    }
+}
+
+impl Flow for Referrers<'_> {
+    type Output = Vec<Descriptor>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.referring.first()
+    }
+
+    /// # Errors
+    ///
+    /// Where the registry answers a status that is neither a listing nor
+    /// `404`, a listing that is too long, not an index or pages to
+    /// another origin, a referrer it listed before, more referrers than
+    /// are read, or a manifest under cosign's tag that cannot be read.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        self.referring.answer(self.session, response)
     }
 }
 

@@ -471,6 +471,15 @@ let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?
 // platform: the index the tag names, then the manifest it lists.
 ```
 
+`Session::signatures` fetches the signatures and attestations kept beside
+an image, which [`sigstore`](crypto.md#sigstore) verifies.
+
+An image with more than 64 of them is refused, and whoever may push to the
+repository can bring that about. Delete the surplus in the registry, and
+allow fewer to push; the
+[crate README](../../crates/lunarlight-oci/README.md#too-many-signatures)
+says what to do until then.
+
 See the [crate README](../../crates/lunarlight-oci/README.md) and
 [the spec](../spec/l2-cloud.md).
 

@@ -57,8 +57,12 @@ What is here:
   with `404`, the index the referrers tag schema keeps under
   `sha256-<hex>`; and beside either the signature cosign keeps under
   `sha256-<hex>.sig`, read as the referrer cosign writes where it keeps
-  one. Each is a `Descriptor`, and checking a signature stays with the
-  caller.
+  one. Each is a `Descriptor`.
+- `Signatures`, the signatures and attestations kept beside an image,
+  fetched: Sigstore's bundles, cosign's signatures and in-toto
+  attestations, of its referrers and under cosign's `.sig` and `.att`
+  tags. Each is a `Signed`, whose `SignedForm` says how
+  `lunarlight-sigstore` reads it. None is checked here.
 - `Catalog`, which `Registry::catalog` starts: every repository the
   registry's catalog names, page by page as `Tags` reads them, or its
   first page alone, with a token of the scope `registry:catalog:*`. A
@@ -80,6 +84,27 @@ is done by the client, such as `egress`'s `Egress::following` with its
 `Registry::redirects`, which follows a redirect only there and sends
 no credential along, or by the flow, where the client hands the redirect
 back. A blob redirected anywhere else is refused as `Kind::Redirected`.
+
+## Too many signatures
+
+`Signatures` refuses an image with more than `MOST_SIGNATURES`
+signatures and attestations, or more than `MOST_SIGNATURES_BYTES` of
+them, as `Kind::TooMany` and `Kind::TooLong`. It never judges by the
+first of them, since the one that counts may be the last.
+
+So whoever may push to the repository can keep an image from being
+verified, by adding signatures to it. They cannot have one verified that
+should not be. An operator who meets the refusal:
+
+- lists what is there with `Session::referrers` and reads the
+  `sha256-<hex>.sig` and `sha256-<hex>.att` tags;
+- deletes what they did not put there, in the registry, and takes the
+  right to push from whoever did;
+- until then, reads the signature they know by the digest of its
+  manifest, with `Session::manifest` and `Session::blob`, or copies
+  the image and that signature to a repository only they push to.
+
+## Bounds and secrets
 
 Every read is bounded by `Limits`, and a bound is raised to a number,
 never removed.

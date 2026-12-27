@@ -28,6 +28,22 @@ pub const EMPTY_JSON: &[u8] = b"{}";
 /// that a signature reads alike wherever it is kept.
 pub const COSIGN_SIGNATURE: &str = "application/vnd.dev.cosign.artifact.sig.v1+json";
 
+/// The artifact type cosign gives the attestations it keeps as a referrer,
+/// the type of an in-toto statement.
+pub const IN_TOTO: &str = "application/vnd.in-toto+json";
+
+/// The artifact type a Sigstore bundle is kept as a referrer under, which
+/// is its layer's media type too.
+pub const SIGSTORE_BUNDLE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
+
+/// The media type of a layer that holds what cosign signs of an image, the
+/// signature in the layer's annotations.
+pub const COSIGN_PAYLOAD: &str = "application/vnd.dev.cosign.simplesigning.v1+json";
+
+/// The media type of a layer that holds an attestation in an envelope of
+/// DSSE's.
+pub const DSSE_ENVELOPE: &str = "application/vnd.dsse.envelope.v1+json";
+
 /// The media type of a blob being uploaded, which says nothing of what it
 /// is: its manifest says that.
 pub const OCTET_STREAM: &str = "application/octet-stream";

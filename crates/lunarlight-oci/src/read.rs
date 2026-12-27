@@ -100,19 +100,10 @@ impl Session {
     /// [`Kind::TooLong`] where `size` is more than the registry's limits
     /// read of a blob.
     pub fn blob(&mut self, digest: &Digest, size: Option<u64>) -> Result<Blob<'_>, Error> {
-        let most = self.registry().read_within().most_blob();
-        let bound = match size.map(usize::try_from) {
-            Some(Ok(size)) if size <= most => size,
-            Some(_) => return Err(Error::new(Kind::TooLong)),
-            None => most,
-        };
-        let url = self.url(&format!("/blobs/{digest}"));
-        let following = Following::new(self, Method::Get, url, Some(bound));
+        let stored = Stored::new(self, digest, size)?;
         Ok(Blob {
             session: self,
-            following,
-            digest: digest.clone(),
-            size,
+            stored,
         })
     }
 }
@@ -580,9 +571,64 @@ impl Following {
 #[derive(Debug)]
 pub struct Blob<'s> {
     session: &'s mut Session,
+    stored: Stored,
+}
+
+/// Reading one blob.
+#[derive(Debug)]
+pub(crate) struct Stored {
     following: Following,
     digest: Digest,
     size: Option<u64>,
+}
+
+impl Stored {
+    /// Reading the blob `digest` addresses, `size` bytes long where a
+    /// descriptor says so, which must be no more than the registry's
+    /// limits read.
+    pub(crate) fn new(
+        session: &Session,
+        digest: &Digest,
+        size: Option<u64>,
+    ) -> Result<Self, Error> {
+        let most = session.registry().read_within().most_blob();
+        let bound = match size.map(usize::try_from) {
+            Some(Ok(size)) if size <= most => size,
+            Some(_) => return Err(Error::new(Kind::TooLong)),
+            None => most,
+        };
+        let url = session.url(&format!("/blobs/{digest}"));
+        Ok(Self {
+            following: Following::new(session, Method::Get, url, Some(bound)),
+            digest: digest.clone(),
+            size,
+        })
+    }
+
+    /// The request to send first.
+    pub(crate) fn first(&self) -> Request {
+        self.following.first()
+    }
+
+    /// The blob, or the request that comes before it, or nothing where the
+    /// registry has none.
+    pub(crate) fn answer(
+        &mut self,
+        session: &mut Session,
+        response: Response,
+    ) -> Result<Step<Option<Vec<u8>>>, Error> {
+        let response = match self.following.answer(session, response)? {
+            Answer::Send(request) => return Ok(Step::Send(request)),
+            Answer::Final(response) => response,
+        };
+        if response.status == status::NOT_FOUND {
+            return Ok(Step::Done(None));
+        }
+        let body = read_body(&response)?;
+        checked(body, self.size)?;
+        self.digest.check(body)?;
+        Ok(Step::Done(Some(body.to_vec())))
+    }
 }
 
 impl Flow for Blob<'_> {
@@ -590,7 +636,7 @@ impl Flow for Blob<'_> {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.following.first()
+        self.stored.first()
     }
 
     /// # Errors
@@ -602,17 +648,7 @@ impl Flow for Blob<'_> {
     /// no blob, or content that is not as long as its descriptor says or
     /// whose digest is not the one asked for.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        let response = match self.following.answer(self.session, response)? {
-            Answer::Send(request) => return Ok(Step::Send(request)),
-            Answer::Final(response) => response,
-        };
-        if response.status == status::NOT_FOUND {
-            return Ok(Step::Done(None));
-        }
-        let body = read_body(&response)?;
-        checked(body, self.size)?;
-        self.digest.check(body)?;
-        Ok(Step::Done(Some(body.to_vec())))
+        self.stored.answer(self.session, response)
     }
 }
 
