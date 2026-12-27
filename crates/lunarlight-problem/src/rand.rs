@@ -20,7 +20,7 @@ impl Explain for RandomError {
             &messages::rand_means(),
             &messages::rand_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
