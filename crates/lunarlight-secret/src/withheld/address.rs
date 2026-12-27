@@ -2,11 +2,8 @@
 
 use lunarlight_unicode::is_white_space;
 
-/// The shortest run that reads as a key where it stands as a path segment of its own.
-///
-/// Longer than any word or version a path is built from, and shorter than the keys
-/// and passkeys services put there: thirty-two hexadecimal digits is the usual shape.
-pub(crate) const KEY_LENGTH: usize = 20;
+use super::escaped::{read, written_at};
+use super::key::reads_as_key;
 
 /// Where a URL carries a login in front of its host: what stands before `://`, the
 /// login, and the rest of the value from its `@` on.
@@ -102,37 +99,110 @@ pub(super) fn path_and_tail(path: &str) -> (&str, &str) {
 
 /// Whether `url` opens with a scheme and its `://`, as a whole URL does.
 pub(super) fn has_scheme(url: &str) -> bool {
-    url.split_once("://").is_some_and(|(scheme, _)| {
-        scheme.starts_with(|first: char| first.is_ascii_alphabetic())
-            && scheme.chars().all(|character| {
-                character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
-            })
+    url.split_once("://")
+        .is_some_and(|(scheme, _)| is_scheme(scheme))
+}
+
+/// Whether `text` is written as a scheme is.
+fn is_scheme(text: &str) -> bool {
+    text.starts_with(|first: char| first.is_ascii_alphabetic())
+        && text.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
+        })
+}
+
+/// Where the login ends in `rest`, which stands for `standing` and follows an address's
+/// `://`: as it is written first, since a `/` that is percent-encoded is a part of a
+/// login, and then as it is read, where its `@` is percent-encoded.
+pub(super) fn login_written(rest: &str, standing: &str) -> Option<usize> {
+    login_ends(rest).or_else(|| {
+        let at = written_at(rest, login_ends(standing)?);
+        (!in_given(rest, at)).then_some(at)
     })
 }
 
-/// What follows the login of a URL written without its scheme, from its `@` on. A text
-/// that opens with a `/` is a path, whose `@` is its own.
-pub(super) fn login_without_scheme(url: &str) -> Option<&str> {
-    let (address, _) = path_and_tail(url);
-    let at = address.rfind('@').filter(|_| !url.starts_with('/'))?;
-    url.get(at..)
+/// Whether `at` is within the parameters of a segment of `address`, which are withheld as
+/// such: a percent-encoded `@` there closes no login.
+fn in_given(address: &str, at: usize) -> bool {
+    let (front, back) = address.split_at_checked(at).unwrap_or((address, ""));
+    let starts = front.rfind('/').map_or(0, |slash| slash.saturating_add(1));
+    let ends = back.find(['/', '?', '#']).unwrap_or(back.len());
+    let segment = address
+        .get(starts..at.saturating_add(ends))
+        .unwrap_or_default();
+    let (name, _) = name_and_given(segment);
+    at >= starts.saturating_add(name.len())
 }
 
-/// A `?` that was percent-encoded, so that a query stands in the path.
-const ENCODED_QUERY: &str = "%3F";
+/// What follows the login of a URL written without its scheme, from its `@` on.
+///
+/// A text that opens with a `/` is a path, whose `@` is its own, and so is an `@` past the
+/// first `/`, as in `packages/@scope/name`. A version after it makes a package of what
+/// stands in front, `name@1.2.3`, unless that holds a `:`.
+pub(super) fn login_without_scheme(url: &str) -> Option<&str> {
+    let at = login_written(url, &read(url))
+        .or_else(|| {
+            // A scheme with a slash too few, `https:/<login>@host`.
+            let (cut, rest) = url.split_at(cut_scheme(url)?);
+            Some(cut.len().saturating_add(login_written(rest, &read(rest))?))
+        })
+        .filter(|&at| at > 0)?;
+    let (login, rest) = url.split_at_checked(at)?;
+    let login = read(login);
+    let standing = read(rest);
+    let host = standing.strip_prefix('@')?;
+    let host = host.split(['/', '?', '#']).next().unwrap_or_default();
+    (!login.starts_with('/') && (login.contains(':') || !is_version(host))).then_some(rest)
+}
+
+/// Where the scheme `url` opens with ends, with any slashes after its `:`, or nothing
+/// where it opens with none.
+fn cut_scheme(url: &str) -> Option<usize> {
+    let (scheme, rest) = url.split_once(':')?;
+    let slashes = rest
+        .find(|character| !matches!(character, '/' | '\\'))
+        .unwrap_or(rest.len());
+    is_scheme(scheme).then(|| url.len().saturating_sub(rest.len()).saturating_add(slashes))
+}
+
+/// Whether `host` is a version, `1.2.3-rc.1` or `v2`, and no address of a machine.
+fn is_version(host: &str) -> bool {
+    let number = |label: &str| !label.is_empty() && label.bytes().all(|byte| byte.is_ascii_digit());
+    let labels: Vec<&str> = host.strip_prefix('v').unwrap_or(host).split('.').collect();
+    let address = !host.starts_with('v') && labels.len() == 4 && labels.iter().copied().all(number);
+    let opens = labels.first().copied().is_some_and(number);
+    let rest = labels.iter().skip(1).all(|label| {
+        !label.is_empty()
+            && label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-'))
+    });
+    opens && rest && !address
+}
+
+/// What opens the parameters of a segment beside a `;`: a `;`, a `?` and a `#` that were
+/// percent-encoded, so that what follows stands in the path.
+const ENCODED_OPENERS: [&str; 3] = ["%3B", "%3F", ENCODED_FRAGMENT];
+
+/// A `#` that was percent-encoded.
+const ENCODED_FRAGMENT: &str = "%23";
 
 /// A path segment's name, and the parameters it is given with what opens them: from the
-/// first `;`, or `?` that is percent-encoded, where a `=` stands somewhere after it.
-/// Without them the name is the whole segment.
+/// first `;`, or `;`, `?` or `#` that is percent-encoded, where a `=` stands somewhere
+/// after it, or where a key stands after such a `#`. Without them the name is the whole
+/// segment.
 pub(super) fn name_and_given(segment: &str) -> (&str, &str) {
     segment
         .char_indices()
         .map(|(at, _)| segment.split_at(at))
         .find(|(_, given)| !opener(given).is_empty())
         .filter(|(_, given)| {
+            let opens = opener(given);
+            let held = given.get(opens.len()..).unwrap_or_default();
             ["=", "%3D", "%3d"]
                 .iter()
-                .any(|equals| given.contains(equals))
+                .any(|equals| held.contains(equals))
+                || opens == ENCODED_FRAGMENT && reads_as_key(&read(held))
         })
         .unwrap_or((segment, ""))
 }
@@ -143,33 +213,11 @@ pub(super) fn opener(given: &str) -> &str {
         return ";";
     }
     given
-        .get(..ENCODED_QUERY.len())
-        .filter(|start| start.eq_ignore_ascii_case(ENCODED_QUERY))
+        .get(..ENCODED_FRAGMENT.len())
+        .filter(|start| {
+            ENCODED_OPENERS
+                .iter()
+                .any(|opens| start.eq_ignore_ascii_case(opens))
+        })
         .unwrap_or_default()
-}
-
-/// Whether a path segment reads as a key rather than as a name: long, and built only
-/// of letters and digits and carrying both, or [`mixed`].
-pub(super) fn reads_as_key(segment: &str) -> bool {
-    mixed(segment)
-        || segment.len() >= KEY_LENGTH
-            && segment.bytes().all(|byte| byte.is_ascii_alphanumeric())
-            && segment.bytes().any(|byte| byte.is_ascii_digit())
-            && segment.bytes().any(|byte| byte.is_ascii_alphabetic())
-}
-
-/// Whether `text` is a key by the letters it mixes: long, with an upper-case letter, a
-/// lower-case one and a digit, and between them `-`, `_` and `:` at the most.
-///
-/// The address of a chat's webhook ends in such a token, and a bot's token stands in
-/// its path as `bot<id>:<token>`. A slug, a date, a UUID and a hash are written in one
-/// case and are none.
-pub(super) fn mixed(text: &str) -> bool {
-    text.len() >= KEY_LENGTH
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"-_:".contains(&byte))
-        && text.bytes().any(|byte| byte.is_ascii_uppercase())
-        && text.bytes().any(|byte| byte.is_ascii_lowercase())
-        && text.bytes().any(|byte| byte.is_ascii_digit())
 }

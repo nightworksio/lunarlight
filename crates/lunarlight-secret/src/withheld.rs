@@ -39,8 +39,10 @@
 //! message that is kept to be told in another language is a [`QuotedSaid`], for the
 //! same reason.
 
-pub(crate) mod address;
+mod address;
+mod escaped;
 mod jwt;
+pub(crate) mod key;
 pub(crate) mod names;
 mod quoted;
 mod said;
@@ -292,10 +294,10 @@ impl<'a> Withholder<'a> {
     }
 
     /// The same value with what follows its `#` withheld where it holds a parameter or is
-    /// a key by the letters it mixes.
+    /// a key.
     fn without_parameters(&self, value: &str) -> String {
         match value.split_once('#') {
-            Some((address, fragment)) if fragment.contains('=') || address::mixed(fragment) => {
+            Some((address, fragment)) if holds_a_credential(fragment) => {
                 format!("{address}#{}", self.marker)
             }
             _ => value.to_owned(),
@@ -309,19 +311,28 @@ impl<'a> Withholder<'a> {
 
     /// The same value with the login in front of every host in it withheld, or the
     /// value itself where there is none.
+    ///
+    /// An address inside another's path may be percent-encoded, and so may the `@` that
+    /// closes a login, so each is found in what the value stands for, and what is not
+    /// withheld is kept as it is written.
     fn without_logins(&self, value: &str) -> String {
         let mut shown = String::with_capacity(value.len());
-        let mut rest = value;
-        while let Some((before, after)) = rest.split_once("://") {
-            shown.push_str(before);
-            shown.push_str("://");
-            rest = match address::login_ends(after).and_then(|at| after.get(at..)) {
-                Some(host) => {
-                    shown.push_str(self.marker);
-                    host
-                }
-                None => after,
-            };
+        let whole = escaped::read(value);
+        let (mut rest, mut standing) = (value, whole.as_str());
+        while let Some((before, after)) = standing.split_once("://") {
+            standing = after;
+            let opens = before.len().saturating_add("://".len());
+            let (front, back) = rest.split_at(escaped::written_at(rest, opens));
+            shown.push_str(front);
+            rest = back;
+            if let Some(at) = address::login_written(rest, standing) {
+                let (login, host) = rest.split_at(at);
+                shown.push_str(self.marker);
+                standing = standing
+                    .get(escaped::read(login).len()..)
+                    .unwrap_or_default();
+                rest = host;
+            }
         }
         shown.push_str(rest);
         shown
@@ -329,6 +340,9 @@ impl<'a> Withholder<'a> {
 
     /// `path`, with its query and its fragment, with every segment that is a key
     /// withheld.
+    ///
+    /// A segment is read by what it stands for, so `bot<id>%3A<token>` is the key that
+    /// `bot<id>:<token>` is, and is withheld as it is written.
     fn without_keys(&self, path: &str) -> String {
         let (path, tail) = address::path_and_tail(path);
         let path = self.without_tokens(path);
@@ -337,17 +351,60 @@ impl<'a> Withholder<'a> {
             .split('/')
             .map(|segment| {
                 let (name, given) = address::name_and_given(segment);
-                let named = names::names_a_key(name);
-                let keyed = (after_a_name && !named) || address::reads_as_key(name);
-                after_a_name = named;
-                if keyed && !name.is_empty() && !self.already_withheld(name) {
-                    format!("{}{given}", self.marker)
-                } else {
-                    segment.to_owned()
+                // What follows a credential's name is the credential, whole.
+                if after_a_name && !names::names_a_key(name) {
+                    after_a_name = false;
+                    return format!("{}{given}", self.withheld_piece(name));
                 }
+                let shown = self.without_pieces(name, &mut after_a_name);
+                format!("{shown}{given}")
             })
             .collect();
         format!("{}{tail}", segments.join("/"))
+    }
+
+    /// `name`, a segment's, with every part of it that is a key withheld. A `/` that is
+    /// percent-encoded parts it as one does a path, and `after_a_name` is whether the
+    /// part in front names a credential.
+    fn without_pieces(&self, name: &str, after_a_name: &mut bool) -> String {
+        let mut shown = String::with_capacity(name.len());
+        let mut rest = name;
+        loop {
+            let slash = ["%2F", "%2f"]
+                .iter()
+                .filter_map(|slash| rest.find(slash))
+                .min();
+            let (piece, back) = rest.split_at(slash.unwrap_or(rest.len()));
+            let standing = escaped::read(piece);
+            let named = names::names_a_key(&standing);
+            let keyed = *after_a_name && !named || self.holds_key(&standing);
+            *after_a_name = named;
+            if keyed {
+                shown.push_str(&self.withheld_piece(piece));
+            } else {
+                shown.push_str(piece);
+            }
+            let Some((slash, after)) = back.split_at_checked("%2F".len()) else {
+                return shown;
+            };
+            shown.push_str(slash);
+            rest = after;
+        }
+    }
+
+    /// `piece` of a path, a credential, withheld, or as it is where it is empty or an
+    /// earlier pass withheld it.
+    fn withheld_piece(&self, piece: &str) -> String {
+        if self.already_withheld(&escaped::read(piece)) {
+            piece.to_owned()
+        } else {
+            self.marker.to_owned()
+        }
+    }
+
+    /// Whether `name` reads as a key, or holds a JWT.
+    fn holds_key(&self, name: &str) -> bool {
+        key::reads_as_key(name) || self.without_tokens(name) != name
     }
 
     /// `path`, with its query and its fragment, with the parameters of each of its
@@ -554,6 +611,12 @@ impl Withholder<'_> {
         shown.push_str(text.get(at..).unwrap_or_default());
         shown
     }
+}
+
+/// Whether `fragment`, read by what it stands for, holds a parameter or is a key.
+fn holds_a_credential(fragment: &str) -> bool {
+    let standing = escaped::read(fragment);
+    standing.contains('=') || key::reads_as_key(&standing)
 }
 
 /// `value` with its path as `shown` answers it, where it is an address with a path.

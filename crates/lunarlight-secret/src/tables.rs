@@ -13,7 +13,7 @@ use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::address::KEY_LENGTH;
+use crate::withheld::key::KEY_LENGTH;
 use crate::withheld::names::{SECRET_HEADERS, SEGMENT_WORDS};
 use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
 

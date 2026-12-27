@@ -199,7 +199,7 @@ fn is_credential(word: &str) -> bool {
 /// The words of a path segment, each written in one case or with a capital first: what
 /// stands between digits, separators and changes of case, so `APIKeys2` is `API` and
 /// `Keys`. A letter outside ASCII is part of a word, and has no case here.
-fn segment_words(segment: &str) -> Vec<&str> {
+pub(super) fn segment_words(segment: &str) -> Vec<&str> {
     let mut words = Vec::new();
     let mut rest = segment;
     while let Some(at) =
