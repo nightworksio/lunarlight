@@ -2,6 +2,7 @@ use std::error::Error as _;
 
 use lunarlight_crypto::Algorithm;
 use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_said::Says;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -93,4 +94,17 @@ fn what_the_verifier_or_the_store_said_is_beneath() {
     let said = format!("the store did not do what it was asked: {store}");
     assert_eq!(error.to_string(), said);
     assert_eq!(error.source().unwrap().to_string(), store.to_string());
+}
+
+#[test]
+fn what_is_said_has_an_id() {
+    assert_eq!(Kind::Freeze.said().id(), "tuf.kind.freeze");
+    assert_eq!(File::Delegated.said().id(), "tuf.file.delegated");
+
+    let expired = Error::from(Kind::Freeze);
+    assert_eq!(expired.said().id(), "tuf.kind.freeze");
+    assert_eq!(expired.about(File::Root).said().id(), "tuf.of_file");
+    assert_eq!(Error::status_of(503).said().id(), "http.answer.status");
+    let store = Error::from(StoreError::unavailable("it is away"));
+    assert_eq!(store.about(File::Root).said().id(), "tuf.because");
 }

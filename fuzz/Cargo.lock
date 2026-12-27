@@ -1791,6 +1791,7 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-store",
 ]

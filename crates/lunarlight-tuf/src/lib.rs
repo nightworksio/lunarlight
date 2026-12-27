@@ -143,6 +143,9 @@ mod error;
 mod kept;
 mod key;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod once;
 #[cfg(feature = "problem")]
 mod problem;
@@ -160,3 +163,12 @@ pub use limits::{
 pub use renewed::Renewed;
 pub use repository::Repository;
 pub use roles::Target;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why the files of a repository were not taken into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

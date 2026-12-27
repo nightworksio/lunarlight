@@ -1,10 +1,11 @@
 //! Why a repository's files were not taken.
 
-use std::fmt;
-
 use lunarlight_crypto::CryptoError;
 use lunarlight_http::{ServiceAnswer, UnansweredKind};
+use lunarlight_said::Message;
 use lunarlight_store::StoreError;
+
+use crate::messages;
 
 /// What was wrong.
 ///
@@ -96,33 +97,33 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadUrl => "the repository's address is not one files are below",
-            Self::Malformed => "it is not the JSON its role is written as",
-            Self::SpecVersion => "it is written by a version of the specification that is not read",
-            Self::KeyId => "a key is listed under an id that is not its hash",
-            Self::Signature => "too few of the role's keys signed it",
-            Self::Unverifiable => "one of its signatures could not be checked",
-            Self::Rollback => "it is older than what was trusted before",
-            Self::Freeze => "it has expired",
-            Self::Mix => "it is not the one that is listed",
-            Self::TooLong => "it is longer than is read",
-            Self::TooManyRoots => {
-                "more roots follow than are followed at a time; those followed are kept, and the next renewal goes on from there"
-            }
-            Self::TooManyRoles => "more roles were asked about the target than are at a time",
-            Self::BadPath => "its path has an empty part, a `.`, a `..` or a backslash",
-            Self::NoTarget => "no role that is trusted with the path lists it",
-            Self::WrongTarget => "its bytes are not of the length and the hashes it is listed with",
-            Self::UnknownHash => "it is listed with no hash that is computed here",
-            Self::Answered => "the repository answered with a status that is no file",
-            Self::Unanswered(_) => "nothing answered",
-            Self::Store => "the store did not do what it was asked",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::BadUrl => messages::kind_bad_url(),
+            Self::Malformed => messages::kind_malformed(),
+            Self::SpecVersion => messages::kind_spec_version(),
+            Self::KeyId => messages::kind_key_id(),
+            Self::Signature => messages::kind_signature(),
+            Self::Unverifiable => messages::kind_unverifiable(),
+            Self::Rollback => messages::kind_rollback(),
+            Self::Freeze => messages::kind_freeze(),
+            Self::Mix => messages::kind_mix(),
+            Self::TooLong => messages::kind_too_long(),
+            Self::TooManyRoots => messages::kind_too_many_roots(),
+            Self::TooManyRoles => messages::kind_too_many_roles(),
+            Self::BadPath => messages::kind_bad_path(),
+            Self::NoTarget => messages::kind_no_target(),
+            Self::WrongTarget => messages::kind_wrong_target(),
+            Self::UnknownHash => messages::kind_unknown_hash(),
+            Self::Answered => messages::kind_answered(),
+            Self::Unanswered(_) => messages::kind_unanswered(),
+            Self::Store => messages::kind_store(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Which of a repository's files an [`Error`] is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -158,18 +159,20 @@ impl File {
     }
 }
 
-impl fmt::Display for File {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Root => "the root",
-            Self::Timestamp => "the timestamp",
-            Self::Snapshot => "the snapshot",
-            Self::Targets => "the targets file",
-            Self::Delegated => "a delegated targets file",
-            Self::Target => "the target",
-        })
+impl File {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Root => messages::file_root(),
+            Self::Timestamp => messages::file_timestamp(),
+            Self::Snapshot => messages::file_snapshot(),
+            Self::Targets => messages::file_targets(),
+            Self::Delegated => messages::file_delegated(),
+            Self::Target => messages::file_target(),
+        }
     }
 }
+
+lunarlight_said::says!(File);
 
 /// Whose own reason an error has beneath it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -294,21 +297,23 @@ impl From<StoreError> for Error {
     }
 }
 
-/// The file, the reason, then what the repository, the verifier or the
-/// store said.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    /// The file, the reason, then what the repository, the verifier or the
+    /// store said.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.answered.around(&self.kind);
         if let Some(file) = self.file {
-            write!(f, "{file}: ")?;
+            said = messages::of_file(&file, &said).into_owned();
         }
-        self.answered.fmt_after(&self.kind, f)?;
         match self.beneath.as_deref() {
-            Some(Beneath::Crypto(error)) => write!(f, ": {error}"),
-            Some(Beneath::Store(error)) => write!(f, ": {error}"),
-            None => Ok(()),
+            Some(Beneath::Crypto(error)) => messages::because(&said, error).into_owned(),
+            Some(Beneath::Store(error)) => messages::because(&said, error).into_owned(),
+            None => said,
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

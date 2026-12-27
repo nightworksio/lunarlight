@@ -1,0 +1,204 @@
+# Why the files of a repository were not taken. A repository hands out files, each
+# signed, and a target is a file it is there for.
+
+# What was wrong.
+
+[kind.bad_url]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "the repository's address is not one files are below"
+
+[kind.malformed]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files. A role is who may sign which files, and the root says who has each."
+message = "it is not the JSON its role is written as"
+
+[kind.spec_version]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files."
+message = "it is written by a version of the specification that is not read"
+
+[kind.key_id]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files. A hash is a short text by which something is known."
+message = "a key is listed under an id that is not its hash"
+
+[kind.signature]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files. A role is who may sign which files, and the root says who has each."
+message = "too few of the role's keys signed it"
+
+[kind.unverifiable]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files."
+message = "one of its signatures could not be checked"
+
+[kind.rollback]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files."
+message = "it is older than what was trusted before"
+
+[kind.freeze]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files."
+message = "it has expired"
+
+[kind.mix]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files."
+message = "it is not the one that is listed"
+
+[kind.too_long]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files."
+message = "it is longer than is read"
+
+[kind.too_many_roots]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each. A renewal fetches what is new."
+message = "more roots follow than are followed at a time; those followed are kept, and the next renewal goes on from there"
+
+[kind.too_many_roles]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each."
+message = "more roles were asked about the target than are at a time"
+
+[kind.bad_path]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of the path of a target."
+message = "its path has an empty part, a `.`, a `..` or a backslash"
+
+[kind.no_target]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each. It is said of a target."
+message = "no role that is trusted with the path lists it"
+
+[kind.wrong_target]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of a target. A hash is a short text by which something is known."
+message = "its bytes are not of the length and the hashes it is listed with"
+
+[kind.unknown_hash]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is said of one of its files. A hash is a short text by which something is known."
+message = "it is listed with no hash that is computed here"
+
+[kind.answered]
+note = "A repository hands out files, each signed, and a target is a file it is there for. The status is the number it answered with."
+message = "the repository answered with a status that is no file"
+
+[kind.unanswered]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "nothing answered"
+
+[kind.store]
+note = "A repository hands out files, each signed, and a target is a file it is there for. The store is where its files are kept."
+message = "the store did not do what it was asked"
+
+# The file it is about, and what the verifier or the store said.
+
+[file.root]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each. It opens a sentence that says what is wrong with the file."
+message = "the root"
+
+[file.timestamp]
+note = "A repository hands out files, each signed, and a target is a file it is there for. The timestamp says which snapshot is the latest. It opens a sentence that says what is wrong with the file."
+message = "the timestamp"
+
+[file.snapshot]
+note = "A repository hands out files, each signed, and a target is a file it is there for. The snapshot says which targets files there are. It opens a sentence that says what is wrong with the file."
+message = "the snapshot"
+
+[file.targets]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It opens a sentence that says what is wrong with the file."
+message = "the targets file"
+
+[file.delegated]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It is the targets file of somebody another one trusts. It opens a sentence that says what is wrong with the file."
+message = "a delegated targets file"
+
+[file.target]
+note = "A repository hands out files, each signed, and a target is a file it is there for. It opens a sentence that says what is wrong with the file."
+message = "the target"
+
+[of_file]
+note = "A repository hands out files, each signed, and a target is a file it is there for. The file is one of the messages under `file`. The fault is a message of its own."
+message = "{$file}: {$fault}"
+arguments.file = { kind = "message", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[because]
+note = "A repository hands out files, each signed, and a target is a file it is there for. The fault is a message of its own. The reason is one too."
+message = "{$fault}: {$reason}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.means]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Nothing of it was taken, and what was trusted before is trusted still."
+
+[explained.bad_url.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The repository's address cannot be asked."
+
+[explained.bad_url.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Write it as `https://`, a host and any path, with no login, query or fragment."
+
+[explained.unanswered.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The repository did not hand over a file."
+
+[explained.unanswered.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Try again later, and check the repository's address where it goes on."
+
+[explained.freeze.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The repository's files have expired."
+
+[explained.freeze.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Check this machine's clock. Where it is right, whoever keeps the repository has not renewed it, or newer files are kept from this machine."
+
+[explained.too_many_roots.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each."
+message = "The root this machine trusts is many roots behind."
+
+[explained.too_many_roots.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each."
+message = "Renew again: those that were followed are kept, and it goes on from there."
+
+[explained.unverifiable.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "A signature of the repository could not be checked."
+
+[explained.unverifiable.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A verifier is the part of the application that checks signatures."
+message = "Hand in a verifier that checks the algorithm the detail names."
+
+[explained.bad_path.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The path is not one a target can have."
+
+[explained.bad_path.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Write it with a `/` between its parts, and none of them empty, `.` or `..`."
+
+[explained.no_target.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The repository has no such target."
+
+[explained.no_target.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Check the target's path."
+
+[explained.too_large.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The repository has more than is read."
+
+[explained.too_large.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Raise the limit where the repository is one you know to be that large."
+
+[explained.unread.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "The repository is not written as is read here."
+
+[explained.unread.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for. A role is who may sign which files, and the root says who has each."
+message = "Tell whoever keeps it, and take a later first root where the one handed in is refused."
+
+[explained.untrusted.what]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "What the repository handed over is not what its keys signed last."
+
+[explained.untrusted.todo]
+note = "A repository hands out files, each signed, and a target is a file it is there for."
+message = "Try again later. Where it goes on, do not use what it hands over, and tell whoever keeps it."

@@ -2,10 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that a file was refused.
-const REFUSED: &str = "Nothing of it was taken, and what was trusted before is trusted still.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -14,47 +11,47 @@ impl Explain for Error {
         }
         let (what, todo) = match self.reason() {
             Kind::BadUrl => (
-                "The repository's address cannot be asked.",
-                "Write it as `https://`, a host and any path, with no login, query or fragment.",
+                messages::explained_bad_url_what(),
+                messages::explained_bad_url_todo(),
             ),
             Kind::Answered | Kind::Unanswered(_) => (
-                "The repository did not hand over a file.",
-                "Try again later, and check the repository's address where it goes on.",
+                messages::explained_unanswered_what(),
+                messages::explained_unanswered_todo(),
             ),
             Kind::Freeze => (
-                "The repository's files have expired.",
-                "Check this machine's clock. Where it is right, whoever keeps the repository has not renewed it, or newer files are kept from this machine.",
+                messages::explained_freeze_what(),
+                messages::explained_freeze_todo(),
             ),
             Kind::TooManyRoots => (
-                "The root this machine trusts is many roots behind.",
-                "Renew again: those that were followed are kept, and it goes on from there.",
+                messages::explained_too_many_roots_what(),
+                messages::explained_too_many_roots_todo(),
             ),
             Kind::Unverifiable => (
-                "A signature of the repository could not be checked.",
-                "Hand in a verifier that checks the algorithm the detail names.",
+                messages::explained_unverifiable_what(),
+                messages::explained_unverifiable_todo(),
             ),
             Kind::BadPath => (
-                "The path is not one a target can have.",
-                "Write it with a `/` between its parts, and none of them empty, `.` or `..`.",
+                messages::explained_bad_path_what(),
+                messages::explained_bad_path_todo(),
             ),
             Kind::NoTarget => (
-                "The repository has no such target.",
-                "Check the target's path.",
+                messages::explained_no_target_what(),
+                messages::explained_no_target_todo(),
             ),
             Kind::TooLong | Kind::TooManyRoles => (
-                "The repository has more than is read.",
-                "Raise the limit where the repository is one you know to be that large.",
+                messages::explained_too_large_what(),
+                messages::explained_too_large_todo(),
             ),
             Kind::Malformed | Kind::SpecVersion | Kind::KeyId | Kind::UnknownHash => (
-                "The repository is not written as is read here.",
-                "Tell whoever keeps it, and take a later first root where the one handed in is refused.",
+                messages::explained_unread_what(),
+                messages::explained_unread_todo(),
             ),
             _ => (
-                "What the repository handed over is not what its keys signed last.",
-                "Try again later. Where it goes on, do not use what it hands over, and tell whoever keeps it.",
+                messages::explained_untrusted_what(),
+                messages::explained_untrusted_todo(),
             ),
         };
-        Problem::new(code, what, REFUSED, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_means(), &todo).detailed(self)
     }
 }
 
@@ -63,6 +60,8 @@ mod tests {
     use lunarlight_store::StoreError;
 
     use super::*;
+
+    const REFUSED: &str = "Nothing of it was taken, and what was trusted before is trusted still.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

@@ -30,6 +30,8 @@ lunarlight-http.workspace = true
 # A stranger's JSON read within bounds, each key of an object once.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A URL as a request takes one.
 lunarlight-secret.workspace = true
 # The port the files trusted last are kept through.
