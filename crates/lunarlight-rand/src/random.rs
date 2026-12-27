@@ -6,7 +6,9 @@
 //! single implementation. Synchronous, because randomness is: there is
 //! nothing to await.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 lunarlight_port::port! {
     /// A source of cryptographically unpredictable bytes.
@@ -76,15 +78,15 @@ impl RandomError {
     }
 }
 
-impl fmt::Display for RandomError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl RandomError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unavailable { detail } => {
-                write!(formatter, "the host gave no random bytes: {detail}")
-            }
+            Self::Unavailable { detail } => messages::unavailable(detail),
         }
     }
 }
+
+lunarlight_said::says!(RandomError);
 
 impl std::error::Error for RandomError {}
 
@@ -201,6 +203,11 @@ mod tests {
             "the host gave no random bytes: no source"
         );
         assert_eq!(nothing().kind(), "unavailable");
+        // What the host said is for whoever runs it, and in no JSON.
+        assert_eq!(
+            lunarlight_said::Says::said(&nothing()).json(),
+            r#"{"id":"rand.unavailable","arguments":{"reason":null}}"#
+        );
         let error: Box<dyn std::error::Error> = Box::new(nothing());
         assert!(error.source().is_none());
     }

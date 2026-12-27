@@ -55,6 +55,9 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod draw;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod random;
 #[cfg(feature = "system")]
 mod system;
@@ -65,3 +68,12 @@ pub use random::{Random, RandomError};
 #[cfg(feature = "system")]
 pub use system::SystemRandom;
 pub use undrawn::Undrawn;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// what a source of random bytes answers with into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

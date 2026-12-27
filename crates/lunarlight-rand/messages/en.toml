@@ -1,0 +1,7 @@
+# Why no random bytes were drawn. A host is the machine or the service a program
+# runs on, and makes them.
+
+[unavailable]
+note = "Random bytes are what a secret is made of, so that nobody can guess it. The reason is what the host said, in English."
+message = "the host gave no random bytes: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }

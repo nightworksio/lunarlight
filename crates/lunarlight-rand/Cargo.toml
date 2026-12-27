@@ -27,6 +27,8 @@ js = ["system"]
 [dependencies]
 # The forwards of `Random`, written by its macro.
 lunarlight-port.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [target.'cfg(not(all(target_family = "wasm", target_os = "unknown")))'.dependencies]
 getrandom = { workspace = true, optional = true }
