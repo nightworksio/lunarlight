@@ -51,14 +51,14 @@ pub fn greeted(name: &str) -> String {
 const PAGE: &str = r#"<!doctype html>
 <title>Notes</title>
 <link rel="stylesheet" href="/style.css">
-<link rel="preload" as="fetch" crossorigin href="/notes_bg.wasm">
-<link rel="modulepreload" href="/notes_glue.js">
+<link rel="preload" as="fetch" crossorigin href="/assets/notes_bg.wasm">
+<link rel="modulepreload" href="/assets/notes_glue.js">
 <p id="greeting"></p>
-<script type="module" src="/greet.js"></script>
+<script type="module" src="/assets/greet.js"></script>
 "#;
 
 /// The page's own script, which finds the app started.
-const GREET: &str = r#"import { greeted } from "/notes.js";
+const GREET: &str = r#"import { greeted } from "/assets/notes.js";
 document.getElementById("greeting").textContent = greeted("you");
 "#;
 
@@ -114,7 +114,8 @@ fn built(scratch: &Scratch, at: &str, out: &Path) -> BTreeMap<String, Vec<u8>> {
         .args(["--package", "notes-page", "--name", "notes"])
         .args(["--directory", at, "--page", &of("web/index.html")])
         .args(["--asset", &of("web/style.css")])
-        .args(["--asset", &of("web/greet.js")])
+        .args(["--under", "/assets/"])
+        .args(["--asset", &format!("/assets/greet.js={at}/web/greet.js")])
         .args(["--file", &of("web/robots.txt")])
         .args(["--budget", "40000", "--tools", "tools", "--out"])
         .arg(out)

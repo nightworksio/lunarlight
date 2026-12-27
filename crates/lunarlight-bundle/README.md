@@ -46,6 +46,10 @@ that names one of the app's is refused.
 `wasm-bindgen` that loads it. The start names both, and a page may have
 them fetched ahead: the one by `preload`, the other by `modulepreload`.
 
+With `--under /assets/` the scripts and the module are below that path, and
+the page names them there, `/assets/notes.js`. Any other file is where its
+own `--asset` or `--file` says: `--asset /assets/style.css=web/style.css`.
+
 ## What it writes
 
 - `index.html`, each file by its name with its hash, and each one that is

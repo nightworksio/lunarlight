@@ -35,6 +35,9 @@ pub struct Parts {
     /// What the app is called: its page writes the script that starts it as
     /// `/name.js`.
     pub name: String,
+    /// The directory its scripts and its module are served from, `assets` for
+    /// `/assets/name.js`: beside the page where it is empty.
+    pub under: String,
     /// The module, bound and shrunk.
     pub module: Vec<u8>,
     /// The JavaScript that loads it, as `wasm-bindgen --target web` writes
@@ -192,23 +195,28 @@ impl Made {
     /// that starts them, each with the name of the one before it written in.
     fn app(&mut self, parts: &Parts) -> Result<App, Failed> {
         let name = &parts.name;
+        let at = |file: &str| match parts.under.as_str() {
+            "" => format!("/{file}"),
+            under => format!("/{under}/{file}"),
+        };
         let module = format!("{name}_bg.wasm");
         let hashed = hashed_name(&module, &parts.module);
         let mut glue = renamed(&parts.glue, &module, &hashed).ok_or_else(|| {
             let why = format!("the glue names no `{module}`, which it loads");
             Failed::at(Step::Name, why)
         })?;
-        let module = self.hashed(&format!("/{module}"), &parts.module)?;
+        let module = self.hashed(&at(&module), &parts.module)?;
         for (path, bytes) in &parts.snippets {
             let file = path.rsplit_once('/').map_or(path.as_str(), |(_, it)| it);
             let hashed = hashed_name(file, bytes);
             glue = imported(&glue, path, &hashed);
-            self.once(&format!("/{hashed}"), Keeping::Year, bytes)?;
+            self.once(&at(&hashed), Keeping::Year, bytes)?;
         }
-        let beside = hashed_name(&format!("{name}_glue.js"), glue.as_bytes());
-        let glue = self.hashed(&format!("/{name}_glue.js"), glue.as_bytes())?;
+        let file = format!("{name}_glue.js");
+        let beside = hashed_name(&file, glue.as_bytes());
+        let glue = self.hashed(&at(&file), glue.as_bytes())?;
         let start = starting(&beside);
-        let start = self.hashed(&format!("/{name}.js"), start.as_bytes())?;
+        let start = self.hashed(&at(&format!("{name}.js")), start.as_bytes())?;
         Ok(App {
             start,
             glue,

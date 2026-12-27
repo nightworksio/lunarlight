@@ -207,6 +207,22 @@ fn a_crate_is_built_into_the_files_a_server_serves() {
 }
 
 #[test]
+fn an_app_under_a_directory_is_written_and_served_there() {
+    let stage = Stage::new("bundle-under");
+    let page = PAGE.replace("/notes.js", "/assets/notes.js");
+    stage.0.write("web/index.html", page).unwrap();
+    let (code, _, wrong) = stage.build(&["--under", "/assets/"]);
+    assert_eq!((code, wrong.as_str()), (Some(0), ""));
+    let names: Vec<String> = listed(&stage).names().map(str::to_owned).collect();
+    let there = names.iter().filter(|name| name.starts_with("assets/"));
+    let there: Vec<&String> = there.collect();
+    assert!(there.len() >= 4, "{names:?}");
+    for name in there {
+        assert!(stage.holds(&format!("dist/{name}")), "{name}");
+    }
+}
+
+#[test]
 fn a_path_that_is_written_from_the_directory_of_the_build_is_read_from_there() {
     let stage = Stage::new("bundle-relative");
     let build = [

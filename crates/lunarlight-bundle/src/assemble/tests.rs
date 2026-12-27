@@ -6,6 +6,7 @@ fn parts() -> Parts {
     let bytes = |text: &str| text.as_bytes().to_vec();
     Parts {
         name: "notes".to_owned(),
+        under: String::new(),
         module: b"\0asm\x01\0\0\0".to_vec(),
         glue: concat!(
             "import * as a from './snippets/x-1/inline0.js';\n",
@@ -237,6 +238,48 @@ fn a_script_of_the_page_s_own_names_what_it_loads_and_may_start_the_app() {
     });
     let said = "scripts name each other, so none has its hash first: `/a.js`, `/b.js`";
     assert_eq!((step, why.as_str()), (Step::Name, said));
+}
+
+#[test]
+fn an_app_under_a_directory_is_named_there_and_kept_for_good() {
+    let mut parts = parts();
+    parts.under = "static/app".to_owned();
+    for file in ["/notes.js", "/notes_bg.wasm"] {
+        parts.page = parts.page.replace(file, &format!("/static/app{file}"));
+    }
+    let made = assemble(&parts).unwrap();
+    let there = |start: &str, end: &str| named(&made, &format!("static/app/{start}"), end);
+    let (start, glue) = (there("notes-", ".js"), there("notes_glue-", ".js"));
+    let (snippet, module) = (there("inline0-", ".js"), there("notes_bg-", ".wasm"));
+    assert_eq!(made.module(), module);
+    assert_eq!(made.downloaded(), 8);
+    let page = text(&made, "index.html");
+    for name in [&start, &module] {
+        assert!(page.contains(&format!("\"/{name}\"")), "{name}\n{page}");
+    }
+    // Each names the one beside it by its name alone.
+    let beside = |name: &str| name.rsplit_once('/').unwrap().1.to_owned();
+    let imports = format!("import start from './{}';", beside(&glue));
+    assert!(text(&made, &start).starts_with(&imports));
+    let script = text(&made, &glue);
+    assert!(script.contains(&format!("from './{}'", beside(&snippet))));
+    assert!(script.contains(&format!("new URL('{}'", beside(&module))));
+
+    let list: serde_json::Value = serde_json::from_str(&made.list().write()).unwrap();
+    let kept = |name: &str| {
+        let path = format!("/{name}");
+        let mut files = list["files"].as_array().unwrap().iter();
+        files.find(|file| file["path"] == path.as_str()).unwrap()["kept"].clone()
+    };
+    for name in [&start, &glue, &snippet, &module] {
+        assert_eq!(kept(name), "year", "{name}");
+    }
+    // What the page's own files are called is said with each.
+    assert!(named(&made, "style-", ".css").starts_with("style-"));
+
+    let (step, why) = refused(|parts| parts.under = "static/app".to_owned());
+    let says = "the page names no `/static/app/notes.js`, so nothing starts the app";
+    assert_eq!((step, why.as_str()), (Step::Name, says));
 }
 
 #[test]

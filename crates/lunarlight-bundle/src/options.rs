@@ -16,6 +16,8 @@ usage: lunarlight-bundle --package <crate> --page <file> --out <directory> [opti
   --page <file>           the page, which loads the app's script `/<name>.js`
   --out <directory>       where the files and their list are written
   --name <name>           what the app is called (the crate's name)
+  --under <path>          the directory the app's scripts and its module are
+                          served from, such as /assets/ (beside the page)
   --asset [<path>=]<file> a file named by its hash, which the page, a
                           stylesheet or a script names by its path; may be
                           repeated
@@ -38,6 +40,9 @@ pub struct Options {
     pub out: PathBuf,
     /// What the app is called: its crate's name where it is empty.
     pub name: String,
+    /// The directory the app's scripts and its module are served from, with
+    /// no `/` around it: beside the page where it is empty.
+    pub under: String,
     /// The file of each path that is named by its hash.
     pub assets: BTreeMap<String, PathBuf>,
     /// The file of each path that keeps its name.
@@ -86,6 +91,7 @@ impl Options {
                 "--page" => options.page = value.into(),
                 "--out" => options.out = value.into(),
                 "--name" => options.name.clone_from(value),
+                "--under" => value.trim_matches('/').clone_into(&mut options.under),
                 "--features" => options.features.clone_from(value),
                 "--directory" => options.directory = value.into(),
                 "--pins" => options.pins = Some(value.into()),
@@ -124,6 +130,10 @@ impl Options {
                 "`{}` is no name of an app: say one with --name",
                 options.name
             );
+            return Err(failed(why));
+        }
+        if !options.under.is_empty() && !is_below(&options.under) {
+            let why = format!("`{}` is no path of a directory of an app", options.under);
             return Err(failed(why));
         }
         Ok(Some(options))
@@ -190,6 +200,8 @@ mod tests {
         let options = beside(&[
             "--name",
             "notes",
+            "--under",
+            "/static/app/",
             "--asset",
             "web/style.css",
             "--asset",
@@ -212,6 +224,7 @@ mod tests {
             (options.name.as_str(), options.features.as_str()),
             ("notes", "a,b")
         );
+        assert_eq!(options.under, "static/app");
         let files = |files: &BTreeMap<String, PathBuf>| {
             let files = files.iter();
             files
@@ -248,6 +261,12 @@ mod tests {
             let why = format!("`{name}` is no name of an app: say one with --name");
             assert_eq!(beside(&["--name", name]), Err(why));
         }
+        for under in ["a//b", "../a", ".a", "a b"] {
+            let why = format!("`{under}` is no path of a directory of an app");
+            assert_eq!(beside(&["--under", under]), Err(why));
+        }
+        let root = beside(&["--under", "/"]).unwrap().unwrap();
+        assert_eq!(root.under, "");
         for help in ["--help", "-h"] {
             assert_eq!(beside(&[help]), Ok(None));
             assert_eq!(read(&[help]), Ok(None));

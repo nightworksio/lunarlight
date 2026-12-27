@@ -69,6 +69,7 @@ pub fn build(
     let module = shrunk(&shrink, &bound, &work)?;
     let parts = Parts {
         name: options.name.clone(),
+        under: options.under.clone(),
         module,
         glue: text(Step::Bind, &work.join(format!("{}.js", options.name)))?,
         snippets: snippets(&work)?,
