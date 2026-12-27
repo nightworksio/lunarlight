@@ -4,10 +4,14 @@
 use std::sync::Arc;
 
 use lunarlight_moth::{Extract, Holds, Incoming, Wiring};
-use lunarlight_signin::Csrf;
+use lunarlight_signin::{Csrf, SignInRefusal};
 
 use crate::refused::AuthRefusal;
 use crate::session::Session;
+
+/// What the log says where a route takes [`SameOrigin`] or
+/// [`SameOriginHeader`] and does not say so.
+const UNNAMED: &str = "nobody looked for the session of the request, so nobody can tell whether it is forged: the extractor that hands it to `SameOrigin` or `SameOriginHeader` says that one's wiring";
 
 /// That a request which changes something was sent by the application's
 /// own pages, as [`Csrf::check`] says, by the check the context holds and
@@ -25,6 +29,12 @@ use crate::session::Session;
 /// It looks for the token in a form's field as well, so it reads the body
 /// whole: a handler that reads its body piece by piece takes
 /// [`SameOriginHeader`].
+///
+/// An extractor of the application's that hands its request to this one says
+/// this one's wiring, `<SameOrigin as Extract<C>>::wiring()`. Where it does
+/// not, nobody looks for the session, and each request of the route that
+/// changes something is refused as one without its session's token (403), as
+/// nobody can tell whether it lacks one. The log says why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SameOrigin;
 
@@ -51,7 +61,9 @@ impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
 /// [`Csrf::check`] says, and a request that says nothing of it carries its
 /// session's token in the header. A token in a form's field is not looked
 /// for, and such a request is refused before a byte of its body is read: a
-/// page sends the upload with a script, which sets the header.
+/// page sends the upload with a script, which sets the header. An extractor
+/// that hands its request to this one says this one's wiring, as with
+/// [`SameOrigin`].
 ///
 /// ```
 /// use lunarlight_moth::{BodyFault, BodyStream};
@@ -89,7 +101,8 @@ fn checked<C: Holds<Csrf>>(
     context: &Arc<C>,
     body: &[u8],
 ) -> Result<(), AuthRefusal> {
-    let session = Session::admitted(incoming.extensions()).ok();
+    let extensions = incoming.extensions();
+    let session = Session::admitted(extensions).ok();
     let csrf = <C as Holds<Csrf>>::part(context);
     csrf.check(
         incoming.method(),
@@ -97,6 +110,10 @@ fn checked<C: Holds<Csrf>>(
         body,
         session.as_deref(),
     )?;
+    if Session::need().is_unasked(extensions) && !incoming.method().is_safe() {
+        incoming.logger().error(UNNAMED);
+        return Err(SignInRefusal::CsrfToken.into());
+    }
     Ok(())
 }
 

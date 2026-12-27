@@ -1,6 +1,8 @@
+use std::sync::Mutex;
+
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use lunarlight_moth::{App, BodyStream};
-use lunarlight_signin::{Sessions, SignInRefusal};
+use lunarlight_moth::{App, BodyStream, Line};
+use lunarlight_signin::Sessions;
 
 use super::*;
 use crate::AppAuth;
@@ -91,6 +93,106 @@ fn a_session_that_was_refused_carries_no_token_to_check() {
         posted(&app(&ports), "/sign-out", HeaderMap::new(), &gone),
         StatusCode::NO_CONTENT
     );
+}
+
+/// Hands its request to [`SameOrigin`], and does not say so.
+struct Hasty;
+
+impl<C: Holds<Csrf>> Extract<C> for Hasty {
+    type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
+        SameOrigin::extract(incoming, context).map(|_| Self)
+    }
+}
+
+/// Hands its request to [`SameOriginHeader`], and does not say so.
+struct HastyHeader;
+
+impl<C: Holds<Csrf>> Extract<C> for HastyHeader {
+    type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
+        SameOriginHeader::extract(incoming, context).map(|_| Self)
+    }
+}
+
+/// Hands its request to [`SameOrigin`], and says so.
+struct Careful;
+
+impl<C: Holds<Csrf>> Extract<C> for Careful {
+    type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        <SameOrigin as Extract<C>>::wiring()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
+        SameOrigin::extract(incoming, context).map(|_| Self)
+    }
+}
+
+#[test]
+fn a_route_that_hides_that_it_takes_the_check_lets_no_change_through() {
+    let ports = Ports::seeded(1);
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&lines);
+    let routed = |app: App<Context>| {
+        app.post("/hasty", |_: Hasty| async {})
+            .unwrap()
+            .get("/hasty", |_: Hasty| async {})
+            .unwrap()
+            .post("/hasty/head", |_: HastyHeader| async {})
+            .unwrap()
+            .post("/careful", |_: Careful| async {})
+            .unwrap()
+    };
+    let app =
+        routed(app(&ports)).log(move |line: &Line| kept.lock().unwrap().push(line.to_string()));
+    let told = || {
+        let lines = std::mem::take(&mut *lines.lock().unwrap());
+        lines.iter().any(|line| line.contains(UNNAMED))
+    };
+    let started = ports.started(&Sessions::new(), "a");
+    let token = started.session().csrf().expose();
+    // The browser's own word is not enough, nor is the token, so that whoever
+    // writes the extractor sees it at the first request.
+    for sent in [
+        &[][..],
+        &[("sec-fetch-site", "same-origin")],
+        &[("x-csrf-token", token)],
+    ] {
+        for path in ["/hasty", "/hasty/head"] {
+            let hasty = posted(&app, path, browser(&started), sent);
+            assert_eq!(hasty, StatusCode::FORBIDDEN, "{path} {sent:?}");
+            assert!(told());
+        }
+    }
+    let read = http::Request::get("https://notes.example/hasty")
+        .body(Vec::<u8>::new())
+        .unwrap();
+    assert_eq!(run(app.answer(read)).status(), StatusCode::NO_CONTENT);
+    assert!(!told());
+
+    let careful = |sent: &[_]| posted(&app, "/careful", browser(&started), sent);
+    assert_eq!(careful(&[]), StatusCode::FORBIDDEN);
+    let sent = [("x-csrf-token", token)];
+    assert_eq!(careful(&sent), StatusCode::NO_CONTENT);
+    assert!(!told());
+
+    // An application that admits no session has none to look for.
+    let csrf = Csrf::new(["https://notes.example"]).unwrap();
+    let bare = routed(App::new(Context { csrf }));
+    let status = posted(&bare, "/hasty", HeaderMap::new(), &[]);
+    assert_eq!(status, StatusCode::NO_CONTENT);
 }
 
 #[test]
