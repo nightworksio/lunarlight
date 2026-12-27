@@ -126,12 +126,18 @@ impl<'m> Marks<'m> {
     }
 }
 
-/// The tag whose `<` is before `text`, if it is one.
+/// The tag whose `<` is before `text`, if it is one. What holds an `@` before
+/// it ends or has an attribute is an address in brackets, as in
+/// `Ann <ann@example.org>`, and none.
 fn tag<'m>(text: &'m str, span: &Span) -> Option<Mark<'m>> {
     let (kind, text) = match text.strip_prefix('/') {
         Some(text) => (MarkupKind::Close, text),
         None => (MarkupKind::Open, text),
     };
+    let ends = |next: char| next.is_ascii_whitespace() || matches!(next, '/' | '>');
+    if text.split(ends).next()?.contains('@') {
+        return None;
+    }
     let name = text.split(|next: char| !next.is_ascii_alphanumeric() && next != '-');
     let name = name.into_iter().next()?;
     name.starts_with(|first: char| first.is_ascii_alphabetic())

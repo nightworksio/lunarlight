@@ -534,6 +534,9 @@ fn a_tag_in_a_text_is_written_as_it_is() {
             ("<b>Bold</b> text", "<b>Ɓöļð</b> ţéẋţ"),
             ("a<br>b<br/>c<hr />d", "á<br>ƀ<br/>ç<hr />ð"),
             ("<my-tag x='a > b'>c", "<my-tag x='a > ƀ'>ç"),
+            ("<a b=c@d>e", "<a b=c@d>é"),
+            ("<b>c@d", "<b>ç@ð"),
+            ("<b/>c@d", "<b/>ç@ð"),
             ("<a\thref=x>b", "<a\thref=x>ƀ"),
             ("<A1>b</A1>", "<A1>ƀ</A1>"),
             ("<a><b>c", "<a><b>ç"),
@@ -565,6 +568,8 @@ fn what_is_no_tag_is_text_like_any_other() {
         &[
             ("a <b c", "á <ƀ ç"),
             ("a < b > c", "á < ƀ > ç"),
+            ("<a.b@c>d", "<á.ƀ@ç>ð"),
+            ("</a@b", "</á@ƀ"),
             ("<1a>b", "<1á>ƀ"),
             ("<-a>b", "<-á>ƀ"),
             ("</>a<>b< a>", "</>á<>ƀ< á>"),
