@@ -162,6 +162,24 @@ fn padded_base64url_is_written_and_read_with_its_padding_alone() {
 }
 
 #[test]
+fn bcrypt_s_base64_is_written_and_read_in_its_own_alphabet() {
+    for (bytes, written) in [
+        (&b""[..], ""),
+        (b"f", "Xe"),
+        (b"fo", "Xk6"),
+        (b"foo", "Xk7t"),
+        (&[0, 0x10, 0x83], "./AB"),
+        (&[0xfb, 0xff], "896"),
+    ] {
+        assert_eq!(encode_base64_bcrypt(bytes), written);
+        assert_eq!(decode_base64_bcrypt(written).as_deref(), Some(bytes));
+    }
+    for text in ["Xe==", "Xf", "X", "+/8", "-_8", "Xk 7", "Xk7t\n"] {
+        assert_eq!(decode_base64_bcrypt(text), None, "{text:?}");
+    }
+}
+
+#[test]
 fn the_lenient_reader_takes_padding_whole_in_part_or_missing() {
     for text in ["Zg==", "Zg=", "Zg"] {
         assert_eq!(decode_base64_lenient(text.as_bytes()), Some(b"f".to_vec()));

@@ -12,9 +12,12 @@
 //! - `base64/encode/…`: `input` is `{ "hex", "url", "unpadded" }`: the
 //!   bytes, as hex in lower case, whether they are written in the URL-safe
 //!   alphabet and whether without padding, each `false` where it is left
-//!   out. `expect` is `{ "ok": <text> }`.
-//! - `base64/decode/…`: `input` is `{ "text", "url", "unpadded" }`, the
-//!   same two choices of the strict reader asked. `expect` is
+//!   out. Or it is `{ "hex", "bcrypt": true }`, and they are written in
+//!   bcrypt's alphabet, which has no padding. `expect` is
+//!   `{ "ok": <text> }`.
+//! - `base64/decode/…`: `input` is `{ "text", "url", "unpadded" }` or
+//!   `{ "text", "bcrypt": true }`, the same choices of the strict reader
+//!   asked. `expect` is
 //!   `{ "ok": <hex> }`, the bytes in lower case, or `{ "ok": null }`.
 //! - `base64/decode-into/…`: `input` is `{ "text", "room", "url" }`: the
 //!   text, how many bytes of room the caller lends, and whether the text is
@@ -47,10 +50,10 @@
 mod runner {
     use lunarlight_encoding::percent::{self, Kept};
     use lunarlight_encoding::{
-        decode_base64, decode_base64_into, decode_base64_lenient, decode_base64_unpadded,
-        decode_base64url, decode_base64url_into, decode_base64url_padded, decode_hex,
-        decode_hex_lower, encode_base64, encode_base64_unpadded, encode_base64url,
-        encode_base64url_padded, encode_hex, encode_hex_upper,
+        decode_base64, decode_base64_bcrypt, decode_base64_into, decode_base64_lenient,
+        decode_base64_unpadded, decode_base64url, decode_base64url_into, decode_base64url_padded,
+        decode_hex, decode_hex_lower, encode_base64, encode_base64_bcrypt, encode_base64_unpadded,
+        encode_base64url, encode_base64url_padded, encode_hex, encode_hex_upper,
     };
     use lunarlight_testkit::vectors::{self, Vector};
     use serde::Deserialize;
@@ -65,6 +68,8 @@ mod runner {
         url: bool,
         #[serde(default)]
         unpadded: bool,
+        #[serde(default)]
+        bcrypt: bool,
     }
 
     /// The input of a case of `base64/decode/`.
@@ -76,6 +81,8 @@ mod runner {
         url: bool,
         #[serde(default)]
         unpadded: bool,
+        #[serde(default)]
+        bcrypt: bool,
     }
 
     /// The input of a case of `base64/decode-into/`.
@@ -136,21 +143,25 @@ mod runner {
             "base64/encode" => {
                 let asked: Bytes = serde_json::from_value(input).unwrap();
                 let bytes = vectors::unhex(&asked.hex).unwrap();
-                let written = match (asked.url, asked.unpadded) {
-                    (false, false) => encode_base64(&bytes),
-                    (false, true) => encode_base64_unpadded(&bytes),
-                    (true, false) => encode_base64url_padded(&bytes),
-                    (true, true) => encode_base64url(&bytes),
+                let written = match (asked.bcrypt, asked.url, asked.unpadded) {
+                    (false, false, false) => encode_base64(&bytes),
+                    (false, false, true) => encode_base64_unpadded(&bytes),
+                    (false, true, false) => encode_base64url_padded(&bytes),
+                    (false, true, true) => encode_base64url(&bytes),
+                    (true, false, false) => encode_base64_bcrypt(&bytes),
+                    (true, _, _) => panic!("bcrypt's base64 has no other spelling: {case}"),
                 };
                 json!({ "ok": written })
             }
             "base64/decode" => {
                 let asked: Base64 = serde_json::from_value(input).unwrap();
-                let read = match (asked.url, asked.unpadded) {
-                    (false, false) => decode_base64(&asked.text),
-                    (false, true) => decode_base64_unpadded(&asked.text),
-                    (true, false) => decode_base64url_padded(&asked.text),
-                    (true, true) => decode_base64url(&asked.text),
+                let read = match (asked.bcrypt, asked.url, asked.unpadded) {
+                    (false, false, false) => decode_base64(&asked.text),
+                    (false, false, true) => decode_base64_unpadded(&asked.text),
+                    (false, true, false) => decode_base64url_padded(&asked.text),
+                    (false, true, true) => decode_base64url(&asked.text),
+                    (true, false, false) => decode_base64_bcrypt(&asked.text),
+                    (true, _, _) => panic!("bcrypt's base64 has no other spelling: {case}"),
                 };
                 nothing_or(read, vectors::hex)
             }

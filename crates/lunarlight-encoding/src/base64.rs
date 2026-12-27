@@ -1,5 +1,7 @@
 //! Base64 (RFC 4648), in each spelling a value is written in: the standard
-//! alphabet and the URL-safe one, each with its padding and without.
+//! alphabet and the URL-safe one, each with its padding and without. And
+//! bcrypt's, which counts the same groups of six bits in an alphabet of its
+//! own.
 //!
 //! A value that is kept, compared or signed as text has to be the same
 //! text each time, so every reader here but one refuses what its encoder
@@ -16,7 +18,9 @@
 
 use base64::Engine;
 use base64::alphabet;
-use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
+use base64::engine::general_purpose::{
+    NO_PAD, STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD,
+};
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 
 /// The standard alphabet read with its padding or without, and with bits
@@ -27,6 +31,10 @@ const LENIENT: GeneralPurpose = GeneralPurpose::new(
         .with_decode_padding_mode(DecodePaddingMode::Indifferent)
         .with_decode_allow_trailing_bits(true),
 );
+
+/// The alphabet bcrypt writes in, `./A–Za–z0–9`, without padding: what
+/// [`encode_base64_bcrypt`] writes and [`decode_base64_bcrypt`] reads.
+const BCRYPT: GeneralPurpose = GeneralPurpose::new(&alphabet::BCRYPT, NO_PAD);
 
 /// `bytes` in standard base64 (RFC 4648, section 4) with its padding: the
 /// one spelling [`decode_base64`] reads back, as a PEM body, a certificate
@@ -152,6 +160,26 @@ pub fn encode_base64url_padded(bytes: &[u8]) -> String {
 #[must_use]
 pub fn decode_base64url_padded(text: &str) -> Option<Vec<u8>> {
     decoded(&URL_SAFE, text)
+}
+
+/// `bytes` in bcrypt's own base64, `.` and `/` before the letters and the
+/// digits, without padding: the one spelling [`decode_base64_bcrypt`] reads
+/// back, as a bcrypt hash writes its salt and its hash.
+///
+/// ```
+/// assert_eq!(lunarlight_encoding::encode_base64_bcrypt(b"foobar"), "Xk7tWkDw");
+/// ```
+#[must_use]
+pub fn encode_base64_bcrypt(bytes: &[u8]) -> String {
+    BCRYPT.encode(bytes)
+}
+
+/// The bytes `text` writes in bcrypt's own base64, where it writes them as
+/// an encoder does: no padding, no other character, and no bit set past the
+/// last byte.
+#[must_use]
+pub fn decode_base64_bcrypt(text: &str) -> Option<Vec<u8>> {
+    decoded(&BCRYPT, text)
 }
 
 /// The bytes `text` writes in the standard alphabet, read as a reader

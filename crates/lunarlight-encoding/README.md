@@ -31,6 +31,8 @@ assert_eq!(decode_base64("Zg"), None);
   `decode_base64_unpadded`, without it; `encode_base64url` and
   `decode_base64url`, the URL-safe alphabet without padding;
   `encode_base64url_padded` and `decode_base64url_padded`, with it.
+- `encode_base64_bcrypt` and `decode_base64_bcrypt`, the alphabet of
+  bcrypt's own a bcrypt hash is written in, without padding.
 - `decode_base64_into` and `decode_base64url_into`, the same
   readers writing into the caller's buffer, and `encode_base64_onto`,
   the writer writing after a text: for a secret kept in room that is
