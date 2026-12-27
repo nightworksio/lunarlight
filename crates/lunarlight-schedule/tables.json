@@ -1,5 +1,6 @@
 {
   "MOST_BYTES": 1024,
+  "MOST_MINUTES": 525600,
   "QUIET_DAYS_AHEAD": 2,
   "SHORTCUTS": [
     [

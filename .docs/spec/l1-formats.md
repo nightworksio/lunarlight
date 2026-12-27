@@ -687,6 +687,11 @@ in [L1 names](l1-names.md), the readers of archives in
   happens once, the first time; no job is lost and none runs twice. Now is
   read through `Clock`. Vectors under `vectors/schedule/`, written for
   zones whose clocks change, and a TypeScript package that answers them.
+- An `Interval` is an instant every so many minutes, 1 to 525,600: each that
+  is a whole number of them after the Unix epoch, so that two processes, and
+  one after a restart, name the same ones. It says what a cron expression
+  cannot, whose steps start over each hour, and reads no wall clock. One of
+  no minute or of more than a year is refused as `interval`.
 - `Weekly` is quiet hours on chosen days of the week: parts joined by `;`,
   each `Days` (`Mon` to `Sun` in any case, alone or as ranges that may run
   past Sunday, joined by `,`) and a window, or days alone for the whole of
@@ -707,7 +712,8 @@ in [L1 names](l1-names.md), the readers of archives in
   calendar's counts, so a component above uses them rather than its own.
 - The extension's `Lunarlight\Schedule\…` answers every kind of
   `vectors/schedule/` over the crate: `Cron::parse()` and its `Field`s,
-  a `Schedule` of a `Cron` and a zone's name with `nextAfter()`, `next()`
+  a `Schedule` of a `Cron` and a zone's name, and an `Interval`, with
+  `nextAfter()`, `next()`
   by a clock and `fires()`, an `Iterator` that starts over from its first,
   `Quiet`, `Weekly` of `Days` and `Part`s, each with its `Stretch`, and
   `Schedule::instant()` of a `Wall` with a `Gap` and `wallOf()`. A zone is

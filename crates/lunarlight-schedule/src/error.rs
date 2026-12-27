@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::Interval;
+
 /// A field of a cron expression, by where it stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -129,6 +131,8 @@ pub enum Error {
     /// that ends, so something held back for it would never go: a window
     /// always in force is no window.
     Always,
+    /// An interval is of no minute, or of more than those of 365 days.
+    Interval,
 }
 
 impl Error {
@@ -152,6 +156,7 @@ impl Error {
             Self::NoWidth => "no_width",
             Self::Days => "days",
             Self::Always => "always",
+            Self::Interval => "interval",
         }
     }
 
@@ -229,6 +234,11 @@ impl fmt::Display for Error {
             Self::NoWidth => f.write_str("the window starts and ends at the same minute"),
             Self::Days => f.write_str("the days are not names of days joined by , and -"),
             Self::Always => f.write_str("the window holds every minute of the week"),
+            Self::Interval => write!(
+                f,
+                "the interval is not 1 to {} minutes",
+                Interval::MOST_MINUTES
+            ),
         }
     }
 }
@@ -330,6 +340,11 @@ mod tests {
                 "always",
                 "the window holds every minute of the week",
             ),
+            (
+                Error::Interval,
+                "interval",
+                "the interval is not 1 to 525600 minutes",
+            ),
         ];
         for (error, kind, message) in errors {
             assert_eq!(error.kind(), kind);
@@ -362,6 +377,7 @@ mod tests {
             Error::NoWidth,
             Error::Days,
             Error::Always,
+            Error::Interval,
         ];
         for error in about_none {
             assert_eq!(error.field(), None, "{error:?}");

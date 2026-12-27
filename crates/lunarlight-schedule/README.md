@@ -60,6 +60,11 @@ What is here:
 - `Schedule`: a `Cron` in a zone, with the next instant it fires at
   after another, after a `Clock`'s now, and
   every one after an instant, in order.
+- `Interval`: an instant every so many minutes counted from the Unix
+  epoch, so every process names the same ones, for what a cron expression
+  cannot say: every seven minutes, or every ninety.
+- `When`: either of the two, for what runs a job and does not mind how its
+  instants are named.
 - `Quiet`: a window of `HH:MM-HH:MM` in a zone, crossing midnight where
   its end is before its start, with whether an instant is inside it and
   the `Stretch` of it an instant is in or comes before.

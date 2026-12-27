@@ -224,12 +224,14 @@ What is here:
   are refused, each with its own `Error`.
 - `Schedule`: the next instant after another or after a clock's now,
   and `fires`, every one in order.
+- `Interval`: an instant every so many minutes, counted from 1970, so that
+  every process names the same ones: every seven, or every ninety.
 - `Quiet` (`22:00-07:00`) and `Weekly` (`Mon-Fri 22:00-07:00; Sat-Sun`):
   whether an instant is inside, and the `Stretch` it is in.
 - `instant`, a wall-clock time placed in a zone with the `Gap` rule you
   pick.
 
-A Moth application runs a cron job with `App::schedule`:
+A Moth application runs a job by either with `App::schedule`:
 [scheduled jobs](../moth/routing.md#scheduled-jobs). See the
 [crate README](../../crates/lunarlight-schedule/README.md),
 [the spec](../spec/l1-formats.md) and [`vectors/schedule`](../../vectors/schedule).

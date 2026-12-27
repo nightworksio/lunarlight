@@ -29,6 +29,12 @@ impl Explain for Error {
                 UNQUIETED,
                 "Leave some of the week outside them, or hold everything back without a window.",
             ),
+            Self::Interval => (
+                "The interval is none a job runs by.",
+                UNSCHEDULED,
+                "Name a whole number of minutes from 1 to 525600, or a cron expression for a time \
+                 of day.",
+            ),
             Self::TooLong { .. } => (
                 "The schedule is longer than any schedule needs.",
                 UNSCHEDULED,
@@ -72,6 +78,7 @@ mod tests {
                 "Write five fields, or",
             ),
             (Error::Never, UNSCHEDULED, "Name a day"),
+            (Error::Interval, UNSCHEDULED, "Name a whole number"),
             (Error::Days, UNQUIETED, "Name the days Mon to Sun"),
             (Error::Always, UNQUIETED, "Leave some of the week"),
             (
