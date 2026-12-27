@@ -2,7 +2,7 @@
 
 import { HostName, type HostNameError } from '@nightworksio/lunarlight-http';
 import { Address } from '@nightworksio/lunarlight-ip';
-import type { Misdirected, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import type { Carried, Misdirected, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 /** What a dial was given that no connection can be made to, by the name it has in every language. */
 export type NotADialKind = 'host' | 'port';
@@ -41,6 +41,8 @@ export class Dial {
     readonly opensSecured: boolean;
     /** Whether a secret may be written over it before it is secured. */
     readonly allowsCleartext: boolean;
+    /** The bound secrets its protocol writes once it is open, by their names and hosts alone. */
+    readonly #writes: readonly Carried[];
 
     private constructor(
         host: string,
@@ -48,12 +50,14 @@ export class Dial {
         port: number,
         tls: boolean,
         cleartext: boolean,
+        writes: readonly Carried[],
     ) {
         this.host = host;
         this.address = address;
         this.port = port;
         this.opensSecured = tls;
         this.allowsCleartext = cleartext;
+        this.#writes = writes;
     }
 
     /**
@@ -94,12 +98,49 @@ export class Dial {
                 throw new NotADial('host', error as HostNameError);
             }
         }
-        return new Dial(address?.toString() ?? host, address, port, tls, false);
+        return new Dial(address?.toString() ?? host, address, port, tls, false, []);
     }
 
     /** The same dial, which may write a secret before it is secured, for a network nobody else is on. */
     cleartextAllowed(): Dial {
-        return new Dial(this.host, this.address, this.port, this.opensSecured, true);
+        return new Dial(this.host, this.address, this.port, this.opensSecured, true, this.#writes);
+    }
+
+    /**
+     * The same dial, whose protocol writes `secret` once it is open, after any it writes already. It
+     * keeps the secret's name and the hosts it is bound to, and never its value, so that whoever
+     * judges the dial refuses it where the secret may not go. One bound to no hosts changes nothing.
+     */
+    writing(secret: Secret | SecretBytes): Dial {
+        const carried = secret.carried();
+        return new Dial(
+            this.host,
+            this.address,
+            this.port,
+            this.opensSecured,
+            this.allowsCleartext,
+            carried === undefined ? this.#writes : [...this.#writes, carried],
+        );
+    }
+
+    /**
+     * The first bound secret the dial is {@link Dial.writing writing} that may not go where it leads,
+     * and the host, or nothing where each may. A connection that opens plain writes its secrets once
+     * it is secured, unless the dial {@link Dial.cleartextAllowed allows cleartext}: then only a
+     * binding that takes plain `http` lets them go.
+     *
+     * A protocol that writes one before TLS starts, over a dial that does not say so, is not caught
+     * here: refusing every plain dial would refuse `STARTTLS` with it.
+     */
+    misdirects(): Misdirected | undefined {
+        const secured = this.opensSecured || !this.allowsCleartext;
+        for (const carried of this.#writes) {
+            const refused = carried.misdirected(this.host, secured);
+            if (refused !== undefined) {
+                return refused;
+            }
+        }
+        return undefined;
     }
 
     /**
@@ -107,9 +148,9 @@ export class Dial {
      * to hosts goes to the dial's host where it is one of them, and only once the connection is
      * `secured`, unless its binding takes a plain one.
      *
-     * A dial carries no secret itself: its protocol writes one after it opens, such as a password
-     * once `STARTTLS` is done. So the protocol asks this before it writes, and says whether TLS is
-     * on by then. It is `secret`'s one judgement, asked of the dial's host, so a connection and a
+     * A protocol writes a secret after the dial opens, such as a password once `STARTTLS` is done. One
+     * that knows its secrets before it dials says so with {@link Dial.writing}. One that learns of a
+     * secret later asks this before it writes it, and says whether TLS is on by then. It is `secret`'s one judgement, asked of the dial's host, so a connection and a
      * request are held to a binding alike. Whether the dial
      * {@link Dial.cleartextAllowed allows cleartext} changes nothing here: where a bound secret may
      * go is its binding's to say.

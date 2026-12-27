@@ -219,6 +219,18 @@ describe('a handshake', () => {
         ).toBeUndefined();
     });
 
+    test('a dial is held to the hosts of each secret it writes, and shows none', () => {
+        const password = new Secret('hunter2', 'SMTP_PASSWORD').onlyTo(['smtp.example.org']);
+        const there = Dial.tls('smtp.evil.example', 465).writing(new Secret('free'));
+        expect(there.misdirects()).toBeUndefined();
+        const writing = there.writing(password);
+        expect(writing.misdirects()?.secretName).toBe('SMTP_PASSWORD');
+        expect(inspect(writing) + JSON.stringify(writing)).not.toContain('hunter2');
+        const here = Dial.plain('smtp.example.org', 587).writing(password);
+        expect(here.misdirects()).toBeUndefined();
+        expect(here.cleartextAllowed().misdirects()?.kind).toBe('plain');
+    });
+
     test('the first header refused is the one it says', () => {
         const handshake = new Handshake('wss://example.com/').header('A B', 'x').header('C', 'y\n');
         expect(handshake.unsendable()).toBe(

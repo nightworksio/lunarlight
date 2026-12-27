@@ -54,8 +54,9 @@ handshake.unsendable(); // why it cannot be sent, or undefined
 - `place()` reads where the URL leads, or throws `NotASocket`, and
   `web()` gives the `https:` URL beside it.
 - `Dial` says where a connection goes and whether it opens with TLS, or
-  throws `NotADial`. Its `misdirected()` says whether a bound secret may
-  be written over it.
+  throws `NotADial`. `writing()` tells it a secret its protocol writes
+  once it is open, and `misdirects()` names the first that may not go
+  there. `misdirected()` asks that of a secret learned of later.
 
 ## Secrets
 

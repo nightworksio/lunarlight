@@ -4,7 +4,7 @@
 // or a ping written, then read back as the other side reads it.
 
 import { hex } from '@nightworksio/lunarlight-encoding';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Bound, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, hexBytes, list, number, sorted, text } from '../../tools/vectors.ts';
 import {
@@ -149,16 +149,44 @@ function atWeb(input: Fields): unknown {
 }
 
 function dial(input: Fields): unknown {
-    const { host, port, tls } = fields(input, ['host', 'port', 'tls']);
+    const { host, port, tls, writes, cleartext } = fields(input, [
+        'host',
+        'port',
+        'tls',
+        'writes',
+        'cleartext',
+    ]);
     const made =
         tls === true ? Dial.tls(text(host), number(port)) : Dial.plain(text(host), number(port));
+    const allowed = cleartext === true ? made.cleartextAllowed() : made;
+    const refused = list(writes)
+        .map(written)
+        .reduce((dial, secret) => dial.writing(secret), allowed)
+        .misdirects();
+    const misdirects =
+        refused === undefined
+            ? null
+            : {
+                  kind: refused.kind,
+                  secret: refused.secretName ?? null,
+                  host: refused.host ?? null,
+              };
     return {
         host: made.host,
         port: made.port,
         address: made.address?.toString() ?? null,
         secured: made.opensSecured,
         place: made.place(),
+        ...(writes === undefined ? {} : { misdirects }),
     };
+}
+
+/** A bound secret a dial's protocol writes: `{ name, hosts, plain }`. */
+function written(given: unknown): Secret {
+    const { name, hosts, plain } = fields(given, ['name', 'hosts', 'plain']);
+    const bound = Bound.of(list(hosts).map(text));
+    const secret = new Secret('tok-4f9a', text(name));
+    return secret.boundTo(plain === true ? bound.overPlain() : bound);
 }
 
 /**
