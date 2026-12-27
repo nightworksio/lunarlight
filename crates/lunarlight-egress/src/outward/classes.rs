@@ -56,9 +56,11 @@ fn also() -> impl Iterator<Item = Range> {
 }
 
 /// The address a connection to `address` ends at: the IPv4 address an IPv6
-/// one carries, or the address itself. A host's own address is matched by
-/// it too.
-pub(crate) fn ends_at(address: IpAddr) -> IpAddr {
+/// one carries, mapped, translated, through NAT64 or 6to4, or the address
+/// itself. A host's own address is matched by it too, here and by whoever
+/// matches one of its own.
+#[must_use]
+pub fn ends_at(address: IpAddr) -> IpAddr {
     match address {
         IpAddr::V6(six) => Carried::of(six).map_or(address, |carried| IpAddr::V4(carried.ipv4())),
         IpAddr::V4(_) => address,

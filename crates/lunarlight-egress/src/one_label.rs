@@ -56,8 +56,10 @@ impl OneLabel {
         self.0.iter().map(String::as_str)
     }
 
-    /// Whether `host` is one of those named.
-    pub(crate) fn names(&self, host: &str) -> bool {
+    /// Whether `host` is one of those named, in any case and with the dot of
+    /// its root or without it.
+    #[must_use]
+    pub fn names(&self, host: &str) -> bool {
         self.0.contains(&unrooted(host).to_ascii_lowercase())
     }
 }
