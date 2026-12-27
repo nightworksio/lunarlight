@@ -944,6 +944,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-claim"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-files",
+ "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
@@ -1098,6 +1108,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-files"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
 name = "lunarlight-forge"
 version = "0.0.0"
 dependencies = [
@@ -1127,6 +1147,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
+ "lunarlight-claim",
  "lunarlight-clock",
  "lunarlight-cloudevents",
  "lunarlight-codeowners",

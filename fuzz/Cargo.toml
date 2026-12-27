@@ -27,6 +27,8 @@ lunarlight-browser = { path = "../crates/lunarlight-browser" }
 lunarlight-cbor = { path = "../crates/lunarlight-cbor" }
 lunarlight-chat = { path = "../crates/lunarlight-chat" }
 lunarlight-ci = { path = "../crates/lunarlight-ci" }
+# The file of a claim held across processes, and how long one was silent.
+lunarlight-claim = { path = "../crates/lunarlight-claim" }
 # The timer a driven session's run is bounded by.
 lunarlight-clock = { path = "../crates/lunarlight-clock" }
 # An event read from any document and any message.
@@ -864,6 +866,15 @@ bench = false
 [[bin]]
 name = "tar_read"
 path = "fuzz_targets/tar_read.rs"
+test = false
+doc = false
+bench = false
+
+# `claim`'s reading of any bytes as the file of a claim, each that is one
+# written back as it was, and any claims watched for their silence.
+[[bin]]
+name = "claim_read"
+path = "fuzz_targets/claim_read.rs"
 test = false
 doc = false
 bench = false

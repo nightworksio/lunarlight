@@ -42,6 +42,9 @@ this is what each of them holds:
 - `tar_read`: any bytes read as a tar archive within its limits and small
   ones, every path below its directory and every bound held, and entries
   written as an archive, read as themselves and, changed, as any bytes.
+- `claim_read`: any bytes read as a claim's file, each that is one written
+  back as the same bytes, and any claims watched, none of them silent before
+  its own lifetime was slept through.
 - `gzip_read`: any bytes read as gzip within its limits and small ones, no
   more read out than a bound gives, and a member packed from any bytes, read
   as them and, changed, as any bytes.
