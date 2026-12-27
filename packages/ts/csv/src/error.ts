@@ -1,8 +1,10 @@
 // Why a file is not read, by the name each reason has in every language, and the words the Rust
 // crate says it in.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
-import type { DecodeError } from '@nightworksio/lunarlight-lines';
+import { type DecodeError, onLine } from '@nightworksio/lunarlight-lines';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /** Why a file is not read. */
 export type Reason =
@@ -16,42 +18,37 @@ export type Reason =
     | 'cell_too_long';
 
 /** What each reason says, without where or how much, in the order the Rust crate declares them. */
-const WORDS: Readonly<Record<Reason, string>> = {
-    too_large: 'the file is larger than is read',
-    not_text: 'a byte is not text in an encoding that is read',
-    unclosed: 'a quoted cell has no closing quote',
-    too_many_rows: 'the file has more rows than are read',
-    row_too_long: 'a row is longer than is read',
-    too_many_cells: 'a row has more cells than are read',
-    too_many_file_cells: 'the file has more cells than are read',
-    cell_too_long: 'a cell is longer than is read',
+const SAID: Readonly<Record<Reason, () => Message>> = {
+    too_large: () => messages.kindTooLarge(),
+    not_text: () => messages.kindNotText(),
+    unclosed: () => messages.kindUnclosed(),
+    too_many_rows: () => messages.kindTooManyRows(),
+    row_too_long: () => messages.kindRowTooLong(),
+    too_many_cells: () => messages.kindTooManyCells(),
+    too_many_file_cells: () => messages.kindTooManyFileCells(),
+    cell_too_long: () => messages.kindCellTooLong(),
 };
 
 /** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(WORDS) as [
-    Reason,
-    string,
-][];
+export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(SAID).map(
+    ([name, message]) => [name as Reason, message().english] as const,
+);
 
 /** What `reason` says, without where or how much. */
 export function says(reason: Reason): string {
-    return WORDS[reason];
+    return SAID[reason]().english;
 }
 
-/** What a limit a reason names counts where it is not bytes, as one and as many: `1 row`, `2 rows`. */
-const UNITS: Partial<Readonly<Record<Reason, readonly [string, string]>>> = {
-    too_many_rows: ['row', 'rows'],
-    too_many_cells: ['cell', 'cells'],
-    too_many_file_cells: ['cell', 'cells'],
+/** The message that says how many of what is read, where a limit counts no bytes. */
+const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => Message>>> = {
+    too_many_rows: messages.partRows,
+    too_many_cells: messages.partCells,
+    too_many_file_cells: messages.partCells,
 };
 
-/** `, which is 1 row`, `, which is 2 rows`: the limit `kind` names, or nothing. */
-function limit(kind: Reason, most: number | undefined): string {
-    if (most === undefined) {
-        return '';
-    }
-    const [one, many] = UNITS[kind] ?? ['byte', 'bytes'];
-    return `, which is ${numbered(most, one, many)}`;
+/** `what`, and `, which is 1 row`: the limit `kind` names, where the file passed one. */
+function within(what: Message, kind: Reason, most: number | undefined): Message {
+    return most === undefined ? what : (COUNTED[kind] ?? messages.partBytes)(what, most);
 }
 
 /** Where a refusal is, and the limit it passed. */
@@ -68,7 +65,7 @@ export interface Place {
  * Why a file was refused, and where. It holds nothing of the file: a cell may be anything its
  * author wrote, a credential included, and an error is the thing most often printed.
  */
-export class CsvError extends Error {
+export class CsvError extends Error implements Says {
     override readonly name = 'CsvError';
     /** The reason's name, the same in every language. */
     readonly kind: Reason;
@@ -78,20 +75,22 @@ export class CsvError extends Error {
     readonly at: number | undefined;
     /** The limit the file passed, for a reason that is one. */
     readonly most: number | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: Reason, place: Place = {}) {
         const { line, at, most } = place;
-        super(
-            (line === undefined ? '' : `line ${String(line)}: `) +
-                says(kind) +
-                (at === undefined ? '' : `, at byte ${String(at)}`) +
-                limit(kind, most),
-        );
+        const reason = SAID[kind]();
+        const placed = at === undefined ? reason : messages.partAt(reason, at);
+        const fault = within(placed, kind, most);
+        const message = line === undefined ? fault : onLine(line, fault);
+        super(message.english);
         this.kind = kind;
         this.line = line;
         this.at = at;
         this.most = most;
+        this.said = message.said;
     }
 }
 

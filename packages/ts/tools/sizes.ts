@@ -124,7 +124,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
-    csv: 2_700,
+    // Raised for the id and the arguments of what each refusal says.
+    csv: 2_900,
     // A report's findings with their evidence and places, and its renderings: text, JSON,
     // GitHub's annotations, a step's summary kept within its size, SARIF and GitLab's Code Quality
     // with the fingerprint the two share; a workflow command's escapes are `ci`'s, the digest

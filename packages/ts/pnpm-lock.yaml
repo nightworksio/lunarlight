@@ -481,6 +481,9 @@ importers:
       '@nightworksio/lunarlight-lines':
         specifier: workspace:^
         version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   doctor:
     dependencies:

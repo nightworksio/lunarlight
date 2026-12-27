@@ -65,6 +65,35 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
     expect(says('unclosed')).toBe('a quoted cell has no closing quote');
 });
 
+test('a refusal says its reason within its byte, its limit and its line', () => {
+    const unread = new CsvError('not_text', { line: 2, at: 5 });
+    expect(JSON.parse(JSON.stringify(unread.said))).toEqual({
+        id: 'lines.on_line',
+        arguments: {
+            line: 2,
+            fault: {
+                id: 'csv.part.at',
+                arguments: { what: { id: 'csv.kind.not_text', arguments: {} }, at: 5 },
+            },
+        },
+    });
+    const passed = [
+        ['too_large', 'byte', 'bytes'],
+        ['too_many_rows', 'row', 'rows'],
+        ['row_too_long', 'byte', 'bytes'],
+        ['too_many_cells', 'cell', 'cells'],
+        ['too_many_file_cells', 'cell', 'cells'],
+        ['cell_too_long', 'byte', 'bytes'],
+    ] as const;
+    for (const [kind, one, many] of passed) {
+        const [first, second] = [new CsvError(kind, { most: 1 }), new CsvError(kind, { most: 2 })];
+        expect(first.message).toBe(`${says(kind)}, which is 1 ${one}`);
+        expect(second.message).toBe(`${says(kind)}, which is 2 ${many}`);
+        expect(second.said.id).toBe(`csv.part.${many}`);
+    }
+    expect(new CsvError('unclosed').said.id).toBe('csv.kind.unclosed');
+});
+
 test('each limit is set by its name and answered by most', () => {
     const limits = new Limits().bytes(1).rows(2).rowBytes(3).cellBytes(4);
     expect([
