@@ -281,7 +281,7 @@ impl Reader<'_> {
             Ok([value]) => value,
             Err(joined) => Value {
                 at: self.lines.locate(whole),
-                kind: Kind::Joined(joined),
+                kind: Kind::Joined(joined.into_iter().flat_map(Value::parts).collect()),
             },
         }
     }

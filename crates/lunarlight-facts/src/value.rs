@@ -18,6 +18,18 @@ pub struct Value {
     pub kind: Kind,
 }
 
+#[cfg(feature = "php")]
+impl Value {
+    /// The value as parts of what it is joined into: the values it joins
+    /// itself, where it does, as none of those a joined value has is joined.
+    pub(crate) fn parts(self) -> Vec<Self> {
+        match self.kind {
+            Kind::Joined(values) => values,
+            _ => vec![self],
+        }
+    }
+}
+
 /// What a [`Value`] is.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]

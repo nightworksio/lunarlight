@@ -52,14 +52,6 @@ enum Written {
     Blade(usize, Vec<Value>),
 }
 
-/// `value`, or the values it joins: what is joined is joined of none that is.
-fn values(value: Value) -> Vec<Value> {
-    match value.kind {
-        Kind::Joined(values) => values,
-        _ => vec![value],
-    }
-}
-
 impl Reader<'_> {
     /// Reads the opening tag of an element at `at`, a component's where
     /// `component` says so.
@@ -383,7 +375,7 @@ impl Reader<'_> {
                 return match after.filter(|(_, after)| *after <= limit) {
                     Some((end, after)) => {
                         let value = self.bound(call, start..end, true);
-                        Written::Blade(after, values(value))
+                        Written::Blade(after, value.parts())
                     }
                     None => Written::Text(start),
                 };
@@ -449,7 +441,7 @@ impl Reader<'_> {
             return match after.filter(|(_, after)| *after <= limit) {
                 Some((end, after)) => {
                     let value = self.bound(call, start..end, true);
-                    Written::Blade(after, values(value))
+                    Written::Blade(after, value.parts())
                 }
                 None => Written::Text(at.saturating_add(1)),
             };
@@ -460,7 +452,7 @@ impl Reader<'_> {
             let part = self.php(echoed.clone(), "<?php __blade((", "\n));?>");
             if part.errors.is_empty() {
                 let value = self.given_next(call, part, echoed, true);
-                return Written::Blade(after, values(value));
+                return Written::Blade(after, value.parts());
             }
         }
         // A block may be half of a statement that another one ends, `<?php if

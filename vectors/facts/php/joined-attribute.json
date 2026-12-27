@@ -1,0 +1,128 @@
+{
+  "component": "facts",
+  "case": "php/joined-attribute",
+  "input": {
+    "language": "php",
+    "source": "<a b=\"c<?= 'd' . $e ?>\">f</a>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "b",
+              "value": {
+                "at": [
+                  5,
+                  23,
+                  1,
+                  6
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      6,
+                      7,
+                      1,
+                      7
+                    ],
+                    "text": {
+                      "pieces": [
+                        "c"
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      11,
+                      14,
+                      1,
+                      12
+                    ],
+                    "text": {
+                      "pieces": [
+                        "d"
+                      ],
+                      "quote": "single"
+                    }
+                  },
+                  {
+                    "at": [
+                      17,
+                      19,
+                      1,
+                      18
+                    ],
+                    "is": "name"
+                  }
+                ]
+              }
+            }
+          ],
+          "at": [
+            0,
+            24,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "a"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            6,
+            7,
+            1,
+            7
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            11,
+            14,
+            1,
+            12
+          ],
+          "partial": true,
+          "position": "output",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            24,
+            25,
+            1,
+            25
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

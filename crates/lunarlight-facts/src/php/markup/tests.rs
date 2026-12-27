@@ -2,6 +2,7 @@
 //! PHP in its tags.
 
 use crate::php::read;
+use crate::testing::shape;
 use crate::{Argument, CallKind, Kind, Position, Value};
 
 /// The text of `value`, where it is text.
@@ -114,6 +115,16 @@ fn php_in_a_tag_gives_what_it_echoes() {
         .collect();
     assert_eq!(parted, ["Go ", " now"]);
     assert_eq!(shown(source), ["x"]);
+}
+
+#[test]
+fn what_php_joins_in_an_attribute_is_joined_with_its_text() {
+    let source = "<a b=\"c<?= 'd' . $e ?>\" f=\"<?= 'g' . $h ?>\">";
+    let facts = read(source);
+    let values: Vec<_> = (facts.calls[0].arguments.iter())
+        .map(|given| shape(source, &given.value))
+        .collect();
+    assert_eq!(values, ["+[c, 'd', $e]", "+['g', $h]"]);
 }
 
 #[test]
