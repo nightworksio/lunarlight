@@ -1,6 +1,6 @@
 // What outlives a connection: the last event id and the wait asked for.
 
-import { unwritable } from '@nightworksio/lunarlight-http';
+import { headerFault } from '@nightworksio/lunarlight-bytes';
 
 import { SseError } from './error.ts';
 
@@ -20,10 +20,10 @@ export const MOST_RETRY: number = Number.MAX_SAFE_INTEGER;
  * dropped. A {@link Parser} keeps one up to date, and a parser made with it starts the next
  * connection from it.
  *
- * An id is sent back as a header, and http holds every header's value to one rule, as the Rust
- * crate's `Reconnect` says: a stream may set an id the rule refuses, and its events carry it as the
- * standard says, but the reconnection keeps the last id before it that the header can carry, so a
- * stream cannot stop its reader from reconnecting with any id at all.
+ * An id is sent back as a header, whose value is held to the one rule `http` holds every header to,
+ * as the Rust crate's `Reconnect` says: a stream may set an id the rule refuses, and its events
+ * carry it as the standard says, but the reconnection keeps the last id before it that the header
+ * can carry, so a stream cannot stop its reader from reconnecting with any id at all.
  */
 export class Reconnect {
     /** The header a reconnection sends the last event id in. */
@@ -118,7 +118,7 @@ export class Reconnect {
  * @internal
  */
 export function carried(id: string): boolean {
-    return unwritable(Reconnect.HEADER, id) === undefined;
+    return headerFault(Reconnect.HEADER, id) === undefined;
 }
 
 /**
