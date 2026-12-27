@@ -64,6 +64,8 @@ mod sealed {
     fn a_sealed_store_is_a_store() {
         let kv = FakeKv::default();
         assert_eq!(done(kv_conformance().run(&sealed(&kv))), Ok(()));
+        assert!(sealed(&kv).one_wins());
+        assert!(!sealed(&FakeKv::unproven()).one_wins());
     }
 
     #[test]

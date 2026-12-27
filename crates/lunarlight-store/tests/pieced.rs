@@ -190,7 +190,10 @@ mod pieced {
             let kv = FakeKv::default();
             let store = Pieced::new(&kv, FakeRandom::seeded(7), piece, 64).unwrap();
             assert_eq!(done(kv_conformance().run(&store)), Ok(()), "{piece}");
+            assert!(store.one_wins());
         }
+        let unproven = pieced(FakeKv::unproven(), FakeRandom::seeded(7));
+        assert!(!unproven.one_wins());
     }
 
     #[test]
