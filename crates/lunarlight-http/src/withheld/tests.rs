@@ -95,6 +95,11 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "Ocp-Apim-Subscription-Key",
         "X-Functions-Key",
         "DD-APPLICATION-KEY",
+        "X-Tokens",
+        "X-Forwarded-Authorization",
+        "X-Jwts",
+        "Mcp-Session-Id",
+        "Idempotency-Key-Secret",
     ] {
         assert!(withholds(name), "{name}");
     }
@@ -102,8 +107,9 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "Idempotency-Key",
         "Sec-WebSocket-Key",
         "X-Surrogate-Key",
-        "X-Tokens",
         "X-Bypass",
+        "X-Session-Count",
+        "Public-Key-Pins",
         "X-Token-Count",
         "ETag",
     ] {
@@ -171,5 +177,52 @@ fn a_refresh_is_read_as_a_browser_reads_it() {
         (";url=/x?t=1", ";[REDACTED]/x?[REDACTED]"),
     ] {
         assert_eq!(shown("Refresh", &SecretText::plain(value)), want, "{value}");
+    }
+}
+
+#[test]
+fn of_an_authorization_no_more_is_shown_than_a_scheme_that_is_known() {
+    let named: Secret<String> = Secret::named("KEY", "hunter2");
+    for (value, want) in [
+        (SecretText::plain(""), ""),
+        (SecretText::plain("Bearer "), "Bearer "),
+        (SecretText::plain("hawk id=\"given\""), "hawk [REDACTED]"),
+        (SecretText::plain("hunter2 "), "[REDACTED]"),
+        (SecretText::plain("Bearer"), "[REDACTED]"),
+        (
+            SecretText::default().and_secret(named.clone()),
+            "[REDACTED:KEY]",
+        ),
+        (SecretText::plain("Other ").and_secret(named), "[REDACTED]"),
+    ] {
+        assert_eq!(shown("Authorization", &value), want);
+        assert_eq!(shown("x_original_authorization", &value), want);
+    }
+}
+
+/// A text a stranger sends is read in time that grows with it. The most that is
+/// looked at for each byte of a `Link`: itself, and what ends each of the runs
+/// around a `;`.
+const MOST_LOOKED: usize = 6;
+
+#[test]
+fn a_long_link_is_looked_at_once() {
+    for (piece, reads) in [
+        (";", true),
+        ("; a=b", true),
+        ("; a=\"b\\\"c\"", true),
+        (",<x>", true),
+        (", ", true),
+        ("; a=\"b", false),
+        ("<", false),
+        ("; =", false),
+    ] {
+        let link = format!("<x>{}", piece.repeat(65_536 / piece.len()));
+        let mut links = Links::new(&link);
+        assert_eq!(links.read().is_some(), reads, "{piece}");
+        assert!(links.looked <= MOST_LOOKED * link.len(), "{piece}");
+        if reads {
+            assert_eq!(links.shown, link, "{piece}");
+        }
     }
 }

@@ -83,6 +83,10 @@ fn the_tables_are_the_constants() {
                 "HEADERS": crate::withheld::HEADERS,
                 "NAMED": crate::withheld::NAMED,
                 "OPEN_KEYS": crate::withheld::OPEN_KEYS,
+                "OPEN_WORDS": crate::withheld::OPEN_WORDS,
+                "PROTOCOL_NAMES": crate::withheld::PROTOCOL_NAMES,
+                "SCHEMES": crate::withheld::SCHEMES,
+                "WORDS": crate::withheld::WORDS,
             },
             "FORM": {
                 "MOST_BYTES": form::Limits::new().most_bytes(),

@@ -5,13 +5,11 @@
 //! text, and that is shown nowhere either: by its header's name it is known
 //! for a credential. What says how it is sent, such as `Bearer `, stays.
 
-use lunarlight_secret::withheld::{
-    CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, is_a_key_name, names_a_key,
-    path_without_credentials, plain_name,
-};
+use lunarlight_secret::withheld::{is_a_key_name, names_a_key, path_without_credentials};
 use lunarlight_secret::{REDACTED, REDACTED_PREFIX, SecretText};
 
 use crate::field::tchar;
+use crate::percent::decode_text;
 
 /// Headers whose value is a credential.
 ///
@@ -37,13 +35,75 @@ pub const HEADERS: &[&str] = &[
     "x-vault-token",
 ];
 
-/// Headers that carry a credential, which no ending of their name says: Weeztix'
+/// Headers that carry a credential, which no word of their name says: Weeztix'
 /// secret of a webhook.
 pub const NAMED: &[&str] = &["openticket-identifier"];
 
-/// What the few headers end with that end in `-key` and open nothing: the name
-/// of a request, of what a cache holds, of a handshake's nonce, and a key that
-/// is published.
+/// Words of a header's name that say its value is a credential, beside those
+/// that name one anywhere, `token` and `key` among them.
+pub const WORDS: &[&str] = &["assertion", "cookie", "jwt", "otp", "session"];
+
+/// Words of a header's name that say its value is a number, a time or a choice,
+/// whatever it is of, as those of `X-Token-Count` and
+/// `Access-Control-Allow-Credentials` do.
+pub const OPEN_WORDS: &[&str] = &[
+    "algorithm",
+    "allow",
+    "count",
+    "expires",
+    "limit",
+    "ratelimit",
+    "remaining",
+    "reset",
+    "used",
+];
+
+/// The schemes an `Authorization` is written in: those that are registered, and
+/// those that real services ask for. What stands first in one of another scheme
+/// may be the credential itself, so nothing of it is shown.
+pub const SCHEMES: &[&str] = &[
+    "ApiKey",
+    "AWS",
+    "AWS4-HMAC-SHA256",
+    "Basic",
+    "Bearer",
+    "Bot",
+    "Concealed",
+    "Digest",
+    "DPoP",
+    "GenieKey",
+    "GNAP",
+    "GoogleLogin",
+    "Hawk",
+    "HMAC",
+    "HOBA",
+    "Key",
+    "Klaviyo-API-Key",
+    "MAC",
+    "Mutual",
+    "Negotiate",
+    "NTLM",
+    "OAuth",
+    "PrivateToken",
+    "SCRAM-SHA-1",
+    "SCRAM-SHA-256",
+    "SharedAccessSignature",
+    "SharedKey",
+    "SharedKeyLite",
+    "Signature",
+    "Splunk",
+    "SSWS",
+    "Token",
+    "vapid",
+    "Zoho-oauthtoken",
+];
+
+/// What a sub-protocol announces a credential by, beside a credential's name.
+pub const PROTOCOL_NAMES: &[&str] = &["auth", "authorization", "jwt", "session", "ticket"];
+
+/// The keys that open nothing, as a header's name writes them: the name of a
+/// request, of what a cache holds, of a handshake's nonce, and a key that is
+/// published.
 pub const OPEN_KEYS: &[&str] = &[
     "cache-key",
     "idempotency-key",
@@ -56,16 +116,15 @@ pub const OPEN_KEYS: &[&str] = &[
 /// [`ADDRESS_LAST_WORDS`].
 pub const ADDRESSES: &[&str] = &[
     "azure-asyncoperation",
-    "content-location",
     "destination",
-    "location",
-    "operation-location",
+    "origin",
     "referer",
+    "sourcemap",
 ];
 
-/// The last word of a header's name that says its value is a URL, as
-/// `X-Original-URL` and `X-Forwarded-Uri` do.
-pub const ADDRESS_LAST_WORDS: &[&str] = &["uri", "url"];
+/// The last word of a header's name that says its value is a URL or a path, as
+/// `Location`, `X-Original-URL` and `X-Forwarded-Path` do.
+pub const ADDRESS_LAST_WORDS: &[&str] = &["location", "path", "redirect", "uri", "url"];
 
 /// The longest name a marker has, in characters: what follows the front of
 /// one and does not end within them is text.
@@ -79,24 +138,30 @@ pub fn carries(name: &str) -> bool {
 }
 
 /// Whether what shows the header `name` withholds its value: it [`carries`] a
-/// credential, or its name says that it does, as one of [`NAMED`] or as a
-/// credential's key says it ([`CREDENTIAL_ENDINGS`]), or as a `-key` at its end
-/// does: each vendor names its own. The few keys that open nothing, such as
-/// `Idempotency-Key`, are [`OPEN_KEYS`], and are read in a log.
+/// credential, or its name says that it does, as one of [`NAMED`] or by a word
+/// of it, whole, as a path's segment says it ([`names_a_key`]) or as one of
+/// [`WORDS`] does: each vendor names its own. The few keys that open nothing,
+/// such as `Idempotency-Key`, are [`OPEN_KEYS`], and are read in a log, and so
+/// is what one of [`OPEN_WORDS`] says is no credential.
 #[must_use]
 pub fn withholds(name: &str) -> bool {
     let name = spelled(name);
-    let plain = plain_name(&name);
-    let last = last_word(&name);
+    let words = || name.split('-');
+    let named = OPEN_KEYS
+        .iter()
+        .fold(name.clone(), |name, open| name.replace(open, ""));
+    let says = names_a_key(&named)
+        || words().any(|word| WORDS.contains(&word.strip_suffix('s').unwrap_or(word)));
     HEADERS.contains(&name.as_str())
         || NAMED.contains(&name.as_str())
-        || CREDENTIAL_ENDINGS
-            .iter()
-            .any(|ending| plain.ends_with(&plain_name(ending)))
-        || CREDENTIAL_LAST_WORDS
-            .iter()
-            .any(|word| last == plain_name(word))
-        || last == "key" && !OPEN_KEYS.iter().any(|open| name.ends_with(open))
+        || authorizes(&name)
+        || says && !words().any(|word| OPEN_WORDS.contains(&word))
+}
+
+/// Whether the header `name`, spelled as the lists write one, is an
+/// `Authorization`, whoever hands it on.
+fn authorizes(name: &str) -> bool {
+    name.split('-').any(|word| word == "authorization")
 }
 
 /// The last word of `name`, spelled as the lists write one.
@@ -187,12 +252,12 @@ pub fn credentials<'v>(name: &str, value: &'v str) -> impl Iterator<Item = &'v s
 
 /// `value` as the header `name` is shown with it: each secret in it by its
 /// redaction, and where the header [`withholds`] its value, what was given as
-/// plain text withheld too. One that holds a URL, such as `Location`, or
-/// several, as `Link` does, shows each as a URL is shown
-/// ([`SecretText::without_credentials`]), and what does not read as one is
-/// withheld. A sub-protocol that carries a credential is withheld by
-/// [`shown_protocols`], and an `Authorization` whose scheme reads as a key is
-/// withheld whole.
+/// plain text withheld too. One that holds a URL, such as `Location` or any
+/// whose whole value reads as one, or several, as `Link` does, shows each as a
+/// URL is shown ([`SecretText::without_credentials`]), and what does not read as
+/// one is withheld. A sub-protocol that carries a credential is withheld by
+/// [`shown_protocols`], and of an `Authorization` no more is shown than its
+/// scheme, where that is one of [`SCHEMES`].
 #[must_use]
 pub fn shown(name: &str, value: &SecretText) -> String {
     shown_after(name, value, &mut Offered::default())
@@ -222,15 +287,42 @@ fn shown_after(name: &str, value: &SecretText, offered: &mut Offered) -> String 
         "link" => links(&bare).unwrap_or_else(|| REDACTED.to_owned()),
         "refresh" => refresh(&bare),
         "sec-websocket-protocol" => offered.value(&bare),
-        "authorization" | "proxy-authorization" if keyed_scheme(&bare) => REDACTED.to_owned(),
+        name if authorizes(name) => authorization(&value.redacted()),
         _ if withholds(name) => masked(name, &value.redacted()),
-        _ => value.redacted(),
+        _ => {
+            let shown = Some(address(&bare)).filter(|shown| is_a_url(&bare) && *shown != bare);
+            shown.unwrap_or_else(|| value.redacted())
+        }
     }
 }
 
-/// Whether the first word of `value`, where its scheme stands, reads as a key.
-fn keyed_scheme(value: &str) -> bool {
-    reads_as_key(value.split(' ').next().unwrap_or_default())
+/// `value` of an `Authorization` with its credential withheld, and all of it
+/// where it opens with none of [`SCHEMES`]. A marker that stands there stays.
+fn authorization(value: &str) -> String {
+    let schemed = value.split_once(' ').is_some_and(|(scheme, _)| {
+        SCHEMES
+            .iter()
+            .any(|known| known.eq_ignore_ascii_case(scheme))
+    });
+    if schemed {
+        masked("authorization", value)
+    } else if value.is_empty() || is_marker(value) {
+        value.to_owned()
+    } else {
+        REDACTED.to_owned()
+    }
+}
+
+/// Whether `value` is, whole, a URL, or a path with a query.
+fn is_a_url(value: &str) -> bool {
+    let schemed = value.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.starts_with(|first: char| first.is_ascii_alphabetic())
+            && scheme.chars().all(|character| {
+                character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
+            })
+    });
+    (schemed || value.starts_with('/') && value.contains('?'))
+        && !value.contains(char::is_whitespace)
 }
 
 /// Whether `text`, a word with no `/` in it, would be withheld as the segment
@@ -242,8 +334,8 @@ fn reads_as_key(text: &str) -> bool {
 
 /// The sub-protocols of a WebSocket handshake as they are shown. Some services
 /// take a credential as one, since a browser sends no header of its own: after
-/// a name that says so, `api-key.<key>` or `access_token, <token>`, or as it
-/// is. Each such one is withheld, and what names it stays.
+/// a name that says so, `api-key.<key>`, `token-<token>` or
+/// `access_token, <token>`, or as it is. Each such one is withheld, and what names it stays.
 #[must_use]
 pub fn shown_protocols<S: AsRef<str>>(offered: &[S]) -> Vec<String> {
     let mut read = Offered::default();
@@ -269,17 +361,19 @@ impl Offered {
             return String::new();
         }
         let after = std::mem::replace(&mut self.after_a_name, false);
-        if after && !is_a_key_name(protocol) {
+        if after && !is_a_name(protocol) {
             return REDACTED.to_owned();
         }
         if let Some(held) = held_after_a_name(protocol) {
             let (name, _) = protocol.split_at(held);
+            // What stands in front may hold a key of its own.
+            let name = if reads_as_key(name) { "" } else { name };
             return format!("{name}{REDACTED}");
         }
         if reads_as_key(protocol) {
             return REDACTED.to_owned();
         }
-        self.after_a_name = names_a_key(protocol);
+        self.after_a_name = announces(protocol);
         protocol.to_owned()
     }
 
@@ -297,127 +391,205 @@ impl Offered {
     }
 }
 
-/// Where in `protocol` what follows the part that names a credential begins,
-/// its parts being what stands between its dots.
+/// Where in `protocol` the credential begins that a part of it announces, or
+/// nothing where none does, or where it announces the next one. Its parts stand
+/// between a `.`, a `:` and a `=`, and a word of a part between a `-` and a `_`:
+/// `api-key.<key>` and `token-<token>`, while `openai-api-key` is a name to its
+/// end.
 fn held_after_a_name(protocol: &str) -> Option<usize> {
-    protocol
-        .match_indices('.')
-        .map(|(at, _)| (at, at.saturating_add(1)))
-        .find(|&(at, _)| {
-            let part = protocol.get(..at).unwrap_or_default();
-            names_a_key(part.rsplit('.').next().unwrap_or_default())
-        })
-        .map(|(_, held)| held)
+    let mut starts = 0_usize;
+    for part in protocol.split(['.', ':', '=']) {
+        let ends = starts.saturating_add(part.len());
+        let mut words = part.split(['-', '_']);
+        if words.next_back().is_some_and(announces) {
+            return (ends < protocol.len()).then(|| ends.saturating_add(1));
+        }
+        let mut at = starts;
+        for word in words {
+            at = at.saturating_add(word.len()).saturating_add(1);
+            if announces(word) {
+                return Some(at);
+            }
+        }
+        starts = ends.saturating_add(1);
+    }
+    None
+}
+
+/// Whether a word of `text` says that a credential follows.
+fn announces(text: &str) -> bool {
+    names_a_key(text)
+        || text
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .any(is_a_protocol_name)
+}
+
+/// Whether `text` is, whole, what announces a credential.
+fn is_a_name(text: &str) -> bool {
+    is_a_key_name(text) || is_a_protocol_name(text)
+}
+
+/// Whether `word` is one of [`PROTOCOL_NAMES`].
+fn is_a_protocol_name(word: &str) -> bool {
+    PROTOCOL_NAMES
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(word))
 }
 
 /// `value` of a `Link`, read by RFC 8288, with the target of each link in it
 /// and each parameter that holds a URL shown as a URL is, or nothing where it
 /// is no list of links: where a credential stands is not told then.
 fn links(value: &str) -> Option<String> {
-    let mut shown = String::with_capacity(value.len());
-    let mut rest = value;
-    loop {
-        // An empty element of a list is passed over.
-        rest = kept(&mut shown, rest, &[' ', '\t', ',']);
-        if rest.is_empty() {
-            return Some(shown);
-        }
-        let (target, after) = rest.strip_prefix('<')?.split_once('>')?;
-        shown.push('<');
-        shown.push_str(&address(target));
-        shown.push('>');
-        rest = after;
-        loop {
-            rest = kept(&mut shown, rest, &BLANK);
-            if rest.is_empty() || rest.starts_with(',') {
-                break;
-            }
-            rest = rest.strip_prefix(';')?;
-            shown.push(';');
-            rest = kept(&mut shown, rest, &BLANK);
-            rest = parameter(&mut shown, rest)?;
-        }
-    }
+    let mut links = Links::new(value);
+    links.read()?;
+    Some(links.shown)
 }
 
 /// The white space of a header's grammar.
 const BLANK: [char; 2] = [' ', '\t'];
 
-/// What follows the characters of `these` that `text` opens with, which are
-/// added to `shown`.
-fn kept<'t>(shown: &mut String, text: &'t str, these: &[char]) -> &'t str {
-    let after = text.trim_start_matches(these);
-    shown.push_str(text.strip_suffix(after).unwrap_or_default());
-    after
+/// A `Link` as it is read, from its start to its end and never back: how long
+/// that takes grows with its length alone.
+struct Links<'v> {
+    /// What is not read yet.
+    rest: &'v str,
+    /// What was read, as it is shown.
+    shown: String,
+    /// How many bytes were looked at.
+    #[cfg(test)]
+    looked: usize,
 }
 
-/// The parameter of a link that `text` opens with, added to `shown`, and what
-/// follows it, or nothing where it is none. A `;` with no parameter after it
-/// is passed over, and a value that is not quoted may hold any character that
-/// ends none.
-fn parameter<'t>(shown: &mut String, text: &'t str) -> Option<&'t str> {
-    let after = text.trim_start_matches(tchar);
-    let name = text.strip_suffix(after)?;
-    shown.push_str(name);
-    let after = kept(shown, after, &BLANK);
-    let Some(value) = after.strip_prefix('=') else {
-        return (!name.is_empty() || after.is_empty() || after.starts_with([';', ',']))
-            .then_some(after);
-    };
-    if name.is_empty() {
-        return None;
+impl<'v> Links<'v> {
+    fn new(value: &'v str) -> Self {
+        Self {
+            rest: value,
+            shown: String::with_capacity(value.len()),
+            #[cfg(test)]
+            looked: 0,
+        }
     }
-    shown.push('=');
-    let value = kept(shown, value, &BLANK);
-    if let Some(quoted) = value.strip_prefix('"') {
-        let end = closing(quoted)?;
-        let (held, after) = quoted.split_at(end);
-        shown.push('"');
-        shown.push_str(&parameter_value(name, held));
-        shown.push('"');
-        return after.strip_prefix('"');
-    }
-    let end = value
-        .find([' ', '\t', ';', ',', '"'])
-        .unwrap_or(value.len());
-    let (held, after) = value.split_at(end);
-    shown.push_str(&parameter_value(name, held));
-    Some(after)
-}
 
-/// Where the quote that closes `quoted` is: the first that no backslash stands
-/// in front of.
-fn closing(quoted: &str) -> Option<usize> {
-    let mut escaped = false;
-    quoted.char_indices().find_map(|(at, character)| {
-        let closes = character == '"' && !escaped;
-        escaped = character == '\\' && !escaped;
-        closes.then_some(at)
-    })
+    /// Reads every link, or nothing where one is none.
+    fn read(&mut self) -> Option<()> {
+        loop {
+            // An empty element of a list is passed over.
+            self.keep(|character| BLANK.contains(&character) || character == ',');
+            if self.rest.is_empty() {
+                return Some(());
+            }
+            self.sign('<')?;
+            let target = self.run(|character| character != '>');
+            self.shown.push_str(&address(target));
+            self.sign('>')?;
+            self.keep(|character| BLANK.contains(&character));
+            while !self.rest.is_empty() && !self.rest.starts_with(',') {
+                self.sign(';')?;
+                self.keep(|character| BLANK.contains(&character));
+                self.parameter()?;
+                self.keep(|character| BLANK.contains(&character));
+            }
+        }
+    }
+
+    /// Reads a parameter, or nothing where its quotes do not close. A `;` with
+    /// no parameter after it is passed over, and what else stands there is no
+    /// link, which whoever reads on finds. A value that is not quoted may hold
+    /// any character that ends none.
+    fn parameter(&mut self) -> Option<()> {
+        let name = self.keep(tchar);
+        self.keep(|character| BLANK.contains(&character));
+        if name.is_empty() || self.sign('=').is_none() {
+            return Some(());
+        }
+        self.keep(|character| BLANK.contains(&character));
+        if self.sign('"').is_none() {
+            let held = self.run(|character| !matches!(character, ' ' | '\t' | ';' | ',' | '"'));
+            self.shown.push_str(&parameter_value(name, held));
+            return Some(());
+        }
+        // The quote that closes it is the first that no backslash stands in
+        // front of.
+        let mut escaped = false;
+        let held = self.run(|character| {
+            let closes = character == '"' && !escaped;
+            escaped = character == '\\' && !escaped;
+            !closes
+        });
+        self.shown.push_str(&parameter_value(name, held));
+        self.sign('"')
+    }
+
+    /// Reads `sign`, which is shown, or nothing where another stands there.
+    fn sign(&mut self, sign: char) -> Option<()> {
+        self.rest = self.rest.strip_prefix(sign)?;
+        self.shown.push(sign);
+        Some(())
+    }
+
+    /// Reads the characters `holds` takes, which are shown.
+    fn keep(&mut self, holds: impl FnMut(char) -> bool) -> &'v str {
+        let read = self.run(holds);
+        self.shown.push_str(read);
+        read
+    }
+
+    /// Reads the characters `holds` takes.
+    fn run(&mut self, mut holds: impl FnMut(char) -> bool) -> &'v str {
+        let ends = self
+            .rest
+            .find(|character| !holds(character))
+            .unwrap_or(self.rest.len());
+        let (read, rest) = self.rest.split_at(ends);
+        self.rest = rest;
+        #[cfg(test)]
+        {
+            self.looked = self.looked.saturating_add(ends).saturating_add(1);
+        }
+        read
+    }
 }
 
 /// `held`, the value of a link's parameter `name`, as it is shown: `anchor` is
-/// a URL, and so is each word of another that holds a `://`. One with an
-/// escape in it is no URL as it is written, and is withheld where it is one
-/// without.
+/// a URL, and so may each word of another be. One whose name says it is a
+/// credential is withheld, and so is one that is written with escapes, by a
+/// backslash or as RFC 8187 has it after a `*`, where it would lose something
+/// written without them.
 fn parameter_value(name: &str, held: &str) -> String {
-    let anchor = name.eq_ignore_ascii_case("anchor");
-    if held.contains('\\') && (anchor || held.replace('\\', "").contains("://")) {
+    if names_a_key(name) {
         return REDACTED.to_owned();
     }
-    if anchor {
-        return address(held);
+    let extended = name.strip_suffix('*');
+    let shown = |held: &str| {
+        if extended.unwrap_or(name).eq_ignore_ascii_case("anchor") {
+            address(held)
+        } else {
+            held.split(' ').map(word).collect::<Vec<_>>().join(" ")
+        }
+    };
+    let read = if extended.is_some() {
+        decode_text(held).ok()
+    } else {
+        held.contains('\\').then(|| held.replace('\\', ""))
+    };
+    match read {
+        Some(read) if shown(&read) == read => held.to_owned(),
+        None if extended.is_none() => shown(held),
+        _ => REDACTED.to_owned(),
     }
-    held.split(' ')
-        .map(|word| {
-            if word.contains("://") {
-                address(word)
-            } else {
-                word.to_owned()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+}
+
+/// `word` of a text, as a URL is shown where it is one: it holds a `://`, or a
+/// query with a parameter in it.
+fn word(word: &str) -> String {
+    let given = word
+        .split_once('?')
+        .is_some_and(|(_, query)| query.contains('='));
+    if given || word.contains("://") {
+        address(word)
+    } else {
+        word.to_owned()
+    }
 }
 
 /// `value` of a `Refresh`, with the URL after its time shown as a URL is, by

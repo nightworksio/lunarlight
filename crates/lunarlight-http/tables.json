@@ -426,13 +426,15 @@
   "WITHHELD": {
     "ADDRESSES": [
       "azure-asyncoperation",
-      "content-location",
       "destination",
-      "location",
-      "operation-location",
-      "referer"
+      "origin",
+      "referer",
+      "sourcemap"
     ],
     "ADDRESS_LAST_WORDS": [
+      "location",
+      "path",
+      "redirect",
       "uri",
       "url"
     ],
@@ -460,6 +462,67 @@
       "public-key",
       "sec-websocket-key",
       "surrogate-key"
+    ],
+    "OPEN_WORDS": [
+      "algorithm",
+      "allow",
+      "count",
+      "expires",
+      "limit",
+      "ratelimit",
+      "remaining",
+      "reset",
+      "used"
+    ],
+    "PROTOCOL_NAMES": [
+      "auth",
+      "authorization",
+      "jwt",
+      "session",
+      "ticket"
+    ],
+    "SCHEMES": [
+      "ApiKey",
+      "AWS",
+      "AWS4-HMAC-SHA256",
+      "Basic",
+      "Bearer",
+      "Bot",
+      "Concealed",
+      "Digest",
+      "DPoP",
+      "GenieKey",
+      "GNAP",
+      "GoogleLogin",
+      "Hawk",
+      "HMAC",
+      "HOBA",
+      "Key",
+      "Klaviyo-API-Key",
+      "MAC",
+      "Mutual",
+      "Negotiate",
+      "NTLM",
+      "OAuth",
+      "PrivateToken",
+      "SCRAM-SHA-1",
+      "SCRAM-SHA-256",
+      "SharedAccessSignature",
+      "SharedKey",
+      "SharedKeyLite",
+      "Signature",
+      "Splunk",
+      "SSWS",
+      "Token",
+      "vapid",
+      "Zoho-oauthtoken"
+    ],
+    "WORDS": [
+      "assertion",
+      "cookie",
+      "jwt",
+      "otp",
+      "session"
     ]
   }
 }
