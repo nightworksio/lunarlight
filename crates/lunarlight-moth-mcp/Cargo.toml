@@ -45,8 +45,13 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# A future that answers at once, polled, and a timer a test moves.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+# An application whose rate limits count the calls of a batch.
+lunarlight-moth = { workspace = true, features = ["limit"] }
+# The rate limits a batch of calls is counted by.
+lunarlight-store = { workspace = true, features = ["limit"] }
+# A future that answers at once, polled, a timer a test moves, and the store
+# and the clock of the rate limits.
+lunarlight-testkit = { workspace = true, features = ["clock", "limit"] }
 # The types the tests' tools take and give.
 serde = { workspace = true, features = ["derive", "std"] }
 

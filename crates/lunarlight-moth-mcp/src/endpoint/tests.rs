@@ -1,9 +1,13 @@
 use std::sync::mpsc;
+use std::time::Duration;
 
 use http::{Request, StatusCode};
 use lunarlight_mcp::{Info, Limits};
-use lunarlight_moth::{App, Connection, Hold, Line, StartError, TestHost, Unheld};
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_moth::{
+    App, Connection, Fails, Hold, Line, RateLimits, StartError, TestHost, Unheld,
+};
+use lunarlight_store::{Limit, Limiter, Rate};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeTimer, answered};
 
 use super::*;
 use crate::testing::{City, Forecast};
@@ -145,7 +149,7 @@ fn a_tool_is_listed_by_its_types_and_what_it_does() {
 fn a_server_says_how_it_is_used_and_how_long_its_list_is_kept() {
     let told = bare()
         .instructions("Ask by city.")
-        .fresh_for(std::time::Duration::from_secs(9))
+        .fresh_for(Duration::from_secs(9))
         .tool(About::reads("shows", "Fails.").titled("Shows"), shows);
     let app = App::new(()).mcp::<Anyone>("/mcp", told.unwrap());
     let host = started(app.unwrap());
@@ -341,6 +345,78 @@ fn a_client_of_an_older_revision_is_served_without_a_session() {
     );
     let none = format!("[{shows},{cancels}]");
     assert_eq!(said(&host, post(&none, &[])), (202, String::new()));
+}
+
+/// The batch of a call of each of `tools`, in turn, as `2025-03-26` takes one.
+fn batch(tools: &[&str]) -> Request<Vec<u8>> {
+    let call = |(id, name): (usize, &&str)| {
+        format!(
+            r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call","params":{{"name":"{name}","_meta":{{"progressToken":"t"}}}}}}"#
+        )
+    };
+    let calls: Vec<String> = tools.iter().enumerate().map(call).collect();
+    post(&format!("[{}]", calls.join(",")), &[])
+}
+
+/// A server whose tool `counted` says to the receiver that it was called, by
+/// what it does before it answers a future, and whose tool `guarded` takes a
+/// caller.
+fn counting() -> (Mcp<()>, mpsc::Receiver<()>) {
+    let (sent, calls) = mpsc::channel();
+    let sent = Mutex::new(sent);
+    let counted = move || {
+        sent.lock().unwrap().send(()).ok();
+        async { "counted" }
+    };
+    let mcp = bare().tool(About::reads("counted", ""), counted).unwrap();
+    let mcp = mcp.tool(About::reads("guarded", ""), guarded).unwrap();
+    (mcp, calls)
+}
+
+#[test]
+fn no_tool_of_a_post_is_called_where_an_extractor_of_one_refuses_it() {
+    let (mcp, calls) = counting();
+    let host = started(App::new(()).mcp::<Anyone>("/mcp", mcp).unwrap());
+    assert_eq!(said(&host, batch(&["counted", "guarded"])).0, 401);
+    assert_eq!(calls.try_iter().count(), 0);
+    assert_eq!(said(&host, batch(&["counted", "counted"])).0, 200);
+    assert_eq!(calls.try_iter().count(), 2);
+}
+
+#[test]
+fn a_batch_is_of_eight_calls_unless_the_limits_say() {
+    let (mcp, calls) = counting();
+    let host = started(App::new(()).mcp::<Anyone>("/mcp", mcp).unwrap());
+    assert_eq!(said(&host, batch(&["counted"; 8])).0, 200);
+    assert_eq!(calls.try_iter().count(), 8);
+    let (_, refused) = said(&host, batch(&["counted"; 9]));
+    assert!(refused.contains("-32600"), "{refused}");
+    assert_eq!(calls.try_iter().count(), 0);
+}
+
+#[test]
+fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
+    let limited = || {
+        let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+        let each = Limit::new("each", Rate::every(Duration::from_secs(1)).burst(4));
+        let limits = RateLimits::new(limiter);
+        App::new(()).rate_limits(limits.limit(each, Fails::Closed, |_| Some(String::new())))
+    };
+    let (mcp, calls) = counting();
+    let host = started(limited().mcp::<Anyone>("/mcp", mcp).unwrap());
+    assert_eq!(said(&host, batch(&["counted"; 3])).0, 200);
+    assert_eq!(calls.try_iter().count(), 3);
+    // One is left, which the post itself takes.
+    assert_eq!(said(&host, batch(&["counted"; 2])).0, 429);
+    assert_eq!(calls.try_iter().count(), 0);
+
+    // A stream is not opened for a batch past the limit either.
+    let (mcp, calls) = counting();
+    let host = started(limited().mcp_streamed::<Anyone>("/mcp", mcp).unwrap());
+    assert!(streamed(&host, batch(&["counted"; 3])).contains("counted"));
+    assert_eq!(calls.try_iter().count(), 3);
+    assert_eq!(said(&host, batch(&["counted"; 2])).0, 429);
+    assert_eq!(calls.try_iter().count(), 0);
 }
 
 /// The events `host` answers `request` with, as they are written.

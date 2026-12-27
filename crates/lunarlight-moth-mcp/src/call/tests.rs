@@ -12,7 +12,7 @@ where
     F: Call<C, Args> + Clone,
 {
     /// A handler that calls a tool, for the post a tool is called for.
-    struct Calls<F>(F, String, Arc<std::sync::Mutex<Option<Called>>>);
+    struct Calls<F>(Arc<F>, String, Arc<std::sync::Mutex<Option<Called>>>);
 
     impl<C, Args, F: Call<C, Args>> Handler<C, Args> for Calls<F> {
         fn wiring() -> Wiring {
@@ -20,14 +20,18 @@ where
         }
 
         fn call(&self, incoming: Incoming, context: &Arc<C>) -> lunarlight_moth::Answering {
-            let called = self.0.call(&self.1, &incoming, context);
+            let called = <F as Call<C, Args>>::call(&self.0, &self.1, &incoming, context);
             *self.2.lock().unwrap() = Some(called);
             lunarlight_moth::Answering::ready(().answer())
         }
     }
 
     let kept = Arc::new(std::sync::Mutex::new(None));
-    let calls = Calls(call.clone(), arguments.to_owned(), Arc::clone(&kept));
+    let calls = Calls(
+        Arc::new(call.clone()),
+        arguments.to_owned(),
+        Arc::clone(&kept),
+    );
     let app = App::new(context).post::<_, Args>("/", calls).unwrap();
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let request = http::Request::post("/").body(Vec::new()).unwrap();

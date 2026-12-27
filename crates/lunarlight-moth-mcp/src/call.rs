@@ -113,7 +113,9 @@ impl<C, A: Extract<C>> First<C, ByExtract> for A {
 ///
 /// An extractor reads the post the call came in, and one that refuses it is
 /// answered in the protocol's place, a `401` with its challenge or a `403`:
-/// the tool is not called, and nor is any other of the same post.
+/// the tool is not called, and nor is any other of the same post, as every
+/// extractor of each has read the post before the first tool is called. So what
+/// one takes can be sent to another thread, as its future can.
 pub trait Call<C, Args>: Send + Sync + 'static {
     /// The type of its arguments, where it takes any.
     fn takes() -> Option<Described>;
@@ -124,17 +126,18 @@ pub trait Call<C, Args>: Send + Sync + 'static {
     /// What its extractors are wired to.
     fn wiring() -> Wiring;
 
-    /// The tool run with `arguments`, a JSON object that meets its schema,
-    /// for the post `incoming`.
-    fn call(&self, arguments: &str, incoming: &Incoming, context: &Arc<C>) -> Called;
+    /// The tool as it will run with `arguments`, a JSON object that meets its
+    /// schema, for the post `incoming`: each of its extractors has read the
+    /// post, and nothing of the tool has run.
+    fn call(self: &Arc<Self>, arguments: &str, incoming: &Incoming, context: &Arc<C>) -> Called;
 }
 
-/// A tool that was called.
+/// A tool that is to run, or that is not.
 pub struct Called(pub(crate) Reached);
 
 /// How far a call came.
 pub(crate) enum Reached {
-    /// The tool runs, and gives this.
+    /// The tool is called once this is first polled, and gives this.
     Running(Boxed<'static, Result<ToolResult, ToolError>>),
     /// An extractor of the tool's refused the post, which is answered so.
     Refused(Answered),
@@ -151,10 +154,14 @@ impl fmt::Debug for Called {
 }
 
 impl Called {
-    /// A call that gives what `running` does.
-    fn running(running: impl Future<Output: Gives> + Send + 'static) -> Self {
+    /// A call that gives what `run` does, which is asked for nothing before it
+    /// is waited for: a post may call several tools, and none is called before
+    /// the extractors of each let the post past.
+    fn running<Fut: Future<Output: Gives> + Send + 'static>(
+        run: impl FnOnce() -> Fut + Send + 'static,
+    ) -> Self {
         Self(Reached::Running(Box::pin(
-            async move { running.await.given() },
+            async move { run().await.given() },
         )))
     }
 
@@ -193,8 +200,9 @@ where
         Wiring::nothing()
     }
 
-    fn call(&self, _: &str, _: &Incoming, _: &Arc<C>) -> Called {
-        Called::running(self())
+    fn call(self: &Arc<Self>, _: &str, _: &Incoming, _: &Arc<C>) -> Called {
+        let tool = Arc::clone(self);
+        Called::running(move || tool())
     }
 }
 
@@ -207,8 +215,8 @@ macro_rules! call {
         where
             F: Fn(A, $($kind),*) -> Fut + Send + Sync + 'static,
             Fut: Future<Output: Gives> + Send + 'static,
-            A: First<C, M>,
-            $($kind: Extract<C>,)*
+            A: First<C, M> + Send + 'static,
+            $($kind: Extract<C> + Send + 'static,)*
         {
             fn takes() -> Option<Described> {
                 <A as First<C, M>>::takes()
@@ -222,7 +230,12 @@ macro_rules! call {
                 <A as First<C, M>>::wiring()$(.and(<$kind as Extract<C>>::wiring()))*
             }
 
-            fn call(&self, arguments: &str, incoming: &Incoming, context: &Arc<C>) -> Called {
+            fn call(
+                self: &Arc<Self>,
+                arguments: &str,
+                incoming: &Incoming,
+                context: &Arc<C>,
+            ) -> Called {
                 let first = match <A as First<C, M>>::first(arguments, incoming, context) {
                     Ok(first) => first,
                     Err(refused) => return Called::refused(refused),
@@ -234,7 +247,10 @@ macro_rules! call {
                     };
                 )*
                 match first {
-                    Ok(first) => Called::running(self(first, $($value),*)),
+                    Ok(first) => {
+                        let tool = Arc::clone(self);
+                        Called::running(move || tool(first, $($value),*))
+                    }
                     Err(failed) => Called::failed(failed),
                 }
             }

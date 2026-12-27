@@ -11,8 +11,8 @@ use lunarlight_http::{Headers, Method, Response};
 use lunarlight_mcp::http::Gate;
 use lunarlight_mcp::{Content, Outcome, Server, Ticket, ToolResult};
 use lunarlight_moth::{
-    Answer, Answered, Answering, EventStream, Extract, Handler, Incoming, Logger, MOST_WAITING,
-    Publisher, Refusal, Unsent, Wiring, exception, field,
+    Answer, Answered, Answering, EventStream, Events, Extract, Handler, Incoming, Logger,
+    MOST_WAITING, Publisher, Refusal, Unsent, Wiring, exception, field,
 };
 use lunarlight_port::Boxed;
 use lunarlight_sse::Frame;
@@ -103,7 +103,7 @@ struct Running {
     given: Boxed<'static, Result<ToolResult, ToolError>>,
 }
 
-/// The tools a post calls, each run once the one before it is done.
+/// The tools a post calls, each called once the one before it is done.
 struct Run {
     server: Arc<Server>,
     engine: Arc<Mutex<Engine>>,
@@ -204,17 +204,29 @@ where
             Post::Settled(response) => return Ok(Answering::ready(sent(response))),
             Post::Asking(engine, asked) => (Arc::new(Mutex::new(engine)), asked),
         };
+        // The post was counted as one request, which its first call is.
+        let more = u32::try_from(asked.len().saturating_sub(1)).unwrap_or(u32::MAX);
+        let counted = incoming.costing(more);
         if self.streams && asked.iter().any(|question| question.progress) {
-            return self.streamed(engine, asked, incoming, context);
+            let events = self.streamed(engine, asked, incoming, context)?;
+            return Ok(Answering::new(async move {
+                match counted.await {
+                    Ok(()) => events.answer(),
+                    Err(refused) => refused.answer(),
+                }
+            }));
         }
         let mut run = self.run(engine, asked, incoming, context, |_| Progress::untold())?;
         Ok(Answering::new(async move {
-            sent(written(run.done().await.pop()))
+            match counted.await {
+                Ok(()) => sent(written(run.done().await.pop())),
+                Err(refused) => refused.answer(),
+            }
         }))
     }
 
-    /// Each tool of `asked` called for `incoming`, which tells how far it has
-    /// come through what `progress` makes for its ticket.
+    /// Each tool of `asked`, to be called for `incoming` in turn, which tells
+    /// how far it has come through what `progress` makes for its ticket.
     ///
     /// # Errors
     ///
@@ -260,16 +272,17 @@ where
         })
     }
 
-    /// The answer to `incoming` as a stream: each progress a tool tells, and
-    /// then the reply. A client that goes drops the stream and the tools with
-    /// it, which is how the protocol has it cancel its request.
+    /// The stream that answers `incoming`: each progress a tool tells, and then
+    /// the reply. No tool is called before it is read. A client that goes
+    /// drops the stream and the tools with it, which is how the protocol has
+    /// it cancel its request.
     fn streamed(
         &self,
         engine: Arc<Mutex<Engine>>,
         asked: Vec<Question<'_, C>>,
         incoming: Incoming,
         context: &Arc<C>,
-    ) -> Result<Answering, Answered> {
+    ) -> Result<Events, Answered> {
         let stream = <EventStream as Extract<C>>::extract(&incoming, context);
         let stream = stream.map_err(Answer::answer)?;
         let mut refused = None;
@@ -289,7 +302,7 @@ where
         });
         match refused {
             Some(answered) => Err(answered),
-            None => Ok(Answering::ready(events.answer())),
+            None => Ok(events),
         }
     }
 }

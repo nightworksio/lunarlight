@@ -63,6 +63,11 @@ impl<C: 'static> Mcp<C> {
     /// A server that is `info`, reads within `limits`, and listens at
     /// `listening`, with no tool yet.
     ///
+    /// A post of `2025-03-26` may call as many tools as `limits` take in a
+    /// batch, eight unless they say, and each is counted by the rate limits
+    /// that hold the route. So a limit whose burst is less than that refuses a
+    /// whole batch.
+    ///
     /// `listening` is what the application gives `App::listening`: behind a
     /// proxy that ends TLS, the name and the port its clients reach.
     #[must_use]
@@ -178,10 +183,11 @@ impl<C: 'static> Mcp<C> {
             .tool(tool)
             .map_err(|error| McpError::of(McpErrorKind::Unlisted, &name, error))?;
         self.wiring = self.wiring.and(F::wiring());
+        let call = Arc::new(call);
         self.tools.push(Listed {
             name,
             call: Box::new(move |arguments, incoming, context| {
-                call.call(arguments, incoming, context)
+                <F as Call<C, Args>>::call(&call, arguments, incoming, context)
             }),
         });
         Ok(self)
