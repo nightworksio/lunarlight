@@ -163,6 +163,19 @@ fn an_instance_runs_to_its_end_each_step_once_and_is_let_go_of() {
 }
 
 #[test]
+fn an_instance_of_a_workflow_the_application_has_not_waits_for_a_version_that_has_it() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let older = answered(engine.run_due(&Workflows::new())).unwrap();
+    assert_eq!(older, Ok(Ran::default()));
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran.done, 1);
+}
+
+#[test]
 fn an_instance_started_twice_under_one_id_runs_once_with_its_first_input() {
     let shared = Shared::new();
     let engine = shared.engine("a");

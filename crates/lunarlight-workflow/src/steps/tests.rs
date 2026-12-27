@@ -135,6 +135,24 @@ fn each_step_of_one_name_in_a_loop_is_a_step_of_its_own() {
 }
 
 #[test]
+fn a_record_nothing_asks_for_is_passed_over_and_a_renamed_step_does_its_work_again() {
+    let notebook = Arc::new(Notebook::default());
+    let tries = Arc::new(AtomicU32::new(0));
+    for body in [["charge", "wrap"], ["charge", "pack"]] {
+        let steps = steps(&notebook);
+        for step in body {
+            let key: String = answered(steps.run(step, TRIES, counted(&tries)))
+                .unwrap()
+                .unwrap();
+            assert_eq!(key, format!("orders/o-1/s1/{step}-1/1"));
+        }
+    }
+    // The charge was made once, and what was the wrapping twice.
+    assert_eq!(tries.load(Ordering::SeqCst), 3);
+    assert_eq!(notebook.keys(), ["charge-1/1", "pack-1/1", "wrap-1/1"]);
+}
+
+#[test]
 fn a_try_that_may_pass_sleeps_its_wait_and_the_next_run_tries_again() {
     let notebook = Arc::new(Notebook::default());
     let tries = Arc::new(AtomicU32::new(0));

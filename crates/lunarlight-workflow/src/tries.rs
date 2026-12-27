@@ -253,6 +253,24 @@ mod tests {
         assert_eq!(forever.get(1..), Some(&u64::MAX.to_be_bytes()[..]));
     }
 
+    /// A record outlives the version that wrote it, so those of the first
+    /// version are never changed here.
+    #[test]
+    fn a_record_of_the_first_version_is_the_one_this_version_writes() {
+        let kept: [(&[u8], Outcome); 3] = [
+            (b"dvalue", Outcome::Done(b"value".to_vec())),
+            (
+                b"a\0\0\0\0\0\0\x05\xdc",
+                Outcome::Again(Duration::from_millis(1500)),
+            ),
+            (b"sgone", Outcome::Spent("gone".to_owned())),
+        ];
+        for (record, outcome) in kept {
+            assert_eq!(outcome.written(), record);
+            assert_eq!(Outcome::read(record), Some(outcome));
+        }
+    }
+
     #[test]
     fn a_record_of_no_outcome_reads_as_none() {
         for record in [&b""[..], b"x", b"a\x01", b"s\xff"] {

@@ -104,6 +104,34 @@ of an instance through `Journal::start`, so that an instance forgotten
 and started again under its id keys its work afresh, and a service does
 not answer it with what an earlier start's work came to.
 
+## Two versions of an application
+
+An instance outlives the version of the application that started it, so its
+input and its steps' values are read by later code. While a version is
+rolled out, copies of both run, and one of the version before may be handed
+an instance the new one started, or went on with.
+
+A run that cannot read an input or a step's value fails the instance for
+good, as `StopKind::ends` says. So does a host with workflows of its own
+that hands a run a name the application has no workflow of.
+`Engine::run_due` looks at the instances of the workflows it is given
+alone: one of another name waits, and nothing says so, until a version that
+has it runs.
+
+No run is told that a body changed. A record of a step the body does not
+ask for is passed over, so an older copy may end an instance without the
+steps a newer one adds. A step asked for by another name, or at another
+turn, has no record, and does its work again, under another key. So:
+
+- An input and a step's value are read as every version whose instances are
+  still open wrote them. What is new in one is read by every copy first, in
+  one deployment, and written by the next.
+- A workflow is added in one deployment, and started by the next.
+- A step keeps its name and its place among those of its name, and its
+  value its meaning, while an instance that recorded it is open. A body that
+  changes more than that is a workflow of another name, beside the one
+  whose instances come to their end.
+
 ## Hosts
 
 A host with workflows of its own gives its own `Instances` and records
