@@ -12,6 +12,7 @@ import io.nightworks.lunarlight.hls.Playlist;
 import io.nightworks.lunarlight.hls.ReadOptions;
 import io.nightworks.lunarlight.http.ByteRange;
 import io.nightworks.lunarlight.http.Ranges;
+import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.schedule.Zone;
 import io.nightworks.lunarlight.secret.Login;
 import io.nightworks.lunarlight.secret.Secret;
@@ -241,6 +242,23 @@ class CallsTest {
                             () -> zone.fires("* * * * *", from, Zone.MOST_FIRES + 1));
             assertEquals(LunarlightException.REQUEST, refused.kind());
         }
+    }
+
+    @Test
+    void anIntervalIsAMinuteToAYear() {
+        for (int minutes : new int[] {Integer.MIN_VALUE, -1, 0, Interval.MOST_MINUTES + 1}) {
+            LunarlightException refused =
+                    assertThrows(
+                            LunarlightException.class, () -> Interval.ofMinutes(minutes));
+            assertEquals("interval", refused.kind());
+        }
+        Interval year = Interval.ofMinutes(Interval.MOST_MINUTES);
+        assertEquals(Interval.MOST_MINUTES, year.minutes());
+        assertEquals("525600 minutes", year.toString());
+        assertEquals(year, Interval.ofMinutes(Interval.MOST_MINUTES));
+        assertEquals(year.hashCode(), Interval.ofMinutes(Interval.MOST_MINUTES).hashCode());
+        assertNotEquals(year, Interval.ofMinutes(1));
+        assertNull(year.next(Instant.parse("9999-12-30T00:00:00Z")));
     }
 
     @Test

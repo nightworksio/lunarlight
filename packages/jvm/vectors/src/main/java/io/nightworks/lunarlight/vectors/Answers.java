@@ -13,6 +13,7 @@ import io.nightworks.lunarlight.http.RangeAnswer;
 import io.nightworks.lunarlight.http.Ranges;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.schedule.Cron;
+import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.schedule.Stretch;
 import io.nightworks.lunarlight.schedule.Week;
 import io.nightworks.lunarlight.schedule.Zone;
@@ -48,12 +49,7 @@ final class Answers {
     }
 
     static int schedule(Vectors vectors) {
-        int ran = 0;
-        // The package reads a cron expression, and no interval.
-        for (String kind : new String[] {"cron/", "fires/", "instant/", "quiet/", "weekly/"}) {
-            ran += vectors.answer("schedule", kind, Answers::schedule);
-        }
-        return ran;
+        return vectors.answer("schedule", "", Answers::schedule);
     }
 
     private static @Nullable Object hls(Case one) {
@@ -303,6 +299,9 @@ final class Answers {
         if (one.part(0).equals("cron")) {
             return Vectors.told(Answers::field, () -> shown(Cron.read(one.text("text"))));
         }
+        if (one.part(0).equals("interval")) {
+            return Vectors.told(Answers::field, () -> interval(one));
+        }
         try (Zone zone = Zone.of(ZoneId.of(one.text("zone")))) {
             switch (one.part(0)) {
                 case "fires":
@@ -325,6 +324,18 @@ final class Answers {
                     throw new IllegalArgumentException("no such kind of case");
             }
         }
+    }
+
+    /** What an interval fires at, of which the first is its next. */
+    private static Object interval(Case one) {
+        Interval every = Interval.ofMinutes(whole(one.input, "minutes"));
+        Instant after = Instant.parse(one.text("after"));
+        List<Instant> fires = every.fires(after, whole(one.input, "count"));
+        Instant next = every.next(after);
+        if (!fires.isEmpty() && !fires.get(0).equals(next)) {
+            throw new IllegalStateException("the next is " + next);
+        }
+        return texts(fires);
     }
 
     private static Map<String, @Nullable Object> field(LunarlightException refusal) {

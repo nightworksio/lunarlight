@@ -147,7 +147,7 @@ public final class Zone implements AutoCloseable {
      * {@code moment} as the engine reads one. A year before the common era has six digits there,
      * and as many as it needs in Java.
      */
-    private static String written(Object moment) {
+    static String written(Object moment) {
         String text = moment.toString();
         return text.startsWith("-") && text.indexOf('-', 1) == 5 ? "-00" + text.substring(1) : text;
     }

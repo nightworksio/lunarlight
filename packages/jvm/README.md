@@ -19,7 +19,7 @@ builds for no processor in particular.
 | `lunarlight-messageformat` | Messages of ICU and MessageFormat 2, plural rules, and gettext's plural forms. |
 | `lunarlight-problem` | Problems of a declared code as RFC 9457 writes them, and how long to wait before a retry. |
 | `lunarlight-redact` | Credentials taken out of texts, values and streams. |
-| `lunarlight-schedule` | When a cron expression fires, and whether a quiet window holds, on the wall clock of a zone. |
+| `lunarlight-schedule` | When a cron expression or an interval fires, and whether a quiet window holds, on the wall clock of a zone. |
 | `lunarlight-secret` | A credential that nothing prints, a text that carries one, and where it may go. |
 | `lunarlight-statement` | Bank statements of CAMT, MT940, CODA, PayPal and CSV in one shape. |
 | `lunarlight-trace` | Spans, metrics and log records, written for an OpenTelemetry collector. |
@@ -65,6 +65,14 @@ try (Zone zone = Zone.of(ZoneId.systemDefault())) {
 The zone is the platform's own, so the package carries no time zone
 database, and its rules are those of the device's last update. A caller
 that has the database's file of a zone hands it to `Zone.ofFile`.
+
+```java
+Instant next = Interval.ofMinutes(90).next(Instant.now());
+```
+
+An interval is counted from 1970 in UTC, so each process names the same
+instants. It says what a cron expression cannot, whose steps start over each
+hour, and needs no zone.
 
 ## A recording for a test
 

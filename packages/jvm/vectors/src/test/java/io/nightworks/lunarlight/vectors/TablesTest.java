@@ -15,6 +15,7 @@ import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.messageformat.FunctionException;
 import io.nightworks.lunarlight.redact.Redactor;
+import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.trace.Encoding;
 import io.nightworks.lunarlight.trace.Histogram;
 import io.nightworks.lunarlight.trace.Meter;
@@ -102,6 +103,7 @@ class TablesTest {
     @Test
     void theBoundsOfTheOthersAreTheirCrates() throws IOException {
         assertEquals(tables("redact").get("LONGEST"), (long) Redactor.LONGEST_LINE);
+        assertEquals(tables("schedule").get("MOST_MINUTES"), (long) Interval.MOST_MINUTES);
         assertEquals(tables("webhook").get("MOST_SIGNATURES"), (long) Delivery.MOST_SIGNATURES);
         assertEquals(tables("doctor").get("STEP_SUMMARY"), (long) Report.STEP_SUMMARY);
         assertEquals(tables("cloudevents").get("EVENT_JSON"), Message.EVENT_JSON);
