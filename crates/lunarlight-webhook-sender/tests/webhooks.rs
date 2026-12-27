@@ -191,6 +191,24 @@ mod webhooks {
     }
 
     #[tokio::test]
+    async fn an_event_is_sent_once_however_long_after_it_is_written_again() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let (clock, subscribers) = (FakeClock::default(), both());
+        let http = ScriptedHttp::default()
+            .answering(Method::Post, ONE, answer(200))
+            .answering(Method::Post, ONE, answer(200));
+        let webhooks = over(&sqlite, &clock, &subscribers, &http, out()).await;
+        for id in ["e-1", "e-2"] {
+            clock.advance(Duration::from_hours(24 * 90));
+            write(&sqlite, &webhooks, &["one"], id).await;
+            assert_eq!(webhooks.run().await.unwrap().taken, 1, "{id}");
+        }
+        write(&sqlite, &webhooks, &["one"], "e-1").await;
+        assert_eq!(webhooks.run().await, Ok(Ran::default()));
+        http.finish().unwrap();
+    }
+
+    #[tokio::test]
     async fn one_that_is_slow_holds_up_no_other() {
         /// Answers `one` only once `two` was asked.
         #[derive(Clone, Default)]

@@ -246,7 +246,11 @@ where
             subscribers,
             client,
             records: Records(sql),
-            queue: queue.map_err(|_| Unheld::Untimed)?.batch(1),
+            // Its ids are kept as long as its records are, until `forget`.
+            queue: queue
+                .map_err(|_| Unheld::Untimed)?
+                .batch(1)
+                .remembering(Duration::MAX),
             clock,
             random,
             tries: TRIES,
