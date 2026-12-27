@@ -180,6 +180,10 @@ pub enum Came {
     Done,
     /// It sleeps, and is due again at an instant still to come.
     Asleep,
+    /// This version cannot read its input or a step's value, or has no
+    /// workflow of its name, and it is due again later, for a version that
+    /// does, as [`Workflows::unread`] says.
+    Unread,
     /// It failed, and keeps why.
     Failed,
     /// Another runner holds it, or took it over while it ran.
@@ -196,6 +200,7 @@ impl Came {
         match self {
             Self::Done => "done",
             Self::Asleep => "asleep",
+            Self::Unread => "unread",
             Self::Failed => "failed",
             Self::Elsewhere => "elsewhere",
             Self::Idle => "idle",
@@ -212,6 +217,8 @@ pub struct Ran {
     pub done: u32,
     /// Those that sleep until an instant still to come.
     pub asleep: u32,
+    /// Those that wait for a version that reads them.
+    pub unread: u32,
     /// Those that failed.
     pub failed: u32,
     /// Those another runner held, or took over.
@@ -224,6 +231,7 @@ impl Ran {
         let count = match came {
             Came::Done => &mut self.done,
             Came::Asleep => &mut self.asleep,
+            Came::Unread => &mut self.unread,
             Came::Failed => &mut self.failed,
             Came::Elsewhere => &mut self.elsewhere,
             Came::Idle => return self,
@@ -379,12 +387,29 @@ where
     ///
     /// # Errors
     ///
+    /// As [`run_due_saying`](Self::run_due_saying).
+    pub async fn run_due(&self, workflows: &Workflows) -> Result<Ran, Stop> {
+        self.run_due_saying(workflows, &|_| {}).await
+    }
+
+    /// Runs each instance of `workflows` that is due, as
+    /// [`run_due`](Self::run_due) does, and hands `say` a sentence for each
+    /// that an operator is to know of: one that waits for a version that reads
+    /// it, at each pass that could not. A sentence names the instance, its
+    /// workflow and its steps, and never a value.
+    ///
+    /// # Errors
+    ///
     /// [`Stop`] where the store did not answer: the instances could not be
     /// listed, or one could not be run, which a later pass runs again; or
     /// where an instance's record is not one this version writes, which
     /// every pass says until it is gone. The others are run all the same,
     /// and the first such stop is answered.
-    pub async fn run_due(&self, workflows: &Workflows) -> Result<Ran, Stop> {
+    pub async fn run_due_saying(
+        &self,
+        workflows: &Workflows,
+        say: &(dyn Fn(&str) + Sync),
+    ) -> Result<Ran, Stop> {
         let mut ran = Ran::default();
         let mut first = None;
         for workflow in workflows.names() {
@@ -405,7 +430,7 @@ where
                 let Some(id) = id.filter(|_| due) else {
                     continue;
                 };
-                match self.run(workflows, workflow, &id).await {
+                match self.passed(workflows, workflow, &id, say).await {
                     Ok(came) => ran = ran.counted(came),
                     Err(stop) => first = first.or(Some(stop)),
                 }
@@ -431,6 +456,18 @@ where
         workflows: &Workflows,
         workflow: &WorkflowName,
         id: &InstanceId,
+    ) -> Result<Came, Stop> {
+        self.passed(workflows, workflow, id, &|_| {}).await
+    }
+
+    /// Runs the instance `id` of `workflow` as [`run`](Self::run) says, and
+    /// hands `say` what an operator is to know of it.
+    async fn passed(
+        &self,
+        workflows: &Workflows,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+        say: &(dyn Fn(&str) + Sync),
     ) -> Result<Came, Stop> {
         let at = key(workflow.as_str(), "instances", id.as_str());
         let Some(found) = self.kv.get(&at).await.map_err(Stop::unreached)? else {
@@ -497,6 +534,7 @@ where
                 start: kept.start.clone(),
                 held: Mutex::new(Some(held)),
                 turn: Gate::new(NonZeroUsize::MIN),
+                noted: Mutex::new(None),
             });
             let journal = Arc::clone(&ledger);
             let random = Arc::clone(&self.random);
@@ -519,6 +557,13 @@ where
                     self.ended(workflow, id, found.versionstamp, kept, &stopped)
                         .await
                 }
+            };
+            let came = match (came, ledger.noted()) {
+                (Ok(Came::Asleep), Some(said)) => {
+                    say(&said);
+                    Ok(Came::Unread)
+                }
+                (came, _) => came,
             };
             (came, held)
         };

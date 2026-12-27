@@ -3,8 +3,8 @@
 //! step it did not record, a try that waits and a sleep, and a step that
 //! fails its instance; the lease that has one runner run an instance is in
 //! `leases`, how an instance's end is written, taken back and forgotten in
-//! `ends`, and what a record holds, and what is refused of one, in
-//! `records`.
+//! `ends`, what a record holds, and what is refused of one, in `records`,
+//! and an instance another version of the application wrote in `unread`.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,6 +23,7 @@ use crate::workflow::{Flow, Workflow};
 mod ends;
 mod leases;
 mod records;
+mod unread;
 
 /// How long a lease holds in these tests.
 const LEASE: Duration = Duration::from_mins(1);

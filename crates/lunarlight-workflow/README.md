@@ -111,9 +111,18 @@ input and its steps' values are read by later code. While a version is
 rolled out, copies of both run, and one of the version before may be handed
 an instance the new one started, or went on with.
 
-A run that cannot read an input or a step's value fails the instance for
-good, as `StopKind::ends` says. So does a host with workflows of its own
-that hands a run a name the application has no workflow of.
+A run that cannot read an input or a step's value, or has no workflow of the
+instance's name, leaves the instance open and comes back to it, as
+`Workflows::unread` says: ten passes over some four hours, each wait twice
+the one before. A sentence through `Journal::note` says at each which
+instance waits, for what, and on which pass. After the last pass the
+instance fails, as `StopKind::ends` says.
+
+The waits are sleeps of the instance's own, so every host and every copy
+counts them alike. What was recorded stays as it is: a step that charged is
+not asked to charge again, and a try that was not recorded is made again on
+the key it had.
+
 `Engine::run_due` looks at the instances of the workflows it is given
 alone: one of another name waits, and nothing says so, until a version that
 has it runs.

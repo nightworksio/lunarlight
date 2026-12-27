@@ -1,6 +1,7 @@
 //! The journal of a run over the store: each step's record, written while
 //! the run's lease holds.
 
+use std::future::{Future, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -36,6 +37,8 @@ pub(super) struct Ledger<K, C> {
     /// a renewal of the lease as it was before another renewed it would
     /// find it moved, and take the run's own lease for lost.
     pub(super) turn: Gate,
+    /// What the run told last of a wait for another version.
+    pub(super) noted: Mutex<Option<String>>,
 }
 
 impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
@@ -57,6 +60,15 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
     /// Keeps `held` as the lease, or `None` where it was lost.
     fn keep(&self, held: Option<Held>) {
         *self.held.lock().unwrap_or_else(PoisonError::into_inner) = held;
+    }
+
+    /// What the run told last of a wait for another version, where it told
+    /// anything.
+    pub(super) fn noted(&self) -> Option<String> {
+        self.noted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
     }
 
     /// The lease, renewed for a lifetime from now where it is still as
@@ -127,5 +139,13 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C>
         } else {
             Err(Stop::asleep(instant(until)))
         }
+    }
+
+    /// Kept until the run is over: the last one told is the wait it stopped at,
+    /// as each before it is over.
+    fn note(&self, _: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
+        let said = Some(said.to_owned());
+        *self.noted.lock().unwrap_or_else(PoisonError::into_inner) = said;
+        ready(Ok(()))
     }
 }

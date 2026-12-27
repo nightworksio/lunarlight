@@ -22,12 +22,15 @@ pub enum StopKind {
     /// reached: a later run goes on from the last step recorded.
     Unreached,
     /// A record, or the instance's input, could not be read as what it is
-    /// to be: written by another version of the application.
+    /// to be: written by another version of the application. A run answers it
+    /// once it came back to it as often as
+    /// [`Workflows::unread`](crate::Workflows::unread) says.
     Unreadable,
     /// A step was given a name that is no step's.
     Misnamed,
     /// The application has no workflow of the name the instance was started
-    /// for.
+    /// for, after as many passes as for what is
+    /// [`Unreadable`](Self::Unreadable).
     Unknown,
 }
 
@@ -118,6 +121,14 @@ impl Stop {
     #[must_use]
     pub fn unreadable(said: impl fmt::Display) -> Self {
         Self::of(StopKind::Unreadable, said)
+    }
+
+    /// The same, after `most` passes that came to it, the last among them.
+    pub(crate) fn given_up(self, most: u32) -> Self {
+        Self {
+            said: Quoted::new(format!("{}, on pass {most} of {most}", self.said)),
+            ..self
+        }
     }
 
     /// A step's name is no step's, as `said` says.

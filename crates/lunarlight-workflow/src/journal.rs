@@ -76,6 +76,24 @@ lunarlight_port::port! {
         /// not wait for it itself, so that the instance goes on later; and
         /// as [`record`](Self::record).
         fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send => sleep_boxed;
+
+        /// Tells whoever runs the application `said`, about the instance,
+        /// once for the step `step`: that it waits for a version that reads
+        /// what this one cannot. It names the instance, its workflow and a
+        /// step, and never a value.
+        ///
+        /// It is told before each such wait, and a run after a restart tells it
+        /// again of the waits that are over, so a host that writes it at once
+        /// records that it did. One that says nothing of its own keeps this,
+        /// which tells nobody.
+        ///
+        /// # Errors
+        ///
+        /// As [`record`](Self::record).
+        fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send => note_boxed {
+            let _ = (step, said);
+            std::future::ready(Ok(()))
+        }
     }
 
     /// [`Journal`] as a trait object: every `Journal` is one.

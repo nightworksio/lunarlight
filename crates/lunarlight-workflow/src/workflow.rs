@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::future::{Future, ready};
+use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -18,6 +18,7 @@ use crate::journal::DynJournal;
 use crate::name::{InstanceId, WorkflowName};
 use crate::steps::Steps;
 use crate::stop::Stop;
+use crate::tries::Tries;
 
 /// A workflow by its name and the type of its input: what an application
 /// starts an instance of, and what its [`Workflow`] is declared for.
@@ -189,7 +190,10 @@ impl<I: Record + Send + 'static, B: Body<I>> Declared for Workflow<I, B> {
             Ok(input) => self.body.run(steps, input),
             Err(unfit) => {
                 let said = format!("the instance's input cannot be read: {unfit}");
-                Running::new(ready(Err(Stop::unreadable(said))))
+                let stop = Stop::unreadable(said);
+                Running::new(
+                    async move { Err(steps.unread("input", "reads its input", stop).await) },
+                )
             }
         }
     }
@@ -199,9 +203,20 @@ impl<I: Record + Send + 'static, B: Body<I>> Declared for Workflow<I, B> {
 /// an instance of.
 ///
 /// Its clones are the same workflows.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Workflows {
     by_name: Arc<BTreeMap<WorkflowName, Arc<dyn Declared>>>,
+    unread: Tries,
+}
+
+/// No workflow.
+impl Default for Workflows {
+    fn default() -> Self {
+        Self {
+            by_name: Arc::default(),
+            unread: Tries::UNREAD,
+        }
+    }
 }
 
 /// The names; a body shows nothing.
@@ -216,6 +231,21 @@ impl Workflows {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same, a run coming back as `tries` says to an input or a step's
+    /// value this version cannot read, and to an instance of a workflow it has
+    /// not, before the instance fails: [`Tries::UNREAD`] where nothing else is
+    /// chosen.
+    ///
+    /// While a version is rolled out, a copy of the one before may be handed
+    /// what the new one wrote, and the next pass may be the new one's. Each
+    /// place that cannot be read has passes of its own. Of `tries`, the attempts
+    /// and the waits are read, and no wait is spread.
+    #[must_use]
+    pub const fn unread(mut self, tries: Tries) -> Self {
+        self.unread = tries;
+        self
     }
 
     /// The same, with `workflow`.
@@ -237,6 +267,7 @@ impl Workflows {
         by_name.insert(name, Arc::new(workflow));
         Ok(Self {
             by_name: Arc::new(by_name),
+            unread: self.unread,
         })
     }
 
@@ -253,7 +284,9 @@ impl Workflows {
     /// It answers [`StopKind::Unknown`](crate::StopKind::Unknown) where
     /// there is no workflow of the name, and
     /// [`StopKind::Unreadable`](crate::StopKind::Unreadable) where the
-    /// input is none of its.
+    /// input is none of its, once it came back as often as
+    /// [`unread`](Self::unread) says, and the journal's own stop, asleep, until
+    /// then.
     #[must_use]
     pub fn run(
         &self,
@@ -263,10 +296,14 @@ impl Workflows {
         journal: impl DynJournal + Send + 'static,
         random: impl Random + Send + 'static,
     ) -> Running {
+        let steps = Steps::new(workflow, id, journal, random, self.unread);
         let Some(declared) = self.by_name.get(workflow) else {
-            return Running::new(ready(Err(Stop::unknown(workflow))));
+            let stop = Stop::unknown(workflow);
+            return Running::new(async move {
+                Err(steps.unread("workflow", "has its workflow", stop).await)
+            });
         };
-        declared.run(Steps::new(workflow, id, journal, random), input)
+        declared.run(steps, input)
     }
 }
 

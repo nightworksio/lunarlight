@@ -5,12 +5,13 @@
 use super::*;
 
 #[test]
-fn an_instance_of_a_workflow_the_application_has_not_fails_when_it_is_run() {
+fn an_instance_of_a_workflow_the_application_has_not_waits_when_it_is_run() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
     let unknown = answered(engine.run(&Workflows::new(), &name(), &id("o-1"))).unwrap();
-    assert_eq!(unknown, Ok(Came::Failed));
+    assert_eq!(unknown, Ok(Came::Unread));
+    assert_eq!(status(&engine, "o-1"), Some(Status::Waiting));
     let missing = answered(engine.run(&workflows(&log, Duration::ZERO, None), &name(), &id("o-2")));
     assert_eq!(missing.unwrap(), Ok(Came::Idle));
 }
@@ -135,6 +136,7 @@ fn what_came_of_a_run_has_its_name_and_the_engine_shows_no_store() {
     let names: Vec<&str> = [
         Came::Done,
         Came::Asleep,
+        Came::Unread,
         Came::Failed,
         Came::Elsewhere,
         Came::Idle,
@@ -142,7 +144,10 @@ fn what_came_of_a_run_has_its_name_and_the_engine_shows_no_store() {
     .into_iter()
     .map(Came::name)
     .collect();
-    assert_eq!(names, ["done", "asleep", "failed", "elsewhere", "idle"]);
+    assert_eq!(
+        names,
+        ["done", "asleep", "unread", "failed", "elsewhere", "idle"]
+    );
     let engine = Shared::new().engine("a");
     let shown = format!("{:?}", engine.clone());
     assert!(shown.starts_with(r#"Engine { holder: "a", "#), "{shown}");

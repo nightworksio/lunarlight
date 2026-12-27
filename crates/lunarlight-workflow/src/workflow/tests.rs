@@ -88,6 +88,7 @@ fn an_input_that_is_none_of_the_workflows_stops_the_run_as_unreadable() {
             .said()
             .starts_with("the instance's input cannot be read: ")
     );
+    assert!(stopped.said().ends_with(", on pass 10 of 10"), "{stopped}");
     assert!(seen.lock().unwrap().is_empty());
 }
 
@@ -99,7 +100,21 @@ fn a_run_of_a_workflow_the_application_has_not_stops_as_unknown() {
         .unwrap()
         .unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Unknown);
-    assert_eq!(stopped.said(), "the application has no workflow `refunds`");
+    assert_eq!(
+        stopped.said(),
+        "the application has no workflow `refunds`, on pass 10 of 10"
+    );
+}
+
+#[test]
+fn what_cannot_be_read_fails_at_once_where_the_workflows_come_back_to_nothing() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    // What was chosen is kept as a workflow is added.
+    let workflows = Workflows::new().unread(Tries::ONCE);
+    let workflows = workflows.with(seeing(&seen)).unwrap();
+    let running = workflows.run(orders().name(), &id(), b"\xff", Forgetful, Undrawn);
+    let stopped = answered(running).unwrap().unwrap_err();
+    assert!(stopped.said().ends_with(", on pass 1 of 1"), "{stopped}");
 }
 
 #[test]
@@ -185,7 +200,7 @@ fn a_body_is_any_closure_and_its_run_shows_nothing() {
             std::future::ready(Ok(()))
         }
     };
-    let steps = Steps::new(orders().name(), &id(), Forgetful, Undrawn);
+    let steps = Steps::new(orders().name(), &id(), Forgetful, Undrawn, Tries::UNREAD);
     let running = Body::run(&body, steps, String::new());
     assert_eq!(format!("{running:?}"), "Running { .. }");
     assert_eq!(answered(running).unwrap(), Ok(()));

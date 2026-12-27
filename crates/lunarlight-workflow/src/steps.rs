@@ -13,7 +13,7 @@ use lunarlight_store::Record;
 
 use crate::journal::{DynJournal, Work};
 use crate::name::{InstanceId, WorkflowName, step};
-use crate::stop::Stop;
+use crate::stop::{Stop, StopKind};
 use crate::tries::{Outcome, Tries};
 
 /// The steps of one run of an instance: what a workflow does its work
@@ -46,6 +46,8 @@ struct Inner {
     instance: InstanceId,
     journal: Box<dyn DynJournal + Send>,
     random: Box<dyn Random + Send>,
+    /// How often it comes back to what it cannot read.
+    unread: Tries,
     /// How many steps of each name were asked for so far.
     turns: Mutex<HashMap<String, u32>>,
 }
@@ -96,12 +98,14 @@ impl Attempt {
 
 impl Steps {
     /// The steps of the instance `instance` of `workflow`, recorded in
-    /// `journal`, each wait spread by a draw from `random`.
+    /// `journal`, each wait spread by a draw from `random`, coming back to what
+    /// cannot be read as `unread` says.
     pub(crate) fn new(
         workflow: &WorkflowName,
         instance: &InstanceId,
         journal: impl DynJournal + Send + 'static,
         random: impl Random + Send + 'static,
+        unread: Tries,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -109,6 +113,7 @@ impl Steps {
                 instance: instance.clone(),
                 journal: Box::new(journal),
                 random: Box::new(random),
+                unread,
                 turns: Mutex::new(HashMap::new()),
             }),
         }
@@ -140,6 +145,48 @@ impl Steps {
         Ok(format!("{name}-{turn}"))
     }
 
+    /// Comes back to what `stop` says this version cannot read, `lacks` in
+    /// words, kept at `at`: waits as often as the workflows say, each wait a
+    /// sleep recorded under `at`, and answers the sleep's stop where the
+    /// instance goes on later. A run after each wait begins anew, and one of a
+    /// version that reads it never comes here. Once the last wait is over,
+    /// `stop` stands, and fails the instance.
+    ///
+    /// No step's work is done again: what was recorded stays, and a try's
+    /// key is the same on every pass.
+    pub(crate) async fn unread(&self, at: &str, lacks: &str, stop: Stop) -> Stop {
+        let (workflow, instance) = (self.workflow(), self.instance());
+        let most = self.inner.unread.most();
+        for before in 0..most.saturating_sub(1) {
+            let pass = before.saturating_add(1);
+            let key = format!("{at}/unread/{pass}");
+            let said = format!(
+                "the instance `{instance}` of `{workflow}` waits for a version that {lacks}, after pass {pass} of {most}"
+            );
+            if let Err(stopped) = self.inner.journal.note_boxed(&key, &said).await {
+                return stopped;
+            }
+            let wait = self.inner.unread.backoff.wait(before, None);
+            let slept = format!("{key}/wait");
+            if let Err(stopped) = self.inner.journal.sleep_boxed(&slept, wait).await {
+                return stopped;
+            }
+        }
+        stop.given_up(most)
+    }
+
+    /// What the step `name`, whose key is `base`, `came` to; or what coming
+    /// back to it comes to, where its record cannot be read.
+    async fn read<T>(&self, name: &str, base: &str, came: Result<T, Stop>) -> Result<T, Stop> {
+        match came {
+            Err(stop) if stop.reason() == StopKind::Unreadable => {
+                let lacks = format!("reads its step `{name}`");
+                Err(self.unread(base, &lacks, stop).await)
+            }
+            came => came,
+        }
+    }
+
     /// The step `name`: the value `work` answered, recorded, or the one it
     /// answered on an earlier run.
     ///
@@ -152,10 +199,11 @@ impl Steps {
     /// # Errors
     ///
     /// [`Stop`] where the run cannot go on past the step: its work failed
-    /// for good, or its value cannot be written or read back as `T`, as
-    /// [`StopKind::Failed`](crate::StopKind::Failed) and
-    /// [`StopKind::Unreadable`](crate::StopKind::Unreadable) say; its name
-    /// is no step's; or as the journal stops, the instance asleep, lost or
+    /// for good, or its value cannot be written, as
+    /// [`StopKind::Failed`](crate::StopKind::Failed) says; its value cannot be
+    /// read back as `T`, asleep until a later pass, and
+    /// [`StopKind::Unreadable`](crate::StopKind::Unreadable) on the last; its
+    /// name is no step's; or as the journal stops, the instance asleep, lost or
     /// its record out of reach.
     pub async fn run<T, F, Fut>(&self, name: &str, tries: Tries, work: F) -> Result<T, Stop>
     where
@@ -164,6 +212,24 @@ impl Steps {
         Fut: Future<Output = Result<T, Failure>> + Send + 'static,
     {
         let base = self.next(name)?;
+        let came = self.tried(name, &base, tries, work).await;
+        self.read(name, &base, came).await
+    }
+
+    /// The step `name`, whose key is `base`, as [`run`](Self::run) says, where
+    /// its record is read.
+    async fn tried<T, F, Fut>(
+        &self,
+        name: &str,
+        base: &str,
+        tries: Tries,
+        work: F,
+    ) -> Result<T, Stop>
+    where
+        T: Record + Send + 'static,
+        F: Fn(Attempt) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<T, Failure>> + Send + 'static,
+    {
         let work = Arc::new(work);
         let mut number = 1;
         loop {
@@ -223,7 +289,8 @@ impl Steps {
     /// a later run goes on from once the wait is over.
     pub async fn sleep(&self, name: &str, wait: Duration) -> Result<(), Stop> {
         let key = self.next(name)?;
-        self.inner.journal.sleep_boxed(&key, wait).await
+        let came = self.inner.journal.sleep_boxed(&key, wait).await;
+        self.read(name, &key, came).await
     }
 }
 
