@@ -30,20 +30,23 @@
 
 use std::fmt;
 use std::num::NonZeroUsize;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::Clock;
 use lunarlight_pace::Gate;
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::withheld::Quoted;
-use lunarlight_store::{Held, Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
+use lunarlight_store::{Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
 
 use crate::instances::{InstanceError, Instances, Started, Status};
-use crate::journal::{Journal, Work};
 use crate::name::{InstanceId, WorkflowName};
 use crate::stop::{Stop, StopKind};
 use crate::workflow::Workflows;
+
+mod ledger;
+
+use self::ledger::Ledger;
 
 /// How long a runner's lease on an instance holds, unless the engine is
 /// made with another: five minutes, well beyond most steps, since the
@@ -751,11 +754,6 @@ where
     }
 }
 
-/// `millis` as the text a record keeps it in.
-fn millis_text(millis: i64) -> Vec<u8> {
-    millis.to_string().into_bytes()
-}
-
 impl<K, C, R> Instances for Engine<K, C, R>
 where
     K: Kv + Send + 'static,
@@ -833,119 +831,6 @@ where
             None if kept.wake > self.now() => Status::Waiting,
             None => Status::Running,
         }))
-    }
-}
-
-/// The journal of one run of an instance over the store: each step's
-/// record at a key of its own, written once and while the run's lease
-/// holds.
-struct Ledger<K, C> {
-    kv: Arc<K>,
-    clock: Arc<C>,
-    leases: Arc<Leases<Arc<K>, Arc<C>>>,
-    /// The name of the instance's lease.
-    work: String,
-    /// The prefix its steps are kept under.
-    steps: Vec<String>,
-    /// The start of the instance it runs.
-    start: String,
-    /// The lease as it was last taken or renewed, `None` once it was lost.
-    held: Mutex<Option<Held>>,
-    /// One renewal at a time. Steps run at once each renew the lease, and
-    /// a renewal of the lease as it was before another renewed it would
-    /// find it moved, and take the run's own lease for lost.
-    turn: Gate,
-}
-
-impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
-    /// The key of the step `step`.
-    fn key(&self, step: &str) -> Vec<String> {
-        let mut key = self.steps.clone();
-        key.push(step.to_owned());
-        key
-    }
-
-    /// The lease as the run last left it, `None` once it was lost.
-    fn held(&self) -> Option<Held> {
-        self.held
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    /// Keeps `held` as the lease, or `None` where it was lost.
-    fn keep(&self, held: Option<Held>) {
-        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = held;
-    }
-
-    /// The lease, renewed for a lifetime from now where it is still as
-    /// the run left it: by the store, and not the clock, so that a lease
-    /// past its time that nobody took over is still the run's. A lease
-    /// taken over, or lost before, is lost, and kept so.
-    async fn renewed(&self) -> Result<Held, Stop> {
-        let _turn = self.turn.enter().await;
-        let held = self.held().ok_or_else(Stop::lost)?;
-        let lease = self.leases.lease(&self.work);
-        let renewed = lease.renew(&held).await.map_err(Stop::unreached)?;
-        self.keep(renewed.clone());
-        renewed.ok_or_else(Stop::lost)
-    }
-
-    /// Writes `record` at `key`, once, and only once the lease was renewed
-    /// as the run left it, and answers the record kept there: `record`, or
-    /// the one another runner wrote first, which the run goes on with, as
-    /// a run after it would read it.
-    async fn written(&self, key: &[String], record: Vec<u8>) -> Result<Vec<u8>, Stop> {
-        self.renewed().await?;
-        let written = self
-            .kv
-            .set_if(key, record.clone(), None)
-            .await
-            .map_err(Stop::unreached)?;
-        if written.is_some() {
-            return Ok(record);
-        }
-        let kept = self.kv.get(key).await.map_err(Stop::unreached)?;
-        // A record is deleted only once its instance came to its end, by a
-        // runner that held the lease: then the instance is that one's.
-        kept.map(|kept| kept.value).ok_or_else(Stop::lost)
-    }
-}
-
-impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C> {
-    fn start(&self) -> &str {
-        &self.start
-    }
-
-    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
-        let key = self.key(step);
-        if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
-            return Ok(found.value);
-        }
-        self.renewed().await?;
-        let record = work.done().await;
-        self.written(&key, record).await
-    }
-
-    async fn sleep(&self, step: &str, wait: Duration) -> Result<(), Stop> {
-        let key = self.key(step);
-        let now = self.clock.now().as_millisecond();
-        let record = if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
-            found.value
-        } else {
-            let wait = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
-            self.written(&key, millis_text(now.saturating_add(wait)))
-                .await?
-        };
-        let until = std::str::from_utf8(&record)
-            .ok()
-            .and_then(|text| text.parse::<i64>().ok())
-            .ok_or_else(|| Stop::unreadable("a sleep's record is not one this version writes"))?;
-        if now >= until {
-            Ok(())
-        } else {
-            Err(Stop::asleep(instant(until)))
-        }
     }
 }
 
