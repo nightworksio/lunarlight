@@ -187,7 +187,8 @@
 //! nothing is there yet, such as the `Kv` port's `set_if` expecting none.
 //!
 //! That is one compare-and-set: a read and then a write would let two
-//! claims that arrive together both find nothing and both succeed.
+//! claims that arrive together both find nothing and both succeed. Nothing is
+//! read before it, so a store whose reads lag behind its writes will do.
 //!
 //! The record is kept until [`Spend::until`], the token's expiry and the
 //! leeway, after which the token is refused as expired whatever the store
