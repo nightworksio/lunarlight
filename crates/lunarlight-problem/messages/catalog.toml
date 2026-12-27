@@ -5,6 +5,7 @@ sentences = [
     "bytes",
     "cbor",
     "clock",
+    "file",
     "glob",
     "idna",
     "ip",

@@ -77,6 +77,36 @@ message = "{$code :lunarlight:quoted} legt niets uit; een code bestaat uit lette
 state = "draft"
 source = "0f6e19aa11f74489"
 
+[file.unread]
+message = "Er is niets in het bestand gelezen."
+state = "draft"
+source = "29efa74427b679fe"
+
+[file.unchanged]
+message = "Het bestand is gelaten zoals het was."
+state = "draft"
+source = "029e164422e7d91a"
+
+[file.repair]
+message = "Controleer het bestand op die regel, of vraag om een exemplaar dat heel is."
+state = "draft"
+source = "89fbfb0e297e2bbb"
+
+[file.split]
+message = "Controleer of dit het bedoelde bestand is, en splits het als dat zo is."
+state = "draft"
+source = "6b74249bb440c1a9"
+
+[file.larger.read]
+message = "Het bestand is op één plek groter dan deze applicatie leest."
+state = "draft"
+source = "f06ee3d559e48abd"
+
+[file.larger.read_and_written]
+message = "Het bestand is op één plek groter dan deze applicatie leest of schrijft."
+state = "draft"
+source = "8ac5f23db6bb1af2"
+
 [lines.place.what]
 message = "Die plaats bestaat niet in de tekst: {$fault}."
 state = "draft"

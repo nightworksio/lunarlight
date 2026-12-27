@@ -5,6 +5,48 @@
 //! change asked of it cannot be made. Someone who meets one of these meets
 //! it from more than one reader, and reads the same sentence from each.
 
+/// The same sentences as messages, each with its id in this crate's catalog,
+/// for a problem that is put into its reader's language.
+pub mod said {
+    use lunarlight_said::Sentence;
+
+    use super::Held;
+    use crate::messages;
+
+    /// [`UNREAD`](super::UNREAD), as a message.
+    #[must_use]
+    pub const fn unread() -> Sentence<'static> {
+        messages::file_unread()
+    }
+
+    /// [`UNCHANGED`](super::UNCHANGED), as a message.
+    #[must_use]
+    pub const fn unchanged() -> Sentence<'static> {
+        messages::file_unchanged()
+    }
+
+    /// [`REPAIR`](super::REPAIR), as a message.
+    #[must_use]
+    pub const fn repair() -> Sentence<'static> {
+        messages::file_repair()
+    }
+
+    /// [`SPLIT`](super::SPLIT), as a message.
+    #[must_use]
+    pub const fn split() -> Sentence<'static> {
+        messages::file_split()
+    }
+
+    /// [`larger`](super::larger), as a message.
+    #[must_use]
+    pub const fn larger(held: Held) -> Sentence<'static> {
+        match held {
+            Held::Read => messages::file_larger_read(),
+            Held::ReadAndWritten => messages::file_larger_read_and_written(),
+        }
+    }
+}
+
 /// What it means that a file is not written in its language: none of it
 /// is used, so nothing half-read goes on from there.
 pub const UNREAD: &str = "Nothing in the file was read.";
@@ -44,6 +86,8 @@ pub const fn larger(held: Held) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -66,5 +110,28 @@ mod tests {
             larger(Held::ReadAndWritten),
             "The file is larger in one place than this application reads or writes."
         );
+    }
+
+    #[test]
+    fn each_sentence_is_a_message_of_the_same_words() {
+        for (sentence, id, english) in [
+            (said::unread(), "problem.file.unread", UNREAD),
+            (said::unchanged(), "problem.file.unchanged", UNCHANGED),
+            (said::repair(), "problem.file.repair", REPAIR),
+            (said::split(), "problem.file.split", SPLIT),
+            (
+                said::larger(Held::Read),
+                "problem.file.larger.read",
+                larger(Held::Read),
+            ),
+            (
+                said::larger(Held::ReadAndWritten),
+                "problem.file.larger.read_and_written",
+                larger(Held::ReadAndWritten),
+            ),
+        ] {
+            assert_eq!(sentence.said().id(), id);
+            assert_eq!(sentence.to_string(), english);
+        }
     }
 }

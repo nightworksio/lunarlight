@@ -128,6 +128,48 @@ pub(crate) fn index_unexplained(code: &str) -> Message<'_> {
         .public("code", code)
 }
 
+/// The file is one a person keeps, such as JSON, XML or Markdown.
+///
+/// `problem.file.unread`
+pub(crate) const fn file_unread() -> Sentence<'static> {
+    Sentence::plain("problem.file.unread", "Nothing in the file was read.")
+}
+
+/// A change to the file was asked for and not made.
+///
+/// `problem.file.unchanged`
+pub(crate) const fn file_unchanged() -> Sentence<'static> {
+    Sentence::plain("problem.file.unchanged", "The file was left as it was.")
+}
+
+/// The sentence before it names the line.
+///
+/// `problem.file.repair`
+pub(crate) const fn file_repair() -> Sentence<'static> {
+    Sentence::plain("problem.file.repair", "Check the file at that line, or ask for a copy that is whole.")
+}
+
+/// The file is larger than the application takes.
+///
+/// `problem.file.split`
+pub(crate) const fn file_split() -> Sentence<'static> {
+    Sentence::plain("problem.file.split", "Check that it is the file you meant, and split it if it is.")
+}
+
+/// One place is one part of the file, such as a single text in it.
+///
+/// `problem.file.larger.read`
+pub(crate) const fn file_larger_read() -> Sentence<'static> {
+    Sentence::plain("problem.file.larger.read", "The file is larger in one place than this application reads.")
+}
+
+/// One place is one part of the file, such as a single text in it. A change would have made it so large.
+///
+/// `problem.file.larger.read_and_written`
+pub(crate) const fn file_larger_read_and_written() -> Sentence<'static> {
+    Sentence::plain("problem.file.larger.read_and_written", "The file is larger in one place than this application reads or writes.")
+}
+
 /// The fault is a message of its own that says why, such as 'byte 9 is past the end of a text of 4 bytes'.
 ///
 /// `problem.lines.place.what`

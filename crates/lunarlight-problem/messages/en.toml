@@ -77,6 +77,32 @@ note = "What was declared about the code breaks one of the rules named."
 message = "{$code :lunarlight:quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
 arguments.code = { kind = "text", shown = "public", holds = "name" }
 
+# A file that was not read, or not changed, said by every reader of one.
+
+[file.unread]
+note = "The file is one a person keeps, such as JSON, XML or Markdown."
+message = "Nothing in the file was read."
+
+[file.unchanged]
+note = "A change to the file was asked for and not made."
+message = "The file was left as it was."
+
+[file.repair]
+note = "The sentence before it names the line."
+message = "Check the file at that line, or ask for a copy that is whole."
+
+[file.split]
+note = "The file is larger than the application takes."
+message = "Check that it is the file you meant, and split it if it is."
+
+[file.larger.read]
+note = "One place is one part of the file, such as a single text in it."
+message = "The file is larger in one place than this application reads."
+
+[file.larger.read_and_written]
+note = "One place is one part of the file, such as a single text in it. A change would have made it so large."
+message = "The file is larger in one place than this application reads or writes."
+
 # A place a text does not have, and bytes that are not text.
 
 [lines.place.what]
