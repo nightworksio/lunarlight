@@ -74,6 +74,7 @@ mod ports {
         let crates = Path::new(CRATES);
         let fakes = sources(&crates.join("lunarlight-testkit/src"));
         let mut found = 0_usize;
+        let mut missing = Vec::new();
         let mut components: Vec<PathBuf> = fs::read_dir(crates)
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -92,12 +93,16 @@ mod ports {
             let source = sources(&component.join("src"));
             for port in ports(&source) {
                 found = found.saturating_add(1);
-                assert!(
-                    faked(port, &fakes),
-                    "the port {port} of {name} has no fake in lunarlight-testkit"
-                );
+                if !faked(port, &fakes) {
+                    missing.push(format!("{port} of {name}"));
+                }
             }
         }
+        assert_eq!(
+            missing,
+            Vec::<String>::new(),
+            "these ports have no fake in lunarlight-testkit"
+        );
         assert!(found > 0, "no port was found, so none was looked at");
     }
 
