@@ -125,6 +125,7 @@ pub struct FakeJournal {
 struct Written {
     records: BTreeMap<String, Vec<u8>>,
     slept: Vec<(String, Duration)>,
+    noted: Vec<(String, String)>,
     until: Option<SystemTime>,
     stops: Option<Stop>,
 }
@@ -153,6 +154,22 @@ impl FakeJournal {
     #[must_use]
     pub fn slept(&self) -> Vec<(String, Duration)> {
         self.held.lock().slept.clone()
+    }
+
+    /// What was told of the instance, by the step it was told for, in the
+    /// order it was told.
+    #[must_use]
+    pub fn noted(&self) -> Vec<(String, String)> {
+        self.held.lock().noted.clone()
+    }
+
+    fn note_now(&self, step: &str, said: &str) -> Result<(), Stop> {
+        let mut held = self.held.lock();
+        if let Some(stop) = held.stops.take() {
+            return Err(stop);
+        }
+        held.noted.push((step.to_owned(), said.to_owned()));
+        Ok(())
     }
 
     /// The record of `step`, where it has one.
@@ -191,6 +208,10 @@ impl Journal for FakeJournal {
 
     async fn sleep(&self, step: &str, wait: Duration) -> Result<(), Stop> {
         awaited(|| self.sleep_now(step, wait)).await
+    }
+
+    async fn note(&self, step: &str, said: &str) -> Result<(), Stop> {
+        awaited(|| self.note_now(step, said)).await
     }
 }
 
@@ -287,6 +308,17 @@ mod tests {
         assert_eq!(journal.steps(), Vec::<String>::new());
         assert_eq!(ran(&journal, &worked), Ok(()));
         assert_eq!(worked.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn what_is_told_of_an_instance_is_kept_unless_the_test_stops_it() {
+        let journal = FakeJournal::default();
+        let note = |said: &str| finished(Journal::note(&journal, "input/unread/1", said));
+        assert_eq!(note("it waits"), Ok(()));
+        journal.stop_next(Stop::lost());
+        assert_eq!(note("it waits on"), Err(Stop::lost()));
+        let told = ("input/unread/1".to_owned(), "it waits".to_owned());
+        assert_eq!(journal.noted(), [told]);
     }
 
     #[test]
