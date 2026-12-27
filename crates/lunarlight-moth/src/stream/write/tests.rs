@@ -91,6 +91,22 @@ fn a_writer_waits_for_a_client_that_reads_slowly_and_is_told_that_it_went() {
 }
 
 #[test]
+fn a_piece_that_was_sent_is_not_sent_again_by_asking_once_more() {
+    let (mut writer, pieces) = means(9).channel(4);
+    let mut writing = writing(pieces);
+    {
+        let mut sending = std::pin::pin!(writer.send("ab"));
+        for _ in 0..2 {
+            let asked = poll_with(sending.as_mut(), Waker::noop());
+            assert_eq!(asked, Poll::Ready(Ok(())));
+        }
+    }
+    assert_eq!(writer.end(), Ok(()));
+    assert_eq!(next(&mut writing), piece("ab"));
+    assert_eq!(next(&mut writing), ENDED);
+}
+
+#[test]
 fn an_answer_is_held_to_its_size() {
     let too_large = Poll::Ready(Err(BodyFault::TooLarge { most: 3 }));
     let (mut writer, pieces) = means(3).channel(4);
@@ -114,6 +130,25 @@ fn an_answer_is_held_to_its_time() {
     let late = Poll::Ready(Some(Err(BodyFault::Late)));
     assert_eq!(next(&mut writing), late);
     assert_eq!(next(&mut writing), ENDED);
+}
+
+#[test]
+fn a_writer_tells_how_many_bytes_are_left_of_the_length_it_said() {
+    let (mut unsaid, _pieces) = means(9).channel(9);
+    assert_eq!(sent(&mut unsaid, "ab"), Poll::Ready(Ok(())));
+    assert_eq!(unsaid.left(), None);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&told);
+    let pieces = means(9).sized(9, 5, |mut writer| async move {
+        for text in ["", "ab", "cde"] {
+            writer.send(text).await?;
+            kept.lock().unwrap().push(writer.left());
+        }
+        writer.end()
+    });
+    let mut writing = writing(pieces);
+    assert!(next(&mut writing).is_ready());
+    assert_eq!(*told.lock().unwrap(), [Some(5), Some(3), Some(0)]);
 }
 
 #[test]
