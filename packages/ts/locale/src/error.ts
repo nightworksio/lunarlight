@@ -1,20 +1,19 @@
-import { debugQuoted, longerThan, textOf as decoded } from '@nightworksio/lunarlight-bytes';
+import { longerThan, textOf as decoded } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
 export const MOST_BYTES = 128;
 
 const SAID = {
-    too_long: (): string => `the language tag is longer than ${MOST_BYTES} bytes`,
-    not_utf8: (): string => 'the language tag is not UTF-8',
-    malformed: (subtag: string): string =>
-        `${debugQuoted(subtag)} cannot be where it is in a language tag`,
-    repeated: (subtag: string): string => `${debugQuoted(subtag)} is in the language tag twice`,
-    unregistered: (subtag: string): string =>
-        `${debugQuoted(subtag)} is not in the registry of language subtags`,
-    unspellable: (part: string): string =>
-        `${debugQuoted(part)} cannot be said both in a language tag and in that spelling`,
-    no_likely_subtags: (language: string): string =>
-        `no script or region is known to be likely for ${debugQuoted(language)}`,
+    too_long: (): Message => messages.tagTooLong(MOST_BYTES),
+    not_utf8: (): Message => messages.tagNotUtf8(),
+    malformed: (subtag: string): Message => messages.tagMalformed(subtag),
+    repeated: (subtag: string): Message => messages.tagRepeated(subtag),
+    unregistered: (subtag: string): Message => messages.tagUnregistered(subtag),
+    unspellable: (part: string): Message => messages.tagUnspellable(part),
+    no_likely_subtags: (language: string): Message => messages.tagNoLikelySubtags(language),
 } as const;
 
 /** The kind of a {@link TagError}: the name it has in every language. */
@@ -26,7 +25,7 @@ export type Kind = keyof typeof SAID;
  * It may hold a part of the text, which can be anything: the message quotes it as Rust's `{:?}`
  * does, so that it reads the same in every language.
  */
-export class TagError extends Error {
+export class TagError extends Error implements Says {
     override readonly name = 'TagError';
     readonly kind: Kind;
     /**
@@ -37,9 +36,13 @@ export class TagError extends Error {
      * CLDR knows nothing of, that language.
      */
     readonly subtag: string;
+    /** What it says in no language, the subtag private in it. */
+    readonly said: Said;
 
     constructor(kind: Kind, subtag = '') {
-        super(SAID[kind](subtag));
+        const message = SAID[kind](subtag);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.subtag = subtag;
     }

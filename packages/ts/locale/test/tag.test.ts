@@ -298,3 +298,12 @@ test('what a header refuses most specifically is not chosen', () => {
     expect(AcceptLanguage.read('de;q=0, *').lookup(tags)).toBeUndefined();
     expect(AcceptLanguage.read('fr, de;q=0').lookup(tags)).toBeUndefined();
 });
+
+test('what a tag is refused for is kept private in what the refusal says', () => {
+    expect(JSON.stringify(new TagError('malformed', 'x_y').said)).toBe(
+        '{"id":"locale.tag.malformed","arguments":{"subtag":null}}',
+    );
+    expect(JSON.stringify(new TagError('too_long').said)).toBe(
+        '{"id":"locale.tag.too_long","arguments":{"most":128}}',
+    );
+});
