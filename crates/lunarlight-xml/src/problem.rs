@@ -1,15 +1,9 @@
 //! A document that cannot be read, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Kind, Unwritable};
-
-/// What it means that a document asks for what is never done.
-const REFUSED: &str = "The file asks for something that is never done for a file from elsewhere, so nothing in it was read.";
-
-/// What it means that a document passes a limit.
-const LARGER: &str = file::larger(Held::Read);
+use crate::{Kind, Unwritable, messages};
 
 /// A text refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
@@ -18,14 +12,16 @@ impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self {
             Kind::Doctype => (
-                REFUSED,
-                "Remove the document type from the file, and write out what its entities stand for.",
+                messages::explained_read_refused(),
+                messages::explained_read_doctype(),
             ),
             Kind::Entity => (
-                REFUSED,
-                "Write the character itself, or as a number such as &#160;, in place of the entity.",
+                messages::explained_read_refused(),
+                messages::explained_read_entity(),
             ),
-            Kind::TooDeep { .. } | Kind::TooLong { .. } => (LARGER, SPLIT),
+            Kind::TooDeep { .. } | Kind::TooLong { .. } => {
+                (said::larger(Held::Read), said::split())
+            }
             Kind::Syntax
             | Kind::Character
             | Kind::DuplicateAttribute
@@ -33,9 +29,9 @@ impl Explain for Kind {
             | Kind::Unclosed
             | Kind::NoRoot
             | Kind::SecondRoot
-            | Kind::OutsideRoot => (UNREAD, REPAIR),
+            | Kind::OutsideRoot => (said::unread(), said::repair()),
         };
-        Problem::new(code, "The XML cannot be read.", means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_read_what(), &means, &todo).detailed(self)
     }
 }
 
@@ -43,19 +39,24 @@ impl Explain for Kind {
 /// to do is the caller's.
 impl Explain for Unwritable {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The text cannot be written as XML.",
-            "It holds a control character that XML cannot hold in any spelling, so nothing was written.",
-            "Remove or replace the character before the text is written.",
+            &messages::explained_write_what(),
+            &messages::explained_write_means(),
+            &messages::explained_write_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, REPAIR, UNREAD};
+
     use super::*;
+
+    const REFUSED: &str = "The file asks for something that is never done for a file from elsewhere, so nothing in it was read.";
+    const LARGER: &str = file::larger(Held::Read);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -117,6 +118,10 @@ mod tests {
         assert_eq!(
             problem.detail(),
             Some("U+0007 at byte 4 is a character XML cannot hold")
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&unwritable).json(),
+            r#"{"id":"xml.unwritable","arguments":{"character":"U+0007","at":4}}"#
         );
     }
 

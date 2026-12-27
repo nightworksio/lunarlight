@@ -1,8 +1,9 @@
 //! Why a text is not XML this crate reads.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a document. None of them holds a part of it, as no
 /// [`Reason`] does: a name or a value may be anything a stranger wrote.
@@ -74,27 +75,29 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    /// What it says, as a message, for a reader that says it within one of its
+    /// own.
+    #[must_use]
+    pub fn message(self) -> Message<'static> {
         match self {
-            Self::Syntax => f.write_str("the markup is not written as XML writes it"),
-            Self::Doctype => f.write_str("a document type is not read"),
-            Self::Entity => f.write_str("an entity is not one of the five XML defines"),
-            Self::Character => f.write_str("a character is one XML does not allow"),
-            Self::DuplicateAttribute => f.write_str("an attribute is in its tag twice"),
-            Self::Mismatched => f.write_str("an end tag does not close the element that is open"),
-            Self::Unclosed => f.write_str("the text ends with an element open"),
-            Self::NoRoot => f.write_str("there is no element"),
-            Self::SecondRoot => f.write_str("there is an element after the root element"),
-            Self::OutsideRoot => f.write_str("there is text outside the root element"),
-            Self::TooDeep { limit } => write!(f, "elements are nested deeper than {limit}"),
-            Self::TooLong { limit: 1 } => f.write_str("an element holds more than 1 byte of text"),
-            Self::TooLong { limit } => {
-                write!(f, "an element holds more than {limit} bytes of text")
-            }
+            Self::Syntax => messages::kind_syntax(),
+            Self::Doctype => messages::kind_doctype(),
+            Self::Entity => messages::kind_entity(),
+            Self::Character => messages::kind_character(),
+            Self::DuplicateAttribute => messages::kind_duplicate_attribute(),
+            Self::Mismatched => messages::kind_mismatched(),
+            Self::Unclosed => messages::kind_unclosed(),
+            Self::NoRoot => messages::kind_no_root(),
+            Self::SecondRoot => messages::kind_second_root(),
+            Self::OutsideRoot => messages::kind_outside_root(),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLong { limit } => messages::kind_too_long(limit),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line ends at `\n`.
 impl Reason for Kind {

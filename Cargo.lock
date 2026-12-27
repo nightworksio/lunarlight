@@ -4723,6 +4723,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "quick-xml",
  "serde",

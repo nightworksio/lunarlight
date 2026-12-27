@@ -1,0 +1,97 @@
+# Why a text is not read as XML, or not written as it. XML is a way to write a
+# document with tags.
+
+# What is wrong with a text, in one sentence.
+
+[kind.syntax]
+note = "XML is a way to write a document as text with tags, such as `<name>`."
+message = "the markup is not written as XML writes it"
+
+[kind.doctype]
+note = "A document type is a part of a file that describes the rest."
+message = "a document type is not read"
+
+[kind.entity]
+note = "An entity is a name that stands for a character, such as &amp;."
+message = "an entity is not one of the five XML defines"
+
+[kind.character]
+note = "XML is a way to write a document as text with tags, such as `<name>`."
+message = "a character is one XML does not allow"
+
+[kind.duplicate_attribute]
+note = "An attribute is a name and a value in a tag."
+message = "an attribute is in its tag twice"
+
+[kind.mismatched]
+note = "An element is a tag, what is in it, and the tag that ends it."
+message = "an end tag does not close the element that is open"
+
+[kind.unclosed]
+note = "An element is a tag, what is in it, and the tag that ends it."
+message = "the text ends with an element open"
+
+[kind.no_root]
+note = "An element is a tag, what is in it, and the tag that ends it."
+message = "there is no element"
+
+[kind.second_root]
+note = "An element is a tag, what is in it, and the tag that ends it. The root element holds every other."
+message = "there is an element after the root element"
+
+[kind.outside_root]
+note = "An element is a tag, what is in it, and the tag that ends it. The root element holds every other."
+message = "there is text outside the root element"
+
+[kind.too_deep]
+note = "An element is a tag, what is in it, and the tag that ends it. One element may be in another."
+message = "elements are nested deeper than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_long]
+note = "An element is a tag, what is in it, and the tag that ends it."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{an element holds more than {$limit :integer useGrouping=never} byte of text}}
+* {{an element holds more than {$limit :integer useGrouping=never} bytes of text}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+# A character that cannot be written, in one sentence.
+
+[unwritable]
+note = "The character is written as U+ and its number, such as U+0007. The bytes are those of the text, counted from 0."
+message = "{$character} at byte {$at :integer useGrouping=never} is a character XML cannot hold"
+arguments.character = { kind = "text", shown = "public", holds = "name" }
+arguments.at = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.read.what]
+note = "XML is a way to write a document as text with tags, such as `<name>`."
+message = "The XML cannot be read."
+
+[explained.read.refused]
+note = "It is said of a file somebody else wrote."
+message = "The file asks for something that is never done for a file from elsewhere, so nothing in it was read."
+
+[explained.read.doctype]
+note = "A document type is a part of a file that describes the rest, and entities are names it gives to texts."
+message = "Remove the document type from the file, and write out what its entities stand for."
+
+[explained.read.entity]
+note = "An entity is a name that stands for a character. The number is written so in the file and stays as it is."
+message = "Write the character itself, or as a number such as &#160;, in place of the entity."
+
+[explained.write.what]
+note = "XML is a way to write a document as text with tags, such as `<name>`."
+message = "The text cannot be written as XML."
+
+[explained.write.means]
+note = "A control character is one that is not shown."
+message = "It holds a control character that XML cannot hold in any spelling, so nothing was written."
+
+[explained.write.todo]
+note = "The character is a control character, one that is not shown."
+message = "Remove or replace the character before the text is written."

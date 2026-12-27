@@ -25,6 +25,8 @@ html = []
 # The line an error is on, counted as every component counts lines.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Where each tag, comment, CDATA section and instruction of XML begins and
 # ends, and whether an end tag closes the element that is open. What a part
 # says is read here, so that every byte of it is accounted for. HTML is read

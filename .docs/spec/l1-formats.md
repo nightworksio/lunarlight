@@ -79,6 +79,8 @@ in [L1 names](l1-names.md), the readers of archives in
   own vectors. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
   of HTML in any language can be held to the same answers, and the tree a
   few documents of HTML read as, where a reader is easily wrong.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L1 `lunarlight-json` (Rust + TS, ext)
 

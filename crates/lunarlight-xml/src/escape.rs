@@ -5,9 +5,11 @@
 //! the writing follows the file: its line ends, and whether it escapes `>`.
 
 use std::borrow::Cow;
-use std::fmt;
+
+use lunarlight_said::Message;
 
 use crate::decode::is_char;
+use crate::messages;
 use crate::node::Quote;
 
 /// A character XML cannot hold in any spelling, in text that was to be
@@ -49,16 +51,14 @@ impl Unwritable {
     }
 }
 
-impl fmt::Display for Unwritable {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "U+{:04X} at byte {} is a character XML cannot hold",
-            u32::from(self.char),
-            self.at
-        )
+impl Unwritable {
+    fn message(&self) -> Message<'static> {
+        let character = format!("U+{:04X}", u32::from(self.char));
+        messages::unwritable(&character, self.at).into_owned()
     }
 }
+
+lunarlight_said::says!(Unwritable);
 
 impl std::error::Error for Unwritable {}
 
