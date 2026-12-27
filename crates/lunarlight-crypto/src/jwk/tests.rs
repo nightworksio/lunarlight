@@ -1,9 +1,7 @@
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
 use super::*;
+use crate::encode_base64url;
 use crate::testing::{
     EC_PKCS8, EC_SPKI, ED_PKCS8, ED_SPKI, RFC7515_A1, RFC7515_A2, RFC7515_A3, RFC7517_A1,
     RFC7517_A2, RFC7517_A3, RFC8037, RSA_PKCS8, RSA_SPKI, base64, base64url, jwk, member,
@@ -208,7 +206,7 @@ fn a_jwk_that_is_not_a_key_read_here_is_refused_for_what_it_lacks() {
         (
             format!(
                 r#"{{"kty":"OKP","crv":"Ed25519","x":"{}"}}"#,
-                URL_SAFE_NO_PAD.encode([7; 31])
+                encode_base64url(&[7; 31])
             ),
             Reason::Invalid,
         ),
@@ -268,7 +266,7 @@ fn a_private_rsa_jwk_is_read_with_its_primes_and_no_more() {
     let typed = format!(r#"{{{},"qi":7}}"#, rsa_members(&["qi"]));
     assert_eq!(reason(read(&typed)), Reason::Json);
     // The numbers are bounded together, as the key they make is.
-    let long = URL_SAFE_NO_PAD.encode(vec![1; crate::MOST_KEY_BYTES]);
+    let long = encode_base64url(&vec![1; crate::MOST_KEY_BYTES]);
     let large = format!(r#"{{{},"d":"{long}"}}"#, rsa_members(&["d"]));
     assert_eq!(reason(read(&large)), Reason::TooLarge);
     let public = read(&format!(
@@ -314,7 +312,7 @@ fn an_ec_jwk_has_its_coordinates_and_its_private_value_at_the_curve_s_length() {
         assert_eq!(reason(read(&text)), refused, "{with:?}");
     }
     let x = base64url(&member(&jwk(RFC7515_A3), "x"));
-    let wide = URL_SAFE_NO_PAD.encode([&x[..], &x[..16]].concat());
+    let wide = encode_base64url(&[&x[..], &x[..16]].concat());
     let p384 = format!(r#"{{"kty":"EC","crv":"P-384","x":"{wide}","y":"{wide}"}}"#);
     let key = read(&p384).unwrap();
     assert_eq!(key.kind(), KeyKind::Ec(Curve::P384));
@@ -322,8 +320,8 @@ fn an_ec_jwk_has_its_coordinates_and_its_private_value_at_the_curve_s_length() {
     // Each coordinate is held to the length, not the two together: one a
     // byte short beside one a byte long is refused.
     let y = base64url(&member(&jwk(RFC7515_A3), "y"));
-    let short_x = format!(r#""{}""#, URL_SAFE_NO_PAD.encode(&x[1..]));
-    let long_y = format!(r#""{}""#, URL_SAFE_NO_PAD.encode([&[0], &y[..]].concat()));
+    let short_x = format!(r#""{}""#, encode_base64url(&x[1..]));
+    let long_y = format!(r#""{}""#, encode_base64url(&[&[0], &y[..]].concat()));
     let uneven = ec_text(&[("x", &short_x), ("y", &long_y)]);
     assert_eq!(reason(read(&uneven)), Reason::Invalid);
 }

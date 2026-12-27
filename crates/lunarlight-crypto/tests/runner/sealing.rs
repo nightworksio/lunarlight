@@ -2,11 +2,9 @@
 //! `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
 //! `coded-open/` and `coded-read/`.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::{
     AgreementPrivateKey, AgreementPublicKey, AuthSecret, BoxPrivateKey, BoxPublicKey, Cipher,
-    Coded, Coding, Sealing, SharedKey, Subscription,
+    Coded, Coding, Sealing, SharedKey, Subscription, encode_base64,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
@@ -30,7 +28,7 @@ pub(super) fn seal(input: &Value) -> Result<Value, &'static str> {
     let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
     pure(unhex(&input["nonce"]))
         .sealed(&shared(input), sealing, &bytes(&input["plain"]))
-        .map(|sealed| json!(STANDARD.encode(sealed)))
+        .map(|sealed| json!(encode_base64(&sealed)))
         .map_err(|error| error.kind())
 }
 
@@ -39,7 +37,7 @@ pub(super) fn open(input: &Value) -> Result<Value, &'static str> {
     let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
     pure(Vec::new())
         .opened(&shared(input), sealing, &bytes(&input["sealed"]))
-        .map(|plain| json!(STANDARD.encode(plain.expose())))
+        .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }
 
@@ -47,7 +45,7 @@ pub(super) fn box_seal(input: &Value) -> Result<Value, &'static str> {
     let to = BoxPublicKey::new(&bytes(&input["to"])).map_err(|error| error.kind())?;
     pure(unhex(&input["drawn"]))
         .sealed_box(&to, &bytes(&input["plain"]))
-        .map(|sealed| json!(STANDARD.encode(sealed)))
+        .map(|sealed| json!(encode_base64(&sealed)))
         .map_err(|error| error.kind())
 }
 
@@ -58,13 +56,13 @@ fn box_key(input: &Value) -> Result<BoxPrivateKey, &'static str> {
 pub(super) fn box_open(input: &Value) -> Result<Value, &'static str> {
     pure(Vec::new())
         .opened_box(&box_key(input)?, &bytes(&input["sealed"]))
-        .map(|plain| json!(STANDARD.encode(plain.expose())))
+        .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }
 
 pub(super) fn box_public(input: &Value) -> Result<Value, &'static str> {
     let half = RustCrypto::verifying().box_public_half(&box_key(input)?);
-    Ok(json!(STANDARD.encode(half.as_bytes())))
+    Ok(json!(encode_base64(half.as_bytes())))
 }
 
 fn agreement_key(input: &Value) -> Result<AgreementPrivateKey, &'static str> {
@@ -83,14 +81,14 @@ pub(super) fn agree(input: &Value) -> Result<Value, &'static str> {
     let (key, point) = (agreement_key(input)?, agreement_point(input)?);
     RustCrypto::verifying()
         .agreed(&key, &point)
-        .map(|secret| json!(STANDARD.encode(secret.expose())))
+        .map(|secret| json!(encode_base64(secret.expose())))
         .map_err(|error| error.kind())
 }
 
 pub(super) fn agreement_public(input: &Value) -> Result<Value, &'static str> {
     RustCrypto::verifying()
         .agreement_public_half(&agreement_key(input)?)
-        .map(|public| json!(STANDARD.encode(public.as_bytes())))
+        .map(|public| json!(encode_base64(public.as_bytes())))
         .map_err(|error| error.kind())
 }
 
@@ -99,7 +97,7 @@ pub(super) fn push_seal(input: &Value) -> Result<Value, &'static str> {
     let padding = usize::try_from(input["padding"].as_u64().unwrap()).unwrap();
     pure(unhex(&input["drawn"]))
         .sealed_push(&to, &bytes(&input["plain"]), padding)
-        .map(|sealed| json!(STANDARD.encode(sealed)))
+        .map(|sealed| json!(encode_base64(&sealed)))
         .map_err(|error| error.kind())
 }
 
@@ -107,7 +105,7 @@ pub(super) fn push_open(input: &Value) -> Result<Value, &'static str> {
     let (key, auth) = (agreement_key(input)?, auth(input)?);
     RustCrypto::verifying()
         .opened_push(&key, &auth, &bytes(&input["sealed"]))
-        .map(|plain| json!(STANDARD.encode(plain.expose())))
+        .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }
 
@@ -120,14 +118,14 @@ pub(super) fn coded_seal(input: &Value) -> Result<Value, &'static str> {
             Coding::new(record_size, &key_id),
             &bytes(&input["plain"]),
         )
-        .map(|sealed| json!(STANDARD.encode(sealed)))
+        .map(|sealed| json!(encode_base64(&sealed)))
         .map_err(|error| error.kind())
 }
 
 pub(super) fn coded_open(input: &Value) -> Result<Value, &'static str> {
     RustCrypto::verifying()
         .opened_coded(&shared(input), &bytes(&input["sealed"]))
-        .map(|plain| json!(STANDARD.encode(plain.expose())))
+        .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }
 
@@ -137,10 +135,10 @@ pub(super) fn coded_read(input: &Value) -> Value {
     let sealed = bytes(&input["sealed"]);
     Coded::read(&sealed).map_or(Value::Null, |read| {
         json!({
-            "salt": STANDARD.encode(read.salt),
+            "salt": encode_base64(&read.salt),
             "record_size": read.coding.record_size,
-            "key_id": STANDARD.encode(read.coding.key_id),
-            "records": STANDARD.encode(read.records),
+            "key_id": encode_base64(read.coding.key_id),
+            "records": encode_base64(read.records),
         })
     })
 }

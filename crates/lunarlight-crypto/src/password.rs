@@ -55,10 +55,9 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::alphabet;
-use base64::engine::general_purpose::{GeneralPurpose, NO_PAD};
-use lunarlight_encoding::{decode_base64_unpadded, encode_base64_unpadded};
+use lunarlight_encoding::{
+    decode_base64_bcrypt, decode_base64_unpadded, encode_base64_bcrypt, encode_base64_unpadded,
+};
 use lunarlight_secret::Secret;
 
 use crate::encoding::{decode_base64, encode_base64};
@@ -123,9 +122,6 @@ const ARGON2_VERSION: u32 = 19;
 
 /// What a Qt hash is written in.
 const QT_OPEN: &str = "@ByteArray(";
-
-/// bcrypt's own base64: another alphabet, without padding.
-const BCRYPT: GeneralPurpose = GeneralPurpose::new(&alphabet::BCRYPT, NO_PAD);
 
 /// How a password is hashed, and what each hash costs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -562,8 +558,8 @@ impl PasswordHash {
             Hashing::Bcrypt { cost } => format!(
                 "$2{}${cost:02}${}{}",
                 self.letter,
-                BCRYPT.encode(salt),
-                BCRYPT.encode(hash)
+                encode_base64_bcrypt(salt),
+                encode_base64_bcrypt(hash)
             ),
             Hashing::QtPbkdf2Sha512 { .. } => {
                 format!("{QT_OPEN}{}:{})", encode_base64(salt), encode_base64(hash))
@@ -674,8 +670,8 @@ fn bcrypt_read(rest: &str) -> Result<PasswordHash, PasswordError> {
     Ok(PasswordHash {
         hashing: Hashing::Bcrypt { cost },
         letter,
-        salt: BCRYPT.decode(salt).map_err(|_| PasswordError::Malformed)?,
-        hash: Secret::new(BCRYPT.decode(hash).map_err(|_| PasswordError::Malformed)?),
+        salt: decode_base64_bcrypt(salt).ok_or(PasswordError::Malformed)?,
+        hash: Secret::new(decode_base64_bcrypt(hash).ok_or(PasswordError::Malformed)?),
     })
 }
 

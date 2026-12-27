@@ -2,13 +2,11 @@
 
 use std::future::{Future, Ready, ready as now};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::vectors::described::unbase64;
 use serde_json::Value;
 
-use crate::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
+use crate::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey, decode_base64url};
 
 /// An `oct` JWK, a signing input and its HS256 signature: RFC 7515, A.1.
 pub const RFC7515_A1: &str = include_str!("../fixtures/rfc7515-a1.json");
@@ -80,7 +78,7 @@ pub fn base64(body: &str) -> Vec<u8> {
 
 /// The bytes of base64url.
 pub fn base64url(text: &str) -> Vec<u8> {
-    URL_SAFE_NO_PAD.decode(text).unwrap()
+    decode_base64url(text).unwrap()
 }
 
 /// The base64 `body` armoured as a PEM block labelled `label`.

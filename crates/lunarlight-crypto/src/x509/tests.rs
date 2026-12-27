@@ -2,7 +2,7 @@ use std::future::{Ready, ready as now};
 
 use super::*;
 use crate::testing::ready;
-use crate::{CryptoError, Verifier, VerifyingKey};
+use crate::{CryptoError, Verifier, VerifyingKey, encode_base64};
 
 mod authority;
 mod chain;
@@ -814,11 +814,9 @@ fn token(header: &serde_json::Value, signer: &PublicKey) -> String {
 }
 
 fn x5c(chain: &[&Certificate]) -> serde_json::Value {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     chain
         .iter()
-        .map(|certificate| STANDARD.encode(certificate.der()))
+        .map(|certificate| encode_base64(certificate.der()))
         .collect()
 }
 
@@ -861,21 +859,15 @@ fn a_token_is_checked_by_the_key_its_certificates_vouch_for() {
 #[test]
 fn a_token_whose_certificates_are_not_written_as_x5c_writes_them_is_refused() {
     use crate::jws::JwsError;
-    use base64::Engine as _;
-    use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
     use serde_json::json;
     let root = Authority::root("root", 1);
     let own = root.certify(Vec::new());
-    let unpadded = STANDARD_NO_PAD.encode(own.der());
-    assert_ne!(
-        unpadded,
-        STANDARD.encode(own.der()),
-        "the DER needs padding"
-    );
+    let unpadded = lunarlight_encoding::encode_base64_unpadded(own.der());
+    assert_ne!(unpadded, encode_base64(own.der()), "the DER needs padding");
     let cases = [
         (json!({"alg": "EdDSA"}), JwsError::UnknownKey),
         (
-            json!({"alg": "EdDSA", "x5c": STANDARD.encode(own.der())}),
+            json!({"alg": "EdDSA", "x5c": encode_base64(own.der())}),
             JwsError::Malformed,
         ),
         (json!({"alg": "EdDSA", "x5c": []}), JwsError::Malformed),
@@ -889,7 +881,7 @@ fn a_token_whose_certificates_are_not_written_as_x5c_writes_them_is_refused() {
             JwsError::Malformed,
         ),
         (
-            json!({"alg": "EdDSA", "x5c": vec![STANDARD.encode(own.der()); MOST_CHAIN + 1]}),
+            json!({"alg": "EdDSA", "x5c": vec![encode_base64(own.der()); MOST_CHAIN + 1]}),
             JwsError::Malformed,
         ),
     ];
@@ -897,7 +889,7 @@ fn a_token_whose_certificates_are_not_written_as_x5c_writes_them_is_refused() {
         let signed = token(&header, own.key());
         assert_eq!(chained(&signed, &root), Err(refusal), "{header}");
     }
-    let most = json!({"alg": "EdDSA", "x5c": vec![STANDARD.encode(own.der()); MOST_CHAIN]});
+    let most = json!({"alg": "EdDSA", "x5c": vec![encode_base64(own.der()); MOST_CHAIN]});
     let signed = token(&most, own.key());
     let read = crate::jws::Compact::read_within(&signed, 64 * 1024).unwrap();
     assert_eq!(read.certificates().map(|chain| chain.len()), Ok(MOST_CHAIN));

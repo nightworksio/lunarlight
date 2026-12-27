@@ -483,13 +483,11 @@
 
 #[cfg(test)]
 mod runner {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::jws::{Compact, JwsError};
     use lunarlight_crypto::vapid::{Subject, VapidError};
     use lunarlight_crypto::{
         Algorithm, Curve, Jwk, JwkSet, Key, KeyKind, PrivateKey, PublicKey, SigningKey,
-        VerifyingKey, bucket, rollout,
+        VerifyingKey, bucket, decode_base64, encode_base64, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -511,7 +509,7 @@ mod runner {
     }
 
     fn bytes(value: &Value) -> Vec<u8> {
-        STANDARD.decode(text(value)).unwrap()
+        decode_base64(text(value)).unwrap()
     }
 
     fn unhex(value: &Value) -> Vec<u8> {
@@ -564,7 +562,7 @@ mod runner {
             "cose": read.algorithm().cose(),
             "kind": read.key().kind().name(),
             "length": read.length(),
-            "spki": STANDARD.encode(read.key().to_spki()),
+            "spki": encode_base64(&read.key().to_spki()),
         }))
     }
 
@@ -649,7 +647,7 @@ mod runner {
             "kind": key.kind().name(),
             "bits": key.bits(),
             "jwk": key.to_jwk(),
-            "spki": STANDARD.encode(key.to_spki()),
+            "spki": encode_base64(&key.to_spki()),
         })
     }
 
@@ -696,7 +694,7 @@ mod runner {
             .signed(algorithm, key.signing().unwrap(), &message)
             .map_err(|error| error.kind())?;
         if expected != &json!({ "ok": null }) {
-            return Ok(json!(STANDARD.encode(signature)));
+            return Ok(json!(encode_base64(&signature)));
         }
         // A signature no vector can name holds by the public half of the
         // key that made it, and by no other message.

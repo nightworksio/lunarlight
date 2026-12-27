@@ -2316,7 +2316,6 @@ name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
  "argon2",
- "base64 0.23.1",
  "blowfish",
  "hmac",
  "jiff",

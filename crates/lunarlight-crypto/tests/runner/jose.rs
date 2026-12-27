@@ -1,10 +1,8 @@
 //! What `jwk-set/`, `jws/` and `jwt/` answer, as the head of the runner
 //! writes each.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
-use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits};
+use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, encode_base64};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use serde_json::{Value, json};
 
@@ -113,6 +111,6 @@ pub(super) fn jws(input: &Value) -> Result<Value, &'static str> {
     Ok(json!({
         "algorithm": algorithm.jws(),
         "key": key(found),
-        "payload": STANDARD.encode(token.payload()),
+        "payload": encode_base64(token.payload()),
     }))
 }

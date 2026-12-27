@@ -23,9 +23,6 @@ problem = ["dep:lunarlight-problem"]
 # Argon2id, behind `password`, with the memory it fills zeroed when it is
 # freed.
 argon2 = { workspace = true, optional = true }
-# bcrypt's own base64, which is no other writer's: another alphabet,
-# without padding.
-base64.workspace = true
 # The cipher bcrypt sets up and encrypts with, behind `password`.
 blowfish = { workspace = true, optional = true }
 # An HMAC over the hashes below, computed in place for the caller with no

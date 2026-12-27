@@ -1,11 +1,9 @@
 //! What `vapid/key/` and `vapid/token/` answer, as the head of the runner
 //! writes each.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
+use lunarlight_crypto::{Algorithm, decode_base64url};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -73,6 +71,6 @@ pub(super) fn vapid_token(input: &Value) -> Result<Value, &'static str> {
         format!("vapid t=[REDACTED], k={}", key.application_server_key())
     );
     let (header, claims) = read.signing_input().split_once('.').unwrap();
-    let decoded = |part: &str| String::from_utf8(URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap();
+    let decoded = |part: &str| String::from_utf8(decode_base64url(part).unwrap()).unwrap();
     Ok(json!({ "header": decoded(header), "claims": decoded(claims) }))
 }

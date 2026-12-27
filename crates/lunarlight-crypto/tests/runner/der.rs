@@ -1,8 +1,7 @@
 //! What `der/`, `der-write/`, `der-tag/`, `pem/armour/`, `pem/unarmour/`
 //! and `pem/private/` answer, as the head of the runner writes each.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::encode_base64;
 use serde_json::{Value, json};
 
 use super::{bytes, hex, text, unhex};
@@ -91,7 +90,7 @@ pub(super) fn pem(case: &str, input: &Value) -> Result<Value, &'static str> {
         return Ok(json!(block));
     }
     let read = pem::unarmour(text(&input["text"])).map_err(PemError::kind)?;
-    Ok(json!({ "label": read.label(), "der": STANDARD.encode(read.der()) }))
+    Ok(json!({ "label": read.label(), "der": encode_base64(read.der()) }))
 }
 
 /// What `pem/private/` answers: the label and the lines of the block
@@ -112,6 +111,6 @@ fn private(input: &Value) -> Value {
         .unwrap();
     assert_eq!(end, format!("-----END {label}-----"));
     assert!(written.ends_with('\n'));
-    assert_eq!(lines.concat(), STANDARD.encode(der.expose()));
+    assert_eq!(lines.concat(), encode_base64(der.expose()));
     json!({ "label": label, "lines": lines, "shown": block.to_string() })
 }

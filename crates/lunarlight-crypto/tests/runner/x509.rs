@@ -4,15 +4,13 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
     AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Purpose,
     Reading, SelfSigned, X509Error,
 };
-use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey};
+use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey, encode_base64};
 use lunarlight_crypto_rustcrypto::{Bundling, OldAlgorithm, RustCrypto, Unbundling};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -70,7 +68,7 @@ pub(super) fn read(input: &Value) -> Result<Value, &'static str> {
         "subject": attributes(read.subject()),
         "not_before": read.not_before(),
         "not_after": read.not_after(),
-        "key": STANDARD.encode(read.key().to_spki()),
+        "key": encode_base64(&read.key().to_spki()),
         "extensions": extensions,
         "basic_constraints": constraints,
         "may_sign_certificates": read.may_sign_certificates(),
@@ -145,7 +143,7 @@ pub(super) fn x5c(input: &Value) -> Result<Value, &'static str> {
     let checked = token.verify_chained(&verifier, algorithm(&input["algorithm"]), &check);
     match lunarlight_testkit::poll_once(checked) {
         std::task::Poll::Ready(answer) => answer
-            .map(|own| json!(STANDARD.encode(own.der())))
+            .map(|own| json!(encode_base64(own.der())))
             .map_err(JwsError::kind),
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     }
@@ -254,8 +252,8 @@ fn signed(made: &Certificate, public: &PublicKey, expected: &Value) -> Value {
     let holds = |message: &[u8]| signer.verified(algorithm, public.into(), message, &signature);
     assert_eq!(holds(part), Ok(true));
     assert_eq!(holds(b"another message"), Ok(false));
-    let shown = (expected["ok"]["signature"] != Value::Null).then(|| STANDARD.encode(written));
-    json!({ "signed": STANDARD.encode(part), "signature": shown })
+    let shown = (expected["ok"]["signature"] != Value::Null).then(|| encode_base64(written));
+    json!({ "signed": encode_base64(part), "signature": shown })
 }
 
 /// What `pkcs12/` answers, held to the floor unless the case says
@@ -279,7 +277,7 @@ pub(super) fn pkcs12(input: &Value) -> Result<Value, &'static str> {
     let bundle = pure(unhex(&input["drawn"]))
         .bundled(&certificate, &key, &bundling)
         .map_err(|error| error.kind())?;
-    Ok(json!(STANDARD.encode(bundle.expose())))
+    Ok(json!(encode_base64(bundle.expose())))
 }
 
 /// What `pkcs12-read/` answers.
@@ -307,10 +305,8 @@ pub(super) fn unbundled(input: &Value) -> Result<Value, &'static str> {
         .map_err(|error| error.kind())?;
     let key = read
         .key()
-        .map(|key| STANDARD.encode(key.pkcs8_der().expose()));
+        .map(|key| encode_base64(key.pkcs8_der().expose()));
     let certificates = read.certificates().iter();
-    let certificates: Vec<String> = certificates
-        .map(|held| STANDARD.encode(held.der()))
-        .collect();
+    let certificates: Vec<String> = certificates.map(|held| encode_base64(held.der())).collect();
     Ok(json!({ "key": key, "certificates": certificates }))
 }
