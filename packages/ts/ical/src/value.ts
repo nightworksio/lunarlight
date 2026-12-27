@@ -381,17 +381,20 @@ export function number(digits: string, most: number = MOST): number | undefined 
     return /^\d+$/u.test(digits) && value <= most ? value : undefined;
 }
 
-/** RFC 5545's `dur-value` of weeks, its letters in either case: the sign and the weeks. */
-const WEEKS = /^([+-]?)P(\d+)W$/iu;
+/**
+ * RFC 5545's `dur-value` of weeks, its letters in capitals: the sign and the weeks. The text is
+ * folded first, as an expression that takes either case takes Unicode's, and `ſ` for an `S`.
+ */
+const WEEKS = /^([+-]?)P(\d+)W$/u;
 
 /**
- * RFC 5545's `dur-value` of days and time, its letters in either case: the sign, the days, and the
+ * RFC 5545's `dur-value` of days and time, its letters in capitals: the sign, the days, and the
  * part after `T`, which {@link CLOCK} reads.
  */
-const DAYS = /^([+-]?)P(?:(\d+)D)?(?:T([\dHMS]*))?$/iu;
+const DAYS = /^([+-]?)P(?:(\d+)D)?(?:T([\dHMS]*))?$/u;
 
 /** The part of a `dur-value` after its `T`: the hours, the minutes and the seconds, in that order. */
-const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/iu;
+const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/u;
 
 /** `digits` times `size`, 0 where there are none, or nothing past what is counted. */
 function counted(digits: string | undefined, size: number): number | undefined {
@@ -430,15 +433,17 @@ export class Duration {
     /**
      * The length `text` writes, RFC 5545's `dur-value`: `[+|-]P`, then weeks alone, or days, a `T`
      * and hours, minutes and seconds, each of those after the `T` optional but one, in that order.
-     * Letters are read in either case. Nothing where it is not one, or past what is counted.
+     * ASCII's letters are read in either case. Nothing where it is not one, or is past what is
+     * counted.
      */
     static parse(text: string): Duration | undefined {
-        const weeks = WEEKS.exec(text);
+        const written = upper(text);
+        const weeks = WEEKS.exec(written);
         if (weeks !== null) {
             const days = counted(weeks[2], 7);
             return days === undefined ? undefined : new Duration(weeks[1] === '-', days, 0);
         }
-        const found = DAYS.exec(text);
+        const found = DAYS.exec(written);
         const clock = CLOCK.exec(found?.[3] ?? '');
         // A length says days or a `T`, and a `T` at least one count after it.
         if (

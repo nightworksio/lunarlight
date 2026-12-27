@@ -304,6 +304,7 @@ test('a length has its parts and one spelling', () => {
         'PT1S1H',
         'PT1D',
         'P1D1D',
+        'PT5\u017F',
         'x',
     ]) {
         expect(Duration.parse(refused), refused).toBeUndefined();
