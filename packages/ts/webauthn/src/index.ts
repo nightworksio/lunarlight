@@ -22,6 +22,11 @@
  *   {@link StatusList}, as its roots are given, the relying party refuses an Android key whose chain
  *   holds a certificate the list names. `android-safetynet` is not
  *   read: Google does not issue it, and it is refused as a format not read here.
+ * - {@link Models}, the authenticator models a relying party takes: each {@link Model} with its own
+ *   roots, found by the AAGUID the authenticator names, so that an attestation is held to the model
+ *   it names and not to any root, and with each {@link ModelStatus} it was reported as, so that one
+ *   revoked or compromised is refused. {@link MetadataService} reads them from the FIDO Metadata
+ *   Service, version 3, with this package's own code whatever module is in use.
  * - {@link RelyingParty.beginRegistration} and {@link RelyingParty.beginAuthentication} draw a
  *   challenge and write the options a browser's `parseCreationOptionsFromJSON()` and
  *   `parseRequestOptionsFromJSON()` read, with the {@link Ceremony} the caller keeps until the
@@ -45,11 +50,13 @@
  *   for the caller's logs: a person is shown one refusal whatever the kind, since one that tells a
  *   wrong origin from a wrong challenge from a wrong signature answers whoever probes it.
  *
- * Nothing is fetched and nothing is kept: the caller stores the ceremony and the records, and an
- * app's keys, hands them back with the browser's answer and the time, and drops a ceremony once it is answered, taken
- * or refused, so that a challenge is answered once. No certificate's revocation is looked up: the
- * roots, and which of them the relying party still trusts, are its own, and so is fetching Google's
- * status list, which is the one list of revoked certificates read here.
+ * Nothing is kept, and nothing is fetched but by {@link MetadataService.fetch}, with what the caller
+ * sends by: the caller stores the ceremony and the records, and an app's keys, hands them back with
+ * the browser's answer and the time, and drops a ceremony once it is answered, taken or refused, so
+ * that a challenge is answered once. No certificate of an attestation has its revocation looked up:
+ * the roots, and which of them the relying party still trusts, are its own, and so is fetching
+ * Google's status list. The revocation lists of authorities are asked of the certificates that sign
+ * FIDO's metadata alone, as its specification requires.
  */
 
 export {
@@ -85,6 +92,10 @@ export {
     MOST_ID_BYTES,
     MOST_LIFETIME,
     MOST_LISTED,
+    MOST_METADATA_BYTES,
+    MOST_MODEL_KEYS,
+    MOST_MODEL_ROOTS,
+    MOST_MODELS,
     MOST_NAME_BYTES,
     MOST_RECORD_BYTES,
     MOST_RESPONSE_BYTES,
@@ -98,6 +109,16 @@ export { Begun, Ceremony, type User } from './ceremony.ts';
 export type { Random } from '@nightworksio/lunarlight-bytes';
 export type { Authenticated, Registered } from './check.ts';
 export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
+export { METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MetadataService } from './metadata.ts';
+export { METADATA_KINDS, MetadataError, type MetadataKind } from './metadataError.ts';
+export {
+    MODEL_STATUSES,
+    Model,
+    type ModelMembers,
+    type ModelStatus,
+    Models,
+    REFUSED_STATUSES,
+} from './models.ts';
 export { RelyingParty } from './party.ts';
 export { type Attestation, CredentialRecord } from './record.ts';
 export { AuthenticationResponse, RegistrationResponse } from './response.ts';

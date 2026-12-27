@@ -516,9 +516,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // description read, a compound one's statements each checked, Google's status list of Android
     // keys read and held to a chain, App Attest's attestations and assertions checked in Apple's
     // order with Apple's root held in base64 and an app's key written and read, and each refusal's
-    // words and explanation; CBOR, keys, certificates, chains and signatures are `cbor`'s,
-    // `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read by `bytes`.
-    webauthn: 20_000,
+    // words and explanation, and the models taken with the metadata FIDO lists them in, its root held
+    // in base64, fetched and checked against its certificates' lists; CBOR, keys, certificates,
+    // chains and signatures are `cbor`'s, `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read
+    // by `bytes`.
+    webauthn: 26_400,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`.

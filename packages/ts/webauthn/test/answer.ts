@@ -1,8 +1,9 @@
 // What this package answers for a vector of `vectors/webauthn/`, here and inside workerd, as the
 // Rust crate's `tests/vectors.rs` describes it.
 
-import { hex } from '@nightworksio/lunarlight-encoding';
-import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { base64url, fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { fromBase64, hex } from '@nightworksio/lunarlight-encoding';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
 import {
@@ -12,6 +13,8 @@ import {
     AuthenticationResponse,
     Ceremony,
     CredentialRecord,
+    MetadataService,
+    Models,
     RegistrationResponse,
     RelyingParty,
 } from '../src/index.ts';
@@ -41,6 +44,10 @@ export async function answer(input: Fields): Promise<unknown> {
             return CredentialRecord.fromJson(text(fields(rest, ['record'])['record'])).toJson();
         case 'ceremony':
             return Ceremony.fromJson(text(fields(rest, ['ceremony'])['ceremony'])).toJson();
+        case 'models':
+            return Models.fromJson(text(fields(rest, ['models'])['models'])).toJson();
+        case 'metadata':
+            return metadata(fields(rest, ['signer', 'roots', 'metadata', 'lists', 'held', 'now']));
         case 'app-attest/configuration':
             AppAttest.fromJson(text(fields(rest, ['configuration'])['configuration']));
             return true;
@@ -76,6 +83,27 @@ function bytes(input: Fields, name: string): Uint8Array<ArrayBuffer> {
         throw new TypeError(`${name} is not base64url`);
     }
     return written;
+}
+
+/** What each DER of the list `value`, in base64 with padding, is read as. */
+function ders<T>(value: unknown, read: (der: Uint8Array<ArrayBuffer>) => T): T[] {
+    return list(value).map((written) => {
+        const der = fromBase64(text(written));
+        if (der === undefined) {
+            throw new TypeError('a DER is not base64');
+        }
+        return read(der);
+    });
+}
+
+async function metadata(input: Fields): Promise<unknown> {
+    const roots = ders(input['roots'], (der) => x509.Certificate.read(der));
+    const lists = ders(input['lists'], (der) => x509.RevocationList.read(der));
+    const url = SecretText.of('https://mds.example/');
+    const service = new MetadataService(url, text(input['signer']), roots);
+    const held = input['held'] === null ? undefined : Number(input['held']);
+    const models = await service.check(text(input['metadata']), lists, held, moment(input));
+    return models.toJson();
 }
 
 async function attestation(input: Fields): Promise<unknown> {

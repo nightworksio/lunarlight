@@ -8,13 +8,15 @@ import {
     Ceremony,
     type Configuration,
     CredentialRecord,
+    Models,
     RegistrationResponse,
     StatusList,
     WebAuthnError,
 } from '../src/index.ts';
 import { beginAuthentication, beginRegistration } from '../src/ceremony.ts';
 import { authenticate, register } from '../src/check.ts';
-import { readConfiguration, root } from '../src/settings.ts';
+import { root } from '../src/root.ts';
+import { readConfiguration } from '../src/settings.ts';
 import { VERSION } from '../src/wasm.ts';
 
 /** What the fake was asked, each request as it was handed over. */
@@ -172,7 +174,7 @@ export function fake(version: string = VERSION): Fake {
 
 /**
  * The settings a configuration's JSON gives, as a caller in TypeScript writes them: each member by
- * its name here, each root a certificate and the status list read, so that a relying party built of
+ * its name here, each root a certificate, and the status list and the models read, so that a relying party built of
  * them is one built of settings and not of JSON.
  */
 export function configured(json: string): Configuration {
@@ -190,7 +192,9 @@ export function configured(json: string): Configuration {
                   )
                 : name === 'status_list'
                   ? StatusList.read(JSON.stringify(value))
-                  : value;
+                  : name === 'models'
+                    ? Models.fromJson(JSON.stringify(value))
+                    : value;
     }
     return settings as unknown as Configuration;
 }

@@ -2,7 +2,7 @@
 // `RelyingParty` is.
 
 import { jsonMembers, same, utf8 } from '@nightworksio/lunarlight-bytes';
-import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import { type Algorithm, fromCose, keyOf, x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -14,9 +14,11 @@ import {
     MOST_NAME_BYTES,
 } from './bounds.ts';
 import { I64, U64, integer } from './encoding.ts';
-import { readOr, refuse } from './error.ts';
+import { refuse } from './error.ts';
+import { Models } from './models.ts';
 import { JsonObject } from './object.ts';
 import { isDomain, isOrigin } from './origin.ts';
+import { root } from './root.ts';
 import { StatusList } from './status.ts';
 
 /** Whether the authenticator is to verify the user, beside seeing that someone is there. */
@@ -105,6 +107,13 @@ export interface Configuration {
     readonly roots?: Roots;
     /** Google's status list, which an Android key's chain is checked against, none by default. */
     readonly statusList?: StatusList | undefined;
+    /**
+     * The models it takes, any by default: only an authenticator of one of them that is not refused,
+     * each attestation checked to the roots of the model it names. They stand in place of the roots
+     * of each format, so none is given beside them, and the formats taken are those that vouch by a
+     * chain: `none` says nothing of a model.
+     */
+    readonly models?: Models | undefined;
     readonly unrooted?: Unrooted;
     readonly keystore?: Keystore;
     readonly counter?: Counter;
@@ -128,6 +137,7 @@ const MEMBERS = [
     'formats',
     'roots',
     'status_list',
+    'models',
     'unrooted',
     'keystore',
     'counter',
@@ -142,8 +152,8 @@ const MEMBERS = [
  * or a root that is no certificate, is refused as `configuration`, a format not read here as
  * `formats`, and roots of what is no format as `roots`, before any setting is checked. It then
  * throws a `WebAuthnError` of the first that does not hold: `rp_id`, `user` (the name), `origins`,
- * `top_origins`, `algorithms`, `formats`, `roots`, `status_list`, `lifetime`. Every list is copied and frozen, so
- * that the caller's lists are left to the caller and the settings never change.
+ * `top_origins`, `algorithms`, `formats`, `roots`, `status_list`, `models`, `lifetime`. Every list is
+ * copied and frozen, so that the caller's lists are left to the caller and the settings never change.
  */
 export function built(configuration: Configuration): Settings {
     const settings: Settings = Object.freeze({
@@ -157,12 +167,43 @@ export function built(configuration: Configuration): Settings {
         formats: frozen(texts(configuration.formats ?? DEFAULT_FORMATS).map(format)),
         roots: given(configuration.roots ?? {}),
         statusList: listOf(configuration.statusList),
+        models: modelsOf(configuration.models),
         unrooted: word(configuration.unrooted ?? 'refused', UNROOTED),
         keystore: word(configuration.keystore ?? 'hardware', KEYSTORES),
         counter: word(configuration.counter ?? 'increasing', COUNTERS),
         backup: word(configuration.backup ?? 'allowed', BACKUPS),
         lifetime: lifetimeOf(configuration.lifetime ?? LIFETIME),
     });
+    checkParty(settings);
+    if (settings.algorithms.length === 0 || !listedOnce(settings.algorithms, signsPasskeys)) {
+        refuse('algorithms');
+    }
+    // `compound` holds statements of the other formats, so with no other format it takes nothing.
+    if (
+        settings.formats.every((format) => format === 'compound') ||
+        !listedOnce(settings.formats, () => true)
+    ) {
+        refuse('formats');
+    }
+    if (!rootsHold(settings)) {
+        refuse('roots');
+    }
+    // A status list is read for Android keys alone, so one given where none is taken is a mistake,
+    // as a misplaced root is.
+    if (settings.statusList !== undefined && !settings.formats.includes('android-key')) {
+        refuse('status_list');
+    }
+    if (settings.models !== undefined && !modelsHold(settings, settings.models)) {
+        refuse('models');
+    }
+    if (settings.lifetime < FEWEST_LIFETIME || settings.lifetime > MOST_LIFETIME) {
+        refuse('lifetime');
+    }
+    return settings;
+}
+
+/** Refuses the first of what says who the relying party is, and where, that does not hold. */
+function checkParty(settings: Settings): void {
     if (!isDomain(settings.id)) {
         refuse('rp_id');
     }
@@ -178,19 +219,16 @@ export function built(configuration: Configuration): Settings {
     if (!listedOnce(settings.topOrigins, (origin) => isOrigin(origin, false))) {
         refuse('top_origins');
     }
-    if (settings.algorithms.length === 0 || !listedOnce(settings.algorithms, signsPasskeys)) {
-        refuse('algorithms');
-    }
-    // `compound` holds statements of the other formats, so with no other format it takes nothing.
-    if (
-        settings.formats.every((format) => format === 'compound') ||
-        !listedOnce(settings.formats, () => true)
-    ) {
-        refuse('formats');
-    }
-    // A root given where no chain is read, or for a format that is not taken, is a mistake the
-    // caller would not see otherwise; and a format that vouches by a chain alone, with no root to
-    // check it to, takes nothing unless the caller takes what reaches none.
+}
+
+/**
+ * Whether the roots are given where they are read, and wherever they are needed.
+ *
+ * A root given where no chain is read, or for a format that is not taken, is a mistake the caller
+ * would not see otherwise; and a format that vouches by a chain alone, with no root to check it to,
+ * takes nothing unless the caller takes what reaches none.
+ */
+function rootsHold(settings: Settings): boolean {
     const misplaced = FORMATS.some((format) => {
         const roots = rootsOf(settings, format);
         return (
@@ -202,20 +240,25 @@ export function built(configuration: Configuration): Settings {
         (format) =>
             chained(format) &&
             rootsOf(settings, format).length === 0 &&
-            settings.unrooted === 'refused',
+            settings.unrooted === 'refused' &&
+            settings.models === undefined,
     );
-    if (misplaced || rootless) {
-        refuse('roots');
-    }
-    // A status list is read for Android keys alone, so one given where none is taken is a mistake,
-    // as a misplaced root is.
-    if (settings.statusList !== undefined && !settings.formats.includes('android-key')) {
-        refuse('status_list');
-    }
-    if (settings.lifetime < FEWEST_LIFETIME || settings.lifetime > MOST_LIFETIME) {
-        refuse('lifetime');
-    }
-    return settings;
+    return !misplaced && !rootless;
+}
+
+/**
+ * Whether no setting says otherwise than `models` do.
+ *
+ * Models hold their own roots, and take only what is vouched for by them. What says otherwise
+ * beside them would be passed over, or let in what they refuse, so it is a mistake too.
+ */
+function modelsHold(settings: Settings, models: Models): boolean {
+    return (
+        models.models.length > 0 &&
+        FORMATS.every((format) => rootsOf(settings, format).length === 0) &&
+        !settings.formats.includes('none') &&
+        settings.unrooted === 'refused'
+    );
 }
 
 /** The formats a relying party takes unless it says otherwise. */
@@ -277,6 +320,11 @@ function listOf(value: unknown): StatusList | undefined {
     return value === undefined || value instanceof StatusList ? value : refuse('configuration');
 }
 
+/** `value` as a list of models, where one is given. */
+function modelsOf(value: unknown): Models | undefined {
+    return value === undefined || value instanceof Models ? value : refuse('configuration');
+}
+
 /** The roots a chain of `format` is checked to. */
 export function rootsOf(settings: Settings, format: Format): readonly x509.Certificate[] {
     return settings.roots[format] ?? [];
@@ -287,11 +335,14 @@ export function rootsOf(settings: Settings, format: Format): readonly x509.Certi
  * hand the authenticator's attestation over as it was made.
  */
 export function wantsChains(settings: Settings): boolean {
-    return settings.formats.some(
-        (format) =>
-            chained(format) ||
-            (format === 'packed' &&
-                (rootsOf(settings, format).length > 0 || settings.unrooted === 'allowed')),
+    return (
+        settings.models !== undefined ||
+        settings.formats.some(
+            (format) =>
+                chained(format) ||
+                (format === 'packed' &&
+                    (rootsOf(settings, format).length > 0 || settings.unrooted === 'allowed')),
+        )
     );
 }
 
@@ -300,9 +351,9 @@ export function wantsChains(settings: Settings): boolean {
  * `name` and `origins`, and, each where the default is not wanted, `top_origins`,
  * `user_verification`, `discoverable`, `algorithms`, `formats`, `roots` (an object of each
  * format's roots, a list of certificates in DER, each in base64 with its padding), `status_list`
- * (Google's status list, the object it serves), `unrooted`, `keystore`, `counter`, `backup` and
- * `lifetime`. It throws a `WebAuthnError` of `configuration`
- * where the JSON is not such an object, and as {@link built} refuses.
+ * (Google's status list, the object it serves), `models` (the object `Models.toJson` writes),
+ * `unrooted`, `keystore`, `counter`, `backup` and `lifetime`. It throws a `WebAuthnError` of
+ * `configuration` where the JSON is not such an object, and as {@link built} refuses.
  */
 export function readConfiguration(json: string | Uint8Array): Settings {
     const members = JsonObject.read(
@@ -347,6 +398,7 @@ export function writtenConfiguration(settings: Settings): string {
         formats: settings.formats,
         roots,
         status_list: settings.statusList?.written(),
+        models: settings.models?.written(),
         unrooted: settings.unrooted,
         keystore: settings.keystore,
         counter: settings.counter,
@@ -386,6 +438,8 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
             return {
                 statusList: StatusList.of(jsonMembers(value) ?? refuse('configuration')),
             };
+        case 'models':
+            return { models: Models.read(jsonMembers(value) ?? refuse('configuration')) };
         case 'unrooted':
             return { unrooted: word(value, UNROOTED) };
         case 'keystore':
@@ -418,11 +472,6 @@ function roots(value: unknown): Roots {
         }
     }
     return read;
-}
-
-/** The root `written` writes, a certificate in DER in base64 with its padding, as every configuration writes one. */
-export function root(written: string): x509.Certificate {
-    return readOr('roots', () => x509.Certificate.read(fromBase64(written) ?? refuse('roots')));
 }
 
 /** `value` as a text. */

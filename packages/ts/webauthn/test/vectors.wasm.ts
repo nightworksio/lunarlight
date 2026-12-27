@@ -36,6 +36,8 @@ test('a relying party built of settings hands the module what one built of JSON 
         'registration/real/py_webauthn/android-key-pixel-8a-status-list.json',
         'registration/real/py_webauthn/android-key-pixel-8a-revoked.json',
         'registration/real/py_webauthn/tpm-ecc.json',
+        'registration/model/of-its-aaguid.json',
+        'registration/model/reported-revoked.json',
     ]) {
         const input = cases().find((vector) => vector.path === path)?.input ?? {};
         const configuration = String(input['configuration']);

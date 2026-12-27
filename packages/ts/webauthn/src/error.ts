@@ -22,6 +22,7 @@ const SAYS = {
     roots: 'a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none',
     status_list:
         'the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed',
+    models: 'the models are not a list as one is kept, are none, or are given beside roots, the format none or unrooted chains',
     lifetime: 'a challenge stands for 30 seconds at the least and 10 minutes at most',
     user: "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes",
     listed: 'more than 64 passkeys are listed',
@@ -75,6 +76,9 @@ const SAYS = {
     android_app: 'the Android key was made for no app taken',
     attestation_signature: "the attestation's signature does not hold",
     revoked: "a certificate of the Android key's chain is one Google's status list names",
+    models_expired: 'the metadata the models were read from is overdue',
+    model: "the authenticator's model is not one the relying party takes",
+    model_status: "the authenticator's model was reported as one refused",
     chain: "the attestation's certificates are not a chain",
     no_root: "the attestation's chain reaches none of the relying party's roots",
     signature: 'the signature does not hold',
@@ -162,6 +166,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         UNBUILT,
         'Hand over the JSON Google serves at https://android.googleapis.com/attestation/status, whole, and only where android-key is allowed.',
     ],
+    models: [
+        'The authenticator models are not ones an attestation is held to.',
+        UNBUILT,
+        'Hand over the list as it was read from the metadata or kept, with a model in it; list only formats that vouch by a chain, not none, and give no roots beside it and no leave for chains that reach none, since each model has its own roots.',
+    ],
     lifetime: [
         "The challenge's lifetime is out of bounds.",
         UNBUILT,
@@ -199,6 +208,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         'Send what PublicKeyCredential.toJSON() wrote, whole.',
     ],
     expired: ['The challenge is not good at this time.', REFUSED, 'Begin the ceremony again.'],
+    models_expired: [
+        'The metadata of the authenticator models is overdue.',
+        REFUSED,
+        'Fetch the metadata again, and build the relying party with what it lists.',
+    ],
     unverifiable: [
         'The signature could not be checked.',
         REFUSED,

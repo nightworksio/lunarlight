@@ -47,7 +47,8 @@ import { type Trust, type X5c, certificates, rooted } from './attestation.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { certificate, list, listedOnce, root, rootsOnce, texts } from './settings.ts';
+import { root } from './root.ts';
+import { certificate, list, listedOnce, rootsOnce, texts } from './settings.ts';
 import { StatusList } from './status.ts';
 
 /**
@@ -343,6 +344,7 @@ export class AndroidAttest {
             unrooted: 'refused',
             keystore: 'hardware',
             statusList: undefined,
+            models: undefined,
             now,
         };
         await rooted(verify, trust, certified, false);

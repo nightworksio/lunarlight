@@ -2,7 +2,7 @@
 // it registers, as U2F has it sign a registration, with a key on P-256 its maker certified.
 
 import { joined } from '@nightworksio/lunarlight-bytes';
-import type { Verify } from '@nightworksio/lunarlight-crypto';
+import { type Verify, digestBy } from '@nightworksio/lunarlight-crypto';
 
 import {
     type Signed,
@@ -31,7 +31,8 @@ export async function checkedU2f(
         return refuse('attestation_statement');
     }
     const [own, chain] = certificates(x5c);
-    if (own.key().kind() !== 'ec_p256') {
+    const attesting = own.key().material();
+    if (attesting.kind !== 'ec' || own.key().kind() !== 'ec_p256') {
         return refuse('attestation_certificate');
     }
     // U2F registers only a key of ECDSA on P-256, which it writes as its point.
@@ -47,5 +48,18 @@ export async function checkedU2f(
         material.point,
     ]);
     await signedBy(verify, 'EcdsaP256Sha256', own.key(), bytes, sig);
-    return rooted(verify, trust, chain);
+    // The protocol has no AAGUID, so a model is found by the attesting key, and its signature covers
+    // none: one the authenticator data names all the same is the word of whoever handed it over, of
+    // a model nobody vouches for, which would be kept beside an attestation that is.
+    const key = await digestBy('SHA-1', attesting.point);
+    const [models] = trust.models ?? [];
+    const attested = await rooted(
+        verify,
+        { ...trust, models: models === undefined ? undefined : [models, { key }] },
+        chain,
+    );
+    if (models !== undefined && signed.aaguid.some((byte) => byte !== 0)) {
+        return refuse('model');
+    }
+    return attested;
 }

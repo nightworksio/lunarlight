@@ -89,7 +89,14 @@ export class CredentialRecord {
     readonly backupState: boolean;
     /** The transports the browser said it can be reached over. */
     readonly transports: readonly string[];
-    /** The AAGUID of the authenticator's model, all zeros where it named none. */
+    /**
+     * The AAGUID of the authenticator's model, all zeros where it named none.
+     *
+     * It is as true as the attestation is: only the passkey says it where that is `none` or `self`.
+     * A `fido-u2f` attestation's signature covers no AAGUID, so beside one nothing vouches for it
+     * either, whatever its certificate's chain leads to. Where the relying party takes `Models`, one
+     * that is named there is refused; without them it is kept as the authenticator data has it.
+     */
     readonly aaguid: Uint8Array<ArrayBuffer>;
     /** The format of its attestation. */
     readonly format: Format;

@@ -41,7 +41,8 @@ import { AuthenticatorData } from './authData.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { readOr, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { certificate, list, listedOnce, root, rootsOnce, texts } from './settings.ts';
+import { root } from './root.ts';
+import { certificate, list, listedOnce, rootsOnce, texts } from './settings.ts';
 
 /**
  * Apple App Attestation Root CA, the root every App Attest chain reaches, as Apple publishes it at
@@ -253,6 +254,7 @@ export class AppAttest {
             unrooted: 'refused',
             keystore: 'hardware',
             statusList: undefined,
+            models: undefined,
             now,
         };
         await rooted(verify, trust, chained);

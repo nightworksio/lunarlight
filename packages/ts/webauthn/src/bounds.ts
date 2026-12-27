@@ -56,6 +56,18 @@ export const MOST_RECORD_BYTES: number = 16 * 1024;
  */
 export const MOST_SKEW = 60;
 
+/** The most bytes of metadata read: some three times what FIDO publishes. */
+export const MOST_METADATA_BYTES: number = 32 * 1024 * 1024;
+
+/** The most models a list holds: several times those FIDO publishes. */
+export const MOST_MODELS = 4096;
+
+/** The most roots one model lists: the most any model FIDO publishes lists is 45. */
+export const MOST_MODEL_ROOTS = 64;
+
+/** The most identifiers of attestation keys one model is named by. */
+export const MOST_MODEL_KEYS = 64;
+
 /** The most passkeys a ceremony names. */
 export const MOST_LISTED = 64;
 

@@ -249,6 +249,7 @@ test('a chain that is not one passes its own refusal on', async () => {
         unrooted: 'refused',
         keystore: 'hardware',
         statusList: undefined,
+        models: undefined,
         now,
     } as const;
     const root = x509.Certificate.read(fromHex(ROOT));

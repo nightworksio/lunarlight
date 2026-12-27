@@ -114,6 +114,24 @@ fetched it, refuses a chain any of whose certificates it names.
 did not boot verified: set it only where a key of a genuine phone,
 whatever app holds it, is enough.
 
+## Certain models only
+
+`Models` holds an attestation to the roots of the model it names, and
+refuses a model FIDO reported revoked or compromised. `MetadataService`
+reads them from the FIDO Metadata Service:
+
+```ts
+import { MetadataService, Models, RelyingParty } from '@nightworksio/lunarlight-webauthn';
+
+// Once a day at the most: nothing where there is none newer than the one held.
+const held = Models.fromJson(kept);
+const newer = await MetadataService.fido().fetch(send, held.number, new Date());
+const models = (newer ?? held).only((model) => model.statuses.includes('FIDO_CERTIFIED_L2'));
+const strict = RelyingParty.of({ ...settings, formats: ['packed', 'tpm'], models });
+```
+
+A list vouches for nothing once the day its next is due is over.
+
 ## The wasm module
 
 The Rust crate, built as `@nightworksio/lunarlight-wasm` with `webauthn`, is

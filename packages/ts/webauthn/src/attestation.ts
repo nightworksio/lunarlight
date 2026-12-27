@@ -1,6 +1,7 @@
 // The attestation object, and the formats its statement is checked in, as the Rust crate checks
 // them: a statement is read whole, as its format writes it, and each format makes its own checks
-// in one order across the formats, the chain last, to the relying party's roots for the format.
+// in one order across the formats, the chain last, to the relying party's roots for the format, or
+// to those of the authenticator's model where the relying party takes models.
 //
 // A `compound` statement is a list of 2 to `MOST_STATEMENTS` others, each a map of its format's
 // name and its statement and of a format other than `compound`. Section 8.9 of Web Authentication
@@ -30,6 +31,7 @@ import { checkedApple } from './apple.ts';
 import { MOST_STATEMENTS } from './bounds.ts';
 import { coseAlgorithm } from './encoding.ts';
 import { WebAuthnError, readOr, refuse } from './error.ts';
+import type { Models, Named } from './models.ts';
 import { checkedPacked } from './packed.ts';
 import { type Attestation, STRENGTH } from './record.ts';
 import {
@@ -115,13 +117,15 @@ export function message(signed: Signed): Uint8Array<ArrayBuffer> {
 /**
  * What a chain is checked to, and what is taken of an attestation: the roots the relying party
  * gives for the format, whether a chain that reaches none is taken, where an Android key may be
- * kept and the status list its chain is checked against, and the moment of the ceremony.
+ * kept and the status list its chain is checked against, the models it takes in place of the roots,
+ * with what the attestation names its own by, and the moment of the ceremony.
  */
 export interface Trust {
     readonly roots: readonly x509.Certificate[];
     readonly unrooted: Unrooted;
     readonly keystore: Keystore;
     readonly statusList: StatusList | undefined;
+    readonly models: readonly [Models, Named] | undefined;
     readonly now: Date;
 }
 
@@ -190,13 +194,19 @@ export function chain(item: Item): X5c | undefined {
     return { own, above: above as Uint8Array<ArrayBuffer>[] };
 }
 
-/** What a chain of `format` is checked to at `now`, by the relying party of `settings`. */
-function trustOf(settings: Settings, format: Format, now: Date): Trust {
+/** What a chain of `format` that attests `aaguid` is checked to at `now`, by the relying party of `settings`. */
+function trustOf(
+    settings: Settings,
+    format: Format,
+    aaguid: Uint8Array<ArrayBuffer>,
+    now: Date,
+): Trust {
     return {
         roots: rootsOf(settings, format),
         unrooted: settings.unrooted,
         keystore: settings.keystore,
         statusList: settings.statusList,
+        models: settings.models === undefined ? undefined : [settings.models, { aaguid }],
         now,
     };
 }
@@ -215,11 +225,12 @@ export async function checked(
 ): Promise<Attestation> {
     const root = readOr('attestation_statement', () => Document.read(statement).root());
     if (format !== 'compound') {
-        return single(verify, format, root, signed, trustOf(settings, format, now));
+        return single(verify, format, root, signed, trustOf(settings, format, signed.aaguid, now));
     }
     const attested: Attestation[] = [];
     for (const [named, item] of compound(root, settings)) {
-        attested.push(await single(verify, named, item, signed, trustOf(settings, named, now)));
+        const trust = trustOf(settings, named, signed.aaguid, now);
+        attested.push(await single(verify, named, item, signed, trust));
     }
     // Each strength is one attestation's, so the strongest of them is the answer.
     return STRENGTH.reduce((strongest, one) => (attested.includes(one) ? one : strongest));
@@ -268,8 +279,24 @@ function compound(root: Item, settings: Settings): [Format, Item][] {
 /**
  * Checks the statement `root` of `format`, which is not `compound`, over `signed`, its chain to
  * what `trust` gives, and says what it vouched for.
+ *
+ * A relying party that takes models takes only what a root of one vouches for, so a passkey's word
+ * for itself, which names whatever model it likes, is refused then, in every statement of a
+ * `compound` one too.
  */
 async function single(
+    verify: Verify,
+    format: Format,
+    root: Item,
+    signed: Signed,
+    trust: Trust,
+): Promise<Attestation> {
+    const attested = await stated(verify, format, root, signed, trust);
+    return trust.models === undefined || attested === 'certified' ? attested : refuse('model');
+}
+
+/** What the statement `root` of `format` vouches for, by the check of its format. */
+async function stated(
     verify: Verify,
     format: Format,
     root: Item,
@@ -372,12 +399,39 @@ export async function signedBy(
  * What `certificates` vouches for, checked to `trust`'s roots, with the dates of the attestation's
  * own certificate set aside where `dated` is false, as only an Android key's are: `certified` where
  * it reaches one of them, and `uncertified` where it reaches none and the relying party allows that.
+ * A relying party that takes models has it checked to the roots of the attestation's own.
  */
 export async function rooted(
     verify: Verify,
     trust: Trust,
     certificates: readonly x509.Certificate[],
     dated = true,
+): Promise<Attestation> {
+    if (trust.models === undefined) {
+        return reached(verify, trust, certificates, dated);
+    }
+    const [models, named] = trust.models;
+    const anchors = models.rootsFor(named, trust.now);
+    // A certificate the model lists is an anchor wherever it stands in the chain, compared byte for
+    // byte (FIDO Metadata Statement 3.1, `attestationRootCertificates`): what is above it is not
+    // read, and one that says it is no authority vouches for itself alone.
+    const at = certificates.findIndex((certificate) =>
+        anchors.some((anchor) => same(anchor.der(), certificate.der())),
+    );
+    if (at === 0) {
+        return 'certified';
+    }
+    const roots = anchors.filter((anchor) => anchor.basicConstraints()?.authority() !== false);
+    const below = at === -1 ? certificates : certificates.slice(0, at);
+    return reached(verify, { ...trust, roots }, below, dated);
+}
+
+/** What `certificates` vouches for, checked to `trust`'s roots alone, as {@link rooted} says. */
+async function reached(
+    verify: Verify,
+    trust: Trust,
+    certificates: readonly x509.Certificate[],
+    dated: boolean,
 ): Promise<Attestation> {
     const check = new x509.Check(trust.roots, trust.now);
     try {
