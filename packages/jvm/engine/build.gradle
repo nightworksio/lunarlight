@@ -1,0 +1,6 @@
+description = 'What runs an engine of Lunarlight: its calls, its memory and its refusals'
+
+dependencies {
+    api libs.endive.runtime
+    implementation libs.endive.wasm
+}

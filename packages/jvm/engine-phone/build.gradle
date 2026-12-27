@@ -1,0 +1,9 @@
+description = 'The engine a phone is handed: playlists, byte ranges and schedules, as JVM bytecode'
+
+ext.module = 'PhoneModule'
+apply from: rootProject.file('gradle/compiled.gradle')
+
+dependencies {
+    // A coroutine that is cancelled interrupts the thread it runs on.
+    testImplementation rootProject.libs.coroutines
+}

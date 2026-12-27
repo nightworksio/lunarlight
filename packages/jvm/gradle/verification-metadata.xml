@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+   </configuration>
+   <components>
+      <component group="com.github.javaparser" name="javaparser-core" version="3.28.2">
+         <artifact name="javaparser-core-3.28.2.jar">
+            <sha256 value="b5499a3b1c40b16c0671fabe478c9aafeab38160c6fde74a6c13f42d86716ecd" origin="Maven Central"/>
+         </artifact>
+         <artifact name="javaparser-core-3.28.2.pom">
+            <sha256 value="87d2b333dfec96896d5a49e80a95b92ef572f610e848276b45eaa061e05b4132" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="com.github.javaparser" name="javaparser-parent" version="3.28.2">
+         <artifact name="javaparser-parent-3.28.2.pom">
+            <sha256 value="0358ce75bca1a54c141e16b7f1621e973fa177ddf64fe02b0f38df23ad400543" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="net.sf.androidscents" name="androidscents-parent" version="1">
+         <artifact name="androidscents-parent-1.pom">
+            <sha256 value="72fb0cc3d00e438db4dfc24e1f8b80b42c5b0789ace7ff45fb2d7f0c59084a37" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="net.sf.androidscents.signature" name="android-api-level-28" version="9_r6">
+         <artifact name="android-api-level-28-9_r6.pom">
+            <sha256 value="5bc64b8d8f5f67908dda526673ee9715f2a21e2e2cde7ff0c44f3c6a937177ef" origin="Maven Central"/>
+         </artifact>
+         <artifact name="android-api-level-28-9_r6.signature">
+            <sha256 value="cd924ccaa5eb33d55630f098aff70b249f79b712646a26f538f3c5aad8749202" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.apiguardian" name="apiguardian-api" version="1.1.2">
+         <artifact name="apiguardian-api-1.1.2.jar">
+            <sha256 value="b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38" origin="Maven Central"/>
+         </artifact>
+         <artifact name="apiguardian-api-1.1.2.module">
+            <sha256 value="e08028131375b357d1d28734e9a4fb4216da84b240641cb3ef7e7c7d628223fc" origin="Maven Central"/>
+         </artifact>
+         <artifact name="apiguardian-api-1.1.2.pom">
+            <sha256 value="32355081d109095c3d5d374d5a43b4f4c1b75d549e983ef50723e2772e5302a0" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.codehaus.mojo" name="animal-sniffer" version="1.29.2">
+         <artifact name="animal-sniffer-1.29.2.jar">
+            <sha256 value="1f8bca194a5de60a481a851018e23ad258c75ae7b4a288fb2bfbd06207daedb1" origin="Maven Central"/>
+         </artifact>
+         <artifact name="animal-sniffer-1.29.2.pom">
+            <sha256 value="bd0140b2b75209fd53bb31ef2b3541d4d241ed515b40ab3bc2dc6c347b8e3bae" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.codehaus.mojo" name="animal-sniffer-annotations" version="1.29.2">
+         <artifact name="animal-sniffer-annotations-1.29.2.jar">
+            <sha256 value="98273a86343bf3aba047ef081060c6bb149c0ba67f2260e98bdb06636fb73a46" origin="Maven Central"/>
+         </artifact>
+         <artifact name="animal-sniffer-annotations-1.29.2.pom">
+            <sha256 value="e4eee77fba83ecc01a1b256f4d3b3daaac7a49b3b09ca429b983a7628b14813e" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.codehaus.mojo" name="animal-sniffer-ant-tasks" version="1.29.2">
+         <artifact name="animal-sniffer-ant-tasks-1.29.2.jar">
+            <sha256 value="b4efc8352eea3587640d35a7a6fe9f176e7574102668f7fbc61ef59df0ca4683" origin="Maven Central"/>
+         </artifact>
+         <artifact name="animal-sniffer-ant-tasks-1.29.2.pom">
+            <sha256 value="3402c3ee6acd02515f08033f1a3d0e74af1b4d25e240d3e6bb308d5c04627436" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.codehaus.mojo" name="animal-sniffer-parent" version="1.29.2">
+         <artifact name="animal-sniffer-parent-1.29.2.pom">
+            <sha256 value="2bcf717587bd2c69eb033399c353d45c14183ff8589c13f3530b46b02e5295ea" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.codehaus.mojo" name="mojo-parent" version="97">
+         <artifact name="mojo-parent-97.pom">
+            <sha256 value="888b0162ad7fabdeb6ee34ff6123025bffe34e064761da962e87de5c8cce5d39" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains" name="annotations" version="13.0">
+         <artifact name="annotations-13.0.pom">
+            <sha256 value="965aeb2bedff369819bdde1bf7a0b3b89b8247dd69c88b86375d76163bb8c397" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains" name="annotations" version="23.0.0">
+         <artifact name="annotations-23.0.0.jar">
+            <sha256 value="7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05" origin="Maven Central"/>
+         </artifact>
+         <artifact name="annotations-23.0.0.pom">
+            <sha256 value="c9490f655132328df2cfbcfdf743f53fc3916d6c1d10437175a6ca6e3a67771c" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains.kotlin" name="kotlin-stdlib" version="2.2.20">
+         <artifact name="kotlin-stdlib-2.2.20.jar">
+            <sha256 value="8836ccffd3585fadda9901244b20d42901d2f3cd581058d8434e2ffabcf3a3e7" origin="Maven Central"/>
+         </artifact>
+         <artifact name="kotlin-stdlib-2.2.20.module">
+            <sha256 value="c918f5214d021a72e3767f2756e97d103a526e04f1423da3663efdfb5847db95" origin="Maven Central"/>
+         </artifact>
+         <artifact name="kotlin-stdlib-2.2.20.pom">
+            <sha256 value="4a8b086e6431bcf623637f52b2ff192e1adb913838742e5c0eea70a8dee429c4" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains.kotlinx" name="kotlinx-coroutines-bom" version="1.11.0">
+         <artifact name="kotlinx-coroutines-bom-1.11.0.pom">
+            <sha256 value="f65860bce58a2bfadf05fdc516d38333421f0e387fef87e24449c0394c80d254" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains.kotlinx" name="kotlinx-coroutines-core-jvm" version="1.11.0">
+         <artifact name="kotlinx-coroutines-core-jvm-1.11.0.jar">
+            <sha256 value="d1d75aa01dffbb4d1c520e67e4c4e7f5f6174718e7cb4632412503f2f0e604fa" origin="Maven Central"/>
+         </artifact>
+         <artifact name="kotlinx-coroutines-core-jvm-1.11.0.module">
+            <sha256 value="5b255653ad6b1f21e0c46108605f129e3aa56ed9414849cc9f5b436441517528" origin="Maven Central"/>
+         </artifact>
+         <artifact name="kotlinx-coroutines-core-jvm-1.11.0.pom">
+            <sha256 value="dd54b97aa3fab91fc24f5df2916c22be9429a339d2f45b7ff092332f6c19dc39" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.jspecify" name="jspecify" version="1.0.1">
+         <artifact name="jspecify-1.0.1.jar">
+            <sha256 value="070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66" origin="Maven Central"/>
+         </artifact>
+         <artifact name="jspecify-1.0.1.module">
+            <sha256 value="6835d6ac762a99c85e6c3ba6c942be2c6997aaec98f07dedfe9917dae22bda96" origin="Maven Central"/>
+         </artifact>
+         <artifact name="jspecify-1.0.1.pom">
+            <sha256 value="55b38bf1a7b1d8ea518cf2f4f3ae9aaa236e61bbf0b6bd31ffb49753a059dd5e" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit" name="junit-bom" version="5.14.4">
+         <artifact name="junit-bom-5.14.4.module">
+            <sha256 value="8a5e98d131de7d7aadb1ee88bfd86d66e62a7c2e2a4074a3b2498b03d236eb64" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-bom-5.14.4.pom">
+            <sha256 value="5706e8f29a0a07f56efbbea4a0670793414194bb8d24d8143ba1e787a2f32856" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.jupiter" name="junit-jupiter" version="5.14.4">
+         <artifact name="junit-jupiter-5.14.4.jar">
+            <sha256 value="a573c9a99af73e1889d1d3ed7e12067c85cff6a821b96a1916e5ccccc375ae58" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-5.14.4.module">
+            <sha256 value="84e63351eacf561bf12e046019f0adb28e8df54f960b6b5172ca594d3e7dfb19" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-5.14.4.pom">
+            <sha256 value="474487daaef15e3bf6a0a80b8388ed102ab6e6aa08432cb453d13d75968039d6" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.jupiter" name="junit-jupiter-api" version="5.14.4">
+         <artifact name="junit-jupiter-api-5.14.4.jar">
+            <sha256 value="aa1ae085fd92dfdbf85d867e60e59adc599bac183b46fc7e0698198bf426ad3f" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-api-5.14.4.module">
+            <sha256 value="d5396ae8bb545e838e6fdfeca0f923b05ec44dcf79e0370c89e76b403df7e680" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-api-5.14.4.pom">
+            <sha256 value="4c175189fd774dcd90cb23cfcab2ce9dbf2f5d0a16d7ef3702e7cfcd6411a762" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.jupiter" name="junit-jupiter-engine" version="5.14.4">
+         <artifact name="junit-jupiter-engine-5.14.4.jar">
+            <sha256 value="e1e35cf651ae1635638d431ea4412d5c65938be54150444f07ba659586042b11" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-engine-5.14.4.module">
+            <sha256 value="e36db8cabf3638cadde181da11fe3ea00c3a11e914b31c8e040cb1cd0a635670" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-engine-5.14.4.pom">
+            <sha256 value="12329741c655ff5010a3d4758bb34b98e57ac8f971a6fa0fb872c6d60ab87e84" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.jupiter" name="junit-jupiter-params" version="5.14.4">
+         <artifact name="junit-jupiter-params-5.14.4.jar">
+            <sha256 value="28f2a8dab5b9d259b18fa6b0ba5a6f302cbc70dd875f42032ea9e3afea09a870" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-params-5.14.4.module">
+            <sha256 value="b884582be323b7d3b5114dbc280db13b15dd0700390b0317b98d6b97f9d8e0c6" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-jupiter-params-5.14.4.pom">
+            <sha256 value="ab1a2b4bb5b74a4aeac1fd220ccf3ad60f279bb7a153b6b0b8232cd3ed81f62b" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.platform" name="junit-platform-commons" version="1.14.4">
+         <artifact name="junit-platform-commons-1.14.4.jar">
+            <sha256 value="55c8a0c069ac1bc4e1f8bbb26b5eae95cbd10e4ff1b23248441ab61a607381e1" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-platform-commons-1.14.4.module">
+            <sha256 value="b19a80798c07589af4dff200f85d091ea82d4c7c918e01447fa05e5597d7a23b" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-platform-commons-1.14.4.pom">
+            <sha256 value="d77be81708cf9836db7a09908e6d9e4d94c527e090bd594cc4af06711b9d853d" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.platform" name="junit-platform-engine" version="1.14.4">
+         <artifact name="junit-platform-engine-1.14.4.jar">
+            <sha256 value="3c7f3f84a6747aef0db6bd5fdd2a6c8fe37132e653c939bd67387377af66d91c" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-platform-engine-1.14.4.module">
+            <sha256 value="f54426e406d97e9a9aa6891ba1627e25bea0c54859355f54d1a8b448acaadaf1" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-platform-engine-1.14.4.pom">
+            <sha256 value="180af15472ac69c91902fbbd210566e78a82fd6d34e63d3fbada687f51614e64" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.junit.platform" name="junit-platform-launcher" version="1.14.4">
+         <artifact name="junit-platform-launcher-1.14.4.jar">
+            <sha256 value="768d62f1b2a523713b702db53609c230af62bbd645fc2c07a7d794df4da32228" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-platform-launcher-1.14.4.module">
+            <sha256 value="997177987042b20666fb7a01c7276e4a106820f2de179ffa09d956338e8b059f" origin="Maven Central"/>
+         </artifact>
+         <artifact name="junit-platform-launcher-1.14.4.pom">
+            <sha256 value="1197a74ac2b4d71172f56cb9c4b09e54c001e6ae89f46a7873b38c6e6b608bd5" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.opentest4j" name="opentest4j" version="1.3.0">
+         <artifact name="opentest4j-1.3.0.jar">
+            <sha256 value="48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b" origin="Maven Central"/>
+         </artifact>
+         <artifact name="opentest4j-1.3.0.module">
+            <sha256 value="48bf1d6c8b5dc94f74652bd17900f654deb714350248cf5e8fca27b9090c8e0d" origin="Maven Central"/>
+         </artifact>
+         <artifact name="opentest4j-1.3.0.pom">
+            <sha256 value="9bf7cffc410f3e8372c2522578df9ca56d9d43bd937e30948706c232a943b355" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2" name="ow2" version="1.5.1">
+         <artifact name="ow2-1.5.1.pom">
+            <sha256 value="321ddbb7ee6fe4f53dea6b4cd6db74154d6bfa42391c1f763b361b9f485acf05" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm" version="9.11.1">
+         <artifact name="asm-9.11.1.jar">
+            <sha256 value="ae4e6e10d59d0a1500317764b21881ad883f8550e33c66e6142f7032c6fb566c" origin="Maven Central"/>
+         </artifact>
+         <artifact name="asm-9.11.1.pom">
+            <sha256 value="11fbc3d89590bf8a8c76012d4588aa03aacf54fbacfbe94b1e765a77f86c219a" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-analysis" version="9.11.1">
+         <artifact name="asm-analysis-9.11.1.jar">
+            <sha256 value="3a91769287d0a186333d6e384e5d4eec37e4b8f705dcf920ff4aea4cc452fac2" origin="Maven Central"/>
+         </artifact>
+         <artifact name="asm-analysis-9.11.1.pom">
+            <sha256 value="b5674a6a68018bb99b7b41e2cc39e5ecfa66cb5eab0f921821e5dabe6d416be1" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-bom" version="9.11.1">
+         <artifact name="asm-bom-9.11.1.pom">
+            <sha256 value="8e174bf73b59be9e1337ffb585ebd05a09117f3fad5829e520b5e743213a084a" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-commons" version="9.11.1">
+         <artifact name="asm-commons-9.11.1.jar">
+            <sha256 value="6a5095ec53726156a78b2cd2efd45bc4e877754eca7c234f61224a53d6bfa661" origin="Maven Central"/>
+         </artifact>
+         <artifact name="asm-commons-9.11.1.pom">
+            <sha256 value="24e6c516ab9da57ad117369c8e915d106a3979cdb0ac41249010d7d5d7e55b01" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-tree" version="9.11.1">
+         <artifact name="asm-tree-9.11.1.jar">
+            <sha256 value="2b15c3c1b288a9fad3bb2cd6d988ba9521554914ed1f2a2029141fa3f483154a" origin="Maven Central"/>
+         </artifact>
+         <artifact name="asm-tree-9.11.1.pom">
+            <sha256 value="c3725048603f7c9c6891c252b95a5585320aa821a1e3c08ec00826c0b97d5ff7" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.ow2.asm" name="asm-util" version="9.11.1">
+         <artifact name="asm-util-9.11.1.jar">
+            <sha256 value="23fdffacdfc38f447cbd8b80e058f462451fa5d4709e437067d530fa6513579d" origin="Maven Central"/>
+         </artifact>
+         <artifact name="asm-util-9.11.1.pom">
+            <sha256 value="cbe4ff6d2c48c43f7f9a78a4f09222642bbf4da9d8060a42d290ad046182ad50" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.sonatype.oss" name="oss-parent" version="7">
+         <artifact name="oss-parent-7.pom">
+            <sha256 value="b51f8867c92b6a722499557fc3a1fdea77bdf9ef574722fe90ce436a29559454" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="build-time-compiler" version="1.3.1">
+         <artifact name="build-time-compiler-1.3.1.jar">
+            <sha256 value="ea54c208532da57d1c79816567a20477fc2a12a44a522253ef5da98008fc9ce0" origin="Maven Central"/>
+         </artifact>
+         <artifact name="build-time-compiler-1.3.1.pom">
+            <sha256 value="6ce987581848cc735d798221614e1c4a509915efd7e58e831d86d218e9ae922d" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="codegen" version="1.3.1">
+         <artifact name="codegen-1.3.1.jar">
+            <sha256 value="9fa5bf5614bb44509ddc94baa6e992b75133f47e6d479e866722c82032a24a11" origin="Maven Central"/>
+         </artifact>
+         <artifact name="codegen-1.3.1.pom">
+            <sha256 value="a04925f37fa45385ca48b893a37218a4917926360e37095e5d1b47f9f0d575ff" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="compiler" version="1.3.1">
+         <artifact name="compiler-1.3.1.jar">
+            <sha256 value="df4dba89d95cf561349f19e132df34dc1b71ab9161ebc8bb5ed3e533e1d1b411" origin="Maven Central"/>
+         </artifact>
+         <artifact name="compiler-1.3.1.pom">
+            <sha256 value="efc2ae36c4856eaff0f8909b116886d4e2503ea46ba4047fcb1d8c966340a230" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="endive" version="1.3.1">
+         <artifact name="endive-1.3.1.pom">
+            <sha256 value="ec41bbac9a9359dab5adf3357e29205bcae3fc5c33738b7dc20338a47036cf11" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="runtime" version="1.3.1">
+         <artifact name="runtime-1.3.1.jar">
+            <sha256 value="d9889352be59100bcdd6ecc698ee7dc0ab3a5722f370b64905f320958796741c" origin="Maven Central"/>
+         </artifact>
+         <artifact name="runtime-1.3.1.pom">
+            <sha256 value="6c9277c7abbf4cf51caa89ae219b1fb46f549a1b81d564389e9e84c3ef6c7bfb" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="wasm" version="1.3.1">
+         <artifact name="wasm-1.3.1.jar">
+            <sha256 value="eed805eb469f3cc52d02228908a4fcccb95a6518c0bd3ad202fd0d3077a37737" origin="Maven Central"/>
+         </artifact>
+         <artifact name="wasm-1.3.1.pom">
+            <sha256 value="199580fd102154cec83474e0cf1256b0222d18a962eb663583fa111830e9cf03" origin="Maven Central"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

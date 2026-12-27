@@ -1,0 +1,127 @@
+// What every project of the build shares. A project is a component, but for
+// the engines each is over, and for `generator` and `vectors`, which are the
+// build's own and never published.
+
+def cargo = file('../../Cargo.toml').getText('UTF-8')
+// The workspace's version, so no version is written here by hand.
+def workspace = (cargo =~ /(?ms)^\[workspace\.package\].*?^version = "([^"]+)"/)
+if (!workspace.find()) {
+    throw new GradleException('the root Cargo.toml names no version')
+}
+
+subprojects {
+    apply plugin: 'java-library'
+
+    group = 'io.nightworks.lunarlight'
+    version = workspace.group(1)
+
+    tasks.withType(JavaCompile).configureEach {
+        // Java 11, whichever Java the build runs on.
+        options.release = 11
+        options.encoding = 'UTF-8'
+        options.compilerArgs.addAll(['-Xlint:all,-classfile,-processing', '-Werror'])
+        // A caller is told a parameter's name by its compiler, and a null by its own.
+        options.compilerArgs.add('-parameters')
+    }
+
+    configurations.configureEach {
+        resolutionStrategy.failOnNonReproducibleResolution()
+    }
+
+    dependencies {
+        // The nullability annotations, which a caller's compiler reads too.
+        api rootProject.libs.jspecify
+        testImplementation rootProject.libs.junit
+        testRuntimeOnly rootProject.libs.junit.launcher
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        testLogging.exceptionFormat = 'full'
+    }
+
+    // The oldest Java the packages are for, and the newest of long support.
+    tasks.named('test') {
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(11)
+        }
+    }
+
+    def testNewest = tasks.register('testNewest', Test) {
+        description = 'Runs the tests on the newest Java the packages are held to'
+        group = 'verification'
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    tasks.named('check') {
+        dependsOn testNewest
+    }
+
+    tasks.withType(Javadoc).configureEach {
+        // Each says what it is in a sentence, and a tag only where that leaves something out.
+        options.addBooleanOption('Xdoclint:all,-missing', true)
+        options.addBooleanOption('Werror', true)
+    }
+
+    tasks.named('jar') {
+        archiveBaseName = "lunarlight-${project.name}"
+        metaInf {
+            from rootProject.files('../../LICENSE-APACHE', '../../LICENSE-MIT', '../../NOTICE.md')
+        }
+        manifest {
+            attributes('Automatic-Module-Name': project.name == 'engine'
+                    ? 'io.nightworks.lunarlight'
+                    : "io.nightworks.lunarlight.${project.name.replace('-', '.')}")
+        }
+    }
+
+    if (!(name in ['generator', 'vectors'])) {
+        apply plugin: 'maven-publish'
+
+        java {
+            withSourcesJar()
+            withJavadocJar()
+        }
+
+        publishing {
+            publications {
+                library(MavenPublication) {
+                    from components.java
+                    artifactId = "lunarlight-${project.name}"
+                    pom {
+                        name = "lunarlight-${project.name}"
+                        description = provider { project.description }
+                        url = 'https://github.com/nightworksio/lunarlight'
+                        licenses {
+                            // Either, as whoever takes it chooses: a POM has no word for that.
+                            license {
+                                name = 'MIT'
+                                url = 'https://opensource.org/license/mit'
+                                comments = 'MIT OR Apache-2.0'
+                            }
+                            license {
+                                name = 'Apache-2.0'
+                                url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                                comments = 'MIT OR Apache-2.0'
+                            }
+                        }
+                        scm {
+                            url = 'https://github.com/nightworksio/lunarlight'
+                        }
+                    }
+                }
+            }
+            repositories {
+                // A directory, and no server: nothing here publishes.
+                maven {
+                    name = 'local'
+                    url = rootProject.layout.buildDirectory.dir('repository')
+                }
+            }
+        }
+    }
+}

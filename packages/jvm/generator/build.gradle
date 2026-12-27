@@ -1,0 +1,6 @@
+description = 'Compiles an engine to JVM bytecode, for the build alone'
+
+dependencies {
+    implementation libs.asm
+    implementation libs.endive.compiler
+}

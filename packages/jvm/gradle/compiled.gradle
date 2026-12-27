@@ -1,0 +1,49 @@
+// An engine: a WebAssembly module compiled to JVM bytecode, for the project
+// that applies this and names its class as `ext.module`.
+
+configurations {
+    generator {
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    api project(':engine')
+    implementation rootProject.libs.endive.runtime
+    implementation rootProject.libs.endive.wasm
+    generator project(':generator')
+}
+
+// jvm.sh writes it here from the C ABI, and it is never committed.
+def wasm = layout.projectDirectory.file('lunarlight.wasm')
+def compiled = layout.buildDirectory.dir('wasm')
+
+// The module's functions as JVM bytecode, a class that hands them to the
+// runtime, and what is left of the module once its code is taken out. A
+// function the compiler cannot write fails the build, so none is interpreted.
+def compileWasm = tasks.register('compileWasm', JavaExec) {
+    description = 'Compiles the engine to JVM bytecode'
+    inputs.file(wasm).withPathSensitivity(PathSensitivity.NONE)
+    outputs.dir(compiled)
+    // A class of a module before this one is not carried along.
+    doFirst { compiled.get().asFile.deleteDir() }
+    classpath = configurations.generator
+    mainClass = 'io.nightworks.lunarlight.compile.CompileEngine'
+    def out = compiled.get().asFile
+    args = [
+        wasm.asFile.path,
+        "io.nightworks.lunarlight.internal.${project.ext.module}",
+        "${out}/classes",
+        "${out}/java",
+        "${out}/resources",
+        'FAIL',
+    ]
+}
+
+sourceSets.main {
+    java.srcDir(files("${compiled.get().asFile}/java").builtBy(compileWasm))
+    resources.srcDir(files("${compiled.get().asFile}/resources").builtBy(compileWasm))
+    def classes = files("${compiled.get().asFile}/classes").builtBy(compileWasm)
+    compileClasspath += classes
+    output.dir(classes)
+}
