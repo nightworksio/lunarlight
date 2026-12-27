@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 #[test]
@@ -115,4 +117,29 @@ fn every_timing_has_a_name_of_its_own_and_ends_a_sentence() {
         assert!(said.ends_with(&format!(": it {timing}")), "{said}");
         assert!(!timing.to_string().ends_with('.'), "{timing}");
     }
+}
+
+/// A header is named in the open, and a store's own words are kept for
+/// whoever runs it.
+#[test]
+fn what_a_refusal_says_keeps_the_words_of_a_store_private() {
+    let said = |refused: Refused| refused.said().json();
+    assert_eq!(
+        said(Refused::Missing {
+            what: "x-signature".to_owned()
+        }),
+        r#"{"id":"webhook.refused.missing","arguments":{"what":"x-signature"}}"#
+    );
+    assert_eq!(
+        said(Refused::OutsideTolerance {
+            timing: Timing::NotYet
+        }),
+        r#"{"id":"webhook.refused.outside_tolerance","arguments":{"timing":{"id":"webhook.timing.not_yet","arguments":{}}}}"#
+    );
+    assert_eq!(
+        said(Refused::Unkept {
+            reason: SeenError::new("no route to 10.0.0.7")
+        }),
+        r#"{"id":"webhook.refused.unkept","arguments":{"reason":{"id":"webhook.seen.failed","arguments":{"reason":null}}}}"#
+    );
 }

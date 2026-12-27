@@ -1,19 +1,19 @@
 //! The sending side: a delivery signed under a vendor's scheme, as that
 //! vendor would sign it.
 
-use std::fmt;
-
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_crypto::{PrivateKey, Signer, SigningKey};
 use lunarlight_encoding::{encode_base64, encode_hex};
 use lunarlight_http::Headers;
+use lunarlight_said::Message;
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Covered, Sent, key_bytes};
 use crate::key::Key;
+use crate::messages;
 use crate::scheme::{Algorithm, Carried, Encoding, Hash, Scheme, Unit, names_a_signature};
 
 /// What a delivery sends that its signature may cover.
@@ -148,22 +148,24 @@ impl Unsigned {
     }
 }
 
-impl fmt::Display for Unsigned {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Presented => "the scheme signs nothing",
-            Self::WrongKey => "the key is not of the kind the scheme signs with",
-            Self::UnusableKey => "the key cannot be used",
-            Self::Unaddressed => "the scheme signs the address, and none was given",
-            Self::NoId => "the scheme signs an id, and none that can be signed was given",
-            Self::NoKeyId => "the scheme signs the id of the key, and the key has none",
-            Self::Time => "the time is before 1970",
-            Self::Encoding => "the scheme writes its signature as text",
-            Self::Label => "the scheme names its signatures by a label no delivery can carry",
-            Self::Unwritable => "a header it would write cannot be written as one header",
-        })
+impl Unsigned {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Presented => messages::unsigned_presented(),
+            Self::WrongKey => messages::unsigned_wrong_key(),
+            Self::UnusableKey => messages::unsigned_unusable_key(),
+            Self::Unaddressed => messages::unsigned_unaddressed(),
+            Self::NoId => messages::unsigned_no_id(),
+            Self::NoKeyId => messages::unsigned_no_key_id(),
+            Self::Time => messages::unsigned_time(),
+            Self::Encoding => messages::unsigned_encoding(),
+            Self::Label => messages::unsigned_label(),
+            Self::Unwritable => messages::unsigned_unwritable(),
+        }
     }
 }
+
+lunarlight_said::says!(Unsigned);
 
 impl std::error::Error for Unsigned {}
 

@@ -1,0 +1,16 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "webhook"
+
+[features]
+explained = ["problem"]
+"explained.unsigned" = ["sign"]
+unsigned = ["sign"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/webhook/src/messages.ts"
+groups = ["refused", "seen", "timing", "unsigned"]

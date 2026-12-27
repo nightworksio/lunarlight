@@ -3,7 +3,9 @@
 //! signed, explained to whoever sends it.
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Message;
 
+use crate::messages;
 use crate::refused::{Refused, Timing};
 use crate::seen::SeenError;
 
@@ -12,53 +14,39 @@ use crate::seen::SeenError;
 /// detail, which is for the log and the operator and in no answer.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
-        let correct = match self {
-            Self::NoKey | Self::UnusableKey => {
-                "Copy the key from the vendor's settings again, as it is written there."
-            }
-            Self::UnknownKey => {
-                "Fetch the issuer's keys again, not more than once in a while, and keep those endorsed for the channel where its keys name channels, as the Bot Framework's do; or copy the key from the vendor's settings again, as it is written there."
-            }
-            Self::Unaddressed => "Verify it with the address the vendor was given.",
-            Self::OutsideTolerance {
-                timing: Timing::Expired | Timing::NotYet | Timing::IssuedAhead,
-            } => "Check that the clock of this machine is right.",
-            Self::OutsideTolerance { .. } => {
-                "If the issuer did issue it, have it write each time as whole seconds from 1970, an expiry after the time it issues, and no longer a lifetime than is accepted."
-            }
-            Self::Critical => {
-                "If the issuer did issue it, have it sign without critical extensions: none is understood here."
-            }
-            Self::UnfitKey => {
-                "Check that the issuer's keys say what each is for, and that its RSA keys are as long as the rules take."
-            }
-            Self::Unkept { .. } => "Check the store the accepted deliveries are kept in.",
-            Self::StaleSignIn => "Have the user sign in again.",
-            Self::WrongClaim { .. } => {
-                "If the issuer did issue it, check the patterns its claims are held to."
-            }
-            Self::Replayed | Self::Unidentified => {
-                "Nothing, unless the vendor says it sent this delivery once."
-            }
-            Self::Missing { .. }
-            | Self::Repeated { .. }
-            | Self::Malformed { .. }
-            | Self::WrongSignature
-            | Self::Algorithm
-            | Self::WrongIssuer
-            | Self::WrongAudience
-            | Self::WrongAccount
-            | Self::WrongNonce => {
-                "If the vendor did send it, check that its key is the active one and that the body is verified before anything parses it."
-            }
-        };
-        Problem::new(
-            code,
-            "A webhook delivery was refused.",
-            "It was not acted on.",
-            "If the vendor sent it, have whoever runs the endpoint read its log.",
-        )
-        .with_detail(&format!("{self}: {correct}"))
+        let what = messages::explained_refused_what();
+        let means = messages::explained_refused_means();
+        let todo = messages::explained_refused_todo_sender();
+        Problem::saying(code, &what, &means, &todo)
+            .with_detail(&format!("{self}: {}", correction(self)))
+    }
+}
+
+/// What whoever runs the endpoint corrects where a delivery is refused.
+const fn correction(refused: &Refused) -> Message<'static> {
+    match refused {
+        Refused::NoKey | Refused::UnusableKey => messages::explained_refused_todo_key(),
+        Refused::UnknownKey => messages::explained_refused_todo_unknown_key(),
+        Refused::Unaddressed => messages::explained_refused_todo_unaddressed(),
+        Refused::OutsideTolerance {
+            timing: Timing::Expired | Timing::NotYet | Timing::IssuedAhead,
+        } => messages::explained_refused_todo_clock(),
+        Refused::OutsideTolerance { .. } => messages::explained_refused_todo_timing(),
+        Refused::Critical => messages::explained_refused_todo_critical(),
+        Refused::UnfitKey => messages::explained_refused_todo_unfit_key(),
+        Refused::Unkept { .. } => messages::explained_refused_todo_store(),
+        Refused::StaleSignIn => messages::explained_refused_todo_sign_in(),
+        Refused::WrongClaim { .. } => messages::explained_refused_todo_claim(),
+        Refused::Replayed | Refused::Unidentified => messages::explained_refused_todo_again(),
+        Refused::Missing { .. }
+        | Refused::Repeated { .. }
+        | Refused::Malformed { .. }
+        | Refused::WrongSignature
+        | Refused::Algorithm
+        | Refused::WrongIssuer
+        | Refused::WrongAudience
+        | Refused::WrongAccount
+        | Refused::WrongNonce => messages::explained_refused_todo_vendor(),
     }
 }
 
@@ -66,11 +54,11 @@ impl Explain for Refused {
 /// acted on twice; the store's own words are withheld as they were made.
 impl Explain for SeenError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The store of accepted deliveries did not answer.",
-            "Whether the delivery was seen before is not known, so it was not acted on.",
-            "Check the store the accepted deliveries are kept in.",
+            &messages::explained_seen_what(),
+            &messages::explained_seen_means(),
+            &messages::explained_seen_todo(),
         )
         .with_detail(&self.to_string())
     }
@@ -83,28 +71,18 @@ impl Explain for SeenError {
 impl Explain for crate::sign::Unsigned {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Presented => "Send the vendor's token as it is: the scheme makes no signature.",
-            Self::WrongKey | Self::UnusableKey => {
-                "Give the key the scheme signs with, as its vendor writes it."
-            }
-            Self::Unaddressed => "Give the address the delivery is sent to.",
-            Self::NoId => "Give the delivery an id that is not empty and holds no full stop.",
-            Self::NoKeyId => "Give the key the id it is known by.",
-            Self::Time => "Check that the clock of this machine is right.",
-            Self::Encoding | Self::Label => {
-                "Sign under a scheme whose signature a delivery can carry."
-            }
-            Self::Unwritable => {
-                "Give an id, a key's id and a scheme in ASCII, with no line break or other control character, and no space or tab at either end."
-            }
+            Self::Presented => messages::explained_unsigned_todo_presented(),
+            Self::WrongKey | Self::UnusableKey => messages::explained_unsigned_todo_key(),
+            Self::Unaddressed => messages::explained_unsigned_todo_unaddressed(),
+            Self::NoId => messages::explained_unsigned_todo_no_id(),
+            Self::NoKeyId => messages::explained_unsigned_todo_no_key_id(),
+            Self::Time => messages::explained_unsigned_todo_time(),
+            Self::Encoding | Self::Label => messages::explained_unsigned_todo_scheme(),
+            Self::Unwritable => messages::explained_unsigned_todo_unwritable(),
         };
-        Problem::new(
-            code,
-            "A webhook delivery could not be signed.",
-            "Nothing was sent, as a delivery without its signature would be refused.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        let what = messages::explained_unsigned_what();
+        let means = messages::explained_unsigned_means();
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 

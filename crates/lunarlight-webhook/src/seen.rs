@@ -1,10 +1,11 @@
 //! The port a delivery is remembered through.
 
-use std::fmt;
-
 use jiff::Timestamp;
 pub use lunarlight_port::Boxed;
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// Why a store could not say whether a delivery was seen.
 ///
@@ -31,11 +32,13 @@ impl SeenError {
     }
 }
 
-impl fmt::Display for SeenError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+impl SeenError {
+    fn message(&self) -> Message<'_> {
+        messages::seen_failed(self.0.as_str())
     }
 }
+
+lunarlight_said::says!(SeenError);
 
 impl std::error::Error for SeenError {}
 

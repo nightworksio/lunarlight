@@ -1,0 +1,295 @@
+# Why a webhook, a message another service sends over HTTP, was refused or could
+# not be sent. A delivery is one such message, and the vendor whoever sent it.
+
+# Why a delivery was refused, for whoever runs the program that received it.
+
+[refused.missing]
+note = "What is a header or a field of the delivery, by the name the vendor gives it."
+message = "the delivery carries no {$what}"
+arguments.what = { kind = "text", shown = "public" }
+
+[refused.repeated]
+note = "What is a header or a field of the delivery, by the name the vendor gives it."
+message = "the delivery carries {$what} more than once"
+arguments.what = { kind = "text", shown = "public" }
+
+[refused.malformed]
+note = "What is a header or a field of the delivery, by the name the vendor gives it."
+message = "the delivery's {$what} is not in its form"
+arguments.what = { kind = "text", shown = "public" }
+
+[refused.wrong_signature]
+note = "A key checks the signature a delivery carries."
+message = "no key verifies the delivery"
+
+[refused.outside_tolerance]
+note = "The timing is one of the messages under `timing`, the end of this sentence."
+message = "the delivery's time is not accepted: it {$timing}"
+arguments.timing = { kind = "message", shown = "public" }
+
+[refused.replayed]
+note = "The same delivery came a second time."
+message = "the delivery was accepted before"
+
+[refused.unidentified]
+note = "A delivery that carries no id of its own cannot be told from another."
+message = "nothing signed in the delivery says which delivery it is"
+
+[refused.unkept]
+note = "The reason is what the store of accepted deliveries said, such as a database."
+message = "whether the delivery was accepted before could not be kept: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[refused.no_key]
+note = "The program was given none."
+message = "there is no key to verify the delivery with"
+
+[refused.unusable_key]
+note = "Each vendor writes its keys in a form of its own."
+message = "a key is not written the way this vendor writes its keys"
+
+[refused.unknown_key]
+note = "The delivery says which key signed it."
+message = "the delivery names a key that is not known here"
+
+[refused.unaddressed]
+note = "The address is the URL the delivery was sent to, which some vendors sign."
+message = "the vendor signs the address it sends to, which was not given"
+
+[refused.algorithm]
+note = "The token is a signed text, a JSON Web Token, that says who sent the delivery."
+message = "the token is signed with an algorithm that is not accepted"
+
+[refused.critical]
+note = "The header is the first part of the token, whose members say how it is signed."
+message = "the token marks a member of its header as critical, an extension that is not understood"
+
+[refused.unfit_key]
+note = "RSA is the name of a kind of key and stays as it is; the rules are the program's own."
+message = "the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take"
+
+[refused.wrong_issuer]
+note = "The token says who made it."
+message = "the token was issued by someone else"
+
+[refused.wrong_audience]
+note = "The token says who it was made for."
+message = "the token was issued for someone else"
+
+[refused.wrong_account]
+note = "The account is one of the vendor's, which the token was asked for."
+message = "the token was issued to another account"
+
+[refused.wrong_nonce]
+note = "The token belongs to one attempt to sign in."
+message = "the token was issued for another sign-in"
+
+[refused.stale_sign_in]
+note = "The program asks for a recent sign-in."
+message = "the token says the user signed in longer ago than is accepted"
+
+[refused.wrong_claim]
+note = "A claim is a thing the token says, by its name in the token, such as sub."
+message = "the token carries no accepted value of the claim {$what}"
+arguments.what = { kind = "text", shown = "public" }
+
+# What a delivery's time is, the end of the sentence that begins with 'the
+# delivery's time is not accepted: it'.
+
+[timing.expired]
+note = "Its time is too long ago."
+message = "was signed too long ago, or has expired"
+
+[timing.not_yet]
+note = "It holds from a later time."
+message = "is not valid yet"
+
+[timing.issued_ahead]
+note = "Its time is later than that of the machine that read it."
+message = "was signed or issued ahead of this clock"
+
+[timing.backward]
+note = "Its two times are in the wrong order."
+message = "expires before it was issued"
+
+[timing.too_long]
+note = "The time from its issue to its end is too long."
+message = "is valid for longer than is accepted"
+
+[timing.no_expiry]
+note = "The time it ends is missing."
+message = "says no time it expires"
+
+[timing.no_issue]
+note = "The time it was made is missing."
+message = "says no time it was issued"
+
+[timing.not_whole]
+note = "Times are written as a count of seconds since the start of 1970."
+message = "says a time that is not a whole number of seconds from 1970"
+
+[seen.failed]
+note = "The words are those of the store of accepted deliveries, such as a database."
+message = "{$reason}"
+arguments.reason = { kind = "text", shown = "private" }
+
+# Why a delivery of the program's own could not be signed. A scheme is how a
+# vendor signs its deliveries.
+
+[unsigned.presented]
+note = "Under this scheme a delivery carries a token and no signature."
+message = "the scheme signs nothing"
+
+[unsigned.wrong_key]
+note = "A key is a shared secret or a private key."
+message = "the key is not of the kind the scheme signs with"
+
+[unsigned.unusable_key]
+note = "It is not written as the scheme writes keys."
+message = "the key cannot be used"
+
+[unsigned.unaddressed]
+note = "The address is the URL the delivery is sent to."
+message = "the scheme signs the address, and none was given"
+
+[unsigned.no_id]
+note = "The id is that of the delivery."
+message = "the scheme signs an id, and none that can be signed was given"
+
+[unsigned.no_key_id]
+note = "A key may have an id it is known by."
+message = "the scheme signs the id of the key, and the key has none"
+
+[unsigned.time]
+note = "Times are counted from the start of 1970."
+message = "the time is before 1970"
+
+[unsigned.encoding]
+note = "A signature is bytes, which are no text."
+message = "the scheme writes its signature as text"
+
+[unsigned.label]
+note = "The label is what stands before a signature in its header."
+message = "the scheme names its signatures by a label no delivery can carry"
+
+[unsigned.unwritable]
+note = "A header is a line of an HTTP request."
+message = "a header it would write cannot be written as one header"
+
+# The three sentences of the problem a refused delivery is explained as.
+
+[explained.refused.what]
+note = "What happened, for every reason a delivery is refused."
+message = "A webhook delivery was refused."
+
+[explained.refused.means]
+note = "What the delivery asked for was not done."
+message = "It was not acted on."
+
+[explained.refused.todo.sender]
+note = "Whoever sent the delivery reads this, and may have forged it, so it says nothing of what was wrong."
+message = "If the vendor sent it, have whoever runs the endpoint read its log."
+
+[explained.refused.todo.key]
+note = "The settings are the vendor's own pages, where it shows the key."
+message = "Copy the key from the vendor's settings again, as it is written there."
+
+[explained.refused.todo.unknown_key]
+note = "The Bot Framework is a product of Microsoft and stays as it is; a channel is a chat service it speaks to."
+message = "Fetch the issuer's keys again, not more than once in a while, and keep those endorsed for the channel where its keys name channels, as the Bot Framework's do; or copy the key from the vendor's settings again, as it is written there."
+
+[explained.refused.todo.unaddressed]
+note = "The address is the URL the vendor sends its deliveries to."
+message = "Verify it with the address the vendor was given."
+
+[explained.refused.todo.clock]
+note = "The machine is the one the program runs on."
+message = "Check that the clock of this machine is right."
+
+[explained.refused.todo.timing]
+note = "The issuer is whoever made the token."
+message = "If the issuer did issue it, have it write each time as whole seconds from 1970, an expiry after the time it issues, and no longer a lifetime than is accepted."
+
+[explained.refused.todo.critical]
+note = "An extension is a member of the token's header that has to be understood."
+message = "If the issuer did issue it, have it sign without critical extensions: none is understood here."
+
+[explained.refused.todo.unfit_key]
+note = "RSA is the name of a kind of key and stays as it is."
+message = "Check that the issuer's keys say what each is for, and that its RSA keys are as long as the rules take."
+
+[explained.refused.todo.store]
+note = "The store is a database or another place the program keeps them."
+message = "Check the store the accepted deliveries are kept in."
+
+[explained.refused.todo.sign_in]
+note = "The user is whoever the token is about."
+message = "Have the user sign in again."
+
+[explained.refused.todo.claim]
+note = "A claim is a thing the token says, and a pattern what the program accepts of it."
+message = "If the issuer did issue it, check the patterns its claims are held to."
+
+[explained.refused.todo.again]
+note = "The delivery came a second time, which vendors do on purpose."
+message = "Nothing, unless the vendor says it sent this delivery once."
+
+[explained.refused.todo.vendor]
+note = "The body is what the delivery holds; parsing it first can change it."
+message = "If the vendor did send it, check that its key is the active one and that the body is verified before anything parses it."
+
+# Of the problem a store that did not answer is explained as.
+
+[explained.seen.what]
+note = "The store is a database or another place the program keeps them."
+message = "The store of accepted deliveries did not answer."
+
+[explained.seen.means]
+note = "What the delivery asked for was not done."
+message = "Whether the delivery was seen before is not known, so it was not acted on."
+
+[explained.seen.todo]
+note = "The store is a database or another place the program keeps them."
+message = "Check the store the accepted deliveries are kept in."
+
+# Of the problem a delivery that could not be signed is explained as.
+
+[explained.unsigned.what]
+note = "The delivery is one the program was to send."
+message = "A webhook delivery could not be signed."
+
+[explained.unsigned.means]
+note = "Whoever receives a delivery refuses one that is not signed."
+message = "Nothing was sent, as a delivery without its signature would be refused."
+
+[explained.unsigned.todo.presented]
+note = "The scheme is how the vendor signs, which this one does not."
+message = "Send the vendor's token as it is: the scheme makes no signature."
+
+[explained.unsigned.todo.key]
+note = "The scheme is how the vendor signs."
+message = "Give the key the scheme signs with, as its vendor writes it."
+
+[explained.unsigned.todo.unaddressed]
+note = "The address is a URL."
+message = "Give the address the delivery is sent to."
+
+[explained.unsigned.todo.no_id]
+note = "The full stop is the character."
+message = "Give the delivery an id that is not empty and holds no full stop."
+
+[explained.unsigned.todo.no_key_id]
+note = "A key may have an id it is known by."
+message = "Give the key the id it is known by."
+
+[explained.unsigned.todo.time]
+note = "The machine is the one the program runs on."
+message = "Check that the clock of this machine is right."
+
+[explained.unsigned.todo.scheme]
+note = "The scheme is how the vendor signs."
+message = "Sign under a scheme whose signature a delivery can carry."
+
+[explained.unsigned.todo.unwritable]
+note = "ASCII is the name of a set of characters and stays as it is."
+message = "Give an id, a key's id and a scheme in ASCII, with no line break or other control character, and no space or tab at either end."

@@ -106,6 +106,9 @@
 mod check;
 mod delivery;
 mod key;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 pub mod openid;
 #[cfg(feature = "problem")]
 mod problem;

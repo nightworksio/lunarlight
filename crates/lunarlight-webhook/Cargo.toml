@@ -46,6 +46,8 @@ lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What a refusal says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 serde_json.workspace = true
 sha1.workspace = true

@@ -1,9 +1,9 @@
 //! Why a delivery is refused.
 
-use std::fmt;
-
 use lunarlight_crypto::KeyError;
+use lunarlight_said::Message;
 
+use crate::messages;
 use crate::seen::SeenError;
 
 /// Why a delivery is refused.
@@ -157,20 +157,22 @@ impl Timing {
 }
 
 /// What the delivery is, after "it": a sentence's end.
-impl fmt::Display for Timing {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Expired => "was signed too long ago, or has expired",
-            Self::NotYet => "is not valid yet",
-            Self::IssuedAhead => "was signed or issued ahead of this clock",
-            Self::Backward => "expires before it was issued",
-            Self::TooLong => "is valid for longer than is accepted",
-            Self::NoExpiry => "says no time it expires",
-            Self::NoIssue => "says no time it was issued",
-            Self::NotWhole => "says a time that is not a whole number of seconds from 1970",
-        })
+impl Timing {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Expired => messages::timing_expired(),
+            Self::NotYet => messages::timing_not_yet(),
+            Self::IssuedAhead => messages::timing_issued_ahead(),
+            Self::Backward => messages::timing_backward(),
+            Self::TooLong => messages::timing_too_long(),
+            Self::NoExpiry => messages::timing_no_expiry(),
+            Self::NoIssue => messages::timing_no_issue(),
+            Self::NotWhole => messages::timing_not_whole(),
+        }
     }
 }
+
+lunarlight_said::says!(Timing);
 
 /// A set of keys that cannot be read, such as one that is not a JSON object
 /// with a list of `keys`, is a key that cannot be used: a setting to
@@ -212,54 +214,35 @@ impl Refused {
     }
 }
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Refused {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Missing { what } => write!(f, "the delivery carries no {what}"),
-            Self::Repeated { what } => write!(f, "the delivery carries {what} more than once"),
-            Self::Malformed { what } => write!(f, "the delivery's {what} is not in its form"),
-            Self::WrongSignature => f.write_str("no key verifies the delivery"),
-            Self::OutsideTolerance { timing } => {
-                write!(f, "the delivery's time is not accepted: it {timing}")
-            }
-            Self::Replayed => f.write_str("the delivery was accepted before"),
-            Self::Unidentified => {
-                f.write_str("nothing signed in the delivery says which delivery it is")
-            }
-            Self::Unkept { reason } => write!(
-                f,
-                "whether the delivery was accepted before could not be kept: {reason}"
-            ),
-            Self::NoKey => f.write_str("there is no key to verify the delivery with"),
-            Self::UnusableKey => {
-                f.write_str("a key is not written the way this vendor writes its keys")
-            }
-            Self::UnknownKey => f.write_str("the delivery names a key that is not known here"),
-            Self::Unaddressed => {
-                f.write_str("the vendor signs the address it sends to, which was not given")
-            }
-            Self::Algorithm => {
-                f.write_str("the token is signed with an algorithm that is not accepted")
-            }
-            Self::Critical => f.write_str(
-                "the token marks a member of its header as critical, an extension that is not understood",
-            ),
-            Self::UnfitKey => f.write_str(
-                "the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take",
-            ),
-            Self::WrongIssuer => f.write_str("the token was issued by someone else"),
-            Self::WrongAudience => f.write_str("the token was issued for someone else"),
-            Self::WrongAccount => f.write_str("the token was issued to another account"),
-            Self::WrongNonce => f.write_str("the token was issued for another sign-in"),
-            Self::StaleSignIn => {
-                f.write_str("the token says the user signed in longer ago than is accepted")
-            }
-            Self::WrongClaim { what } => {
-                write!(f, "the token carries no accepted value of the claim {what}")
-            }
+            Self::Missing { what } => messages::refused_missing(what),
+            Self::Repeated { what } => messages::refused_repeated(what),
+            Self::Malformed { what } => messages::refused_malformed(what),
+            Self::WrongSignature => messages::refused_wrong_signature(),
+            Self::OutsideTolerance { timing } => messages::refused_outside_tolerance(timing),
+            Self::Replayed => messages::refused_replayed(),
+            Self::Unidentified => messages::refused_unidentified(),
+            Self::Unkept { reason } => messages::refused_unkept(reason),
+            Self::NoKey => messages::refused_no_key(),
+            Self::UnusableKey => messages::refused_unusable_key(),
+            Self::UnknownKey => messages::refused_unknown_key(),
+            Self::Unaddressed => messages::refused_unaddressed(),
+            Self::Algorithm => messages::refused_algorithm(),
+            Self::Critical => messages::refused_critical(),
+            Self::UnfitKey => messages::refused_unfit_key(),
+            Self::WrongIssuer => messages::refused_wrong_issuer(),
+            Self::WrongAudience => messages::refused_wrong_audience(),
+            Self::WrongAccount => messages::refused_wrong_account(),
+            Self::WrongNonce => messages::refused_wrong_nonce(),
+            Self::StaleSignIn => messages::refused_stale_sign_in(),
+            Self::WrongClaim { what } => messages::refused_wrong_claim(what),
         }
     }
 }
+
+lunarlight_said::says!(Refused);
 
 impl std::error::Error for Refused {}
 
