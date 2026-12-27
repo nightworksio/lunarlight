@@ -5,7 +5,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
 
-import { conform, hello, overHttp, said, started } from "../../../crates/lunarlight-moth/tests/hosts.mjs";
+import { conform, heard, hello, overHttp, panicked, said, started } from "../../../crates/lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync(
@@ -15,15 +15,25 @@ const built = execFileSync(
 );
 const wasm = JSON.parse(built.match(/"[^"]*conformance\.wasm"/)[0]);
 
+// The shared suite, and after it a panic, which ends its run.
+const asked = async (port, held) => {
+  const send = overHttp(port);
+  return [...(await conform(send, held)), ...(await panicked(send, log))];
+};
+
 // Viceroy, told to listen on a free port, and started again on another where it
 // ends before it answers.
 const config = join(crate, "tests", "viceroy.toml");
 let host;
+let log;
 try {
-  const serve = (port) =>
-    (host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { stdio: ["ignore", "ignore", "inherit"] }));
+  const serve = (port) => {
+    host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { stdio: ["ignore", "pipe", "pipe"] });
+    log = heard(host);
+    return host;
+  };
   const { port, gone } = await started(serve, (port) => hello(overHttp(port)));
-  said(await Promise.race([conform(overHttp(port), { unwinds: false }), gone]));
+  said(await Promise.race([asked(port, { unwinds: false }), gone]));
 } finally {
   host?.kill();
 }
