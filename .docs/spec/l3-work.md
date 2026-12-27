@@ -292,13 +292,27 @@ started first.
   while one is rolled out a copy of the version before may run it. So an
   application reads what is new in one deployment and writes it in the next.
 - **What a version cannot read.** An input, a step's value, or an instance of
-  a workflow the application has not, leaves the instance open:
-  `Workflows::unread` says how often a run comes back, ten passes from a minute
-  to an hour apart unless told otherwise. Each place has passes of its own.
-  Each wait is a sleep of the instance's, so every host counts them alike, and
-  the last pass fails the instance. No step's work is done again meanwhile, and
-  a try's key stays the same. `Journal::note` tells an operator at each wait
-  which instance waits, for what, and on which pass, and never a value.
+  a workflow the application has not, leaves the instance open, and never fails
+  it: no version knows whether another that reads it is live. `Workflows::unread`
+  says how long a run waits before it comes back, from a minute to six hours
+  unless told otherwise.
+- **The passes over it.** `Journal::unread` keeps them, and tells an operator at
+  each which instance waits, for what, and on which pass, and never a value. The
+  engine counts them in the instance's record, and from the first again once a
+  version read it. Workers records each as a step, and counts from the first
+  again where a run comes an hour after its last wait was over. No recorded
+  step's work is done again meanwhile, and a try's key stays the same.
+- **Steps asked for at once.** Where one sleeps, it holds its stop back until
+  every branch of the body sleeps or came to its end, all that is under way
+  polled together. The next run is due at the earliest instant any waits for.
+- **A failure beside other work.** A step that failed for good, or whose record
+  is out of reach, is handed to the body once the tries under way are recorded.
+  Nothing is begun meanwhile, and no sleep is waited for.
+- **What ends an instance.** A value or a failure does, in a run in which the
+  body was handed no stop. After one no step begins, and the run comes to it
+  whatever the body answers. A failure that was recorded is answered the same in
+  the next run. A branch the body let go of before it was handed its stop holds
+  nothing. A platform that waits itself hands on no stop but what it threw.
 - **What nobody asked for.** A record of a step the body does not ask for is
   passed over, and a step renamed is done again. Where an instance came to its
   end beside such records, the engine names their steps, to
@@ -309,7 +323,9 @@ started first.
   is given, so one of another name waits for a version that has it. A start
   keeps the name of its workflow, and a pass reads those names: once an hour it
   counts what is due under each it was not given, and `run_due_saying` tells
-  the names and their number in one sentence, from one runner alone.
+  the names, their number and the workflows it was given in one sentence, from
+  one runner alone. An instant kept further off than an hour is of a clock that
+  is ahead, and holds nobody back.
 
 A host with workflows of its own gives its own `Instances` and `Journal`.
 Any other runs `Engine`, over the store's `Kv`.
