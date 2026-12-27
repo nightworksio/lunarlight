@@ -1978,6 +1978,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ask"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-ci",
+ "lunarlight-egress",
+ "lunarlight-egress-reqwest",
+ "lunarlight-encoding",
+ "lunarlight-forge",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-oci",
+ "lunarlight-problem",
+ "lunarlight-registry",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-version",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "lunarlight-aws"
 version = "0.0.0"
 dependencies = [

@@ -967,6 +967,12 @@ pub(super) const ROWS: &[Component] = &[
         ..Row::new("lunarlight-bundle", Layer::Tools, Role::Host)
     },
     Component {
+        // The command a script asks registries, versions and forges by. It
+        // reads its arguments alone; `lifted::ASK` says why it needs no more.
+        bans: Bans::Lifts(lifted::ASK),
+        ..Row::new("lunarlight-ask", Layer::Tools, Role::Host)
+    },
+    Component {
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand.
         bans: Bans::Own,

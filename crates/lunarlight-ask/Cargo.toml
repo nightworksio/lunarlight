@@ -1,0 +1,67 @@
+[package]
+name = "lunarlight-ask"
+description = "What a script asks of image registries, package registries, versions and forges, as one command that answers JSON"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+default = ["problem"]
+# The command: everything it cannot answer, it answers as a
+# `lunarlight_problem::Problem`. On by default, and without it the crate
+# holds nothing, as the crate of problems is an optional dependency
+# everywhere it is named.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-egress/problem",
+  "lunarlight-egress-reqwest/problem",
+  "lunarlight-forge/problem",
+  "lunarlight-oci/problem",
+  "lunarlight-registry/problem",
+  "lunarlight-version/problem",
+]
+
+[[bin]]
+name = "lunarlight-ask"
+path = "src/main.rs"
+required-features = ["problem"]
+
+[dependencies]
+# What is written is read in a terminal or in a CI's log as often as by a
+# program, and holds what a service said.
+lunarlight-ci.workspace = true
+# The moment a package's versions are read back to: the first there is.
+jiff.workspace = true
+# The policy every request is held to.
+lunarlight-egress.workspace = true
+# The client that carries it out on this machine.
+lunarlight-egress-reqwest.workspace = true
+# A file that is no text is answered in base64.
+lunarlight-encoding.workspace = true
+lunarlight-forge.workspace = true
+lunarlight-http.workspace = true
+lunarlight-json.workspace = true
+# The question or the option a misspelt one meant.
+lunarlight-named.workspace = true
+lunarlight-oci.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-registry.workspace = true
+# The credential, read from the environment or the standard input.
+lunarlight-secret.workspace = true
+lunarlight-version.workspace = true
+# Every answer is JSON.
+serde_json.workspace = true
+# The runtime the client sends on, and the time a question has.
+tokio = { workspace = true, features = ["net", "rt", "time"] }
+
+[dev-dependencies]
+# The services a test scripts, the names it looks up, and the command itself,
+# run as a program.
+lunarlight-testkit = { workspace = true, features = ["egress", "http", "program"] }
+
+[lints]
+workspace = true

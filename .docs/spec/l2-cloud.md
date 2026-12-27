@@ -369,3 +369,27 @@ registries images and packages are published to; the others are in
   Every JSON answer is read through `json`'s strict reader. A credential
   is a secret, and a refusal keeps what the registry said with anything
   that reads as a credential withheld. Vectors under `vectors/registry/`.
+- `lunarlight-ask`, a tool, asks this engine, `oci`, `version` and `forge`
+  what a script needs of them: 21 questions, each two names and its words.
+  It reads and never writes. It is one command and no package of each
+  language, as a script in any starts it, and a crate of its own beside
+  `check`, whose archive is built for one system and which asks no service.
+- Its answer is one JSON object on the standard output. Where there is
+  none, that is empty, and a problem document is on the standard error, with
+  the engine's `kind`, the status `answered`, what was `said` and
+  `retry_after`. Ten codes, `ASK_FAILED` to `ASK_UNREADABLE`, exit with 1
+  to 10, each its own.
+- A listing is read to its end or says `whole` false. One in no order of
+  age, an image's tags among them, is refused past what is read and never
+  cut, as nobody could tell what is missing.
+- A credential comes from a variable `--token-env` names or from the
+  standard input, and no variable is read unnamed. It is withheld by its
+  value from every text of the answer, every annotation's name and what is
+  said of a problem, and no refusal quotes an argument. One of fewer than 8
+  bytes, which stands in an answer by chance, is refused.
+- What it writes is `ci`'s `inert_json`: no character of a service's acts
+  on a terminal or a CI's log.
+- Its client is `egress-reqwest`'s, held to the public internet over HTTPS,
+  five redirects and one time for the whole question, 60 seconds or up to
+  600. `--inside` names hosts of the caller's own: requests then lead to
+  those, inside or not and over plain HTTP too, and to no other host.

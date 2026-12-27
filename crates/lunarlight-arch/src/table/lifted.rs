@@ -48,3 +48,7 @@ pub(super) const BUNDLE: &[&str] = &[
     "std::fs::rename",
     "std::process::Command",
 ];
+
+/// What the command a script asks by reaches: it reads its arguments. Its
+/// environment is read through `EnvSecrets` and its network through `Http`.
+pub(super) const ASK: &[&str] = &["std::env::args_os"];
