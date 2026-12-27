@@ -152,9 +152,11 @@ pull request of its own or a stack of them.
 - [ ] **P9.149 Prometheus.** (agent: `lunarlight-extractor`, XL) An
       exposition read, and a PromQL engine that answers Prometheus' HTTP
       API.
-- [ ] **P9.150 `chat`: ntfy's login and tags, a history read back, and
+- [x] **P9.150 `chat`: ntfy's login and tags, a history read back, and
       Apprise and a plain webhook as targets.** (agent:
-      `lunarlight-extractor`, M)
+      `lunarlight-extractor`, M) `Target::logged_in`, `tags` and
+      `Account::of_topic` for ntfy; `Target::apprise`, with its `Tone`, and
+      `Target::json_webhook`.
 - [x] **P9.151 `redact`: a marker drawn from the value, one of the
       caller's, and a scan for what leaked.** (agent:
       `lunarlight-extractor`, M) `Builder::marker` writes any marker the
