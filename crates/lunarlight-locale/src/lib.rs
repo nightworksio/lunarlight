@@ -82,5 +82,14 @@ pub use registry::is_iso_639_1;
 pub use spelling::Spelling;
 pub use tag::Tag;
 
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused tag into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
+
 #[cfg(test)]
 mod tables;
