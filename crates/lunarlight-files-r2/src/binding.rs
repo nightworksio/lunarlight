@@ -462,19 +462,12 @@ impl RangedObjects for R2Objects {
                 return changed();
             }
             let held: Held = held.unchecked_into();
-            // R2 answers the object and no body where another has the key.
-            if held.http_etag() != tag || !answered(&held.body()) {
+            // R2 answers another object by its tag and with no body.
+            if held.http_etag() != tag {
                 return changed();
             }
             let buffer = held.array_buffer().await.map_err(|threw| thrown(&threw))?;
-            let bytes = Uint8Array::new(&buffer).to_vec();
-            if u64::try_from(bytes.len()) == Ok(length) {
-                Ok(bytes)
-            } else {
-                Err(ObjectsError::refused(
-                    "R2 answered other bytes than those asked for",
-                ))
-            }
+            Ok(Uint8Array::new(&buffer).to_vec())
         })
     }
 }
