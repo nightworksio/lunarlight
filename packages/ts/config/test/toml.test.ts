@@ -69,9 +69,19 @@ describe('a refusal of the TOML', () => {
             1,
         ]);
         expect(error.message).toBe('line 2, column 1: a key is written twice');
+        expect(JSON.parse(JSON.stringify(error.said))).toEqual({
+            id: 'config.placed',
+            arguments: {
+                line: 2,
+                column: 1,
+                fault: { id: 'toml.reason.duplicate_key', arguments: {} },
+            },
+        });
         expect(error.fix).toBe('Keep one of the two, or move one into the table it belongs in.');
         expect(error.path).toEqual(['a']);
-        expect(error.withPath()).toBe('line 2, column 1, setting a: a key is written twice');
+        expect(error.withPath().english).toBe(
+            'line 2, column 1, setting a: a key is written twice',
+        );
         expect(error.cause).toBeInstanceOf(TomlError);
         expect(thrown(() => set('toml', 'a = 1\na = 2\n', ['a'], '3')).cause).toBeInstanceOf(
             TomlError,
@@ -85,7 +95,7 @@ describe('a refusal of the TOML', () => {
         );
         expect(error.message).toBe('line 1, column 6: the file is longer than 5 bytes');
         expect([error.fix, error.path]).toEqual([undefined, undefined]);
-        expect(error.withPath()).toBe(error.message);
+        expect(error.withPath().english).toBe(error.message);
         const lines = thrown(() =>
             set('toml', 'a = 1\nb = 2\n', ['a'], '3', new Limits().lines(1)),
         );
@@ -107,7 +117,7 @@ describe('a refusal of the TOML', () => {
             'no_path',
             'the path names no value',
         ]);
-        expect(error.withPath()).toBe('setting a.b: the path names no value');
+        expect(error.withPath().english).toBe('setting a.b: the path names no value');
         expect(error.cause).toBe(refused);
     });
 

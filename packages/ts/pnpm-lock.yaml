@@ -424,6 +424,9 @@ importers:
       '@nightworksio/lunarlight-lines':
         specifier: workspace:^
         version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-toml':
         specifier: workspace:^
         version: link:../toml

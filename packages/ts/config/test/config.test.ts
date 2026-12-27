@@ -108,21 +108,37 @@ describe('an error', () => {
         const open = refusal(() => {
             Dotenv.read('# a\nA="open\n').put('B', 'a b');
         });
-        expect(open.withPath()).toBe(
+        expect(open.withPath().english).toBe(
             'line 2, column 1, setting A: a quote nothing closes would take the value written',
         );
         const steps = ['a.b', 'c\\d', 'e'];
         const asked = refusal(() => get('dotenv', 'A=1\n', steps));
-        const written = asked.withPath();
+        const written = asked.withPath().english;
         expect(written).toBe('setting a\\.b.c\\\\d.e: the format cannot name the path');
         expect(dotted(written.slice('setting '.length, written.indexOf(': ')))).toEqual(steps);
         const yaml = refusal(() => set('yaml', 'n: \u00e9\rm: {k: 1}\r\n', ['m', 'y'], '2'));
-        expect(yaml.withPath()).toBe(
+        expect(yaml.withPath().english).toBe(
             `line 2, column 4, setting m.y${yaml.message.slice(yaml.message.indexOf(': '))}`,
         );
         // About no one setting, it says what its message says.
         const lines = refusal(() => Dotenv.read('a=1\nb=2\n', new Limits().lines(1)));
-        expect(lines.withPath()).toBe(lines.message);
+        expect(lines.withPath().english).toBe(lines.message);
+        expect(JSON.parse(JSON.stringify(open.withPath().said))).toEqual({
+            id: 'config.placed_setting',
+            arguments: {
+                line: 2,
+                column: 1,
+                setting: null,
+                fault: { id: 'config.kind.unclosed', arguments: {} },
+            },
+        });
+        expect(JSON.parse(JSON.stringify([asked.withPath().said, asked.said]))).toEqual([
+            {
+                id: 'config.setting',
+                arguments: { setting: null, fault: { id: 'config.kind.path', arguments: {} } },
+            },
+            { id: 'config.kind.path', arguments: {} },
+        ]);
         // The message and what inspection shows keep it unwritten.
         expect(asked.message).toBe('the format cannot name the path');
         expect(open.message).not.toContain('setting');

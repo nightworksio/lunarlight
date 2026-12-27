@@ -2,18 +2,19 @@
 
 import {
     columnOf,
+    dotted,
     lineAt,
-    numbered,
     type Placed as Place,
     utf8,
-    withSetting,
 } from '@nightworksio/lunarlight-bytes';
-import { TomlError } from '@nightworksio/lunarlight-toml';
 import type { JsonError } from '@nightworksio/lunarlight-json';
+import { Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import { TomlError } from '@nightworksio/lunarlight-toml';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
+import * as messages from './messages.ts';
 import type { PhpReason } from './php-scan.ts';
-import { XML_SAYS, type XmlReason } from './xml-reason.ts';
+import { XML_SAID, type XmlReason } from './xml-reason.ts';
 
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
@@ -59,20 +60,20 @@ type Named = 'yaml' | 'toml' | 'php' | 'json' | 'xml';
  * What each reason means, with the limit it went past where it has one. A refusal of the YAML, the
  * TOML, the PHP, the JSON or the XML says what its own kind means.
  */
-const SAYS: Readonly<Record<Exclude<Reason, Named>, (limit: number | undefined) => string>> = {
-    too_large: (limit) => `the file is longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
-    too_many_lines: (limit) => `the file has more than ${numbered(Number(limit), 'line', 'lines')}`,
-    line_break: () => 'what is written into one line holds a line end',
-    key: () => 'the format cannot write the key or the section',
-    path: () => 'the format cannot name the path',
-    no_path: () => 'the path names no value',
-    mismatch: () => 'the path steps into a value of another kind',
-    not_scalar: () => 'the path names what is no single value',
-    key_exists: () => 'the table has that key already',
-    marks: () => 'the marks could be read as each other or as nothing',
-    body: () => "the region's body holds a line that starts as a mark",
-    nested: () => 'a list within a list has no place in an INI file',
-    unclosed: () => 'a quote nothing closes would take the value written',
+const SAID: Readonly<Record<Exclude<Reason, Named>, (limit: number) => Message>> = {
+    too_large: messages.kindTooLarge,
+    too_many_lines: messages.kindTooManyLines,
+    line_break: messages.kindLineBreak,
+    key: messages.kindKey,
+    path: messages.kindPath,
+    no_path: messages.kindNoPath,
+    mismatch: messages.kindMismatch,
+    not_scalar: messages.kindNotScalar,
+    key_exists: messages.kindKeyExists,
+    marks: messages.kindMarks,
+    body: messages.kindBody,
+    nested: messages.kindNested,
+    unclosed: messages.kindUnclosed,
 };
 
 /**
@@ -85,7 +86,7 @@ const SAYS: Readonly<Record<Exclude<Reason, Named>, (limit: number | undefined) 
  * so the message does not write it: the caller that shows it to the file's author asks for it, as
  * its steps or, with `withPath`, in the message.
  */
-export class ConfigError extends Error {
+export class ConfigError extends Error implements Says {
     override readonly name = 'ConfigError';
     readonly reason: Reason;
     /**
@@ -124,11 +125,19 @@ export class ConfigError extends Error {
      * refusal and a program's of a setting carry their reason's. Nothing for any other error.
      */
     readonly fix: string | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
+    /** What is wrong, without its place. */
+    readonly #fault: Message;
 
-    /** @internal `says` is what a refusal of a {@link Named} reason means, which the others hold. */
-    constructor(reason: Reason, place?: Place, path?: readonly string[], says?: string) {
-        const said = says ?? SAYS[reason as Exclude<Reason, Named>](place?.limit);
-        super(place === undefined ? said : `line ${place.line}, column ${place.column}: ${said}`);
+    /** @internal `named` is what a refusal of a {@link Named} reason says, which the others hold. */
+    constructor(reason: Reason, place?: Place, path?: readonly string[], named?: Message) {
+        const fault = named ?? SAID[reason as Exclude<Reason, Named>](place?.limit ?? 0);
+        const message =
+            place === undefined ? fault : messages.placed(place.line, place.column, fault);
+        super(message.english);
+        this.said = message.said;
+        this.#fault = fault;
         this.reason = reason;
         this.kind = reason;
         this.at = place?.at;
@@ -146,9 +155,7 @@ export class ConfigError extends Error {
     static read(reason: 'yaml' | 'json', error: YamlError | JsonError, text: string): ConfigError {
         const column = columnOf(utf8(text), error.at, true);
         const place = { at: error.at, line: error.line, column };
-        // The message without the line it starts with, which the place says.
-        const says = error.message.slice(`line ${error.line}: `.length);
-        const refused = new ConfigError(reason, place, undefined, says);
+        const refused = new ConfigError(reason, place, undefined, faultOf(error));
         Object.defineProperties(refused, { kind: { value: error.kind }, cause: { value: error } });
         return refused;
     }
@@ -175,13 +182,13 @@ export class ConfigError extends Error {
      * holds one kind of error.
      */
     static fromToml(error: TomlError): ConfigError {
-        // The message says its place already, so none is given to say again.
-        const refused = new ConfigError('toml', undefined, error.path, error.message);
+        const { at, line, column } = error;
+        // Each is there where the others are.
+        const place =
+            line === undefined ? undefined : { at: Number(at), line, column: Number(column) };
+        const refused = new ConfigError('toml', place, error.path, faultOf(error));
         Object.defineProperties(refused, {
             kind: { value: error.kind },
-            at: { value: error.at },
-            line: { value: error.line },
-            column: { value: error.column },
             limit: { value: error.limit },
             fix: { value: error.fix },
             cause: { value: error },
@@ -224,7 +231,7 @@ export class ConfigError extends Error {
      * where the file is the reason, about the setting at `path` where it is about one.
      */
     static php(kind: PhpReason, place?: Place, path?: readonly string[]): ConfigError {
-        const refused = new ConfigError('php', place, path, PHP_SAYS[kind]);
+        const refused = new ConfigError('php', place, path, PHP_SAID[kind]());
         Object.defineProperty(refused, 'kind', { value: kind });
         return refused;
     }
@@ -234,7 +241,7 @@ export class ConfigError extends Error {
      * where the file is the reason, about the setting at `path` where it is about one.
      */
     static xml(kind: XmlReason, place?: Place, path?: readonly string[]): ConfigError {
-        const refused = new ConfigError('xml', place, path, XML_SAYS[kind]);
+        const refused = new ConfigError('xml', place, path, XML_SAID[kind]());
         Object.defineProperty(refused, 'kind', { value: kind });
         return refused;
     }
@@ -245,8 +252,14 @@ export class ConfigError extends Error {
      * place in the file is the reason. The path is written as `dotted` reads it back, a `.` or a `\`
      * within a step behind a `\`. An error about no one setting says what its own message says.
      */
-    withPath(): string {
-        return withSetting(this);
+    withPath(): Message {
+        if (this.#path === undefined) {
+            return messageOf(this);
+        }
+        const path = dotted(this.#path);
+        return this.line === undefined
+            ? messages.setting(path, this.#fault)
+            : messages.placedSetting(this.line, Number(this.column), path, this.#fault);
     }
 
     /**
@@ -261,9 +274,20 @@ export class ConfigError extends Error {
 }
 
 /** What each refusal of a PHP file says, as the Rust crate's `php::Reason` says it. */
-const PHP_SAYS: Readonly<Record<PhpReason, string>> = {
-    php: 'the file is not PHP as it is read here',
-    php_too_deep: 'arrays are nested too deep',
-    php_no_array: 'the file returns no array written in it',
-    php_expression: 'an expression is kept, and never written',
+const PHP_SAID: Readonly<Record<PhpReason, () => Message>> = {
+    php: messages.phpRefused,
+    php_too_deep: messages.phpTooDeep,
+    php_no_array: messages.phpNoArray,
+    php_expression: messages.phpExpression,
 };
+
+/** What is wrong, as the package of a format says it within the place it gives. */
+function faultOf(error: Error & Says): Message {
+    const within = error.said.given.find(({ name }) => name === 'fault')?.argument;
+    if (within?.kind !== 'said') {
+        return messageOf(error);
+    }
+    // The message is its place, then `: ` and what is wrong.
+    const fault = error.message.slice(error.message.indexOf(': ') + 2);
+    return new Message(within.value.id, fault, within.value.given);
+}

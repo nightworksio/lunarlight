@@ -57,6 +57,9 @@ describe('an error', () => {
             'nested',
             'unclosed',
         ];
+        expect(reasons.map((reason) => new ConfigError(reason).said.id)).toEqual(
+            reasons.map((reason) => `config.kind.${reason}`),
+        );
         expect(reasons.map((reason) => new ConfigError(reason).message)).toEqual([
             'what is written into one line holds a line end',
             'the format cannot write the key or the section',
@@ -80,6 +83,10 @@ describe('an error', () => {
             4,
             'line 1, column 4: the path steps into a value of another kind',
         ]);
+        expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
+            id: 'config.placed',
+            arguments: { line: 1, column: 4, fault: { id: 'yaml.kind.mismatch', arguments: {} } },
+        });
         const later = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl';
         const twelfth = ConfigError.read('yaml', new YamlError('no_path', utf8(later), 22), later);
         expect(twelfth.message).toBe('line 12, column 1: the path names no value');
