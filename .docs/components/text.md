@@ -13,6 +13,7 @@ every language that ships it.
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
 | [`merge`](#merge) | two maps merged by their keys and two texts by their lines, with the conflicts named | yes | yes | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
+| [`re2`](#re2) | a regular expression written for Go, as the Rust one that matches the same | yes | | |
 | [`named`](#named) | an enum written as one name, the name a typo meant, a name's words and case | yes | yes | yes |
 | [`unicode`](#unicode) | what Unicode says of a character, from one set of tables | yes | | |
 
@@ -297,6 +298,31 @@ self::assertSame('src', $rust->base());
 
 See the [crate README](../../crates/lunarlight-glob/README.md),
 [the spec](../spec/l0.md) and [`vectors/glob`](../../vectors/glob).
+
+## `re2`
+
+A regular expression in the syntax of Go's `regexp`, written as the
+expression of the `regex` crate that matches the same text, for a file or
+a query whose author tested it against a program in Go:
+
+<!-- from: crates/lunarlight-re2/src/lib.rs -->
+
+```rust
+use lunarlight_re2::rust;
+use regex::Regex;
+
+// A label's matcher is anchored at both ends.
+let written = rust(r"^(?:\d{3}|[a[]+)$")?;
+let expression = Regex::new(&written)?;
+assert!(expression.is_match("404"));
+assert!(expression.is_match("[a"));
+assert!(!expression.is_match("٣٣٣"));
+```
+
+What Go refuses is refused with Go's words. The bounds on what it compiles
+to are set where you compile it. See the
+[crate README](../../crates/lunarlight-re2/README.md) and
+[the spec](../spec/l1-formats.md).
 
 ## `named`
 

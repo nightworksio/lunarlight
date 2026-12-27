@@ -1893,6 +1893,7 @@ dependencies = [
  "lunarlight-prose",
  "lunarlight-queue",
  "lunarlight-rand",
+ "lunarlight-re2",
  "lunarlight-redact",
  "lunarlight-registry",
  "lunarlight-schedule",
@@ -2307,6 +2308,7 @@ dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-glob",
  "lunarlight-problem",
+ "lunarlight-re2",
  "lunarlight-testkit",
  "regex",
  "serde",
@@ -3713,6 +3715,14 @@ version = "0.0.0"
 dependencies = [
  "getrandom 0.4.4",
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-re2"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-problem",
+ "regex",
 ]
 
 [[package]]

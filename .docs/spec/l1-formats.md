@@ -820,3 +820,24 @@ in [L1 names](l1-names.md), the readers of archives in
   subsection is often a URL.
   The error explains itself behind `problem`. Vectors under
   `vectors/gitconfig/`, those named `git-…` answered by git itself.
+
+## L1 `lunarlight-re2` (Rust only)
+
+- A regular expression in RE2's syntax, as Go's `regexp/syntax` parses it
+  with the flags `regexp.Compile` gives it, written as the expression of
+  the `regex` crate that matches the same text. `codeowners` reads
+  Forgejo's patterns through it, and `promql` a label's matchers.
+- `rust` answers a text, which the caller compiles within bounds of its
+  own. Each part whose reading differs is written out: `\d`, `\s`, `\w` and
+  `\b` as their ASCII classes, every member of a class as an escape, so
+  `[`, `&&`, `--` and `~~` in one are characters, and `\Q…\E`, an octal
+  escape and a `{` that opens no repetition as the characters they are.
+  Flags set alone between an item and its repetition come after both.
+- What Go refuses is refused, in Go's words: `a**`, `x{1001}`, `(x{40}){40}`,
+  `\<` and the flags `x`, `u` and `R`, all of which Rust reads. A Unicode
+  class, `\pL`, is refused too, since its tables are not carried.
+- The one `Error` is of kind `not_re2`. Its sentence quotes the part of the
+  expression it is about, as Go's does, and its `Debug` leaves it out.
+  Behind the `problem` feature it explains itself as a `Problem`.
+- No vectors: what it answers is Rust's own syntax, which no other language
+  reads. Its tests match texts with what it wrote.

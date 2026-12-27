@@ -244,8 +244,8 @@ L0 base      .0 lines · glob · port · backoff · named · ip · cbor · bytes
              .2 secret
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
-                csv · ident · gitconfig · tar · gzip · url · merge · settings
-                crypto
+                csv · ident · gitconfig · re2 · tar · gzip · url · merge
+                settings · crypto
              .2 socket · sse · schema · trace · crypto-rustcrypto
              .3 codegen · cloudevents · crypto-native · crypto-webcrypto
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
@@ -430,7 +430,7 @@ Each layer's components are described in a file of their own:
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,
-  `csv`, `ident`, `gitconfig`, `schema`, `url`, `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`,
+  `csv`, `ident`, `gitconfig`, `re2`, `schema`, `url`, `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`,
   `settings`, `crypto`, `crypto-rustcrypto`, `crypto-native` and
   `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to

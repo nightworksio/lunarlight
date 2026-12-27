@@ -979,6 +979,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-glob",
+ "lunarlight-re2",
  "regex",
 ]
 
@@ -1489,6 +1490,10 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-port",
 ]
+
+[[package]]
+name = "lunarlight-re2"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-redact"

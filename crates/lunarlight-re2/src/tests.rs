@@ -2,15 +2,15 @@ use regex::Regex;
 
 use super::*;
 
-/// Whether Go's `expression`, anchored as Forgejo anchors it, matches
-/// `path`.
+/// Whether Go's `expression`, between `^` and `$` with no group around it,
+/// matches `path`.
 fn takes(expression: &str, path: &str) -> bool {
     let written = rust(&format!("^{expression}$")).unwrap();
     Regex::new(&written).unwrap().is_match(path)
 }
 
 fn refused(expression: &str) -> String {
-    rust(expression).unwrap_err()
+    rust(expression).unwrap_err().to_string()
 }
 
 #[test]
@@ -79,8 +79,8 @@ fn escapes_are_read_as_go_reads_them() {
     assert!(takes("a\\.b", "a.b"));
     assert!(!takes("a\\.b", "axb"));
     assert!(takes("\\Qa.b*\\E+", "a.b**"));
-    // Forgejo's `$` comes after the expression, so an unclosed `\Q` takes
-    // it as a character too.
+    // The `$` comes after the expression, so an unclosed `\Q` takes it as a
+    // character too.
     assert!(takes("\\Qa.b", "a.b$"));
     assert!(!takes("\\Qa.b", "a.b"));
     assert!(takes("a\\Q\\E*", "aaa"));
@@ -141,9 +141,16 @@ fn repetitions_are_read_as_go_reads_them() {
     assert!(takes("a*(?i)*", "aaa"));
     assert!(takes("a*\\Q\\E*", "aaa"));
     assert_eq!(rust("(a(?i))(?m)"), Ok("(a(?i))(?m)".to_owned()));
-    for expression in ["a**", "a*+", "a{2}{3}", "a*?*", "a{2}*"] {
-        assert!(
-            refused(expression).starts_with("invalid nested repetition"),
+    for (expression, both) in [
+        ("a**", "**"),
+        ("a*+b", "*+"),
+        ("ba{2}{3}", "{2}{3}"),
+        ("a*?*?", "*?*?"),
+        ("a{2}*", "{2}*"),
+    ] {
+        assert_eq!(
+            refused(expression),
+            format!("invalid nested repetition operator: `{both}`"),
             "{expression}"
         );
     }
@@ -159,6 +166,55 @@ fn repetitions_are_read_as_go_reads_them() {
             "{expression}"
         );
     }
+}
+
+#[test]
+fn repetitions_within_one_another_are_a_thousand_together_as_go_has_it() {
+    for expression in [
+        "(a{40}){25}",
+        "((a{10}){10}){10}",
+        "(a{1000}){1}",
+        "(a{1000})*",
+        "(a{1000}){0,}",
+        "(a{500,}){2}",
+        "a{1000}b{1000}",
+        "(a{1000}|b){1}(c){1000}",
+        "((a{1000}){0}){1000}",
+        "(a{40}){25}(a{40}){25}",
+        "a{1000}(b){1000}",
+        "a{1000}|(b){1000}",
+    ] {
+        assert!(rust(expression).is_ok(), "{expression}");
+    }
+    for (expression, at) in [
+        ("(a{40}){26}", "{26}"),
+        ("(a{40}b){26}", "{26}"),
+        ("(a{40}(b)){26}", "{26}"),
+        ("(a{40}|b){26}?", "{26}?"),
+        ("(?:b|a{40}){26}", "{26}"),
+        ("(?P<x>(a{11}){10}){10}", "{10}"),
+        ("(a{501,}){2}", "{2}"),
+        ("(a{600}){2,}", "{2,}"),
+        ("((a{600})*){0,2}", "{0,2}"),
+        ("a{40}(?i){26}", "{26}"),
+        ("((){1000}){2}", "{2}"),
+        ("(\\d{40}[b].){26}", "{26}"),
+    ] {
+        assert_eq!(
+            refused(expression),
+            format!("invalid repeat count: `{at}`"),
+            "{expression}"
+        );
+    }
+}
+
+#[test]
+fn a_class_with_many_names_that_none_closes_is_read_in_one_go() {
+    let many = "[:".repeat(500_000);
+    let written = rust(&format!("[{many}a]")).unwrap();
+    assert!(written.starts_with("[\\x{5B}\\x{3A}\\x{5B}"));
+    // One that is closed is still found after another class.
+    assert!(takes("[[:alpha:]][[:digit:]][[:x]", "a1:"));
 }
 
 #[test]
@@ -208,4 +264,14 @@ fn every_character_stands_for_itself_however_rust_would_read_it() {
     assert!(takes("é", "é"));
     assert!(!takes("é", "e"));
     assert!(takes("(?i)é", "É"));
+}
+
+#[test]
+fn a_refusal_says_go_s_words_and_its_debug_quotes_nothing() {
+    let refused = rust("a[").unwrap_err();
+    assert_eq!(refused.to_string(), "missing closing ]: `[`");
+    assert_eq!(refused.kind(), "not_re2");
+    assert_eq!(format!("{refused:?}"), "Error { kind: \"not_re2\" }");
+    let boxed: Box<dyn std::error::Error> = Box::new(refused);
+    assert_eq!(boxed.to_string(), "missing closing ]: `[`");
 }

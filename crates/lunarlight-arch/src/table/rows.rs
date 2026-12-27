@@ -119,6 +119,11 @@ pub(super) const ROWS: &[Component] = &[
     // `gitconfig` converts its error in the same way, behind the same
     // feature, and names nothing else.
     at(1, core("lunarlight-gitconfig", Layer::Values)),
+    // A regular expression in RE2's syntax, as Go's programs take one,
+    // written as the Rust expression that matches the same text. It
+    // converts its error in the same way, behind the same feature, and
+    // names nothing else.
+    at(1, core("lunarlight-re2", Layer::Values)),
     // `tar` converts its error in the same way, behind the same feature,
     // and holds a path to the rule of `glob`, below it.
     at(1, core("lunarlight-tar", Layer::Values)),
@@ -282,7 +287,7 @@ pub(super) const ROWS: &[Component] = &[
     // OAuth 2.0 token requests and their answers, over `http`'s request
     // and response and `crypto`'s signer.
     core("lunarlight-oauth", Layer::Engines),
-    // A CODEOWNERS file as each forge reads it, over `glob`.
+    // A CODEOWNERS file as each forge reads it, over `glob` and `re2`.
     core("lunarlight-codeowners", Layer::Engines),
     // HLS playlists read, their addresses resolved and rewritten, over
     // `lines` and `secret`.

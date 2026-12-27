@@ -68,6 +68,8 @@ the areas.
   match.
 - [`settings`](components/secrets.md#settings): an application's settings
   read once into its own type, with every fault told at once.
+- [`re2`](components/text.md#re2): a regular expression written for a
+  program in Go, as the Rust one that matches the same.
 - [`merge`](components/text.md#merge): two maps or two texts merged over
   what both started from.
 - [`directive`](components/code.md#directive): a tool's directives in

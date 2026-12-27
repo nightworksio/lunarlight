@@ -1,9 +1,11 @@
-//! A Go regular expression, parsed as Go's `regexp/syntax` parses it with
-//! the flags `regexp.Compile` gives it, written as the Rust expression
-//! that matches the same text.
+//! Layer 1, values: a regular expression in RE2's syntax, as Go's
+//! `regexp/syntax` parses it with the flags `regexp.Compile` gives it,
+//! written as the Rust expression that matches the same text.
 //!
-//! The two are both RE2's syntax and differ at the edges, so each part is
-//! written out rather than passed through:
+//! A forge's CODEOWNERS file and a query of a metric's labels are written
+//! by people who test them against a program in Go. The `regex` crate reads
+//! nearly the same syntax, and the edges where it differs change what
+//! matches, so [`rust`] writes each part out rather than passing it on:
 //!
 //! - `\d`, `\s`, `\w` and `\b` are ASCII in Go and Unicode in Rust, so they
 //!   are written as their ASCII classes, and `\b` as Rust's ASCII word
@@ -14,7 +16,8 @@
 //! - Go reads `\Q…\E`, octal escapes and a `{` that opens no repetition,
 //!   and Rust does not, so each is written as the characters it stands for;
 //! - Rust reads `a**`, `x{2}{3}`, `\<` and the flags `x`, `u` and `R`, which
-//!   Go refuses, so they are refused here too;
+//!   Go refuses, so they are refused here too, as is `(a{40}){40}`, whose
+//!   repetitions within one another make more than a thousand;
 //! - Go repeats the item before flags set alone, as `a(?i)*`, and Rust
 //!   repeats nothing after them, so such flags are written after the
 //!   repetition that follows them.
@@ -22,10 +25,43 @@
 //! What this does not read is refused with a reason, never read another
 //! way: a Unicode class, `\pL` or `\p{Greek}`, is refused, as its tables
 //! are not carried.
+//!
+//! The answer is a text, and what compiles it is the caller's: the bounds
+//! on the compiled expression are set where it is built. Writing one takes
+//! time linear in its length.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! ```
+//! use lunarlight_re2::rust;
+//! use regex::Regex;
+//!
+//! // A label's matcher is anchored at both ends.
+//! let written = rust(r"^(?:\d{3}|[a[]+)$")?;
+//! let expression = Regex::new(&written)?;
+//! assert!(expression.is_match("404"));
+//! assert!(expression.is_match("[a"));
+//! assert!(!expression.is_match("٣٣٣"));
+//!
+//! let refused = rust("a**").unwrap_err();
+//! assert_eq!(refused.kind(), "not_re2");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
+#![forbid(unsafe_code)]
+// Every place in an expression is counted within it, and an overflow there
+// would panic in a debug build: each sum saturates, which cannot.
+#![deny(clippy::arithmetic_side_effects)]
+
+#[cfg(feature = "problem")]
+mod problem;
+
+use std::fmt;
 use std::fmt::Write as _;
 
-/// The most times Go lets a counted repetition repeat.
+/// The most times Go lets a counted repetition repeat, and those within one
+/// another together.
 const MOST_REPEAT: u32 = 1000;
 
 /// The POSIX classes Go reads inside a class, each also Rust's.
@@ -42,8 +78,9 @@ enum Last {
     Nothing,
     /// Something to repeat.
     Item,
-    /// A repetition, which Go refuses to repeat again.
-    Repeat,
+    /// A repetition whose operator is at this place, which Go refuses to
+    /// repeat again.
+    Repeat(usize),
 }
 
 /// The Rust expression that matches what Go's `expression` matches.
@@ -52,27 +89,72 @@ enum Last {
 ///
 /// What Go says is wrong with it, in Go's words, where Go refuses it, and
 /// where it holds a Unicode class, which is not read.
-pub(super) fn rust(expression: &str) -> Result<String, String> {
+pub fn rust(expression: &str) -> Result<String, Error> {
     let characters: Vec<char> = expression.chars().collect();
     let mut parser = Parser {
         characters: &characters,
         at: 0,
         out: String::with_capacity(expression.len().saturating_mul(2)),
-        open: 0,
+        open: Vec::new(),
         last: Last::Nothing,
+        times: 1,
+        most: 1,
+        unnamed: false,
         held: String::new(),
     };
-    parser.parse()?;
+    parser.parse().map_err(|why| Error { why })?;
     Ok(parser.out)
 }
+
+/// Why an expression is not RE2's, in Go's words, or is not read here.
+///
+/// The words quote the part of the expression they are about, as Go's do. An
+/// expression may come from a stranger, so `Debug` leaves the words out, and
+/// a caller that logs the sentence says so by asking for it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Error {
+    why: String,
+}
+
+impl Error {
+    /// The one kind of refusal there is: `not_re2`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "not_re2"
+    }
+}
+
+/// Go's sentence, such as ``missing closing ]: `[a` ``.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+/// Its kind alone: the sentence quotes the expression.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Error").field("kind", &self.kind()).finish()
+    }
+}
+
+impl std::error::Error for Error {}
 
 struct Parser<'text> {
     characters: &'text [char],
     at: usize,
     out: String,
-    /// How many groups are open.
-    open: usize,
+    /// The groups that are open, each with what `most` was before it.
+    open: Vec<u32>,
     last: Last,
+    /// How often the last item repeats what is in it, repetitions within one
+    /// another multiplied: `(a{10}){20}` repeats two hundred times.
+    times: u32,
+    /// The most that an item before it in the same group repeats.
+    most: u32,
+    /// Whether no `:]` is left, so that it is looked for in vain once and
+    /// not at each `[:`.
+    unnamed: bool,
     /// Flags set alone, `(?i)`, not yet written: a repetition after them
     /// repeats the item before them, so they are written after it.
     held: String,
@@ -93,7 +175,11 @@ impl Parser<'_> {
     }
 
     fn parse(&mut self) -> Result<(), String> {
-        while let Some(character) = self.get(self.at) {
+        // Each step goes past a character at least.
+        for _ in 0..self.characters.len() {
+            let Some(character) = self.get(self.at) else {
+                break;
+            };
             if !self.repeats(character)? {
                 self.release();
             }
@@ -101,54 +187,72 @@ impl Parser<'_> {
                 '(' => self.group()?,
                 '|' => {
                     self.out.push('|');
+                    self.item();
                     self.last = Last::Nothing;
                     self.at = self.at.saturating_add(1);
                 }
                 ')' => {
-                    self.open = self
+                    let before = self
                         .open
-                        .checked_sub(1)
+                        .pop()
                         .ok_or_else(|| "unexpected ): `)`".to_owned())?;
                     self.out.push(')');
+                    self.times = self.times.max(self.most);
+                    self.most = before;
                     self.last = Last::Item;
                     self.at = self.at.saturating_add(1);
                 }
                 '^' | '$' | '.' => {
                     self.out.push(character);
-                    self.last = Last::Item;
+                    self.item();
                     self.at = self.at.saturating_add(1);
                 }
                 '[' => {
                     let class = self.class()?;
                     self.out.push_str(&class);
-                    self.last = Last::Item;
+                    self.item();
                 }
-                '*' | '+' | '?' => self.repeat(self.at.saturating_add(1))?,
+                '*' | '+' | '?' => self.repeat(self.at.saturating_add(1), self.times)?,
                 '{' => {
-                    if let Some(after) = self.counted()? {
-                        self.repeat(after)?;
+                    if let Some((after, times)) = self.counted()? {
+                        self.repeat(after, times)?;
                     } else {
                         literal(&mut self.out, '{');
-                        self.last = Last::Item;
+                        self.item();
                         self.at = self.at.saturating_add(1);
                     }
                 }
                 '\\' => self.escape()?,
                 other => {
                     literal(&mut self.out, other);
-                    self.last = Last::Item;
+                    self.item();
                     self.at = self.at.saturating_add(1);
                 }
             }
         }
         self.release();
-        if self.open > 0 {
+        if !self.open.is_empty() {
             return Err(format!(
                 "missing closing ): `{}`",
                 self.quoted(0, self.characters.len())
             ));
         }
         Ok(())
+    }
+
+    /// Goes on to an item that repeats nothing yet.
+    fn item(&mut self) {
+        self.most = self.most.max(self.times);
+        self.times = 1;
+        self.last = Last::Item;
+    }
+
+    /// Goes into a group.
+    fn enter(&mut self) {
+        self.item();
+        self.open.push(self.most);
+        self.most = 1;
+        self.last = Last::Nothing;
     }
 
     /// Whether `character`, at `self.at`, starts a repetition.
@@ -166,15 +270,16 @@ impl Parser<'_> {
     }
 
     /// A repetition operator, from `self.at` up to `after`, and the `?`
-    /// after it that makes it lazy.
-    fn repeat(&mut self, mut after: usize) -> Result<(), String> {
+    /// after it that makes it lazy. With it the item repeats `times` times.
+    fn repeat(&mut self, mut after: usize, times: u32) -> Result<(), String> {
         if self.get(after) == Some('?') {
             after = after.saturating_add(1);
         }
         let written = self.quoted(self.at, after);
         match self.last {
-            Last::Repeat => {
-                return Err(format!("invalid nested repetition operator: `{written}`"));
+            Last::Repeat(first) => {
+                let both = self.quoted(first, after);
+                return Err(format!("invalid nested repetition operator: `{both}`"));
             }
             Last::Nothing => {
                 return Err(format!(
@@ -183,21 +288,25 @@ impl Parser<'_> {
             }
             Last::Item => {}
         }
+        if times > MOST_REPEAT {
+            return Err(format!("invalid repeat count: `{written}`"));
+        }
+        self.times = times;
         self.out.push_str(&written);
-        self.last = Last::Repeat;
+        self.last = Last::Repeat(self.at);
         self.at = after;
         Ok(())
     }
 
     /// Where a counted repetition at `self.at`, `{n}`, `{n,}` or `{n,m}`,
-    /// ends, as Go's `parseRepeat` reads one; `None` where the `{` opens
-    /// none and is a character.
+    /// ends, as Go's `parseRepeat` reads one, and how often the last item
+    /// repeats with it; `None` where the `{` opens none and is a character.
     ///
     /// # Errors
     ///
     /// Where it repeats more than a thousand times, or its most is below its
     /// least, which Go refuses.
-    fn counted(&self) -> Result<Option<usize>, String> {
+    fn counted(&self) -> Result<Option<(usize, u32)>, String> {
         let Some((least, most, after)) = self.count() else {
             return Ok(None);
         };
@@ -208,7 +317,13 @@ impl Parser<'_> {
                 self.quoted(self.at, after)
             ));
         }
-        Ok(Some(after))
+        let times = match most {
+            // What is repeated no times is not there, whatever it repeats.
+            Some(0) => 1,
+            Some(most) => self.times.saturating_mul(most),
+            None => self.times.saturating_mul(least.max(1)),
+        };
+        Ok(Some((after, times)))
     }
 
     /// A counted repetition's least, its most where it has one, and where
@@ -255,8 +370,7 @@ impl Parser<'_> {
         let from = self.at;
         if self.get(from.saturating_add(1)) != Some('?') {
             self.out.push('(');
-            self.open = self.open.saturating_add(1);
-            self.last = Last::Nothing;
+            self.enter();
             self.at = from.saturating_add(1);
             return Ok(());
         }
@@ -296,8 +410,7 @@ impl Parser<'_> {
             ));
         }
         let _ = write!(self.out, "(?P<{name}>");
-        self.open = self.open.saturating_add(1);
-        self.last = Last::Nothing;
+        self.enter();
         self.at = end;
         Ok(())
     }
@@ -342,13 +455,12 @@ impl Parser<'_> {
                     }
                     if character == ':' {
                         let _ = write!(self.out, "(?{flags}:");
-                        self.open = self.open.saturating_add(1);
-                        self.last = Last::Nothing;
+                        self.enter();
                     } else {
                         if !flags.is_empty() {
                             let _ = write!(self.held, "(?{flags})");
                         }
-                        if self.last == Last::Repeat {
+                        if matches!(self.last, Last::Repeat(_)) {
                             self.last = Last::Item;
                         }
                     }
@@ -374,7 +486,7 @@ impl Parser<'_> {
         };
         if let Some(written) = written {
             self.out.push_str(written);
-            self.last = Last::Item;
+            self.item();
             self.at = after;
             return Ok(());
         }
@@ -386,14 +498,14 @@ impl Parser<'_> {
             Some('p' | 'P') => Err(unicode(&self.quoted(from, after))),
             Some(group) if perl(group, false).is_some() => {
                 self.out.push_str(&perl(group, false).unwrap_or_default());
-                self.last = Last::Item;
+                self.item();
                 self.at = after;
                 Ok(())
             }
             _ => {
                 let (character, end) = self.escaped(from)?;
                 literal(&mut self.out, character);
-                self.last = Last::Item;
+                self.item();
                 self.at = end;
                 Ok(())
             }
@@ -410,10 +522,10 @@ impl Parser<'_> {
                 break;
             }
             literal(&mut self.out, character);
-            self.last = Last::Item;
+            self.item();
             at = at.saturating_add(1);
         }
-        if self.last == Last::Repeat {
+        if matches!(self.last, Last::Repeat(_)) {
             self.last = Last::Item;
         }
         self.at = at;
@@ -560,12 +672,16 @@ impl Parser<'_> {
 
     /// The POSIX class `[:name:]` at `at`, where it ends; `None` where no
     /// `:]` closes it, and its `[` is a member.
-    fn named_class(&self, at: usize) -> Result<Option<usize>, String> {
+    fn named_class(&mut self, at: usize) -> Result<Option<usize>, String> {
+        if self.unnamed {
+            return Ok(None);
+        }
         let rest = self
             .characters
             .get(at.saturating_add(2)..)
             .unwrap_or_default();
         let Some(length) = rest.windows(2).position(|pair| pair == [':', ']']) else {
+            self.unnamed = true;
             return Ok(None);
         };
         let end = at

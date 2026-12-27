@@ -87,6 +87,7 @@ values = [
   "locale",
   "merge",
   "problem",
+  "re2",
   "schedule",
   "schema",
   "settings",
@@ -355,6 +356,7 @@ problem = [
   "lunarlight-workflow?/problem",
   "lunarlight-sql?/problem",
   "lunarlight-queue?/problem",
+  "lunarlight-re2?/problem",
   "lunarlight-redact?/problem",
   "lunarlight-registry?/problem",
   "lunarlight-schedule?/problem",
@@ -386,6 +388,7 @@ problem = [
 rand = ["dep:lunarlight-rand"]
 parts = ["dep:lunarlight-parts"]
 prose = ["dep:lunarlight-prose"]
+re2 = ["dep:lunarlight-re2"]
 redact = ["dep:lunarlight-redact"]
 registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
@@ -523,6 +526,7 @@ lunarlight-workflow = { workspace = true, optional = true }
 lunarlight-sql = { workspace = true, optional = true }
 lunarlight-queue = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
+lunarlight-re2 = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-registry = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }

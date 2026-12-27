@@ -9,8 +9,6 @@
 //! `README.md`, whose `.` is any character: a regular expression's escape
 //! is written `\\`.
 
-mod go;
-
 use regex::{RegexBuilder, RegexSetBuilder};
 
 use crate::file::{Matcher, Parts, Rule};
@@ -87,7 +85,10 @@ fn rule(line: &str, number: usize, limits: Limits) -> Result<Option<(Rule, Strin
     if pattern.len() > limits.most_pattern_bytes() {
         return Err(Reason::PatternTooLong);
     }
-    let expression = go::rust(&format!("^{pattern}$")).map_err(|why| Reason::Regex { why })?;
+    let expression =
+        lunarlight_re2::rust(&format!("^{pattern}$")).map_err(|error| Reason::Regex {
+            why: error.to_string(),
+        })?;
     RegexBuilder::new(&expression)
         .size_limit(limits.most_compiled_line())
         .build()

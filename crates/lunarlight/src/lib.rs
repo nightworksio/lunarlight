@@ -157,6 +157,9 @@ pub use lunarlight_problem as problem;
 #[cfg(feature = "prose")]
 pub use lunarlight_prose as prose;
 
+#[cfg(feature = "re2")]
+pub use lunarlight_re2 as re2;
+
 #[cfg(feature = "schedule")]
 pub use lunarlight_schedule as schedule;
 

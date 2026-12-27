@@ -21,10 +21,13 @@ lunarlight-gitconfig.workspace = true
 # classes and escapes, which `fnmatch` reads and GitHub does not.
 lunarlight-glob.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# Forgejo's patterns are regular expressions, matched in time linear in the
-# path. Go reads `(?i)` with Unicode's case folding, which needs its table;
-# and a file's patterns are matched together, by the lazy automaton, which a
-# file of thousands of lines needs to answer a path in about a millisecond.
+# Forgejo's patterns are Go's regular expressions, each written as the Rust
+# one that matches the same paths.
+lunarlight-re2.workspace = true
+# Those expressions, matched in time linear in the path. Go reads `(?i)` with
+# Unicode's case folding, which needs its table; and a file's patterns are
+# matched together, by the lazy automaton, which a file of thousands of lines
+# needs to answer a path in about a millisecond.
 regex = { workspace = true, features = ["perf-dfa", "unicode-case"] }
 
 [dev-dependencies]
