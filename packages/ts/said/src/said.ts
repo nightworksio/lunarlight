@@ -57,6 +57,49 @@ export class Said {
     }
 
     /**
+     * The same, with each text, and each of a list, as `held` answers it, whoever may see it, and
+     * those of a nested message: for whoever keeps what was said and has to withhold from it what
+     * was in a text.
+     */
+    withTexts(held: (text: string) => string): Said {
+        return this.#each((argument) => {
+            switch (argument.kind) {
+                case 'text':
+                    return { kind: 'text', value: held(argument.value) };
+                case 'list':
+                    return { kind: 'list', value: argument.value.map((one) => held(one)) };
+                case 'said':
+                    return { kind: 'said', value: argument.value.withTexts(held) };
+                default:
+                    return argument;
+            }
+        });
+    }
+
+    /**
+     * The same with every value withheld, a nested message's too, but a name, which is one of the
+     * program's own words and no value.
+     */
+    withoutValues(): Said {
+        return this.#each((argument) => {
+            switch (argument.kind) {
+                case 'name':
+                    return argument;
+                case 'said':
+                    return { kind: 'said', value: argument.value.withoutValues() };
+                default:
+                    return { kind: 'withheld' };
+            }
+        });
+    }
+
+    /** The same with each argument as `made` answers it. */
+    #each(made: (argument: Argument) => Argument): Said {
+        const given = this.#given.map((one) => ({ ...one, argument: made(one.argument) }));
+        return new Said(this.id, given);
+    }
+
+    /**
      * Whether whoever reads the message may see all of it: no argument is private or withheld, a
      * nested message's neither.
      */

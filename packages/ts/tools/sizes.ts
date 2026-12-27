@@ -414,7 +414,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     redact: 22_600,
     // A message with its arguments, the JSON it leaves as, and how English writes a number, a length
     // of time, a size and a list; a text in quotes and a count with its unit are `bytes`'.
-    said: 1_300,
+    // Raised for what was said with each text in it held, and with no value.
+    said: 1_500,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
@@ -443,8 +444,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `bytes`', what an A-label writes `idna`'s and an address `ip`'s.
     // Raised for the tables a word is read by, Unicode's Alphabetic and Lowercase and its numbers,
     // the crate's own: near 6,500 of it, and the two patterns made of them.
-    // Raised for the id and the arguments of each refusal.
-    secret: 11_600,
+    // Raised for the id and the arguments of each refusal, and for a message kept with every
+    // credential in it withheld.
+    secret: 11_850,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,

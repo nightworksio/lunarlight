@@ -133,6 +133,52 @@ test('a number that is not whole, or not held exactly, is no argument', () => {
     expect(decimal('12.5')).toEqual({ kind: 'decimal', value: '12.5' });
 });
 
+/** A message with an argument of a text, of a list, of a name and of another message. */
+const every = () =>
+    new Said('acme.outer', [
+        ...outer.given,
+        publicly('texts', list(['a', 'b'])),
+        privately('p', text('c')),
+    ]);
+
+test('each text is held wherever it is, whoever may see it', () => {
+    const seen: string[] = [];
+    const held = every().withTexts((one) => {
+        seen.push(one);
+        return one.toUpperCase();
+    });
+    expect(seen).toEqual(['Robert', '/home/robert', 'a', 'b', 'c']);
+    expect(held.id).toBe('acme.outer');
+    expect(held.given.filter(({ argument }) => argument.kind !== 'said')).toEqual([
+        publicly('most', whole(3)),
+        privately('name', text('ROBERT')),
+        publicly('texts', list(['A', 'B'])),
+        privately('p', text('C')),
+    ]);
+    const [within] = held.given.flatMap(({ argument }) =>
+        argument.kind === 'said' ? [argument.value] : [],
+    );
+    expect(within?.given).toEqual([
+        publicly('kind', name('plain')),
+        privately('path', text('/HOME/ROBERT')),
+    ]);
+});
+
+test('a message without its values keeps its names', () => {
+    const bare = every().withoutValues();
+    const withheld = { kind: 'withheld' } as const;
+    expect(bare.given.filter(({ argument }) => argument.kind !== 'said')).toEqual([
+        publicly('most', withheld),
+        privately('name', withheld),
+        publicly('texts', withheld),
+        privately('p', withheld),
+    ]);
+    const [within] = bare.given.flatMap(({ argument }) =>
+        argument.kind === 'said' ? [argument.value] : [],
+    );
+    expect(within?.given).toEqual([publicly('kind', name('plain')), privately('path', withheld)]);
+});
+
 test('an instant is the whole of its text', () => {
     const value = '2026-01-02T15:04:06Z';
     expect(instant(value)).toEqual({ kind: 'instant', value });
