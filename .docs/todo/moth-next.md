@@ -200,6 +200,12 @@ write. What is missing is refused as the application starts.
       that a stop loses what it holds. A store that does not promise one
       winner is refused, or taken by a name that says what that means. A
       native process, Spin, Workers and Fastly each poll one.
+- [x] **P10.84 Jobs at a fixed interval.** (S) `schedule`'s `Interval` is an
+      instant every so many minutes, counted from the Unix epoch, so that a
+      restart moves none and two processes name the same ones, in Rust, PHP
+      and TypeScript. `App::schedule` takes it beside a cron schedule, on
+      every host with a timer. What each host does with a run that outlasts
+      its interval, with a sleep and with two processes is stated and tested.
 
 ## Running it
 
