@@ -264,6 +264,10 @@ kit runs it.
 - `vectors` starts the runner `--runner` names over each component after
   `--`, and holds its report to the files of `--directory`, `vectors` by
   default, by `kit-vectors.py`.
+- `messages` checks each catalog of the project's messages, a `messages`
+  directory with a `catalog.toml`, and holds the code beside it to what
+  its messages are written as, which `--write` writes. A message that is
+  stale, not translated or not approved warns, and fails with `--strict`.
 - `install -- <tool>...` installs the tools a tier runs at their pins,
   by `install-tool.sh`, for a CI with no action of the kit's.
 

@@ -56,6 +56,37 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
 }
 
 #[test]
+fn the_messages_tier_takes_its_two_words_and_the_directories_after_the_dashes() {
+    let read = |words: &[&str]| options(words).map(|read| read.tier);
+    assert_eq!(read(&["messages"]), Ok(Tier::Messages(Messages::default())));
+    let asked = Tier::Messages(Messages {
+        write: true,
+        strict: true,
+        directories: vec!["shop/messages".to_owned()],
+    });
+    assert_eq!(asked.name(), "messages");
+    assert_eq!(
+        read(&["messages", "--write", "--strict", "--", "shop/messages"]),
+        Ok(asked)
+    );
+    let one = |write, strict| {
+        Tier::Messages(Messages {
+            write,
+            strict,
+            directories: Vec::new(),
+        })
+    };
+    assert_eq!(read(&["messages", "--write"]), Ok(one(true, false)));
+    assert_eq!(read(&["messages", "--strict"]), Ok(one(false, true)));
+    assert_eq!(
+        read(&["messages", "--writ"]),
+        Err(format!(
+            "`--writ` is no option of `messages`; did you mean `--write`?\n{USAGE}"
+        ))
+    );
+}
+
+#[test]
 fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
     assert_eq!(options::<&str>(&[]), Err(USAGE.to_owned()));
     for (arguments, why) in [

@@ -17,9 +17,12 @@ on:
       - crates/lunarlight-check/**
       - crates/lunarlight-backoff/**
       - crates/lunarlight-bytes/**
+      - crates/lunarlight-calendar/**
+      - crates/lunarlight-catalog/**
       - crates/lunarlight-cbor/**
       - crates/lunarlight-ci/**
       - crates/lunarlight-clock/**
+      - crates/lunarlight-codegen/**
       - crates/lunarlight-crypto/**
       - crates/lunarlight-doctor/**
       - crates/lunarlight-encoding/**
@@ -31,13 +34,18 @@ on:
       - crates/lunarlight-ip/**
       - crates/lunarlight-json/**
       - crates/lunarlight-lines/**
+      - crates/lunarlight-locale/**
       - crates/lunarlight-lock/**
+      - crates/lunarlight-messageformat/**
       - crates/lunarlight-named/**
       - crates/lunarlight-port/**
       - crates/lunarlight-problem/**
       - crates/lunarlight-rand/**
+      - crates/lunarlight-said/**
+      - crates/lunarlight-schema/**
       - crates/lunarlight-secret/**
       - crates/lunarlight-shown/**
+      - crates/lunarlight-toml/**
       - crates/lunarlight-unicode/**
       - crates/lunarlight-units/**
       - crates/lunarlight-yaml/**

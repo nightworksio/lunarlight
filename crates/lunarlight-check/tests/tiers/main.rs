@@ -9,6 +9,8 @@ mod fuzz;
 #[cfg(test)]
 mod install;
 #[cfg(test)]
+mod messages;
+#[cfg(test)]
 mod mutants;
 #[cfg(test)]
 mod project;

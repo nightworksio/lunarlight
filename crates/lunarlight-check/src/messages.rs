@@ -1,0 +1,255 @@
+//! The messages tier: what a project says to people, in every language it
+//! is said in, held to its catalogs.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use lunarlight_catalog::{Catalog, Code, Finding as Found, Limits, SETTINGS, check};
+use lunarlight_doctor::{Finding, Report};
+
+use crate::Tools;
+use crate::checks::{failed, missing};
+use crate::tools::Ran;
+
+/// What the messages tier does with which catalogs.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Messages {
+    /// Whether the code of the messages is written where it is not what
+    /// they are written as, and not only named.
+    pub write: bool,
+    /// Whether work a translator has yet to do fails the tier, for a
+    /// release that is to be whole in every language.
+    pub strict: bool,
+    /// The directories of the catalogs, relative to the directory checked,
+    /// or none for every `messages` directory git knows that has a
+    /// `catalog.toml`.
+    pub directories: Vec<String>,
+}
+
+/// The messages tier over the project `tools` run in: each catalog read
+/// and checked by `lunarlight-catalog`, and the code its settings name held
+/// to what its messages are written as. Each catalog is a check of its own.
+#[must_use]
+pub fn messages(tools: &Tools, messages: &Messages) -> Report {
+    let mut report = Report::new("lunarlight-check messages");
+    let catalogs = match catalogs(tools, &messages.directories) {
+        Ok(catalogs) => catalogs,
+        Err(unlisted) => {
+            report.push("messages", "The catalogs", *unlisted);
+            return report;
+        }
+    };
+    if catalogs.is_empty() {
+        let none = "git knows no messages/catalog.toml in the project";
+        report.push("messages", "The catalogs", Finding::skip(none));
+    }
+    let project = project(tools);
+    for (directory, files) in &catalogs {
+        let place = tools.directory().join(directory);
+        let held = held(&project, &place, files, messages);
+        report.push(
+            "messages",
+            directory.as_str(),
+            held.unwrap_or_else(|broken| *broken),
+        );
+    }
+    report
+}
+
+/// The directory of the repository `tools` run in, with every link in its path
+/// followed: a catalog may be of one crate of it, and its code in another
+/// package.
+fn project(tools: &Tools) -> PathBuf {
+    let top = tools.run("git", &["rev-parse", "--show-toplevel"]);
+    let top = top.filter(Ran::passed);
+    let top = top.map_or_else(
+        || tools.directory().to_path_buf(),
+        |ran| PathBuf::from(ran.stdout().trim_end_matches(['\r', '\n'])),
+    );
+    top.canonicalize().unwrap_or(top)
+}
+
+/// The files of each catalog, by its directory: of each of `named`, or of
+/// every one git knows. A file that is new and not ignored is known too, so
+/// a catalog is checked before it is committed.
+fn catalogs(
+    tools: &Tools,
+    named: &[String],
+) -> Result<BTreeMap<String, Vec<String>>, Box<Finding>> {
+    let mut words = [
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let mut catalogs = BTreeMap::new();
+    if named.is_empty() {
+        words.push(":(glob)**/messages/*.toml".to_owned());
+    }
+    for directory in named {
+        // git names a file without the `./` it was asked for with.
+        let directory = directory.trim_start_matches("./").trim_end_matches('/');
+        words.push(format!(":(glob){directory}/*.toml"));
+        catalogs.insert(directory.to_owned(), Vec::new());
+    }
+    let Some(ran) = tools.run("git", &words) else {
+        return Err(Box::new(missing("git", "The catalogs")));
+    };
+    if !ran.passed() {
+        let unlisted = Finding::fail(
+            "git cannot list the project's catalogs",
+            "no message is checked",
+            "run the check in a git repository",
+        );
+        return Err(Box::new(failed(unlisted, &ran)));
+    }
+    let files = ran
+        .stdout()
+        .split('\0')
+        .filter_map(|file| file.rsplit_once('/'));
+    for (directory, name) in files {
+        let known: &mut Vec<String> = catalogs.entry(directory.to_owned()).or_default();
+        known.push(name.to_owned());
+    }
+    if named.is_empty() {
+        catalogs.retain(|_, files| files.iter().any(|name| name == SETTINGS));
+    }
+    Ok(catalogs)
+}
+
+/// What is said of the catalog in the directory `place` of the repository in
+/// `project`, whose files are `names`: that it holds, or else why it does not.
+fn held(
+    project: &Path,
+    place: &Path,
+    names: &[String],
+    messages: &Messages,
+) -> Result<Finding, Box<Finding>> {
+    let mut files = Vec::new();
+    for name in names {
+        let text = std::fs::read_to_string(place.join(name))
+            .map_err(|error| unread(format!("{name}: {error}")))?;
+        files.push((name.as_str(), text));
+    }
+    let files = files.iter().map(|(name, text)| (*name, text.as_str()));
+    let catalog = Catalog::read(files, Limits::new()).map_err(|error| unread(error.to_string()))?;
+    let codes = catalog.code().map_err(|found| {
+        let faulty = Finding::fail(
+            format!("{} of what the catalog says is wrong", counted(found.len())),
+            "a person would be told something else than was meant, or nothing",
+            "correct each place named",
+        );
+        Box::new(faulty.shown("found", listed(&found)))
+    })?;
+    code(project, place, &codes, messages.write)?;
+    let left: Vec<Found> = check(&catalog);
+    if left.is_empty() {
+        return Ok(Finding::ok("every message holds in every language"));
+    }
+    let what = format!("{} left to a translator", counted(left.len()));
+    let means = "each is shown in English until it is done";
+    let todo = "translate what is missing or stale, and have a reader of the language approve it";
+    let said = if messages.strict {
+        Finding::fail(what, means, todo)
+    } else {
+        Finding::warn(what, means, todo)
+    };
+    Ok(said.shown("found", listed(&left)))
+}
+
+/// The files beside the catalog in `place` held to `codes`, or written as
+/// them where `write` says so.
+///
+/// A catalog names the files it is written to, and one may come from a
+/// stranger's branch. So nothing outside `project` is read or written, and
+/// nothing is written over but what was written from a catalog, or is empty.
+fn code(project: &Path, place: &Path, codes: &[Code], write: bool) -> Result<(), Box<Finding>> {
+    // A catalog's settings name a file from the directory above it.
+    let home = place.parent().unwrap_or(place);
+    let mut other = Vec::new();
+    for code in codes {
+        let file = home.join(code.file());
+        if !is_within(project, &file) {
+            let outside = Finding::fail(
+                "the catalog names a file of code that is not the project's",
+                "the file is neither read nor written",
+                "name a file of the repository that is no link, from the directory above the catalog",
+            );
+            return Err(Box::new(outside.shown("file", code.file())));
+        }
+        let held = std::fs::read(&file).ok();
+        if held.as_deref() == Some(code.text().as_bytes()) {
+            continue;
+        }
+        if write {
+            let held = held.unwrap_or_default();
+            if !held.is_empty() && !Code::is_written(&String::from_utf8_lossy(&held)) {
+                let theirs = Finding::fail(
+                    "a file the code of the messages goes to was not written from a catalog",
+                    "it is left as it is, and the code is not written",
+                    "name another file in catalog.toml, or empty this one if nobody needs it",
+                );
+                return Err(Box::new(theirs.shown("file", code.file())));
+            }
+            std::fs::write(&file, code.text()).map_err(|error| {
+                let unwritten = Finding::fail(
+                    "the code of the messages cannot be written",
+                    "the code says something else than the catalog",
+                    "make the file one the command may write",
+                );
+                Box::new(unwritten.shown("error", format!("{}: {error}", code.file())))
+            })?;
+        } else {
+            other.push(code.file());
+        }
+    }
+    if other.is_empty() {
+        return Ok(());
+    }
+    let edited = Finding::fail(
+        "the code beside the catalog is not what its messages are written as",
+        "the program says something else than the catalog",
+        "run `lunarlight-check messages --write`, and commit what it writes",
+    );
+    Err(Box::new(edited.shown("files", other.join("\n"))))
+}
+
+/// Whether `file` is one below `project`, a directory with no link in its path:
+/// it is no link itself, and its directory leads there with every link in it
+/// followed.
+fn is_within(project: &Path, file: &Path) -> bool {
+    // Nothing can be written where there is no directory.
+    let leads = |directory: &Path| {
+        let real = directory.canonicalize().ok();
+        real.is_none_or(|real| real.starts_with(project))
+    };
+    !file.is_symlink() && file.parent().is_some_and(leads)
+}
+
+/// Why a catalog is not read, which `error` says.
+fn unread(error: String) -> Box<Finding> {
+    let unread = Finding::fail(
+        "the catalog cannot be read",
+        "none of its messages is checked",
+        "correct the file where it says",
+    );
+    Box::new(unread.shown("error", error))
+}
+
+/// Each of `found` on a line of its own.
+fn listed(found: &[Found]) -> String {
+    let lines: Vec<String> = found.iter().map(ToString::to_string).collect();
+    lines.join("\n")
+}
+
+/// `count` places, as a sentence begins with them.
+fn counted(count: usize) -> String {
+    match count {
+        1 => "1 place".to_owned(),
+        _ => format!("{count} places"),
+    }
+}

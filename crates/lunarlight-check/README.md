@@ -127,6 +127,29 @@ component's directory, each once and at least one, and every one passed,
 as vectors/README.md says a runner must report. The directory is
 `vectors` where none is named. Each component is a check of its own.
 
+## messages
+
+```text
+lunarlight-check messages [--write] [--strict] [-- <directory>...]
+```
+
+What the project says to people, in every language: each catalog
+`lunarlight-catalog` reads, a `messages` directory with a
+`catalog.toml`, or each directory named after `--`.
+
+It fails where a message is not `MessageFormat` 2, lacks a plural of its
+language, or has other arguments than it declares or its English has,
+and where an id is retired and said again. It fails too where the code
+beside the catalog is not what its messages are written as, which
+`--write` writes. It writes no file outside the repository, none through
+a link, and none over a file that was not written from a catalog.
+
+A message that is stale, not translated or not approved is a warning,
+since it is shown in English until it is done. `--strict` makes it a
+failure, for a release that is to be whole.
+
+It names each catalog a check of its own, and needs git alone.
+
 ## install
 
 ```text
@@ -217,8 +240,8 @@ It exits 1 where a check failed and 0 where none did, and 2 where it
 could not look, or could not write what it found: an argument it cannot
 read, a manifest it cannot read, or a summary or log it cannot write.
 
-It is a program above every layer of components, and names `ci` and
-`doctor`. Reaching the host is its purpose: it reads its arguments, its
+It is a program above every layer of components, and names `ci`,
+`doctor` and `catalog`. Reaching the host is its purpose: it reads its arguments, its
 environment and the manifest, starts the tools, each with the PATH it
 was found on, and writes the summary and the log.
 

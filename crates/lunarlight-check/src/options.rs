@@ -2,7 +2,7 @@
 
 use lunarlight_named::{Budget, nearest};
 
-use crate::{Coverage, Fuzz, History, Install, Mutants, Smoke, Test, Vectors};
+use crate::{Coverage, Fuzz, History, Install, Messages, Mutants, Smoke, Test, Vectors};
 
 /// How the command is written: the options every tier takes, then each
 /// tier's own.
@@ -16,10 +16,11 @@ pub const USAGE: &str =
   supply-chain
   secrets [--log-opts <options>]
   vectors --runner <command> [--directory <directory>] -- <component>...
+  messages [--write] [--strict] [-- <directory>...]
   install -- <tool>...";
 
 /// The tiers this checks.
-const TIERS: [&str; 9] = [
+const TIERS: [&str; 10] = [
     "smoke",
     "test",
     "coverage",
@@ -28,6 +29,7 @@ const TIERS: [&str; 9] = [
     "supply-chain",
     "secrets",
     "vectors",
+    "messages",
     "install",
 ];
 
@@ -70,6 +72,8 @@ pub enum Tier {
     History(History),
     /// The project's runner held to the shared vectors.
     Vectors(Vectors),
+    /// What the project says to people, held to its catalogs.
+    Messages(Messages),
     /// No tier: the tools the tiers run, installed at their pins.
     Install(Install),
 }
@@ -90,6 +94,7 @@ impl Tier {
             "supply-chain" => Some(Self::SupplyChain),
             "secrets" => Some(Self::History(History::default())),
             "vectors" => Some(Self::Vectors(Vectors::default())),
+            "messages" => Some(Self::Messages(Messages::default())),
             "install" => Some(Self::Install(Install { tools: Vec::new() })),
             _ => None,
         }
@@ -107,6 +112,7 @@ impl Tier {
             Self::SupplyChain => "supply-chain",
             Self::History(_) => "secrets",
             Self::Vectors(_) => "vectors",
+            Self::Messages(_) => "messages",
             Self::Install(_) => "install",
         }
     }
@@ -122,6 +128,7 @@ impl Tier {
             Self::SupplyChain => &[],
             Self::History(_) => &["--log-opts"],
             Self::Vectors(_) => &["--runner", "--directory", "--"],
+            Self::Messages(_) => &["--write", "--strict", "--"],
         }
     }
 
@@ -158,6 +165,8 @@ impl Tier {
             (Self::Vectors(vectors), "--directory") => {
                 vectors.directory = file(option, words.next())?;
             }
+            (Self::Messages(messages), "--write") => messages.write = true,
+            (Self::Messages(messages), "--strict") => messages.strict = true,
             (Self::Fuzz(fuzz), "--seconds") => fuzz.seconds = seconds(words.next())?,
             (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit(words.next())?),
             (Self::Mutants(mutants), "--base") => mutants.base = Some(commit(words.next())?),
@@ -186,6 +195,7 @@ impl Tier {
             Self::Coverage(coverage) => coverage.commands = rest,
             Self::Mutants(mutants) => mutants.command = rest,
             Self::Vectors(vectors) => vectors.components = rest,
+            Self::Messages(messages) => messages.directories = rest,
             Self::Install(install) => install.tools = rest,
         }
         Ok(())
@@ -196,7 +206,8 @@ impl Tier {
 /// or why they cannot be read, the usage with it. The first is the tier.
 /// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
 /// each is one of the project's own commands, and for `mutants` they are
-/// the words of the one command, and for `vectors` each is a component.
+/// the words of the one command, for `vectors` each is a component, and for `messages` each is the
+/// directory of a catalog.
 /// `vectors` is handed its runner and at least one component, and
 /// `install` at least one tool, each a word after `--`. A tier or an option there is not is refused with
 /// the one it most likely meant, where one is near it.

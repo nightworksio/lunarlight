@@ -163,8 +163,10 @@ lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <fi
 ```
 
 The tiers are `smoke`, `test`, `coverage`, `mutants`, `fuzz`,
-`supply-chain`, `secrets` and `vectors`, and `install` sets up the tools
-they need. [The CI guide](../guides/ci-baseline.md) shows a project's
+`supply-chain`, `secrets`, `vectors` and `messages`, and `install` sets up the tools
+they need.
+
+[The CI guide](../guides/ci-baseline.md) shows a project's
 workflows calling them, and [the release train](../guides/release-train.md)
 how a release is cut from the newest green commit. See the
 [crate README](../../crates/lunarlight-check/README.md).

@@ -13,6 +13,8 @@
 # where it parts from the default branch. The vectors tier needs the project's runner, so it is a
 # step a project adds to a job of its own:
 #   lunarlight-check vectors --runner "<runner>" -- <component>...
+# So is the messages tier, of a project that keeps catalogs of its messages:
+#   lunarlight-check messages
 name: lunarlight-check
 
 on:

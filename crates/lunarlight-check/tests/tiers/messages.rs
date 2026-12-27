@@ -1,0 +1,222 @@
+//! `lunarlight-check messages`.
+
+use crate::project::{Answer, Project};
+
+const SETTINGS: &str =
+    "prefix = \"acme\"\n\n[[written]]\nlanguage = \"rust\"\nfile = \"src/messages.rs\"\n";
+const ENGLISH: &str = "[closed]\nnote = \"On the door.\"\nmessage = \"it is closed\"\n";
+const DUTCH: &str = "[closed]\nmessage = \"het is gesloten\"\nstate = \"reviewed\"\nsource = \"858ab065acb4faaf\"\n";
+
+/// A project with one catalog, in Dutch as `dutch`, and its code written.
+fn project(name: &str, dutch: &str) -> Project {
+    let project = Project::new(name);
+    project.write("shop/messages/catalog.toml", SETTINGS);
+    project.write("shop/messages/en.toml", ENGLISH);
+    project.write("shop/messages/nl.toml", dutch);
+    project.write("shop/src/messages.rs", "");
+    let written = project.run(&["messages", "--write"], &[]);
+    assert_eq!(written.code, 0, "{}", written.out);
+    project
+}
+
+/// Holds `answer` to its code, and to what it says.
+fn says(answer: &Answer, code: u8, said: &[&str]) {
+    assert_eq!(
+        (answer.code, answer.err.as_str()),
+        (code, ""),
+        "{}",
+        answer.out
+    );
+    for one in said {
+        assert!(answer.out.contains(one), "{one}: {}", answer.out);
+    }
+}
+
+#[test]
+fn a_catalog_that_holds_is_found_and_its_code_is_written() {
+    let project = project("messages-held", DUTCH);
+    let code = project.read("shop/src/messages.rs");
+    assert!(code.contains("pub(crate) const fn closed() -> Message<'static> {"));
+    let answer = project.run(&["messages"], &[]);
+    says(
+        &answer,
+        0,
+        &["shop/messages", "every message holds in every language"],
+    );
+}
+
+#[test]
+fn code_that_says_something_else_fails_by_its_file() {
+    let project = project("messages-code", DUTCH);
+    project.write("shop/src/messages.rs", "// edited by hand\n");
+    let answer = project.run(&["messages"], &[]);
+    let broken = "the code beside the catalog is not what its messages are written as";
+    says(&answer, 1, &[broken, "src/messages.rs"]);
+    assert_eq!(project.read("shop/src/messages.rs"), "// edited by hand\n");
+}
+
+#[test]
+fn a_fault_fails_and_names_each_place() {
+    let fault = DUTCH.replace("gesloten", "{$when}");
+    let project = Project::new("messages-fault");
+    project.write("shop/messages/catalog.toml", SETTINGS);
+    project.write("shop/messages/en.toml", ENGLISH);
+    project.write("shop/messages/nl.toml", &fault);
+    let answer = project.run(&["messages", "--write"], &[]);
+    let place = "nl.toml: acme.closed: unknown argument \"when\"";
+    says(
+        &answer,
+        1,
+        &["1 place of what the catalog says is wrong", place],
+    );
+}
+
+#[test]
+fn what_is_left_to_a_translator_warns_and_fails_where_that_is_asked() {
+    let dutch = DUTCH.replace("reviewed", "draft").replace("858a", "0000");
+    let project = project("messages-left", &dutch);
+    let answer = project.run(&["messages"], &[]);
+    let draft = "nl.toml: acme.closed: no reader of the language has approved it";
+    says(&answer, 0, &["2 places left to a translator", draft]);
+    let answer = project.run(&["messages", "--strict"], &[]);
+    says(&answer, 1, &["2 places left to a translator", draft]);
+}
+
+#[test]
+fn a_directory_that_is_named_is_the_one_checked() {
+    let project = project("messages-named", DUTCH);
+    project.write("other/words/en.toml", ENGLISH);
+    let answer = project.run(&["messages", "--", "other/words/"], &[]);
+    let lacking = "catalog.toml: the catalog has no such file";
+    says(
+        &answer,
+        1,
+        &["other/words", "the catalog cannot be read", lacking],
+    );
+    assert!(!answer.out.contains("shop/messages"), "{}", answer.out);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_fails_its_catalog() {
+    let project = project("messages-gone", DUTCH);
+    project.commit("a catalog");
+    std::fs::remove_file(project.root.join("shop/messages/nl.toml")).unwrap();
+    let answer = project.run(&["messages"], &[]);
+    says(&answer, 1, &["the catalog cannot be read", "nl.toml: "]);
+}
+
+#[test]
+fn code_that_cannot_be_written_fails() {
+    let project = Project::new("messages-unwritten");
+    let settings = SETTINGS.replace("src/messages.rs", "gone/messages.rs");
+    project.write("shop/messages/catalog.toml", &settings);
+    project.write("shop/messages/en.toml", ENGLISH);
+    let answer = project.run(&["messages", "--write"], &[]);
+    let broken = "the code of the messages cannot be written";
+    says(&answer, 1, &[broken, "gone/messages.rs: "]);
+}
+
+#[test]
+fn a_project_with_no_catalog_has_nothing_to_check() {
+    let project = Project::new("messages-none");
+    // A table of another tool's, beside no catalog.toml.
+    project.write("web/messages/en.toml", ENGLISH);
+    let answer = project.run(&["messages"], &[]);
+    says(
+        &answer,
+        0,
+        &["git knows no messages/catalog.toml in the project"],
+    );
+}
+
+#[test]
+fn without_git_no_catalog_is_known() {
+    let project = Project::new("messages-no-git");
+    let bin = project.root.join(".bin").display().to_string();
+    let answer = project.run_on(&bin, &["messages"], &[]);
+    says(&answer, 1, &["git is on no directory of the PATH"]);
+    project.tool("git", "echo 'not a repository' >&2; exit 128");
+    let answer = project.run(&["messages"], &[]);
+    let unlisted = "git cannot list the project's catalogs";
+    says(&answer, 1, &[unlisted, "not a repository"]);
+}
+
+/// A project whose catalog has its code written to `file`.
+fn aimed(name: &str, file: &str) -> Project {
+    let project = Project::new(name);
+    let settings = SETTINGS.replace("src/messages.rs", file);
+    project.write("shop/messages/catalog.toml", &settings);
+    project.write("shop/messages/en.toml", ENGLISH);
+    project
+}
+
+const OUTSIDE: &str = "the catalog names a file of code that is not the project's";
+
+#[test]
+fn no_file_outside_the_project_is_written() {
+    let project = aimed("messages-outside", "../../messages-outside.rs");
+    let beside = project.root.with_file_name("messages-outside.rs");
+    let _ = std::fs::remove_file(&beside);
+    let answer = project.run(&["messages", "--write"], &[]);
+    says(&answer, 1, &[OUTSIDE, "../../messages-outside.rs"]);
+    assert!(!beside.exists());
+    // An absolute path is one from nowhere in the project.
+    let project = aimed("messages-absolute", &beside.display().to_string());
+    says(&project.run(&["messages", "--write"], &[]), 1, &[OUTSIDE]);
+    assert!(!beside.exists());
+    let project = aimed("messages-root", "/");
+    says(&project.run(&["messages", "--write"], &[]), 1, &[OUTSIDE]);
+}
+
+/// Code goes to another package of the same repository.
+#[test]
+fn a_file_beside_the_crate_is_the_project_s() {
+    let project = aimed("messages-beside", "../web/messages.rs");
+    project.write("web/messages.rs", "");
+    says(&project.run(&["messages", "--write"], &[]), 0, &[]);
+    assert!(project.read("web/messages.rs").contains("fn closed()"));
+}
+
+#[test]
+fn nothing_is_written_through_a_link() {
+    let project = aimed("messages-link", "src/messages.rs");
+    let beside = project.root.with_file_name("messages-linked");
+    let _ = std::fs::remove_dir_all(&beside);
+    std::fs::create_dir_all(&beside).unwrap();
+    std::os::unix::fs::symlink(&beside, project.root.join("shop/src")).unwrap();
+    says(&project.run(&["messages", "--write"], &[]), 1, &[OUTSIDE]);
+    assert!(!beside.join("messages.rs").exists());
+    std::fs::remove_file(project.root.join("shop/src")).unwrap();
+    project.write("shop/src/other.rs", "");
+    let link = project.root.join("shop/src/messages.rs");
+    std::os::unix::fs::symlink(beside.join("messages.rs"), link).unwrap();
+    says(&project.run(&["messages", "--write"], &[]), 1, &[OUTSIDE]);
+    assert!(!beside.join("messages.rs").exists());
+}
+
+#[test]
+fn a_file_somebody_wrote_is_not_written_over() {
+    let project = aimed("messages-theirs", "src/lib.rs");
+    project.write("shop/src/lib.rs", "// mine\n");
+    let answer = project.run(&["messages", "--write"], &[]);
+    let theirs = "a file the code of the messages goes to was not written from a catalog";
+    says(&answer, 1, &[theirs, "src/lib.rs"]);
+    assert_eq!(project.read("shop/src/lib.rs"), "// mine\n");
+}
+
+/// One that was written, and edited since, is written again.
+#[test]
+fn code_that_was_edited_is_written_again() {
+    let project = project("messages-again", DUTCH);
+    let code = project.read("shop/src/messages.rs");
+    project.write("shop/src/messages.rs", &code.replace("closed", "open"));
+    says(&project.run(&["messages", "--write"], &[]), 0, &[]);
+    assert_eq!(project.read("shop/src/messages.rs"), code);
+}
+
+#[test]
+fn a_directory_is_the_same_named_from_here() {
+    let project = project("messages-here", DUTCH);
+    let answer = project.run(&["messages", "--", "./shop/messages/"], &[]);
+    says(&answer, 0, &["every message holds in every language"]);
+}
