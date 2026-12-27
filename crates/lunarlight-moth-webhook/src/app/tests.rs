@@ -9,6 +9,7 @@ use lunarlight_json::{New, Node};
 use lunarlight_moth::{Runs, TestHost};
 use lunarlight_queue::{Envelope, Message, MessageId, Unfit};
 use lunarlight_rand::Undrawn;
+use lunarlight_schedule::Schedule;
 use lunarlight_secret::Secret;
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::schedule::utc;

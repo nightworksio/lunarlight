@@ -12,7 +12,7 @@ use lunarlight_moth::{
     Answered, App, Before, Extract, Hold, Incoming, JobError, Need, Refusal, Wiring,
 };
 use lunarlight_rand::Random;
-use lunarlight_schedule::Schedule;
+use lunarlight_schedule::When;
 use lunarlight_store::Sql;
 use lunarlight_webhook_sender::{Subscribers, Webhooks};
 
@@ -23,10 +23,10 @@ pub const JOB: &str = "webhooks";
 /// What an application gains with this crate: its webhooks, sent.
 pub trait AppWebhooks: Sized {
     /// The application, sending `webhooks`: their tables are made as it
-    /// starts, what is due is sent from the job [`JOB`] each time `schedule`
-    /// fires, and a handler takes them as [`Sending`].
+    /// starts, what is due is sent from the job [`JOB`] at each instant of
+    /// `when`, and a handler takes them as [`Sending`].
     ///
-    /// The schedule is how long a webhook waits at most before its first
+    /// The time between two is how long a webhook waits at most before its first
     /// try, and each minute is what every host fires. An application that
     /// would send one sooner calls
     /// [`run`](lunarlight_webhook_sender::Webhooks::run) itself, after the
@@ -39,7 +39,7 @@ pub trait AppWebhooks: Sized {
     fn run_webhooks<N, H, R, S, C, D>(
         self,
         webhooks: Arc<Webhooks<N, H, R, S, C, D>>,
-        schedule: Schedule,
+        when: impl Into<When>,
     ) -> Result<Self, JobError>
     where
         N: Subscribers + Send + 'static,
@@ -54,7 +54,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWebhooks for App<A, Holding> {
     fn run_webhooks<N, H, R, S, C, D>(
         self,
         webhooks: Arc<Webhooks<N, H, R, S, C, D>>,
-        schedule: Schedule,
+        when: impl Into<When>,
     ) -> Result<Self, JobError>
     where
         N: Subscribers + Send + 'static,
@@ -67,7 +67,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWebhooks for App<A, Holding> {
         let laid = Arc::clone(&webhooks);
         self.before(Beside(Arc::clone(&webhooks)))
             .starting(JOB, async move { laid.lay_out().await })
-            .schedule(JOB, schedule, move |_, _| {
+            .schedule(JOB, when, move |_, _| {
                 let webhooks = Arc::clone(&webhooks);
                 async move { webhooks.run().await.map(drop) }
             })
