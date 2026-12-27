@@ -110,6 +110,7 @@ let server = Server::new().connections(connections);
 |---|---|---|
 | `most` | 512 connections at a time | the process may open more than 1,024 files |
 | `held` | 256 streams and WebSockets | the application is mostly these; raise `most` too |
+| `per_client` | no limit | clients reach the process with no proxy in front |
 | `head` | 30 s to send a head, or idle | your proxy keeps idle connections longer |
 | `body` | 30 s for a whole body | you raise `Limits::body`; a body [read in pieces](large-bodies.md) has bounds of its own |
 | `stalled` | 30 s with nothing read | clients pause for longer |
@@ -121,9 +122,27 @@ let server = Server::new().connections(connections);
 When every place is taken, the next connection waits. One stream or
 WebSocket more than `held` is answered `503`. The host's log says both.
 
-Put a proxy that limits each client in front of a process on the
-internet. The server has no limit for each address, so one client that
-keeps connecting could take every place.
+Without `per_client`, one client that keeps connecting can take every
+place. Set it where clients reach the process themselves:
+
+<!-- from: crates/lunarlight-moth-tokio/src/clients.rs -->
+
+```rust
+let mut connections = Connections::new();
+connections.per_client = Some(PerClient::new(twenty));
+let server = Server::new().connections(connections);
+```
+
+A client is an IPv4 address or a `/64` of IPv6, and what it opens past its
+places is closed at once. Many people may share one address, so leave room.
+The log says that a client was refused, and names its address or its network,
+so that you can block it: treat the log as holding who visited.
+
+Behind a proxy, use the proxy's own limit, which costs the process nothing.
+`per_client` works there too, once `App::trusting` names the proxy: each
+request then counts for the client the proxy names, and one more is
+answered `429`. Leave it off behind a proxy you have not named, as every
+client would share one's places.
 
 ### Behind a proxy
 

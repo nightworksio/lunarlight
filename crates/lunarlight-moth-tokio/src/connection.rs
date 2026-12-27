@@ -13,18 +13,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use http::header::HOST;
-use http::{HeaderValue, Request};
+use http::{HeaderMap, HeaderValue, Request, Response};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
-use lunarlight_moth::{App, Hold, Level, Peer};
+use lunarlight_moth::{App, Hold, Level, Peer, Unserved};
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
 
-use crate::body::{Carrying, respond};
+use crate::body::{Carrying, Sent, respond};
+use crate::clients::{Clients, Crowding, Seat};
 use crate::connections::{Connections, Protocols, Terms};
 use crate::notes::Notes;
 use crate::open::Holding;
@@ -44,6 +45,8 @@ pub(crate) struct Serving<C, K: Hold> {
     terms: Terms,
     /// The places of what they hold open, a stream or a WebSocket each.
     held: Arc<Places>,
+    /// The clients that hold a place, where each is bounded.
+    clients: Option<Arc<Clients>>,
     /// Whether the process stops.
     told: watch::Receiver<bool>,
     notes: Notes,
@@ -62,9 +65,81 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             app,
             terms,
             held: Arc::new(Places::new(terms.connections.held)),
+            clients: terms
+                .connections
+                .per_client
+                .map(|bounds| Arc::new(Clients::new(bounds))),
             told,
             notes,
         }
+    }
+
+    /// The place `client` takes with a connection, where its places are
+    /// bounded and it is no proxy the application trusts.
+    ///
+    /// # Errors
+    ///
+    /// [`Crowding`] where it holds as many as it may.
+    pub(crate) fn arrived(&self, client: Option<IpAddr>) -> Result<Option<Seat>, Crowding> {
+        let (Some(clients), Some(client)) = (&self.clients, client) else {
+            return Ok(None);
+        };
+        if self.is_proxy(client) {
+            return Ok(None);
+        }
+        clients.seat(Peer::new(client), &self.notes).map(Some)
+    }
+
+    /// The place the client of a request of `headers` takes, where its places
+    /// are bounded and the request came through `peer`, a proxy the
+    /// application trusts, which names that client. A request the proxy sends
+    /// for itself, as it asks after the process's health, takes none.
+    ///
+    /// One that was passed on and names nobody that can be read is counted for
+    /// the proxy it is known by: its client may have written it so, to be
+    /// counted nowhere.
+    ///
+    /// # Errors
+    ///
+    /// [`Crowding`] where it holds as many as it may.
+    fn asked(&self, peer: Option<Peer>, headers: &HeaderMap) -> Result<Option<Seat>, Crowding> {
+        let (Some(clients), Some(proxies), Some(peer)) = (&self.clients, self.app.proxies(), peer)
+        else {
+            return Ok(None);
+        };
+        let client = proxies.client(peer, headers);
+        let own = self.is_proxy(client.address()) && !proxies.passed_on(headers);
+        if own || !self.is_proxy(peer.address()) {
+            return Ok(None);
+        }
+        clients.seat(client, &self.notes).map(Some)
+    }
+
+    /// Whether `address` is a proxy's the application trusts.
+    fn is_proxy(&self, address: IpAddr) -> bool {
+        self.app
+            .proxies()
+            .is_some_and(|proxies| proxies.hold(address))
+    }
+
+    /// The answer to `request`, which `peer` sent, over the connection
+    /// `carrying` is of: the application's, unless its client holds as many
+    /// places as it may.
+    async fn answered(
+        &self,
+        peer: Option<Peer>,
+        mut request: Request<Incoming>,
+        mut carrying: Carrying,
+    ) -> Response<Sent> {
+        let Ok(seat) = self.asked(peer, request.headers()) else {
+            return Unserved::Crowding.response().map(Sent::whole);
+        };
+        carrying.seat = seat.map(Arc::new);
+        if let Some(peer) = peer {
+            request.extensions_mut().insert(peer);
+        }
+        hosted(&mut request);
+        respond(&self.app, request, &carrying).await
     }
 
     /// Serves `stream`, the connection `client` made, until it ends: each
@@ -73,9 +148,14 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     ///
     /// A connection upgraded to a WebSocket is handed back once its `101`
     /// is sent, and served on here, so that the process's stop waits for it
-    /// as for any other, and in the one `place` the connection has.
-    pub(crate) async fn carry<S>(self: Arc<Self>, stream: S, client: Option<IpAddr>, place: Place)
-    where
+    /// as for any other, and in the one `place` the connection has, of the
+    /// process and of its client.
+    pub(crate) async fn carry<S>(
+        self: Arc<Self>,
+        stream: S,
+        client: Option<IpAddr>,
+        place: (Place, Option<Seat>),
+    ) where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let carrying = Carrying::new(
@@ -85,14 +165,10 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             self.notes.clone(),
         );
         let carried = carrying.clone();
-        let (app, peer) = (Arc::clone(&self.app), client.map(Peer::new));
-        let service = service_fn(move |mut request: Request<Incoming>| {
-            let (app, carrying) = (Arc::clone(&app), carrying.clone());
-            if let Some(peer) = peer {
-                request.extensions_mut().insert(peer);
-            }
-            hosted(&mut request);
-            async move { Ok::<_, Infallible>(respond(&app, request, &carrying).await) }
+        let (serving, peer) = (Arc::clone(&self), client.map(Peer::new));
+        let service = service_fn(move |request: Request<Incoming>| {
+            let (serving, carrying) = (Arc::clone(&serving), carrying.clone());
+            async move { Ok::<_, Infallible>(serving.answered(peer, request, carrying).await) }
         });
         let io = TokioIo::new(Stalling::new(stream, self.terms.connections.stalled));
         match self.terms.connections.protocols {

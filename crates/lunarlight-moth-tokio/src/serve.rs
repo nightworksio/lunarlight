@@ -163,8 +163,13 @@ pub(crate) async fn serve<C, K, L>(
         let accepted = first(stop.as_mut(), listener.accept()).await;
         match accepted {
             Raced::One(()) => break,
+            // One whose client holds as many as it may is closed as it is
+            // dropped here, with nothing read of it.
             Raced::Other(Ok((stream, client))) => {
-                connections.spawn(Arc::clone(&serving).carry(stream, client, place));
+                if let Ok(seat) = serving.arrived(client) {
+                    let place = (place, seat);
+                    connections.spawn(Arc::clone(&serving).carry(stream, client, place));
+                }
             }
             Raced::Other(Err(error)) => {
                 if let Some(count) = unaccepted.due() {

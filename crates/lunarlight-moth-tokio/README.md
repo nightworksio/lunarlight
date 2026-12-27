@@ -70,8 +70,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   client has thirty seconds to send a request's head, which is how long a
   connection stays idle too, and thirty to send its body; one that reads
   nothing of its answer for thirty is let go of. A connection is kept for
-  five minutes, and for as long as it holds a stream or a WebSocket. How
-  many places one client takes is the proxy's in front to limit.
+  five minutes, and for as long as it holds a stream or a WebSocket.
+- **It bounds the places of one client** where `PerClient` is set, and
+  leaves it to the proxy in front otherwise. A client is an IPv4 address or
+  a network of IPv6, and past its bound a connection is closed as it is
+  accepted. Behind a proxy the application trusts, each request counts for
+  the client the proxy names, and one more is answered `429`.
 - **It puts the client beside each request**, a `lunarlight_moth::Peer`:
   the address that connected, or, where `Config` or `App::trusting`
   names the proxies in front of the process, the client they name in the
@@ -135,8 +139,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   settings, so that one error tells of both; `Backend`, its database,
   and `Unaddressed`, why an address names none; `Polling`, how its
   queues are polled.
-- `Connections`, how the connections of its clients are held, and
-  `Protocols`, what they may speak; `trusted_proxies`, the
+- `Connections`, how the connections of its clients are held,
+  `PerClient`, how many places one may take, and `Protocols`, what
+  they may speak; `trusted_proxies`, the
   proxies in front of the process.
 - `Host`, the process opened, with what it hands an application:
   `Store`, its database behind the store's `Sql` port, a key-value

@@ -50,6 +50,8 @@ lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 # The error a WebSocket's work is told its socket broke off with.
 lunarlight-http.workspace = true
+# The network a client's address is counted by.
+lunarlight-ip.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }

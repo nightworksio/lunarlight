@@ -22,6 +22,7 @@ use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
+use crate::clients::Seat;
 use crate::notes::Notes;
 use crate::open::{Holding, Open};
 use crate::places::{Place, Places};
@@ -45,6 +46,9 @@ pub(crate) struct Carrying {
     /// The work over the socket the connection was upgraded to, where it
     /// was.
     pub(crate) socket: Arc<Mutex<Option<Boxed<'static, ()>>>>,
+    /// The place the client of the one request it is handed with holds, where
+    /// a proxy named that client and its places are bounded.
+    pub(crate) seat: Option<Arc<Seat>>,
     pub(crate) notes: Notes,
 }
 
@@ -64,6 +68,7 @@ impl Carrying {
             holding: Holding::none(),
             held,
             socket: Arc::default(),
+            seat: None,
             notes,
         }
     }
@@ -192,7 +197,7 @@ fn carried(
             let streamed = Sent::Streamed {
                 writing: events.writing(TokioTimer),
                 stop: Box::pin(stopped(carrying.told.clone())),
-                _kept: (carrying.holding.open(), held),
+                _kept: (carrying.holding.open(), held, carrying.seat.clone()),
             };
             response.map(|_| streamed)
         }
@@ -201,10 +206,10 @@ fn carried(
                 return crowded();
             };
             let told = carrying.told.clone();
-            let notes = carrying.notes.clone();
+            let (notes, seat) = (carrying.notes.clone(), carrying.seat.clone());
             let work = async move {
                 served(upgrade, accepted, told, place, notes).await;
-                drop(held);
+                drop((held, seat));
             };
             *carrying
                 .socket
@@ -220,7 +225,7 @@ fn carried(
             };
             let sent = Sent::Written {
                 writing: pieces.writing(TokioTimer),
-                _kept: kept,
+                _kept: (kept, carrying.seat.clone()),
             };
             response.map(|_| sent)
         }
@@ -273,15 +278,15 @@ pub(crate) enum Sent {
         writing: Writing,
         stop: Boxed<'static, ()>,
         /// What keeps the connection past its life until the stream ends,
-        /// and the stream's place among those held.
-        _kept: (Open, Place),
+        /// the stream's place among those held, and its client's.
+        _kept: (Open, Place, Option<Arc<Seat>>),
     },
     /// A body its handler writes piece by piece, a frame each.
     Written {
         writing: PiecesWriting,
         /// What keeps the connection past its life until the answer ends, or
-        /// its time is over.
-        _kept: Open,
+        /// its time is over, and its client's place.
+        _kept: (Open, Option<Arc<Seat>>),
     },
 }
 

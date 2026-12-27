@@ -265,6 +265,7 @@ each is the application's code to set and no variable of the environment.
 |---|---|---|
 | `most` | 512 connections | the next one waits to be accepted |
 | `held` | 256 streams and WebSockets | one more is answered `503`, `crowded` |
+| `per_client` | none | a connection more is closed, a proxy's request answered `429`, `crowding` |
 | `head` | 30 seconds to send a head, or idle between two requests | closed, with no answer |
 | `body` | 30 seconds for the whole body | `408`, `late`, then closed |
 | `stalled` | 30 seconds in which a write makes no progress | closed |
@@ -283,10 +284,30 @@ each is the application's code to set and no variable of the environment.
 - **A line for each bound, once a minute at most.** Accepts that failed,
   a full process and streams refused are each said with a count where it
   tells more, as a client could otherwise fill the log.
-- **No limit for each address.** Behind a proxy every connection is the
-  proxy's, whichever client's requests it carries. A process with no proxy
-  in front can have each place taken by one client that keeps connecting,
-  so the proxy is to limit it.
+- **A limit for each client, off by default.** `PerClient` says how many
+  places one may hold. A client is an IPv4 address, or a network of IPv6, a
+  `/64` unless its length is set. What it holds is its connections, those of
+  a stream and a WebSocket among them. One more is closed as it is accepted,
+  before a byte is read or TLS begins.
+- **Behind a trusted proxy a request takes the place.** A connection of a
+  proxy the application trusts is not counted. Each request on it is, for
+  the client the proxy names, until it is answered, or what it is answered
+  piece by piece, its stream or its WebSocket ends. One more is answered `429` before its body is read.
+- **What a proxy asks for itself takes no place**: a request without the
+  header it names clients in. One that has the header, and names nobody that
+  can be read, counts for the proxy, as its client may have broken it.
+- **The log names who was refused.** A line at `warning`, once a while,
+  holds the last one's address, or the network of an IPv6 one, as an
+  operator cannot block a client it is not told.
+- **The clients remembered are bounded too**, 16,384 unless it is set,
+  before one is added. Only a client that holds a place is remembered, and
+  one past the bound is refused.
+- **Which of the two to use.** A process that clients reach themselves sets
+  `PerClient`, as nothing else stops one that keeps connecting from taking
+  each place. Behind a proxy the proxy's own limit comes first: it refuses
+  before a request costs this process anything, and it alone bounds how
+  slowly a client reads. An address the application does not know for a
+  proxy's would hold all of its clients to one's places.
 
 ## Cloudflare Workers
 

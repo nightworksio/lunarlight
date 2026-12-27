@@ -5,6 +5,8 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
+use crate::clients::PerClient;
+
 /// How many connections a process serves at a time, unless it is told: half
 /// of the 1,024 files a process may usually have open, which leaves the
 /// other half to its database, its files and the connections it makes.
@@ -60,12 +62,11 @@ pub(crate) const GRACE: Duration = Duration::from_secs(20);
 /// let server = Server::new().connections(connections);
 /// ```
 ///
-/// Together they let go of a client that is slow, silent or gone. None of
-/// them counts a client's connections: behind a proxy every client has the
-/// proxy's address, so a limit for each address would hold them all to
-/// one's. A process on the internet with no proxy in front can have every
-/// place taken by one client that keeps connecting: put a proxy before it
-/// that limits each client.
+/// Together they let go of a client that is slow, silent or gone, and none of
+/// them stops one client that keeps connecting from taking every place. A
+/// process on the internet with no proxy in front sets
+/// [`per_client`](Self::per_client). One behind a proxy has the proxy limit
+/// each client, which refuses it before it costs this process anything.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Connections {
@@ -91,6 +92,12 @@ pub struct Connections {
     /// minute at most. An application whose every client holds a WebSocket
     /// raises it, and `most` with it.
     pub held: u32,
+    /// How many places one client may hold at a time: as many as there are,
+    /// unless it is set. It is off by default because an address is not
+    /// always one client's: behind a proxy that `App::trusting` does not name
+    /// every client has the proxy's, and all of them would be held to one's
+    /// places.
+    pub per_client: Option<PerClient>,
     /// How long a client has to send a request's head, from when the
     /// connection could carry one to the head's last byte: thirty seconds
     /// unless it is set. A connection that has not sent one by then is
@@ -153,6 +160,7 @@ impl Connections {
         Self {
             most: MOST,
             held: HELD,
+            per_client: None,
             head: HEAD,
             body: BODY,
             stalled: STALLED,
@@ -210,6 +218,7 @@ mod tests {
         let connections = Connections::new();
         assert_eq!(connections.most.get(), 512);
         assert_eq!(connections.held, 256);
+        assert_eq!(connections.per_client, None);
         assert_eq!(connections.head, Duration::from_secs(30));
         assert_eq!(connections.body, Duration::from_secs(30));
         assert_eq!(connections.stalled, Duration::from_secs(30));
