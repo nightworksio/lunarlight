@@ -1,7 +1,10 @@
 // Why a calendar is not read or not written, by the name each reason has in every language, and the
 // words the Rust crate says it in.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
+import { onLine } from '@nightworksio/lunarlight-lines';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /** Why a calendar is not read or not written. */
 export type Reason =
@@ -27,62 +30,57 @@ export type Reason =
     | 'control';
 
 /** What each reason says, without where or how much, in the order the Rust crate declares them. */
-const WORDS: Readonly<Record<Reason, string>> = {
-    too_large: 'the file is larger than is read',
-    line_too_long: 'a line is longer than is read',
-    too_many_components: 'the file has more components than are read',
-    too_many_properties: 'the file has more properties than are read',
-    too_many_params: 'the file has more parameter values than are read',
-    too_deep: 'components nest deeper than is read',
-    not_text: 'a line is not UTF-8',
-    syntax: 'a line is not a content line',
-    unclosed: 'a component is not ended',
-    mismatched: 'an END ends no component begun',
-    outside: 'a property is outside every component',
-    empty: 'the file holds no calendar',
-    not_calendar: 'a component outside every other is not a VCALENDAR',
-    several: 'the file holds more than one calendar',
-    value: 'a value cannot be read or written as its type',
-    end_and_duration: 'an event has both an end and a duration',
-    zone: 'a time zone is neither defined nor known',
-    year: 'a time is outside the years 0 to 9999',
-    name: 'a name is not letters, digits and -',
-    control: 'a value holds a control character',
+const SAID: Readonly<Record<Reason, () => Message>> = {
+    too_large: () => messages.kindTooLarge(),
+    line_too_long: () => messages.kindLineTooLong(),
+    too_many_components: () => messages.kindTooManyComponents(),
+    too_many_properties: () => messages.kindTooManyProperties(),
+    too_many_params: () => messages.kindTooManyParams(),
+    too_deep: () => messages.kindTooDeep(),
+    not_text: () => messages.kindNotText(),
+    syntax: () => messages.kindSyntax(),
+    unclosed: () => messages.kindUnclosed(),
+    mismatched: () => messages.kindMismatched(),
+    outside: () => messages.kindOutside(),
+    empty: () => messages.kindEmpty(),
+    not_calendar: () => messages.kindNotCalendar(),
+    several: () => messages.kindSeveral(),
+    value: () => messages.kindValue(),
+    end_and_duration: () => messages.kindEndAndDuration(),
+    zone: () => messages.kindZone(),
+    year: () => messages.kindYear(),
+    name: () => messages.kindName(),
+    control: () => messages.kindControl(),
 };
 
 /** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(WORDS) as [
-    Reason,
-    string,
-][];
+export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(SAID).map(
+    ([name, message]) => [name as Reason, message().english] as const,
+);
 
 /** What `reason` says, without where or how much. */
 export function says(reason: Reason): string {
-    return WORDS[reason];
+    return SAID[reason]().english;
 }
 
-/** What each limit counts where it is not bytes, as one and as many: `1 level`, `2 levels`. */
-const UNITS: Readonly<Partial<Record<Reason, readonly [string, string]>>> = {
-    too_many_components: ['component', 'components'],
-    too_many_properties: ['property', 'properties'],
-    too_many_params: ['value', 'values'],
-    too_deep: ['level', 'levels'],
+/** The message that says how many of what is read, where a limit counts no bytes. */
+const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => Message>>> = {
+    too_many_components: messages.partComponents,
+    too_many_properties: messages.partProperties,
+    too_many_params: messages.partValues,
+    too_deep: messages.partLevels,
 };
 
-/** `, which is 1 level`, `, which is 2 levels`: the limit `kind` names, or nothing. */
-function limit(kind: Reason, most: number | undefined): string {
-    if (most === undefined) {
-        return '';
-    }
-    const [one, many] = UNITS[kind] ?? ['byte', 'bytes'];
-    return `, which is ${numbered(most, one, many)}`;
+/** `what`, and `, which is 1 level`: the limit `kind` names, where the file passed one. */
+function within(what: Message, kind: Reason, most: number | undefined): Message {
+    return most === undefined ? what : (COUNTED[kind] ?? messages.partBytes)(what, most);
 }
 
 /**
  * Why a calendar was refused, and where. It holds nothing of the file: a value may be anything its
  * author wrote, a credential included, and an error is the thing most often printed.
  */
-export class IcalError extends Error {
+export class IcalError extends Error implements Says {
     override readonly name = 'IcalError';
     /** The reason's name, the same in every language. */
     readonly kind: Reason;
@@ -94,14 +92,17 @@ export class IcalError extends Error {
     readonly line: number | undefined;
     /** The limit the file passed, for a reason that is one. */
     readonly most: number | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: Reason, line?: number, most?: number) {
-        super(
-            (line === undefined ? '' : `line ${String(line)}: `) + says(kind) + limit(kind, most),
-        );
+        const fault = within(SAID[kind](), kind, most);
+        const message = line === undefined ? fault : onLine(line, fault);
+        super(message.english);
         this.kind = kind;
         this.line = line;
         this.most = most;
+        this.said = message.said;
     }
 }

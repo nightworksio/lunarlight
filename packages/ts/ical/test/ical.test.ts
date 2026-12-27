@@ -356,6 +356,16 @@ test('a refusal says its line, its reason and its limit', () => {
     // A reason that is no limit says no limit, and one about the whole file no line.
     expect(new IcalError('syntax', 3).message).toBe(`line 3: ${says('syntax')}`);
     expect(new IcalError('empty').message).toBe(says('empty'));
+    expect(JSON.parse(JSON.stringify(new IcalError('too_deep', 3, 6).said))).toEqual({
+        id: 'lines.on_line',
+        arguments: {
+            line: 3,
+            fault: {
+                id: 'ical.part.levels',
+                arguments: { what: { id: 'ical.kind.too_deep', arguments: {} }, most: 6 },
+            },
+        },
+    });
 });
 
 test('one calendar is read, more are refused where the second begins, and text is bytes of UTF-8', () => {

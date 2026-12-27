@@ -680,6 +680,12 @@ importers:
       '@nightworksio/lunarlight-calendar':
         specifier: workspace:^
         version: link:../calendar
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-schedule':
         specifier: workspace:^
         version: link:../schedule
