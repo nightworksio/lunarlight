@@ -1,0 +1,33 @@
+{
+  "component": "parts",
+  "case": "copying/no-clipboard-is-there",
+  "input": {
+    "asked": [
+      {
+        "there": false,
+        "focused": true,
+        "gesture": true,
+        "thrown": "TypeError"
+      },
+      {
+        "there": false,
+        "focused": false,
+        "gesture": false,
+        "thrown": "NotAllowedError"
+      },
+      {
+        "there": false,
+        "focused": true,
+        "gesture": null,
+        "thrown": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "missing",
+      "missing",
+      "missing"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "parts",
+  "case": "copying/refused-by-one-name",
+  "input": {
+    "asked": [
+      {
+        "there": true,
+        "focused": true,
+        "gesture": true,
+        "thrown": "NotAllowedError"
+      },
+      {
+        "there": true,
+        "focused": true,
+        "gesture": null,
+        "thrown": "NotAllowedError"
+      },
+      {
+        "there": true,
+        "focused": true,
+        "gesture": false,
+        "thrown": "NotAllowedError"
+      },
+      {
+        "there": true,
+        "focused": false,
+        "gesture": true,
+        "thrown": "NotAllowedError"
+      },
+      {
+        "there": true,
+        "focused": false,
+        "gesture": false,
+        "thrown": "NotAllowedError"
+      },
+      {
+        "there": true,
+        "focused": false,
+        "gesture": null,
+        "thrown": "NotAllowedError"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "refused",
+      "refused",
+      "gesture",
+      "unfocused",
+      "unfocused",
+      "unfocused"
+    ]
+  }
+}

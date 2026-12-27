@@ -1,0 +1,57 @@
+{
+  "component": "parts",
+  "case": "by-hand/fields-of-text",
+  "input": {
+    "elements": [
+      {
+        "tag": "TEXTAREA",
+        "type": "textarea"
+      },
+      {
+        "tag": "textarea",
+        "type": ""
+      },
+      {
+        "tag": "INPUT",
+        "type": "email"
+      },
+      {
+        "tag": "INPUT",
+        "type": "number"
+      },
+      {
+        "tag": "INPUT",
+        "type": "search"
+      },
+      {
+        "tag": "INPUT",
+        "type": "tel"
+      },
+      {
+        "tag": "INPUT",
+        "type": "text"
+      },
+      {
+        "tag": "INPUT",
+        "type": "url"
+      },
+      {
+        "tag": "input",
+        "type": "TEXT"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "field",
+      "field",
+      "field",
+      "field",
+      "field",
+      "field",
+      "field",
+      "field",
+      "field"
+    ]
+  }
+}

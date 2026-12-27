@@ -53,6 +53,12 @@
 //!   answered with whether anything is unsaved; `leave`, a way, answered
 //!   `go`, `browser` or `{ "stay": { "back", "ask" } }`; and `answered`,
 //!   answered with the way to go, or `null`.
+//! - `copying/…`: `input` holds `asked`, each `{ "there", "focused",
+//!   "gesture", "thrown" }`, where `gesture` is `null` where the browser does
+//!   not say and `thrown` is the error's name. `expect` is `{ "ok": [ … ] }`,
+//!   why each was not copied.
+//! - `by-hand/…`: `input` holds `elements`, each `{ "tag", "type" }`. `expect`
+//!   is `{ "ok": [ … ] }`, how each is selected.
 //!
 //! An error is its kind, `empty`, `twice` or `many`, and `twice` names `at`
 //! beside it.
@@ -62,9 +68,9 @@
 #![cfg(test)]
 
 use lunarlight_parts::{
-    Activation, Asking, Attribute, Axis, Changed, Dialog, Direction, Does, Error, Field, Focus,
-    Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Role, State, Step, Tabs, Turn,
-    Urgency, View, Way, Writing, id,
+    Activation, Asking, Attribute, Axis, ByHand, Changed, Copying, Dialog, Direction, Does, Error,
+    Field, Focus, Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Role, State, Step,
+    Tabs, Turn, Urgency, View, Way, Writing, id,
 };
 use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
@@ -550,6 +556,55 @@ fn leaving(input: Left) -> Value {
     answers.into()
 }
 
+/// What a page was as it asked, and what the browser threw.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refusal {
+    there: bool,
+    focused: bool,
+    gesture: Option<bool>,
+    thrown: String,
+}
+
+/// What a case of `copying/` hands over.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refusals {
+    asked: Vec<Refusal>,
+}
+
+fn copying(input: Refusals) -> Value {
+    let why = |one: Refusal| {
+        let copying = Copying {
+            there: one.there,
+            focused: one.focused,
+            gesture: one.gesture,
+        };
+        copying.uncopied(&one.thrown).name()
+    };
+    input.asked.into_iter().map(why).collect()
+}
+
+/// An element of a case of `by-hand/`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Selected {
+    tag: String,
+    r#type: String,
+}
+
+/// What a case of `by-hand/` hands over.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Elements {
+    elements: Vec<Selected>,
+}
+
+fn by_hand(input: &Elements) -> Value {
+    let way = |one: &Selected| ByHand::of(&one.tag, &one.r#type).name();
+    input.elements.iter().map(way).collect()
+}
+
 /// `input` as the kind of case `T`.
 fn read<T: DeserializeOwned>(input: Value) -> T {
     serde_json::from_value(input).expect("an input of its kind")
@@ -571,6 +626,8 @@ fn answer(case: &str, input: Value) -> Result<Value, Error> {
         "notice" => notice(&read(input)),
         "field" => field(&read(input)),
         "asking" => asking(read(input)),
+        "copying" => copying(read(input)),
+        "by-hand" => by_hand(&read(input)),
         _ => {
             assert_eq!(kind, "leaving", "{case} is of no kind this runner knows");
             leaving(read(input))

@@ -1,0 +1,37 @@
+{
+  "component": "parts",
+  "case": "by-hand/the-text-of-the-page",
+  "input": {
+    "elements": [
+      {
+        "tag": "CODE",
+        "type": ""
+      },
+      {
+        "tag": "output",
+        "type": "output"
+      },
+      {
+        "tag": "P",
+        "type": "text"
+      },
+      {
+        "tag": "my-input",
+        "type": "password"
+      },
+      {
+        "tag": "OL",
+        "type": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "contents",
+      "contents",
+      "contents",
+      "contents",
+      "contents"
+    ]
+  }
+}

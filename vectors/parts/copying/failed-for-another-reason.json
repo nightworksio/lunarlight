@@ -1,0 +1,40 @@
+{
+  "component": "parts",
+  "case": "copying/failed-for-another-reason",
+  "input": {
+    "asked": [
+      {
+        "there": true,
+        "focused": true,
+        "gesture": true,
+        "thrown": "DataError"
+      },
+      {
+        "there": true,
+        "focused": false,
+        "gesture": false,
+        "thrown": "TypeError"
+      },
+      {
+        "there": true,
+        "focused": true,
+        "gesture": false,
+        "thrown": "notallowederror"
+      },
+      {
+        "there": true,
+        "focused": true,
+        "gesture": true,
+        "thrown": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "failed",
+      "failed",
+      "failed",
+      "failed"
+    ]
+  }
+}

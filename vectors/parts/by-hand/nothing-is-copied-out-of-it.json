@@ -1,0 +1,87 @@
+{
+  "component": "parts",
+  "case": "by-hand/nothing-is-copied-out-of-it",
+  "input": {
+    "elements": [
+      {
+        "tag": "INPUT",
+        "type": "password"
+      },
+      {
+        "tag": "INPUT",
+        "type": "button"
+      },
+      {
+        "tag": "INPUT",
+        "type": "checkbox"
+      },
+      {
+        "tag": "INPUT",
+        "type": "color"
+      },
+      {
+        "tag": "INPUT",
+        "type": "date"
+      },
+      {
+        "tag": "INPUT",
+        "type": "file"
+      },
+      {
+        "tag": "INPUT",
+        "type": "hidden"
+      },
+      {
+        "tag": "INPUT",
+        "type": "image"
+      },
+      {
+        "tag": "INPUT",
+        "type": "radio"
+      },
+      {
+        "tag": "INPUT",
+        "type": "range"
+      },
+      {
+        "tag": "INPUT",
+        "type": "reset"
+      },
+      {
+        "tag": "INPUT",
+        "type": "submit"
+      },
+      {
+        "tag": "INPUT",
+        "type": ""
+      },
+      {
+        "tag": "SELECT",
+        "type": "select-one"
+      },
+      {
+        "tag": "button",
+        "type": "submit"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing",
+      "nothing"
+    ]
+  }
+}
