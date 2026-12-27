@@ -368,6 +368,10 @@ of your own that a handler makes with `Allowed::of`.
 - **A sign-in rotates the session.** It begins under a new id and ends
   the one the browser carried, so a planted or copied id is useless.
   `Sessions::rotate` does the same when a session's rights change.
+- **A sign-out holds.** `Sessions::sign_out` ends the session a request's
+  cookie names, and the one another tab's request is just beginning in its
+  place. Take the request's `HeaderMap` and a `SameOrigin` in that route, and
+  no `Session`, which refuses a sign-out that comes with the old id.
 - **A session ends** once it is unused for its idle time, or older than
   its absolute lifetime.
 - **Every session of an account ends at once.** `Sessions::end_all`
