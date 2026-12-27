@@ -1,12 +1,15 @@
 """pins.py's reading of the pins, and the pins that must agree with a file
 outside the scripts: python3 -m unittest discover .github/scripts"""
+import datetime
 import json
+import os
 import pathlib
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 
 import pins
 
@@ -166,6 +169,114 @@ class Tools(unittest.TestCase):
                                  capture_output=True, text=True, check=False, env={"PATH": empty})
         self.assertEqual((run.returncode, run.stderr),
                          (4, "install-tool: jq is not on the PATH, and installing a tool needs it\n"))
+
+
+class Nightly(unittest.TestCase):
+    TODAY = datetime.date(2026, 12, 27)
+
+    def aged(self, day: str, *with_miri: str) -> tuple[list[str], list[str]]:
+        """What is said of a pin of `day`, and the days asked about, where
+        the nightlies of `with_miri` have Miri."""
+        asked = []
+
+        def has_miri(asked_of: str) -> bool:
+            asked.append(asked_of)
+            return asked_of in with_miri
+        return pins.aged({"toolchains": {"nightly": {"version": day}}}, self.TODAY, has_miri), asked
+
+    def test_a_nightly_of_six_weeks_is_kept_and_an_older_one_is_behind(self):
+        self.assertEqual(self.aged("nightly-2026-11-15"), ([], []))
+        self.assertEqual(self.aged("nightly-2026-11-14", "2026-12-20", "2026-12-19"),
+                         (["nightly-2026-11-14 is 43 days old, and nightly-2026-12-20 has Miri"], ["2026-12-20"]))
+
+    def test_a_day_without_miri_is_passed_over_and_an_old_pin_is_behind_all_the_same(self):
+        found, asked = self.aged("nightly-2026-10-01", "2026-12-18", "2026-12-26")
+        self.assertEqual(found, ["nightly-2026-10-01 is 87 days old, and nightly-2026-12-18 has Miri"])
+        self.assertEqual(asked, ["2026-12-20", "2026-12-19", "2026-12-18"])
+        found, asked = self.aged("nightly-2026-10-01")
+        self.assertEqual(found, ["nightly-2026-10-01 is 87 days old, and no nightly of the last weeks has Miri"])
+        self.assertEqual((len(asked), asked[-1]), (21, "2026-11-30"))
+
+    def test_a_toolchain_of_no_day_is_refused(self):
+        for version in ("nightly", "1.99.1", "nightly-2026-12", "nightly-2026-12-26-x86_64-apple-darwin"):
+            with self.subTest(version), self.assertRaises(ValueError):
+                self.aged(version)
+
+    def test_miri_is_asked_for_wherever_it_is_run(self):
+        linux = '[pkg.miri-preview.target.x86_64-unknown-linux-gnu]\navailable = true\n'
+        mac = '[pkg.miri-preview.target.aarch64-apple-darwin]\navailable = true\n'
+        self.assertTrue(pins.with_miri(linux + mac))
+        for channel in (linux, mac, linux + mac.replace("true", "false"), "[pkg.rustc]\n"):
+            with self.subTest(channel):
+                self.assertFalse(pins.with_miri(channel))
+
+    def test_a_day_with_no_nightly_has_no_miri_and_an_answer_nobody_gave_is_no_answer(self):
+        both = "".join(f"[pkg.miri-preview.target.{target}]\navailable = true\n" for target in pins.MIRI_ON)
+        for answer, has in ((f"{both}\n200", True), ("[pkg.rustc]\n\n200", False), ("<html>\n</html>\n404", False)):
+            with self.subTest(answer), unittest.mock.patch.object(pins, "run", return_value=answer):
+                self.assertIs(pins.nightly_has_miri("2026-12-20"), has)
+        with unittest.mock.patch.object(pins, "run", return_value=f"{both}\n503"):
+            self.assertRaises(ValueError, pins.nightly_has_miri, "2026-12-20")
+
+    def test_what_builds_on_a_nightly_builds_on_the_one_pinned(self):
+        script = pins.ROOT / ".github/scripts/nightly.sh"
+        pinned = json.loads((pins.ROOT / ".github/tools.json").read_text())["toolchains"]["nightly"]["version"]
+        self.assertRegex(pinned, pins.NIGHTLY)
+        run = subprocess.run(["bash", str(script)], capture_output=True, text=True, check=True)
+        self.assertEqual(run.stdout, f"{pinned}\n")
+        files = [*(pins.ROOT / ".github/workflows").glob("*.yml"), *(pins.ROOT / ".github/actions").glob("*/action.yml"),
+                 *(pins.ROOT / ".github/scripts").glob("*.sh"), pins.ROOT / "justfile"]
+        for path in files:
+            with self.subTest(path.name):
+                self.assertNotRegex(path.read_text(), r"(?m)^[^#\n]*(\+nightly|toolchain install nightly|default nightly)")
+        self.assertIn('cargo "+${toolchain}" miri test ', (script.parent / "c.sh").read_text())
+        # fuzz.sh is lunarlight-check's too, for a project that pins none, so each run of it here names its own.
+        fuzz = (pins.ROOT / ".github/workflows/fuzz.yml").read_text()
+        self.assertEqual(len(re.findall(r"(?m)^          \.github/scripts/fuzz\.sh \d+ ", fuzz)), 2)
+        self.assertEqual(fuzz.count('        run: |\n          FUZZ_TOOLCHAIN="$(.github/scripts/nightly.sh)"\n'
+                                    "          export FUZZ_TOOLCHAIN\n"), 2)
+
+    def test_a_change_of_the_pin_fuzzes_every_target_before_it_lands(self):
+        fuzz = (pins.ROOT / ".github/workflows/fuzz.yml").read_text()
+        self.assertRegex(fuzz, r'paths: &paths \[.*"\.github/tools\.json"\]')
+        self.assertIn('if [ "$(.github/scripts/nightly.sh)" != "$(.github/scripts/nightly.sh --at "$base")" ]; then\n'
+                      "            since=()\n"
+                      '            targets="$(.github/scripts/fuzz.sh --targets)"\n', fuzz)
+
+    def test_the_script_reads_the_pin_of_a_commit_and_installs_with_each_component(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / ".github/scripts").mkdir(parents=True)
+            script = root / ".github/scripts/nightly.sh"
+            shutil.copy(pins.ROOT / ".github/scripts/nightly.sh", script)
+            (root / "rustup").write_text('#!/bin/sh\necho "$@"\n')
+            (root / "rustup").chmod(0o755)
+            env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "GIT_CONFIG_GLOBAL": os.devnull,
+                   "GIT_CONFIG_NOSYSTEM": "1"}
+
+            def ran(*command: str) -> subprocess.CompletedProcess:
+                return subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, check=False)
+
+            def pin(text: str) -> None:
+                (root / ".github/tools.json").write_text(text)
+                ran("git", "add", "-A")
+                ran("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c")
+            ran("git", "init", "-q")
+            pin('{"tools": {}}')
+            pin('{"toolchains": {"nightly": {"version": "nightly-2026-01-02"}}}')
+            pin('{"toolchains": {"nightly": {"version": "nightly-2026-02-03"}}}')
+            self.assertEqual(ran("bash", str(script)).stdout, "nightly-2026-02-03\n")
+            self.assertEqual(ran("bash", str(script), "--at", "HEAD^").stdout, "nightly-2026-01-02\n")
+            self.assertEqual(ran("bash", str(script), "--at", "HEAD^^").stdout, "")
+            self.assertNotEqual(ran("bash", str(script), "--at", "0" * 40).returncode, 0)
+            self.assertEqual(ran("bash", str(script), "--install").stdout,
+                             "toolchain install nightly-2026-02-03 --profile minimal\n")
+            self.assertEqual(ran("bash", str(script), "--install", "miri", "rust-src").stdout,
+                             "toolchain install nightly-2026-02-03 --profile minimal --component miri "
+                             "--component rust-src\n")
+            self.assertEqual(ran("bash", str(script), "--instal").returncode, 2)
+            pin('{"toolchains": {"nightly": {"version": "nightly"}}}')
+            self.assertEqual((ran("bash", str(script), "--install").returncode, ran("bash", str(script)).stdout), (1, ""))
 
 
 class Downloads(unittest.TestCase):

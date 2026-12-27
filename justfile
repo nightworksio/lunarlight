@@ -158,8 +158,8 @@ ext FEATURES='default':
     built="$(bindings/php/build.sh "{{replace(FEATURES, ' ', ',')}}")"
     echo "ext: ext-lunarlight with {{FEATURES}} is ${built}/lunarlight.so"
 
-# It needs cbindgen at the version .github/tools.json pins, and a nightly
-# toolchain with Miri for `miri`. c.sh names the steps: `just c write`
+# It needs cbindgen at the version .github/tools.json pins, and rustup for
+# `miri`, which installs the nightly toolchain pinned there. c.sh names the steps: `just c write`
 # writes bindings/c/lunarlight.h again.
 
 # The C ABI: its header, its native and wasm32 builds, and Miri.
@@ -446,15 +446,16 @@ bench:
     cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
 
 # Not part of `ci`, and part of CI, nightly and on a push for the targets of
-# what it changed (fuzz.yml): it needs the nightly toolchain and cargo-fuzz.
+# what it changed (fuzz.yml): it needs cargo-fuzz and the nightly toolchain
+# .github/tools.json pins, which `.github/scripts/nightly.sh --install` installs.
 # fuzz.sh says what counts as a finding, and what follows SECONDS goes to it:
 # `just fuzz-each 60 --since origin/main` runs the targets a change reaches.
 
 # Every fuzz target, for SECONDS each.
 fuzz-each SECONDS='60' *ARGS:
-    .github/scripts/fuzz.sh {{SECONDS}} {{ARGS}}
+    FUZZ_TOOLCHAIN="$(.github/scripts/nightly.sh)" .github/scripts/fuzz.sh {{SECONDS}} {{ARGS}}
 
-# Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. Without
+# Not part of `ci`: it needs what `fuzz-each` does. Without
 # a fuzz workspace this says so and fails.
 
 # Fuzz one target, or list the targets.
@@ -465,8 +466,9 @@ fuzz TARGET='' *ARGS='':
         echo "fuzz: there is no fuzz workspace, so there is no target to run" >&2
         exit 1
     fi
+    toolchain="$(.github/scripts/nightly.sh)"
     if [[ -z "{{TARGET}}" ]]; then
-        cargo +nightly fuzz list --fuzz-dir fuzz
+        cargo "+${toolchain}" fuzz list --fuzz-dir fuzz
     else
-        cargo +nightly fuzz run --fuzz-dir fuzz "{{TARGET}}" {{ARGS}}
+        cargo "+${toolchain}" fuzz run --fuzz-dir fuzz "{{TARGET}}" {{ARGS}}
     fi

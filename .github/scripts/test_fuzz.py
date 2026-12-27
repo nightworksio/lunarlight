@@ -218,7 +218,7 @@ class Deadline(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
         job = workflow.split("\n  changed:\n", 1)[1]
         hour = int(re.search(r"timeout-minutes: (\d+)", job).group(1)) * 60
-        within = int(re.search(r'fuzz\.sh \d+ --since "\$BASE" --within (\d+)', job).group(1))
+        within = int(re.search(r'fuzz\.sh \d+ .*--within (\d+)', job).group(1))
         self.assertLessEqual(within, hour - 15 * 60)
 
     def test_a_number_of_seconds_is_written_in_base_ten(self):

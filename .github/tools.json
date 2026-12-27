@@ -1,5 +1,11 @@
 {
-  "$comment": "The tools the kit installs, each pinned by its version and by the SHA-256 of its release asset: the one its release lists, or where it lists none, the one first downloaded. A pin's url, sha256 and member are those of Linux on x86_64, and its platforms, by the `<os>-<arch>` install-tool.sh reads from `uname -sm`, those of each other system the tool has a build for, each with where its SHA-256 was read. install-tool.sh installs from here and refuses a system a pin has no build for, pins.py asks whether each is behind, and lunarlight-check holds a tool it runs to its pin. `{version}` in a URL or a member is the version.",
+  "$comment": "The tools the kit installs, each pinned by its version and by the SHA-256 of its release asset: the one its release lists, or where it lists none, the one first downloaded. A pin's url, sha256 and member are those of Linux on x86_64, and its platforms, by the `<os>-<arch>` install-tool.sh reads from `uname -sm`, those of each other system the tool has a build for, each with where its SHA-256 was read. install-tool.sh installs from here and refuses a system a pin has no build for, pins.py asks whether each is behind, and lunarlight-check holds a tool it runs to its pin. `{version}` in a URL or a member is the version. A toolchain is rustup's to install, and to check by the SHA-256 its channel lists, so it is pinned by its day alone (nightly.sh).",
+  "toolchains": {
+    "nightly": {
+      "version": "nightly-2026-12-26",
+      "why": "What Miri and the fuzz targets build on, whose flags are the nightly compiler's alone. Its day is one rustup has Miri for, on Linux on x86_64 and on macOS on arm64, by https://static.rust-lang.org/dist/2026-12-26/channel-rust-nightly.toml. pins.py says when it is old."
+    }
+  },
   "tools": {
     "cargo-nextest": {
       "version": "0.9.152",

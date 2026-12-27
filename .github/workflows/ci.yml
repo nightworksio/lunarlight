@@ -718,7 +718,7 @@ jobs:
       - run: .github/scripts/c.sh header native wasm
       - *save
 
-  # The tests of the C ABI under Miri, on the nightly of the day, which finds
+  # The tests of the C ABI under Miri, on the nightly nightly.sh pins, which finds
   # undefined behaviour in what its unsafe blocks read and free (c.sh).
   miri:
     needs: reach

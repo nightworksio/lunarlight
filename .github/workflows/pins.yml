@@ -1,4 +1,5 @@
 # The pins Dependabot does not move: the tools install-tool.sh installs,
+# the nightly toolchain Miri and the fuzz targets build on (nightly.sh),
 # the tools a workflow downloads itself, the images pinned by digest, and
 # the IANA registries and the CLDR release that the crates' data files are
 # made from. A run is red while any of them has a newer release, or a data

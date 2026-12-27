@@ -1,6 +1,6 @@
 """Names every hand pin with a newer release. Dependabot moves none of them:
-the tools .github/tools.json pins for install-tool.sh, the tools a workflow downloads by a
-`<NAME>_VERSION` of its own, the images a workflow pins by digest, and the
+the tools .github/tools.json pins for install-tool.sh, the nightly toolchain it
+pins for nightly.sh, the tools a workflow downloads by a `<NAME>_VERSION` of its own, the images a workflow pins by digest, and the
 data a crate is built from: IANA's registries, the Unicode CLDR, the
 Unicode Character Database and a file of another project's repository, each
 named on the first lines of the file made from it. A release counts once it
@@ -8,16 +8,21 @@ is a week old, the cooldown dependabot.yml gives every ecosystem. A
 registry has no releases, only the date of its last change, which counts at
 once, and so does the day a file of a repository was last changed. A file
 read at a version of Unicode is held to the version the script beside it
-reads at, and a later Unicode is a notice that fails nothing. It exits 1
+reads at, and a later Unicode is a notice that fails nothing. A nightly comes
+out every day, so the one pinned is behind once it is six weeks old, the time
+between two releases of Rust, and the one named in its place is a week old and
+has Miri. It exits 1
 while any pin is behind."""
+import datetime
 import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.parse
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NUMBER = r"(\d+(?:\.\d+)+)"
@@ -27,6 +32,14 @@ TAGGED = r"(\d+(?:\.\d+)*(?:\.[a-z])?)"
 VERSIONED = re.compile(r'^\s*(\w+)_VERSION: "([^"]+)"', re.M)
 DIGESTED = re.compile(r"([\w./-]+(?::[\w.-]+)?)@(sha256:[0-9a-f]{64})")
 COOLDOWN_SECONDS = 7 * 24 * 60 * 60
+NIGHTLY = re.compile(r"nightly-(\d{4}-\d{2}-\d{2})")
+NIGHTLY_KEPT = datetime.timedelta(weeks=6)
+# The days a nightly is looked for in, newest first, each so many days ago.
+NIGHTLY_DAYS = range(7, 28)
+# What a day's nightly holds. A day with no nightly has no such file.
+CHANNEL = "https://static.rust-lang.org/dist/{}/channel-rust-nightly.toml"
+# Where Miri runs: CI's runners, and a developer's Mac.
+MIRI_ON = ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin")
 CLDR = "unicode-org/cldr-json"
 # What a data file's first lines are: each registry it was made from, by the
 # name IANA gives it, and that registry's date, a registry to a line, or a
@@ -298,6 +311,43 @@ def newer(pin: Pin, tags: list[str]) -> str | None:
     return newest if numbers(newest) > numbers(pin.version) else None
 
 
+def with_miri(channel: str) -> bool:
+    """Whether the nightly whose channel file is `channel` has Miri wherever
+    it is run (MIRI_ON). A nightly comes out without it where it broke."""
+    targets = tomllib.loads(channel)["pkg"].get("miri-preview", {}).get("target", {})
+    return all(targets.get(target, {}).get("available") is True for target in MIRI_ON)
+
+
+def aged(manifest: dict, today: datetime.date, has_miri: Callable[[str], bool]) -> list[str]:
+    """The nightly toolchain the manifest pins, where it is older than
+    NIGHTLY_KEPT, and the newest `has_miri` says to move to. A pin that is no
+    nightly of a day is refused rather than passed over."""
+    pinned = manifest["toolchains"]["nightly"]["version"]
+    match = NIGHTLY.fullmatch(pinned)
+    if not match:
+        raise ValueError(f"the nightly toolchain is pinned as {pinned}, whose age pins.py cannot tell")
+    age = today - datetime.date.fromisoformat(match.group(1))
+    if age <= NIGHTLY_KEPT:
+        return []
+    days = ((today - datetime.timedelta(days=back)).isoformat() for back in NIGHTLY_DAYS)
+    newest = next((day for day in days if has_miri(day)), None)
+    said = f"nightly-{newest} has Miri" if newest else "no nightly of the last weeks has Miri"
+    return [f"{pinned} is {age.days} days old, and {said}"]
+
+
+def nightly_has_miri(day: str) -> bool:
+    """Whether there is a nightly of `day`, and it has Miri."""
+    # The status is asked for and not told by curl's exit code, which is not
+    # the same for a 404 in every version of it.
+    channel, _, status = run("curl", "-sSL", "--proto", "=https", "--tlsv1.2", "--retry", "3",
+                             "--write-out", "\n%{http_code}", CHANNEL.format(day)).rpartition("\n")
+    if status == "404":
+        return False
+    if status != "200":
+        raise ValueError(f"the nightly of {day} was answered with {status}")
+    return with_miri(channel)
+
+
 def run(*command: str) -> str:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout
 
@@ -314,7 +364,9 @@ def behind() -> tuple[list[str], list[str]]:
     """Each pin that is behind, and each notice that fails nothing."""
     found = []
     workflows = [path.read_text() for path in sorted((ROOT / ".github/workflows").glob("*.yml"))]
-    pinned = tools(json.loads((ROOT / ".github/tools.json").read_text()))
+    manifest = json.loads((ROOT / ".github/tools.json").read_text())
+    found += aged(manifest, datetime.datetime.now(datetime.UTC).date(), nightly_has_miri)
+    pinned = tools(manifest)
     for workflow in workflows:
         pinned += downloads(workflow)
     for pin in pinned:

@@ -15,8 +15,9 @@
 # GITHUB_STEP_SUMMARY names a file, a table of what each target ran is
 # written to it.
 #
-# It needs the nightly toolchain, which the sanitizer's flags ask for, and
-# cargo-fuzz.
+# It needs a nightly toolchain, which the sanitizer's flags ask for, and
+# cargo-fuzz. FUZZ_TOOLCHAIN names the toolchain, `nightly` where it is
+# unset, which is the machine's own; CI names the day nightly.sh pins.
 #
 # usage: fuzz.sh [<seconds>] [--shard <index>/<count>] [--since <commit>] [--within <seconds>]
 #   --within is a deadline that many seconds after the script starts, which
@@ -52,6 +53,7 @@ set -euo pipefail
 
 cd "${FUZZ_ROOT:-$(dirname "$0")/../..}"
 
+toolchain="${FUZZ_TOOLCHAIN:-nightly}"
 slowest=30
 # The fewest seconds a target is run for, however many share the time: less
 # than that is mostly the target starting.
@@ -234,7 +236,7 @@ fi
 # told another, and the release CI installs is built for musl, whose
 # statically linked libc the sanitizer cannot run beside. The targets are
 # built for the compiler's own host instead.
-host="$(rustc +nightly -vV | sed -n 's/^host: //p')"
+host="$(rustc "+${toolchain}" -vV | sed -n 's/^host: //p')"
 
 summary=("| target | seconds | runs | result |" "| --- | --- | --- | --- |")
 write_summary() {
@@ -247,7 +249,7 @@ write_summary() {
 # each after it links its own.
 echo "fuzz: building the targets chosen"
 while IFS= read -r target; do
-  if ! cargo +nightly fuzz build --fuzz-dir fuzz --target "$host" "$target"; then
+  if ! cargo "+${toolchain}" fuzz build --fuzz-dir fuzz --target "$host" "$target"; then
     summary+=("| \`${target}\` | 0 | 0 | did not build |")
     write_summary
     echo "fuzz: ${target} did not build, so none was run" >&2
@@ -304,7 +306,7 @@ while IFS= read -r target; do
   before="$(found "$target")"
   echo "fuzz: ${target} for ${each} s"
   status=0
-  limited "$each" cargo +nightly fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
+  limited "$each" cargo "+${toolchain}" fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
   after="$(found "$target")"
   answer="$(result "$status" "$((after - before))" < "$log")"
   runs="${answer%%$'\t'*}" said="${answer#*$'\t'}"

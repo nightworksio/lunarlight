@@ -10,9 +10,9 @@
 #   wasm    builds it as a module for wasm32-unknown-unknown, and fails
 #           where the module imports anything: a runtime with no host
 #           functions of its own runs it.
-#   miri    runs the crate's tests under Miri, on the nightly of the day,
-#           which finds undefined behaviour in what its unsafe blocks read
-#           and free.
+#   miri    runs the crate's tests under Miri, on the nightly nightly.sh
+#           pins, which finds undefined behaviour in what its unsafe
+#           blocks read and free.
 #   Without a step, every one but `write`.
 set -euo pipefail
 
@@ -109,9 +109,11 @@ PY
 }
 
 miri() {
-  rustup toolchain install nightly --profile minimal --component miri
-  cargo +nightly miri setup
-  cargo +nightly miri test --locked -p lunarlight-c --lib --test calls --test panic_hook
+  local toolchain
+  toolchain="$(.github/scripts/nightly.sh)"
+  .github/scripts/nightly.sh --install miri
+  cargo "+${toolchain}" miri setup
+  cargo "+${toolchain}" miri test --locked -p lunarlight-c --lib --test calls --test panic_hook
 }
 
 steps=("$@")
