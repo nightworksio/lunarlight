@@ -289,20 +289,27 @@ class Sighting(NamedTuple):
 
 class _Lent(NamedTuple):
     """The secrets a call hands the engine beside its JSON, which names each
-    by its place: the value at that place in ``values``, exposed to the
-    engine alone, and its name at the same place in ``names``. No secret is
-    written into JSON."""
+    by its place: the value at that place in what :meth:`expose` answers, for
+    the engine alone, and its name at the same place in :meth:`names`. No
+    secret is written into JSON, and no value is held where a traceback that
+    shows a frame's locals would show it."""
 
-    values: list[str]
-    names: list[str | None]
+    secrets: list[Secret]
 
     def place(self, secret: Secret) -> int:
         """The place of ``secret``, which is added."""
         if not isinstance(secret, Secret):
             raise TypeError("a known or handed value is a Secret, and so is a marker key")
-        self.values.append(secret.expose())
-        self.names.append(secret.name)
-        return len(self.values) - 1
+        self.secrets.append(secret)
+        return len(self.secrets) - 1
+
+    def expose(self) -> list[str]:
+        """The value of each, for the engine and nothing else."""
+        return [secret.expose() for secret in self.secrets]
+
+    def names(self) -> list[str | None]:
+        """The name of each."""
+        return [secret.name for secret in self.secrets]
 
 
 def _rules(
@@ -314,11 +321,11 @@ def _rules(
     references: Keys | None = None,
     handed: Iterable[Secret] = (),
     marker_key: Secret | None = None,
-) -> tuple[str, list[str], list[str | None]]:
+) -> tuple[str, _Lent]:
     """The rules, written as the engine reads them, what is left out being
-    what ships, and the values they know, hand and draw markers with, handed
+    what ships, and the secrets they know, hand and draw markers with, lent
     beside them."""
-    lent = _Lent([], [])
+    lent = _Lent([])
     rules: dict[str, Any] = {"marker": marker, "named_known": named_known}
     if keys is not None:
         rules["keys"] = keys._written()
@@ -330,15 +337,7 @@ def _rules(
     rules["handed"] = [lent.place(secret) for secret in handed]
     if marker_key is not None:
         rules["marker_key"] = lent.place(marker_key)
-    return json.dumps(rules), lent.values, lent.names
-
-
-def _secret(secret: Secret) -> tuple[str, str | None]:
-    """A secret as the engine is handed one, its value exposed to it alone,
-    and its name."""
-    if not isinstance(secret, Secret):
-        raise TypeError("a known value is a Secret")
-    return secret.expose(), secret.name
+    return json.dumps(rules), lent
 
 
 def _counted(report: Report | None, written: Mapping[str, int]) -> None:
@@ -416,9 +415,8 @@ class Redactor:
         marker_key: Secret | None = None,
     ) -> None:
         try:
-            self._native = native.Redactor(
-                *_rules(marker, keys, shapes, known, named_known, references, handed, marker_key)
-            )
+            rules, lent = _rules(marker, keys, shapes, known, named_known, references, handed, marker_key)
+            self._native = native.Redactor(rules, lent.expose(), lent.names())
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -550,13 +548,11 @@ class Gate:
     _native: native.Gate
 
     def __init__(self, secrets: Iterable[Secret]) -> None:
-        values = []
+        lent = _Lent([])
         for secret in secrets:
-            if not isinstance(secret, Secret):
-                raise TypeError("a gate looks for Secrets")
-            values.append(secret.expose())
+            lent.place(secret)
         try:
-            self._native = native.Gate(values)
+            self._native = native.Gate(lent.expose())
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -671,8 +667,8 @@ class Learned:
         marker_key: Secret | None = None,
     ) -> None:
         try:
-            rules, values, names = _rules(marker, keys, shapes, known, named_known, marker_key=marker_key)
-            self._native = native.Learned(rules, shortest, values, names)
+            rules, lent = _rules(marker, keys, shapes, known, named_known, marker_key=marker_key)
+            self._native = native.Learned(rules, shortest, lent.expose(), lent.names())
         except Failure as failure:
             raise _raised(failure) from None
         except OverflowError:
@@ -697,15 +693,15 @@ class Learned:
 
     def margin(self, seconds: float) -> Learned:
         """The same, holding a value ``seconds`` past its expiry."""
-        return self._with(self._call(self._native.margin, seconds))
+        return self._with(self._call(lambda: self._native.margin(seconds)))
 
     def retained(self, seconds: float) -> Learned:
         """The same, holding a value that was only sent for ``seconds``."""
-        return self._with(self._call(self._native.retained, seconds))
+        return self._with(self._call(lambda: self._native.retained(seconds)))
 
     def crowded_past(self, many: int) -> Learned:
         """The same, taking ``many`` values for many."""
-        return self._with(self._call(self._native.crowded_past, many))
+        return self._with(self._call(lambda: self._native.crowded_past(many)))
 
     def spelled(self) -> Learned:
         """The same, removing each value in every spelling as well."""
@@ -714,25 +710,30 @@ class Learned:
     def keep(self, secret: Secret) -> None:
         """``secret``, held for as long as the process runs, or as
         :meth:`keep_until` holds it where it carries when it expires."""
-        self._call(self._native.keep, *_secret(secret), _expires(secret))
+        self._known(secret)
+        expires = _expires(secret)
+        self._call(lambda: self._native.keep(secret.expose(), secret.name, expires))
 
     def keep_until(self, secret: Secret, expires: datetime) -> None:
         """``secret``, which expires at ``expires``, held until it can no
         longer be valid."""
-        self._call(self._native.keep_until, *_secret(secret), _millis(expires))
+        self._known(secret)
+        until = _millis(expires)
+        self._call(lambda: self._native.keep_until(secret.expose(), secret.name, until))
 
     def sent(self, text: SecretText) -> None:
         """Every secret of ``text``, held until it can no longer be valid:
         one that carries when it expires as :meth:`keep_until` holds it,
         however often it is sent, and any other for the seconds retained
         after it was last sent."""
-        lent = _Lent([], [])
+        lent = _Lent([])
         pieces = [
             {"secret": lent.place(segment)} if isinstance(segment, Secret) else {"plain": segment}
             for segment in text.segments
         ]
         expires = [_expires(segment) for segment in text.segments if isinstance(segment, Secret)]
-        self._call(self._native.sent, json.dumps(pieces), lent.values, lent.names, expires)
+        written = json.dumps(pieces)
+        self._call(lambda: self._native.sent(written, lent.expose(), lent.names(), expires))
 
     def many(self) -> int:
         """How many values are many: ``crowded_past``'s count, or 4096,
@@ -754,9 +755,16 @@ class Learned:
         return Gate._of(self._call(self._native.gate))
 
     @staticmethod
-    def _call(call: Callable[..., Any], *arguments: Any) -> Any:
+    def _known(secret: Secret) -> None:
+        if not isinstance(secret, Secret):
+            raise TypeError("a known value is a Secret")
+
+    @staticmethod
+    def _call(call: Callable[[], Any]) -> Any:
+        """What ``call`` answers. It is handed no argument, as a secret's value
+        among them would be a local of this frame."""
         try:
-            return call(*arguments)
+            return call()
         except Failure as failure:
             raise _raised(failure) from None
         except OverflowError:

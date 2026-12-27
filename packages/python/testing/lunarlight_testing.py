@@ -19,6 +19,7 @@ import traceback
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
+from types import TracebackType
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -186,6 +187,39 @@ def vector(text: str, component: str, case: str) -> tuple[Any, Any]:
     if held.get("component") != component or held.get("case") != case:
         raise AssertionError(f"{case}: filed as {component}/{case}, says {held.get('component')}/{held.get('case')}")
     return held["input"], held["expect"]
+
+
+class _Raised:
+    """Holds the error its block raises, whichever it is, in place of letting
+    it out. What asks the run itself to end, such as an interrupt, goes on."""
+
+    error: Exception | None = None
+
+    def __enter__(self) -> _Raised:
+        return self
+
+    def __exit__(
+        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
+    ) -> bool:
+        if not isinstance(error, Exception):
+            return False
+        self.error = error
+        return True
+
+
+def raising(call: Callable[[], object]) -> str:
+    """The traceback of what ``call`` raises, with the locals of every frame
+    it went through but this one, as an error reporter shows one: what a test
+    holds to show no secret."""
+    with _Raised() as raised:
+        call()
+    error = raised.error
+    if error is None:
+        raise AssertionError("nothing was raised")
+    # This frame holds the error itself, which is no part of the call.
+    called = error.__traceback__.tb_next if error.__traceback__ is not None else None
+    shown = traceback.TracebackException(type(error), error, called, capture_locals=True)
+    return "".join(shown.format())
 
 
 class Offsetless(tzinfo):
