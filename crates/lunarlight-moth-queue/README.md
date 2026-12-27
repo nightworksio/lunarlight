@@ -17,6 +17,8 @@ What is here:
   and through which its host reads them, `app.queues()`, to hand each
   delivery to.
   `app.receivers(receivers)` adds one for each receiver of an event.
+  `app.over_lasting(&queue)` refuses to start over a queue that ends with
+  its process, for a host whose events may each reach another.
 - `Consumers`, the part of an application they are, which a host that
   delivers messages names among what it runs.
 - `SetAside`, where the application keeps the messages set aside, given
@@ -26,7 +28,8 @@ What is here:
 ## Hosts
 
 A host gives the queue it has: Workers Queues on Cloudflare Workers, SQS
-on AWS Lambda, and a table in the SQL store natively and on Spin. It
+on AWS Lambda, and a table in the SQL store natively and on Spin. Where it
+has none it polls one the application keeps itself, a `Backlog`. It
 reads an application's consumers once, as it sets up, and does with each
 delivery what its consumer's verdict says.
 

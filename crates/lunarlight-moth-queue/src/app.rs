@@ -1,8 +1,10 @@
 //! The queues of a Moth application: a consumer added for each, kept in
 //! the application for its host to hand each delivery to.
 
+use std::fmt;
+
 use lunarlight_moth::{App, Feature, Hold};
-use lunarlight_queue::{Consumer, Doubled, Handler, Letters, Message, Queues, Receivers};
+use lunarlight_queue::{Backlog, Consumer, Doubled, Handler, Letters, Message, Queues, Receivers};
 use lunarlight_rand::Random;
 
 /// What an application gains with this crate: a consumer for each of its
@@ -82,6 +84,13 @@ pub trait AppQueues: Sized {
     /// None where it consumes no queue.
     fn take_queues(&mut self) -> Option<Queues>;
 
+    /// The application, which does not start where `queue` loses its messages
+    /// with the process, as [`Backlog::lasts`] says: for a host whose every
+    /// event may reach another process, which would find none of the messages
+    /// the one before it sent.
+    #[must_use]
+    fn over_lasting(self, queue: &impl Backlog) -> Self;
+
     /// The application, whose messages set aside are `letters`: the tables
     /// of its database that keep them, each with the queues it names, in
     /// place of any it kept. What the `letters` commands of `moth-cli` read,
@@ -137,6 +146,20 @@ impl Feature for SetAside {
     }
 }
 
+/// Why a queue kept in a process's memory is refused.
+#[derive(Debug)]
+struct Forgets;
+
+impl fmt::Display for Forgets {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            "the queue is kept in a process's memory, and another event may reach another process",
+        )
+    }
+}
+
+impl std::error::Error for Forgets {}
+
 impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
     fn queue<M, H, R>(mut self, consumer: Consumer<M, H, R>) -> Result<Self, Doubled>
     where
@@ -160,6 +183,11 @@ impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
     fn take_queues(&mut self) -> Option<Queues> {
         self.take_feature::<Consumers>()
             .map(|consumers| consumers.0)
+    }
+
+    fn over_lasting(self, queue: &impl Backlog) -> Self {
+        let lasts = if queue.lasts() { Ok(()) } else { Err(Forgets) };
+        self.starting("the queue's store", std::future::ready(lasts))
     }
 
     fn keep_letters(self, letters: Letters) -> Self {

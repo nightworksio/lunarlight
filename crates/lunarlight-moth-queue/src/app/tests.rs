@@ -129,3 +129,26 @@ fn an_application_says_where_its_messages_set_aside_are_and_no_host_runs_them() 
     assert_eq!(app.feature::<SetAside>().unwrap().work(), None);
     sql.finish().unwrap();
 }
+
+#[test]
+fn an_application_over_a_queue_that_does_not_last_does_not_start() {
+    let clock = lunarlight_testkit::FakeClock::default();
+    let minute = std::time::Duration::from_secs(60);
+    let start = |app: App<()>| {
+        let started = app.start(lunarlight_moth::Runs::nothing());
+        lunarlight_testkit::answered(started).unwrap()
+    };
+    let lasting = lunarlight_testkit::FakeBacklog::new(&clock, minute).unwrap();
+    assert!(start(App::new(()).over_lasting(&lasting)).is_ok());
+    let memory = lunarlight_queue::KvQueue::in_memory(clock, minute).unwrap();
+    let refused = start(App::new(()).over_lasting(&memory)).unwrap_err();
+    assert_eq!(refused.kind(), "failed");
+    assert!(
+        refused.to_string().contains("the queue's store"),
+        "{refused}"
+    );
+    let why = std::error::Error::source(&refused).map(ToString::to_string);
+    let forgets =
+        "the queue is kept in a process's memory, and another event may reach another process";
+    assert_eq!(why.as_deref(), Some(forgets));
+}

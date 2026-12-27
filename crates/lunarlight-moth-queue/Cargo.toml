@@ -33,7 +33,7 @@ lunarlight-json.workspace = true
 lunarlight-store.workspace = true
 # A delivery's answer, of a future that answers at once; and a database and
 # a clock of fakes.
-lunarlight-testkit = { workspace = true, features = ["clock", "store"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "queue", "store"] }
 
 [lints]
 workspace = true
