@@ -114,6 +114,10 @@ impl Default for TunnelBounds {
 /// A proxy that opens the tunnels its clients ask for with HTTP's
 /// `CONNECT`, held to a policy.
 ///
+/// **It asks nobody who they are.** Whoever reaches its listener may open
+/// every tunnel the policy allows, so bind it where its clients alone reach
+/// it: on loopback, or on a network that holds nobody else.
+///
 /// Each client's head is read within a time and a size, and judged by
 /// [`Egress::tunnelling`]. The host's name is looked up once, and the tunnel
 /// is dialled to the addresses that were judged and to no other, through the
@@ -124,18 +128,14 @@ impl Default for TunnelBounds {
 /// **It never leads back to this machine**, whatever the policy allows,
 /// unless the policy names the host ([`Policy::one_label`]), as `localhost`.
 /// The addresses this machine has are asked of the system for each tunnel, so
-/// nobody has to list them. An address that is this machine's
-/// only from outside, as its public one behind a translator is, is known to
-/// nothing here: [`Policy::own`] names it.
+/// nobody has to list them. An address that is this machine's only from
+/// outside, as its public one behind a translator is, is known to nothing
+/// here: [`Policy::own`] names it.
 ///
 /// A policy that allows internal addresses opens each of them that is not
 /// this machine's: every host of the network, and the address a cloud hands
 /// its machines their credentials at, where its port is one of the
-/// [`Tunnels`]. Name the hosts such a policy is for with
-/// [`Policy::only`].
-///
-/// It asks no client who it is. Whoever reaches the listener may open what
-/// the policy allows, so it is bound where its clients alone reach it.
+/// [`Tunnels`]. Name the hosts such a policy is for with [`Policy::only`].
 ///
 /// ```no_run
 /// use lunarlight_egress::{Hosts, Policy, Tunnels};

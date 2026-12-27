@@ -15,10 +15,14 @@
 //! caller with no runtime of its own, each call blocking until it is done.
 //!
 //! [`TunnelProxy`] is the other side: a proxy whose clients ask for tunnels
-//! with HTTP's `CONNECT`, each judged by a policy, dialled to the addresses
-//! that were judged and copied both ways, every step within a bound. It
-//! never leads back to this machine unless the policy names the host, and
-//! what it tells its application of each connection holds no secret.
+//! with HTTP's `CONNECT`. **It asks nobody who they are**, so bind it where
+//! its clients alone reach it.
+//!
+//! Each tunnel is judged by a policy, dialled
+//! to the addresses that were judged and copied both ways, every step
+//! within a bound. It never leads back to this machine unless the policy
+//! names the host, and what it tells its application of each connection
+//! holds no secret.
 //!
 //! What a connection made here keeps:
 //!

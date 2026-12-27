@@ -91,9 +91,11 @@ sends each request, and each redirect it follows, the cookies of its own
 host alone.
 
 `Egress` is a `Dialer` and a `WebSockets` as well, so a connection passes
-the same checks as a request. `egress-tokio`'s `TunnelProxy` keeps the same
-policy for others: a proxy that opens the tunnels they ask for with
-`CONNECT`. See the
+the same checks as a request.
+
+`egress-tokio`'s `TunnelProxy` keeps the same policy for others: a proxy
+that opens the tunnels they ask for with `CONNECT`. It asks nobody who they
+are, so bind it where its clients alone reach it. See the
 [crate README](../../crates/lunarlight-egress/README.md),
 [the spec](../spec/l3.md) and [`vectors/egress`](../../vectors/egress).
 
