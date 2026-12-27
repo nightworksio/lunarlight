@@ -117,6 +117,9 @@
 mod error;
 mod id;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod site;
@@ -127,6 +130,15 @@ pub use error::{Error, Kind};
 pub use id::{FormToken, ID_BYTES, KEY_PREFIX, SessionId, SessionKey};
 pub use limits::{ABSOLUTE, IDLE, Limits, Standing, TOUCH};
 pub use site::{Carried, CrossSite, Form, SAFE_METHODS, Sent};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused request into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 /// Every kind, in the order it is declared: the refusals of a request
 /// first.

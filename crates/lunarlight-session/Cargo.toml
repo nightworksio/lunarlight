@@ -28,6 +28,8 @@ lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes every id is drawn from.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # An id is a secret, and a form's token is compared as a secret is, in
 # constant time.
 lunarlight-secret.workspace = true

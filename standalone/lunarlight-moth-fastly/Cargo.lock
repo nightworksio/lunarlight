@@ -1010,6 +1010,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
 ]
 

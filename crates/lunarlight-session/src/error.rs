@@ -1,8 +1,9 @@
 //! Why a session's id is not drawn, its key not read, or a request refused.
 
-use std::fmt;
-
 use lunarlight_rand::RandomError;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -49,17 +50,19 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::CrossOrigin => "the request was sent by another site's page",
-            Self::FormToken => "the request does not carry its session's form token",
-            Self::BadKey => "a kept key is not `sha256:` and 64 lowercase hex digits",
-            Self::BadOrigin => "an origin is no URL of https or http with a host",
-            Self::Unrandom => "no random bytes could be drawn",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::CrossOrigin => messages::refused_cross_origin(),
+            Self::FormToken => messages::refused_form_token(),
+            Self::BadKey => messages::unmade_bad_key(),
+            Self::BadOrigin => messages::unmade_bad_origin(),
+            Self::Unrandom => messages::unmade_unrandom(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a session's id is not drawn, its key not read, or a request refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,14 +109,16 @@ impl From<Kind> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'_> {
         match &self.cause {
-            Some(error) => write!(f, "{}: {error}", self.reason),
-            None => fmt::Display::fmt(&self.reason, f),
+            Some(error) => messages::unmade_unrandom_because(&error.to_string()).into_owned(),
+            None => self.reason.message(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

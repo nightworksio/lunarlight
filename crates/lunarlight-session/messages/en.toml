@@ -1,0 +1,80 @@
+# Why a request with a session was refused, or a session could not be made. A
+# session is how an application knows the person who signed in from one request
+# to the next.
+
+# In one sentence, for the log.
+
+[refused.cross_origin]
+note = "The browser says so of a request that would change something."
+message = "the request was sent by another site's page"
+
+[refused.form_token]
+note = "A form token is a text the application puts in its own forms, which another site cannot know."
+message = "the request does not carry its session's form token"
+
+[unmade.bad_key]
+note = "What is in backquotes is written so in the key and stays as it is."
+message = "a kept key is not `sha256:` and 64 lowercase hex digits"
+
+[unmade.bad_origin]
+note = "An origin is the address of a site: its scheme, host and port."
+message = "an origin is no URL of https or http with a host"
+
+[unmade.unrandom]
+note = "A session's id is made of random bytes, so that nobody can guess it."
+message = "no random bytes could be drawn"
+
+[unmade.unrandom_because]
+note = "The reason is what the source of the random bytes said, in English."
+message = "no random bytes could be drawn: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.refused]
+note = "It follows what happened to the request."
+message = "Nothing the request asked for was done."
+
+[explained.unmade]
+note = "It follows what was wrong with what the application itself gave."
+message = "No session was begun, found or checked."
+
+[explained.cross_origin.what]
+note = "The request would change something, and came from a page that is not the application's."
+message = "Another site's page sent the request."
+
+[explained.cross_origin.todo]
+note = "It is said to the person whose browser sent the request."
+message = "Send it again from the application's own page."
+
+[explained.form_token.what]
+note = "The token is a text the application puts in its own forms, which another site cannot know."
+message = "The request does not carry its form's token."
+
+[explained.form_token.todo]
+note = "It is said to the person whose browser sent the form."
+message = "Reload the page and send the form again."
+
+[explained.bad_key.what]
+note = "The key is what the application's store keeps the session under."
+message = "A session's kept key is not written as one."
+
+[explained.bad_key.todo]
+note = "What is in backquotes is written so in the key and stays as it is; SHA-256 is the name of a hash."
+message = "Keep it as `sha256:` and the 64 lowercase hex digits of the id's SHA-256."
+
+[explained.bad_origin.what]
+note = "An origin is the address of a site: its scheme, host and port."
+message = "An origin the application names as its own is not one."
+
+[explained.bad_origin.todo]
+note = "What is in backquotes is an example of an origin and stays as it is."
+message = "Name each origin as a browser does, such as `https://notes.example`."
+
+[explained.unrandom.what]
+note = "A session's id is made of random bytes, so that nobody can guess it."
+message = "No random bytes could be drawn."
+
+[explained.unrandom.todo]
+note = "The host is the machine or the platform the application runs on."
+message = "Check that the host has a source of random bytes; no id is made from a weaker one."

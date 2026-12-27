@@ -103,7 +103,9 @@ The others are in [L2 engines](l2.md),
   `Form` prints the redaction of both tokens.
 - Errors are `Kind`s, `cross_origin` and `form_token` refusing a request
   and the rest the caller's, and explain themselves through `problem`
-  behind a feature. Vectors under `vectors/session/`.
+  behind a feature. What each says is a message of the crate's catalog, and
+  `said()` its id with its arguments, the words of the source of random
+  bytes private. Vectors under `vectors/session/`.
 - The TypeScript package answers the same with its own code: the id's
   SHA-256 through the bytes package, the random bytes from the
   platform's.

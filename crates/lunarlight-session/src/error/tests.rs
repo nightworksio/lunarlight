@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::error::Error as _;
 
 use lunarlight_rand::RandomError;
+use lunarlight_said::Says as _;
 
 use super::*;
 use crate::KINDS;
@@ -46,4 +47,23 @@ fn an_error_is_its_kind_and_says_what_the_source_said() {
         format!("no random bytes could be drawn: {unavailable}")
     );
     assert_eq!(error.source().unwrap().to_string(), unavailable.to_string());
+}
+
+/// What the source of random bytes said is for the log, and in nothing that
+/// leaves for whoever reads the error in another language.
+#[test]
+fn what_an_error_says_is_an_id_and_the_sources_words_are_private() {
+    let error = Error::random(RandomError::Unavailable {
+        detail: "no entropy".to_owned(),
+    });
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"session.unmade.unrandom_because","arguments":{"reason":null}}"#
+    );
+    for kind in KINDS {
+        let group = if kind.refused() { "refused" } else { "unmade" };
+        let id = format!("session.{group}.{}", kind.name());
+        assert_eq!(kind.said().id(), id);
+        assert_eq!(Error::new(kind).said().id(), id);
+    }
 }
