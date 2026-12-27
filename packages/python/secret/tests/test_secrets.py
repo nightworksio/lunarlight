@@ -162,10 +162,11 @@ def test_the_value_leaves_through_expose() -> None:
 
 
 def test_two_secrets_are_the_same_by_name_and_value() -> None:
-    assert Secret(VALUE).same_as(Secret(VALUE))
-    assert not Secret(VALUE).same_as(Secret(VALUE + "x"))
+    one, other = Secret(VALUE), Secret(VALUE)
+    assert one.same_as(other)
+    assert one != other
+    assert not one.same_as(Secret(VALUE + "x"))
     assert not Secret(VALUE, "A").same_as(Secret(VALUE, "B"))
-    assert Secret(VALUE) != Secret(VALUE)
 
 
 def test_a_secret_matches_its_value_and_nothing_else_whatever_its_name_or_expiry() -> None:
