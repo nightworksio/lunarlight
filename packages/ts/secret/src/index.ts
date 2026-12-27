@@ -66,6 +66,7 @@ export { type Segment, SecretText, type SecretTextLike, withoutSecrets } from '.
 export {
     Withholder,
     excerpt,
+    pathWithoutCredentials,
     withheld,
     withheldBy,
     withheldText,

@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, failures, fields, kinded, list, text } from '../../tools/vectors.ts';
-import { excerpt, isSecret } from '../src/index.ts';
+import { excerpt, isSecret, pathWithoutCredentials } from '../src/index.ts';
 import { boundRead, boundSent, places } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
@@ -34,6 +34,8 @@ function answer(input: Fields): unknown {
             return wholeOf(fields(rest, ['pieces', 'derived']));
         case 'address':
             return shownOf(fields(rest, ['address']));
+        case 'path':
+            return pathWithoutCredentials(text(fields(rest, ['path'])['path']));
         case 'redaction':
             return redactionOf(fields(rest, ['redaction']));
         case 'expired':

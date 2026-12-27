@@ -160,10 +160,11 @@ export interface Parts {
     readonly scheme: string;
     /** The host, with any login and port. */
     readonly authority: string;
-    /** The path, without the `/` it opens with. */
+    /**
+     * The path, without the `/` it opens with, and the query and the fragment, each with the
+     * character that opens it.
+     */
     readonly path: string;
-    /** The query and the fragment, each with the character that opens it. */
-    readonly tail: string;
 }
 
 /** The pieces of `value`, where it is an address with a path. */
@@ -173,21 +174,69 @@ export function parts(value: string): Parts | undefined {
         return undefined;
     }
     const [scheme, rest] = address;
-    const ends = end(rest, (unit) => unit === '?' || unit === '#');
-    const located = cut(rest.slice(0, ends), '/');
-    if (located === undefined) {
-        return undefined;
-    }
-    const [authority, path] = located;
-    return { scheme, authority, path, tail: rest.slice(ends) };
+    const [authority, path] = cut(rest, '/') ?? [];
+    // A `/` in a query or a fragment opens no path.
+    return authority === undefined || path === undefined || /[?#]/u.test(authority)
+        ? undefined
+        : { scheme, authority, path };
 }
 
-/** Whether a path segment reads as a key: long, of letters and digits alone, and holding both. */
+/** Whether `url` opens with a scheme and its `://`, as a whole URL does. */
+export function hasScheme(url: string): boolean {
+    return /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(url);
+}
+
+/**
+ * What follows the login of a URL written without its scheme, from its `@` on. A text that opens
+ * with a `/` is a path, whose `@` is its own.
+ */
+export function loginWithoutScheme(url: string): string | undefined {
+    const at = String(url.split(/[?#]/, 1)).lastIndexOf('@');
+    return at < 0 || url.startsWith('/') ? undefined : url.slice(at);
+}
+
+/**
+ * A path segment's name, what opens the parameters it is given, and those: from the first `;`, or
+ * `?` that is percent-encoded, where a `=` stands somewhere after it. Without them the name is the
+ * whole segment and the rest is empty.
+ */
+export function nameAndGiven(segment: string): [string, string, string] {
+    const opener = /;|%3F/i.exec(segment);
+    if (opener === null) {
+        return [segment, '', ''];
+    }
+    const [opens] = opener;
+    const given = segment.slice(opener.index + opens.length);
+    return /=|%3D/i.test(given)
+        ? [segment.slice(0, opener.index), opens, given]
+        : [segment, '', ''];
+}
+
+/**
+ * Whether a path segment reads as a key: long, and of letters and digits alone and holding both, or
+ * {@link mixed}.
+ */
 export function readsAsKey(segment: string): boolean {
     return (
-        segment.length >= KEY_LENGTH &&
-        /^[A-Za-z0-9]+$/.test(segment) &&
-        /\d/.test(segment) &&
-        /[A-Za-z]/.test(segment)
+        mixed(segment) ||
+        (segment.length >= KEY_LENGTH &&
+            /^[A-Za-z0-9]+$/.test(segment) &&
+            /\d/.test(segment) &&
+            /[A-Za-z]/.test(segment))
+    );
+}
+
+/**
+ * Whether `text` is a key by the letters it mixes: long, with an upper-case letter, a lower-case
+ * one and a digit, and between them `-`, `_` and `:` at the most, as the token of a chat's webhook
+ * and a bot's `bot<id>:<token>` are. A slug, a date, a UUID and a hash are written in one case.
+ */
+export function mixed(text: string): boolean {
+    return (
+        text.length >= KEY_LENGTH &&
+        /^[\w:-]+$/.test(text) &&
+        /[A-Z]/.test(text) &&
+        /[a-z]/.test(text) &&
+        /\d/.test(text)
     );
 }

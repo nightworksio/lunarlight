@@ -44,6 +44,7 @@ await connect(url.expose()); // the one place the password is written out
   whole text may go.
 - `SecretText.withoutCredentials()` is a URL as a log shows it: no secret, no
   login, no query, whether a piece was called plain or not.
+  `pathWithoutCredentials` shows a path held without its address the same way.
 - `SecretText.whole()` is a whole text as one secret, and `derived(value)` a
   secret of another value made from one, such as a URL spelled again. Either
   goes where the text may, under the name of the one bound secret in it, or of

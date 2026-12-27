@@ -2,7 +2,7 @@
 // value only where it was exposed.
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { Secret, SecretText, excerpt, isSecret } from '../src/index.ts';
+import { Secret, SecretText, excerpt, isSecret, pathWithoutCredentials } from '../src/index.ts';
 import { boundRead, boundSent } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
@@ -17,7 +17,7 @@ export { templated } from './templated.ts';
  * What this package answers for `input`: what a secret shows, an excerpt of `vectors/secret/excerpt/`,
  * every answer to each line of a vector of `vectors/secret/withheld/`, a text with the secrets of a
  * vector of `vectors/secret/without-secrets/` taken out, a text as one secret, what is shown of a
- * URL, the redaction of a name, whether a secret has expired, the hosts a secret is bound to,
+ * URL and of a path alone, the redaction of a name, whether a secret has expired, the hosts a secret is bound to,
  * whether a bound secret may be sent to a host, or whether a setting's name holds a credential.
  */
 export function answer(input: Fields): unknown {
@@ -29,6 +29,9 @@ export function answer(input: Fields): unknown {
     }
     if ('address' in input) {
         return shownOf(fields(input, ['address']));
+    }
+    if ('path' in input) {
+        return pathWithoutCredentials(text(fields(input, ['path'])['path']));
     }
     if ('bound' in input) {
         return boundSent(fields(input, ['bound', 'name', 'value', 'derived', 'host', 'secure']));

@@ -2,7 +2,7 @@ import { byteLength } from '@nightworksio/lunarlight-bytes';
 
 import type { Bound, Carried } from './bound.ts';
 import { REDACTED, Secret, inspectedAsRedacted } from './secret.ts';
-import { withoutCredentials } from './withheld.ts';
+import { urlWithoutCredentials } from './withheld.ts';
 
 /** One piece of a {@link SecretText}: plain text, or a secret. */
 export type Segment = string | Secret;
@@ -98,10 +98,11 @@ export class SecretText {
      * A piece is plain because the caller called it so, and a URL is where a credential is called
      * so by mistake. So a type that holds a URL shows it by this, and {@link SecretText.redacted},
      * which writes every plain piece as it is, is for a text that is no URL. No secret is written
-     * by its name: `API_TOKEN` in a path would read as announcing the segment after it.
+     * by its name: `API_TOKEN` in a path would read as announcing the segment after it. The text is
+     * read as a URL whatever it looks like, so one without its scheme loses the same places.
      */
     withoutCredentials(): string {
-        return withoutCredentials(this.redactedWith(() => REDACTED));
+        return urlWithoutCredentials(this.redactedWith(() => REDACTED));
     }
 
     /** The secrets of the text, in their order. */

@@ -447,7 +447,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for the id and the arguments of each refusal, and for a message kept with every
     // credential in it withheld.
     // Raised for a whole text made one secret, and what is made from it, held to the text's hosts.
-    secret: 11_950,
+    // Raised for a path held alone and for a URL written without its scheme, each shown without
+    // what a credential may be in, and for the endings a credential's name has.
+    secret: 12_550,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,

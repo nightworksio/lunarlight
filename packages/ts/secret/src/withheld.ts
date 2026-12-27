@@ -5,8 +5,12 @@ import { isSecret } from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
+    hasScheme,
     hidesTheLine,
     loginEnds,
+    loginWithoutScheme,
+    mixed,
+    nameAndGiven,
     namesAField,
     namesAKey,
     parts,
@@ -133,31 +137,46 @@ export class Withholder {
 
     /**
      * A value with every place a URL can carry a credential in withheld: the query, a fragment of
-     * parameters, the login in front of each host, and a path segment that is a key.
+     * parameters, the login in front of each host, a path segment that is a key or a JWT, and the
+     * parameters of one.
      */
     withoutCredentials(value: string): string {
-        return this.withoutFragment(this.withoutQuery(this.addressed(value)));
+        const shown = withinPath(this.addressed(value), (path) => this.withoutGiven(path));
+        return this.withoutFragment(this.withoutQuery(shown));
+    }
+
+    /**
+     * A path held without the address it is of, such as a request's target, with every place it can
+     * carry a credential in withheld, as {@link Withholder.withoutCredentials} withholds them in
+     * the whole address. A text that opens with no `/` may be an address written without its
+     * scheme, so what stands before an `@` in it goes as a login does.
+     */
+    pathWithoutCredentials(path: string): string {
+        const rest = loginWithoutScheme(path);
+        const shown = this.withoutGiven(this.withoutKeys(this.withoutLogins(rest ?? path)));
+        const login = rest === undefined ? '' : this.marker;
+        return `${login}${this.withoutParameters(this.withoutQuery(shown))}`;
     }
 
     /**
      * A value with a fragment of parameters withheld wholesale, as a query is: a sign-in hands its
      * token back to a page after the `#`. Only in an address, and only where the fragment holds a
-     * parameter, since `#top` and `#/settings` are a place on a page.
+     * parameter or a key, since `#top` and `#/settings` are a place on a page.
      */
     private withoutFragment(value: string): string {
-        const found = cut(value, '#');
-        if (found === undefined) {
-            return value;
-        }
-        const [address, fragment] = found;
-        return address.includes('://') && fragment.includes('=')
-            ? `${address}#${this.marker}`
-            : value;
+        const [address = ''] = cut(value, '#') ?? [];
+        return address.includes('://') ? this.withoutParameters(value) : value;
+    }
+
+    /** The value with what follows its `#` withheld where it holds a parameter or a key. */
+    private withoutParameters(value: string): string {
+        const [address = '', fragment = ''] = cut(value, '#') ?? [];
+        return fragment.includes('=') || mixed(fragment) ? `${address}#${this.marker}` : value;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
     private addressed(value: string): string {
-        return this.withoutPathKeys(this.withoutLogins(value));
+        return withinPath(this.withoutLogins(value), (path) => this.withoutKeys(path));
     }
 
     /**
@@ -179,23 +198,45 @@ export class Withholder {
     }
 
     /**
-     * The value with every path segment that is a key withheld: one after a segment that names a
-     * credential, and one that is long and dense enough to read as a key on its own.
+     * `path`, with its query and its fragment, with every segment that is a key withheld: one after
+     * a segment that names a credential, and one that is long and dense enough to read as a key on
+     * its own.
      */
-    private withoutPathKeys(value: string): string {
-        const address = parts(value);
-        if (address === undefined) {
-            return value;
-        }
+    private withoutKeys(path: string): string {
+        const ends = path.search(/[?#]/u);
+        const tail = ends === -1 ? '' : path.slice(ends);
         let afterAName = false;
-        const segments = address.path.split('/').map((segment) => {
-            const named = namesAKey(segment);
-            const keyed = (afterAName && !named) || readsAsKey(segment);
-            afterAName = named;
-            // An empty segment is the front of the marker, so it stays empty.
-            return keyed && !this.alreadyWithheld(segment) ? this.marker : segment;
-        });
-        return `${address.scheme}://${address.authority}/${segments.join('/')}${address.tail}`;
+        const segments = withoutJwts(path.slice(0, path.length - tail.length), this.marker)
+            .split('/')
+            .map((segment) => {
+                const [name, opener, given] = nameAndGiven(segment);
+                const named = namesAKey(name);
+                const keyed = (afterAName && !named) || readsAsKey(name);
+                afterAName = named;
+                // An empty name is the front of the marker, so it stays empty.
+                const shown = keyed && !this.alreadyWithheld(name) ? this.marker : name;
+                return `${shown}${opener}${given}`;
+            });
+        return `${segments.join('/')}${tail}`;
+    }
+
+    /**
+     * `path`, with its query and its fragment, with the parameters of each of its segments withheld.
+     *
+     * For a value that is a URL, and no part of {@link Withholder.withheld}: in prose, what follows
+     * a `;` is as often the next pair of a connection string, which is read by its name.
+     */
+    private withoutGiven(path: string): string {
+        const ends = path.search(/[?#]/u);
+        const tail = ends === -1 ? '' : path.slice(ends);
+        const segments = path
+            .slice(0, path.length - tail.length)
+            .split('/')
+            .map((segment) => {
+                const [name, opener] = nameAndGiven(segment);
+                return opener === '' ? name : `${name}${opener}${this.marker}`;
+            });
+        return `${segments.join('/')}${tail}`;
     }
 
     /**
@@ -329,4 +370,35 @@ export function withoutQuery(value: string): string {
 /** A value with every place a URL can carry a credential in withheld. */
 export function withoutCredentials(value: string): string {
     return standard.withoutCredentials(value);
+}
+
+/** `value` with its path as `shown` answers it, where it is an address with a path. */
+function withinPath(value: string, shown: (path: string) => string): string {
+    const address = parts(value);
+    return address === undefined
+        ? value
+        : `${address.scheme}://${address.authority}/${shown(address.path)}`;
+}
+
+/**
+ * The text of a URL, whole or not, with every place it can carry a credential in withheld:
+ * {@link withoutCredentials} finds an address by its `://`, and what a caller holds as a URL is one
+ * without it too.
+ */
+export function urlWithoutCredentials(url: string): string {
+    if (hasScheme(url)) {
+        return withoutCredentials(url);
+    }
+    if (url.startsWith('//')) {
+        return withoutCredentials(`https:${url}`).slice('https:'.length);
+    }
+    return pathWithoutCredentials(url);
+}
+
+/**
+ * A path held without the address it is of, with every place it can carry a credential in withheld.
+ * See {@link Withholder.pathWithoutCredentials}.
+ */
+export function pathWithoutCredentials(path: string): string {
+    return standard.pathWithoutCredentials(path);
 }
