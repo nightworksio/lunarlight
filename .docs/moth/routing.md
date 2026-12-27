@@ -536,9 +536,9 @@ checked.
 
 ## Scheduled jobs
 
-`App::schedule` runs a job each time a schedule of
-`lunarlight-schedule`'s fires. Each host maps it to its own trigger, and a
-job is handed the instant it was due at:
+`App::schedule` runs a job at each instant of a `Schedule`, a cron
+expression in a zone, or of an `Interval`, every so many minutes. Each host
+maps it to its own trigger, and a job is handed the instant it was due at:
 
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
@@ -559,6 +559,23 @@ let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
 ```rust
 .schedule("tick", every_five, tick)?
 ```
+
+An interval says what cron cannot, whose steps start over each hour:
+
+<!-- from: crates/lunarlight-moth/src/app/scheduled.rs -->
+
+```rust
+let app = App::new(()).schedule("sweep", Interval::minutes(90)?, |_, fired| async move {
+    fired.logger().info("swept");
+    Ok::<(), std::io::Error>(())
+})?;
+```
+
+Its instants are counted from 1970, so a restart moves none and two
+processes name the same ones. Two native processes each run the job: claim
+the work by the job's name and `fired.due()` where it is to be done once.
+[What each host does](../spec/moth-hosts.md#when-a-job-is-missed) with a run
+that lasts too long, or an instant it slept through, is in the specification.
 
 ## Health
 

@@ -132,6 +132,27 @@ build. `S3Links` signs nothing for a service that is not S3's own.
 A file in pieces that nobody finished is swept from a scheduled job. On Fastly
 Compute, which has none, a lifecycle rule of the bucket does it.
 
+## When a job is missed
+
+A job by a cron expression and one by an interval are dealt with alike, and
+each run is handed the instant it was due at.
+
+| Host | A run outlasts the next instant | The host slept or was down | Two processes at once |
+|---|---|---|---|
+| A native process | the instants it covered are passed over; two runs never overlap | slept: one run, for the instant it waited for; down: none | each runs it |
+| Cloudflare Workers | the next firing runs beside it | none for a firing that never came | one firing, one run |
+| Spin | the next tick runs beside it | one run, for the last instant missed | one of the ticks runs it |
+| AWS Lambda | the rule fires beside it | EventBridge's to say | one event, one run |
+
+A native process reads its clock again each minute while it waits. Where the
+clock leaps ahead and a job fires by it, the job's next instant is after that
+one, even once the clock is set right: a job never runs twice for an instant,
+and so may wait as long as the clock was ahead. A restart ends the wait.
+
+On Lambda the EventBridge rule of the job's name has the schedule, and the
+application's own is not read: an interval is written there as a rate, whose
+instants EventBridge counts from the rule and not from the epoch.
+
 ## The client of a request
 
 | Host | Its client is |

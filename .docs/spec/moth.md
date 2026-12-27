@@ -421,8 +421,9 @@ on for each part below):
 
 ### Scheduled jobs
 
-- A job is a name, a schedule of `schedule`'s, a cron expression read on
-  a zone's wall clock, and an `async fn` of the context and what fired
+- A job is a name, a `When` of `schedule`'s, a cron expression read on
+  a zone's wall clock or an interval of so many minutes, and an `async fn`
+  of the context and what fired
   it: the job's name, the instant it was due at and a logger. A name is
   the application's once; a second job of it is refused as `repeated`.
 - The core keeps no clock and no timer. A host reads the application's
@@ -432,6 +433,11 @@ on for each part below):
   and fires a job by its name with the instant it was due at, so that a
   run that is late does the work of its own instant. Instants are the
   standard library's at that boundary.
+- **Every process names the same instants.** An interval is counted from the
+  Unix epoch and not from a start, so a restart moves none. What a host does
+  where a run lasts longer than the time to the next instant, where it slept
+  and where two processes run is [each host's](moth-hosts.md#when-a-job-is-missed).
+  A job whose work is to be done once claims it by its name and its instant.
 - A run is logged as run or as failed. A job the application does not
   have is `unknown`, and one whose work failed is `failed`, its error
   kept as the source; the error's own words name the job and not the
