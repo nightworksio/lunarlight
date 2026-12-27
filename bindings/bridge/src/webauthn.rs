@@ -29,8 +29,9 @@
 //!
 //! Each refusal is a [`Failure`] of the kind of `lunarlight_webauthn::Kind`,
 //! in the order a ceremony is checked in, and a request that cannot be
-//! read is one of kind `request`. Apple's App Attest and Android's key
-//! attestation are not carried: a package checks them with its own code.
+//! read is one of kind `request`. The models a configuration names cross in
+//! it. Apple's App Attest, Android's key attestation and the metadata models
+//! are read from are not carried: a package checks them with its own code.
 
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;

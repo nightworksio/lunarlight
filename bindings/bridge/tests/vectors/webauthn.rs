@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn");
 
 /// The parts of the vectors the bridge does not carry.
-const PASSED_OVER: [&str; 2] = ["app-attest/", "android-attest/"];
+const PASSED_OVER: [&str; 4] = ["android-attest/", "app-attest/", "metadata/", "models/"];
 
 /// `input` with `now`, in seconds, as the bridge reads it, in milliseconds.
 fn at_milliseconds(input: &Value) -> Value {
