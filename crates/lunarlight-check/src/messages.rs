@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use lunarlight_catalog::{Catalog, Code, Finding as Found, Limits, SETTINGS, check};
+use lunarlight_catalog::{
+    Catalog, Code, Finding as Found, Limits, SETTINGS, SOURCE, check, dropped,
+};
 use lunarlight_doctor::{Finding, Report};
 
 use crate::Tools;
@@ -20,6 +22,10 @@ pub struct Messages {
     /// Whether work a translator has yet to do fails the tier, for a
     /// release that is to be whole in every language.
     pub strict: bool,
+    /// The commit or the tag each catalog is compared with, such as the
+    /// last release: an id said or retired there is a message here, or is
+    /// listed as retired.
+    pub since: Option<String>,
     /// The directories of the catalogs, relative to the directory checked,
     /// or none for every `messages` directory git knows that has a
     /// `catalog.toml`.
@@ -45,8 +51,7 @@ pub fn messages(tools: &Tools, messages: &Messages) -> Report {
     }
     let project = project(tools);
     for (directory, files) in &catalogs {
-        let place = tools.directory().join(directory);
-        let held = held(&project, &place, files, messages);
+        let held = held(tools, &project, directory, files, messages);
         report.push(
             "messages",
             directory.as_str(),
@@ -121,14 +126,17 @@ fn catalogs(
     Ok(catalogs)
 }
 
-/// What is said of the catalog in the directory `place` of the repository in
-/// `project`, whose files are `names`: that it holds, or else why it does not.
+/// What is said of the catalog in `directory` of the project, whose files
+/// are `names`, in the repository in `root`: that it holds, or else why it
+/// does not.
 fn held(
-    project: &Path,
-    place: &Path,
+    tools: &Tools,
+    root: &Path,
+    directory: &str,
     names: &[String],
     messages: &Messages,
 ) -> Result<Finding, Box<Finding>> {
+    let place = tools.directory().join(directory);
     let mut files = Vec::new();
     for name in names {
         let text = std::fs::read_to_string(place.join(name))
@@ -137,6 +145,9 @@ fn held(
     }
     let files = files.iter().map(|(name, text)| (*name, text.as_str()));
     let catalog = Catalog::read(files, Limits::new()).map_err(|error| unread(error.to_string()))?;
+    if let Some(since) = &messages.since {
+        kept(tools, directory, &catalog, since)?;
+    }
     let codes = catalog.code().map_err(|found| {
         let faulty = Finding::fail(
             format!("{} of what the catalog says is wrong", counted(found.len())),
@@ -145,7 +156,7 @@ fn held(
         );
         Box::new(faulty.shown("found", listed(&found)))
     })?;
-    code(project, place, &codes, messages.write)?;
+    code(root, &place, &codes, messages.write)?;
     let left: Vec<Found> = check(&catalog);
     if left.is_empty() {
         return Ok(Finding::ok("every message holds in every language"));
@@ -159,6 +170,58 @@ fn held(
         Finding::warn(what, means, todo)
     };
     Ok(said.shown("found", listed(&left)))
+}
+
+/// Holds `now`, the catalog in `directory`, to the ids it had at `since`:
+/// each is a message still, or is listed as retired. A catalog that was not
+/// there then had none.
+fn kept(tools: &Tools, directory: &str, now: &Catalog, since: &str) -> Result<(), Box<Finding>> {
+    let files = [SETTINGS, SOURCE].map(|name| format!("{directory}/{name}"));
+    let [settings, source] = &files;
+    let there = asked(
+        tools,
+        &["ls-tree", "-z", "--name-only", since, settings, source],
+    )?;
+    if there.is_empty() {
+        return Ok(());
+    }
+    let [settings, source] = files.map(|file| format!("{since}:./{file}"));
+    let settings = asked(tools, &["show", &settings])?;
+    let source = asked(tools, &["show", &source])?;
+    let files = [(SETTINGS, settings.as_str()), (SOURCE, source.as_str())];
+    let before = Catalog::read(files, Limits::new()).map_err(|error| {
+        let unread = Finding::fail(
+            format!("the catalog cannot be read as it was at {since}"),
+            "whether an id was dropped since is not known",
+            "name a later commit after --since",
+        );
+        Box::new(unread.shown("error", error.to_string()))
+    })?;
+    let found = dropped(&before, now);
+    if found.is_empty() {
+        return Ok(());
+    }
+    let gone = Finding::fail(
+        format!("an id the catalog had at {since} is listed nowhere"),
+        "a log or an older client may hold an id nothing explains",
+        "list each under [retired] in catalog.toml, with its successor",
+    );
+    Err(Box::new(gone.shown("found", listed(&found))))
+}
+
+/// What git answers `words` with.
+fn asked(tools: &Tools, words: &[&str]) -> Result<String, Box<Finding>> {
+    let ran = tools.run("git", words);
+    let ran = ran.ok_or_else(|| Box::new(missing("git", "The catalogs")))?;
+    if ran.passed() {
+        return Ok(ran.stdout().to_owned());
+    }
+    let unanswered = Finding::fail(
+        "git cannot read the catalog as it was",
+        "whether an id was dropped since is not known",
+        "fetch the commit named after --since, with its tag",
+    );
+    Err(Box::new(failed(unanswered, &ran)))
 }
 
 /// The files beside the catalog in `place` held to `codes`, or written as

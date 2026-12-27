@@ -220,3 +220,42 @@ fn a_directory_is_the_same_named_from_here() {
     let answer = project.run(&["messages", "--", "./shop/messages/"], &[]);
     says(&answer, 0, &["every message holds in every language"]);
 }
+
+#[test]
+fn an_id_that_is_dropped_since_a_commit_fails_and_one_retired_does_not() {
+    let project = project("messages-since", DUTCH);
+    let first = project.commit("a catalog");
+    let empty = project.git(&["rev-parse", "HEAD~1"]);
+    let other = ENGLISH.replace("[closed]", "[shut]");
+    project.write("shop/messages/en.toml", &other);
+    project.write("shop/messages/nl.toml", "");
+    project.run(&["messages", "--write"], &[]);
+    let since = |commit: &str| project.run(&["messages", "--since", commit.trim()], &[]);
+    let gone = "acme.closed: it was said before, and is neither a message nor retired";
+    says(&since(&first), 1, &["an id the catalog had at", gone]);
+    // The catalog was not there yet.
+    says(&since(&empty), 0, &["shop/messages"]);
+    let retired = "[retired.closed]\nsince = \"1\"\nsuccessor = \"shut\"\n";
+    project.write(
+        "shop/messages/catalog.toml",
+        &format!("{SETTINGS}{retired}"),
+    );
+    says(&since(&first), 0, &["shop/messages"]);
+}
+
+#[test]
+fn a_catalog_that_cannot_be_read_as_it_was_fails() {
+    let project = project("messages-since-unread", DUTCH);
+    project.write("shop/messages/en.toml", "[closed");
+    let broken = project.commit("a broken catalog");
+    project.write("shop/messages/en.toml", ENGLISH);
+    let answer = project.run(&["messages", "--since", broken.trim()], &[]);
+    says(
+        &answer,
+        1,
+        &["the catalog cannot be read as it was at", "en.toml:1"],
+    );
+    let answer = project.run(&["messages", "--since", "no-such-tag"], &[]);
+    let unanswered = "git cannot read the catalog as it was";
+    says(&answer, 1, &[unanswered, "no-such-tag"]);
+}

@@ -16,7 +16,7 @@ pub const USAGE: &str =
   supply-chain
   secrets [--log-opts <options>]
   vectors --runner <command> [--directory <directory>] -- <component>...
-  messages [--write] [--strict] [-- <directory>...]
+  messages [--write] [--strict] [--since <commit>] [-- <directory>...]
   install -- <tool>...";
 
 /// The tiers this checks.
@@ -128,7 +128,7 @@ impl Tier {
             Self::SupplyChain => &[],
             Self::History(_) => &["--log-opts"],
             Self::Vectors(_) => &["--runner", "--directory", "--"],
-            Self::Messages(_) => &["--write", "--strict", "--"],
+            Self::Messages(_) => &["--write", "--strict", "--since", "--"],
         }
     }
 
@@ -167,9 +167,14 @@ impl Tier {
             }
             (Self::Messages(messages), "--write") => messages.write = true,
             (Self::Messages(messages), "--strict") => messages.strict = true,
+            (Self::Messages(messages), "--since") => {
+                messages.since = Some(commit(option, words.next())?);
+            }
             (Self::Fuzz(fuzz), "--seconds") => fuzz.seconds = seconds(words.next())?,
-            (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit(words.next())?),
-            (Self::Mutants(mutants), "--base") => mutants.base = Some(commit(words.next())?),
+            (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit(option, words.next())?),
+            (Self::Mutants(mutants), "--base") => {
+                mutants.base = Some(commit(option, words.next())?);
+            }
             (tier, other) => {
                 let what = format!("no option of `{}`", tier.name());
                 let known: Vec<&str> = COMMON.iter().chain(tier.known()).copied().collect();
@@ -206,11 +211,13 @@ impl Tier {
 /// or why they cannot be read, the usage with it. The first is the tier.
 /// Every word after `--` is the tier's: for `smoke`, `test` and `coverage`,
 /// each is one of the project's own commands, and for `mutants` they are
-/// the words of the one command, for `vectors` each is a component, and for `messages` each is the
-/// directory of a catalog.
+/// the words of the one command, for `vectors` each is a component, and
+/// for `messages` each is the directory of a catalog.
+///
 /// `vectors` is handed its runner and at least one component, and
-/// `install` at least one tool, each a word after `--`. A tier or an option there is not is refused with
-/// the one it most likely meant, where one is near it.
+/// `install` at least one tool, each a word after `--`. A tier or an option
+/// there is not is refused with the one it most likely meant, where one is
+/// near it.
 ///
 /// # Errors
 ///
@@ -281,11 +288,11 @@ fn seconds(named: Option<&str>) -> Result<String, String> {
     }
 }
 
-/// The commit `--base` names. A word that starts with `-` is refused: git
+/// The commit `option` names. A word that starts with `-` is refused: git
 /// is handed it where it takes a commit, and would read it as an option.
-fn commit(named: Option<&str>) -> Result<String, String> {
+fn commit(option: &str, named: Option<&str>) -> Result<String, String> {
     match named {
-        None => Err(format!("--base names no commit\n{USAGE}")),
+        None => Err(format!("{option} names no commit\n{USAGE}")),
         Some(named) if named.starts_with('-') => Err(format!(
             "`{named}` is no commit: a commit's name does not start with `-`\n{USAGE}"
         )),

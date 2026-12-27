@@ -128,7 +128,7 @@
 //! # messages
 //!
 //! ```text
-//! lunarlight-check messages [--write] [--strict] [-- <directory>...]
+//! lunarlight-check messages [--write] [--strict] [--since <commit>] [-- <directory>...]
 //! ```
 //!
 //! What the project says to people, in every language: each catalog
@@ -145,6 +145,10 @@
 //! A message that is stale, not translated or not approved is a warning,
 //! since it is shown in English until it is done. `--strict` makes it a
 //! failure, for a release that is to be whole.
+//!
+//! `--since` names a commit or a tag, such as the last release, and fails
+//! where an id the catalog had there is neither a message nor listed as
+//! retired. The checkout has to hold that commit.
 //!
 //! It names each catalog a check of its own, and needs git alone.
 //!

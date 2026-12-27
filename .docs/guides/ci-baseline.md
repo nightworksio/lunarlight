@@ -268,6 +268,7 @@ kit runs it.
   directory with a `catalog.toml`, and holds the code beside it to what
   its messages are written as, which `--write` writes. A message that is
   stale, not translated or not approved warns, and fails with `--strict`.
+  `--since <tag>` fails where an id of that version is listed nowhere.
 - `install -- <tool>...` installs the tools a tier runs at their pins,
   by `install-tool.sh`, for a CI with no action of the kit's.
 

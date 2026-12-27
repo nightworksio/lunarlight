@@ -35,6 +35,10 @@ is not what its messages are written as.
 5. Explain it with `Problem::saying`, and give the error itself to
    `detailed`.
 
+A problem's document writes its three texts in English for whoever called,
+so their groups are listed under `sentences` in `catalog.toml`. A private
+argument in one is refused, and belongs in the error the detail is made of.
+
 Code is written for less than `MessageFormat` says: words, values, and a
 choice by a number's plural or by a name. A message the code would say
 otherwise than a renderer of the catalog is refused, such as one that chooses
@@ -51,6 +55,7 @@ file that was not written from a catalog.
 - One that means something else, or takes other arguments, is another
   message with an id of its own. The old id goes under `[retired]` in
   `catalog.toml`, with its successor, and stays there.
+  `lunarlight-check messages --since <tag>` fails where one was forgotten.
 
 ## To translate
 
