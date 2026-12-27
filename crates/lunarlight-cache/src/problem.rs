@@ -3,6 +3,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::key::NoKey;
+use crate::messages;
 
 /// No value was looked for, so the fault is the program's, or that of
 /// whoever sent the name it passed on.
@@ -10,16 +11,15 @@ impl Explain for NoKey {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::NoSubject => (
-                "A value for one reader was asked for without saying whom.",
-                "Ask for it with the id of whoever is signed in, and for nobody where no one is.",
+                messages::explained_no_subject_what(),
+                messages::explained_no_subject_todo(),
             ),
             Self::TooLong => (
-                "The name a value is kept under is too long.",
-                "Shorten the name, or name the value by a digest of it.",
+                messages::explained_too_long_what(),
+                messages::explained_too_long_todo(),
             ),
         };
-        let means = "Nothing was looked for and nothing was kept.";
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_means(), &todo).detailed(self)
     }
 }
 

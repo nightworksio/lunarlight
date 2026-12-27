@@ -4,9 +4,11 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use lunarlight_said::Message;
 use lunarlight_secret::REDACTED;
 
 use crate::lifetimes::Lifetimes;
+use crate::messages;
 
 /// The most bytes a key's kind, subject and name hold together: enough for
 /// a name a program makes, and short of what stores refuse a key for. A
@@ -217,17 +219,16 @@ impl NoKey {
     }
 }
 
-impl fmt::Display for NoKey {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl NoKey {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::NoSubject => f.write_str("a value for one subject is kept under an id, not none"),
-            Self::TooLong => write!(
-                f,
-                "a kind, a subject and a name are no more than {MOST_KEY_BYTES} bytes together"
-            ),
+            Self::NoSubject => messages::no_subject(),
+            Self::TooLong => messages::too_long(MOST_KEY_BYTES),
         }
     }
 }
+
+lunarlight_said::says!(NoKey);
 
 impl std::error::Error for NoKey {}
 
@@ -283,6 +284,10 @@ mod tests {
             refused.to_string(),
             "a value for one subject is kept under an id, not none"
         );
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            r#"{"id":"cache.no_subject","arguments":{}}"#
+        );
     }
 
     #[test]
@@ -297,6 +302,10 @@ mod tests {
         assert_eq!(
             refused.to_string(),
             "a kind, a subject and a name are no more than 384 bytes together"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            r#"{"id":"cache.too_long","arguments":{"most":384}}"#
         );
         assert!(OWN.key(&one, &name[1..]).is_ok());
         assert_eq!(SHARED.key(&format!("{name}n")).unwrap_err(), NoKey::TooLong);

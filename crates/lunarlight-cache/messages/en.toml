@@ -1,0 +1,32 @@
+# Why there is no key to keep a value under.
+
+[no_subject]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name. The subject is whoever the value is for."
+message = "a value for one subject is kept under an id, not none"
+
+[too_long]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name. The subject is whoever the value is for."
+message = "a kind, a subject and a name are no more than {$most :integer useGrouping=never} bytes together"
+arguments.most = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.means]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name."
+message = "Nothing was looked for and nothing was kept."
+
+[explained.no_subject.what]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name."
+message = "A value for one reader was asked for without saying whom."
+
+[explained.no_subject.todo]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name."
+message = "Ask for it with the id of whoever is signed in, and for nobody where no one is."
+
+[explained.too_long.what]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name."
+message = "The name a value is kept under is too long."
+
+[explained.too_long.todo]
+note = "A cache keeps values under a key: a kind, whom the value is for and a name. A digest is a short text made of a long one."
+message = "Shorten the name, or name the value by a digest of it."

@@ -463,6 +463,7 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   page of the entries, marks and leases past their time, each on the
   condition that it is as it was read, and leaves alone what no cache
   wrote. The application schedules it.
+- What a refusal says is a message of the crate's catalog.
 
 ## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`, `lunarlight-files-forge`) (Rust only)
 

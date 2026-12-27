@@ -172,6 +172,9 @@ mod entry;
 mod key;
 mod lifetimes;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod served;
@@ -181,3 +184,12 @@ pub use key::{Everyone, Key, Kind, MOST_KEY_BYTES, NoKey, Subject};
 pub use lifetimes::Lifetimes;
 pub use limits::Limits;
 pub use served::{How, Kept, Look, Refreshed, Served};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why there is no key to keep a value under into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

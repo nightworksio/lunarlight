@@ -28,6 +28,8 @@ lunarlight-problem = { workspace = true, optional = true }
 # The draw a lifetime is spread by, and the name a process takes a turn
 # under.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The marker a value and a key are shown as.
 lunarlight-secret.workspace = true
 # The store the entries are kept in, and the lease that is one turn at a
