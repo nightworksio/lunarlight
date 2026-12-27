@@ -1,0 +1,63 @@
+# Why a text is no URL. A URL is the address of a page or a service, and its host
+# is the name of the machine it leads to.
+
+# In one sentence.
+
+[kind.no_base]
+note = "The scheme is what a URL begins with, such as https."
+message = "the text has no scheme and nothing to resolve it against"
+
+[kind.host_missing]
+note = "The host is the name of the machine a URL leads to."
+message = "the URL has no host where it needs one"
+
+[kind.empty_host]
+note = "The host is the name of the machine a URL leads to."
+message = "the host is empty"
+
+[kind.forbidden_code_point]
+note = "The host is the name of the machine a URL leads to."
+message = "the host holds a character no host may hold"
+
+[kind.ipv4]
+note = "The host is the name of the machine a URL leads to. An IPv4 address is four numbers, such as 192.0.2.1."
+message = "the host ends in a number and is no IPv4 address"
+
+[kind.ipv6]
+note = "The host is the name of the machine a URL leads to. An IPv6 address is written in brackets there."
+message = "the host in brackets is no IPv6 address"
+
+[kind.domain]
+note = "The host is the name of the machine a URL leads to. The fault is a message of its own that says what is wrong with the name."
+message = "the host is no domain: {$fault}"
+arguments.fault = { kind = "message", shown = "public" }
+
+[kind.port]
+note = "The port is the number after the host."
+message = "the port is not a number from 0 to 65535"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "A URL is the address of a page or a service."
+message = "A URL could not be read."
+
+[explained.means]
+note = "The request that was to go to the URL is not made."
+message = "Nothing is sent to it."
+
+[explained.todo.no_base]
+note = "What is in backquotes is an example and stays as it is."
+message = "Write the URL whole, its scheme first, as `https://example.com/`."
+
+[explained.todo.port]
+note = "The port is the number after the host."
+message = "Write the port as a whole number from 0 to 65535, or leave it out."
+
+[explained.todo.ipv6]
+note = "What is in backquotes is written so in an address and stays as it is."
+message = "Write the IPv6 address in brackets as eight groups of hex digits, a run of zeros as `::`."
+
+[explained.todo.host]
+note = "The host is the name of the machine a URL leads to."
+message = "Write the host as a domain name or an IP address."

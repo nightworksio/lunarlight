@@ -1,6 +1,8 @@
 //! Why a text is no URL.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is no URL, or no host: the URL Standard's validation errors
 /// that make the parser return failure, a few told apart.
@@ -45,20 +47,22 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::NoBase => f.write_str("the text has no scheme and nothing to resolve it against"),
-            Self::HostMissing => f.write_str("the URL has no host where it needs one"),
-            Self::EmptyHost => f.write_str("the host is empty"),
-            Self::ForbiddenCodePoint => f.write_str("the host holds a character no host may hold"),
-            Self::Ipv4 => f.write_str("the host ends in a number and is no IPv4 address"),
-            Self::Ipv6 => f.write_str("the host in brackets is no IPv6 address"),
-            Self::Domain(error) => write!(f, "the host is no domain: {error}"),
-            Self::Port => f.write_str("the port is not a number from 0 to 65535"),
+            Self::NoBase => messages::kind_no_base(),
+            Self::HostMissing => messages::kind_host_missing(),
+            Self::EmptyHost => messages::kind_empty_host(),
+            Self::ForbiddenCodePoint => messages::kind_forbidden_code_point(),
+            Self::Ipv4 => messages::kind_ipv4(),
+            Self::Ipv6 => messages::kind_ipv6(),
+            Self::Domain(error) => messages::kind_domain(error),
+            Self::Port => messages::kind_port(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

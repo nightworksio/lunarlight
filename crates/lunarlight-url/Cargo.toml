@@ -21,6 +21,8 @@ lunarlight-encoding.workspace = true
 # A host's name mapped and checked as UTS 46 reads it, as a browser does.
 lunarlight-idna.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The one word a login is written as where it is shown.
 lunarlight-secret.workspace = true
 

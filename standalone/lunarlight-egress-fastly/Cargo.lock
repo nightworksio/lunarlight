@@ -549,6 +549,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-encoding",
  "lunarlight-idna",
+ "lunarlight-said",
  "lunarlight-secret",
 ]
 

@@ -38,6 +38,9 @@
 
 mod error;
 mod host;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod origin;
 mod parse;
 mod percent;
@@ -50,6 +53,15 @@ pub use host::Host;
 pub use origin::Origin;
 pub use parse::{SPECIAL_SCHEMES, default_port};
 pub use url::{Position, Url, Userinfo};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused URL into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 #[cfg(test)]
 mod tables;

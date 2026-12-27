@@ -194,3 +194,5 @@ The other written forms are in [L1 formats](l1-formats.md).
   where the platform still reads an ASCII host with an `xn--` label
   through UTS #46, which the standard does not: there it passes the case
   over and says why.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
