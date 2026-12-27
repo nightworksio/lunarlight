@@ -60,3 +60,8 @@ message = "line {$line :integer useGrouping=never}: {$fault}"
 arguments.line = { kind = "whole", shown = "public" }
 arguments.fault = { kind = "message", shown = "public" }
 
+[on_line]
+note = "The line a reader found a fault on, and then the fault, a message of the reader's own that may hold what only whoever runs the program may read."
+message = "line {$line :integer useGrouping=never}: {$fault}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }

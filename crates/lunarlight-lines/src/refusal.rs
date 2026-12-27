@@ -3,6 +3,9 @@
 
 use std::fmt;
 
+use lunarlight_said::{Message, Said, Says};
+
+use crate::messages;
 use crate::place::Place;
 use crate::split::{Ends, line_in};
 
@@ -112,6 +115,22 @@ impl<K: Reason> fmt::Display for Refusal<K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.place, self.kind)
     }
+}
+
+/// The line, a number, and the kind's message within the one that places it,
+/// for a reader whose kinds are messages.
+impl<K: Reason + Says> Says for Refusal<K> {
+    fn said(&self) -> Said<'_> {
+        on_line(self.line(), &self.kind).into()
+    }
+}
+
+/// `fault` on the line `line`, counted from one: `line 3: ` and what it says,
+/// each a part of one message, for an error that is no [`Refusal`] and names
+/// a line as one does.
+#[must_use]
+pub fn on_line(line: usize, fault: &dyn Says) -> Message<'_> {
+    messages::on_line(line, fault)
 }
 
 /// The kind, the byte and the line, each a field of its own, as a log

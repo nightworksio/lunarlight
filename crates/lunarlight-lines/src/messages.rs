@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Sentence, Whole};
+use lunarlight_said::{Message, Says, Sentence, Whole};
 
 /// The text is one a program reads or shows, and a place in it is a byte, a line or a column.
 ///
@@ -108,4 +108,15 @@ pub(crate) fn placed<'m>(line: impl Into<Whole>, fault: &'m Sentence<'m>) -> Sen
     Sentence::new("lines.placed", english)
         .public("line", line)
         .public("fault", fault)
+}
+
+/// The line a reader found a fault on, and then the fault, a message of the reader's own that may hold what only whoever runs the program may read.
+///
+/// `lines.on_line`
+pub(crate) fn on_line(line: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
+    let line: Whole = line.into();
+    let english = format!("line {line}: {fault}");
+    Message::new("lines.on_line", english)
+        .public("line", line)
+        .public("fault", fault.said())
 }

@@ -121,3 +121,39 @@ fn a_refusal_at_a_place_that_is_known_is_the_one_counted_there() {
         Refusal::new(Kind::Trailing, "a\nb\rc", 4)
     );
 }
+
+/// Another language has the sentence of the kind within the one that names
+/// the line, as English has it.
+#[test]
+fn a_refusal_whose_kinds_are_messages_says_the_line_and_the_kind_within_it() {
+    #[derive(Debug, Clone, Copy)]
+    struct Worded;
+
+    impl fmt::Display for Worded {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("it is off")
+        }
+    }
+
+    impl Says for Worded {
+        fn said(&self) -> lunarlight_said::Said<'_> {
+            lunarlight_said::Message::plain("acme.off", "it is off").into()
+        }
+    }
+
+    impl Reason for Worded {
+        const ENDS: Ends = Ends::All;
+
+        fn name(self) -> &'static str {
+            "off"
+        }
+    }
+
+    let refusal = Refusal::new(Worded, "a\nb", 2);
+    assert_eq!(refusal.to_string(), "line 2: it is off");
+    assert_eq!(refusal.kind(), "off");
+    assert_eq!(
+        refusal.said().json(),
+        r#"{"id":"lines.on_line","arguments":{"line":2,"fault":{"id":"acme.off","arguments":{}}}}"#
+    );
+}

@@ -138,7 +138,7 @@ pub use lines::Lines;
 pub use measure::{Measure, graphemes_within};
 pub use place::{Limits, Place};
 pub use position::{Position, Unit};
-pub use refusal::{Reason, Refusal};
+pub use refusal::{Reason, Refusal, on_line};
 pub use split::{Ends, Line, LineEnd, Split, first_end, line_of, split};
 pub use without::without;
 

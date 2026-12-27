@@ -57,3 +57,7 @@ message = "regel {$line :integer useGrouping=never}: {$fault}"
 state = "draft"
 source = "f9abf518216ab2da"
 
+[on_line]
+message = "regel {$line :integer useGrouping=never}: {$fault}"
+state = "draft"
+source = "f9abf518216ab2da"
