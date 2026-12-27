@@ -1,0 +1,15 @@
+{
+  "component": "catalog",
+  "case": "check/refused/a-language-in-another-spelling",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'one'\n",
+      "nl_BE.toml": ""
+    }
+  },
+  "expect": {
+    "error": "bad_language",
+    "file": "nl_BE.toml"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "catalog",
+  "case": "check/plural-of-another-language",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[files]\nnote = \"Said.\"\nmessage = '.input {$n :integer} .match $n one {{{$n} file}} * {{{$n} files}}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n",
+      "pl.toml": "[files]\nmessage = '.input {$n :integer} .match $n one {{plik}} few {{{$n} pliki}} * {{{$n} plików}}'\nstate = \"reviewed\"\nsource = \"bd05000e8c9d828f\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "unsound",
+        "file": "pl.toml",
+        "id": "acme.files"
+      }
+    ]
+  }
+}

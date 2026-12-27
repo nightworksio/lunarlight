@@ -1,0 +1,10 @@
+{
+  "component": "catalog",
+  "case": "source/beyond-ascii",
+  "input": {
+    "message": "het is één café"
+  },
+  "expect": {
+    "ok": "7342af4cabea13d8"
+  }
+}

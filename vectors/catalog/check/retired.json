@@ -1,0 +1,30 @@
+{
+  "component": "catalog",
+  "case": "check/retired",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n\n[retired]\nold = { since = \"0.1.0\", successor = \"older\" }\nolder = { since = \"0.2.0\", successor = \"a\" }\nlost = { since = \"0.2.0\", successor = \"gone\" }\nb = { since = \"0.1.0\" }\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'one'\n\n[b]\nnote = \"Said.\"\nmessage = 'two'\n",
+      "nl.toml": "[a]\nmessage = 'een'\nstate = \"reviewed\"\nsource = \"7692c3ad3540bb80\"\n\n[b]\nmessage = 'twee'\nstate = \"reviewed\"\nsource = \"3fc4ccfe745870e2\"\n\n[old]\nmessage = 'oud'\nstate = \"reviewed\"\nsource = \"0\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "retired_id",
+        "file": "en.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "lost_successor",
+        "file": "catalog.toml",
+        "id": "acme.lost"
+      },
+      {
+        "kind": "unknown_id",
+        "file": "nl.toml",
+        "id": "acme.old"
+      }
+    ]
+  }
+}

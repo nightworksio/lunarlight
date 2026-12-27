@@ -1,0 +1,10 @@
+{
+  "component": "catalog",
+  "case": "source/two-lines",
+  "input": {
+    "message": "a\nb"
+  },
+  "expect": {
+    "ok": "7e18f737311b2dc3"
+  }
+}

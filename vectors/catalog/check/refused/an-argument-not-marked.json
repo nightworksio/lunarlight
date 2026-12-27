@@ -1,0 +1,15 @@
+{
+  "component": "catalog",
+  "case": "check/refused/an-argument-not-marked",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"{$n}\"\narguments.n = { kind = \"whole\" }\n"
+    }
+  },
+  "expect": {
+    "error": "missing_key",
+    "file": "en.toml",
+    "line": 4
+  }
+}

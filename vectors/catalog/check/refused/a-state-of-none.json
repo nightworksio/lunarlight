@@ -1,0 +1,16 @@
+{
+  "component": "catalog",
+  "case": "check/refused/a-state-of-none",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'one'\n",
+      "nl.toml": "[a]\nmessage = \"een\"\nstate = \"done\"\nsource = \"0\"\n"
+    }
+  },
+  "expect": {
+    "error": "unknown_word",
+    "file": "nl.toml",
+    "line": 3
+  }
+}

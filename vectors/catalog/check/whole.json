@@ -1,0 +1,14 @@
+{
+  "component": "catalog",
+  "case": "check/whole",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[files]\nnote = \"Said.\"\nmessage = '.input {$n :integer} .match $n one {{{$n} file}} * {{{$n} files}}'\narguments.n = { kind = \"whole\", shown = \"public\" }\n\n[closed]\nnote = \"Said.\"\nmessage = 'it is closed'\n",
+      "nl.toml": "[files]\nmessage = '.input {$n :integer} .match $n one {{{$n} bestand}} * {{{$n} bestanden}}'\nstate = \"reviewed\"\nsource = \"bd05000e8c9d828f\"\n\n[closed]\nmessage = 'het is gesloten'\nstate = \"reviewed\"\nsource = \"858ab065acb4faaf\"\n"
+    }
+  },
+  "expect": {
+    "ok": []
+  }
+}

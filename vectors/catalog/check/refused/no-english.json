@@ -1,0 +1,13 @@
+{
+  "component": "catalog",
+  "case": "check/refused/no-english",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n"
+    }
+  },
+  "expect": {
+    "error": "no_file",
+    "file": "en.toml"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "catalog",
+  "case": "check/refused/no-settings",
+  "input": {
+    "files": {
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'one'\n"
+    }
+  },
+  "expect": {
+    "error": "no_file",
+    "file": "catalog.toml"
+  }
+}

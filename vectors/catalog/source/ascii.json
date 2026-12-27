@@ -1,0 +1,10 @@
+{
+  "component": "catalog",
+  "case": "source/ascii",
+  "input": {
+    "message": "it is closed"
+  },
+  "expect": {
+    "ok": "858ab065acb4faaf"
+  }
+}

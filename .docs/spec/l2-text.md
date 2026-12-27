@@ -154,6 +154,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   it escaped, as Rust's `Debug` does.
 - It renders no other language: a message by its id, with its state and
   its source, is what a renderer is handed.
+- Vectors: `check/`, what is found in a catalog's files or why one is
+  refused, and `source/`.
 
 ## L2 `lunarlight-facts` (Rust only)
 

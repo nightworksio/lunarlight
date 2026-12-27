@@ -1,0 +1,10 @@
+{
+  "component": "catalog",
+  "case": "source/nothing",
+  "input": {
+    "message": ""
+  },
+  "expect": {
+    "ok": "e3b0c44298fc1c14"
+  }
+}

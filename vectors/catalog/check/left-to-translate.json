@@ -1,0 +1,30 @@
+{
+  "component": "catalog",
+  "case": "check/left-to-translate",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'one'\n\n[b]\nnote = \"Said.\"\nmessage = 'two'\n\n[c]\nnote = \"Said.\"\nmessage = 'three'\n",
+      "nl.toml": "[b]\nmessage = 'twee'\nstate = \"reviewed\"\nsource = \"7692c3ad3540bb80\"\n\n[a]\nmessage = 'een'\nstate = \"draft\"\nsource = \"7692c3ad3540bb80\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "draft",
+        "file": "nl.toml",
+        "id": "acme.a"
+      },
+      {
+        "kind": "stale",
+        "file": "nl.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "missing",
+        "file": "nl.toml",
+        "id": "acme.c"
+      }
+    ]
+  }
+}

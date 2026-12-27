@@ -1,0 +1,20 @@
+{
+  "component": "catalog",
+  "case": "check/no-message",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[open]\nnote = \"Said.\"\nmessage = '.input {$n :integer} .match $n one {{a}}'\n",
+      "nl.toml": "[open]\nmessage = 'ja'\nstate = \"reviewed\"\nsource = \"6c68274943c0f073\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "bad_message",
+        "file": "en.toml",
+        "id": "acme.open"
+      }
+    ]
+  }
+}
