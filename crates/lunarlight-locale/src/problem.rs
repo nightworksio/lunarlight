@@ -25,8 +25,7 @@ impl Explain for TagError {
                 messages::explained_todo_no_likely_subtags(),
             ),
         };
-        Problem::saying(code, &messages::explained_what(), &means, &todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
     }
 }
 
