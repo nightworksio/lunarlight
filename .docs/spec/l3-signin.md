@@ -387,6 +387,10 @@ nothing prints one.
   the key that made it, and is ended with the sessions of that epoch, however
   late the request that made it was finished. An application whose keys
   outlive a reset asks for that by name.
+- **A list of keys.** It holds those that are taken and those that are not,
+  each with why: `expired` or `ended`. Those that are not do not count toward
+  the fifty. A list is no longer than that, so the oldest of them goes as a
+  key is made that would lengthen it.
 - **A key revoked.** Its record goes first and its place in the list
   after, so a key said to be revoked opens nothing. Somebody else's key is
   `not_found` as one that is not there is, for the same read of the store.

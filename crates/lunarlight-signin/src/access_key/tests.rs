@@ -84,7 +84,18 @@ fn checked(keys: &AccessKeys, held: &Ports, text: &str) -> Result<AccessKey, Sig
 }
 
 fn listed(keys: &AccessKeys, held: &Ports, subject: &str) -> Vec<AccessKey> {
-    run(keys.list(&*held.kv, subject)).unwrap()
+    let listed = run(keys.list(&*held.kv, &held.clock, subject)).unwrap();
+    listed.into_iter().map(|listed| listed.key).collect()
+}
+
+/// Why each key of [`ADA`]'s is not taken, the oldest first.
+fn faults(keys: &AccessKeys, held: &Ports) -> Vec<Option<KeyFault>> {
+    let listed = run(keys.list(&*held.kv, &held.clock, ADA)).unwrap();
+    let agree = listed
+        .iter()
+        .all(|key| key.stands() == key.fault().is_none());
+    assert!(agree, "{listed:?}");
+    listed.iter().map(ListedKey::fault).collect()
 }
 
 /// The refusal of a key for `reason`.
@@ -205,8 +216,8 @@ fn a_key_ends_as_its_time_is_up() {
     held.later(1);
     let ended = checked(&access, &held, made.secret().expose());
     assert_eq!(ended, Err(fault(KeyFault::Expired)));
-    // Its holder sees it still, and lets it go.
-    assert_eq!(listed(&access, &held, ADA).len(), 1);
+    // Its holder sees it still, and that its time is up.
+    assert_eq!(faults(&access, &held), [Some(KeyFault::Expired)]);
 }
 
 #[test]
@@ -269,8 +280,8 @@ fn a_use_another_request_wrote_first_is_let_be() {
     let bearer = format!("Bearer {}", made.secret().expose());
     let headers = headers(&[("authorization", bearer.as_str())]);
     assert!(run(access.check(&crowded, &held.clock, &headers)).is_ok());
-    let all = run(access.list(&crowded, ADA)).unwrap();
-    assert_eq!(all[0].used(), None);
+    let all = run(access.list(&crowded, &held.clock, ADA)).unwrap();
+    assert_eq!(all[0].key.used(), None);
 }
 
 #[test]
@@ -442,6 +453,38 @@ fn a_person_holds_so_many_keys_and_no_more() {
 }
 
 #[test]
+fn a_key_that_opens_nothing_is_listed_as_such_and_does_not_count() {
+    let held = Ports::seeded(1);
+    let access = access_keys().most(2);
+    let short = NewKey::new("a step", Duration::from_secs(1));
+    let expired = made(&access, &held, &ada(), &short).unwrap();
+    held.later(1);
+    let ended = made(&access, &held, &ada(), &reading()).unwrap();
+    assert_eq!(faults(&access, &held), [Some(KeyFault::Expired), None]);
+    // One stands, so one more is made, and the list keeps to its length: the
+    // oldest that opens nothing goes.
+    held.later(1);
+    let kept = made(&access, &held, &ada(), &reading()).unwrap();
+    let both = [ended.entry().clone(), kept.entry().clone()];
+    assert_eq!(listed(&access, &held, ADA), both);
+    let gone = checked(&access, &held, expired.secret().expose());
+    assert_eq!(gone, Err(fault(KeyFault::Unknown)));
+    let reason = Unmade::TooMany;
+    let refused = made(&access, &held, &ada(), &reading()).unwrap_err();
+    assert_eq!(refused, SignInRefusal::Unmade { reason });
+    // A reset ends both, and says so.
+    run(Sessions::new().end_all(&*held.kv, &held.clock, ADA)).unwrap();
+    assert_eq!(faults(&access, &held), [Some(KeyFault::Ended); 2]);
+    let outliving = access.clone().outliving_resets();
+    assert_eq!(faults(&outliving, &held), [None, None]);
+    let again = Maker::signed_in(&begun(&held, ADA), ["notes:read"]);
+    held.later(1);
+    made(&access, &held, &again, &reading()).unwrap();
+    assert_eq!(faults(&access, &held), [Some(KeyFault::Ended), None]);
+    assert_eq!(listed(&access, &held, ADA)[0], both[1]);
+}
+
+#[test]
 fn a_mark_is_one_a_scanner_can_look_for() {
     for mark in ["ab", "a1", "abcdefghijklmnop"] {
         assert!(AccessKeys::new(mark, Sessions::new()).is_ok(), "{mark}");
@@ -478,7 +521,7 @@ fn a_store_that_does_not_answer_admits_no_key() {
     let refused = checked(&access, &held, made.secret().expose());
     assert_eq!(refused, Err(down.clone()));
     held.kv.fail_next(StoreError::unavailable("down"));
-    assert_eq!(run(access.list(&*held.kv, ADA)), Err(down));
+    assert_eq!(run(access.list(&*held.kv, &held.clock, ADA)), Err(down));
 }
 
 #[test]

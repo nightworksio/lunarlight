@@ -237,7 +237,9 @@ impl AccessKeys {
         self
     }
 
-    /// The same, nobody holding more than `most` keys at a time.
+    /// The same, nobody holding more than `most` keys at a time. One that
+    /// opens nothing any more, as its time is up or its holder's sessions
+    /// were ended, does not count.
     ///
     /// The limit is a soft one: keys are counted before one is made, so keys
     /// asked for in the same moment may pass it by as many as those are.
@@ -314,7 +316,8 @@ impl AccessKeys {
         if matches!(maker.by, By::Key { expires: until } if expires > until) {
             return Err(unmade(Unmade::Lasts));
         }
-        if self.list(kv, &maker.subject).await?.len() >= self.most {
+        let listed = self.list(kv, ports.clock, &maker.subject).await?;
+        if listed.iter().filter(|key| key.stands()).count() >= self.most {
             return Err(unmade(Unmade::TooMany));
         }
         let secret = self.written(drawn_hex(ports.random, KEY_BYTES)?.expose());
@@ -330,6 +333,13 @@ impl AccessKeys {
             used: None,
         };
         let told = reached(ports.contacts, &entry.subject).await?;
+        // A list is as long as a person may hold keys, so the oldest that
+        // opens nothing goes for the new one.
+        if listed.len() >= self.most
+            && let Some(ended) = listed.iter().find(|key| !key.stands())
+        {
+            self.forget(kv, &entry.subject, ended.key()).await?;
+        }
         // The key is kept before it is listed: one that could not be listed
         // is one nobody was shown.
         kept::put(kv, &self.keys.of_hash(&hash), entry.written()).await?;
@@ -380,13 +390,9 @@ impl AccessKeys {
         let stamped = stamped.ok_or(faulty(KeyFault::Unknown))?;
         let mut key = AccessKey::read(&hash, &stamped.value).ok_or(faulty(KeyFault::Unknown))?;
         let now = whole_second(clock.now());
-        if now >= key.expires {
-            return Err(faulty(KeyFault::Expired));
-        }
-        if let Some(sessions) = &self.held
-            && sessions.under(kv, &key.subject).await? != key.epoch
-        {
-            return Err(faulty(KeyFault::Ended));
+        let under = self.under(kv, &key.subject).await?;
+        if let Some(reason) = key.fault(now, under) {
+            return Err(faulty(reason));
         }
         let touch = whole_seconds(KEY_TOUCH);
         if key
@@ -401,17 +407,30 @@ impl AccessKeys {
         Ok(key)
     }
 
-    /// Every key of `subject`, the oldest first, those whose time is up
-    /// among them until they are revoked: what a person's list of them
+    /// Every key of `subject`, the oldest first: what a person's list of them
     /// shows. None of them holds the key itself.
+    ///
+    /// Those that open nothing any more by the time `clock` reads are among
+    /// them, each with its [`fault`](ListedKey::fault), so that a person whose
+    /// script stopped after a reset sees why. They are listed until they are
+    /// revoked, swept or gone for a new one.
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer.
-    pub async fn list<K>(&self, kv: &K, subject: &str) -> Result<Vec<AccessKey>, SignInRefusal>
+    /// [`SignInRefusal::Store`] where the store did not answer, and
+    /// [`SignInRefusal::Setting`] where what is kept of the holder's sessions
+    /// cannot be read.
+    pub async fn list<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        subject: &str,
+    ) -> Result<Vec<ListedKey>, SignInRefusal>
     where
         K: Kv + ?Sized,
+        C: Clock + ?Sized,
     {
+        let now = whole_second(clock.now());
         let listed = kv.keys(&self.owned.of_token(subject)).await;
         let listed = listed.map_err(|error| stored(&error))?;
         let mut keys = Vec::new();
@@ -426,8 +445,16 @@ impl AccessKeys {
                 None => kept::remove(kv, &place).await?,
             }
         }
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
         keys.sort_by(|one, other| (one.created, &one.id).cmp(&(other.created, &other.id)));
-        Ok(keys)
+        let under = self.under(kv, subject).await?;
+        let listed = keys.into_iter().map(|key| ListedKey {
+            fault: key.fault(now, under),
+            key,
+        });
+        Ok(listed.collect())
     }
 
     /// The key of `subject` whose [`id`](AccessKey::id) is `id`, revoked:
@@ -445,9 +472,31 @@ impl AccessKeys {
     {
         const MISSING: SignInRefusal = SignInRefusal::NotFound { hidden: None };
         let hash = identified(id).ok_or(MISSING)?;
-        self.found(kv, subject, &hash).await?.ok_or(MISSING)?;
-        kept::gone(kv, &self.keys.of_hash(&hash)).await?;
-        kept::remove(kv, &self.owned.of_each(subject, &hash)).await
+        let key = self.found(kv, subject, &hash).await?.ok_or(MISSING)?;
+        self.forget(kv, subject, &key).await
+    }
+
+    /// `key` of `subject` removed, and its place in their list after it.
+    async fn forget<K>(&self, kv: &K, subject: &str, key: &AccessKey) -> Result<(), SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let mut listed = self.owned.of_token(subject);
+        listed.push(key.id.clone());
+        kept::gone(kv, &self.keys.named(&key.id)).await?;
+        kept::remove(kv, &listed).await
+    }
+
+    /// The number `subject`'s keys stand under; none where theirs outlive
+    /// their sessions.
+    async fn under<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        match &self.held {
+            Some(sessions) => sessions.under(kv, subject).await.map(Some),
+            None => Ok(None),
+        }
     }
 
     /// The key whose hash is `hash`, where it is kept and `subject`'s.
@@ -642,6 +691,34 @@ impl MadeKey {
     }
 }
 
+/// An access key in its holder's list, and whether it opens anything still.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedKey {
+    key: AccessKey,
+    fault: Option<KeyFault>,
+}
+
+impl ListedKey {
+    /// The key: its name, its scopes and its times.
+    #[must_use]
+    pub const fn key(&self) -> &AccessKey {
+        &self.key
+    }
+
+    /// Why a request that carries it is refused: [`KeyFault::Expired`] or
+    /// [`KeyFault::Ended`]. None where it is taken.
+    #[must_use]
+    pub const fn fault(&self) -> Option<KeyFault> {
+        self.fault
+    }
+
+    /// Whether a request that carries it is let in.
+    #[must_use]
+    pub const fn stands(&self) -> bool {
+        self.fault.is_none()
+    }
+}
+
 /// An access key as it is kept, which a list shows and a request that
 /// carried it is answered by: everything of it but the key itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -710,6 +787,19 @@ impl AccessKey {
     /// [`SignInRefusal::Scope`] where it lacks one.
     pub fn granted(&self, needs: &'static [&'static str]) -> Result<(), SignInRefusal> {
         granted(&self.scopes, needs)
+    }
+
+    /// Why it is not taken at the second `now`, where it is not: its holder's
+    /// keys stand under the number `under`, or whatever number it is where
+    /// there is none.
+    fn fault(&self, now: i64, under: Option<i64>) -> Option<KeyFault> {
+        if now >= self.expires {
+            Some(KeyFault::Expired)
+        } else if under.is_some_and(|under| under != self.epoch) {
+            Some(KeyFault::Ended)
+        } else {
+            None
+        }
     }
 
     /// The key whose hash is `hash` that `value` keeps, where it keeps one.

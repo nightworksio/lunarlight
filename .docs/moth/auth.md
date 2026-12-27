@@ -218,11 +218,14 @@ let with = KeyPorts {
 let made = run(access_keys().make(&with, &maker, &asked)).unwrap();
 ```
 
-A person holds fifty keys, or what `most` says. The limit is a soft one: a few
+A person holds fifty keys that open something, or what `most` says. The limit is a soft one: a few
 asked for in the same moment may pass it.
 
 `secret()` is the key, for its maker to see once; what is kept is its
 SHA-256. `list` answers a person's keys, and `revoke` ends one by its id.
+
+One whose time is up, or that a reset ended, is listed with its `fault()`. Show
+it as ended: whoever wrote the script that stopped finds out why there.
 
 A key begins with your own mark, as `acme_` does, and ends with a check of
 itself. Hand `pattern()` to your secret scanner and to what cleans your

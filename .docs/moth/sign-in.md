@@ -682,7 +682,8 @@ let (hourly, size) = (utc("7 * * * *")?, PageSize::new(200)?);
 let app = App::new(()).sweep_sign_ins(Sessions::new(), kv, clock, (hourly, size))?;
 ```
 
-Hand it the `Sessions` you admit requests by, as their lifetimes say when one
+The schedule here is a test's: `Schedule::new(Cron::parse("7 * * * *")?,
+TimeZone::UTC)` is yours. Hand it the `Sessions` you admit requests by, as their lifetimes say when one
 is over. What a sweep removes is past its time by an hour, and an access key
 by thirty days.
 
