@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { conform, hello, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, heard, hello, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const dynamodb = process.env.LUNARLIGHT_TEST_DYNAMODB;
 if (!dynamodb) throw new Error("LUNARLIGHT_TEST_DYNAMODB is not set");
@@ -58,8 +58,9 @@ if (!program) throw new Error("cargo built no example `conformance`");
 
 // The emulator, told to listen on `port`, with the function as its program.
 let emulator;
-const emulated = (port) =>
-  (emulator = spawn("aws-lambda-rie", ["--runtime-interface-emulator-address", `127.0.0.1:${port}`, program], {
+let log;
+const emulated = (port) => {
+  emulator = spawn("aws-lambda-rie", ["--runtime-interface-emulator-address", `127.0.0.1:${port}`, program], {
     env: {
       ...process.env,
       AWS_REGION: "eu-west-1",
@@ -70,8 +71,11 @@ const emulated = (port) =>
     // The emulator writes a START, END and REPORT line of each invocation, which go
     // where the script's failures go: its stdout says that the suite conforms, and
     // nothing else.
-    stdio: ["ignore", 2, "inherit"],
-  }));
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  log = heard(emulator);
+  return emulator;
+};
 
 // The event of payload 2.0 an HTTP API sends for `request`, from 127.0.0.1: a cookie
 // in `cookies`, each other header by its name in lower case, its values joined by
@@ -120,11 +124,17 @@ const through = (port) => async (request) => {
   return { status: answer.statusCode, headers: [...Object.entries(answer.headers ?? {}), ...cookies], body };
 };
 
+// The shared suite, and after it a panic, whose line Lambda keeps with the function's log.
+const asked = async (port, held) => {
+  const send = through(port);
+  return [...(await conform(send, held)), ...(await panicked(send, log))];
+};
+
 // The emulator on a free port, started again on another where it ends before the
 // function answers.
 try {
   const { port, gone } = await started(emulated, (port) => hello(through(port)));
-  said(await Promise.race([conform(through(port)), gone]));
+  said(await Promise.race([asked(port), gone]));
 } finally {
   emulator?.kill();
 }
