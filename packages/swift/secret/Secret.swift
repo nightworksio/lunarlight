@@ -1,0 +1,351 @@
+import Foundation
+import Lunarlight
+
+/// A secret's value, with the name its configuration gives it where it has
+/// one, when it stops being good where it is issued for a time, and the
+/// hosts it may be sent to where it is bound to any.
+///
+/// Its description, its debug description and its mirror show the name and
+/// never the value, so `print`, `dump`, a debugger's `po` and whatever holds
+/// it in a property show `[REDACTED:NAME]`. It is not `Codable`. The value leaves
+/// through ``expose()`` and nothing else, so every place it does is found by
+/// that name.
+public struct Secret: Sendable, Redacting {
+    /// What is shown in place of a secret's value, in every language.
+    public static let redacted = "[REDACTED]"
+
+    /// What every redaction opens with, named or not: what a scan for a
+    /// place a value was taken out looks for.
+    public static let redactedPrefix = "[REDACTED"
+
+    /// How a secret called `name` is shown, `[REDACTED:NAME]`, with the name
+    /// as it is.
+    public static func redaction(of name: String) -> String { "\(redactedPrefix):\(name)]" }
+
+    /// The value of a stand-in: plain enough for every rule a credential is
+    /// held to, and plainly none.
+    public static let standInValue = "stand-in"
+
+    /// What the configuration calls the secret, which is no secret.
+    public let name: String?
+
+    /// When it stops being good, where it was issued for a time.
+    public private(set) var expires: Date?
+
+    /// The hosts it may be sent to; `nil` lets it go anywhere.
+    public private(set) var bound: Bound?
+
+    /// The value, in a closure rather than a property: what walks a value's
+    /// memory by its properties finds a function here.
+    private let value: @Sendable () -> String
+
+    /// The secret whose value is `value`. The name is shown wherever the
+    /// value would be, so it is never a part of the secret itself.
+    public init(_ value: String, named name: String? = nil) {
+        self.name = name
+        self.value = { value }
+    }
+
+    /// A stand-in for the secret `name`, for what writes a request it never
+    /// sends, such as a dry run: shown as the real one is.
+    public static func standIn(for name: String) -> Secret { Secret(standInValue, named: name) }
+
+    /// The value, for the code that sends it and nothing else.
+    public func expose() -> String { value() }
+
+    /// `[REDACTED:NAME]`, or `[REDACTED]` where it has no name.
+    public var description: String { name.map(Secret.redaction(of:)) ?? Secret.redacted }
+
+    /// The same secret, good until `moment` and not from then on.
+    public func expiring(at moment: Date) -> Secret {
+        var made = self
+        made.expires = moment
+        return made
+    }
+
+    /// Whether it is no longer good at `now`: from the instant it expires
+    /// on, that instant included.
+    public func hasExpired(at now: Date) -> Bool { expires.map { now >= $0 } ?? false }
+
+    /// Whether `presented`, such as a token that came with a request, is the
+    /// value.
+    ///
+    /// Every byte presented is compared whatever the first difference, and
+    /// no fewer or more where the lengths differ, so the time taken says
+    /// nothing of the value. Whether it is still good is
+    /// ``hasExpired(at:)``'s to say.
+    public func matches(_ presented: some Sequence<UInt8>) -> Bool {
+        // One byte more than the value has, so there is always one to
+        // compare with.
+        var held = Array(expose().utf8)
+        held.append(0)
+        defer { wipe(&held) }
+        var apart = 0
+        var count = 0
+        for byte in presented {
+            apart |= Int(byte ^ held[count % held.count])
+            count += 1
+        }
+        return (apart | (count ^ (held.count - 1))) == 0
+    }
+
+    /// A secret whose value is `value`, made from this one: its encoding, or
+    /// a signature made with it. It keeps this one's name and the hosts it is
+    /// bound to, and not when it expires.
+    public func derived(_ value: String) -> Secret {
+        var made = Secret(value, named: name)
+        made.bound = bound
+        return made
+    }
+
+    /// The same secret, sent only where `bound` lets it go, and only where
+    /// what it was bound to before does too: nothing widens a binding.
+    public func bound(to bound: Bound) -> Secret {
+        var made = self
+        made.bound = self.bound.map { $0.narrowed(to: bound) } ?? bound
+        return made
+    }
+
+    /// The same secret, sent only to `hosts`, each a host name or an
+    /// address, over `https`: said by the code that reads the secret, so a
+    /// URL changed in the configuration cannot take it elsewhere.
+    ///
+    /// - Throws: ``HostRefusal`` for an entry that is no host on its own.
+    public func only(to hosts: String...) throws -> Secret { bound(to: try Bound(hosts)) }
+
+    /// Holds the secret to where it is bound before it is sent to `host`,
+    /// the host of a request's URL as it is written, `nil` where the URL has
+    /// none, over `https` where `secure`. One bound to no hosts may go
+    /// anywhere.
+    ///
+    /// - Throws: ``Misdirected``, or an ``EngineError`` where the engine
+    ///   cannot read the host. The secret is sent in neither case.
+    public func check(host: String?, secure: Bool) throws { try carried?.check(host: host, secure: secure) }
+
+    /// Its name and its hosts without its value, where it is bound to any:
+    /// what a request keeps of a secret it writes into bytes.
+    public var carried: CarriedSecret? { bound.map { CarriedSecret(name: name, bound: $0) } }
+
+    /// The secret as it crosses into the engine.
+    package var credential: Credential {
+        Credential(
+            value: expose().utf8, name: name.map { Array($0.utf8) }, expires: expires.map(Instant.millis),
+            binding: bound.map { Credential.Binding(hosts: $0.hosts, takesPlain: $0.takesPlain) })
+    }
+}
+
+extension Secret: Equatable {
+    /// Whether both have the same name, value, expiry and hosts. The values
+    /// are compared as ``matches(_:)`` compares them.
+    public static func == (one: Secret, other: Secret) -> Bool {
+        let same = one.matches(other.expose().utf8)
+        return same && one.name == other.name && one.expires == other.expires && one.bound == other.bound
+    }
+}
+
+extension [Secret] {
+    /// The secrets as they cross into the engine.
+    package var credentials: [Credential] { map(\.credential) }
+
+    /// Adds `secret`, and answers how a request names it: by its place here.
+    package mutating func place(_ secret: Secret) -> JSON {
+        append(secret)
+        return .whole(count - 1)
+    }
+}
+
+/// A text that may carry secrets, such as a URL or a header's value, kept as
+/// its pieces.
+///
+/// It is written as a string is, with each secret in its place:
+///
+/// ```swift
+/// let url: SecretText = "https://api.example/v1?key=\(key)"
+/// print(url)          // https://api.example/v1?key=[REDACTED:API_KEY]
+/// send(url.expose())
+/// ```
+public struct SecretText: Sendable, Equatable, Redacting, ExpressibleByStringInterpolation {
+    /// One piece of a text.
+    public enum Segment: Sendable, Equatable, Redacting {
+        case plain(String)
+        case secret(Secret)
+
+        /// The text, or the secret's redaction.
+        public var description: String {
+            switch self {
+            case .plain(let text): return text
+            case .secret(let secret): return secret.description
+            }
+        }
+    }
+
+    /// The pieces, in their order.
+    public private(set) var segments: [Segment]
+
+    public init(_ segments: [Segment] = []) { self.segments = segments }
+
+    /// The text `text`, which holds no secret.
+    public init(_ text: String) { self.init([.plain(text)]) }
+
+    /// The text that is `secret`.
+    public init(_ secret: Secret) { self.init([.secret(secret)]) }
+
+    public init(stringLiteral text: String) { self.init(text) }
+
+    public init(stringInterpolation: StringInterpolation) { self.init(stringInterpolation.segments) }
+
+    /// What collects the pieces of a literal. It takes a text, a secret and
+    /// another such text alone, so nothing else is written into one unseen.
+    public struct StringInterpolation: StringInterpolationProtocol {
+        fileprivate var segments: [Segment] = []
+
+        public init(literalCapacity: Int, interpolationCount: Int) {}
+
+        public mutating func appendLiteral(_ literal: String) {
+            if !literal.isEmpty { segments.append(.plain(literal)) }
+        }
+
+        public mutating func appendInterpolation(_ text: String) { segments.append(.plain(text)) }
+
+        public mutating func appendInterpolation(_ secret: Secret) { segments.append(.secret(secret)) }
+
+        public mutating func appendInterpolation(_ text: SecretText) { segments.append(contentsOf: text.segments) }
+    }
+
+    /// The text followed by `text`.
+    public func appending(_ text: String) -> SecretText { SecretText(segments + [.plain(text)]) }
+
+    /// The text followed by `secret`.
+    public func appending(_ secret: Secret) -> SecretText { SecretText(segments + [.secret(secret)]) }
+
+    /// The text with every secret's value, for the code that sends it and
+    /// nothing else.
+    public func expose() -> String {
+        segments.map { segment in
+            switch segment {
+            case .plain(let text): return text
+            case .secret(let secret): return secret.expose()
+            }
+        }.joined()
+    }
+
+    /// The text with every secret redacted.
+    public var description: String { redacted { $0.description } }
+
+    /// The text with what `standIn` answers for each secret in its place.
+    public func redacted(with standIn: (Secret) -> String) -> String {
+        segments.map { segment in
+            switch segment {
+            case .plain(let text): return text
+            case .secret(let secret): return standIn(secret)
+            }
+        }.joined()
+    }
+
+    /// The secrets, in their order.
+    public var secrets: [Secret] {
+        segments.compactMap { segment in
+            guard case .secret(let secret) = segment else { return nil }
+            return secret
+        }
+    }
+
+    /// The bound secrets, each by its name and its hosts alone.
+    public var carried: [CarriedSecret] { secrets.compactMap(\.carried) }
+
+    /// Where the whole text may be sent: what every bound secret in it lets
+    /// through, and `nil`, anywhere, where none of them is bound.
+    public var bound: Bound? {
+        carried.map(\.bound).reduce(nil) { (narrowest: Bound?, next: Bound) -> Bound? in
+            narrowest.map { $0.narrowed(to: next) } ?? next
+        }
+    }
+
+    /// The whole text as one secret: its plain pieces and the values of its
+    /// secrets, under the name and held to the hosts that ``derived(_:)`` gives
+    /// what is made from it. It is for a text no part of which may be shown,
+    /// such as an address whose path is a credential too.
+    public func whole() -> Secret { derived(expose()) }
+
+    /// A secret whose value is `value`, made from the whole text, such as a
+    /// URL spelled again. It goes where the text may (``bound``) and nowhere
+    /// else.
+    ///
+    /// It keeps the name of the one bound secret of the text, so that a
+    /// refusal still says which secret it is, and where none is bound the name
+    /// of the one secret. Of several, no one name is the right one, and it has
+    /// none. When a secret of the text expires is not kept, as
+    /// ``Secret/derived(_:)`` does not keep it.
+    public func derived(_ value: String) -> Secret {
+        let naming = bound == nil ? secrets : secrets.filter { $0.bound != nil }
+        let made = Secret(value, named: naming.count == 1 ? naming[0].name : nil)
+        return bound.map { made.bound(to: $0) } ?? made
+    }
+
+    /// The text as a request writes one that may carry a credential: each
+    /// plain piece as `{"plain": …}` and each secret by its place among
+    /// `secrets`, which it is added to, so none crosses as text.
+    package func pieces(into secrets: inout [Secret]) -> JSON {
+        var written: [JSON] = []
+        for segment in segments {
+            switch segment {
+            case .plain(let text): written.append(["plain": .text(text)])
+            case .secret(let secret): written.append(["secret": secrets.place(secret)])
+            }
+        }
+        return .list(written)
+    }
+}
+
+/// A header whose value may carry a credential.
+public struct SecretHeader: Sendable, Equatable, Redacting {
+    public var name: String
+    public var value: SecretText
+
+    public init(_ name: String, _ value: SecretText) {
+        self.name = name
+        self.value = value
+    }
+
+    /// The name, and the value with its secrets redacted.
+    public var description: String { "\(name): \(value)" }
+
+    /// The header as a request writes one.
+    package func written(into secrets: inout [Secret]) -> JSON {
+        [.text(name), value.pieces(into: &secrets)]
+    }
+}
+
+/// `text` with the value of each of `secrets` replaced by what `standIn`
+/// answers for it, wherever it stands.
+///
+/// The longest is taken out first, counted in bytes of UTF-8, so a secret
+/// that holds another is taken out whole; of two as long, the one named
+/// first. A secret whose value is empty is passed over.
+public func withoutSecrets(
+    _ text: String, _ secrets: [Secret], standIn: (Secret) -> String = { $0.description }
+) -> String {
+    var held = secrets.enumerated()
+        .map { (place: $0.offset, secret: $0.element, value: Array($0.element.expose().utf8)) }
+        .filter { !$0.value.isEmpty }
+        .sorted { ($1.value.count, $0.place) < ($0.value.count, $1.place) }
+    defer { for place in held.indices { wipe(&held[place].value) } }
+    var left = Array(text.utf8)
+    for one in held {
+        left = replaced(left, one.value, with: Array(standIn(one.secret).utf8))
+    }
+    return String(decoding: left, as: UTF8.self)
+}
+
+/// `text` with each `wanted` in it, which holds a byte, replaced by `other`.
+private func replaced(_ text: [UInt8], _ wanted: [UInt8], with other: [UInt8]) -> [UInt8] {
+    var out: [UInt8] = []
+    var from = 0
+    while let at = find(wanted, in: text, from: from) {
+        out.append(contentsOf: text[from..<at])
+        out.append(contentsOf: other)
+        from = at + wanted.count
+    }
+    out.append(contentsOf: text[from...])
+    return out
+}

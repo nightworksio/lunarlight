@@ -25,6 +25,7 @@ func component(_ name: String, in directory: String, over needs: [String] = []) 
 }
 
 let components: [Target] = [
+    component("Secret", in: "secret"),
 ]
 
 let package = Package(
