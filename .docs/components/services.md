@@ -319,6 +319,11 @@ let target = Target::ntfy("https://ntfy.example", topic, None)?
 A notice refused by an Apprise API as `refused` with the status `424` may
 have reached some of its services, so sending it again tells those twice.
 
+What a plain webhook is sent is not signed, so its receiver cannot tell who
+sent it: `webhook-sender` signs. No test posts to a running ntfy or Apprise
+server: the requests and the answers are held to vectors written from their
+pages and their source.
+
 See the [crate README](../../crates/lunarlight-chat/README.md),
 [`slack`](../../crates/lunarlight-slack/README.md) and
 [the spec](../spec/l2-chat.md).

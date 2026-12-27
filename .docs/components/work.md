@@ -218,6 +218,12 @@ Each definition carries your mark. A file, a unit of a package or a task
 that does not is left as it is, and so is one of yours that somebody changed
 by hand, unless you say otherwise.
 
+That a program comes back after a restart, with the machine or at the next
+sign-in, is not proven: the definition asks for it, and no test restarts a
+machine. Try it on yours before you rely on it. CI has Windows alone
+install, ask after and remove a real program. For systemd and launchd a
+person runs the same test, with `LUNARLIGHT_DAEMON_LIVE` set.
+
 What a manager cannot do is refused and not left out: Task Scheduler sets no
 variable and keeps no output. Put no credential in a definition, as others
 may read it. See the [crate README](../../crates/lunarlight-daemon/README.md),
