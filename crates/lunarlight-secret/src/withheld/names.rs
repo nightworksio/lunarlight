@@ -176,7 +176,8 @@ pub(super) fn trimmed(text: &str) -> &str {
 /// credential: one of its words does, whole. `/keys/` and `/accessTokens/` do, while
 /// `/keyboard/` and `/monkey/` only hold the letters, and what follows them is a route
 /// somebody came to read.
-pub(super) fn names_a_key(segment: &str) -> bool {
+#[must_use]
+pub fn names_a_key(segment: &str) -> bool {
     segment_words(segment)
         .iter()
         .any(|word| is_credential(&word.to_ascii_uppercase()))
