@@ -317,6 +317,8 @@ class Types(unittest.TestCase):
     def test_a_name_left_to_the_reader_is_not_asked_for(self):
         says = ("MODULE(1,1): error TS2304: Cannot find name 'env'.\n"
                 "  Did you mean 'event'?\n"
+                "MODULE(1,9): error TS2584: Cannot find name 'document'. Do you need to change your target "
+                "library?\n"
                 "MODULE(2,3): error TS18004: No value exists in scope for the shorthand property 'body'.\n")
         with typed(ACME, says) as (found, _):
             self.assertEqual(found, [])

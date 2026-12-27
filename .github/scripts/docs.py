@@ -506,8 +506,9 @@ def findings(root: pathlib.Path = ROOT) -> list[str]:
 
 
 # What tsc says of a name an example leaves to its reader: that it cannot
-# find it. Anything else is a finding.
-LEFT_TO_THE_READER = {"TS2304", "TS2552", "TS2582", "TS2580", "TS18004"}
+# find it, in words of their own for one of a browser, `document`. Anything
+# else is a finding.
+LEFT_TO_THE_READER = {"TS2304", "TS2552", "TS2580", "TS2582", "TS2584", "TS18004"}
 # The module a release builds with wasm-bindgen, which has no source to
 # check against: an example takes it as it is.
 BUILT = "declare module '@nightworksio/lunarlight-wasm';\n"
