@@ -160,7 +160,7 @@ describe('a Discord session', () => {
         expect(
             String(new discord.Resumable(Secret.of('s'), 3, 'wss://resume.discord.gg/?x=\\y')),
         ).toBe(
-            'Resumable { id: [REDACTED], sequence: 3, url: Some("wss://resume.discord.gg/?x=\\\\y") }',
+            'Resumable { id: [REDACTED], sequence: 3, url: Some("wss://resume.discord.gg/?[REDACTED]") }',
         );
         const bare = new discord.Resumable(Secret.of('s'), 2);
         expect([bare.url(), JSON.stringify(bare), String(bare)]).toEqual([

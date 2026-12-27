@@ -27,6 +27,7 @@ import {
     inspectedAsRedacted,
     Secret,
     SecretText,
+    withoutCredentials,
 } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -335,9 +336,15 @@ export class Resumable {
         return this.#url?.href;
     }
 
+    /** Where Discord said to resume, as a log shows it: without the URL's query. */
+    #shown(): string | undefined {
+        const url = this.url();
+        return url === undefined ? undefined : withoutCredentials(url);
+    }
+
     /** It with its session id redacted, written as the Rust crate's `Debug` writes it. */
     redacted(): string {
-        const url = this.url();
+        const url = this.#shown();
         const written = url === undefined ? 'None' : `Some(${debugQuoted(url)})`;
         return `Resumable { id: ${this.#id.redacted()}, sequence: ${String(this.#sequence)}, url: ${written} }`;
     }
@@ -356,7 +363,7 @@ export class Resumable {
         return {
             sessionId: this.#id.redacted(),
             sequence: this.#sequence,
-            url: this.url() ?? null,
+            url: this.#shown() ?? null,
         };
     }
 
