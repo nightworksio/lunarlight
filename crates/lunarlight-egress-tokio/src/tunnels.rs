@@ -321,6 +321,9 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
         let (host, ahead) = match opened {
             Ok(opened) => opened,
             Err(refused) => {
+                if let Refused::UnlistedPort { host, port } = &refused {
+                    end.to = Some((host.clone(), *port));
+                }
                 let told = timeout(self.bounds.head.get(), told(&mut client, &refused));
                 // A client that is gone, or takes no answer, is told nothing.
                 told.await.unwrap_or(Ok(())).unwrap_or_default();

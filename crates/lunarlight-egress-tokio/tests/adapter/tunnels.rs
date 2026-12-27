@@ -202,6 +202,17 @@ async fn no_tunnel_leads_back_to_this_machine_unless_the_policy_names_the_host()
 }
 
 #[tokio::test]
+async fn a_port_no_tunnel_goes_to_is_told_the_application_and_not_repeated() {
+    let proxy = Running::new(named(), 443, TunnelBounds::STANDARD).await;
+    let answer = proxy.answer(&connect("db", 25)).await;
+    assert!(answer.starts_with("HTTP/1.1 403 "), "{answer}");
+    assert!(!answer.contains("db"), "{answer}");
+    let (_, lines) = proxy.stopped().await;
+    let line = "tunnel from 127.0.0.1 to db port 25 refused: unlisted_port";
+    assert_eq!(lines, [line]);
+}
+
+#[tokio::test]
 async fn a_host_that_takes_no_connection_is_answered_as_unreached() {
     let (host, port) = bound().await;
     drop(host);
