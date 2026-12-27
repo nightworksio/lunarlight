@@ -34,6 +34,7 @@ use lunarlight_token::{TOTP_SECRET_BYTES, Totp};
 use crate::contacts::{Contacts, reached, tell};
 use crate::flow::{Flow, Held};
 use crate::kept::{self, CONTENDED, Place, Record, TRIES};
+use crate::kind;
 use crate::limited::{self, by_subject};
 use crate::notice::Notice;
 use crate::outbox::Outbox;
@@ -187,8 +188,8 @@ impl SecondFactor {
             codes: Limit::new("second-factor-code", rate),
             recoveries: Limit::new("second-factor-recovery", rate),
             limits: limited::below(crate::PREFIX),
-            pending: Place::new(crate::PREFIX, "second-factor-enrolment"),
-            half: Flow::new(FACTOR_COOKIE, "half-sign-in").lasts(HALF_LASTS),
+            pending: Place::new(crate::PREFIX, kind::ENROLMENT),
+            half: Flow::new(FACTOR_COOKIE, kind::HALF).lasts(HALF_LASTS),
         })
     }
 

@@ -48,6 +48,7 @@ use lunarlight_store::{FailedKind, Kv, Stamped, Versionstamp};
 use crate::bearer::Bearer;
 use crate::cookie::{self, Jar, Presented};
 use crate::kept::{self, Place, Record};
+use crate::kind;
 use crate::proven::{Proven, Proving};
 use crate::refused::{SignInRefusal, stored};
 
@@ -110,9 +111,9 @@ impl Sessions {
         Self {
             jar: Jar::fixed(SESSION_COOKIE),
             limits: Limits::new(),
-            place: Place::new(crate::PREFIX, "session"),
-            epochs: Place::new(crate::PREFIX, "session-epoch"),
-            factors: Place::new(crate::PREFIX, "second-factor"),
+            place: Place::new(crate::PREFIX, kind::SESSION),
+            epochs: Place::new(crate::PREFIX, kind::EPOCH),
+            factors: Place::new(crate::PREFIX, kind::FACTOR),
         }
     }
 
@@ -279,7 +280,9 @@ impl Sessions {
         C: Clock + ?Sized,
     {
         if let Presented::One(before) = self.jar.presented(headers) {
-            kept::remove(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
+            // Where it cannot be ended nobody is signed in: a copy of its
+            // cookie would be of use still.
+            kept::gone(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
         }
         let now = whole_second(clock.now());
         // Under the number read before they were judged: where the subject's
@@ -310,8 +313,8 @@ impl Sessions {
     /// may see does.
     ///
     /// A session whose time is up, unused for longer than its idle time
-    /// or older than its absolute lifetime, is ended as it is found, and
-    /// so is one begun before its subject's sessions were all ended. One
+    /// or older than its absolute lifetime, is ended as it is found. One
+    /// begun before its subject's sessions were all ended is refused. One
     /// that is used is written as used now, at most once a minute.
     ///
     /// # Errors
@@ -348,7 +351,9 @@ impl Sessions {
         };
         let (epoch, _) = self.epoch(kv, &found.subject).await?;
         if epoch.number != found.epoch {
-            kept::remove(kv, &key).await?;
+            // Its record is left to the sweep: one that is gone says that
+            // somebody signed out, which `end_others` asks of the record
+            // once it has moved the number on.
             return Err(SignInRefusal::NoSession);
         }
         let now = whole_second(clock.now());
@@ -447,8 +452,8 @@ impl Sessions {
     /// or that was closed. A session begun while this runs is ended with
     /// them, and one begun after it has answered is not.
     ///
-    /// The sessions' records stay in the store until their cookies are
-    /// next presented, or for good; none of them admits a request.
+    /// The sessions' records stay in the store until their own time is up
+    /// and they are [swept](Self::sweep); none of them admits a request.
     ///
     /// # Errors
     ///
@@ -472,15 +477,21 @@ impl Sessions {
     ///
     /// The others are ended only where `session` still stands. One that was
     /// ended since it was found, alone or with its subject's others, is
-    /// refused, and ends nothing: it is no session to keep.
+    /// refused, and ends nothing: it is no session to keep. One signed out of
+    /// while the others are ended is not begun again either, and the others
+    /// are ended by then.
     ///
     /// # Errors
     ///
     /// [`SignInRefusal::NoSession`] where `session` was ended since it was
     /// found; as [`end_all`](Self::end_all) says; and
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn. Where the
-    /// new session could not be begun, every session of the subject is
-    /// ended, this one too.
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn.
+    ///
+    /// Whoever is refused is signed in still or not at all, and never under
+    /// a new id: their next request says which. Where they are signed in,
+    /// the others may stand, and it is asked again. Where the new session
+    /// could not be begun, every session of the subject is ended, this one
+    /// too.
     pub async fn end_others<K, R, C>(
         &self,
         kv: &K,
@@ -493,14 +504,19 @@ impl Sessions {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        // Asked before the number is moved on: from then on any request of
-        // this browser removes the record, as one of an ended session.
+        // Asked first, so that one that was signed out of ends nothing.
         if kept::read(kv, &session.key).await?.is_none() {
             return Err(SignInRefusal::NoSession);
         }
         let held = Some(session.epoch);
         let epoch = self.moved(kv, clock, &session.subject, held).await?;
-        kept::remove(kv, &session.key).await?;
+        // Taken after the number has moved, so that a store that does not
+        // move it leaves the session as it was. The record is there still
+        // unless somebody signed out, or in again, as no request removes one
+        // for the number it was begun under.
+        if !kept::ended(kv, &session.key).await? {
+            return Err(SignInRefusal::NoSession);
+        }
         let times = (session.created, whole_second(clock.now()));
         self.begun(kv, random, &session.subject, epoch, times).await
     }
@@ -577,6 +593,17 @@ impl Sessions {
     /// [`SignInRefusal::Setting`], which an empty value never is.
     pub fn cleared(&self) -> Result<SetCookie, SignInRefusal> {
         self.jar.cleared(WHAT)
+    }
+
+    /// The prefix they are kept below.
+    pub(crate) fn below(&self) -> &str {
+        self.place.prefix()
+    }
+
+    /// Whether `value` keeps a session whose time was up by the second `at`.
+    pub(crate) fn over(&self, value: &[u8], at: i64) -> bool {
+        Kept::read(value)
+            .is_some_and(|kept| !self.limits.standing(kept.created, kept.seen, at).holds())
     }
 
     /// The epoch of `subject`'s sessions as the store keeps it, with the

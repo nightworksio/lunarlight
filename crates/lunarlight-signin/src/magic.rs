@@ -68,6 +68,7 @@ use lunarlight_token::{Claims, Expect, Keys, Kind, Mint, Signing};
 
 use crate::account::{named, unkept};
 use crate::kept::{self, Place, Record};
+use crate::kind;
 use crate::limited;
 use crate::link::Link;
 use crate::notice::Notice;
@@ -266,7 +267,7 @@ impl MagicLinks {
                 Rate::every(Duration::from_mins(1)).burst(10),
             ),
             limits: limited::below(crate::PREFIX),
-            sent: Place::new(crate::PREFIX, MAGIC_PURPOSE),
+            sent: Place::new(crate::PREFIX, kind::LINK),
         })
     }
 

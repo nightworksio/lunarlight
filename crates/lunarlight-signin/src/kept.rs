@@ -46,11 +46,21 @@ impl Place {
         Self::new(prefix, self.kind)
     }
 
+    /// The prefix they are kept below.
+    pub(crate) fn prefix(&self) -> &str {
+        &self.prefix
+    }
+
+    /// The key of the record whose hash `hex` writes.
+    pub(crate) fn named(&self, hex: &str) -> Vec<String> {
+        vec![self.prefix.clone(), self.kind.to_owned(), hex.to_owned()]
+    }
+
     /// The key of the session record kept by `key`: the prefix, the kind,
     /// and the key's hex digits, so a session is kept under the hash
     /// `lunarlight-session` says it is.
     pub(crate) fn of_session(&self, key: &SessionKey) -> Vec<String> {
-        vec![self.prefix.clone(), self.kind.to_owned(), key.hex()]
+        self.named(&key.hex())
     }
 
     /// The key of the record `token` names: the prefix, the kind, and the
@@ -73,7 +83,7 @@ impl Place {
     /// [`of_token`](Self::of_token) names it: for a token that was read,
     /// and says its own hash.
     pub(crate) fn of_hash(&self, hash: &Hash) -> Vec<String> {
-        vec![self.prefix.clone(), self.kind.to_owned(), hash.hex()]
+        self.named(&hash.hex())
     }
 }
 
@@ -140,9 +150,9 @@ pub(crate) async fn take<K: Kv + ?Sized>(
 /// [`SignInRefusal::Store`] where the store did not answer.
 pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
     // One written again by another request each time it was read is left:
-    // what is there is one write newer, and the next request that reads it
-    // finds a session whose time is up or whose holder has gone, as this
-    // one would.
+    // what is there is one write newer, and opens as little as what was
+    // read. Where somebody is told that it is gone, or it opens something
+    // still, `gone` and `ended` say whether it is.
     removed(kv, key).await?;
     Ok(())
 }

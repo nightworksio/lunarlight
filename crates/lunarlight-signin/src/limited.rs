@@ -12,6 +12,7 @@ use lunarlight_clock::Clock;
 use lunarlight_store::{FailedKind, Kv, Limit, Limiter, Rate, RecordError};
 use lunarlight_token::Hash;
 
+use crate::kind;
 use crate::refused::{SignInRefusal, stored};
 
 /// One more counted against each limit of `chain`, by the subject beside
@@ -81,5 +82,5 @@ pub(crate) fn by_client(client: &str) -> String {
 
 /// Where the limits are kept below `prefix`.
 pub(crate) fn below(prefix: &str) -> Vec<String> {
-    vec![prefix.to_owned(), "limit".to_owned()]
+    vec![prefix.to_owned(), kind::LIMIT.to_owned()]
 }

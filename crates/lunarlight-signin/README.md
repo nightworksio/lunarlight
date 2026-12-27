@@ -270,8 +270,14 @@ once: a replayed answer finds nothing. Every record is kept below
 SHA-256 of the token that names it.
 
 The store's `Kv` keeps a record until it is removed. A session or a
-flow whose time is up is removed when it is next presented; one never
-presented again stays until the application clears its prefix.
+flow whose time is up is removed when it is next presented, and one never
+presented again by `Sessions::sweep` alone. Anybody begins such records, by
+asking for a reset or a sign-in, so sweep each hour, or each day at the
+least.
+
+Never clear the prefix itself. It holds the second factors, with which gone a
+password alone signs in, and the epochs below, with which gone each session a
+reset ended is one again.
 
 The epoch of a subject's sessions is kept under the SHA-256 of the
 subject, once its sessions were first ended, and is never removed: a

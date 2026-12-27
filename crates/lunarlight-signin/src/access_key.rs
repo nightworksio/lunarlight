@@ -32,6 +32,7 @@ use crate::bearer::Bearers;
 use crate::contacts::{Contacts, reached, tell};
 use crate::drawn::drawn_hex;
 use crate::kept::{self, Place, Record};
+use crate::kind;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::refused::{SignInRefusal, stored};
@@ -212,8 +213,8 @@ impl AccessKeys {
             longest: MOST_KEY_LASTS,
             most: MOST_KEYS,
             fresh: FRESH,
-            keys: Place::new(crate::PREFIX, "access-key"),
-            owned: Place::new(crate::PREFIX, "access-key-of"),
+            keys: Place::new(crate::PREFIX, kind::KEY),
+            owned: Place::new(crate::PREFIX, kind::KEY_OF),
         })
     }
 

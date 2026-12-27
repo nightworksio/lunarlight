@@ -294,7 +294,8 @@ assert_eq!(found.as_ref(), Some(kept.session()));
 ```
 
 The sessions are ended once the password is kept. A refusal of their
-ending leaves the password the new one.
+ending leaves the password the new one. Whoever signed out in another tab
+meanwhile stays signed out, and `change` answers `no_session`.
 
 ### A password reset
 

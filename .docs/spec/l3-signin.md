@@ -136,7 +136,9 @@ nothing prints one.
   request was found to carry is kept still, under its subject's epoch. It is
   asked just before a second factor is turned on or off, recovery codes are
   made or a passkey is added, each `no_session` otherwise. `rotate` and
-  `end_others` begin no session again that was signed out of.
+  `end_others` begin no session again that was signed out of. So the record of
+  a session ended with its subject's others is left to the sweep: `end_others`
+  reads one that is gone as a sign-out.
 - **A reset.** The token is taken before the account is read, so of
   requests that carry it one sets a password. Every session of the
   account is ended before the new password is kept and again once it
@@ -397,7 +399,12 @@ nothing prints one.
   names it; a second factor under its subject's, and a key's place in its
   holder's list below the holder's. The store's `Kv` keeps a record until it is removed, so a
   session or a flow whose time is up is removed when it is next
-  presented.
+  presented, or swept.
+- **A sweep.** `Sessions::sweep` looks at a page of what is kept below their
+  prefix and removes what is past its time: sessions, links and flows an hour
+  past it, access keys thirty days, and a limit's count once it holds nothing.
+  A record is removed only where it is still what was read. A second factor,
+  an epoch and what `signin` did not write are never removed.
 - `testkit`'s `FakeAccounts`, `FakeAddresses`, `FakeContacts` and
   `FakeNotices` stand in for an application's, and its
   `accounts_conformance` is the suite an application holds its own

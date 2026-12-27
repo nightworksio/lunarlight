@@ -1,7 +1,7 @@
 //! Signing in, and a password changed.
 
 use super::*;
-use crate::testing::{NOW, carrying};
+use crate::testing::{Between, NOW, carrying};
 
 /// What changing the password of the account `started` is of answers.
 fn changed(
@@ -535,6 +535,41 @@ fn a_changed_password_leaves_no_session_begun_with_the_old_one_beside_it() {
         Err(SignInRefusal::NoSession)
     );
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
+}
+
+/// Somebody signs out in one tab while the password is changed in another.
+#[test]
+fn a_changed_password_begins_no_session_that_was_signed_out_of_meanwhile() {
+    for kind in ["session-epoch", "session"] {
+        let (book, held) = fresh();
+        registered(&book, &held, ADA, GOOD);
+        let here = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+        let there = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+        let between = Between::signing_out(&held, kind, here.session());
+        let ports = PasswordPorts {
+            accounts: &book,
+            kv: &between,
+            random: &held.random,
+            clock: &held.clock,
+        };
+        let (current, new) = (secret(GOOD), secret("a new password"));
+        let changed = run(passwords().change(
+            &ports,
+            &Recorded::new(),
+            &Sessions::new(),
+            here.session(),
+            &current,
+            &new,
+        ));
+        assert_eq!(changed.unwrap_err(), SignInRefusal::NoSession, "{kind}");
+        assert_eq!(keys(&held, &["auth", "session"]).len(), 1, "{kind}");
+        for browser in [&here, &there] {
+            let found = loaded(&held, &carrying(browser.cookie()));
+            assert_eq!(found, Err(SignInRefusal::NoSession), "{kind}");
+        }
+        // The password is the new one.
+        assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
+    }
 }
 
 #[test]

@@ -178,13 +178,22 @@ impl Kv for Crowded<'_> {
     }
 }
 
-/// A store that keeps what the store it wraps keeps, in which all of one
-/// subject's sessions are ended just before a record of one kind is first
-/// written or removed: a password reset while a sign-in is judged.
+/// What somebody else does while a request is under way.
+enum Meanwhile<'p> {
+    /// Resets the password of a subject, whose sessions are all ended.
+    Resets(&'static str),
+    /// Signs out of a session.
+    SignsOut(&'p Session),
+}
+
+/// A store that keeps what the store it wraps keeps, in which somebody else
+/// ends sessions just before a record of one kind is first written or
+/// removed: a password reset while a sign-in is judged, or a sign-out while
+/// another request of the session is under way.
 pub(crate) struct Between<'p> {
     held: &'p Ports,
     kind: &'static str,
-    subject: &'static str,
+    meanwhile: Meanwhile<'p>,
     done: AtomicBool,
 }
 
@@ -195,7 +204,18 @@ impl<'p> Between<'p> {
         Self {
             held,
             kind,
-            subject,
+            meanwhile: Meanwhile::Resets(subject),
+            done: AtomicBool::new(false),
+        }
+    }
+
+    /// The store of `held`, in which somebody signs out of `session` before a
+    /// record of `kind` is written or removed.
+    pub(crate) fn signing_out(held: &'p Ports, kind: &'static str, session: &'p Session) -> Self {
+        Self {
+            held,
+            kind,
+            meanwhile: Meanwhile::SignsOut(session),
             done: AtomicBool::new(false),
         }
     }
@@ -206,7 +226,11 @@ impl<'p> Between<'p> {
         let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
         if of_kind && !self.done.swap(true, SeqCst) {
             let Ports { kv, clock, .. } = self.held;
-            let ended = Sessions::new().end_all(&**kv, clock, self.subject).await;
+            let sessions = Sessions::new();
+            let ended = match self.meanwhile {
+                Meanwhile::Resets(subject) => sessions.end_all(&**kv, clock, subject).await,
+                Meanwhile::SignsOut(session) => sessions.end(&**kv, session).await.map(|_| ()),
+            };
             ended.map_err(|_| StoreError::unavailable("down"))?;
         }
         Ok(())

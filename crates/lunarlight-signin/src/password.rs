@@ -32,6 +32,7 @@ use lunarlight_token::Hash;
 
 use crate::account::{Account, Accounts, NewHash, named, unkept};
 use crate::kept::Record;
+use crate::kind;
 use crate::limited::{self, by_address, by_subject};
 use crate::link::Link;
 use crate::notice::Notice;
@@ -138,8 +139,8 @@ impl Passwords {
                 "password-mail",
                 Rate::every(Duration::from_mins(10)).burst(3),
             ),
-            reset: Link::new("password-reset", RESET_LASTS),
-            verify: Link::new("address-verify", VERIFY_LASTS),
+            reset: Link::new(kind::RESET, RESET_LASTS),
+            verify: Link::new(kind::VERIFY, VERIFY_LASTS),
             limits: limited::below(crate::PREFIX),
             verified: false,
         }
@@ -377,9 +378,10 @@ impl Passwords {
     ///
     /// The sessions are ended once the password is kept, so a refusal of
     /// their ending leaves the password the new one: where the store did
-    /// not answer, changing it again ends them. Where `session` was ended
-    /// since it was found, alone or with the account's others, each begun
-    /// after is ended as well: it may be one of the old password.
+    /// not answer, changing it again ends them, after signing in again where
+    /// `session` was ended by then. Where `session` was ended since it was
+    /// found, alone or with the account's others, each begun after is ended
+    /// as well: it may be one of the old password.
     ///
     /// [`Notice::PasswordChanged`] is put in `outbox` for the account's
     /// address once the password is kept, for a holder who did not change

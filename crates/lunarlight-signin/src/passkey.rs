@@ -25,6 +25,7 @@ use lunarlight_webauthn::{
 use crate::contacts::{Contacts, reached, tell};
 use crate::flow::Flow;
 use crate::kept::Record;
+use crate::kind;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::proven::{Proven, Proving};
@@ -84,7 +85,7 @@ impl Passkeys {
     pub fn new(party: RelyingParty) -> Self {
         Self {
             party,
-            flow: Flow::new(PASSKEY_COOKIE, "passkey"),
+            flow: Flow::new(PASSKEY_COOKIE, kind::PASSKEY),
             fresh: FRESH,
         }
     }

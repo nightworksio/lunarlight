@@ -9,7 +9,7 @@ use lunarlight_token::{Keys, Mint, Signing};
 
 use super::*;
 use crate::Bearers;
-use crate::testing::key;
+use crate::testing::{Failing, key};
 
 /// The key a subject's epoch is kept at, below `auth`.
 fn epoch_key(subject: &str) -> Vec<String> {
@@ -47,14 +47,14 @@ fn every_session_of_a_subject_is_ended_at_once_and_no_other_s() {
     let found = loaded(&ports, &sessions, &carrying(other.cookie())).unwrap();
     assert_eq!(found.as_ref(), Some(other.session()));
     // One write ended them, kept under the subject's hash and not its
-    // name, and each record went as its cookie was presented.
+    // name, and each record is left to be swept.
     assert_eq!(
         epoch_kept(&ports, "account-7"),
         Some(format!(r#"{{"epoch":1,"ended":{}}}"#, NOW + 5))
     );
     assert_eq!(epoch_kept(&ports, "account-8"), None);
     assert!(!epoch_key("account-7").contains(&"account-7".to_owned()));
-    assert_eq!(run(ports.kv.list(&[])).unwrap().len(), 2);
+    assert_eq!(run(ports.kv.list(&[])).unwrap().len(), 4);
     assert_eq!(
         run(sessions.ended(&ports.kv, "account-7")),
         Ok(Some(NOW + 5))
@@ -139,6 +139,71 @@ fn a_session_signed_out_of_meanwhile_is_not_begun_again() {
     assert_eq!(run(kv.list(&[])).unwrap().len(), 1);
     let found = loaded(&ports, &sessions, &carrying(there.cookie())).unwrap();
     assert_eq!(found.as_ref(), Some(there.session()));
+}
+
+/// Somebody signs out while the session is begun again, before each thing
+/// that is written or removed for it.
+#[test]
+fn a_session_signed_out_of_as_it_is_begun_again_is_not() {
+    for kind in ["session-epoch", "session"] {
+        let ports = Ports::seeded(1);
+        let sessions = Sessions::new();
+        let none = HeaderMap::new();
+        let here = started(&ports, &sessions, &none, "account-7");
+        let there = started(&ports, &sessions, &none, "account-7");
+        let between = Between::signing_out(&ports, kind, here.session());
+        let (random, clock) = (&ports.random, &ports.clock);
+        let kept = run(sessions.end_others(&between, random, clock, here.session()));
+        assert_eq!(kept.unwrap_err(), SignInRefusal::NoSession, "{kind}");
+        // The other's record alone is left, and it is ended.
+        let session = ["auth", "session"].map(str::to_owned);
+        assert_eq!(run(ports.kv.list(&session)).unwrap().len(), 1, "{kind}");
+        for browser in [&here, &there] {
+            let found = loaded(&ports, &sessions, &carrying(browser.cookie()));
+            assert_eq!(found, Err(SignInRefusal::NoSession), "{kind}");
+        }
+    }
+    let ports = Ports::seeded(1);
+    let here = started(&ports, &Sessions::new(), &HeaderMap::new(), "account-7");
+    let between = Between::signing_out(&ports, "session", here.session());
+    let kept = run(Sessions::new().rotate(&between, &ports.random, &ports.clock, here.session()));
+    assert_eq!(kept.unwrap_err(), SignInRefusal::NoSession);
+}
+
+/// The browser loads another page of the session while the others are ended.
+#[test]
+fn a_request_of_a_session_as_the_others_are_ended_does_not_sign_it_out() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let here = started(&ports, &sessions, &HeaderMap::new(), "account-7");
+    ended_all(&ports, &sessions, "account-7").unwrap();
+    let browser = carrying(here.cookie());
+    let found = loaded(&ports, &sessions, &browser);
+    assert_eq!(found, Err(SignInRefusal::NoSession));
+    let kept = run(ports.kv.get(&here.session().key)).unwrap();
+    assert!(kept.is_some(), "its record says that nobody signed out");
+}
+
+#[test]
+fn a_store_that_takes_no_session_away_ends_every_one_or_begins_none() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let here = started(&ports, &sessions, &HeaderMap::new(), "account-7");
+    let browser = carrying(here.cookie());
+    let unavailable = SignInRefusal::Store {
+        failed: FailedKind::Unavailable,
+    };
+    // Another request writes the session each time it is read.
+    let racing = Racing(&ports.kv);
+    let ada = proven(&ports, &sessions, "account-7");
+    let begun = run(sessions.start(&racing, &ports.random, &ports.clock, &browser, &ada));
+    assert_eq!(begun.unwrap_err(), unavailable);
+    assert!(loaded(&ports, &sessions, &browser).unwrap().is_some());
+    let failing = Failing::after(&ports.kv, "session", 0);
+    let kept = run(sessions.end_others(&failing, &ports.random, &ports.clock, here.session()));
+    assert_eq!(kept.unwrap_err(), unavailable);
+    let found = loaded(&ports, &sessions, &browser);
+    assert_eq!(found, Err(SignInRefusal::NoSession));
 }
 
 #[test]

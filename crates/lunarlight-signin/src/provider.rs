@@ -31,6 +31,7 @@ use lunarlight_webhook::openid::{IdToken, Rules};
 use crate::cookie;
 use crate::flow::Flow;
 use crate::kept::Record;
+use crate::kind;
 use crate::refused::SignInRefusal;
 
 /// The cookie that names a sign-in in the browser unless the application
@@ -112,8 +113,8 @@ impl Provider {
             issuer: None,
             revocation_endpoint: None,
             device_endpoint: None,
-            flow: Flow::new(SIGN_IN_COOKIE, "sign-in"),
-            device_flow: Flow::new(crate::device::DEVICE_COOKIE, "device"),
+            flow: Flow::new(SIGN_IN_COOKIE, kind::PROVIDER),
+            device_flow: Flow::new(crate::device::DEVICE_COOKIE, kind::DEVICE),
         }
     }
 
