@@ -61,10 +61,7 @@ fn a_socket_speaks_as_it_was_scripted_and_is_kept() {
     // A socket shows the place it opened, and nothing it holds.
     assert_eq!(
         format!("{shown:?}"),
-        format!(
-            "ScriptedWebSocket {{ place: {:?}, .. }}",
-            SecretText::plain("a scripted socket")
-        )
+        r#"ScriptedWebSocket { place: "a scripted socket", .. }"#
     );
 }
 

@@ -245,12 +245,12 @@ impl WebSocket for ScriptedWebSocket {
     }
 }
 
-/// The script, and nothing of what it holds: an expected message may carry
-/// a token.
+/// The place it opened, without the query of its URL, and nothing of what the
+/// script holds: an expected message may carry a token.
 impl std::fmt::Debug for ScriptedWebSocket {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ScriptedWebSocket")
-            .field("place", &self.place)
+            .field("place", &self.place.without_credentials())
             .finish_non_exhaustive()
     }
 }
