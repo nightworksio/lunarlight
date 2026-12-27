@@ -370,6 +370,26 @@ test('a text names its bound secrets in their order, and is bound to what all of
     ).toBe(false);
 });
 
+test('a whole text is one secret, held as the text is and issued for no time', () => {
+    const hook = Secret.named('HOOK', VALUE)
+        .withExpires(new Date('2026-01-01T00:00:00Z'))
+        .onlyTo(['api.example']);
+    const url = SecretText.of('https://api.example/').andSecret(hook).andSecret(Secret.of('x'));
+    const whole = url.whole();
+    expect(whole.expose()).toBe(url.expose());
+    expect([whole.name, listed(whole.bound), whole.expires]).toEqual([
+        'HOOK',
+        ['api.example'],
+        undefined,
+    ]);
+    const made = url.derived('again');
+    expect([made.expose(), made.name, listed(made.bound)]).toEqual([
+        'again',
+        'HOOK',
+        ['api.example'],
+    ]);
+});
+
 test('no showing of a bound secret, of its binding or of a refusal holds the value', () => {
     const secret = Secret.named('API_KEY', VALUE).onlyTo(['api.example']);
     const refused = secret.misdirected('evil.example', true);

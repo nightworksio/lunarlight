@@ -42,6 +42,10 @@ await connect(url.expose()); // the one place the password is written out
   its body, a `Carried`: the name and the hosts, without the value.
   `SecretText.carried()` lists those of a text, and `bound()` is where the
   whole text may go.
+- `SecretText.whole()` is a whole text as one secret, and `derived(value)` a
+  secret of another value made from one, such as a URL spelled again. Either
+  goes where the text may, under the name of the one bound secret in it, or of
+  its one secret where none is bound.
 - `Host.read` is the one reading of a host on a list. It refuses an entry by
   a `HostError`, and `Bound.of` by a `BoundError` that names the entry's
   place, its fault and the byte, and never the entry. An A-label is taken

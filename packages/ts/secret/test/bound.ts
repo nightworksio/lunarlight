@@ -23,7 +23,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 
 /** The hosts `hosts` binds a secret to, each once in the form it is matched in, in order. */
 export function boundRead({ hosts }: Fields): string[] {
-    return bindingOf(hosts).hosts().map(String);
+    return listed(hosts).hosts().map(String);
 }
 
 /**
@@ -37,9 +37,7 @@ export function boundSent({ bound, name, value, derived, host, secure }: Fields)
     const given = text(value);
     let secret = new Secret(given, name === null ? undefined : text(name));
     for (const binding of list(bound)) {
-        const { hosts, plain } = fields(binding, ['hosts', 'plain']);
-        const read = bindingOf(hosts);
-        secret = secret.boundTo(plain === true ? read.overPlain() : read);
+        secret = secret.boundTo(bindingOf(binding));
     }
     if (derived === true) {
         secret = secret.derived(`${given}-derived`);
@@ -71,7 +69,13 @@ export function boundSent({ bound, name, value, derived, host, secure }: Fields)
     };
 }
 
+/** The binding a vector writes as its `hosts`, over plain `http` too where `plain` says so. */
+export function bindingOf(binding: unknown): Bound {
+    const { hosts, plain } = fields(binding, ['hosts', 'plain']);
+    return plain === true ? listed(hosts).overPlain() : listed(hosts);
+}
+
 /** The binding to the hosts `hosts` lists. */
-function bindingOf(hosts: unknown): Bound {
+function listed(hosts: unknown): Bound {
     return Bound.of(list(hosts).map(text));
 }

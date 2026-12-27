@@ -107,12 +107,40 @@ export class SecretText {
      * ({@link Bound.narrowed}) to what all of them do. Nothing where none of its secrets is bound,
      * and the text may go anywhere.
      *
-     * It is the binding of a secret made from the whole text, such as a URL spelled again and held
-     * as one secret.
+     * It is the binding of a secret made from the whole text, as {@link SecretText.whole} and
+     * {@link SecretText.derived} make one.
      */
     bound(): Bound | undefined {
         const [first, ...rest] = this.carried().map((carried) => carried.bound);
         return rest.reduce((held, next) => held?.narrowed(next), first);
+    }
+
+    /**
+     * The whole text as one secret: its plain pieces and the values of its secrets, under the name
+     * and held to the hosts that {@link SecretText.derived} gives what is made from it.
+     *
+     * It is for a text no part of which may be shown, such as an address whose path is a credential
+     * too.
+     */
+    whole(): Secret {
+        return this.derived(this.expose());
+    }
+
+    /**
+     * A secret whose value is `value`, made from the whole text, such as a URL spelled again. It is
+     * held to the hosts every bound secret of the text may go to, so what is made from the text
+     * goes where the text may ({@link SecretText.bound}) and nowhere else.
+     *
+     * It keeps the name of the one bound secret of the text, so that a refusal still says which
+     * secret it is, and where none is bound the name of the one secret. Of several, no one name is
+     * the right one, and it has none. When a secret of the text expires is not kept, as
+     * {@link Secret.derived} does not keep it.
+     */
+    derived(value: string): Secret {
+        const bound = this.bound();
+        const naming = bound === undefined ? this.secrets() : this.carried();
+        const made = new Secret(value, naming.length === 1 ? naming[0]?.name : undefined);
+        return bound === undefined ? made : made.boundTo(bound);
     }
 
     /**
