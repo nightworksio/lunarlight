@@ -63,9 +63,7 @@ impl Config {
     ///
     /// [`Error`], with every setting that is missing or wrong.
     pub async fn from_secrets(secrets: &impl Secrets) -> Result<Self, Error> {
-        let mut from = Reader::new(secrets);
-        let backend = from.needed(DATABASE_URL).await;
-        from.finish(|| backend.map(Self::new))
+        Reader::whole(secrets, Self::read).await
     }
 }
 
