@@ -228,15 +228,19 @@ where
     /// # Errors
     ///
     /// [`Unheld`] where the client's policy would let a webhook lead into
-    /// the network, follow a redirect or wait without end.
+    /// the network, follow a redirect or wait without end, or leaves names
+    /// unchecked though the client could look them up.
     pub fn new(
         subscribers: N,
         client: Egress<H, R>,
         sql: S,
         clock: C,
         random: D,
-    ) -> Result<Self, Unheld> {
-        let claimed = longest(client.policy())?.saturating_add(MARGIN);
+    ) -> Result<Self, Unheld>
+    where
+        R: Resolver,
+    {
+        let claimed = longest(&client)?.saturating_add(MARGIN);
         let queue = SqlQueue::new(sql.clone(), clock.clone(), claimed);
         Ok(Self {
             subscribers,

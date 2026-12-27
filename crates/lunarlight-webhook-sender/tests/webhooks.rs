@@ -405,12 +405,20 @@ mod webhooks {
     #[test]
     fn a_client_that_lets_a_webhook_in_is_refused() {
         let subscribers = both();
-        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
         let http = ScriptedHttp::default();
-        let client = Egress::new(&http, out(), policy);
         let sql = ScriptedSql::new(Dialect::Sqlite);
-        let made = Webhooks::new(&subscribers, client, &sql, FakeClock::default(), Undrawn);
-        assert_eq!(made.unwrap_err(), Unheld::Inward);
+        for (outward, unheld) in [
+            (Outward::InternalAllowed, Unheld::Inward),
+            (Outward::NamesUnchecked, Unheld::Unchecked),
+        ] {
+            let client = Egress::new(&http, out(), Policy::STANDARD.outward(outward));
+            let made = Webhooks::new(&subscribers, client, &sql, FakeClock::default(), Undrawn);
+            assert_eq!(made.unwrap_err(), unheld);
+        }
+        let hosted = Policy::STANDARD.outward(Outward::NamesUnchecked);
+        let hosted = Egress::hosted(&http, hosted).unwrap();
+        let clock = FakeClock::default();
+        assert!(Webhooks::new(&subscribers, hosted, &sql, clock, Undrawn).is_ok());
         http.finish().unwrap();
         sql.finish().unwrap();
     }

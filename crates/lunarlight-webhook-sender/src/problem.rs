@@ -13,6 +13,9 @@ impl Explain for Unheld {
     fn explain(&self, code: Code) -> Problem {
         let mended = match self {
             Self::Inward => "Send webhooks under a policy that lets a request lead out alone.",
+            Self::Unchecked => {
+                "Hold the client to `Policy::STANDARD`, which checks where each name leads."
+            }
             Self::Following => "Send webhooks under a policy that follows no redirect.",
             Self::Untimed => "Send webhooks under a policy that gives an answer a total time.",
         };
@@ -67,7 +70,12 @@ mod tests {
 
     #[test]
     fn each_error_says_what_it_is_and_how_it_is_mended() {
-        let unheld = [Unheld::Inward, Unheld::Following, Unheld::Untimed];
+        let unheld = [
+            Unheld::Inward,
+            Unheld::Unchecked,
+            Unheld::Following,
+            Unheld::Untimed,
+        ];
         let mut mended: Vec<String> = Vec::new();
         for one in unheld {
             let problem = one.explain(FAILED);

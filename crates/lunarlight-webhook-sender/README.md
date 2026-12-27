@@ -76,7 +76,7 @@ name, and a redirect is a failure and never followed. The address is
 
 On a host that looks names up itself, as a Worker does, a name that
 leads inside is for that host's network to refuse, as `egress` says of
-its `NamesUnchecked`.
+its `NamesUnchecked`. A client that has a resolver is refused under it.
 
 ## One that is down
 

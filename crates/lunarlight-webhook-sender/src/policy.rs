@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_egress::{OneLabel, Outward, Policy, SpecialUse};
+use lunarlight_egress::{Egress, OneLabel, Outward, Resolver, SpecialUse};
 
 /// Why no webhook is sent through a client: its policy lets a request go
 /// where a subscriber's address must not lead, or wait without end.
@@ -15,6 +15,11 @@ pub enum Unheld {
     /// It lets a request lead to an internal address, or to a host of the
     /// network by a name it lets in.
     Inward,
+    /// It leaves names unchecked where it has a resolver that could look them
+    /// up, so that a name a subscriber owns may lead inside. A host that has
+    /// none, as a Worker and a Spin component have none, can do no better, and
+    /// its client is taken.
+    Unchecked,
     /// It follows redirects, so that what is signed for one host is sent
     /// to another. Standard Webhooks has a redirect be a failure.
     Following,
@@ -29,20 +34,25 @@ impl Unheld {
     pub const fn kind(self) -> &'static str {
         match self {
             Self::Inward => "inward",
+            Self::Unchecked => "unchecked",
             Self::Following => "following",
             Self::Untimed => "untimed",
         }
     }
 }
 
-/// The longest one request may take under `policy`, its connection's
-/// opening among it, where a webhook may be sent under it.
-pub(crate) fn longest(policy: &Policy) -> Result<Duration, Unheld> {
+/// The longest one request may take through `client`, its connection's
+/// opening among it, where a webhook may be sent through it.
+pub(crate) fn longest<H, R: Resolver>(client: &Egress<H, R>) -> Result<Duration, Unheld> {
+    let policy = client.policy();
     let inward = policy.outward == Outward::InternalAllowed
         || policy.special_use != SpecialUse::Refused
         || policy.one_label != OneLabel::NONE;
     if inward {
         return Err(Unheld::Inward);
+    }
+    if policy.outward == Outward::NamesUnchecked && client.can_check_names() {
+        return Err(Unheld::Unchecked);
     }
     if policy.redirects > 0 {
         return Err(Unheld::Following);
@@ -55,6 +65,7 @@ impl fmt::Display for Unheld {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Inward => "the client's policy lets a webhook lead into the network",
+            Self::Unchecked => "the client leaves names unchecked that it could look up",
             Self::Following => "the client's policy follows redirects",
             Self::Untimed => "the client's policy gives an answer no total time",
         })
@@ -65,13 +76,22 @@ impl std::error::Error for Unheld {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_egress::{NoResolver, Policy};
+    use lunarlight_testkit::FakeResolver;
+
     use super::*;
+
+    /// What a client held to `policy` that looks names up may take.
+    fn longest_of(policy: Policy) -> Result<Duration, Unheld> {
+        longest(&Egress::new((), FakeResolver::default(), policy))
+    }
 
     #[test]
     fn a_policy_that_keeps_a_webhook_out_of_the_network_is_taken() {
         let both = Duration::from_secs(40);
-        assert_eq!(longest(&Policy::STANDARD), Ok(both), "10 s and 30 s");
+        assert_eq!(longest_of(Policy::STANDARD), Ok(both), "10 s and 30 s");
         let hosted = Policy::STANDARD.outward(Outward::NamesUnchecked);
+        let hosted = Egress::new((), NoResolver, hosted);
         assert_eq!(longest(&hosted), Ok(both), "a host that looks names up");
     }
 
@@ -86,12 +106,16 @@ mod tests {
             (Policy::STANDARD.outward(Outward::InternalAllowed), "inward"),
             (Policy::STANDARD.special_use_looked_up(), "inward"),
             (Policy::STANDARD.one_label(named), "inward"),
+            (
+                Policy::STANDARD.outward(Outward::NamesUnchecked),
+                "unchecked",
+            ),
             (followed, "following"),
             (Policy::STANDARD.without_total(), "untimed"),
         ];
         let mut said = Vec::new();
         for (policy, kind) in refused {
-            let unheld = longest(&policy).unwrap_err();
+            let unheld = longest_of(policy).unwrap_err();
             assert_eq!(unheld.kind(), kind);
             said.push(unheld.to_string());
         }
@@ -100,6 +124,7 @@ mod tests {
             said,
             [
                 "the client's policy lets a webhook lead into the network",
+                "the client leaves names unchecked that it could look up",
                 "the client's policy follows redirects",
                 "the client's policy gives an answer no total time",
             ]
