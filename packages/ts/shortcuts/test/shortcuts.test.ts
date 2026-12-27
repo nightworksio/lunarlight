@@ -430,11 +430,7 @@ test('a scope covers those below it', () => {
     );
     expect(all.press(press('F13'), 0)).toEqual(act('F13'));
     expect(all.press(press('F16'), 1)).toEqual(passed);
-    expect([all.open('panel'), all.open('panel'), all.open('nowhere')]).toEqual([
-        true,
-        false,
-        false,
-    ]);
+    expect([all.open('panel'), all.open('nowhere')]).toEqual([true, false]);
     expect(all.press(press('F13'), 2)).toEqual(begun);
     expect(all.press(press('F15'), 3)).toEqual(act('F13 F15'));
     expect(all.press(press('F14'), 4)).toEqual(act('F14'));
@@ -449,6 +445,42 @@ test('a scope covers those below it', () => {
     expect(all.press(press('F14'), 9)).toEqual(act('F14'));
     expect([all.close('page'), all.close('nowhere')]).toEqual([false, false]);
     expect(all.press(press('F14'), 10)).toEqual(act('F14'));
+});
+
+test('a scope is open until the last that holds it lets go', () => {
+    const all = list('other', on('F13'), on('F14 F15', { scope: 'panel' }));
+    expect(all.open('panel')).toBe(true);
+    expect(all.press(press('F14'), 0)).toEqual(begun);
+    // One more that holds it changes nothing, and ends no sequence. Neither does the first of them
+    // that lets go.
+    expect(all.open('panel')).toBe(false);
+    expect(all.press(press('F15'), 1)).toEqual(act('F14 F15'));
+    expect(all.press(press('F14'), 2)).toEqual(begun);
+    expect(all.close('panel')).toBe(false);
+    expect(all.press(press('F15'), 3)).toEqual(act('F14 F15'));
+    expect(all.close('panel')).toBe(true);
+    expect(all.press(press('F14'), 4)).toEqual(passed);
+    // Nobody who lets go of nothing is counted.
+    expect([all.close('panel'), all.open('panel')]).toEqual([false, true]);
+    expect(all.press(press('F14'), 5)).toEqual(begun);
+});
+
+test('a scope that is held in a dialog too is left below it', () => {
+    const all = list('other', on('F13'), on('F14', { scope: 'panel' }));
+    expect([all.open('panel'), all.open('dialog')]).toEqual([true, true]);
+    expect(all.press(press('F14'), 0)).toEqual(passed);
+    expect(all.open('panel')).toBe(true);
+    expect(all.press(press('F14'), 1)).toEqual(act('F14'));
+    expect(all.press(press('F13'), 2)).toEqual(passed);
+    // The page is what opens no scope over a dialog.
+    expect(all.open('page')).toBe(false);
+    expect(all.press(press('F13'), 3)).toEqual(passed);
+    expect(all.close('panel')).toBe(true);
+    expect(all.press(press('F14'), 4)).toEqual(passed);
+    expect(all.close('dialog')).toBe(true);
+    expect(all.press(press('F14'), 5)).toEqual(act('F14'));
+    expect(all.close('panel')).toBe(true);
+    expect(all.press(press('F14'), 6)).toEqual(passed);
 });
 
 test('opening, closing and turning forget what was begun', () => {

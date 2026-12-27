@@ -49,7 +49,8 @@ shortcuts.help('apple', english)[0]?.keys; // [{ shown: '⌘S', spoken: 'Command
 - `press` answers `passed` where the key is nobody's, and else `kept`,
   `begun` or `act`, for which the event's `preventDefault` is called.
 - `open` and `close` say which scopes are open. The last opened covers the
-  others.
+  others. Each part of a page that holds one calls both once, and it is open
+  until the last of them lets go.
 - `turn`, `remap` and `restore` are for a settings page. `keys` gives what
   a person chose, and each is kept by its `toString`.
 - `help` writes the whole list as a platform shows it, as it is said, and

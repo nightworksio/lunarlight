@@ -142,32 +142,43 @@ export class Shortcuts<A, S> {
         this.#begun = [];
     }
 
-    /**
-     * Opens the scope `name` over those that are open, and forgets a sequence that was begun below
-     * it. Answers whether it was closed.
-     */
-    open(name: S): boolean {
-        const scope = this.#scopes.find((one) => one.name === name);
-        if (scope === undefined || this.#open.includes(scope)) {
-            return false;
-        }
-        this.#open = [...this.#open, scope];
-        this.#begun = [];
-        return true;
+    /** Has `open` be the scopes that are open, and forgets a sequence begun where one `moved`. */
+    #cover(open: readonly Scope<S>[], moved: boolean): boolean {
+        this.#open = open;
+        this.#begun = moved ? [] : this.#begun;
+        return moved;
     }
 
     /**
-     * Closes the scope `name`, wherever it is among those that are open. Answers whether it was
-     * open. The lowest scope stays open.
+     * Opens the scope `name` over those that are open, for one part of the page. Each part that
+     * holds it calls this once and {@link close} once, and it is open until the last of them lets
+     * go. Two parts need not know of each other so. The lowest scope is open whatever is done.
+     *
+     * Answers whether the scope came to cover another, which forgets a sequence that was begun below
+     * it. It does not where it was the last opened already, and it does where a dialog was opened
+     * over it since.
+     */
+    open(name: S): boolean {
+        const scope = this.#scopes.slice(1).find((one) => one.name === name);
+        return (
+            scope !== undefined && this.#cover([...this.#open, scope], this.#open.at(-1) !== scope)
+        );
+    }
+
+    /**
+     * Lets go of the scope `name` for one part that opened it. What was opened last is let go of
+     * first, so a part of a dialog that held a scope of the page behind it leaves that scope where
+     * the page had it.
+     *
+     * Answers whether the scope closed, there or altogether, which forgets a sequence that was
+     * begun. It does not where another part holds it there still, or where nobody had opened it.
      */
     close(name: S): boolean {
-        const left = this.#open.filter((scope, at) => at === 0 || scope.name !== name);
-        if (left.length === this.#open.length) {
-            return false;
-        }
-        this.#open = left;
-        this.#begun = [];
-        return true;
+        const at = this.#open.findLastIndex((scope) => scope.name === name);
+        return (
+            at > 0 &&
+            this.#cover(this.#open.toSpliced(at, 1), this.#open[at - 1] !== this.#open[at])
+        );
     }
 
     /** Turns the shortcut that does `does` on or off. Answers whether it is listed. */
