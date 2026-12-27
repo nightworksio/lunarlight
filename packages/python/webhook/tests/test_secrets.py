@@ -5,11 +5,23 @@ was issued with it as secrets."""
 from __future__ import annotations
 
 import pickle
+from collections.abc import Callable
 
 import pytest
 
 from lunarlight.secret import Secret
-from lunarlight.webhook import IdTokenRules, Key, PrivateKey
+from lunarlight.webhook import (
+    IdTokenRules,
+    Key,
+    PrivateKey,
+    Refused,
+    check_id_token,
+    screen_id_token,
+    sign,
+    verify,
+    verify_token,
+)
+from lunarlight_testing import raising
 
 VALUE = "not-a-real-key-made-for-this-test"
 
@@ -44,3 +56,35 @@ def test_the_rules_of_an_id_token_show_no_credential_issued_with_it() -> None:
         assert "[REDACTED" in shown
     with pytest.raises(TypeError):
         pickle.dumps(rules)
+
+
+AT = "2026-12-14T13:00:00Z"
+RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], access_token=Secret(VALUE))
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: verify(body=b"{}", headers=[], keys=[Key(Secret(VALUE))], clock=lambda: AT, vendor="stripe"),
+        lambda: sign(body=b"{}", key=PrivateKey(Secret(VALUE)), at=AT, vendor="stripe"),
+        lambda: check_id_token(Secret(VALUE), jwks={"keys": []}, rules=RULES, clock=lambda: AT),
+        lambda: screen_id_token(Secret(VALUE), rules=RULES, clock=lambda: AT),
+    ],
+    ids=["verify", "sign", "check_id_token", "screen_id_token"],
+)
+def test_no_traceback_of_a_refusal_shows_a_credential(call: Callable[[], object]) -> None:
+    shown = raising(call)
+    assert "lunarlight/webhook/__init__.py" in shown
+    assert VALUE not in shown
+
+
+def test_a_token_with_half_of_a_character_is_refused_and_not_shown() -> None:
+    # Python's own error of such a text carries all of it.
+    token = f"{VALUE}\udcff"
+    headers = [("Authorization", f"Bearer {token}")]
+    with pytest.raises(Refused) as screened:
+        screen_id_token(token, rules=RULES, clock=lambda: AT)
+    with pytest.raises(Refused) as pushed:
+        verify_token(headers=headers, jwks={"keys": []}, audience="app", email="a@app.example", clock=lambda: AT)
+    for refused in (screened, pushed):
+        assert VALUE not in repr(refused.value)

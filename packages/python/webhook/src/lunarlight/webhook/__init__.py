@@ -40,7 +40,7 @@ from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.secret import HoldsSecret, Secret, instant
-from lunarlight_native import Failed, Failure, Fault
+from lunarlight_native import Failed, Failure, Fault, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -293,8 +293,8 @@ class Key(HoldsSecret):
         """What the scheme names the key by, where it names one."""
         return self._id
 
-    def _written(self, secrets: list[str]) -> dict[str, Any]:
-        written: dict[str, Any] = {"secret": _lent(self._expose_secret().expose(), secrets)}
+    def _written(self, secrets: list[Secret]) -> dict[str, Any]:
+        written: dict[str, Any] = {"secret": _lent(self._expose_secret(), secrets)}
         if self._id is not None:
             written["id"] = self._id
         return written
@@ -318,8 +318,8 @@ class PrivateKey(HoldsSecret):
         """What the scheme names the key by, where it names one."""
         return self._id
 
-    def _written(self, secrets: list[str]) -> dict[str, Any]:
-        written: dict[str, Any] = {"pem": _lent(self._expose_secret().expose(), secrets)}
+    def _written(self, secrets: list[Secret]) -> dict[str, Any]:
+        written: dict[str, Any] = {"pem": _lent(self._expose_secret(), secrets)}
         if self._id is not None:
             written["id"] = self._id
         return written
@@ -493,20 +493,27 @@ def _stored(start: Callable[[], Any], call: Callable[[dict[str, Any]], Any]) -> 
         raise _refused(failure) from (failed[0] if failed else None)
 
 
-def _lent(value: str, secrets: list[str]) -> int:
-    """The place of ``value`` in ``secrets``, to which it is added: how a
+def _lent(secret: Secret, secrets: list[Secret]) -> int:
+    """The place of ``secret`` in ``secrets``, to which it is added: how a
     request names a credential, which is handed to the module beside it and
     never written into its JSON."""
-    secrets.append(value)
+    secrets.append(secret)
     return len(secrets) - 1
 
 
-def _headers(headers: Iterable[tuple[str, str]], secrets: list[str]) -> list[list[Any]]:
+def _exposed(secrets: list[Secret]) -> list[str]:
+    """The value of each of ``secrets``, for the module and nothing else. It
+    is called where the module is, so that no value is a local of a frame,
+    which a traceback that shows them would show."""
+    return [secret.expose() for secret in secrets]
+
+
+def _headers(headers: Iterable[tuple[str, str]], secrets: list[Secret]) -> list[list[Any]]:
     """``headers`` as the module reads them, but the value of an
     ``Authorization`` header, a credential, which is added to ``secrets``
     and written as the piece that names its place."""
     return [
-        [str(name), [{"secret": _lent(str(value), secrets)}]]
+        [str(name), [{"secret": _lent(Secret(whole(str(value))), secrets)}]]
         if str(name).lower() == "authorization"
         else [str(name), str(value)]
         for name, value in headers
@@ -543,7 +550,7 @@ def verify(
 
     :raises Refused: where the delivery is not its vendor's.
     """
-    secrets: list[str] = []
+    secrets: list[Secret] = []
     request: dict[str, Any] = {
         "headers": _headers(headers, secrets),
         "keys": [key._written(secrets) for key in keys],
@@ -562,7 +569,7 @@ def verify(
     if most_signatures is not None:
         request["most_signatures"] = most_signatures
     try:
-        return Verified._of(native.webhook_verify(json.dumps(request), bytes(body), secrets))
+        return Verified._of(native.webhook_verify(json.dumps(request), bytes(body), _exposed(secrets)))
     except Failure as failure:
         raise _refused(failure) from None
 
@@ -592,7 +599,7 @@ def verify_token(
 
     :raises Refused: where the token is not accepted.
     """
-    secrets: list[str] = []
+    secrets: list[Secret] = []
     request: dict[str, Any] = {
         "headers": _headers(headers, secrets),
         "jwks": _jwks(jwks),
@@ -603,7 +610,7 @@ def verify_token(
     if issuers is not None:
         request["issuers"] = list(issuers)
     try:
-        return Verified._of(native.webhook_verify_token(json.dumps(request), secrets))
+        return Verified._of(native.webhook_verify_token(json.dumps(request), _exposed(secrets)))
     except Failure as failure:
         raise _refused(failure) from None
 
@@ -692,8 +699,8 @@ class IdToken:
         return f"IdToken(issuer={self.issuer!r}, subject={self.subject!r})"
 
 
-def _exposed(value: str | Secret) -> str:
-    return value.expose() if isinstance(value, Secret) else value
+def _held(value: str | Secret) -> Secret:
+    return value if isinstance(value, Secret) else Secret(whole(value))
 
 
 @final
@@ -724,19 +731,19 @@ class IdTokenRules:
     claims: Mapping[str, str] | None = None
 
 
-def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: list[str]) -> dict[str, Any]:
+def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: list[Secret]) -> dict[str, Any]:
     """What a check or a screen hands the module: the token, the instant
     ``clock`` tells, and what the token is held to that was issued with it,
     each added to ``secrets`` and named by its place."""
     presented: dict[str, Any] = {
-        "token": _lent(_exposed(token), secrets),
+        "token": _lent(_held(token), secrets),
         "issuers": list(rules.issuers),
         "audiences": list(rules.audiences),
         "now": _told(clock),
     }
     for name, value in (("nonce", rules.nonce), ("access_token", rules.access_token), ("code", rules.code)):
         if value is not None:
-            presented[name] = _lent(_exposed(value), secrets)
+            presented[name] = _lent(_held(value), secrets)
     stated: dict[str, Any] = {
         "profile": rules.profile,
         "party": rules.party,
@@ -765,12 +772,12 @@ def check_id_token(
 
     :raises Refused: where the token is not accepted.
     """
-    secrets: list[str] = []
+    secrets: list[Secret] = []
     presented = _presented(token, rules, clock, secrets)
     if jwks is not None:
         presented["jwks"] = _jwks(jwks)
     try:
-        return IdToken._of(_carried("webhook_check_id_token")(json.dumps(presented), secrets))
+        return IdToken._of(_carried("webhook_check_id_token")(json.dumps(presented), _exposed(secrets)))
     except Failure as failure:
         raise _refused(failure) from None
 
@@ -784,10 +791,10 @@ def screen_id_token(token: str | Secret, *, rules: IdTokenRules, clock: Clock = 
 
     :raises Refused: where the token is not accepted.
     """
-    secrets: list[str] = []
+    secrets: list[Secret] = []
     presented = _presented(token, rules, clock, secrets)
     try:
-        screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented), secrets))
+        screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented), _exposed(secrets)))
     except Failure as failure:
         raise _refused(failure) from None
     return Screened(screened["issuer"], screened.get("key_id"))
@@ -817,7 +824,7 @@ def check_bot_framework(
 
     :raises Refused: where the token is not accepted.
     """
-    secrets: list[str] = []
+    secrets: list[Secret] = []
     request: dict[str, Any] = {
         "headers": _headers(headers, secrets),
         "jwks": None if jwks is None else _jwks(jwks),
@@ -828,7 +835,7 @@ def check_bot_framework(
     if cloud is not None:
         request["cloud"] = cloud
     try:
-        return IdToken._of(_carried("webhook_check_bot_framework")(json.dumps(request), secrets))
+        return IdToken._of(_carried("webhook_check_bot_framework")(json.dumps(request), _exposed(secrets)))
     except Failure as failure:
         raise _refused(failure) from None
 
@@ -892,7 +899,7 @@ def sign(
     :raises Unsigned: where the scheme does not sign with ``key``, or
         signs nothing.
     """
-    secrets: list[str] = []
+    secrets: list[Secret] = []
     request: dict[str, Any] = {"key": key._written(secrets), "at": _instant(at)}
     for name, value in (("vendor", vendor), ("id", id), ("method", method), ("url", url)):
         if value is not None:
@@ -900,7 +907,7 @@ def sign(
     if scheme is not None:
         request["scheme"] = scheme._written
     try:
-        written = json.loads(_carried("webhook_sign")(json.dumps(request), bytes(body), secrets))
+        written = json.loads(_carried("webhook_sign")(json.dumps(request), bytes(body), _exposed(secrets)))
     except Failure as failure:
         raise _unsigned(failure) from None
     return [(name, value) for name, value in written]
