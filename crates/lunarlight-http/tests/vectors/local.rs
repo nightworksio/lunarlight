@@ -1,7 +1,7 @@
 //! The `local/` cases: a request held to where a local API listens, as the
 //! head of `vectors.rs` describes them.
 
-use lunarlight_http::local::Listening;
+use lunarlight_http::local::{Listening, stays_here};
 use lunarlight_http::{Headers, HostName};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -20,6 +20,10 @@ pub(crate) struct Place {
 
 /// The answer to a vector below `local/`.
 pub(crate) fn answer(case: &str, input: &Input) -> Json {
+    if case.starts_with("local/url/") {
+        let url = input.url.as_ref().expect("the vector names a URL");
+        return json!({ "ok": stays_here(url) });
+    }
     let place = input
         .listening
         .as_ref()

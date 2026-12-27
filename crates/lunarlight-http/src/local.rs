@@ -27,6 +27,9 @@
 //! [`Listening::admits_host`] and [`Listening::admits_origin`], for a
 //! caller to whom the other is somebody else's to hold.
 //!
+//! [`stays_here`] is the question the other way round, of a client: whether
+//! a request to a URL is to this machine itself, which no network carries.
+//!
 //! This is one of two things a local API stands behind: a secret the
 //! caller carries, which a page cannot read and so cannot send, is the
 //! other, and is the caller's own.
@@ -46,7 +49,7 @@ use core::fmt;
 use core::net::IpAddr;
 
 use crate::Headers;
-use crate::base::host_and_port;
+use crate::base::{agreed, host_and_port};
 use crate::host::{HostName, unrooted};
 
 /// The port a `Host` or an `Origin` with none names over plain HTTP.
@@ -209,34 +212,72 @@ impl Listening {
         if port.unwrap_or(default) != self.port {
             return false;
         }
+        match Named::read(host) {
+            Some(Named::Address(address)) => self.beyond || is_loopback(address),
+            Some(Named::Name(name)) => is_localhost(&name) || self.names.contains(&name),
+            None => false,
+        }
+    }
+}
+
+/// What the host of an authority is.
+enum Named {
+    Address(IpAddr),
+    Name(HostName),
+}
+
+impl Named {
+    /// `host` as an address, one of IPv6 in brackets and one of IPv4 in
+    /// none, or as a name, where it is either.
+    fn read(host: &str) -> Option<Self> {
         let bracketed = host
             .strip_prefix('[')
             .and_then(|inside| inside.strip_suffix(']'));
-        let address = match bracketed {
-            Some(inside) => match lunarlight_ip::read(inside) {
-                Ok(address) if address.is_ipv6() => Some(address),
-                _ => return false,
-            },
-            None => lunarlight_ip::read(host).ok(),
-        };
-        if let Some(address) = address {
-            return self.beyond || is_loopback(address);
+        if let Some(inside) = bracketed {
+            let address = lunarlight_ip::read(inside).ok();
+            return address.filter(IpAddr::is_ipv6).map(Self::Address);
         }
-        HostName::new(host).is_ok_and(|name| self.answers_to(&name))
+        let address = lunarlight_ip::read(host).ok().map(Self::Address);
+        address.or_else(|| HostName::new(host).ok().map(Self::Name))
     }
+}
 
-    /// Whether `name` is loopback's or one this was given.
-    fn answers_to(&self, name: &HostName) -> bool {
-        let written = unrooted(name.as_str());
-        let under = written
-            .len()
-            .checked_sub(LOCALHOST.len())
-            .and_then(|at| written.get(at..).zip(written.get(..at)))
-            .is_some_and(|(last, before)| {
-                last.eq_ignore_ascii_case(LOCALHOST) && (before.is_empty() || before.ends_with('.'))
-            });
-        under || self.names.iter().any(|named| named == name)
+/// Whether a request to `url` is to this machine itself: an `http` or
+/// `https` URL whose host is `localhost` or a name under it, or a loopback
+/// address, whatever its port. No network carries such a request, so it is
+/// sent where there is none.
+///
+/// It is told by the host as it is written, so a name that a resolver leads
+/// to loopback is not. A URL whose host two readers could read as two is
+/// not either, as [`origin_of`](crate::base::origin_of) gives it no origin.
+///
+/// ```
+/// use lunarlight_http::local::stays_here;
+///
+/// assert!(stays_here("http://localhost:4100/api/notes"));
+/// assert!(stays_here("http://[::1]:4100"));
+/// assert!(!stays_here("https://notes.example/"));
+/// assert!(!stays_here("http://192.168.1.20:4100/"));
+/// ```
+#[must_use]
+pub fn stays_here(url: &str) -> bool {
+    match agreed(url).and_then(|(_, host, _)| Named::read(host)) {
+        Some(Named::Address(address)) => is_loopback(address),
+        Some(Named::Name(name)) => is_localhost(&name),
+        None => false,
     }
+}
+
+/// Whether `name` is `localhost` or a name under it.
+fn is_localhost(name: &HostName) -> bool {
+    let written = unrooted(name.as_str());
+    written
+        .len()
+        .checked_sub(LOCALHOST.len())
+        .and_then(|at| written.get(at..).zip(written.get(..at)))
+        .is_some_and(|(last, before)| {
+            last.eq_ignore_ascii_case(LOCALHOST) && (before.is_empty() || before.ends_with('.'))
+        })
 }
 
 /// Whether `address` is a loopback one, an IPv4-mapped one as the IPv4

@@ -158,7 +158,8 @@ What is here:
   without those of one connection, which a proxy drops.
 - A guard for an API that listens on this machine: a request's `Host`
   and `Origin` held to the names it answers to at its port, so a page
-  that rebinds a name to it is refused (`local`).
+  that rebinds a name to it is refused (`local`); and whether a URL is
+  this machine's own, which no network carries a request to.
 - The security headers of an answer, `SecurityHeaders`: a
   Content-Security-Policy written from typed parts (`csp`), with a
   `Nonce` for one answer, `Strict-Transport-Security` over

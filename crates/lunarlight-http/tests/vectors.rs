@@ -392,7 +392,8 @@
 //! loopback's, and `headers`, the request's. `expect` is `{ "ok": true }`
 //! where it is let through, and `{ "error" }`, `host` or `origin`, where
 //! it is refused. A case of `local/host/` asks for its `Host` alone, and
-//! one of `local/origin/` for its `Origin` alone.
+//! one of `local/origin/` for its `Origin` alone. One of `local/url/` asks
+//! whether a request to `url` stays on this machine.
 //!
 //! A case of `session/signed/` is flows sent one after another through one
 //! session: `input` has `session`, `{ "opening", "sign_in", "header",

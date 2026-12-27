@@ -1,4 +1,4 @@
-use super::{Listening, NotHere, NotHereKind};
+use super::{Listening, NotHere, NotHereKind, stays_here};
 use crate::{Headers, HostName};
 
 /// What `listening` answers for a request with `headers`: nothing where it
@@ -199,4 +199,37 @@ fn each_refusal_is_named_and_says_what_named_elsewhere() {
 fn it_says_whether_it_is_served_over_tls() {
     assert!(!Listening::here(8080).is_encrypted());
     assert!(Listening::here(8080).encrypted().is_encrypted());
+}
+
+#[test]
+fn a_url_stays_here_by_the_host_it_names() {
+    for url in [
+        "http://localhost",
+        "http://localhost:4100/api?x",
+        "HTTPS://LOCALHOST.:443/",
+        "http://app.localhost/",
+        "http://127.0.0.1:4100",
+        "http://127.8.9.1/",
+        "http://[::1]:4100/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://user@localhost/",
+    ] {
+        assert!(stays_here(url), "{url}");
+    }
+    for url in [
+        "https://notes.example/",
+        "http://localhost.notes.example/",
+        "http://notlocalhost/",
+        "http://192.168.1.20/",
+        "http://126.255.255.255/",
+        "http://[::2]/",
+        "http://[127.0.0.1]/",
+        "http://notes.example@localhost\\@notes.example/",
+        "ftp://localhost/",
+        "localhost:4100",
+        "null",
+        "",
+    ] {
+        assert!(!stays_here(url), "{url}");
+    }
 }
