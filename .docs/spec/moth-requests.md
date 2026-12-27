@@ -118,8 +118,9 @@ refusal it answers none for is answered under its code, or as a problem
 of none.
 
 - It is asked of every refusal, the core's, a handler's and a feature
-  crate's, with the `problems` part on or out. It is handed the refusal
-  and not the request.
+  crate's, with the `problems` part on or out. It is handed the refusal,
+  who [reads its answer](#the-language-of-an-answer) where the application
+  finds their language, and not the request.
 - The pipeline puts in the answer what a client needs whoever writes
   it: the `Allow`, the `Retry-After` and a feature crate's headers, such
   as a challenge, each in place of any the answer names, and every value
@@ -129,6 +130,26 @@ of none.
   level of the refusal's own status, so a fault of the application's is
   an error in the log under any page. One answered under a code is logged
   by that problem as well.
+
+## The language of an answer
+
+A refusal of the core's is a message of its catalog: an id with its
+arguments, whose English is its sentence. A problem document of no code has
+it in its member `message`, as `{"detail":{"id":…,"arguments":{…}}}`, and one
+of a code has all three of its sentences there.
+
+`App::readers` takes a `Readers`, which finds who reads the answer to each
+request. The core knows English alone, and names no feature crate:
+a feature crate gives one.
+
+- It is asked once, before the request is routed or held to a guard, so a
+  misdirected request's refusal is told in its reader's language too.
+- A `Reader` puts a message into its language, and names the headers it was
+  found by. The pipeline adds those to the answer's `Vary`.
+- A problem is told whole in one language, which its `Content-Language`
+  names, or stays in English. The log is in English.
+- A feature crate gives its refusal as messages by `FeatureRefusal::saying`.
+  One that gives texts, by `explained`, is read in English.
 
 ## A body that was not read
 

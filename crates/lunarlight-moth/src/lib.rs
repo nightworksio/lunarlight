@@ -132,6 +132,9 @@
 //!   argument to mark its own scripts with. An application that has no
 //!   source to draw it from does not start, and one whose source fails
 //!   refuses the page as [`NonceUndrawn`].
+//! - [`Readers`]: what finds the language of whoever reads an answer, so
+//!   that each refusal and each problem is told in it, by
+//!   [`App::readers`]; without one, in English.
 //! - [`App::events`] and [`App::socket`]: a route that holds its connection
 //!   open past its answer, a stream of server-sent events or a WebSocket,
 //!   which its host carries on, as [Connections](#connections) says.
@@ -589,6 +592,10 @@ mod cors;
 mod document;
 #[cfg(feature = "sse")]
 mod events;
+// Written by the generator, and laid out as it lays a file out.
+#[cfg(feature = "problem")]
+#[rustfmt::skip]
+mod explained;
 mod extract;
 mod fallback;
 mod feature;
@@ -613,6 +620,9 @@ mod keyed;
 #[cfg(feature = "limit")]
 mod limit;
 mod log;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod method;
 mod nonce;
 #[cfg(feature = "compression")]
@@ -625,6 +635,7 @@ mod pipeline;
 #[cfg(feature = "problem")]
 mod problem;
 mod proxies;
+mod reader;
 mod redirect;
 mod refusal;
 mod router;
@@ -699,6 +710,7 @@ pub use param::{Param, Parameter};
 pub use peer::{Encrypted, Peer};
 pub use pipeline::{Limits, Stage};
 pub use proxies::{ProxiesError, TrustedProxies};
+pub use reader::{Reader, Readers, Told};
 pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;

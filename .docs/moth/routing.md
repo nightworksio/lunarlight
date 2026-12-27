@@ -309,7 +309,7 @@ person, and leaves to the problem document any it answers `None` for:
 
 ```rust
 /// The page of an address that leads nowhere.
-fn page(refusal: &Refusal) -> Option<Response<Vec<u8>>> {
+fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
     if !matches!(refusal, Refusal::NotFound) {
         return None;
     }

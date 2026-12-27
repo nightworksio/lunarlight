@@ -6,18 +6,21 @@
 use std::time::Duration;
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
 #[cfg(feature = "audit")]
 use crate::audit::AuditError;
 use crate::cors::CorsError;
 #[cfg(feature = "sse")]
 use crate::events::Unsent;
+use crate::explained;
 use crate::feature::FeatureRefusal;
 use crate::file::FileError;
 #[cfg(feature = "idempotency")]
 use crate::idempotency::IdempotencyRefused;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
+use crate::messages;
 use crate::nonce::NonceUndrawn;
 use crate::panics::Panicked;
 use crate::proxies::ProxiesError;
@@ -28,110 +31,92 @@ use crate::start::StartError;
 use crate::stream::BodyFault;
 use crate::test_host::{Unasked, Unmet};
 
-/// What it means that a request was refused: nothing it asked for was
-/// done.
-const UNDONE: &str = "The request was not acted on.";
-
-/// What it means that a request was refused for a fault of the
-/// application's: nothing was done, and sending it again changes nothing.
-const FAULTED: &str = "The request was not acted on: the fault is the application's.";
-
 /// Each refusal says what of the request was not as the application reads
 /// it, and how to send it so that it is; the refusal's own sentence is the
 /// detail, which names a parameter and never a value the request wrote.
 impl Explain for Refusal {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self {
-            Self::NotFound => (
-                "Nothing is found at the request's path.",
-                UNDONE,
-                "Check the path against the routes the application answers.",
+        let [what, means, todo] = match self {
+            Self::NotFound => undone(
+                explained::explained_not_found_what(),
+                explained::explained_not_found_todo(),
             ),
-            Self::MethodNotAllowed { .. } => (
-                "The request's method is not answered at its path.",
-                UNDONE,
-                "Send it with one of the methods the answer's Allow names.",
+            Self::MethodNotAllowed { .. } => undone(
+                explained::explained_method_not_allowed_what(),
+                explained::explained_method_not_allowed_todo(),
             ),
-            Self::Parameter { .. } => (
-                "A value in the request's path does not decode to text.",
-                UNDONE,
-                "Write each value of the path in UTF-8, with each `%` the start of an escape.",
+            Self::Parameter { .. } => undone(
+                explained::explained_parameter_what(),
+                explained::explained_parameter_todo(),
             ),
-            Self::Query => (
-                "The request's query cannot be read as a form.",
-                UNDONE,
-                "Write the query as a form writes one: each name and value in UTF-8, with each `%` the start of an escape, and no more fields than the application reads.",
+            Self::Query => undone(
+                explained::explained_query_what(),
+                explained::explained_query_todo(),
             ),
-            Self::Missing { .. } => (
-                "The request's query lacks a value the application needs.",
-                UNDONE,
-                "Send the query with the value the detail names.",
+            Self::Missing { .. } => undone(
+                explained::explained_missing_what(),
+                explained::explained_missing_todo(),
             ),
-            Self::Repeated { .. } => (
-                "The request's query gives a value more than once where the application reads one.",
-                UNDONE,
-                "Send the name the detail names once.",
+            Self::Repeated { .. } => undone(
+                explained::explained_repeated_what(),
+                explained::explained_repeated_todo(),
             ),
-            Self::Unreadable { .. } => (
-                "A value of the request is not one the application reads.",
-                UNDONE,
-                "Send the value the detail names in the form the application reads it in.",
+            Self::Unreadable { .. } => undone(
+                explained::explained_unreadable_what(),
+                explained::explained_unreadable_todo(),
             ),
-            Self::Text => (
-                "The request's body is not text.",
-                UNDONE,
-                "Send the body as UTF-8 text.",
+            Self::Text => undone(
+                explained::explained_text_what(),
+                explained::explained_text_todo(),
             ),
-            Self::Media { .. } => (
-                "The request's body is not said to be of the type the application reads.",
-                UNDONE,
-                "Send the body with the one Content-Type the detail names.",
+            Self::Media { .. } => undone(
+                explained::explained_media_what(),
+                explained::explained_media_todo(),
             ),
-            Self::Json { .. } => (
-                "The request's body is not JSON the application reads.",
-                UNDONE,
-                "Send the body as one JSON document, each member of an object named once, within the bounds the detail names.",
+            Self::Json { .. } => undone(
+                explained::explained_json_what(),
+                explained::explained_json_todo(),
             ),
-            Self::Unfit { .. } => (
-                "The request's JSON is not the document the application reads.",
-                UNDONE,
-                "Send the document the route reads: the detail says where the one sent first differs from it.",
+            Self::Unfit { .. } => undone(
+                explained::explained_unfit_what(),
+                explained::explained_unfit_todo(),
             ),
             Self::TooLarge { .. } | Self::Late | Self::Broken => self.unread(),
-            Self::Unwritten => (
-                "The application's answer could not be written.",
-                FAULTED,
-                "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON.",
-            ),
+            Self::Unwritten => [
+                explained::explained_unwritten_what(),
+                messages::faulted(),
+                explained::explained_unwritten_todo(),
+            ],
             // What it says to correct is read by whoever sent the
             // delivery, so it names nothing that was wrong with it.
             #[cfg(feature = "webhook")]
-            Self::Unverified { .. } => (
-                "A webhook delivery was refused.",
-                UNDONE,
-                "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries.",
+            Self::Unverified { .. } => undone(
+                explained::explained_unverified_what(),
+                explained::explained_unverified_todo(),
             ),
-            Self::Unwired { .. } => (
-                "The application asked for what nothing in it gives.",
-                FAULTED,
-                "Report it to whoever runs the application: a handler takes what its extractor does not say it needs, or the application was not started.",
-            ),
+            Self::Unwired { .. } => [
+                explained::explained_unwired_what(),
+                messages::faulted(),
+                explained::explained_unwired_todo(),
+            ],
             Self::Unupgraded | Self::Handshake => self.held(),
             Self::Misdirected | Self::CrossOrigin | Self::Preflight { .. } => self.guarded(),
             #[cfg(feature = "limit")]
             Self::RateLimited { .. } | Self::LimitUnkept { .. } => self.guarded(),
-            Self::Feature { refused } => {
-                let [what, means, todo] = refused.explanation();
-                (what, means, todo)
-            }
+            Self::Feature { refused } => return refused.explain(code),
         };
-        let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
-        let problem = match self.retry_after() {
+        let problem = Problem::saying(code, &what, &means, &todo).with_detail(&self.detailed());
+        match self.retry_after() {
             Some(seconds) => problem.with_retry_after(Duration::from_secs(seconds)),
             None => problem,
-        };
-        membered(problem, self.members())
+        }
     }
+}
+
+/// What a refusal that did nothing says: `what` happened, that nothing was
+/// done, and what `todo`.
+fn undone(what: Sentence<'static>, todo: Sentence<'static>) -> [Sentence<'static>; 3] {
+    [what, messages::undone(), todo]
 }
 
 /// `problem`, its document holding each of `members` beside its own. A
@@ -147,77 +132,66 @@ fn membered(problem: Problem, members: &[(&'static str, String)]) -> Problem {
 impl Refusal {
     /// What a refusal of a body that was not read whole says happened, what
     /// it means and what to do.
-    fn unread(&self) -> (&'static str, &'static str, &'static str) {
+    fn unread(&self) -> [Sentence<'static>; 3] {
         match self {
-            Self::Late => (
-                "The request's body did not arrive in time.",
-                UNDONE,
-                "Send the request again, over a connection that carries its body sooner, or with a shorter body.",
+            Self::Late => undone(
+                explained::explained_late_what(),
+                explained::explained_late_todo(),
             ),
-            Self::Broken => (
-                "The request's body broke off before its end.",
-                UNDONE,
-                "Send the request again, with its whole body.",
+            Self::Broken => undone(
+                explained::explained_broken_what(),
+                explained::explained_broken_todo(),
             ),
-            _ => (
-                "The request's body is longer than the application reads.",
-                UNDONE,
-                "Send a shorter body: the detail says how long one may be.",
+            _ => undone(
+                explained::explained_too_large_what(),
+                explained::explained_too_large_todo(),
             ),
         }
     }
 
     /// What a refusal of a connection says happened, what it means and what
     /// to do.
-    fn held(&self) -> (&'static str, &'static str, &'static str) {
+    fn held(&self) -> [Sentence<'static>; 3] {
         match self {
-            Self::Unupgraded => (
-                "The request asks for no WebSocket the route speaks.",
-                UNDONE,
-                "Open it as a WebSocket of version 13, as the answer's Upgrade and Sec-WebSocket-Version say.",
+            Self::Unupgraded => undone(
+                explained::explained_unupgraded_what(),
+                explained::explained_unupgraded_todo(),
             ),
-            _ => (
-                "The request's WebSocket handshake is not one RFC 6455 writes.",
-                UNDONE,
-                "Open it with a Connection that names the upgrade and one Sec-WebSocket-Key of sixteen random bytes in base64, as a WebSocket client does.",
+            _ => undone(
+                explained::explained_handshake_what(),
+                explained::explained_handshake_todo(),
             ),
         }
     }
 
     /// What a guard's refusal says happened, what it means and what to do.
-    fn guarded(&self) -> (&'static str, &'static str, &'static str) {
+    fn guarded(&self) -> [Sentence<'static>; 3] {
         match self {
-            Self::Misdirected => (
-                "The request was sent to a host the application does not answer as.",
-                UNDONE,
-                "Send it to the application at one of its own names.",
+            Self::Misdirected => undone(
+                explained::explained_misdirected_what(),
+                explained::explained_misdirected_todo(),
             ),
-            Self::CrossOrigin => (
-                "The request was sent from a page of another origin.",
-                UNDONE,
-                "Send it from the application's own pages, or from an origin it lets in.",
+            Self::CrossOrigin => undone(
+                explained::explained_cross_origin_what(),
+                explained::explained_cross_origin_todo(),
             ),
-            Self::Preflight { .. } => (
-                "A browser asked to send a request the application does not let in.",
-                UNDONE,
-                "Send it from an origin, with a method and headers, the application lets in.",
+            Self::Preflight { .. } => undone(
+                explained::explained_preflight_what(),
+                explained::explained_preflight_todo(),
             ),
             #[cfg(feature = "limit")]
-            Self::RateLimited { .. } => (
-                "The request is past a rate limit of the application's.",
-                UNDONE,
-                "Send it again later, once the wait the answer's Retry-After names, where it names one, has passed.",
+            Self::RateLimited { .. } => undone(
+                explained::explained_rate_limited_what(),
+                explained::explained_rate_limited_todo(),
             ),
             #[cfg(feature = "limit")]
-            Self::LimitUnkept { .. } => (
-                "The application could not count the request against its rate limits.",
-                UNDONE,
-                "Send it again later; if it goes on, have whoever runs the application check the store of its rate limits.",
+            Self::LimitUnkept { .. } => undone(
+                explained::explained_limit_unkept_what(),
+                explained::explained_limit_unkept_todo(),
             ),
-            _ => (
-                "The request was refused.",
-                UNDONE,
-                "Send the request as the application reads it.",
+            _ => undone(
+                messages::feature_other_what(),
+                messages::feature_other_todo(),
             ),
         }
     }
@@ -249,9 +223,14 @@ impl Explain for CorsError {
 /// sentence, with the component's reason beside it, is the detail.
 impl Explain for FeatureRefusal {
     fn explain(&self, code: Code) -> Problem {
-        let [what, means, todo] = self.explanation();
-        let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
-        membered(problem, self.members())
+        let problem = match self.sentences() {
+            Some([what, means, todo]) => Problem::saying(code, what, means, todo),
+            None => {
+                let [what, means, todo] = self.explanation();
+                Problem::new(code, what, means, todo)
+            }
+        };
+        membered(problem.with_detail(&self.detailed()), self.members())
     }
 }
 

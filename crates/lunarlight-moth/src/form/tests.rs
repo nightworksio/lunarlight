@@ -7,6 +7,9 @@ use super::*;
 use crate::pipeline::Limits;
 use crate::testing::incoming;
 
+/// What it means that a form was refused.
+const UNDONE: &str = "The request was not acted on.";
+
 /// What a form's request says its body is.
 const FORM: &str = "application/x-www-form-urlencoded";
 

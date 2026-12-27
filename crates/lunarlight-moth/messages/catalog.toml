@@ -1,0 +1,28 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "moth"
+# What a problem says to whoever sent the request, in English.
+sentences = ["explained", "faulted", "feature", "not_twice", "nothing_done", "refused", "undone"]
+
+[features]
+explained = ["problem"]
+"explained.limit_unkept" = ["limit"]
+"explained.rate_limited" = ["limit"]
+"explained.unverified" = ["webhook"]
+"feature.cache_control" = ["caching"]
+"feature.idempotency" = ["idempotency"]
+"feature.precondition" = ["caching"]
+not_twice = ["idempotency"]
+nothing_done = ["idempotency"]
+"refused.limit_unkept" = ["limit"]
+"refused.rate_limited" = ["limit"]
+"refused.unverified" = ["webhook"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+groups = ["faulted", "feature", "not_twice", "nothing_done", "refused", "undone"]
+
+[[written]]
+language = "rust"
+file = "src/explained.rs"
+groups = ["explained"]

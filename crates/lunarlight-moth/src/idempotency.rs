@@ -13,6 +13,7 @@ use lunarlight_http::idempotency::HEADER;
 use lunarlight_http::{Headers, IdempotencyKey};
 use lunarlight_port::Boxed;
 use lunarlight_rand::Random;
+use lunarlight_said::Sentence;
 use lunarlight_store::{Begun, Claim, Done, Kv, Once, StoreError};
 
 use crate::answer::{Answer, Answered, Outcome, Response};
@@ -23,6 +24,7 @@ use crate::feature::FeatureRefusal;
 use crate::handler::Answering;
 use crate::incoming::Incoming;
 use crate::keyed::Keyed;
+use crate::messages;
 #[cfg(feature = "compression")]
 use crate::packed::left_plain;
 use crate::refusal::{Refusal, whole_seconds};
@@ -547,75 +549,74 @@ impl IdempotencyRefused {
     }
 
     /// What happened, what it means and what to do.
-    const fn explanation(self) -> [&'static str; 3] {
+    const fn sentences(self) -> [Sentence<'static>; 3] {
         match self {
             Self::Missing => [
-                "The request has no Idempotency-Key.",
-                "Nothing was done: sent again, it could not be told from a second one.",
-                "Send it with an Idempotency-Key of its own, such as a random UUID, and the same key each time it is sent again.",
+                messages::feature_idempotency_missing_what(),
+                messages::feature_idempotency_missing_means(),
+                messages::feature_idempotency_missing_todo(),
             ],
             Self::Unread => [
-                "The request's Idempotency-Key cannot be read.",
-                "Nothing was done.",
-                "Send one key, of at most 255 printable ASCII characters.",
+                messages::feature_idempotency_unread_what(),
+                messages::nothing_done(),
+                messages::feature_idempotency_unread_todo(),
             ],
             Self::Callerless => [
-                "Nobody is known to have sent the request.",
-                "Nothing was done: an Idempotency-Key belongs to whoever sends it.",
-                "Sign in, and send it again.",
+                messages::feature_idempotency_callerless_what(),
+                messages::feature_idempotency_callerless_means(),
+                messages::feature_idempotency_callerless_todo(),
             ],
             Self::Reused => [
-                "The Idempotency-Key was used for another request.",
-                "Nothing was done.",
-                "Send this request with a key of its own.",
+                messages::feature_idempotency_reused_what(),
+                messages::nothing_done(),
+                messages::feature_idempotency_reused_todo(),
             ],
             Self::Busy { .. } => [
-                "A request with this Idempotency-Key is under way.",
-                "It is not carried out a second time.",
-                "Wait, and send the same request again to be given its answer.",
+                messages::feature_idempotency_busy_what(),
+                messages::not_twice(),
+                messages::feature_idempotency_busy_todo(),
             ],
             Self::Unsettled => [
-                "A request with this Idempotency-Key was begun, and what became of it is not known.",
-                "It is not carried out a second time, as it may have been done.",
-                "Find out whether it was done, and send it with a new key only where it was not.",
+                messages::feature_idempotency_unsettled_what(),
+                messages::feature_idempotency_unsettled_means(),
+                messages::feature_idempotency_unsettled_todo(),
             ],
             Self::Unkept => [
-                "A request with this Idempotency-Key was carried out, and its answer is not given again.",
-                "It is not carried out a second time.",
-                "Read what it made from where it is kept.",
+                messages::feature_idempotency_unkept_what(),
+                messages::not_twice(),
+                messages::feature_idempotency_unkept_todo(),
             ],
             Self::Unavailable => [
-                "Whether the Idempotency-Key was used could not be looked up.",
-                "Nothing was done.",
-                "Send the same request with the same key later.",
+                messages::feature_idempotency_unavailable_what(),
+                messages::nothing_done(),
+                messages::feature_idempotency_unavailable_todo(),
             ],
+        }
+    }
+
+    /// What was refused, as a sentence.
+    const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::Missing => messages::feature_idempotency_missing_detail(),
+            Self::Unread => messages::feature_idempotency_unread_detail(),
+            Self::Callerless => messages::feature_idempotency_callerless_detail(),
+            Self::Reused => messages::feature_idempotency_reused_detail(),
+            Self::Busy { .. } => messages::feature_idempotency_busy_detail(),
+            Self::Unsettled => messages::feature_idempotency_unsettled_detail(),
+            Self::Unkept => messages::feature_idempotency_unkept_detail(),
+            Self::Unavailable => messages::feature_idempotency_unavailable_detail(),
         }
     }
 }
 
-/// What was refused, as a sentence.
-impl fmt::Display for IdempotencyRefused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Missing => "the request has no idempotency key",
-            Self::Unread => "the request's idempotency key cannot be read",
-            Self::Callerless => "nobody is known to have sent the request, so its key is nobody's",
-            Self::Reused => "the idempotency key was used for another request",
-            Self::Busy { .. } => "a request with this idempotency key is under way",
-            Self::Unsettled => "what became of the request with this idempotency key is not known",
-            Self::Unkept => "the answer to the request with this idempotency key was not kept",
-            Self::Unavailable => "the idempotency key could not be looked up",
-        })
-    }
-}
+lunarlight_said::says!(IdempotencyRefused);
 
 impl std::error::Error for IdempotencyRefused {}
 
 impl From<IdempotencyRefused> for Refusal {
     fn from(refused: IdempotencyRefused) -> Self {
-        let [what, means, todo] = refused.explanation();
         let feature = FeatureRefusal::new(refused, refused.kind(), refused.status());
-        let feature = feature.explained(what, means, todo);
+        let feature = feature.saying(refused.message(), refused.sentences());
         let IdempotencyRefused::Busy { wait } = refused else {
             return feature.into();
         };

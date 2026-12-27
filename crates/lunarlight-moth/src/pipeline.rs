@@ -1,20 +1,25 @@
 //! What every request passes through on its way to its route, and its
 //! answer on its way back to the host.
 
+#[cfg(feature = "problem")]
+use std::cell::OnceCell;
 use std::sync::Arc;
 #[cfg(feature = "schedule")]
 use std::time::SystemTime;
 
-use http::header::{CONTENT_TYPE, RETRY_AFTER};
+use http::header::{CONTENT_LANGUAGE, CONTENT_TYPE, RETRY_AFTER};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_clock::Timestamp;
 use lunarlight_http::multipart::Limits as MultipartLimits;
 use lunarlight_http::{PathTemplate, SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
+#[cfg(feature = "problem")]
+use lunarlight_problem::Problem;
+use lunarlight_said::Says as _;
 use lunarlight_trace::SpanContext;
 
-use crate::answer::{Answered, Outcome, Response, allow, empty};
+use crate::answer::{Answered, Outcome, Response, allow, empty, vary_by};
 use crate::document;
 use crate::group::Going;
 use crate::held;
@@ -26,6 +31,7 @@ use crate::method::method_name;
 use crate::packed::Compression;
 use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
+use crate::reader::{Reader, Readers, Reading};
 use crate::refusal::Refusal;
 use crate::stream::{BodyFault, StreamBounds};
 use crate::taken;
@@ -209,7 +215,8 @@ pub(crate) type Explainer = Arc<dyn Fn(&Refusal) -> Option<Answered> + Send + Sy
 
 /// What writes a refusal's answer in the application's own way, where it
 /// has one for it.
-pub(crate) type Writer = Box<dyn Fn(&Refusal) -> Option<Response> + Send + Sync>;
+pub(crate) type Writer =
+    Box<dyn Fn(&Refusal, Option<&dyn Reader>) -> Option<Response> + Send + Sync>;
 
 /// The lines that say more of an answer than the request's own, each with
 /// its level and the fields it has beside its text.
@@ -227,6 +234,8 @@ pub(crate) struct Said<'s> {
     pub(crate) logger: &'s Logger,
     /// When it began, where the application has a clock.
     pub(crate) began: Option<Timestamp>,
+    /// Who reads it, where the application finds their language.
+    pub(crate) reader: Option<Reading>,
 }
 
 /// What of an application takes the body of its request piece by piece.
@@ -269,6 +278,8 @@ pub(crate) struct Pipeline {
     /// Its routes whose requests name an `Idempotency-Key`, each by its
     /// method and its whole template, in the order they were added.
     pub(crate) asking: Vec<(Method, String, Keyed)>,
+    /// What finds who reads the answer to a request.
+    pub(crate) readers: Option<Box<dyn Readers>>,
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
@@ -293,6 +304,7 @@ impl Pipeline {
             going: Vec::new(),
             pieces: Taking::default(),
             asking: Vec::new(),
+            readers: None,
             watches: Vec::new(),
         }
     }
@@ -321,6 +333,14 @@ impl Pipeline {
     /// The id of the request with `headers`, where ids are on.
     pub(crate) fn id(&self, headers: &HeaderMap) -> Option<RequestId> {
         self.is_on(Stage::RequestIds).then(|| self.ids.of(headers))
+    }
+
+    /// Who reads the answer to the request of `parts`, put beside it for
+    /// whatever answers it later.
+    pub(crate) fn reader(&self, parts: &mut Parts) -> Option<Reading> {
+        let reading = Reading(self.readers.as_ref()?.reader(parts));
+        parts.extensions.insert(reading.clone());
+        Some(reading)
     }
 
     /// What each watch follows the request of `parts` and `id` with, as it
@@ -369,7 +389,11 @@ impl Pipeline {
     /// `HEAD`. Its body is there still, as what a `HEAD` is told of the
     /// answer of its `GET` is made of it.
     pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
-        let (mut response, told) = self.written(answered.0);
+        let reader = said.reader.as_ref().map(|reading| &*reading.0);
+        let (mut response, told) = self.written(answered.0, reader);
+        if let Some(names) = reader.and_then(Reader::varies) {
+            vary_by(response.headers_mut(), names);
+        }
         self.identify(response.headers_mut(), said.logger.id());
         let line = format!(
             "{} {} answered {}",
@@ -435,11 +459,11 @@ impl Pipeline {
     /// The response `outcome` is written as, and what of it is logged
     /// beside the request's line: a refusal's kind and sentence, whatever
     /// answers it, and a problem's code, what happened and its detail.
-    fn written(&self, outcome: Outcome) -> (Response, Told) {
+    fn written(&self, outcome: Outcome, reader: Option<&dyn Reader>) -> (Response, Told) {
         match outcome {
             Outcome::Response(response) => (response, Told::new()),
             Outcome::Refused(refusal) => {
-                let (mut response, beside) = self.refused(&refusal);
+                let (mut response, beside) = self.refused(&refusal, reader);
                 headed(&mut response, &refusal);
                 let line = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
                 let kind = field("error.type", refusal.kind()).said();
@@ -452,7 +476,12 @@ impl Pipeline {
                 let status = StatusCode::from_u16(problem.status())
                     .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
                 let mut response = if self.is_on(Stage::Problems) {
-                    problem_json(status, problem.document())
+                    match reader.and_then(|reader| translated(&problem, reader)) {
+                        Some((problem, language)) => {
+                            in_language(problem_json(status, problem.document()), &language)
+                        }
+                        None => problem_json(status, problem.document()),
+                    }
                 } else {
                     empty(status)
                 };
@@ -476,23 +505,36 @@ impl Pipeline {
     /// writes it, else as the problem the application names a code for,
     /// else as a problem of no code. One of the application's that panics
     /// writes nothing, and the next is asked.
-    fn refused(&self, refusal: &Refusal) -> (Response, Told) {
+    fn refused(&self, refusal: &Refusal, reader: Option<&dyn Reader>) -> (Response, Told) {
         let mut told = Told::new();
         let writer = self.writer.as_ref();
-        let own = asked(|| writer.and_then(|write| write(refusal)), &mut told);
+        let own = asked(
+            || writer.and_then(|write| write(refusal, reader)),
+            &mut told,
+        );
         if let Some(response) = own {
             return (response, told);
         }
         let own = self.explainer.as_ref();
         let explained = asked(|| own.and_then(|explain| explain(refusal)), &mut told);
         if let Some(explained) = explained {
-            let (response, beside) = self.written(explained.0);
+            let (response, beside) = self.written(explained.0, reader);
             told.extend(beside);
             return (response, told);
         }
         let status = refusal.status();
         let response = if self.is_on(Stage::Problems) {
-            problem_json(status, document::blank(refusal))
+            let sentence = refusal.sentence();
+            let spoken = reader
+                .zip(sentence)
+                .and_then(|(reader, sentence)| reader.told(&sentence.said()));
+            match spoken {
+                Some(spoken) => {
+                    let document = document::blank(refusal, Some(&spoken.text));
+                    in_language(problem_json(status, document), &spoken.language)
+                }
+                None => problem_json(status, document::blank(refusal, None)),
+            }
         } else {
             empty(status)
         };
@@ -537,6 +579,29 @@ fn headed(response: &mut Response, refusal: &Refusal) {
             HeaderValue::from_static(value),
         );
     }
+}
+
+/// `problem` in the language of `reader`, and which that is: every sentence
+/// of it in one, or nothing.
+#[cfg(feature = "problem")]
+fn translated(problem: &Problem, reader: &dyn Reader) -> Option<(Problem, String)> {
+    // The first sentence settles the language, and a cause that has none in
+    // it stays as it was.
+    let settled = OnceCell::new();
+    let told = problem.translated(&|said| {
+        let told = reader.told(said)?;
+        let language = settled.get_or_init(|| told.language.clone());
+        (*language == told.language).then_some(told.text)
+    })?;
+    Some((told, settled.into_inner()?))
+}
+
+/// `response`, its text said to be in `language`.
+fn in_language(mut response: Response, language: &str) -> Response {
+    if let Ok(language) = HeaderValue::from_str(language) {
+        response.headers_mut().insert(CONTENT_LANGUAGE, language);
+    }
+    response
 }
 
 /// A response of `status` whose body is the problem document `document`.

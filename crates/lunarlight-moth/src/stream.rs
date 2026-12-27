@@ -4,16 +4,17 @@
 pub(crate) mod read;
 pub(crate) mod write;
 
-use std::fmt;
 use std::future::{Future, poll_fn};
 use std::task::Poll;
 use std::time::Duration;
 
 use http::StatusCode;
 use lunarlight_clock::{Clock, Timer, later};
+use lunarlight_said::Sentence;
 
 use crate::answer::{Answer, Answered};
 use crate::feature::FeatureRefusal;
+use crate::messages;
 use crate::refusal::Refusal;
 use crate::unread::Unread;
 
@@ -98,18 +99,20 @@ impl BodyFault {
     }
 }
 
-impl fmt::Display for BodyFault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl BodyFault {
+    fn message(self) -> Sentence<'static> {
         match self {
-            Self::TooLarge { most } => write!(f, "the body is longer than its {most} bytes"),
-            Self::Late => f.write_str("the body took longer than it may"),
-            Self::Broken => f.write_str("the body broke off before its end"),
-            Self::Shorter => f.write_str("the body is shorter than it said"),
-            Self::Longer => f.write_str("the body is longer than it said"),
-            Self::Gone => f.write_str("the client the body is for went"),
+            Self::TooLarge { most } => messages::feature_body_too_large(most),
+            Self::Late => messages::feature_body_late(),
+            Self::Broken => messages::feature_body_broken(),
+            Self::Shorter => messages::feature_body_shorter(),
+            Self::Longer => messages::feature_body_longer(),
+            Self::Gone => messages::feature_body_gone(),
         }
     }
 }
+
+lunarlight_said::says!(BodyFault);
 
 impl std::error::Error for BodyFault {}
 
@@ -135,10 +138,13 @@ impl From<BodyFault> for Refusal {
             BodyFault::Broken | BodyFault::Gone => Self::Broken,
             BodyFault::Shorter | BodyFault::Longer => {
                 FeatureRefusal::new(fault, fault.kind(), StatusCode::BAD_REQUEST)
-                    .explained(
-                        "The body is not as long as its Content-Length says.",
-                        "The request was not acted on as a whole one.",
-                        "Send the request again, with the length its body has.",
+                    .saying(
+                        fault.message(),
+                        [
+                            messages::feature_body_what(),
+                            messages::feature_body_means(),
+                            messages::feature_body_todo(),
+                        ],
                     )
                     .into()
             }

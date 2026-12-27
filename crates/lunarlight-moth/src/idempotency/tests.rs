@@ -650,8 +650,8 @@ fn each_refusal_says_what_happened_and_what_to_do() {
         assert_eq!(feature.refused::<IdempotencyRefused>(), Some(&refused));
         assert_eq!(feature.kind(), refused.kind());
         assert_eq!(feature.status(), refused.status());
-        assert_eq!(feature.explanation(), refused.explanation());
-        for said in refused.explanation() {
+        assert_eq!(feature.sentences(), Some(&refused.sentences()));
+        for said in feature.explanation() {
             assert!(said.ends_with('.'), "{said}");
         }
         let sentence = refused.to_string();

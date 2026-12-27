@@ -3206,6 +3206,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-redact",
+ "lunarlight-said",
  "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-shown",

@@ -92,6 +92,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let began = pipeline.logs.now();
         let id = pipeline.id(&parts.headers);
         let carried = self.carrying(&mut parts);
+        let reader = pipeline.reader(&mut parts);
         let watching = pipeline.watching(&mut parts, id.as_ref());
         let logger = pipeline.logger(id.as_ref(), watch::trace(&watching));
         let method = parts.method.clone();
@@ -128,6 +129,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 route: route.as_deref().map(PathTemplate::as_str),
                 logger: &logger,
                 began,
+                reader,
             };
             let response = pipeline.finish(answered, &said);
             let response = Self::sent(response, &method, crossing, &carried);

@@ -9,7 +9,6 @@
 //! line a host writes of it.
 
 use std::any::Any;
-use std::fmt;
 use std::future::{Future, poll_fn};
 use std::panic::{AssertUnwindSafe, PanicHookInfo, catch_unwind, set_hook};
 use std::pin::pin;
@@ -24,6 +23,7 @@ use crate::app::App;
 use crate::feature::FeatureRefusal;
 use crate::held::Hold;
 use crate::log::{Level, Line, host_line};
+use crate::messages;
 use crate::refusal::Refusal;
 
 /// The most characters of what a panic says that are written to the log.
@@ -99,21 +99,20 @@ impl Panicked {
     }
 }
 
-impl fmt::Display for Panicked {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the application panicked as it answered")
-    }
-}
+lunarlight_said::says!(Panicked => messages::feature_panicked_detail());
 
 impl std::error::Error for Panicked {}
 
 impl From<Panicked> for Refusal {
     fn from(panicked: Panicked) -> Self {
         FeatureRefusal::new(panicked, panicked.kind(), StatusCode::INTERNAL_SERVER_ERROR)
-            .explained(
-                "The server failed as it answered the request.",
-                "The request may have been acted on in part.",
-                "Look at what it asked for before it is sent again; if it goes on, the application needs mending.",
+            .saying(
+                messages::feature_panicked_detail(),
+                [
+                    messages::feature_panicked_what(),
+                    messages::feature_panicked_means(),
+                    messages::feature_panicked_todo(),
+                ],
             )
             .into()
     }

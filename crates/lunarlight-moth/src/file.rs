@@ -18,12 +18,14 @@ use lunarlight_http::multipart::safe_name;
 use lunarlight_http::percent::encode;
 use lunarlight_http::range;
 use lunarlight_http::{CacheControl, EntityTag, Kept, MediaType, Revision, media};
+use lunarlight_said::Sentence;
 
 pub use self::asked::FileAsked;
 use self::asked::Verdict;
 pub use self::written::Written;
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::feature::FeatureRefusal;
+use crate::messages;
 use crate::refusal::Refusal;
 use crate::stream::counted;
 
@@ -402,17 +404,19 @@ impl FileError {
     }
 }
 
-impl fmt::Display for FileError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Media => "what a file is said to be is no media type",
-            Self::Name => "a file's name is not one segment of a path",
-            Self::Tag => "a file's entity tag is not written as one",
-            Self::Modified => "a file was last changed at a time no HTTP date writes",
-            Self::TooLarge => "a file is longer than the application lets an answer be",
-        })
+impl FileError {
+    const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::Media => messages::feature_file_media(),
+            Self::Name => messages::feature_file_name(),
+            Self::Tag => messages::feature_file_tag(),
+            Self::Modified => messages::feature_file_modified(),
+            Self::TooLarge => messages::feature_file_too_large(),
+        }
     }
 }
+
+lunarlight_said::says!(FileError);
 
 impl std::error::Error for FileError {}
 
@@ -420,10 +424,13 @@ impl From<FileError> for Refusal {
     fn from(refused: FileError) -> Self {
         FeatureRefusal::new(refused, "file", StatusCode::INTERNAL_SERVER_ERROR)
             .because(Some(refused.kind()))
-            .explained(
-                "The application could not answer with a file.",
-                "The request was not acted on: the fault is the application's.",
-                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none, or is longer than its answers may be.",
+            .saying(
+                refused.message(),
+                [
+                    messages::feature_file_what(),
+                    messages::faulted(),
+                    messages::feature_file_todo(),
+                ],
             )
             .into()
     }

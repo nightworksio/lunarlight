@@ -13,6 +13,7 @@ fn written_as(answer: impl Answer) -> Response {
         route: None,
         logger: &pipeline.logger(None, None),
         began: None,
+        reader: None,
     };
     pipeline.finish(answer.answer(), &said)
 }

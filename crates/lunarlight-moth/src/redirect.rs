@@ -7,9 +7,11 @@ use http::header::LOCATION;
 use http::{HeaderValue, StatusCode};
 use lunarlight_http::base::{has_login, origin_of};
 use lunarlight_http::{Base, Plain};
+use lunarlight_said::Sentence;
 
 use crate::answer::{Answer, Answered, empty};
 use crate::feature::FeatureRefusal;
+use crate::messages;
 use crate::refusal::Refusal;
 
 /// The origins an application sends a browser on to besides its own: its
@@ -265,28 +267,21 @@ impl RedirectError {
     }
 }
 
-impl fmt::Display for RedirectError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl RedirectError {
+    fn message(self) -> Sentence<'static> {
         match self {
-            Self::Character { at } => write!(
-                f,
-                "a redirect's place holds a character a URL does not write as it is, at byte {at}"
-            ),
-            Self::Relative => f.write_str("a redirect's path does not start with a `/`"),
-            Self::Authority => {
-                f.write_str("a redirect's path starts with `//`, which is read as a host")
-            }
-            Self::Login => f.write_str("a redirect's URL carries a login"),
-            Self::Url => f.write_str(
-                "a redirect's URL is no http or https URL whose origin every reader finds",
-            ),
-            Self::Unlisted => {
-                f.write_str("a redirect's URL is at an origin the application does not list")
-            }
-            Self::Origin => f.write_str("an origin listed for redirects is no origin alone"),
+            Self::Character { at } => messages::feature_redirect_character(at),
+            Self::Relative => messages::feature_redirect_relative(),
+            Self::Authority => messages::feature_redirect_authority(),
+            Self::Login => messages::feature_redirect_login(),
+            Self::Url => messages::feature_redirect_url(),
+            Self::Unlisted => messages::feature_redirect_unlisted(),
+            Self::Origin => messages::feature_redirect_origin(),
         }
     }
 }
+
+lunarlight_said::says!(RedirectError);
 
 impl std::error::Error for RedirectError {}
 
@@ -294,10 +289,13 @@ impl From<RedirectError> for Refusal {
     fn from(refused: RedirectError) -> Self {
         FeatureRefusal::new(refused, "redirect", StatusCode::BAD_REQUEST)
             .because(Some(refused.kind()))
-            .explained(
-                "The place the request asks to be sent on to is not one the application sends to.",
-                "The request was not acted on.",
-                "Ask for a path of the application's own, or a URL at an origin it lists.",
+            .saying(
+                refused.message(),
+                [
+                    messages::feature_redirect_what(),
+                    messages::undone(),
+                    messages::feature_redirect_todo(),
+                ],
             )
             .into()
     }

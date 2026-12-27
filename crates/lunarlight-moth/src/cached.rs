@@ -10,6 +10,7 @@ use http::header::{CACHE_CONTROL, HeaderName};
 use lunarlight_crypto::Digest;
 use lunarlight_http::conditional::{Conditions, EntityTag, Revision, Weighed, not_modified_keeps};
 use lunarlight_http::{CacheControl, CacheControlError};
+use lunarlight_said::Sentence;
 
 use crate::answer::{Answer, Answered, Outcome, Response, empty, vary_by};
 use crate::extract::Extract;
@@ -18,6 +19,7 @@ use crate::file::asked::conditions;
 use crate::file::said;
 use crate::held::holds;
 use crate::incoming::Incoming;
+use crate::messages;
 #[cfg(feature = "compression")]
 use crate::packed::stands_for;
 use crate::refusal::Refusal;
@@ -254,10 +256,13 @@ pub fn precondition(asked: &Conditions, held: Option<&Revision>) -> Result<(), R
             "precondition",
             StatusCode::PRECONDITION_FAILED,
         )
-        .explained(
-            "The request is for another version.",
-            "Nothing was changed: what it names is not the version the request says.",
-            "Read it again, and send the change for the version it is.",
+        .saying(
+            OtherVersion::message(),
+            [
+                messages::feature_precondition_what(),
+                messages::feature_precondition_means(),
+                messages::feature_precondition_todo(),
+            ],
         )
         .into()),
     }
@@ -268,9 +273,15 @@ pub fn precondition(asked: &Conditions, held: Option<&Revision>) -> Result<(), R
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OtherVersion;
 
+impl OtherVersion {
+    const fn message() -> Sentence<'static> {
+        messages::feature_precondition_detail()
+    }
+}
+
 impl fmt::Display for OtherVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the request is for another version of what it names")
+        fmt::Display::fmt(&Self::message(), f)
     }
 }
 
@@ -278,18 +289,17 @@ impl fmt::Display for OtherVersion {
 /// kept by is its fault: a `500`, a refusal of the kind `cache_control`.
 impl From<CacheControlError> for Refusal {
     fn from(refused: CacheControlError) -> Self {
-        FeatureRefusal::new(
-            refused,
-            "cache_control",
-            StatusCode::INTERNAL_SERVER_ERROR,
-        )
-        .because(Some(refused.kind()))
-        .explained(
-            "The application could not say how its answer is kept.",
-            "What was asked may have been done: the fault is in how it is answered.",
-            "Report it to whoever runs the application: two directives contradict, or one is said twice.",
-        )
-        .into()
+        FeatureRefusal::new(refused, "cache_control", StatusCode::INTERNAL_SERVER_ERROR)
+            .because(Some(refused.kind()))
+            .saying(
+                messages::feature_cache_control_detail(&refused.to_string()),
+                [
+                    messages::feature_cache_control_what(),
+                    messages::feature_cache_control_means(),
+                    messages::feature_cache_control_todo(),
+                ],
+            )
+            .into()
     }
 }
 

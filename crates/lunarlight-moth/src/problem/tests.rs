@@ -4,6 +4,12 @@ use lunarlight_http::TemplateError;
 use super::*;
 use crate::wiring::{Need, Unwired};
 
+/// What it means that a request was refused.
+const UNDONE: &str = "The request was not acted on.";
+
+/// What it means that it was, for a fault of the application's.
+const FAULTED: &str = "The request was not acted on: the fault is the application's.";
+
 lunarlight_problem::codes! {
     index: "https://acme.example/errors",
     REFUSED = "ACME-1" { status: 400, title: "Refused", docs: "See the detail." }
@@ -118,7 +124,10 @@ fn a_guards_refusal_explains_itself_and_a_rate_limits_names_its_wait() {
             "the request's preflight asks for what the application does not let in (origin: its origin is not one the application lets in)"
         )
     );
-    assert_eq!(Refusal::NotFound.guarded().0, "The request was refused.");
+    assert_eq!(
+        Refusal::NotFound.guarded()[0].english(),
+        "The request was refused."
+    );
 }
 
 #[cfg(feature = "limit")]

@@ -211,6 +211,9 @@ on for each part below):
   itself](moth-requests.md#a-refusal-the-application-writes) is answered
   as written. A problem's document is the one `problem` writes of it,
   and a refusal's of `about:blank` is written through `json`'s quoting.
+  Each is told in [its reader's
+  language](moth-requests.md#the-language-of-an-answer) where the
+  application finds that.
 - **Request ids and logs.** Every request carries an id, answered in a
   header (`x-request-id` unless the application names another). The id a
   request arrives with is kept where it is the one such header and a token

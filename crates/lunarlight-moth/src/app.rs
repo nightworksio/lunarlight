@@ -40,6 +40,7 @@ use crate::log::{Level, Line, Log};
 use crate::panics::caught_at_once;
 use crate::panics::{Panic, caught};
 use crate::pipeline::{Limits, Pipeline, Said, Stage};
+use crate::reader::{Reader, Reading};
 use crate::refusal::Refusal;
 use crate::router::{RouteError, Router};
 use crate::start::{self, StartError, Step};
@@ -404,7 +405,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// A refusal `write` answers `None` for is answered as [`App::codes`]
     /// and [`Stage::Problems`] say. `write` is asked whether or not that
     /// stage is on, of every refusal: the core's, a handler's and a feature
-    /// crate's. It is handed the refusal and not the request.
+    /// crate's. It is handed the refusal, who reads its answer where the
+    /// application finds their language, and not the request.
     ///
     /// What it answers is sent as it is, its status with it, but for what a
     /// client needs whoever writes the refusal, which the pipeline puts in
@@ -424,10 +426,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// use std::task::Poll;
     ///
     /// use http::Response;
-    /// use lunarlight_moth::{App, Refusal};
+    /// use lunarlight_moth::{App, Reader, Refusal};
     ///
     /// /// The page of an address that leads nowhere.
-    /// fn page(refusal: &Refusal) -> Option<Response<Vec<u8>>> {
+    /// fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
     ///     if !matches!(refusal, Refusal::NotFound) {
     ///         return None;
     ///     }
@@ -452,7 +454,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn refusals(
         mut self,
-        write: impl Fn(&Refusal) -> Option<Response> + Send + Sync + 'static,
+        write: impl Fn(&Refusal, Option<&dyn Reader>) -> Option<Response> + Send + Sync + 'static,
     ) -> Self {
         self.pipeline.writer = Some(Box::new(write));
         self
@@ -808,6 +810,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let began = pipeline.logs.now();
         let id = pipeline.id(&request.headers);
         let carried = self.carrying(request);
+        let reader = pipeline.reader(request);
         let logger = pipeline.logger(id.as_ref(), None);
         let method = request.method.clone();
         let path = request.uri.path().to_owned();
@@ -852,6 +855,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     route: None,
                     logger: &logger,
                     began,
+                    reader,
                 };
                 let response = pipeline.finish(answered, &said);
                 return Err(Self::sent(response, &method, crossing, &carried));
@@ -886,6 +890,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             route: None,
             logger: &self.pipeline.logger(id, None),
             began: None,
+            reader: Reading::of(request),
         };
         let response = self.pipeline.finish(refusal.answer(), &said);
         let own = || self.carried(None);

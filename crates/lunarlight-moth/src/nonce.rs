@@ -1,6 +1,5 @@
 //! The nonce of an answer, which a page's handler takes as an argument.
 
-use std::fmt;
 use std::sync::Arc;
 
 use http::StatusCode;
@@ -10,6 +9,7 @@ use crate::carried::Carried;
 use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::incoming::Incoming;
+use crate::messages;
 use crate::refusal::Refusal;
 use crate::wiring::{Need, Wiring};
 
@@ -63,21 +63,20 @@ impl NonceUndrawn {
     }
 }
 
-impl fmt::Display for NonceUndrawn {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the page needs a nonce, and the source of random bytes could not give one")
-    }
-}
+lunarlight_said::says!(NonceUndrawn => messages::feature_nonce_detail());
 
 impl std::error::Error for NonceUndrawn {}
 
 impl From<NonceUndrawn> for Refusal {
     fn from(undrawn: NonceUndrawn) -> Self {
         FeatureRefusal::new(undrawn, undrawn.kind(), StatusCode::INTERNAL_SERVER_ERROR)
-            .explained(
-                "The page could not be written.",
-                "The server could not draw the random number that marks the page's own scripts.",
-                "Ask for the page again; if it goes on, the application needs mending.",
+            .saying(
+                messages::feature_nonce_detail(),
+                [
+                    messages::feature_nonce_what(),
+                    messages::feature_nonce_means(),
+                    messages::feature_nonce_todo(),
+                ],
             )
             .into()
     }

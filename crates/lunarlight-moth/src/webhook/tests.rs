@@ -81,7 +81,7 @@ fn a_delivery_that_fails_its_check_reaches_no_handler_and_says_not_why() {
         let refused = answered(&app, delivery("/hooks/github", signature, body));
         assert_eq!(refused.status(), StatusCode::FORBIDDEN);
         let document = String::from_utf8(refused.body().clone()).unwrap();
-        assert!(document.ends_with(r#","kind":"unverified"}"#));
+        assert!(document.contains(r#","kind":"unverified","#));
         assert!(!document.contains("signature"), "{document}");
     }
     let lines = lines.lock().unwrap();

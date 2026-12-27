@@ -106,6 +106,9 @@ lunarlight-rand.workspace = true
 # What every line a request logs, and each field of one, passes through
 # before it is written: a redactor is `trace`'s scrubber.
 lunarlight-redact = { workspace = true, features = ["trace"] }
+# What a refusal says, an id with its arguments beside its English, so that
+# whoever reads it is told in a language of theirs.
+lunarlight-said.workspace = true
 # The reason a piece of work failed, what a panic said, and an audit entry's
 # actor and target, kept with every credential withheld.
 lunarlight-secret.workspace = true

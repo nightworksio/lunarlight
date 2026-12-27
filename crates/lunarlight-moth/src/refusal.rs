@@ -5,9 +5,11 @@ use std::fmt;
 use std::time::Duration;
 
 use http::{Method, StatusCode};
+use lunarlight_said::Sentence;
 
 use crate::cors::CorsRefused;
 use crate::feature::FeatureRefusal;
+use crate::messages;
 use crate::wiring::Need;
 
 /// Why a request is answered in its handler's place, or by its handler
@@ -275,6 +277,50 @@ impl Refusal {
         self.to_string()
     }
 
+    /// Its sentence as a message, which can be put into the language of
+    /// whoever sent the request: that of a feature crate's refusal where its
+    /// crate gave one.
+    #[must_use]
+    pub fn sentence(&self) -> Option<Sentence<'_>> {
+        Some(match self {
+            Self::NotFound => messages::refused_not_found(),
+            Self::MethodNotAllowed { allowed } => {
+                let methods: Vec<&str> = allowed.iter().map(Method::as_str).collect();
+                messages::refused_method_not_allowed(&methods.join(", ")).into_owned()
+            }
+            Self::Parameter { name } => messages::refused_parameter(name),
+            Self::Query => messages::refused_query(),
+            Self::Missing { name } => messages::refused_missing(name),
+            Self::Repeated { name } => messages::refused_repeated(name),
+            Self::Unreadable { name } => messages::refused_unreadable(name),
+            Self::Text => messages::refused_text(),
+            Self::Media { expected } => messages::refused_media(expected),
+            Self::Json { fault } => messages::refused_json(&fault.to_string()).into_owned(),
+            Self::Unfit { line, column } => messages::refused_unfit(*line, *column),
+            Self::TooLarge { most } => messages::refused_too_large(*most),
+            Self::Late => messages::refused_late(),
+            Self::Broken => messages::refused_broken(),
+            Self::Unwritten => messages::refused_unwritten(),
+            #[cfg(feature = "webhook")]
+            Self::Unverified { .. } => messages::refused_unverified(),
+            Self::Unwired { need } => messages::refused_unwired(&need.to_string()).into_owned(),
+            Self::Unupgraded => messages::refused_unupgraded(),
+            Self::Handshake => messages::refused_handshake(),
+            Self::Misdirected => messages::refused_misdirected(),
+            Self::CrossOrigin => messages::refused_cross_origin(),
+            Self::Preflight { .. } => messages::refused_preflight(),
+            #[cfg(feature = "limit")]
+            Self::RateLimited {
+                limit: Some(limit), ..
+            } => messages::refused_rate_limited_named(limit),
+            #[cfg(feature = "limit")]
+            Self::RateLimited { limit: None, .. } => messages::refused_rate_limited_lost(),
+            #[cfg(feature = "limit")]
+            Self::LimitUnkept { .. } => messages::refused_limit_unkept(),
+            Self::Feature { refused } => return refused.sentence().cloned(),
+        })
+    }
+
     /// The whole seconds an answer's `Retry-After` names: the wait of a
     /// [`Refusal::RateLimited`] that will go, rounded up, so that a client
     /// that waits as long finds it let through. None for any other.
@@ -330,86 +376,14 @@ impl Refusal {
     }
 }
 
+/// Its sentence, in English.
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound => f.write_str("no route answers the request's path"),
-            Self::MethodNotAllowed { allowed } => {
-                let names: Vec<&str> = allowed.iter().map(Method::as_str).collect();
-                write!(
-                    f,
-                    "no route answers the request's method at its path, which answers {}",
-                    names.join(", ")
-                )
-            }
-            Self::Parameter { name } => {
-                write!(f, "the path's value of `{name}` does not decode to text")
-            }
-            Self::Query => f.write_str(
-                "the query is not a form whose names and values decode to text, of as many fields as are read",
-            ),
-            Self::Missing { name } => write!(f, "the query has no value of `{name}`"),
-            Self::Repeated { name } => write!(
-                f,
-                "the query gives `{name}` more than once, and the handler reads one value of it"
-            ),
-            Self::Unreadable { name } => {
-                write!(f, "the value of `{name}` is not one the handler reads")
-            }
-            Self::Text => f.write_str("the body is not UTF-8 text"),
-            Self::Media { expected } => {
-                write!(f, "the body is not said to be `{expected}`, which the handler reads it as")
-            }
-            Self::Json { fault } => {
-                write!(f, "the body is not JSON the application reads: {fault}")
-            }
-            Self::Unfit { line, column } => write!(
-                f,
-                "the body's JSON is not the document the handler reads, at line {line}, column {column}"
-            ),
-            Self::TooLarge { most } => {
-                write!(f, "the body is longer than the {most} bytes the application reads")
-            }
-            Self::Late => {
-                f.write_str("the body did not arrive in the time its host waits for one")
-            }
-            Self::Broken => f.write_str("the body broke off before it was read whole"),
-            Self::Unwritten => f.write_str("the handler's answer cannot be written as JSON"),
-            #[cfg(feature = "webhook")]
-            Self::Unverified { .. } => {
-                f.write_str("the request is not a delivery the route's webhook verifies")
-            }
-            Self::Unwired { need } => {
-                write!(f, "the handler was not given what it takes: {need}")
-            }
-            Self::Unupgraded => f.write_str(
-                "the request asks for no WebSocket of the version the route speaks, 13",
-            ),
-            Self::Handshake => f.write_str(
-                "the request's WebSocket handshake lacks a Connection that names the upgrade or one Sec-WebSocket-Key of sixteen bytes",
-            ),
-            Self::Misdirected => {
-                f.write_str("the request's Host names no host the application answers as")
-            }
-            Self::CrossOrigin => f.write_str(
-                "the request's Origin is neither the application's own nor one it lets in",
-            ),
-            Self::Preflight { .. } => {
-                f.write_str("the request's preflight asks for what the application does not let in")
-            }
-            #[cfg(feature = "limit")]
-            Self::RateLimited { limit: Some(limit), .. } => {
-                write!(f, "the request is past the rate limit `{limit}`")
-            }
-            #[cfg(feature = "limit")]
-            Self::RateLimited { limit: None, .. } => f.write_str(
-                "the request came with so many others at once that the rate limits could not count it",
-            ),
-            #[cfg(feature = "limit")]
-            Self::LimitUnkept { .. } => {
-                f.write_str("a rate limit that holds the request could not be kept")
-            }
             Self::Feature { refused } => fmt::Display::fmt(refused, f),
+            own => own
+                .sentence()
+                .map_or(Ok(()), |sentence| fmt::Display::fmt(&sentence, f)),
         }
     }
 }

@@ -13,17 +13,16 @@ use lunarlight_http::form::{Form as Read, FormKind, Limits as FormLimits};
 use lunarlight_http::multipart::{self, Boundary};
 use lunarlight_http::percent::decode_text;
 use lunarlight_http::{FormError, MediaType, MultipartError, media};
+use lunarlight_said::Sentence;
 use serde::de::DeserializeOwned;
 
 use self::fields::Fields;
 use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::incoming::Incoming;
+use crate::messages;
 use crate::refusal::Refusal;
 use crate::wiring::Wiring;
-
-/// What it means that a form was refused: nothing it asked for was done.
-const UNDONE: &str = "The request was not acted on.";
 
 /// A form's fields, read as a `T`: the body of a request a page posts as
 /// `application/x-www-form-urlencoded`.
@@ -169,40 +168,34 @@ impl FormRefused {
     }
 }
 
-impl fmt::Display for FormRefused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl FormRefused {
+    fn message(self) -> Sentence<'static> {
         match self {
-            Self::Undecoded => {
-                f.write_str("the body is not a form whose names and values decode to text")
-            }
+            Self::Undecoded => messages::feature_form_undecoded(),
             Self::Unread { fault } => {
-                write!(f, "the body is not a form the application reads: {fault}")
+                messages::feature_form_unread(&fault.to_string()).into_owned()
             }
-            Self::Unfit { field: Some(field) } => write!(
-                f,
-                "the form's fields are not the ones the handler reads, at `{field}`"
-            ),
-            Self::Unfit { field: None } => {
-                f.write_str("the form's fields are not the ones the handler reads")
-            }
+            Self::Unfit { field: Some(field) } => messages::feature_form_unfit_at(field),
+            Self::Unfit { field: None } => messages::feature_form_unfit(),
         }
     }
 }
 
+lunarlight_said::says!(FormRefused);
+
 impl From<FormRefused> for Refusal {
     fn from(refused: FormRefused) -> Self {
         let (what, todo) = match refused {
-            FormRefused::Undecoded | FormRefused::Unread { .. } => (
-                "The request's body is not a form the application reads.",
-                "Send the body as a form writes one: each name and value in UTF-8, with each `%` the start of an escape, within the bounds the detail names.",
-            ),
+            FormRefused::Undecoded | FormRefused::Unread { .. } => {
+                (messages::feature_form_what(), messages::feature_form_todo())
+            }
             FormRefused::Unfit { .. } => (
-                "The request's form does not have the fields the application reads.",
-                "Send the fields the route reads, each once and of its kind: the detail names the first that differs where it can.",
+                messages::feature_form_unfit_what(),
+                messages::feature_form_unfit_todo(),
             ),
         };
         FeatureRefusal::new(refused, refused.kind(), refused.status())
-            .explained(what, UNDONE, todo)
+            .saying(refused.message(), [what, messages::undone(), todo])
             .into()
     }
 }
@@ -313,29 +306,29 @@ impl MultipartRefused {
     }
 }
 
-impl fmt::Display for MultipartRefused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl MultipartRefused {
+    fn message(self) -> Sentence<'static> {
         match self {
-            Self::Unbounded => {
-                f.write_str("the request's Content-Type names no one boundary of a form in parts")
-            }
+            Self::Unbounded => messages::feature_multipart_unbounded(),
             Self::Unread { fault } => {
-                write!(
-                    f,
-                    "the body is not a form in parts the application reads: {fault}"
-                )
+                messages::feature_multipart_unread(&fault.to_string()).into_owned()
             }
         }
     }
 }
 
+lunarlight_said::says!(MultipartRefused);
+
 impl From<MultipartRefused> for Refusal {
     fn from(refused: MultipartRefused) -> Self {
         FeatureRefusal::new(refused, refused.kind(), refused.status())
-            .explained(
-                "The request's body is not a form in parts the application reads.",
-                UNDONE,
-                "Send the body as RFC 7578 writes multipart/form-data, its boundary named once in the Content-Type, within the bounds the detail names.",
+            .saying(
+                refused.message(),
+                [
+                    messages::feature_multipart_what(),
+                    messages::undone(),
+                    messages::feature_multipart_todo(),
+                ],
             )
             .into()
     }

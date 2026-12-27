@@ -434,7 +434,7 @@ async fn noted(query: Query) -> Result<String, Refusal> {
 
 /// The application's own answer to a request of `/noted` that names no
 /// `note`, and none to any other refusal.
-fn written(refusal: &Refusal) -> Option<Response> {
+fn written(refusal: &Refusal, _: Option<&dyn crate::Reader>) -> Option<Response> {
     if !matches!(refusal, Refusal::Missing { .. }) {
         return None;
     }

@@ -133,6 +133,9 @@ assert_eq!(response.body(), b"Buy milk");
   argument to mark its own scripts with. An application that has no
   source to draw it from does not start, and one whose source fails
   refuses the page as `NonceUndrawn`.
+- `Readers`: what finds the language of whoever reads an answer, so
+  that each refusal and each problem is told in it, by
+  `App::readers`; without one, in English.
 - `App::events` and `App::socket`: a route that holds its connection
   open past its answer, a stream of server-sent events or a WebSocket,
   which its host carries on, as Connections says.

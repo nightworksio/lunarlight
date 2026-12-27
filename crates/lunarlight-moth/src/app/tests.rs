@@ -241,7 +241,7 @@ fn a_json_body_is_read_and_a_json_answer_written() {
     let unsaid = answered(&app, request(Method::POST, "/count", b"[1]"));
     assert_eq!(unsaid.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
     let document = String::from_utf8(unsaid.body().clone()).unwrap();
-    assert!(document.ends_with(r#","kind":"media"}"#));
+    assert!(document.contains(r#","kind":"media","#));
 }
 
 /// A source that answers each byte as `7`.
@@ -426,7 +426,7 @@ fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
     let unpaged = answered(&app, request(Method::GET, "/page", b""));
     let document = String::from_utf8(unpaged.body().clone()).unwrap();
     assert!(document.starts_with(r#"{"type":"about:blank","title":"Bad Request","status":400,"#));
-    assert!(document.ends_with(r#","kind":"missing"}"#));
+    assert!(document.contains(r#","kind":"missing","#));
     let bare = app.without(Stage::Problems);
     let unpaged = answered(&bare, request(Method::GET, "/page", b""));
     assert_eq!(unpaged.status(), StatusCode::BAD_REQUEST);
@@ -436,7 +436,7 @@ fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
 #[test]
 fn an_application_writes_its_refusals_and_cannot_lose_what_its_pipeline_adds() {
     let writing = |said: &'static str| {
-        move |refusal: &Refusal| {
+        move |refusal: &Refusal, _: Option<&dyn crate::Reader>| {
             let answer = http::Response::builder()
                 .status(refusal.status())
                 .header("access-control-allow-origin", "https://evil.example");
@@ -466,7 +466,7 @@ fn an_application_writes_its_refusals_and_cannot_lose_what_its_pipeline_adds() {
     );
     let unpaged = answered(&app, request(Method::GET, "/page", b""));
     let document = String::from_utf8(unpaged.body().clone()).unwrap();
-    assert!(document.ends_with(r#","kind":"missing"}"#));
+    assert!(document.contains(r#","kind":"missing","#));
 }
 
 #[test]

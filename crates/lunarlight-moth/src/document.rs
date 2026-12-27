@@ -2,6 +2,7 @@
 //! problem document.
 
 use lunarlight_json::New;
+use lunarlight_said::Says as _;
 
 use crate::refusal::Refusal;
 
@@ -14,9 +15,15 @@ const BLANK: &str = "about:blank";
 /// reason, as RFC 9457 §4.2.1 has it, its own sentence the detail and its
 /// kind beside it, for a client that tells one refusal from another, and
 /// after them each member a feature crate's refusal carries.
-pub(crate) fn blank(refusal: &Refusal) -> String {
+///
+/// The detail is `told` where it is in the language of its reader, and what
+/// it says in no language is in the member `message`, as a problem of a
+/// code's has it.
+pub(crate) fn blank(refusal: &Refusal, told: Option<&str>) -> String {
     let status = refusal.status();
-    let (code, detail) = (status.as_u16().to_string(), refusal.to_string());
+    let code = status.as_u16().to_string();
+    let english = refusal.to_string();
+    let said = refusal.sentence().map(|sentence| sentence.said().json());
     let mut members = vec![
         ("type", New::String(BLANK)),
         (
@@ -24,9 +31,12 @@ pub(crate) fn blank(refusal: &Refusal) -> String {
             New::String(status.canonical_reason().unwrap_or_default()),
         ),
         ("status", New::Number(&code)),
-        ("detail", New::String(&detail)),
+        ("detail", New::String(told.unwrap_or(&english))),
         ("kind", New::String(refusal.kind())),
     ];
+    if let Some(said) = &said {
+        members.push(("message", New::Object(vec![("detail", New::Raw(said))])));
+    }
     // What a feature crate's refusal says beside these, written as JSON
     // when it was given.
     let beside = refusal.members().iter();
@@ -46,7 +56,7 @@ mod tests {
         let refusal = Refusal::MethodNotAllowed {
             allowed: vec![Method::GET],
         };
-        let document: Value = serde_json::from_str(&blank(&refusal)).unwrap();
+        let document: Value = serde_json::from_str(&blank(&refusal, None)).unwrap();
         assert_eq!(
             document,
             json!({
@@ -55,6 +65,12 @@ mod tests {
                 "status": 405,
                 "detail": "no route answers the request's method at its path, which answers GET",
                 "kind": "method_not_allowed",
+                "message": {
+                    "detail": {
+                        "id": "moth.refused.method_not_allowed",
+                        "arguments": {"methods": "GET"}
+                    }
+                },
             })
         );
         let places = New::Array(vec![New::Object(vec![("pointer", New::String("/name"))])]);
@@ -62,12 +78,17 @@ mod tests {
             .member("errors", &places)
             .member("cut", &New::Bool(false));
         assert_eq!(
-            blank(&Refusal::from(refused)),
+            blank(&Refusal::from(refused), None),
             r#"{"type":"about:blank","title":"I'm a teapot","status":418,"detail":"off","kind":"invalid","errors":[{"pointer":"/name"}],"cut":false}"#
         );
         assert_eq!(
-            blank(&Refusal::Text),
-            r#"{"type":"about:blank","title":"Bad Request","status":400,"detail":"the body is not UTF-8 text","kind":"text"}"#
+            blank(&Refusal::Text, None),
+            r#"{"type":"about:blank","title":"Bad Request","status":400,"detail":"the body is not UTF-8 text","kind":"text","message":{"detail":{"id":"moth.refused.text","arguments":{}}}}"#
+        );
+        let told = blank(&Refusal::Text, Some("geen tekst"));
+        assert!(
+            told.contains(r#""detail":"geen tekst","kind":"text","message":{"#),
+            "{told}"
         );
     }
 }

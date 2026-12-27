@@ -7,18 +7,11 @@ use std::sync::Arc;
 
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use lunarlight_json::New;
+use lunarlight_said::Sentence;
 
 use crate::answer::{Answer, Answered};
+use crate::messages;
 use crate::refusal::Refusal;
-
-/// What a refusal says happened where its crate explains it no better.
-const WHAT: &str = "The request was refused.";
-
-/// What a refusal means where its crate explains it no better.
-const MEANS: &str = "The request was not acted on.";
-
-/// What to do about a refusal where its crate explains it no better.
-const TODO: &str = "Send the request as the application reads it.";
 
 /// A refusal of a feature crate's own: why a request is not let in, in the
 /// words and under the kind of the crate that refused it.
@@ -74,12 +67,30 @@ pub struct FeatureRefusal(Box<Said>);
 struct Said {
     kind: &'static str,
     status: StatusCode,
-    sentence: String,
+    sentence: Worded,
     cause: Option<&'static str>,
     headers: HeaderMap,
-    explained: [&'static str; 3],
+    explained: Explained,
     members: Vec<(&'static str, String)>,
     refused: Arc<dyn Any + Send + Sync>,
+}
+
+/// The sentence of a refusal.
+#[derive(Clone, PartialEq, Eq)]
+enum Worded {
+    /// A text, which is in English alone.
+    Plain(String),
+    /// A message of its crate's catalog.
+    Said(Sentence<'static>),
+}
+
+/// What happened, what it means and what to do.
+#[derive(Clone, PartialEq, Eq)]
+enum Explained {
+    /// Texts, which are in English alone.
+    Plain([&'static str; 3]),
+    /// Messages of its crate's catalog.
+    Said([Sentence<'static>; 3]),
 }
 
 /// The members a problem document writes itself, of a code or of none,
@@ -122,10 +133,14 @@ impl FeatureRefusal {
         Self(Box::new(Said {
             kind,
             status,
-            sentence: refused.to_string(),
+            sentence: Worded::Plain(refused.to_string()),
             cause: None,
             headers: HeaderMap::new(),
-            explained: [WHAT, MEANS, TODO],
+            explained: Explained::Said([
+                messages::feature_other_what(),
+                messages::undone(),
+                messages::feature_other_todo(),
+            ]),
             members: Vec::new(),
             refused: Arc::new(refused),
         }))
@@ -174,6 +189,10 @@ impl FeatureRefusal {
 
     /// The same, explained as a problem by what happened, what it means
     /// and what to do, each a sentence a person can act on.
+    ///
+    /// They are in English alone. A crate that keeps its messages in a
+    /// catalog gives them as [`saying`](Self::saying), so that they are read
+    /// in the language of whoever sent the request.
     #[must_use]
     pub fn explained(
         mut self,
@@ -181,7 +200,21 @@ impl FeatureRefusal {
         means: &'static str,
         todo: &'static str,
     ) -> Self {
-        self.0.explained = [what, means, todo];
+        self.0.explained = Explained::Plain([what, means, todo]);
+        self
+    }
+
+    /// The same, its sentence `sentence` and its explanation what happened,
+    /// what it means and what to do, each a message of its crate's catalog:
+    /// whoever sent the request reads them in a language of theirs, where the
+    /// application knows it.
+    ///
+    /// Each leaves in the answer, so each is a [`Sentence`], which has no
+    /// private argument.
+    #[must_use]
+    pub fn saying(mut self, sentence: Sentence<'_>, explained: [Sentence<'_>; 3]) -> Self {
+        self.0.sentence = Worded::Said(sentence.into_owned());
+        self.0.explained = Explained::Said(explained.map(Sentence::into_owned));
         self
     }
 
@@ -212,10 +245,39 @@ impl FeatureRefusal {
     }
 
     /// What happened, what it means and what to do, as it explains itself
-    /// as a problem.
+    /// as a problem, in English.
     #[must_use]
-    pub const fn explanation(&self) -> [&'static str; 3] {
-        self.0.explained
+    pub fn explanation(&self) -> [&str; 3] {
+        match &self.0.explained {
+            Explained::Plain(texts) => *texts,
+            Explained::Said(sentences) => sentences.each_ref().map(Sentence::english),
+        }
+    }
+
+    /// The same three as messages, where its crate gave them so.
+    #[must_use]
+    pub fn sentences(&self) -> Option<&[Sentence<'static>; 3]> {
+        match &self.0.explained {
+            Explained::Plain(_) => None,
+            Explained::Said(sentences) => Some(sentences),
+        }
+    }
+
+    /// Its sentence as a message, where its crate gave it so.
+    #[must_use]
+    pub fn sentence(&self) -> Option<&Sentence<'static>> {
+        match &self.0.sentence {
+            Worded::Plain(_) => None,
+            Worded::Said(sentence) => Some(sentence),
+        }
+    }
+
+    /// Its sentence, in English.
+    fn english(&self) -> &str {
+        match &self.0.sentence {
+            Worded::Plain(text) => text,
+            Worded::Said(sentence) => sentence.english(),
+        }
     }
 
     /// The value it was made of, where that is a `T`: what an application
@@ -236,8 +298,8 @@ impl FeatureRefusal {
     /// detail.
     pub(crate) fn detailed(&self) -> String {
         match self.0.cause {
-            Some(cause) => format!("{} ({cause})", self.0.sentence),
-            None => self.0.sentence.clone(),
+            Some(cause) => format!("{} ({cause})", self.english()),
+            None => self.english().to_owned(),
         }
     }
 }
@@ -272,7 +334,7 @@ impl fmt::Debug for FeatureRefusal {
 /// Its sentence.
 impl fmt::Display for FeatureRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0.sentence)
+        f.write_str(self.english())
     }
 }
 
@@ -342,7 +404,30 @@ mod tests {
         assert_eq!(plain.cause(), None);
         assert_eq!(plain.detailed(), "the request carries no pass");
         assert!(plain.headers().is_empty());
-        assert_eq!(plain.explanation(), [WHAT, MEANS, TODO]);
+        assert_eq!(
+            plain.explanation(),
+            [
+                "The request was refused.",
+                "The request was not acted on.",
+                "Send the request as the application reads it."
+            ]
+        );
+        assert_eq!(plain.sentence(), None);
+        assert!(plain.sentences().is_some());
+        assert_eq!(unseen().sentences(), None);
+    }
+
+    #[test]
+    fn a_feature_refusal_that_is_said_keeps_its_messages() {
+        let closed = Sentence::plain("acme.closed", "it is closed");
+        let what = Sentence::plain("acme.what", "It is closed.");
+        let said = unseen().saying(closed.clone(), [what.clone(), what.clone(), what.clone()]);
+        assert_eq!(said.to_string(), "it is closed");
+        assert_eq!(said.detailed(), "it is closed (expired)");
+        assert_eq!(said.sentence(), Some(&closed));
+        assert_eq!(said.explanation(), ["It is closed."; 3]);
+        assert_eq!(said.sentences(), Some(&[what.clone(), what.clone(), what]));
+        assert_ne!(said, unseen());
     }
 
     #[test]
