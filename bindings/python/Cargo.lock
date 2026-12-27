@@ -662,6 +662,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-backoff"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "serde",
+]
+
+[[package]]
 name = "lunarlight-bridge"
 version = "0.0.0"
 dependencies = [
@@ -678,6 +686,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-messageformat",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
@@ -941,6 +950,18 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-problem"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-backoff",
+ "lunarlight-lines",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-python"

@@ -255,10 +255,12 @@ _MAKERS = frozenset(
         "lunarlight.secret._secret.Secret.derived",
         "lunarlight.secret._secret.SecretText.derived",
         "lunarlight.trace._secret",
+        "lunarlight.problem.__create_fn__.<locals>.__init__",
     }
 )
 """Where a secret is made of plain text and handed out as it: none of them
-fails on a value that a secret has held."""
+fails on a value that a secret has held. So is a problem, by the ``__init__``
+its dataclass is given, which sets each text and does nothing else."""
 
 
 def held_in_frames(call: Callable[[], object], value: str, makers: frozenset[str] = _MAKERS) -> set[str]:

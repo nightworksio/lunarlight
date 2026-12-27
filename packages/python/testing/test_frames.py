@@ -14,6 +14,7 @@ import importlib
 import inspect
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import FunctionType, ModuleType
 from typing import Any
@@ -23,6 +24,7 @@ import pytest
 from lunarlight.cassette import Recorder, Replay, Request, Response, Scrub
 from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.egress import Egress, Opened
+from lunarlight.problem import Came, Declared, Problem, Remedy, Step, document, folded
 from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
 from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
@@ -45,6 +47,7 @@ PACKAGES = (
     "egress",
     "locale",
     "messageformat",
+    "problem",
     "redact",
     "secret",
     "statement",
@@ -58,6 +61,17 @@ TEXT = SecretText(["Bearer ", HELD])
 AT = datetime(2026, 12, 27, 13, tzinfo=UTC)
 COLLECTOR = "https://collector.example/v1/traces"
 RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
+PROBLEM = Problem(
+    declared=Declared("ACME_E0001", 409, "It has shipped", "Return it.", "https://acme.example/errors"),
+    what=VALUE,
+    means=VALUE,
+    todo=VALUE,
+    detail=VALUE,
+    todo_at=VALUE,
+    remedies=[Remedy(VALUE, VALUE)],
+    steps=[Step(VALUE, Came.FAILED, VALUE)],
+    members=[("held", f'"{VALUE}"')],
+)
 ENDPOINT = Endpoint.json(Secret(f"{COLLECTOR}?token={VALUE}")).header("authorization", HELD)
 
 
@@ -146,6 +160,9 @@ CALLS: dict[str, Callable[[], object]] = {
     "redact.Learned.gate": lambda: learned().gate(),
     "redact.spellings": lambda: spellings(HELD),
     "redact.spellings_in_either_case": lambda: spellings_in_either_case(HELD),
+    "problem.Problem.__init__": lambda: replace(PROBLEM, cause=PROBLEM),
+    "problem.document": lambda: document(replace(PROBLEM, cause=PROBLEM)),
+    "problem.folded": lambda: folded([PROBLEM, PROBLEM]),
     "secret.HoldsSecret.__init__": lambda: HoldsSecret(HELD),
     "secret.HoldsSecret.name": lambda: HoldsSecret(HELD).name(),
     "secret.HoldsSecret.redacted": lambda: HoldsSecret(HELD).redacted(),
@@ -206,9 +223,10 @@ SECRETS = {"HoldsSecret", "Secret", "SecretText"}
 """The classes that are a secret, whose every public call is in the table."""
 
 TAKES = re.compile(
-    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Request|Scrub|Secret|SecretText)\b"
+    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Problem|Request|Scrub|Secret|SecretText)\b"
 )
-"""What a parameter is said to be that is a secret, or is made of one."""
+"""What a parameter is said to be that is a secret, is made of one or holds the
+texts one may be in."""
 
 
 def methods(held: type) -> Iterator[tuple[str, FunctionType]]:

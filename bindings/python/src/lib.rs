@@ -31,6 +31,8 @@
 //!   the plural rules of a locale, and gettext's `Plural-Forms`; with
 //!   `messageformat-dates`, `messageformat-lists` and
 //!   `messageformat-numbers`, how a locale writes each;
+//! - `problem`: a problem's document and its exit code, problems said once,
+//!   whether a code is explained, and what a retry comes to;
 //! - `redact`: a redactor made from rules, its text, a batch of texts, a
 //!   value and a stream, and the values learned while the process runs,
 //!   the gate, the spellings of a value, the matching by shape and whether
@@ -131,6 +133,8 @@ mod failure;
 mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
+#[cfg(feature = "problem")]
+mod problem;
 #[cfg(feature = "redact")]
 mod redact;
 #[cfg(feature = "secret")]
@@ -186,6 +190,8 @@ fn versions() -> String {
         "messageformat-lists",
         #[cfg(feature = "messageformat-numbers")]
         "messageformat-numbers",
+        #[cfg(feature = "problem")]
+        "problem",
         #[cfg(feature = "redact")]
         "redact",
         #[cfg(feature = "secret")]
@@ -228,6 +234,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     locale::register(module)?;
     #[cfg(feature = "messageformat")]
     messageformat::register(module)?;
+    #[cfg(feature = "problem")]
+    problem::register(module)?;
     #[cfg(feature = "redact")]
     redact::register(module)?;
     #[cfg(feature = "secret")]

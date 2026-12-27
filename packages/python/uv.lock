@@ -14,6 +14,7 @@ members = [
     "lunarlight-egress",
     "lunarlight-locale",
     "lunarlight-messageformat",
+    "lunarlight-problem",
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-statement",
@@ -314,6 +315,17 @@ requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/pytho
 name = "lunarlight-native"
 version = "0.0.0"
 source = { directory = "../../bindings/python" }
+
+[[package]]
+name = "lunarlight-problem"
+version = "0.0.0"
+source = { editable = "problem" }
+dependencies = [
+    { name = "lunarlight-native" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
 
 [[package]]
 name = "lunarlight-redact"

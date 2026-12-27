@@ -33,6 +33,8 @@ Each component is behind a feature of its name, as in the bridge:
   the plural rules of a locale, and gettext's `Plural-Forms`; with
   `messageformat-dates`, `messageformat-lists` and
   `messageformat-numbers`, how a locale writes each;
+- `problem`: a problem's document and its exit code, problems said once,
+  whether a code is explained, and what a retry comes to;
 - `redact`: a redactor made from rules, its text, a batch of texts, a
   value and a stream, and the values learned while the process runs,
   the gate, the spellings of a value, the matching by shape and whether
