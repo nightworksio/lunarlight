@@ -188,6 +188,12 @@ final class HttpVectorsTest extends VectorsTestCase
      */
     private static function credential(Input $input): array|string
     {
+        if ($input->has('lines')) {
+            $name = $input->text('name');
+            $lines = array_map(static fn(string $line): array => [$name, $line], $input->texts('lines'));
+
+            return array_column(new Headers($lines)->__debugInfo()['headers'], 1);
+        }
         if ($input->has('name')) {
             $value = new SecretText([
                 $input->text('value'),

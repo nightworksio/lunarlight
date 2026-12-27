@@ -187,9 +187,8 @@ impl Headers {
     ///
     /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let headers = self.0.iter();
-        let shown = lunarlight_http::withheld::shown;
-        let headers = headers.map(|(name, value)| (name.clone(), shown(name, value)));
+        let headers = lunarlight_http::withheld::shown_each(self.0.iter());
+        let headers = headers.map(|(name, value)| (name.to_owned(), value));
         let mut shown = ZendHashTable::new();
         shown.insert("headers", listed(headers)?)?;
         Ok(shown)
