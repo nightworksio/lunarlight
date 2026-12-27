@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.222: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.223: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -481,3 +481,9 @@ twins and its docs, as a pull request of its own or a stack of them.
       one request on Forgejo, none on GitLab, whose annotated tag names a
       commit that `confirm_tag` settles for whoever builds from it. Rust and TypeScript, with vectors
       in `forge`.
+- [ ] **P9.223 A part of a listing is not called the whole.** (agent:
+      `lunarlight-extractor`, M) A listing of `forge` tells a full page by the
+      size its own URL asks for, so none asks for one size and compares with
+      another. `whole` is false where the forge, or a registry, counts more
+      than was listed, and of as many files as GitHub lists of a pull request.
+      Rust and TypeScript, with vectors in `forge` and `registry`.
