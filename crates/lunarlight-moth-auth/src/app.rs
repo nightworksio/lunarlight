@@ -25,7 +25,7 @@ use lunarlight_signin::AccessKeys;
 use lunarlight_signin::{Bearers, Outbox, Sessions, SignInRefusal};
 #[cfg(feature = "schedule")]
 use lunarlight_store::PageSize;
-use lunarlight_store::{DynKv, Kv};
+use lunarlight_store::{Current, CurrentKv, Kv};
 
 #[cfg(feature = "oauth")]
 use crate::access::ApiAccess;
@@ -119,7 +119,7 @@ pub trait AppAuth: Sized {
     where
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static,
-        K: Kv + Send + 'static;
+        K: Kv + Current + Send + 'static;
 
     /// The application, checking the bearer token of each request it
     /// routes as `bearers` says, through `verifier` at the time `clock`
@@ -150,7 +150,7 @@ pub trait AppAuth: Sized {
     #[must_use]
     fn access_keys<K, T>(self, keys: AccessKeys, kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static;
 
     /// The application, finding the session of each request it routes as
@@ -158,7 +158,7 @@ pub trait AppAuth: Sized {
     #[must_use]
     fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static;
 
     /// The application, checking the access token of each request it routes
@@ -288,7 +288,7 @@ pub trait AppAuth: Sized {
         every: (Schedule, PageSize),
     ) -> Result<Self, JobError>
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static;
 }
 
@@ -304,10 +304,10 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
     where
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static,
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
     {
         let mut admission = BearerAdmission::unheld(bearers, verifier, clock);
-        admission.held = Some((sessions, Box::new(kv)));
+        admission.held = Some((sessions, CurrentKv::new(kv)));
         self.admitting(admission)
     }
 
@@ -322,7 +322,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
     #[cfg(feature = "access-key")]
     fn access_keys<K, T>(self, keys: AccessKeys, kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         self.admitting(KeyAdmission::new(keys, kv, clock))
@@ -330,7 +330,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
 
     fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         self.admitting(SessionAdmission::new(sessions, kv, clock))
@@ -355,7 +355,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         (schedule, size): (Schedule, PageSize),
     ) -> Result<Self, JobError>
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         let held = Arc::new((sessions, kv, clock));
@@ -384,7 +384,7 @@ pub(crate) struct BearerAdmission {
     clock: Box<dyn Clock + Send>,
     /// The sessions a token is held to, and the store they are kept in;
     /// none where the application admits tokens that outlive a reset.
-    held: Option<(Sessions, Box<dyn DynKv + Send>)>,
+    held: Option<(Sessions, CurrentKv)>,
 }
 
 impl BearerAdmission {
@@ -411,7 +411,7 @@ impl Admission for BearerAdmission {
         // A token that is taken is held to its subject's sessions, so the
         // store is read for no other.
         if let (Ok(bearer), Some((sessions, kv))) = (&checked, &self.held)
-            && let Err(refused) = sessions.still(&**kv, bearer).await
+            && let Err(refused) = sessions.still(kv, bearer).await
         {
             checked = Err(refused);
         }
@@ -425,7 +425,7 @@ impl Admission for BearerAdmission {
 
 /// The store and the clock an admission asks, whatever they are.
 pub(crate) struct Ports {
-    pub(crate) kv: Box<dyn DynKv + Send>,
+    pub(crate) kv: CurrentKv,
     pub(crate) clock: Box<dyn Clock + Send>,
 }
 
@@ -433,11 +433,11 @@ impl Ports {
     /// The store `kv` and the clock `clock`.
     pub(crate) fn new<K, T>(kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         Self {
-            kv: Box::new(kv),
+            kv: CurrentKv::new(kv),
             clock: Box::new(clock),
         }
     }
@@ -454,7 +454,7 @@ impl SessionAdmission {
     /// The admission of the sessions `sessions` keeps in `kv`, by `clock`.
     pub(crate) fn new<K, T>(sessions: Sessions, kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         Self {
@@ -466,7 +466,7 @@ impl SessionAdmission {
 
 impl Admission for SessionAdmission {
     async fn admit(&self, request: &mut Parts) {
-        let (kv, clock) = (&*self.ports.kv, &*self.ports.clock);
+        let (kv, clock) = (&self.ports.kv, &*self.ports.clock);
         let found = self.sessions.load(kv, clock, &request.headers).await;
         // A page anyone may see is answered whatever the cookie was, so a
         // refusal is put beside the request and refuses nothing here.

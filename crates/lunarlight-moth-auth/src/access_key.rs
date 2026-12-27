@@ -12,7 +12,7 @@ use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_moth::{Admission, Extract, Incoming, Need, Wiring, mark_admitted};
 use lunarlight_signin::{AccessKeys, SignInRefusal, is_scope};
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use crate::app::Ports;
 use crate::policy::Asker;
@@ -177,7 +177,7 @@ impl KeyAdmission {
     /// The admission of the keys `keys` keeps in `kv`, by `clock`.
     pub(crate) fn new<K, T>(keys: AccessKeys, kv: K, clock: T) -> Self
     where
-        K: Kv + Send + 'static,
+        K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
         Self {
@@ -189,7 +189,7 @@ impl KeyAdmission {
 
 impl Admission for KeyAdmission {
     async fn admit(&self, request: &mut Parts) {
-        let (kv, clock) = (&*self.ports.kv, &*self.ports.clock);
+        let (kv, clock) = (&self.ports.kv, &*self.ports.clock);
         let found = self.keys.check(kv, clock, &request.headers).await;
         // What is answered to a key is its holder's alone.
         if found.is_ok() {

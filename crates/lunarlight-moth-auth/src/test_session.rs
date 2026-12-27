@@ -8,7 +8,7 @@ use lunarlight_clock::Clock;
 use lunarlight_moth::Actor;
 use lunarlight_rand::Random;
 use lunarlight_signin::{Session, Sessions, SignInRefusal, Started};
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 /// A session begun for a test, so that the test's requests are made as
 /// whoever it is of: an [`Actor`] for the core's `TestRequest::acting`,
@@ -72,7 +72,7 @@ impl TestSession {
         subject: &str,
     ) -> Result<Self, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
