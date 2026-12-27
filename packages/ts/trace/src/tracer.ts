@@ -15,7 +15,7 @@ import type { Scrub } from './attribute.ts';
 import type { Limits } from './limits.ts';
 import type { Described } from './otlp.ts';
 import { protoTraces } from './proto.ts';
-import type { Queue, Queued } from './queue.ts';
+import { type Queue, type Queued, summed, WEIGHTS, weightOf } from './queue.ts';
 import { Sending } from './sending.ts';
 import { type Kind, Span, type SpanRecord } from './span.ts';
 
@@ -23,6 +23,12 @@ import { type Kind, Span, type SpanRecord } from './span.ts';
 const SPANS: Queued<SpanRecord> = {
     signal: 'traces',
     endedAt: (record) => record.end,
+    weight: (record) =>
+        weightOf([record.name, record.status.words()], record.attributes) +
+        summed(
+            record.context.state.members(),
+            ([key, value]) => WEIGHTS.item + key.length + value.length,
+        ),
     written: (endpoint, resource, scope, records) =>
         endpoint.encoding === 'json'
             ? utf8(jsonTraces(resource, scope, records))
@@ -153,7 +159,7 @@ export class Tracer {
         return this.#queue.pending();
     }
 
-    /** Whether what is held is due to be sent: a whole batch of it, or a span that has waited as long as the limits let it. */
+    /** Whether what is held is due to be sent: a whole batch of it, one that takes half of the bytes that may be held, or a span that has waited as long as the limits let it. */
     due(): boolean {
         return this.#queue.due(this.now());
     }

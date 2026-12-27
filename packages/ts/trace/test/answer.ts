@@ -163,7 +163,7 @@ function bytes(digits: unknown): number[] {
 }
 
 function traces(encoding: string, input: Fields): unknown {
-    const read = fields(input, ['service', 'resource', 'spans']);
+    const read = fields(input, ['service', 'resource', 'bytes', 'spans']);
     const spans = list(read['spans']).map((span) =>
         fields(span, [
             'name',
@@ -184,6 +184,9 @@ function traces(encoding: string, input: Fields): unknown {
     const tracing = new Tracing(text(read['service']), endpoint(encoding), new Redactor());
     for (const [key, told] of attributes(read['resource'])) {
         tracing.resource(key, told);
+    }
+    if (read['bytes'] !== undefined) {
+        tracing.limits(new Limits().bytes(number(read['bytes'])));
     }
     const clock = new StoppedClock(new Date(0));
     const tracer = tracing.start(clock, (asked) => {

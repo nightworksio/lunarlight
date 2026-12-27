@@ -33,8 +33,9 @@ meter.prometheus(); // '# TYPE http_server_requests_total counter\n...'
   sends. `readTraceparent` and `TraceState.read` read each on its own, and
   refuse by a kind.
 - `Tracing` starts a `Tracer`, which begins each `Span` and keeps it, once it
-  ends, in a queue of a bounded length: a span that ends while it is full is
-  dropped and counted. `Limits` says how much is kept.
+  ends, in a queue of a bounded length: a span that ends while it is full, of
+  records or of bytes, is dropped and counted, and what was held before it
+  stays. `Limits` says how much is kept.
 - Every text a span, a metric or a record is told passes through the
   redactor, an attribute as the member of an object, so that a credential's
   key takes its value whole. `Redactor` of `@nightworksio/lunarlight-redact`

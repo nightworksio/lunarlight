@@ -16,7 +16,7 @@ import { jsonLogs } from './json.ts';
 import type { Limits } from './limits.ts';
 import type { Described } from './otlp.ts';
 import { protoLogs } from './proto.ts';
-import type { Queue, Queued } from './queue.ts';
+import { type Queue, type Queued, weightOf } from './queue.ts';
 import { Sending } from './sending.ts';
 import type { Severity } from './severity.ts';
 
@@ -91,6 +91,7 @@ inspectedAs(LogRecord, 'LogRecord', (record) => record.toJSON());
 const RECORDS: Queued<LogRecord> = {
     signal: 'logs',
     endedAt: (record) => record.time,
+    weight: (record) => weightOf([record.body], record.attributes),
     written: (endpoint, resource, scope, records) =>
         endpoint.encoding === 'json'
             ? utf8(jsonLogs(resource, scope, records))
@@ -155,7 +156,7 @@ export class Logger {
         return this.#queue.pending();
     }
 
-    /** Whether what is held is due to be sent: a whole batch of it, or a record that has waited as long as the limits let it. */
+    /** Whether what is held is due to be sent: a whole batch of it, one that takes half of the bytes that may be held, or a record that has waited as long as the limits let it. */
     due(): boolean {
         return this.#queue.due(nanos(this.#clock));
     }

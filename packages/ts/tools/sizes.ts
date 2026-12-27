@@ -486,8 +486,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
     // `bytes`', and the address of a collector a secret of `secret`'s. Raised for a list of values,
-    // held, cut and written in each of the three forms.
-    trace: 12_800,
+    // held, cut and written in each of the three forms, and for the bytes the records held take.
+    trace: 13_100,
     // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words,
     // lengths of time and rates with theirs, near 800 of it, and a number of a unit read in decimal
     // to the nanosecond, its size told by where its first digit stands before it is multiplied a

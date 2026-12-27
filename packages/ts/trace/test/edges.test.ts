@@ -120,6 +120,7 @@ test('a limit is a count, and says which one where it is given none', () => {
         refused(() => limits.value(-1)),
         refused(() => limits.wait(-1)),
         refused(() => limits.series(-1)),
+        refused(() => limits.bytes(-1)),
     ]).toEqual([
         'the most records held is a count, not -1',
         'the most records sent at once is a count, not -1',
@@ -127,6 +128,7 @@ test('a limit is a count, and says which one where it is given none', () => {
         'the most bytes of a text kept is a count, not -1',
         'the longest wait is a count, not -1',
         'the most sets of attributes is a count, not -1',
+        'the most bytes held is a count, not -1',
     ]);
 });
 
@@ -403,6 +405,44 @@ test('a whole batch is due, and a record ended after the clock reads has waited 
     waiting.emit('info', 'one');
     clock.set(new Date(5));
     expect(waiting.due()).toBe(true);
+});
+
+test('a record that does not fit the bytes left is dropped alone until what is held is taken', () => {
+    // A record of a body of one letter counts for 257.
+    const logger = new Logging('notes', Endpoint.json(COLLECTOR), new Redactor())
+        .limits(new Limits().batch(1).bytes(514))
+        .start(new StoppedClock(new Date(10)));
+    const told = (body: string): number[] => {
+        logger.emit('info', body);
+        return [logger.pending(), logger.counts().dropped];
+    };
+    expect(['a', 'bc', 'd', 'e'].map(told)).toEqual([
+        [1, 0],
+        [1, 1],
+        [2, 1],
+        [2, 2],
+    ]);
+    // The one taken gives its bytes back, and no more than its own.
+    expect(logger.take()?.records).toBe(1);
+    expect(['fg', 'h'].map(told)).toEqual([
+        [1, 3],
+        [2, 3],
+    ]);
+});
+
+test('what is held is due once it takes half of the bytes', () => {
+    const due = (bytes: number): boolean[] => {
+        const logger = new Logging('notes', Endpoint.json(COLLECTOR), new Redactor())
+            .limits(new Limits().bytes(bytes))
+            .start(new StoppedClock(new Date(10)));
+        const before = logger.due();
+        logger.emit('info', 'a');
+        return [before, logger.due()];
+    };
+    expect(due(514)).toEqual([false, true]);
+    expect(due(515)).toEqual([false, false]);
+    // Nothing is held where nothing may be.
+    expect(due(0)).toEqual([false, false]);
 });
 
 test('a flush sends what was held as it was called, and leaves what came while it sent', async () => {

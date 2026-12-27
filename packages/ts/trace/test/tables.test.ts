@@ -35,6 +35,7 @@ import {
     severityText,
     temporalityNumber,
 } from '../src/index.ts';
+import { WEIGHTS } from '../src/queue.ts';
 
 const crate = tables('trace');
 
@@ -52,6 +53,7 @@ test('the names, the bounds and the limits are the crate’s', () => {
         TRACEPARENT,
         TRACESTATE,
         LIMITS: new Limits().toJSON(),
+        WEIGHTS,
     }).toEqual(
         Object.fromEntries(
             [
@@ -67,6 +69,7 @@ test('the names, the bounds and the limits are the crate’s', () => {
                 'TRACEPARENT',
                 'TRACESTATE',
                 'LIMITS',
+                'WEIGHTS',
             ].map((name) => [name, crate[name]]),
         ),
     );
