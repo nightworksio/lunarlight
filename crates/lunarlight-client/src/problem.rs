@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{ClientError, Kind};
+use crate::{ClientError, Kind, messages};
 
 /// What the service said is not told again here: its own
 /// [`Problem`](crate::Problem) holds it.
@@ -10,42 +10,42 @@ impl Explain for ClientError {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self.reason() {
             Kind::Ended => (
-                "The person is not signed in, and nothing was done.",
-                "Have the person sign in, and ask again with what they wrote.",
+                messages::explained_ended_means(),
+                messages::explained_ended_todo(),
             ),
             Kind::Refused if self.may_be_done() => (
-                "The service failed, and what was asked for may have been done or not.",
-                "Read what is there before a change is asked for again.",
+                messages::explained_failed_means(),
+                messages::explained_unsure_todo(),
             ),
             Kind::Refused => (
-                "What was asked for was not done.",
-                "Read what the service said of it, and ask again once that is put right.",
+                messages::explained_refused_means(),
+                messages::explained_refused_todo(),
             ),
             Kind::Offline => (
-                "The request was not sent, and nothing was done.",
-                "Ask again once there is a network.",
+                messages::explained_offline_means(),
+                messages::explained_offline_todo(),
             ),
             Kind::Unanswered => (
-                "What was asked for may have been done or not.",
-                "Read what is there before a change is asked for again.",
+                messages::explained_unanswered_means(),
+                messages::explained_unsure_todo(),
             ),
             Kind::Unreadable => (
-                "What was asked for may have been done, and its answer is not known.",
-                "Have the page and the service agree on the type: one of them is older than the other.",
+                messages::explained_unreadable_means(),
+                messages::explained_unreadable_todo(),
             ),
             Kind::Unsendable => (
-                "The request was not sent, and is not sent as it is written.",
-                "Put right the question where the page writes it.",
+                messages::explained_unsendable_means(),
+                messages::explained_unsendable_todo(),
             ),
         };
-        let what = "A question of the page has no answer.";
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -102,6 +102,11 @@ mod tests {
             assert!(problem.means().contains(means), "{problem:?}");
             assert!(problem.todo().contains(todo), "{problem:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

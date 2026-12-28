@@ -179,7 +179,8 @@ Only it names a writer of brotli, and nothing names it.
   late; `unreadable`, not of its type; `unsendable`. `may_be_done` says
   whether a change may have been made all the same: after `unanswered` and
   `unreadable`, and after a refusal of a `3xx` or a `5xx`, which is a proxy's
-  or a failure's and not a word on the change.
+  or a failure's and not a word on the change. What each says is a message of
+  the crate's catalog, in which the service's code is private.
 - **A session that ended** is a problem of the kind `no_session`,
   `session_idle` or `session_expired`, as `signin` names them, or of a code
   or a kind the caller adds with `ended_by`. A `401` of another kind, a wrong

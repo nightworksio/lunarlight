@@ -101,6 +101,9 @@ mod ask;
 mod client;
 mod document;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod reading;
@@ -112,3 +115,12 @@ pub use document::{Place, Problem};
 pub use error::{ClientError, Kind};
 pub use reading::{Either, Json, Or, Reading};
 pub use turns::{Newest, Until, Visit};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// question has no answer into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

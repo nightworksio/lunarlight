@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # The request, the answer and the port one is sent through.
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The address asked and each header, which may carry a credential.
 lunarlight-secret.workspace = true
 # The application's own types, written and read as JSON.

@@ -9,7 +9,7 @@ use lunarlight_secret::SecretText;
 
 use crate::ask::Ask;
 use crate::document::Problem;
-use crate::error::ClientError;
+use crate::error::{ClientError, Why};
 use crate::reading::Reading;
 
 /// The header a page's script carries its session's token in, as
@@ -84,7 +84,7 @@ impl<H> Client<H> {
         if target.starts_with('/') && self.base.holds(&url) {
             Ok(SecretText::plain(url))
         } else {
-            Err(ClientError::unsendable("its path is not below the address"))
+            Err(ClientError::unsendable(Why::Path))
         }
     }
 

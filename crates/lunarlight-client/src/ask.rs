@@ -8,7 +8,7 @@ use lunarlight_secret::withheld::path_without_credentials;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::error::ClientError;
+use crate::error::{ClientError, Why};
 use crate::reading::{Json, Or, Reading};
 
 /// A question: a method, a path of the application's own, a body, and what
@@ -112,8 +112,7 @@ impl<R> Ask<R> {
     /// [`Kind::Unsendable`](crate::Kind::Unsendable) where `body` cannot be
     /// written as JSON, as a map whose keys are no texts cannot.
     pub fn json<B: Serialize + ?Sized>(self, body: &B) -> Result<Self, ClientError> {
-        let body = serde_json::to_vec(body)
-            .map_err(|_| ClientError::unsendable("its body cannot be written as JSON"))?;
+        let body = serde_json::to_vec(body).map_err(|_| ClientError::unsendable(Why::Body))?;
         let mut asked = self.header("content-type", SecretText::plain(media::JSON));
         asked.body = body;
         Ok(asked)

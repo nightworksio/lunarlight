@@ -1,0 +1,122 @@
+# Why a question a page asked its service has no answer.
+
+[kind.ended]
+note = "The session is that of the person who signed in to the page."
+message = "the session ended"
+
+[kind.refused]
+note = "The service is what the page asks."
+message = "the service refused the request"
+
+[kind.offline]
+note = "The service is what the page asks. There may be no network."
+message = "the service cannot be reached"
+
+[kind.unanswered]
+note = "The service is what the page asks."
+message = "the service did not answer"
+
+[kind.unreadable]
+note = "The answer is one of the service the page asks, and its type what the page reads it as."
+message = "the answer is not of its type"
+
+[kind.unsendable]
+note = "The request is one of the page to its service."
+message = "the request cannot be sent"
+
+# What more is known, around what it says.
+
+[part.status]
+note = "What is one of the messages under `kind`. The status is the number the service answered with."
+message = "{$what}, with {$status :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+[part.code]
+note = "What is one of the messages under `kind`, or that within `part.status`. The code is a word of the service's for why it refused."
+message = "{$what}: {$code :lunarlight:quoted}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.code = { kind = "text", shown = "private", holds = "words" }
+
+[part.because]
+note = "What is one of the messages under `kind`, or that within `part.status`. The reason is a message of its own."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[part.place]
+note = "What is one of the messages under `kind`, or that within `part.status`. The line and the column are where in the answer it is off."
+message = "{$what}: line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+
+[why.body]
+note = "It ends the message `part.because`, and is said of a request."
+message = "its body cannot be written as JSON"
+
+[why.path]
+note = "It ends the message `part.because`, and is said of a request. The address is that of the service, which every request is below."
+message = "its path is not below the address"
+
+[why.too_long]
+note = "It ends the message `part.because`, and is said of an answer."
+message = "it is longer than is read"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "A question is a request of the page to its service."
+message = "A question of the page has no answer."
+
+[explained.ended.means]
+note = "The person is whoever uses the page."
+message = "The person is not signed in, and nothing was done."
+
+[explained.ended.todo]
+note = "The person is whoever uses the page."
+message = "Have the person sign in, and ask again with what they wrote."
+
+[explained.failed.means]
+note = "The service is what the page asks."
+message = "The service failed, and what was asked for may have been done or not."
+
+[explained.unsure.todo]
+note = "It is said where a request may have changed something."
+message = "Read what is there before a change is asked for again."
+
+[explained.refused.means]
+note = "It is said of a request the service refused."
+message = "What was asked for was not done."
+
+[explained.refused.todo]
+note = "The service is what the page asks."
+message = "Read what the service said of it, and ask again once that is put right."
+
+[explained.offline.means]
+note = "The request is one of the page to its service."
+message = "The request was not sent, and nothing was done."
+
+[explained.offline.todo]
+note = "It is said where a request could not be sent."
+message = "Ask again once there is a network."
+
+[explained.unanswered.means]
+note = "It is said of a request that got no answer."
+message = "What was asked for may have been done or not."
+
+[explained.unreadable.means]
+note = "It is said of a request whose answer could not be read."
+message = "What was asked for may have been done, and its answer is not known."
+
+[explained.unreadable.todo]
+note = "The type is what the page reads an answer as. The page or the service may be an older version than the other."
+message = "Have the page and the service agree on the type: one of them is older than the other."
+
+[explained.unsendable.means]
+note = "The request is one of the page to its service."
+message = "The request was not sent, and is not sent as it is written."
+
+[explained.unsendable.todo]
+note = "The question is a request the page makes, and whoever builds the page reads this."
+message = "Put right the question where the page writes it."

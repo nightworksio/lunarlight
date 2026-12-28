@@ -1,11 +1,12 @@
 //! Why a question has no answer, told apart by what a page does about it.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::{HttpError, Response, UnansweredKind};
+use lunarlight_said::Message;
 
 use crate::document::Problem;
+use crate::messages;
 
 /// Why a question has no answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -55,18 +56,20 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Ended => "the session ended",
-            Self::Refused => "the service refused the request",
-            Self::Offline => "the service cannot be reached",
-            Self::Unanswered => "the service did not answer",
-            Self::Unreadable => "the answer is not of its type",
-            Self::Unsendable => "the request cannot be sent",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Ended => messages::kind_ended(),
+            Self::Refused => messages::kind_refused(),
+            Self::Offline => messages::kind_offline(),
+            Self::Unanswered => messages::kind_unanswered(),
+            Self::Unreadable => messages::kind_unreadable(),
+            Self::Unsendable => messages::kind_unsendable(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a question has no answer, and what came back where anything did.
 ///
@@ -89,14 +92,38 @@ enum Cause {
     /// Where the answer is off its type, a line and a column.
     At(usize, usize),
     /// What is wrong with the question or the answer.
-    Why(&'static str),
+    Why(Why),
     /// Nothing.
     Nothing,
 }
 
+/// What is wrong with a question that cannot be asked, or with an answer that
+/// is not read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Why {
+    /// The body cannot be written as JSON.
+    Body,
+    /// The path leads out of the address every question is below.
+    Path,
+    /// The answer is longer than its question reads.
+    TooLong,
+}
+
+impl Why {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Body => messages::why_body(),
+            Self::Path => messages::why_path(),
+            Self::TooLong => messages::why_too_long(),
+        }
+    }
+}
+
+lunarlight_said::says!(Why);
+
 impl ClientError {
     /// The error of a question that cannot be asked, `why`.
-    pub(crate) const fn unsendable(why: &'static str) -> Self {
+    pub(crate) const fn unsendable(why: Why) -> Self {
         Self {
             reason: Kind::Unsendable,
             status: None,
@@ -128,7 +155,7 @@ impl ClientError {
             reason: Kind::Unreadable,
             status: Some(response.status),
             retry_after: None,
-            cause: Cause::Why("it is longer than is read"),
+            cause: Cause::Why(Why::TooLong),
         }
     }
 
@@ -219,24 +246,26 @@ impl From<HttpError> for ClientError {
     }
 }
 
-impl fmt::Display for ClientError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason.fmt(f)?;
-        if let Some(status) = self.status {
-            write!(f, ", with {status}")?;
-        }
+impl ClientError {
+    fn message(&self) -> Message<'_> {
+        let what = match self.status {
+            Some(status) => messages::part_status(&self.reason, status),
+            None => self.reason.message(),
+        };
         match &self.cause {
             Cause::Said(problem) => match problem.code().or(problem.kind()) {
-                Some(name) => write!(f, ": {name:?}"),
-                None => Ok(()),
+                Some(name) => messages::part_code(&what, name).into_owned(),
+                None => what,
             },
-            Cause::Http(error) => write!(f, ": {error}"),
-            Cause::At(line, column) => write!(f, ": line {line}, column {column}"),
-            Cause::Why(why) => write!(f, ": {why}"),
-            Cause::Nothing => Ok(()),
+            Cause::Http(error) => messages::part_because(&what, &**error).into_owned(),
+            Cause::At(line, column) => messages::part_place(&what, *line, *column).into_owned(),
+            Cause::Why(why) => messages::part_because(&what, why).into_owned(),
+            Cause::Nothing => what,
         }
     }
 }
+
+lunarlight_said::says!(ClientError);
 
 impl std::error::Error for ClientError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -250,6 +279,7 @@ impl std::error::Error for ClientError {
 #[cfg(test)]
 mod tests {
     use lunarlight_http::Headers;
+    use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -330,6 +360,21 @@ mod tests {
     }
 
     #[test]
+    fn a_question_that_cannot_be_asked_says_why() {
+        for (why, sentence) in [
+            (Why::Body, "its body cannot be written as JSON"),
+            (Why::Path, "its path is not below the address"),
+        ] {
+            let error = ClientError::unsendable(why);
+            assert_eq!(error.reason(), Kind::Unsendable);
+            assert_eq!(
+                error.to_string(),
+                format!("the request cannot be sent: {sentence}")
+            );
+        }
+    }
+
+    #[test]
     fn a_service_that_failed_does_not_say_that_nothing_was_done() {
         let refused = |status, ended| {
             let response = Response::new(status, Headers::new(), "");
@@ -358,6 +403,11 @@ mod tests {
         assert_eq!(
             coded.to_string(),
             "the service refused the request, with 429: \"NOTES-4\""
+        );
+        // The code is the service's word, which no reader of the message is owed.
+        assert_eq!(
+            coded.said().json(),
+            r#"{"id":"client.part.code","arguments":{"what":{"id":"client.part.status","arguments":{"what":{"id":"client.kind.refused","arguments":{}},"status":429}},"code":null}}"#
         );
         let ended = refused(r#"{"kind": "session_idle"}"#, true);
         assert_eq!(
