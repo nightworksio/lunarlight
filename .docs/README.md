@@ -46,6 +46,8 @@ the areas.
   character, from one set of tables.
 - [`said`](components/text.md#said): what was said to a person, as an id
   and its arguments beside the English.
+- [`textmark`](components/text.md#textmark): a name put around a text so
+  that nothing of it is seen, and read back from a page.
 - [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
   [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
 - [`encoding`](components/formats.md#encoding): base64, hexadecimal and

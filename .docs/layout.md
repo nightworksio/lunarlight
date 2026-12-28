@@ -23,7 +23,7 @@ lunarlight/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -mcp-tokio/ -browser/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
-    lunarlight-unicode/ -lock/ -said/ -cloudevents/ -cache/ -re2/ -exposition/
+    lunarlight-unicode/ -lock/ -said/ -textmark/ -cloudevents/ -cache/ -re2/ -exposition/
     lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -stop-tokio/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/

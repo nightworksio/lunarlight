@@ -50,7 +50,7 @@ shared test vectors.
 | Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |
 | Time | `clock` · `rand` · `backoff` · `lock` · `calendar` · `schedule` · `ical` | [time](.docs/components/time.md) |
 | Formats | `json` · `yaml` · `toml` · `xml` · `csv` · `config` · `schema` · `typed` · `codegen` · `cbor` · `units` · `encoding` | [formats](.docs/components/formats.md) |
-| Text | `locale` · `said` · `messageformat` · `catalog` · `markdown` · `prose` · `lines` · `merge` · `glob` · `re2` · `named` · `unicode` | [text](.docs/components/text.md) |
+| Text | `locale` · `said` · `textmark` · `messageformat` · `catalog` · `markdown` · `prose` · `lines` · `merge` · `glob` · `re2` · `named` · `unicode` | [text](.docs/components/text.md) |
 | Money | `statement` · `ident` | [money](.docs/components/money.md) |
 | The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` | [web](.docs/components/web.md) |
 | Apps in the browser | `spa` · `client` | [apps](.docs/components/apps.md) |

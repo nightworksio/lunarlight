@@ -115,6 +115,9 @@ pub use lunarlight_secret as secret;
 #[cfg(feature = "shown")]
 pub use lunarlight_shown as shown;
 
+#[cfg(feature = "textmark")]
+pub use lunarlight_textmark as textmark;
+
 #[cfg(feature = "unicode")]
 pub use lunarlight_unicode as unicode;
 

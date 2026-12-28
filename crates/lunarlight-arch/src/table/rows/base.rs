@@ -98,4 +98,7 @@ pub(super) const BASE: &[Component] = &[
     // English, which the error of every layer says itself through. It
     // names nothing.
     core("lunarlight-said", Layer::Base),
+    // A name put around a text so that nothing of it is seen, and the names
+    // a text holds read back. It names nothing.
+    core("lunarlight-textmark", Layer::Base),
 ];

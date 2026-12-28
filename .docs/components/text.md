@@ -8,6 +8,7 @@ every language that ships it.
 |---|---|---|---|---|
 | [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
 | [`said`](#said) | what was said to a person: an id, its arguments and its English | yes | | yes |
+| [`textmark`](#textmark) | a name around a text that nothing shows, and the names a page holds | yes | | yes |
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
 | [`catalog`](#catalog) | a crate's messages in a file for each language, checked, and written as code | yes | | |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
@@ -106,6 +107,36 @@ private one is `null` to whoever reads the JSON.
 
 See the [crate README](../../crates/lunarlight-said/README.md) and the
 [specification](../spec/l0.md).
+
+## `textmark`
+
+A page shows a sentence, and somebody wants to know which entry of a
+catalog it is. The text carries its own name, in characters that are drawn
+as nothing:
+
+<!-- from: crates/lunarlight-textmark/src/lib.rs -->
+
+```rust
+use lunarlight_textmark::{mark, read};
+
+let marked = mark("Sign in failed", "auth.failed")?;
+assert_ne!(marked, "Sign in failed");
+
+let page = format!("Error: {marked}.");
+let reading = read(&page);
+assert_eq!(reading.plain(), "Error: Sign in failed.");
+let [found] = reading.marks() else { unreachable!() };
+assert_eq!(found.name(), "auth.failed");
+assert_eq!(&reading.plain()[found.plain()], "Sign in failed");
+assert!(found.is_whole());
+```
+
+Escaping, normalization, a trim and a change of case leave it as it was. A
+marker that was cut or changed is a fault, and never another name.
+
+See the [crate README](../../crates/lunarlight-textmark/README.md),
+[the spec](../spec/l0-text.md) and
+[`vectors/textmark`](../../vectors/textmark).
 
 ## `messageformat`
 

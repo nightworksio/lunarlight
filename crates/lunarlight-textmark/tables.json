@@ -1,0 +1,13 @@
+{
+  "ERRORS": {
+    "name_too_long": "a name is 4096 bytes at most",
+    "no_name": "a text is marked with a name, and this one is empty",
+    "part_out_of_place": "the parts to mark are in order, within the text and between its characters"
+  },
+  "FAULT_KINDS": [
+    "cut",
+    "changed",
+    "unstarted"
+  ],
+  "MOST_NAME": 4096
+}

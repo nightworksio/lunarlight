@@ -70,6 +70,7 @@ base = [
   "port",
   "rand",
   "said",
+  "textmark",
   "secret",
   "shown",
   "unicode",
@@ -288,6 +289,7 @@ oauth = [
 oci = ["dep:lunarlight-oci"]
 pace = ["dep:lunarlight-pace"]
 signin-mailer = ["dep:lunarlight-signin-mailer"]
+textmark = ["dep:lunarlight-textmark"]
 webhook-sender = ["dep:lunarlight-webhook-sender"]
 signin = [
   "dep:lunarlight-signin",
@@ -546,6 +548,7 @@ lunarlight-prose = { workspace = true, optional = true }
 lunarlight-signin-mailer = { workspace = true, optional = true }
 lunarlight-signin = { workspace = true, optional = true }
 lunarlight-mailer = { workspace = true, optional = true }
+lunarlight-textmark = { workspace = true, optional = true }
 lunarlight-workflow = { workspace = true, optional = true }
 lunarlight-sql = { workspace = true, optional = true }
 lunarlight-queue = { workspace = true, optional = true }

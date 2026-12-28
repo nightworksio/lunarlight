@@ -191,3 +191,35 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   through it, `vectors/secret/`, `vectors/codegen/scope/` and
   `vectors/url/wpt/host/` among them. The fuzz target
   `unicode_graphemes` holds the ends of any text to what they promise.
+
+## L0 `lunarlight-textmark`
+
+- A name put around a text so that nothing of it is seen, and the names a
+  text holds read back with where each is. `mark` writes it within the
+  white space the text begins and ends with, `mark_each` around each part
+  of a message that says one of several texts, and `read` finds every one
+  in whatever a page came to.
+- A marker is U+200C and then tag characters, the invisible twins of ASCII
+  from U+E0020 to U+E007E: `(`, the name, its check and `|` before a text;
+  `)`, the check and `|` after it. A byte of the name that is no ASCII
+  sign, or is a space or one of `()|%`, is `%` and two upper-case
+  hexadecimal digits. The check is OpenPGP's CRC-24 of the name, four
+  characters of base64url. The joiner keeps the tags from an emoji before
+  them, which would take them for its own, and a reader does not ask for
+  it.
+- An end closes the start nearest before it with the same check that is
+  not closed, so names nest, cross and repeat. One whose end is missing is
+  a `Mark` that goes on to the text's end and says so. A marker that is
+  `cut`, `changed` (its check is another name's, or the name is written
+  otherwise than `mark` writes it) or `unstarted` is a `Fault` with its
+  place, and names nothing. The tags of a flag, which a cancel ends, are
+  text.
+- HTML, XML, JSON, PO and YAML escape and give back both characters. NFC
+  and NFKC, a change of case, a trim and the folding of white space leave
+  them. A name of `n` ASCII signs adds `2n + 26` units of UTF-16 and one
+  grapheme, at the start of a text or a line. A line breaks where it did.
+  `ucfirst` and `::first-letter` find the marker first and do nothing.
+- A name is 1 to 4096 bytes. A text is read in one pass, whatever it
+  holds.
+- It names no crate and builds for both wasm32 targets. The TypeScript
+  package answers the same vectors with its own code.
