@@ -139,6 +139,7 @@ export const COMMIT_WORDS: readonly string[] = [
     'blame',
     'blob',
     'blobs',
+    'check-runs',
     'commit',
     'commits',
     'compare',

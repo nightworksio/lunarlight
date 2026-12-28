@@ -135,6 +135,11 @@ const SHORTEST = Math.min(
     ...Object.entries(KEY_PREFIXES).map(([prefix, { least }]) => prefix.length + least),
 );
 
+/** Whether `text` is, whole, written as a commit's hash is. */
+export function isACommit(text: string): boolean {
+    return text.length === COMMIT && /^[0-9a-f]*$/.test(text);
+}
+
 /** Whether `text` has the length of a key: most segments are a word or two, and are let go by it. */
 export function isLongEnough(text: string): boolean {
     return text.length >= SHORTEST;

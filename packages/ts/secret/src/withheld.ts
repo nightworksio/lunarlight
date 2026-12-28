@@ -2,7 +2,7 @@ import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/luna
 
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
-import { isLongEnough, readsAsKey } from './key.ts';
+import { isACommit, isLongEnough, readsAsKey } from './key.ts';
 import { Logins } from './logins.ts';
 import { isAKeyName, isSecret, namesACommit, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
@@ -32,12 +32,26 @@ interface Announced {
     readonly credential: boolean;
     /** That forty hexadecimal digits in it are a commit's hash. */
     readonly commit: boolean;
+    /** That it stands behind another that is shown, as a name behind its owner's does. */
+    readonly owned: boolean;
 }
 
-const NOTHING: Announced = { credential: false, commit: false };
+const NOTHING: Announced = { credential: false, commit: false, owned: false };
 
 /** The segments that are none: a client takes the last two out of a path. */
 const PASSED_OVER: ReadonlySet<string> = new Set(['', '.', '..']);
+
+/**
+ * What stands in front of the `@` in `standing` where a commit's hash follows it, as in
+ * `/actions/checkout@<hash>`, and otherwise all of it. After the name of a credential, forty
+ * hexadecimal digits are that credential, and what is in front may be one itself. It is asked of a
+ * segment behind another alone, as what none is in front of is a login as likely.
+ */
+function beforeACommit(standing: string): string {
+    const at = standing.lastIndexOf('@');
+    const name = standing.slice(0, Math.max(at, 0));
+    return name !== '' && isACommit(standing.slice(at + 1)) && !namesAKey(name) ? name : standing;
+}
 
 /**
  * Keeps a credential out of anything an operator is shown.
@@ -274,6 +288,7 @@ export class Withholder {
                     announced = {
                         credential: !keyed && namesAKey(standing),
                         commit: !keyed && namesACommit(standing),
+                        owned: !keyed,
                     };
                     return keyed ? this.withheldPiece(piece) : piece;
                 });
@@ -295,7 +310,7 @@ export class Withholder {
     private isKeyed(standing: string, announced: Announced): boolean {
         return (
             (announced.credential && !isAKeyName(standing)) ||
-            readsAsKey(standing, announced.commit) ||
+            readsAsKey(announced.owned ? beforeACommit(standing) : standing, announced.commit) ||
             (isLongEnough(standing) && withoutJwts(standing, this.marker) !== standing)
         );
     }
