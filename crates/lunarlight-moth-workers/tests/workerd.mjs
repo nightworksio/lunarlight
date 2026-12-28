@@ -376,6 +376,12 @@ try {
     }
     answer = await ask("/fired");
     check("the job due at a firing ran once, for the instant it was due at", (await answer.text()) === `tick ${due}`);
+    // A cron trigger of a job's own, which fires it alone and for its instant.
+    answer = await ask(`/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("0 3 * * *")}&time=${due + 90_000}`);
+    check("the firing of a job's own trigger runs", (await answer.text()) === "ok");
+    answer = await ask("/fired");
+    const own = await answer.text();
+    check(`a job with a trigger of its own is fired by it alone, not ${JSON.stringify(own)}`, own.endsWith(`nightly ${due + 90_000}`) && own.split("nightly").length === 2);
 
     // A queue: a message done, sent with no delay of its own, which the
     // queue's would hold it back; one tried again after the three seconds

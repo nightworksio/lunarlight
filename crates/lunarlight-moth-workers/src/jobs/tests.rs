@@ -70,6 +70,19 @@ fn app(failing: bool) -> App<Ran> {
     }
 }
 
+/// The trigger of every job that names no other.
+const EACH: &str = "* * * * *";
+
+/// What a firing of [`EACH`] for `milliseconds` runs, where no job names a
+/// trigger.
+async fn swept_by(app: &App<Ran>, milliseconds: f64, every: Duration) -> Result<usize, Unfired> {
+    let firing = Firing {
+        cron: EACH,
+        milliseconds,
+    };
+    fire(app, firing, &Crons::default(), every).await
+}
+
 fn ran(app: &App<Ran>) -> Vec<(String, SystemTime)> {
     app.context().lock().unwrap().clone()
 }
@@ -83,7 +96,7 @@ fn an_interval_s_instants_are_each_one_firing_s() {
     // 09:00 is one of its instants, and the firing after it runs nothing.
     for (minutes, count) in [(59, 0), (60, 1), (61, 0)] {
         assert_eq!(
-            answered(fire(&app, at(minutes), MINUTE)).unwrap(),
+            answered(swept_by(&app, at(minutes), MINUTE)).unwrap(),
             Ok(count)
         );
     }
@@ -93,8 +106,8 @@ fn an_interval_s_instants_are_each_one_firing_s() {
 #[test]
 fn a_firing_runs_each_job_due_since_the_last_for_the_instant_it_was_due() {
     let app = app(false);
-    assert_eq!(answered(fire(&app, at(5), MINUTE)).unwrap(), Ok(1));
-    assert_eq!(answered(fire(&app, at(6), MINUTE)).unwrap(), Ok(0));
+    assert_eq!(answered(swept_by(&app, at(5), MINUTE)).unwrap(), Ok(1));
+    assert_eq!(answered(swept_by(&app, at(6), MINUTE)).unwrap(), Ok(0));
     assert_eq!(ran(&app), [("sweep".to_owned(), instant_at(5))]);
 }
 
@@ -102,7 +115,7 @@ fn a_firing_runs_each_job_due_since_the_last_for_the_instant_it_was_due() {
 fn a_trigger_that_fires_less_often_runs_what_fell_due_between_in_order_of_instant_then_job() {
     let app = app(false);
     assert_eq!(
-        answered(fire(&app, at(15), Duration::from_mins(15))).unwrap(),
+        answered(swept_by(&app, at(15), Duration::from_mins(15))).unwrap(),
         Ok(4)
     );
     assert_eq!(
@@ -119,7 +132,7 @@ fn a_trigger_that_fires_less_often_runs_what_fell_due_between_in_order_of_instan
 #[test]
 fn a_job_that_fails_is_named_and_the_rest_still_run() {
     let app = app(true);
-    let unfired = answered(fire(&app, at(10), Duration::from_mins(10))).unwrap();
+    let unfired = answered(swept_by(&app, at(10), Duration::from_mins(10))).unwrap();
     assert_eq!(unfired, Err(Unfired::Failed(vec!["report".to_owned()])));
     assert_eq!(ran(&app).len(), 3);
     let shown = Unfired::Failed(vec!["report".to_owned(), "sweep".to_owned()]).to_string();
@@ -129,7 +142,7 @@ fn a_job_that_fails_is_named_and_the_rest_still_run() {
 #[test]
 fn a_firing_with_no_time_runs_no_job() {
     let app = app(false);
-    let unfired = answered(fire(&app, f64::NAN, MINUTE)).unwrap();
+    let unfired = answered(swept_by(&app, f64::NAN, MINUTE)).unwrap();
     assert_eq!(unfired, Err(Unfired::Untimed));
     assert_eq!(
         Unfired::Untimed.to_string(),
@@ -144,7 +157,7 @@ fn a_firing_near_the_epoch_reads_from_the_epoch() {
         .schedule("sweep", every("* * * * *"), kept)
         .unwrap();
     assert_eq!(
-        answered(fire(&app, 60_000.0, Duration::from_hours(1))).unwrap(),
+        answered(swept_by(&app, 60_000.0, Duration::from_hours(1))).unwrap(),
         Ok(1)
     );
 }
@@ -170,4 +183,66 @@ fn a_time_is_a_whole_number_of_milliseconds_from_the_epoch() {
     ] {
         assert_eq!(instant(none), None, "{none}");
     }
+}
+
+/// `report` fired by a trigger of its own at three each night, and `sweep` by
+/// the trigger of every minute.
+fn nightly(app: &App<Ran>) -> Crons {
+    let jobs = app.jobs().map(|(name, _)| name);
+    let crons = Crons::default().firing("0 3 * * *".to_owned(), "report", jobs);
+    crons.unwrap()
+}
+
+#[test]
+fn a_trigger_of_a_job_s_own_fires_it_alone_and_for_its_own_instant() {
+    let app = app(false);
+    let crons = nightly(&app);
+    // `sweep` is due at five past, and is not this trigger's to run.
+    let own = Firing {
+        cron: "0 3 * * *",
+        milliseconds: at(5),
+    };
+    assert_eq!(answered(fire(&app, own, &crons, MINUTE)).unwrap(), Ok(1));
+    assert_eq!(ran(&app), [("report".to_owned(), instant_at(5))]);
+}
+
+#[test]
+fn a_job_with_a_trigger_of_its_own_is_left_alone_by_the_trigger_of_the_rest() {
+    let app = app(false);
+    let crons = nightly(&app);
+    // Both are due at ten past by the schedules the application gave them.
+    let each = Firing {
+        cron: EACH,
+        milliseconds: at(10),
+    };
+    assert_eq!(answered(fire(&app, each, &crons, MINUTE)).unwrap(), Ok(1));
+    assert_eq!(ran(&app), [("sweep".to_owned(), instant_at(10))]);
+}
+
+#[test]
+fn two_jobs_of_one_trigger_run_in_the_order_they_were_named_though_one_fails() {
+    let app = app(true);
+    let jobs = || app.jobs().map(|(name, _)| name);
+    let crons = Crons::default().firing(EACH.to_owned(), "report", jobs());
+    let crons = crons.unwrap().firing(EACH.to_owned(), "sweep", jobs());
+    let each = Firing {
+        cron: EACH,
+        milliseconds: at(1),
+    };
+    let unfired = answered(fire(&app, each, &crons.unwrap(), MINUTE)).unwrap();
+    assert_eq!(unfired, Err(Unfired::Failed(vec!["report".to_owned()])));
+    let names: Vec<String> = ran(&app).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["report", "sweep"]);
+}
+
+#[test]
+fn a_trigger_is_named_for_a_job_there_is_and_for_each_once() {
+    let app = app(false);
+    let jobs = || app.jobs().map(|(name, _)| name);
+    let unknown = Crons::default().firing(EACH.to_owned(), "tidy", jobs());
+    let unknown = unknown.unwrap_err();
+    assert_eq!((unknown.kind(), unknown.name()), ("unknown", "tidy"));
+    let again = nightly(&app).firing("0 4 * * *".to_owned(), "report", jobs());
+    let again = again.unwrap_err();
+    assert_eq!((again.kind(), again.name()), ("repeated", "report"));
 }

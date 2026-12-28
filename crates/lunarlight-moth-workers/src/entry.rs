@@ -46,7 +46,7 @@ use crate::console::{Console, said};
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
 use crate::incoming::{Unread, head, upgrades};
-use crate::jobs::{fire, instant};
+use crate::jobs::{Firing, fire, instant};
 use crate::outgoing::Outgoing;
 use crate::sender::sent;
 use crate::settle::{Consuming, First, Settled, letters, thrown_by};
@@ -93,7 +93,8 @@ where
 }
 
 /// The Worker's `scheduled`: the jobs of the application that `build`
-/// makes that fell due since the trigger last fired, a poll of the queue the
+/// makes that name the trigger that fired, or else those that fell due since
+/// it last did, a poll of the queue the
 /// Worker keeps itself, where it has one, and then the work the
 /// application does once they have run, handed to `ctx`.
 ///
@@ -117,8 +118,12 @@ where
     let host = started(&env, &*erased(build))
         .await
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
-    let at = event.scheduled_time()?;
-    let fired = fire(host.app.as_ref(), at, host.every).await;
+    let cron = event.cron()?;
+    let firing = Firing {
+        cron: &cron,
+        milliseconds: event.scheduled_time()?,
+    };
+    let fired = fire(host.app.as_ref(), firing, &host.crons, host.every).await;
     let polled = polled(&host).await;
     afterwards(host.app.as_ref(), ctx);
     fired.map_err(|unfired| thrown(&unfired))?;

@@ -946,10 +946,12 @@ mod worker {
             .events("/rooms/{room}/stream", listen)?
             .socket("/echo", echo)?
             .keep_workflows(orders(orders_flow, Arc::clone(&db))?)
+            .schedule("nightly", every_five.clone(), tick)?
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
-        let served = answering(Worker::new(app))
+        let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
+        let served = answering(worker)
             .polling(table, 5)
             .dead_letters("DEAD")
             .forward("HELD", room_of)

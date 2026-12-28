@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
-use lunarlight_moth::{App, Hold, Log as _, StartError, Unheld, note_panics};
+use lunarlight_moth::{App, Hold, JobError, Log as _, StartError, Unheld, note_panics};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
@@ -21,7 +21,7 @@ use crate::connections::Connections;
 use crate::console::{Console, said};
 use crate::env::Env;
 use crate::gate::Gate;
-use crate::jobs::MINUTE;
+use crate::jobs::{Crons, MINUTE};
 use crate::objects::{Alarm, Answers, Calls};
 use crate::polling::Polling;
 use crate::settle::Marked;
@@ -35,6 +35,7 @@ use crate::settle::Marked;
 pub struct Worker<C, K: Hold = Unheld> {
     app: App<C, K>,
     every: Duration,
+    crons: Crons,
     once: Option<Box<dyn Marked>>,
     dead_letters: Option<String>,
     polled: Option<Polling>,
@@ -63,6 +64,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
         Self {
             app: app.random(SystemRandom).clock(SystemClock),
             every: MINUTE,
+            crons: Crons::default(),
             once: None,
             dead_letters: None,
             polled: None,
@@ -75,10 +77,37 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
 
     /// The same, its cron trigger firing every `every`: each firing runs
     /// the jobs that fell due since the one before it.
+    ///
+    /// It is the one trigger of every job that [`cron`](Self::cron) names no
+    /// other for: with two such, both would run what fell due.
     #[must_use]
     pub const fn every(mut self, every: Duration) -> Self {
         self.every = every;
         self
+    }
+
+    /// The same, `job` fired by the cron trigger written `cron` alone, for the
+    /// instant that trigger fires at: for a Worker whose cron expressions are
+    /// the choice of whoever deploys it, read from its settings.
+    ///
+    /// The schedule the application gave the job is then of no effect here.
+    /// Several jobs may name one trigger, and run in the order they were
+    /// named. `cron` is what the deployment writes under `triggers.crons`,
+    /// character for character, as the runtime says which fired by that text.
+    ///
+    /// ```ignore
+    /// // triggers.crons = ["* * * * *", "0 3 * * *"]
+    /// Worker::new(app).cron(settings.nightly, "tidy")?
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`JobError::Unknown`] where the application has no job of the name,
+    /// and [`JobError::Repeated`] where a trigger of its own fires it already.
+    pub fn cron(mut self, cron: impl Into<String>, job: &str) -> Result<Self, JobError> {
+        let jobs = self.app.jobs().map(|(name, _)| name);
+        self.crons = self.crons.firing(cron.into(), job, jobs)?;
+        Ok(self)
     }
 
     /// The same, each message of its queues done once by the marks `once`
@@ -172,6 +201,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
         Ok(Host {
             app: Box::new(app),
             every: self.every,
+            crons: self.crons,
             once: self.once,
             dead_letters: self.dead_letters,
             polled: self.polled,
@@ -199,6 +229,7 @@ pub(crate) struct Forward {
 pub(crate) struct Host {
     pub(crate) app: Box<dyn Application>,
     pub(crate) every: Duration,
+    pub(crate) crons: Crons,
     pub(crate) once: Option<Box<dyn Marked>>,
     pub(crate) dead_letters: Option<String>,
     pub(crate) polled: Option<Polling>,
