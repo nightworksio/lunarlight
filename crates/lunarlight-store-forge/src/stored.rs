@@ -32,6 +32,15 @@ pub(crate) fn foreign() -> StoreError {
     StoreError::foreign("a file at a key's path holds no write stamp: the store did not write it")
 }
 
+/// What stands at a key's path is longer than is read. The store writes no
+/// such file, so it is another's, or was written where more is read.
+pub(crate) fn too_long() -> StoreError {
+    StoreError::foreign(
+        "a file at a key's path is longer than an answer is read within: the store did not write \
+         it, or wrote it where the API's limits read more",
+    )
+}
+
 /// The value the file `content` holds, and its stamp.
 ///
 /// # Errors

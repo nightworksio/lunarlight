@@ -7,7 +7,7 @@ use lunarlight_store_forge::BranchKv;
 use lunarlight_testkit::FakeRandom;
 
 use crate::model::{BRANCH, Failing, Model};
-use crate::modelled::{FORGES, at, repository, store};
+use crate::modelled::{FORGES, at, repository, store, within};
 
 #[tokio::test]
 async fn a_listing_passes_over_what_another_wrote_and_names_it() {
@@ -38,6 +38,36 @@ async fn a_listing_passes_over_what_another_wrote_and_names_it() {
         let refused = kv.list(&[]).await.unwrap_err();
         assert_eq!(refused.failed(), FailedKind::Foreign, "{forge:?}");
         assert_eq!(kv.keys(&[]).await.unwrap().len(), 4, "{forge:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_file_longer_than_is_read_is_passed_over_and_keeps_no_other_from_being_listed() {
+    for forge in FORGES {
+        let repository = within(&repository(forge, 100), 20_000);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        for name in ["a", "c"] {
+            kv.set_if(&at(name), b"1".to_vec(), None).await.unwrap();
+        }
+        let planted = vec![b'x'; 20_000];
+        model.put("state/kv/_b/value", &planted);
+        let listing = kv.listing(&[]).await.unwrap();
+        let keys: Vec<Vec<String>> = listing.pairs.into_iter().map(|pair| pair.key).collect();
+        assert_eq!(keys, [at("a"), at("c")], "{forge:?}");
+        assert_eq!(listing.passed, [at("b")], "{forge:?}");
+        let refused = kv.get(&at("b")).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Foreign, "{forge:?}");
+        assert!(refused.reason().contains("longer than"), "{forge:?}");
+        assert_eq!(
+            kv.list(&[]).await.unwrap_err().failed(),
+            FailedKind::Foreign
+        );
+        // It is written over by nothing.
+        let written = kv.set_if(&at("b"), b"1".to_vec(), None).await;
+        assert_eq!(written.unwrap_err().failed(), FailedKind::Foreign);
+        assert_eq!(model.file("state/kv/_b/value").unwrap(), planted);
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
     }
 }

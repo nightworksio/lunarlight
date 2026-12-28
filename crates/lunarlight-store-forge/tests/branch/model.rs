@@ -105,6 +105,8 @@ struct State {
     pending: BTreeMap<String, (String, Option<String>, String)>,
     /// How many trees and commits it made.
     made: u64,
+    /// Whether the token may read the repository and not write it.
+    read_only: bool,
     /// The status each query of a GraphQL API is refused with.
     refusing_graphql: Option<u16>,
     /// The file that is gone once the next tree is listed.
@@ -201,6 +203,11 @@ impl Model {
     /// Answers the next request with `failing`, after those already failing.
     pub fn failing(&self, failing: Failing) {
         self.state().failing.push_back(failing);
+    }
+
+    /// Lets the token read the repository and not write it.
+    pub fn read_only(&self) {
+        self.state().read_only = true;
     }
 
     /// Refuses each query of a GraphQL API with `status`, or none.
@@ -323,6 +330,11 @@ impl Model {
         if request.method != Method::Get && state.ending.is_some_and(|end| state.commits >= end) {
             return Ok(answer(503, &json!({"message": "Service Unavailable"})));
         }
+        let written = request.method != Method::Get && !below.ends_with("/graphql");
+        if state.read_only && written {
+            let said = "Resource not accessible by personal access token";
+            return Ok(answer(403, &json!({ "message": said })));
+        }
         let (path, query) = below.split_once('?').unwrap_or((&below, ""));
         let query: BTreeMap<String, String> = Form::read(query.as_bytes(), Limits::new())
             .unwrap()
@@ -353,7 +365,9 @@ impl Model {
 
 impl Http for Model {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        let answer = self.answer(&request);
+        // A client reads no more of a body than the request says.
+        let most = request.most.unwrap_or(usize::MAX);
+        let answer = self.answer(&request).map(|answer| answer.within(most));
         async move {
             a_turn().await;
             answer

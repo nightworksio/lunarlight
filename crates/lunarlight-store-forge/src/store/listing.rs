@@ -25,8 +25,8 @@ pub struct Listing {
     /// Each key longer than the prefix that holds a value, and its value.
     pub pairs: Vec<Pair>,
     /// Each key longer than the prefix at whose path something else
-    /// stands: a file with no write stamp, or a link, a directory or a
-    /// submodule where the file would be. The store reads none of it as a
+    /// stands: a file with no write stamp or longer than is read, or a
+    /// link, a directory or a submodule where the file would be. The store reads none of it as a
     /// value and writes over none of it, until it is moved away.
     pub passed: Vec<Vec<String>>,
 }
@@ -281,7 +281,11 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// # Errors
     ///
     /// As [`standing`](Self::standing).
-    async fn standing_from(&self, prefix: &[String], least: usize) -> Result<Standing, StoreError> {
+    pub(super) async fn standing_from(
+        &self,
+        prefix: &[String],
+        least: usize,
+    ) -> Result<Standing, StoreError> {
         let below = directory(&self.root, prefix);
         let entries = match self.listed_at().await? {
             Some(at) => {

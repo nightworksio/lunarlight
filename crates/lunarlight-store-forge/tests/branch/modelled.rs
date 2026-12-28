@@ -1,12 +1,14 @@
 //! The store against the model of the forges in `model.rs`.
 
+use std::error::Error as _;
+
 use lunarlight_forge::{
     Api, Change, Forge, Limits, MOST_CHANGED, Repository, Revision, Token, public_api, run,
 };
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, Pair, StoreError, Versionstamp};
-use lunarlight_store_forge::BranchKv;
+use lunarlight_store_forge::{BranchKv, Moving, NoBranch};
 use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 
@@ -21,6 +23,13 @@ pub(crate) fn repository(forge: Forge, page: usize) -> Repository {
         .limits(Limits::default().page(page))
         .repository("acme/app")
         .unwrap()
+}
+
+/// The same `repository`, each answer read within `most` bytes.
+pub(crate) fn within(repository: &Repository, most: usize) -> Repository {
+    let limits = Limits::default().answer(most);
+    let api = repository.api().clone().limits(limits);
+    api.repository(repository.path()).unwrap()
 }
 
 /// The store below `state/kv` of the model's branch.
@@ -253,11 +262,16 @@ async fn a_write_on_a_branch_that_is_not_there_is_refused() {
         assert_eq!(kv.list(&[]).await.unwrap(), Vec::new());
         let refused = kv.set_if(&key, b"1".to_vec(), None).await.unwrap_err();
         assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(NoBranch::caused(&refused), "{forge:?}");
+        assert_eq!(NoBranch.kind(), "no_branch");
         assert!(
             refused.reason().contains("branch is not there"),
             "{}",
             refused.reason()
         );
+        assert_eq!(refused.source().unwrap().to_string(), refused.reason());
+        let another = kv.set_if(&[], b"1".to_vec(), None).await.unwrap_err();
+        assert!(!NoBranch::caused(&another), "{forge:?}");
         let refused = kv
             .delete_if(&key, Versionstamp("s".to_owned()))
             .await
@@ -318,6 +332,51 @@ async fn a_file_another_wrote_at_a_key_s_path_is_refused() {
             refused
         );
         assert_eq!(model.file("state/kv/_a/value").unwrap(), b"by hand");
+    }
+}
+
+#[tokio::test]
+async fn a_value_is_written_only_where_it_could_be_read_back() {
+    for forge in FORGES {
+        // 43 bytes of file are 60 of base64, a line end of GitHub's for each
+        // thirty, 32 times the 17 bytes of its path, and 4096 beside it.
+        let most = 60 + 2 + 32 * 17 + 4096;
+        let value = b"ten bytes.".to_vec();
+        let whole = repository(forge, 100);
+        let model = Model::new(&whole);
+        let short = store(&model, within(&whole, most - 1));
+        let pair = |value: &[u8]| Pair {
+            key: at("a"),
+            value: value.to_vec(),
+        };
+        for refused in [
+            short.set_if(&at("a"), value.clone(), None).await.err(),
+            short.import(vec![pair(&value)]).await.err(),
+            short.moving(vec![Moving::new(pair(&value))]).await.err(),
+            short.creating(Change::new("m"), &at("a"), &value).err(),
+        ] {
+            let refused = refused.unwrap();
+            assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
+            assert!(refused.reason().contains("read back"), "{forge:?}");
+        }
+        assert_eq!(model.asked(), Vec::<String>::new(), "{forge:?}");
+        let kv = store(&model, within(&whole, most));
+        let made = kv.set_if(&at("a"), value.clone(), None).await.unwrap();
+        assert!(made.is_some(), "{forge:?}");
+        assert_eq!(kv.get(&at("a")).await.unwrap().unwrap().value, value);
+        // The longest there is room for is read back whole.
+        let kv = store(&model, within(&whole, 40_000));
+        let mut longest = 0;
+        for many in (20_000..40_000).step_by(100) {
+            let value = vec![0xff; many];
+            let key = at(&many.to_string());
+            if kv.set_if(&key, value.clone(), None).await.is_err() {
+                break;
+            }
+            assert_eq!(kv.get(&key).await.unwrap().unwrap().value, value);
+            longest = many;
+        }
+        assert!((25_000..30_000).contains(&longest), "{forge:?} {longest}");
     }
 }
 

@@ -149,6 +149,15 @@ impl State {
         if let Some(refused) = self.before_write() {
             return Some(refused);
         }
+        if self.read_only {
+            let said = "Resource not accessible by personal access token";
+            let error =
+                json!({"type": "FORBIDDEN", "path": ["createCommitOnBranch"], "message": said});
+            return Some(answer(
+                200,
+                &json!({"data": {"createCommitOnBranch": null}, "errors": [error]}),
+            ));
+        }
         let stale = input.get("expectedHeadOid")?.as_str()? != self.head();
         if stale || self.busy > 0 {
             self.busy = self.busy.saturating_sub(1);

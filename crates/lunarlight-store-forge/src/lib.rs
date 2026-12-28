@@ -65,6 +65,14 @@
 //! too; [`BranchKv::listing`] answers every value beside it, and names the
 //! keys it passed over.
 //!
+//! A file longer than an answer is read within is one of those, so none that
+//! is planted at a key's path keeps the rest from being listed; and a value
+//! that could not be read back for its length is refused before it is
+//! written.
+//!
+//! A write on a branch that is not there is refused, and [`NoBranch`] tells
+//! it from every other refusal.
+//!
 //! A caller that kept values in files of its own form moves them in with
 //! [`BranchKv::moving`]: each value is made in the commit that removes its
 //! old files, at most `lunarlight-forge`'s
@@ -109,8 +117,10 @@
 #![forbid(unsafe_code)]
 
 mod key;
+mod no_branch;
 mod remembered;
 mod store;
 mod stored;
 
+pub use no_branch::NoBranch;
 pub use store::{BranchKv, Listing, Moved, Moving};

@@ -9,8 +9,9 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::key::{mark, path, taken};
+use crate::no_branch::NoBranch;
 use crate::remembered::Remembered;
-use crate::stored::{drawn, foreign, read, written};
+use crate::stored::{STAMP, drawn, foreign, read, too_long, written};
 
 mod listing;
 mod moving;
@@ -27,6 +28,14 @@ const MOST_TRIES: usize = 5;
 
 /// The message of each commit a write makes, where the caller names none.
 const MESSAGE: &str = "Write the stored values";
+
+/// How many bytes an answer that holds a file is taken to hold beside it, at
+/// most: its shas, its links and its headers' worth of members.
+const BESIDE: usize = 4096;
+
+/// How many times over an answer is taken to hold a file's path, at most:
+/// alone and in each of its links, where each byte may be escaped in three.
+const PATHS: usize = 32;
 
 /// What names the commit of each write of a key.
 type Naming = Box<dyn Fn(&[String]) -> String + Send + Sync>;
@@ -70,8 +79,12 @@ struct Held {
 /// or answers a file that is not text, or not whole. [`keys`](Kv::keys)
 /// reads the tree alone.
 ///
-/// A file another wrote at a key's path is refused as
-/// [`Foreign`](lunarlight_store::FailedKind::Foreign), and a
+/// A value is kept where an answer of the API's [`Limits`] holds its file
+/// written in base64, some 6 MB of the 8 MB they read as they are, and a
+/// longer one is refused before it is written.
+///
+/// A file another wrote at a key's path, one longer than is read among them,
+/// is refused as [`Foreign`](lunarlight_store::FailedKind::Foreign), and a
 /// [`listing`](BranchKv::listing) passes over it and names its key; one
 /// anywhere else in the branch is passed over by both.
 ///
@@ -260,8 +273,13 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let file = match run(flow, &self.http).await {
             Ok(Some(file)) => file,
             Ok(None) => return Ok(None),
-            Err(error) if matches!(error.reason(), Kind::NotAFile) => return Err(foreign()),
-            Err(error) => return Err(failed(error)),
+            Err(error) => {
+                return Err(match error.reason() {
+                    Kind::NotAFile => foreign(),
+                    Kind::TooLong => too_long(),
+                    _ => failed(error),
+                });
+            }
         };
         let revision = file.revision().clone();
         Ok(Some((read(file.into_content())?, revision)))
@@ -272,8 +290,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// # Errors
     ///
-    /// Where it is not there and the store does not make it, it cannot be
-    /// made, or the forge does not answer.
+    /// As [`NoBranch`] where it is not there and the store does not make it;
+    /// and where it cannot be made, or the forge does not answer.
     async fn found(&self) -> Result<(), StoreError> {
         if self.found.load(Ordering::Acquire) {
             return Ok(());
@@ -283,9 +301,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         } else {
             let flow = self.repository.branch(&self.branch).map_err(failed)?;
             if run(flow, &self.http).await.map_err(failed)?.is_none() {
-                return Err(StoreError::refused(
-                    "the store's branch is not there, or the token is not shown it",
-                ));
+                return Err(NoBranch::refused());
             }
         }
         self.found.store(true, Ordering::Release);
@@ -317,6 +333,32 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             }
             Err(error) => Err(failed(error)),
         }
+    }
+
+    /// Whether the store could read `value` back once it is written at
+    /// `path`.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge's answer that holds its file would be longer than the
+    /// API reads: the store would take the file for another's.
+    fn fits(&self, path: &str, value: &[u8]) -> Result<(), StoreError> {
+        let file = value.len().saturating_add(STAMP).saturating_add(1);
+        // Base64 is four bytes for three, and GitHub ends a line, in two
+        // bytes of JSON, after every sixty.
+        let encoded = file.div_ceil(3).saturating_mul(4);
+        let answer = encoded
+            .saturating_add(encoded.div_ceil(30))
+            .saturating_add(path.len().saturating_mul(PATHS))
+            .saturating_add(BESIDE);
+        let most = self.repository.api().read_within().most_answer();
+        if answer > most {
+            return Err(StoreError::refused(format_args!(
+                "the value is longer than could be read back within the {most} bytes of an \
+                 answer: raise the API's limits"
+            )));
+        }
+        Ok(())
     }
 
     /// `change`, which writes the value at `path`, with the marks it
@@ -483,6 +525,7 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
         let path = path(&self.root, key)?;
+        self.fits(&path, &value)?;
         let message = self.message_of(key)?;
         self.tried(&path, false, |held| {
             let change = Change::new(&message);

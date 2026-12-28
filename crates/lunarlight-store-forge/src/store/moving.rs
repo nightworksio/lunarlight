@@ -5,10 +5,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use lunarlight_forge::{Change, Error, Forge, MOST_CHANGED, Revision, run};
+use lunarlight_forge::{Change, Error, Forge, Kind, MOST_CHANGED, Revision, run};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Pair, Stamped, StoreError, Versionstamp};
 
 use super::listing::{self, Found, Listed};
 use super::{BranchKv, conflicting, failed};
@@ -77,6 +77,19 @@ pub enum Moved {
 /// that is not the branch, or nothing where it is not the store's.
 type Kept = BTreeMap<Vec<String>, Option<(Stamped, Option<String>)>>;
 
+/// The parts every one of `keys` begins with, none where there is no key: a
+/// tree read below them lists each, and no more of the branch than it must.
+fn shared<'k>(mut keys: impl Iterator<Item = &'k [String]>) -> &'k [String] {
+    let first = keys.next().unwrap_or_default();
+    keys.fold(first, |shared, key| {
+        let same = shared
+            .iter()
+            .zip(key)
+            .take_while(|(one, other)| one == other);
+        shared.get(..same.count()).unwrap_or_default()
+    })
+}
+
 /// The values one commit makes, before it is made.
 struct Batch {
     change: Change,
@@ -95,7 +108,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// # Errors
     ///
     /// Where `key` has no part, or its path is longer than a file's may be,
-    /// and where the host has no randomness to give, which may pass.
+    /// or the value is longer than could be read back, and where the host has
+    /// no randomness to give, which may pass.
     pub fn creating(
         &self,
         change: Change,
@@ -103,6 +117,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         value: &[u8],
     ) -> Result<(Change, Versionstamp), StoreError> {
         let path = path(&self.root, key)?;
+        self.fits(&path, value)?;
         let stamp = drawn(&self.random)?;
         let change = change.create(&path, written(&stamp, value));
         let change = self.marked(change, &path, None, Some(stamp.as_str()));
@@ -120,8 +135,10 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// # Errors
     ///
     /// Before anything is written, where a key is given twice, has no part
-    /// or a path longer than a file's may be, or the store holds more
-    /// than a tree is read of, as [`keys`](Kv::keys) is refused. Where
+    /// or a path longer than a file's may be, a value is longer than could be
+    /// read back, or the store holds more
+    /// below the parts all the keys begin with than a tree is read of, as
+    /// [`keys`](lunarlight_store::Kv::keys) is refused. Where
     /// the forge refuses a commit, as where another wrote a key the import
     /// makes while it ran, it is unavailable, and the commits before it
     /// stand.
@@ -130,15 +147,25 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// requests each, and where the token may not use it through its REST
     /// API, in two for each file and a few more. The store reads what it
     /// imported right after, though the branch still answers without it.
+    /// A token that may not write is refused after a few requests, whatever
+    /// the values.
     pub async fn import(&self, pairs: Vec<Pair>) -> Result<Vec<Option<Versionstamp>>, StoreError> {
         let mut paths = BTreeSet::new();
         for pair in &pairs {
-            if !paths.insert(path(&self.root, &pair.key)?) {
+            let path = path(&self.root, &pair.key)?;
+            self.fits(&path, &pair.value)?;
+            if !paths.insert(path) {
                 return Err(StoreError::refused("a key is imported twice"));
             }
         }
+        if pairs.is_empty() {
+            return Ok(Vec::new());
+        }
         self.found().await?;
-        let held: BTreeSet<Vec<String>> = self.keys(&[]).await?.into_iter().collect();
+        let shared = shared(pairs.iter().map(|pair| pair.key.as_slice()));
+        let standing = self.standing_from(shared, shared.len()).await?;
+        let written = standing.files.into_iter().map(|listed| listed.key);
+        let held: BTreeSet<Vec<String>> = written.chain(standing.others).collect();
         let mut stamps = Vec::with_capacity(pairs.len());
         let mut batch = self.batch();
         for pair in pairs {
@@ -172,7 +199,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// the old files wrote them after a move, neither is touched and the
     /// answer is [`Moved::Other`]. A caller that keeps the store's value
     /// moves that one with the same old files, which removes them; one that
-    /// keeps the old one writes it with [`set_if`](Kv::set_if), and moves
+    /// keeps the old one writes it with [`set_if`](lunarlight_store::Kv::set_if), and moves
     /// it then.
     ///
     /// Each old file is compared with the revision it was read at, and one
@@ -193,9 +220,11 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Before anything is written, where a key or an old file is given
     /// twice, a key has no part or a path longer than a file's may be, an
-    /// old file's path is no file's or is one the store keeps for its own,
+    /// old file's path is no file's or is one the store keeps for its own, a
+    /// value is longer than could be read back,
     /// a value and its old files are more than one commit takes, or the
-    /// store holds more than a tree is read of. Where the forge refuses a
+    /// store holds more below the parts all the keys begin with than a tree
+    /// is read of. Where the forge refuses a
     /// commit, as where an old file was written since it was read, it is
     /// unavailable, and the commits before it stand: the caller reads the
     /// old files again and moves what they hold. A move that fails is not
@@ -203,6 +232,9 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// every value.
     pub async fn moving(&self, moves: Vec<Moving>) -> Result<Vec<Moved>, StoreError> {
         self.movable(&moves)?;
+        if moves.is_empty() {
+            return Ok(Vec::new());
+        }
         self.found().await?;
         let mut held = self.held_of(&moves).await?;
         let mut answers = Vec::with_capacity(moves.len());
@@ -245,7 +277,9 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     fn movable(&self, moves: &[Moving]) -> Result<(), StoreError> {
         let mut paths = BTreeSet::new();
         for Moving { pair, old } in moves {
-            if !paths.insert(path(&self.root, &pair.key)?) {
+            let new = path(&self.root, &pair.key)?;
+            self.fits(&new, &pair.value)?;
+            if !paths.insert(new) {
                 return Err(StoreError::refused("a key is moved to twice"));
             }
             for (path, _) in old {
@@ -271,9 +305,14 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// What stands at the key of each of `moves` that holds anything: the
     /// value and the commit it was read at, where that is not the branch,
     /// or nothing where it is not a value of the store's.
+    ///
+    /// The tree of the parts the keys share is read, and not the store's: a
+    /// caller that moves its values some at a time reads the rest of the
+    /// store at none of them.
     async fn held_of(&self, moves: &[Moving]) -> Result<Kept, StoreError> {
         let keys: BTreeSet<&[String]> = moves.iter().map(|one| one.pair.key.as_slice()).collect();
-        let listing::Standing { files, others } = self.standing(&[]).await?;
+        let shared = shared(keys.iter().copied());
+        let listing::Standing { files, others } = self.standing_from(shared, shared.len()).await?;
         let files: Vec<Listed> = files
             .into_iter()
             .filter(|listed| keys.contains(listed.key.as_slice()))
@@ -305,7 +344,14 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 .repository
                 .file(at.unwrap_or(&self.branch), &path)
                 .map_err(failed)?;
-            if run(file, &self.http).await.map_err(failed)?.is_some() {
+            // What is there and is not read as a file was written since: it
+            // stands, and the commit that removes it is refused.
+            let stands = match run(file, &self.http).await {
+                Ok(file) => file.is_some(),
+                Err(error) if matches!(error.reason(), Kind::NotAFile | Kind::TooLong) => true,
+                Err(error) => return Err(failed(error)),
+            };
+            if stands {
                 left.push((path, revision));
             }
         }

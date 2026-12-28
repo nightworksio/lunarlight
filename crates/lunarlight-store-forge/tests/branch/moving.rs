@@ -3,10 +3,10 @@
 
 use lunarlight_forge::{Forge, MOST_CHANGED, Revision};
 use lunarlight_store::{FailedKind, Kv as _, Pair};
-use lunarlight_store_forge::{Moved, Moving};
+use lunarlight_store_forge::{Moved, Moving, NoBranch};
 
-use crate::model::Model;
-use crate::modelled::{FORGES, at, repository, store};
+use crate::model::{Failing, Model};
+use crate::modelled::{FORGES, at, repository, store, within};
 
 /// As many pairs as `many`, each of a key and a value of its own.
 fn pairs(many: usize) -> Vec<Pair> {
@@ -28,12 +28,119 @@ async fn a_commit_of_many_values_on_github_is_two_requests() {
         model.asked(),
         [
             "GET /branches/state",
-            "GET /git/trees/state:state/kv?recursive=1",
+            "GET /git/trees/state:state/kv/_k?recursive=1",
             "POST https://api.github.com/graphql",
             "POST https://api.github.com/graphql",
         ]
     );
     assert_eq!(model.strays(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_token_that_may_not_write_is_refused_after_a_few_requests() {
+    // Refused by the GraphQL API's mutation, and where it answers no query.
+    for refusing in [None, Some(403)] {
+        let repository = repository(Forge::GitHub, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        model.refusing_graphql(refusing);
+        model.read_only();
+        let refused = kv.import(pairs(100)).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{refusing:?}");
+        assert!(!NoBranch::caused(&refused), "{refusing:?}");
+        // The branch, the tree, the query and any mutation, the branch
+        // again and the first blob.
+        let most = if refusing.is_none() { 6 } else { 5 };
+        assert_eq!(model.asked().len(), most, "{refusing:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{refusing:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_move_and_an_import_read_the_tree_of_what_their_keys_share_alone() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let pair = |parts: &[&str]| Pair {
+            key: parts.iter().map(|&part| part.to_owned()).collect(),
+            value: b"1".to_vec(),
+        };
+        let held = pair(&["a", "x"]);
+        kv.set_if(&held.key, b"1".to_vec(), None).await.unwrap();
+        for (pairs, tree) in [
+            (vec![held.clone(), pair(&["a", "y"])], "state/kv/_a"),
+            // One key is read below itself, what it holds among it.
+            (vec![held.clone()], "state/kv/_a/_x"),
+            // One that begins the others is shared by them.
+            (vec![pair(&["a", "x", "z"]), held.clone()], "state/kv/_a/_x"),
+            (vec![pair(&["b"]), held.clone()], "state/kv"),
+        ] {
+            let trees = |model: &Model| {
+                let mut asked = model.asked();
+                asked.retain(|asked| asked.contains("/tree"));
+                asked
+            };
+            let before = trees(&model).len();
+            let moves = pairs.iter().cloned().map(Moving::new).collect();
+            let answers = kv.moving(moves).await.unwrap();
+            assert_eq!(counted(&answers).1, 1, "{forge:?} {tree}");
+            let ends = match forge {
+                Forge::GitHub => format!("/git/trees/state:{tree}?recursive=1"),
+                Forge::Forgejo => format!(":{tree}?recursive=true&per_page=100"),
+                Forge::GitLab => format!("path={}&", tree.replace('/', "%2F")),
+            };
+            assert!(trees(&model)[before].contains(&ends), "{forge:?} {tree}");
+            // Each is there from the move, and left as it is.
+            let before = trees(&model).len();
+            let stamps = kv.import(pairs.clone()).await.unwrap();
+            assert_eq!(stamps, vec![None; pairs.len()], "{forge:?} {tree}");
+            assert!(trees(&model)[before].contains(&ends), "{forge:?} {tree}");
+        }
+        let asked = model.asked().len();
+        assert_eq!(kv.import(Vec::new()).await.unwrap(), Vec::new());
+        assert_eq!(kv.moving(Vec::new()).await.unwrap(), Vec::new());
+        assert_eq!(model.asked().len(), asked, "{forge:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_move_leaves_a_key_and_an_old_file_that_became_longer_than_is_read() {
+    for forge in FORGES {
+        let repository = within(&repository(forge, 100), 40_000);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let moves = kept(&model, 2);
+        model.put(&new_of(0), &vec![b'x'; 40_000]);
+        let answers = kv.moving(moves.clone()).await.unwrap();
+        assert_eq!(answers[0], Moved::Other, "{forge:?}");
+        assert!(model.file(&old_of(0)).is_some(), "{forge:?}");
+        // Moved, its old file written again by a program that knows no other.
+        for planted in ["100644", "120000"] {
+            model.put(
+                &old_of(1),
+                &vec![b'x'; if planted == "100644" { 40_000 } else { 4 }],
+            );
+            model.mode(&old_of(1), planted);
+            let again = kv.moving(moves[1..].to_vec()).await.unwrap_err();
+            assert_eq!(again.failed(), FailedKind::Unavailable, "{forge:?}");
+            assert!(model.file(&old_of(1)).is_some(), "{forge:?}");
+        }
+        // One that the forge does not show is not taken for one that stands.
+        let before = model.asked().len();
+        kv.moving(moves[1..].to_vec()).await.unwrap_err();
+        let old = old_of(1);
+        let name = old.rsplit('/').next().unwrap();
+        let asked = model.asked().split_off(before);
+        let read = |asked: &String| asked.starts_with("GET ") && asked.contains(name);
+        for _ in 0..asked.iter().position(read).unwrap() {
+            model.failing(Failing::Pass);
+        }
+        model.failing(Failing::Answer(403, "{}", &[]));
+        let refused = kv.moving(moves[1..].to_vec()).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
+    }
 }
 
 #[tokio::test]
