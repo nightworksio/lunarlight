@@ -92,13 +92,15 @@ impl Explain for Kind {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, REPAIR, SPLIT, UNCHANGED, UNREAD};
-
     use super::*;
     use crate::{Error, Limits, Options, read};
 
     const BEYOND: &str = "The YAML says more than this application reads.";
-    const LARGER: &str = file::larger(Held::ReadAndWritten);
+    const REPAIR: &str = "Check the file at that line, or ask for a copy that is whole.";
+    const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
+    const UNCHANGED: &str = "The file was left as it was.";
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads or writes.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
