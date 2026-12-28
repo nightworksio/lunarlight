@@ -41,23 +41,32 @@ export const WITHHELD_HEADERS: ReadonlySet<string> = new Set(['openticket-identi
 
 /**
  * Words of a header's name that say its value is a credential, beside those that name one anywhere,
- * `token` and `key` among them.
+ * `token` and `key` among them. A number at the end of a word is none of it: `Session1` is a
+ * session.
  */
 export const CREDENTIAL_HEADER_WORDS: readonly string[] = [
     'assertion',
     'auth',
     'cookie',
+    'csrf',
     'jwt',
+    'mfa',
     'otp',
+    'phpsessid',
     'session',
     'sessionid',
+    'sid',
+    'signature',
     'ticket',
+    'totp',
+    'xsrf',
 ];
 
 /**
- * Words of a header's name that say its value is a number, a time or a choice about the credential
- * that is named in front of them, as those of `X-Token-Count` and `X-Token-Expires` do. In front of
- * the credential's name they say nothing of it: the value of `X-Reset-Token` is a token.
+ * Last words of a header's name that say its value is a number, a time or a choice about the
+ * credential that is named in front of them, as those of `X-Token-Count` and `X-Token-Expires` do.
+ * In front of the credential's name they say nothing of it, as the value of `X-Reset-Token` is a
+ * token, and nor do they in front of another word: that of `X-Token-Reset-Code` is a code.
  */
 export const OPEN_WORDS: readonly string[] = [
     'algorithm',
@@ -68,8 +77,14 @@ export const OPEN_WORDS: readonly string[] = [
     'ratelimit',
     'remaining',
     'reset',
+    'status',
+    'timestamp',
+    'type',
     'used',
 ];
+
+/** What may stand behind one of {@link OPEN_WORDS} and say no more, as in `X-Token-Expires-At`. */
+export const OPEN_ENDS: readonly string[] = ['after', 'at', 'in', 'on'];
 
 /**
  * The schemes an `Authorization` is written in: those that are registered, and those that real
@@ -126,19 +141,31 @@ export const PROTOCOL_NAMES: readonly string[] = [
 ];
 
 /**
- * The keys that open nothing, as a header's name writes them: the name of a request, of what a cache
- * holds, of a handshake's nonce, and a key that is published. The choice about credentials of a
- * request across origins is one of them. A name is read cut where its capitals cut it, and
- * `WebSocket` is.
+ * What opens nothing though a word of it names a credential, as a header's name writes it, by its
+ * whole words: the name of a request, of what a cache holds, of a key and of a handshake's nonce, a
+ * key that is published or sorted by, how many tokens a model reads and writes, what a signature
+ * covers, and a vendor. The choice about credentials of a request across origins is one of them. A
+ * name is read cut where its capitals cut it, and `WebSocket` is.
  */
 export const OPEN_KEYS: readonly string[] = [
+    'accept-signature',
     'access-control-allow-credentials',
+    'auth0',
     'cache-key',
+    'completion-tokens',
     'idempotency-key',
+    'input-tokens',
+    'key-id',
+    'max-tokens',
+    'output-tokens',
+    'prompt-tokens',
     'public-key',
     'sec-web-socket-key',
     'sec-websocket-key',
+    'signature-input',
+    'sort-key',
     'surrogate-key',
+    'total-tokens',
 ];
 
 /** Headers whose value is a URL, beside those {@link ADDRESS_LAST_WORDS} tells. */
@@ -168,47 +195,85 @@ export function carriesCredential(name: string): boolean {
  * Whether what shows the header `name` withholds its value: it {@link carriesCredential}, or its
  * name says that it does, as one of {@link WITHHELD_HEADERS} or by a word of it, whole, as a path's
  * segment says it or as one of {@link CREDENTIAL_HEADER_WORDS} does: each vendor names its own. The
- * few keys that open nothing, such as `Idempotency-Key`, are {@link OPEN_KEYS}, and so is what one
- * of {@link OPEN_WORDS} after the last such word says is no credential, and a number of `tokens` a
- * limit of a rate counts, as `X-RateLimit-Remaining-Tokens` does.
+ * few names that open nothing, such as `Idempotency-Key`, are {@link OPEN_KEYS}, and so is what one
+ * of {@link OPEN_WORDS} at the end says is no credential, and a number of `tokens` a limit of a rate
+ * counts, as `X-RateLimit-Remaining-Tokens` does.
  */
 export function withholdsHeader(name: string): boolean {
     const whole = spelled(name);
-    const own = cut(name);
-    const rated = /rate-?limit/.test(own);
-    const words = OPEN_KEYS.reduce((left, open) => left.replaceAll(open, ''), own).split('-');
-    const says = words.findLastIndex(
-        (word) =>
-            !(rated && word === 'tokens') &&
-            (namesAKey(word) || CREDENTIAL_HEADER_WORDS.includes(word.replace(/s$/, ''))),
-    );
     return (
-        CREDENTIAL_HEADERS.has(whole) ||
-        WITHHELD_HEADERS.has(whole) ||
-        authorizes(own) ||
-        (says !== -1 && !words.slice(says).some((word) => OPEN_WORDS.includes(word)))
+        CREDENTIAL_HEADERS.has(whole) || WITHHELD_HEADERS.has(whole) || cuts(name).some(namesOne)
     );
+}
+
+/** Whether a word of `name`, as one of its {@link cuts} writes it, says that it is a credential. */
+function namesOne(name: string): boolean {
+    const rated = /rate-?limit/.test(name);
+    const words = name.split('-').filter((word) => word !== '');
+    const open = openPlaces(words);
+    const says = words.some((_, at) => !open.has(at) && saysCredential(words, at, rated));
+    return authorizes(name) || (says && !endsOpen(words));
+}
+
+/**
+ * Whether the word at `at` of `words`, a header's name, names a credential. A limit of a rate counts
+ * `tokens`, but for those that are named, as access tokens are.
+ */
+function saysCredential(words: readonly string[], at: number, rated: boolean): boolean {
+    const word = String(words[at]);
+    if (rated && word === 'tokens' && !isAKeyName(words.slice(at - 1, at + 1).join(''))) {
+        return false;
+    }
+    const one = word.replace(/(?<!\d)\d+$/, '').replace(/s$/, '');
+    return namesAKey(word) || CREDENTIAL_HEADER_WORDS.includes(one);
+}
+
+/** Where in `words` the words of one of {@link OPEN_KEYS} stand. */
+function openPlaces(words: readonly string[]): ReadonlySet<number> {
+    const places = new Set<number>();
+    for (const open of OPEN_KEYS) {
+        const { length } = open.split('-');
+        for (const at of words.keys()) {
+            if (words.slice(at, at + length).join('-') === open) {
+                Array.from({ length }, (_, next) => places.add(at + next));
+            }
+        }
+    }
+    return places;
+}
+
+/**
+ * Whether `words`, a header's name, end with one of {@link OPEN_WORDS}, whichever of
+ * {@link OPEN_ENDS} stands behind it.
+ */
+function endsOpen(words: readonly string[]): boolean {
+    const last = words.at(OPEN_ENDS.includes(String(words.at(-1))) ? -2 : -1);
+    return OPEN_WORDS.includes(String(last));
 }
 
 /** The word that names an `Authorization`, and more than one. */
 const AUTHORIZATIONS: ReadonlySet<string> = new Set(['authorization', 'authorizations']);
 
-/** Whether the header `name`, as {@link cut} writes one, is an `Authorization`, whoever hands it on. */
+/** Whether the header `name`, as one of its {@link cuts} writes it, is an `Authorization`, whoever hands it on. */
 function authorizes(name: string): boolean {
     return name.split('-').some((word) => AUTHORIZATIONS.has(word));
 }
 
-/** The last word of `name`, as {@link cut} writes one. */
+/** The last word of `name`, as one of its {@link cuts} writes it. */
 function lastWord(name: string): string {
     return name.slice(name.lastIndexOf('-') + 1);
 }
 
 /**
- * `name` as the lists write one, cut where a capital begins a word too: `X-SessionId` is
- * `x-session-id`, and `X-OAuth-Scopes` holds no `auth`.
+ * `name` as the lists write one, cut where a capital begins a word too, in the two ways one does.
+ * `X-SessionId` is `x-session-id` in both, for a capital behind a small letter. For one behind two
+ * others, `X-OTPCode` is `x-otp-code` in the second alone, and `X-JWTs` is `x-jwts` in the first
+ * alone: a header is withheld where either says so. Behind one capital none begins a word, so
+ * `X-OAuth-Scopes` holds no `auth`.
  */
-function cut(name: string): string {
-    return spelled(name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, '-'));
+function cuts(name: string): string[] {
+    const first = name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, '-');
+    return [first, first.replace(/(?<=[A-Z]{2})(?=[A-Z][a-z])/g, '-')].map(spelled);
 }
 
 /** `name` as the lists write one. */
@@ -328,7 +393,10 @@ export function shownHeaders(
 function shownAfter(name: string, value: SecretText, offered: Offered): string {
     const own = spelled(name);
     const bare = value.redactedWith(() => REDACTED);
-    if (ADDRESS_HEADERS.has(own) || ADDRESS_LAST_WORDS.includes(lastWord(cut(name)))) {
+    if (
+        ADDRESS_HEADERS.has(own) ||
+        cuts(name).some((cut) => ADDRESS_LAST_WORDS.includes(lastWord(cut)))
+    ) {
         return address(bare);
     }
     if (own === 'link') {
@@ -340,13 +408,13 @@ function shownAfter(name: string, value: SecretText, offered: Offered): string {
     if (own === 'sec-websocket-protocol') {
         return offered.value(bare);
     }
-    if (authorizes(cut(name))) {
+    if (cuts(name).some(authorizes)) {
         return authorization(value.redacted());
     }
     if (withholdsHeader(name)) {
         return maskedHeader(name, value.redacted());
     }
-    const shown = isAUrl(bare) ? address(bare) : bare;
+    const shown = isAUrl(bare) ? address(bare) : urlsWithin(bare);
     return shown === bare ? value.redacted() : shown;
 }
 
@@ -370,6 +438,18 @@ function isAUrl(value: string): boolean {
     );
 }
 
+/**
+ * `value`, a text, with each URL in it as a URL is shown. What parts one from what is around it is
+ * white space, a quote, a `<` or a `>`, none of which a URL holds. A `,` or a `;` may be a part of
+ * its query, and goes with it.
+ */
+function urlsWithin(value: string): string {
+    return value
+        .split(/([\p{White_Space}"'<>])/u)
+        .map(shownWord)
+        .join('');
+}
+
 /** Whether `text`, of no `/`, reads as a key. */
 function isKey(text: string): boolean {
     return pathWithoutCredentials(`/${text}`) !== `/${text}`;
@@ -383,6 +463,30 @@ function isKey(text: string): boolean {
 export function shownProtocols(offered: readonly string[]): string[] {
     const read = new Offered();
     return offered.map((protocol) => read.shown(protocol));
+}
+
+/**
+ * `protocol`, which names a credential, with what stands in front of that name withheld where it may
+ * be the credential itself: a `:` or a `=` stands behind it, as in `given:token` and
+ * `given:access-token`, or a word of it holds letters and digits, as `hunter2` does, and is no
+ * version. `openai-api-key` is shown whole.
+ */
+function withoutFront(protocol: string): string {
+    // Each word, and the sign after it.
+    const pieces = protocol.split(/([.:=_-])/);
+    const front = pieces.slice(0, Math.max(pieces.findIndex(announces), 0));
+    const written = front.join('');
+    // The sign in front of the name stays.
+    const ends = front.some(isMixed)
+        ? written.length - 1
+        : Math.max(written.lastIndexOf(':'), written.lastIndexOf('='));
+    return ends === -1 ? protocol : `${REDACTED}${protocol.slice(ends)}`;
+}
+
+/** Whether `word` holds letters and digits, and is no version, as `v2` is. */
+function isMixed(word: string): boolean {
+    const number = word.replace(/^v/i, '');
+    return /\d/.test(number) && /\D/.test(number);
 }
 
 /** What the sub-protocols read so far say of the next. */
@@ -410,13 +514,13 @@ class Offered {
             // A name at its end may still announce the next.
             this.#afterAName = announces(String(protocol.split(/[.:=_-]/).pop()));
             // What stands in front may hold a key of its own.
-            return isKey(name) ? REDACTED : `${name}${REDACTED}`;
+            return isKey(name) ? REDACTED : `${withoutFront(name)}${REDACTED}`;
         }
         if (isKey(protocol)) {
             return REDACTED;
         }
         this.#afterAName = announces(protocol);
-        return protocol;
+        return this.#afterAName ? withoutFront(protocol) : protocol;
     }
 
     /** `value` of a `Sec-WebSocket-Protocol`, a list of the next ones, each shown in its place. */
