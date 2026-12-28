@@ -60,9 +60,9 @@ class GreenBase(unittest.TestCase):
         runs = runs + more.get("staging", [])
         for number, _, conclusions in runs:
             held = [{"name": name, "conclusion": conclusion} for name, conclusion in conclusions.items()]
-            answers[f"repos/{REPOSITORY}/actions/runs/{number}/jobs?filter=latest&per_page=100"] = {
-                "pages": [{"total_count": len(held), "jobs": held[at:at + 100]}
-                          for at in range(0, max(1, len(held)), 100)]}
+            answers[f"repos/{REPOSITORY}/actions/runs/{number}/jobs?filter=latest&per_page=30"] = {
+                "pages": [{"total_count": len(held), "jobs": held[at:at + 30]}
+                          for at in range(0, max(1, len(held)), 30)]}
         env = {**os.environ, "FAKE_ANSWERS": json.dumps(answers), "GITHUB_REPOSITORY": REPOSITORY,
                "GREEN_BASE_API": f"{sys.executable} {self.root / 'fake.py'}",
                "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", ""),
@@ -124,10 +124,10 @@ class GreenBase(unittest.TestCase):
         self.assertEqual(found, a)
 
     def test_a_job_past_the_first_page_of_a_run_s_jobs_is_read(self):
-        """A run of many shards lists more jobs than a page holds, 100, and
+        """A run of many shards lists more jobs than a page holds, 30, and
         the job asked of may be on a later page."""
         a, b, _, _ = self.commits
-        many = {f"shard {number}": "success" for number in range(100)}
+        many = {f"shard {number}": "success" for number in range(30)}
         found, _ = self.base([(2, b, {**many, "mutants": "success"}), (1, a, {"mutants": "success"})])
         self.assertEqual(found, b)
         found, _ = self.base([(2, b, {**many, "mutants": "failure"}), (1, a, {"mutants": "success"})])

@@ -61,9 +61,9 @@ class Landed(unittest.TestCase):
         ran = next(iter(held.values()))["workflow_runs"]
         ran += [{**ran[0], "id": number, "conclusion": conclusion} for number, conclusion in more]
         listed = [{"name": name, "conclusion": conclusion} for name, conclusion in jobs]
-        for page in range(1, len(listed) // 100 + 2):
+        for page in range(1, len(listed) // 30 + 2):
             held[f"repos/{REPOSITORY}/actions/runs/{max(run['id'] for run in ran)}/jobs"
-                 f"?filter=latest&per_page=100&page={page}"] = {"jobs": listed[(page - 1) * 100:page * 100]}
+                 f"?filter=latest&per_page=30&page={page}"] = {"jobs": listed[(page - 1) * 30:page * 30]}
         env = {**os.environ, "LANDED_API": f"{sys.executable} {self.root / 'fake.py'}", "EVENT": event,
                "FAKE_ANSWERS": json.dumps(held if answers is None else answers), "BEFORE": before,
                "GITHUB_SHA": head, "GITHUB_REPOSITORY": REPOSITORY}
@@ -111,7 +111,7 @@ class Landed(unittest.TestCase):
                 self.assertEqual(self.answer(main="failure", jobs=[("clippy", "failure"), red]), "")
 
     def test_a_red_job_past_the_first_page_is_read(self):
-        many = [(f"rust / mutants shard {number}", "success") for number in range(100)]
+        many = [(f"rust / mutants shard {number}", "success") for number in range(30)]
         self.assertEqual(self.answer(main="failure", jobs=[*many, ("windows", "failure")]), f"{self.head} windows")
 
     def test_the_newest_run_of_the_commit_pushed_over_is_the_one_that_counts(self):

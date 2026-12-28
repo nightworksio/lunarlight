@@ -76,9 +76,11 @@ done | jq -s '[.[].workflow_runs[]] | unique_by(.id) | reverse')"
 while IFS=$'\t' read -r id sha ended; do
   [[ "$id" != "${GITHUB_RUN_ID:-}" ]] || continue
   git cat-file -e "${sha}^{commit}" 2>/dev/null || continue
-  # Every page of the run's jobs: a run of many shards holds more than the
-  # 100 a page does, and a job on a later page is as much the run's.
-  answer="$(ask --paginate --slurp "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
+  # Every page of the run's jobs: a run of many shards holds more than a page
+  # does, and a job on a later page is as much the run's. A page is of 30,
+  # since GitHub gives up on 100 jobs of a run that was asked again in part,
+  # every time, with a 502 after ten seconds.
+  answer="$(ask --paginate --slurp "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=30")"
   passed="$(jq --arg jobs "^(${jobs})$" --argjson answers "$answers" \
     '[.[].jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion | IN($answers[]))' <<<"$answer")"
   how="$said"

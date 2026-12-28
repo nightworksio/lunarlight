@@ -61,8 +61,9 @@ ERROR = re.compile(r"^\S+Z ##\[error\](.*)$", re.M)
 GENERIC = re.compile(r"^(Process completed|Failed) with exit code:? \d+\.?$")
 ERRORS_PER_JOB = 5
 JOBS_READ = 10
-# The most jobs the API lists on a page.
-PAGE = 100
+# The jobs of a run on a page. GitHub gives up on 100 of a run that was asked
+# again in part, every time, with a 502 after ten seconds.
+PAGE = 30
 
 
 @dataclass
@@ -149,7 +150,7 @@ def runs(api, workflow: str) -> list[dict]:
 
 def jobs_of(api, run: dict) -> list[dict]:
     """Every job of `run`, page after page: a run of many shards lists more
-    than the 100 a page holds, and a page with fewer is the last."""
+    than a page holds, and a page with fewer is the last."""
     found: list[dict] = []
     page = 1
     while True:

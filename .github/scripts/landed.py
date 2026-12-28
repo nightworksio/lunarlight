@@ -72,7 +72,9 @@ JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
 # The workflows a push before leaves nothing to ask: fuzz.yml asks of what a
 # push changed, and kit.yml everything on every run.
 OWN = ("fuzz.yml", "kit.yml")
-PAGE = 100
+# The jobs of a run on a page. GitHub gives up on 100 of a run that was asked
+# again in part, every time, with a 502 after ten seconds.
+PAGE = 30
 COMMIT = re.compile(r"[0-9a-f]{40}")
 KEPT = re.compile(r"checked-against-([0-9a-f]{40})")
 

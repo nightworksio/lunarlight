@@ -40,10 +40,10 @@ class Fake:
             workflow, branch, event = found.groups()
             return {"workflow_runs": [item for item in self.runs.get(workflow, [])
                                       if item["event"] == event and item["head_branch"] == branch]}
-        if found := re.fullmatch(r"actions/runs/(\d+)/jobs\?filter=latest&per_page=100&page=([1-9]\d*)", path):
+        if found := re.fullmatch(r"actions/runs/(\d+)/jobs\?filter=latest&per_page=30&page=([1-9]\d*)", path):
             held = self.jobs.get(int(found.group(1)), [])
-            first = (int(found.group(2)) - 1) * 100
-            return {"total_count": len(held), "jobs": held[first:first + 100]}
+            first = (int(found.group(2)) - 1) * 30
+            return {"total_count": len(held), "jobs": held[first:first + 30]}
         if path == "issues?labels=ci-red&state=open&per_page=10":
             return self.issues
         raise AssertionError(f"red.py asked for {path}")

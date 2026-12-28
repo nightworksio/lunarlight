@@ -251,10 +251,10 @@ class Base(History):
             f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20": {
                 "workflow_runs": [{"id": 2, "head_sha": b, "head_repository": {"full_name": REPOSITORY}},
                                   {"id": 1, "head_sha": a, "head_repository": {"full_name": REPOSITORY}}]},
-            f"repos/{REPOSITORY}/actions/runs/2/jobs?filter=latest&per_page=100": {"pages": [{
+            f"repos/{REPOSITORY}/actions/runs/2/jobs?filter=latest&per_page=30": {"pages": [{
                 "jobs": [{"name": "rust / mutants", "conclusion": "failure"},
                          {"name": "ts / mutants", "conclusion": "success"}]}]},
-            f"repos/{REPOSITORY}/actions/runs/1/jobs?filter=latest&per_page=100": {"pages": [{
+            f"repos/{REPOSITORY}/actions/runs/1/jobs?filter=latest&per_page=30": {"pages": [{
                 "jobs": [{"name": "rust / mutants", "conclusion": "success"}]}]},
         }
         run = self.base("push", BEFORE=b, GITHUB_REPOSITORY=REPOSITORY, FAKE_ANSWERS=json.dumps(answers),
