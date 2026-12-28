@@ -1,0 +1,576 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/text-with-a-margin-of-the-plan",
+  "input": {
+    "plan": {
+      "texts": {
+        "margin": 0
+      },
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "targetId": "T1"
+          }
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "sessionId": "S1"
+          }
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "id": 6,
+          "result": {
+            "frameId": "F1",
+            "loaderId": "L1"
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "method": "Page.lifecycleEvent",
+          "params": {
+            "frameId": "F1",
+            "loaderId": "L1",
+            "name": "load",
+            "timestamp": 1.5
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "id": 7,
+          "result": {
+            "executionContextId": 3
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 90,
+        "frame": {
+          "id": 8,
+          "result": {
+            "result": {
+              "type": "string",
+              "value": "{\"width\":1280,\"height\":2000,\"elements\":[]}"
+            }
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 100,
+        "frame": {
+          "id": 9,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDE="
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 110,
+        "frame": {
+          "id": 10,
+          "result": {
+            "executionContextId": 3
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 120,
+        "frame": {
+          "id": 11,
+          "result": {
+            "result": {
+              "type": "string",
+              "value": "{\"texts\":[[\"\\u200c\\udb40\\udc28\\udb40\\udc68\\udb40\\udc6f\\udb40\\udc6d\\udb40\\udc65\\udb40\\udc25\\udb40\\udc32\\udb40\\udc30\\udb40\\udc74\\udb40\\udc69\\udb40\\udc74\\udb40\\udc6c\\udb40\\udc65\\udb40\\udc2f\\udb40\\udc25\\udb40\\udc43\\udb40\\udc33\\udb40\\udc25\\udb40\\udc41\\udb40\\udc39\\udb40\\udc2d\\udb40\\udc7a\\udb40\\udc53\\udb40\\udc34\\udb40\\udc7c\",\"text\",100,200,300,20,true,true]],\"frames\":0}"
+            }
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 130,
+        "frame": {
+          "id": 12,
+          "result": {
+            "documents": [
+              {
+                "nodes": {
+                  "shadowRootType": {
+                    "index": [
+                      0
+                    ],
+                    "value": [
+                      1
+                    ]
+                  }
+                }
+              },
+              {
+                "nodes": {}
+              }
+            ],
+            "strings": [
+              "",
+              "open",
+              "closed"
+            ]
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 140,
+        "frame": {
+          "id": 13,
+          "result": {
+            "executionContextId": 3
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 150,
+        "frame": {
+          "id": 14,
+          "result": {
+            "result": {
+              "type": "string",
+              "value": "done"
+            }
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 160,
+        "frame": {
+          "id": 15,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDI="
+          },
+          "sessionId": "S1"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "Target.createTarget",
+              "params": {
+                "url": "about:blank"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "Target.attachToTarget",
+              "params": {
+                "flatten": true,
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "Page.enable",
+              "params": {},
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "Page.setLifecycleEventsEnabled",
+              "params": {
+                "enabled": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "Emulation.setDeviceMetricsOverride",
+              "params": {
+                "deviceScaleFactor": 1,
+                "height": 800,
+                "mobile": false,
+                "width": 1280
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "Page.navigate",
+              "params": {
+                "url": "https://app.example/home"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 7,
+              "method": "Page.createIsolatedWorld",
+              "params": {
+                "frameId": "F1",
+                "worldName": "lunarlight"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 8,
+              "method": "Runtime.callFunctionOn",
+              "params": {
+                "arguments": [
+                  {
+                    "value": "data-shot"
+                  },
+                  {
+                    "value": 64
+                  }
+                ],
+                "executionContextId": 3,
+                "functionDeclaration": "function(marker,most){var root=document.documentElement,body=document.body,width=Math.max(root.scrollWidth,root.clientWidth,body?body.scrollWidth:0),height=Math.max(root.scrollHeight,root.clientHeight,body?body.scrollHeight:0),found=document.querySelectorAll('['+marker+']'),elements=[];for(var at=0;at<found.length&&at<=most;at++){var box=found[at].getBoundingClientRect(),left=Math.floor(box.left+window.scrollX),top=Math.floor(box.top+window.scrollY);elements.push([String(found[at].getAttribute(marker)),left,top,Math.ceil(box.right+window.scrollX)-left,Math.ceil(box.bottom+window.scrollY)-top]);}return JSON.stringify({width:width,height:height,elements:elements});}",
+                "returnByValue": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 9,
+              "method": "Page.captureScreenshot",
+              "params": {
+                "captureBeyondViewport": true,
+                "clip": {
+                  "height": 2000,
+                  "scale": 1,
+                  "width": 1280,
+                  "x": 0,
+                  "y": 0
+                },
+                "format": "png"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 10,
+              "method": "Page.createIsolatedWorld",
+              "params": {
+                "frameId": "F1",
+                "worldName": "lunarlight"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 11,
+              "method": "Runtime.callFunctionOn",
+              "params": {
+                "arguments": [
+                  {
+                    "value": 256
+                  }
+                ],
+                "executionContextId": 3,
+                "functionDeclaration": "function(most){var found=[],frames=0,opener=/\\u200C?\\uDB40\\uDC28(?:\\uDB40[\\uDC21-\\uDC27\\uDC2A-\\uDC7B\\uDC7D\\uDC7E])*\\uDB40\\uDC7C|\\u200C?\\uDB40\\uDC29((?:\\uDB40[\\uDC21-\\uDC7B\\uDC7D\\uDC7E]){4})\\uDB40\\uDC7C/g;function shown(element){return !element.checkVisibility||element.checkVisibility({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true});}function clipped(element,box){var style,edge,view,frame,at=element,fixed=false,moved=[0,0];while(at){style=at.ownerDocument.defaultView.getComputedStyle(at);if(!(fixed&&style.position==='static')&&/hidden|clip|auto|scroll/.test(style.overflowX+style.overflowY)&&at!==at.ownerDocument.documentElement&&at!==at.ownerDocument.body){edge=at.getBoundingClientRect();box=[Math.max(box[0],edge.left),Math.max(box[1],edge.top),Math.min(box[2],edge.right),Math.min(box[3],edge.bottom)];}if(style.position==='fixed'){fixed=true;}view=at.ownerDocument.defaultView;at=at.assignedSlot||at.parentElement||(at.getRootNode().host||null);frame=at||view===window?null:view.frameElement;if(frame){if(!shown(frame)){return [0,0,0,0];}box=[Math.max(box[0],0),Math.max(box[1],0),Math.min(box[2],view.innerWidth),Math.min(box[3],view.innerHeight)];edge=inner(frame);box=[box[0]+edge[0],box[1]+edge[1],box[2]+edge[0],box[3]+edge[1]];moved=[moved[0]+edge[0],moved[1]+edge[1]];at=frame;fixed=false;}}return [box[0]-moved[0],box[1]-moved[1],box[2]-moved[0],box[3]-moved[1]];}function inner(frame){var edge=frame.getBoundingClientRect();return [edge.left+frame.clientLeft,edge.top+frame.clientTop];}function put(raw,where,element,boxes,whole,shift){var box=null,at,one,cut;for(at=0;at<boxes.length;at++){one=boxes[at];if(one.width>0&&one.height>0){box=box?[Math.min(box[0],one.left),Math.min(box[1],one.top),Math.max(box[2],one.right),Math.max(box[3],one.bottom)]:[one.left,one.top,one.right,one.bottom];}}var visible=false;if(box){cut=clipped(element,box);visible=shown(element)&&cut[2]>cut[0]&&cut[3]>cut[1];if(visible){box=cut;}}else{box=[0,0,0,0];}var left=Math.floor(box[0]+shift[0]),top=Math.floor(box[1]+shift[1]);return [raw,where,left,top,Math.ceil(box[2]+shift[0])-left,Math.ceil(box[3]+shift[1])-top,visible,whole];}function texts(root,shift){var doc=root.ownerDocument||root,walk=doc.createTreeWalker(root,5),node=walk.currentNode,open=[],last=null,match,mark,at,range,inside;function close(mark,node,to,whole){range=doc.createRange();range.setStart(mark.node,mark.from);range.setEnd(node,to);found[mark.at]=put(mark.raw,'text',mark.node.parentElement||root.host||doc.documentElement,range.getClientRects(),whole,shift);}while(node){if(node.nodeType===3&&!/^(script|style|title|template|noscript|textarea)$/.test((node.parentElement||{}).localName||'')){opener.lastIndex=0;last=node;while((match=opener.exec(node.data))){if(match[1]===undefined){if(found.length<=most){open.push({raw:match[0],check:match[0].slice(-10,-2),node:node,from:opener.lastIndex,at:found.length});found.push(null);}}else{for(at=open.length-1;at>=0;at--){if(open[at].check===match[1]){mark=open.splice(at,1)[0];close(mark,node,match.index,true);break;}}}}}else if(node.nodeType===1){['placeholder','title','aria-label','alt','value'].forEach(function(name){var said=name==='value'?(/^(button|submit|reset)$/.test(node.type)&&node.localName==='input'?node.value:null):node.getAttribute(name);if(said){opener.lastIndex=0;while((match=opener.exec(said))){if(match[1]===undefined&&found.length<=most){var from=opener.lastIndex,ends=said.indexOf('\\uDB40\\uDC29'+match[0].slice(-10,-2)+'\\uDB40\\uDC7C',from)>=0;found.push(put(match[0],name,node,[node.getBoundingClientRect()],ends,shift));opener.lastIndex=from;}}}});if(node.shadowRoot){texts(node.shadowRoot,shift);}if(/^i?frame$/.test(node.localName)){inside=null;try{inside=node.contentDocument;}catch(e){}if(inside&&inside.documentElement){at=inner(node);texts(inside,[shift[0]+at[0],shift[1]+at[1]]);}else{frames++;}}}node=walk.nextNode();}open.forEach(function(mark){close(mark,mark.node,mark.node.data.length,false);});}texts(document,[window.scrollX,window.scrollY]);return JSON.stringify({texts:found,frames:frames});}",
+                "returnByValue": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 12,
+              "method": "DOMSnapshot.captureSnapshot",
+              "params": {
+                "computedStyles": []
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 13,
+              "method": "Page.createIsolatedWorld",
+              "params": {
+                "frameId": "F1",
+                "worldName": "lunarlight"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 14,
+              "method": "Runtime.callFunctionOn",
+              "params": {
+                "arguments": [
+                  {
+                    "value": 100
+                  },
+                  {
+                    "value": 200
+                  },
+                  {
+                    "value": 300
+                  },
+                  {
+                    "value": 20
+                  }
+                ],
+                "executionContextId": 3,
+                "functionDeclaration": "function(x,y,width,height){var id='lunarlight-highlight',box=document.getElementById(id);if(box){box.remove();}box=document.createElement('div');box.id=id;box.setAttribute('popover','manual');box.style.cssText='all:initial;position:absolute;display:block;box-sizing:border-box;pointer-events:none;margin:0;padding:0;background:transparent;border:2px solid #e6007a;border-radius:3px;z-index:2147483647;left:'+(x-4)+'px;top:'+(y-4)+'px;width:'+(width+8)+'px;height:'+(height+8)+'px';document.documentElement.appendChild(box);if(box.showPopover){box.showPopover();}return 'done';}",
+                "returnByValue": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 15,
+              "method": "Page.captureScreenshot",
+              "params": {
+                "captureBeyondViewport": true,
+                "clip": {
+                  "height": 20,
+                  "scale": 1,
+                  "width": 300,
+                  "x": 100,
+                  "y": 200
+                },
+                "format": "png"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "page": {
+              "elements": [],
+              "height": 2000,
+              "index": 0,
+              "passed_over": {
+                "closed_roots": 0,
+                "frames": 0,
+                "unreadable": 0
+              },
+              "png": "iVBORw0KGgpzaG90IDE=",
+              "texts": [
+                {
+                  "around": {
+                    "height": 20,
+                    "width": 300,
+                    "x": 100,
+                    "y": 200
+                  },
+                  "name": "home title/\u00e9",
+                  "place": "text",
+                  "png": "iVBORw0KGgpzaG90IDI=",
+                  "rect": {
+                    "height": 20,
+                    "width": 300,
+                    "x": 100,
+                    "y": 200
+                  },
+                  "whole": true
+                }
+              ],
+              "truncated": false,
+              "url": "https://app.example/home",
+              "width": 1280
+            }
+          },
+          {
+            "send": {
+              "id": 16,
+              "method": "Target.closeTarget",
+              "params": {
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

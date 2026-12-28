@@ -1,0 +1,426 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/what-is-not-looked-into-is-counted",
+  "input": {
+    "plan": {
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "capabilities": {},
+            "sessionId": "session-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "subscription": "sub-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {
+            "context": "C1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {
+            "navigation": "N1",
+            "url": "https://app.example/home"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "id": 6,
+          "result": {
+            "realm": "R1",
+            "result": {
+              "type": "string",
+              "value": "{\"width\":1280,\"height\":2000,\"elements\":[]}"
+            },
+            "type": "success"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "id": 7,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDE="
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "id": 8,
+          "result": {
+            "realm": "R1",
+            "result": {
+              "type": "string",
+              "value": "{\"texts\":[],\"frames\":2}"
+            },
+            "type": "success"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 90,
+        "frame": {
+          "id": 9,
+          "result": {
+            "realm": "R1",
+            "result": {
+              "type": "array",
+              "value": [
+                {
+                  "sharedId": "h",
+                  "type": "node",
+                  "value": {
+                    "nodeType": 1,
+                    "shadowRoot": {
+                      "type": "node",
+                      "value": {
+                        "mode": "open",
+                        "nodeType": 11
+                      }
+                    }
+                  }
+                },
+                {
+                  "sharedId": "h",
+                  "type": "node",
+                  "value": {
+                    "nodeType": 1,
+                    "shadowRoot": {
+                      "type": "node",
+                      "value": {
+                        "mode": "closed",
+                        "nodeType": 11
+                      }
+                    }
+                  }
+                },
+                {
+                  "sharedId": "h",
+                  "type": "node",
+                  "value": {
+                    "nodeType": 1,
+                    "shadowRoot": {
+                      "type": "node",
+                      "value": {
+                        "mode": "closed",
+                        "nodeType": 11
+                      }
+                    }
+                  }
+                },
+                {
+                  "sharedId": "h",
+                  "type": "node",
+                  "value": {
+                    "nodeType": 1,
+                    "shadowRoot": {
+                      "type": "node",
+                      "value": {
+                        "mode": "closed",
+                        "nodeType": 11
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "node",
+                  "value": {
+                    "nodeType": 1,
+                    "shadowRoot": null
+                  }
+                }
+              ]
+            },
+            "type": "success"
+          },
+          "type": "success"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "session.subscribe",
+              "params": {
+                "events": [
+                  "browsingContext.contextDestroyed"
+                ]
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "browsingContext.create",
+              "params": {
+                "type": "tab"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "browsingContext.setViewport",
+              "params": {
+                "context": "C1",
+                "devicePixelRatio": 1,
+                "viewport": {
+                  "height": 800,
+                  "width": 1280
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "browsingContext.navigate",
+              "params": {
+                "context": "C1",
+                "url": "https://app.example/home",
+                "wait": "complete"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "script.callFunction",
+              "params": {
+                "arguments": [
+                  {
+                    "type": "string",
+                    "value": "data-shot"
+                  },
+                  {
+                    "type": "number",
+                    "value": 64
+                  }
+                ],
+                "awaitPromise": false,
+                "functionDeclaration": "function(marker,most){var root=document.documentElement,body=document.body,width=Math.max(root.scrollWidth,root.clientWidth,body?body.scrollWidth:0),height=Math.max(root.scrollHeight,root.clientHeight,body?body.scrollHeight:0),found=document.querySelectorAll('['+marker+']'),elements=[];for(var at=0;at<found.length&&at<=most;at++){var box=found[at].getBoundingClientRect(),left=Math.floor(box.left+window.scrollX),top=Math.floor(box.top+window.scrollY);elements.push([String(found[at].getAttribute(marker)),left,top,Math.ceil(box.right+window.scrollX)-left,Math.ceil(box.bottom+window.scrollY)-top]);}return JSON.stringify({width:width,height:height,elements:elements});}",
+                "resultOwnership": "none",
+                "target": {
+                  "context": "C1",
+                  "sandbox": "lunarlight"
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 7,
+              "method": "browsingContext.captureScreenshot",
+              "params": {
+                "clip": {
+                  "height": 2000,
+                  "type": "box",
+                  "width": 1280,
+                  "x": 0,
+                  "y": 0
+                },
+                "context": "C1",
+                "format": {
+                  "type": "image/png"
+                },
+                "origin": "document"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 8,
+              "method": "script.callFunction",
+              "params": {
+                "arguments": [
+                  {
+                    "type": "number",
+                    "value": 256
+                  }
+                ],
+                "awaitPromise": false,
+                "functionDeclaration": "function(most){var found=[],frames=0,opener=/\\u200C?\\uDB40\\uDC28(?:\\uDB40[\\uDC21-\\uDC27\\uDC2A-\\uDC7B\\uDC7D\\uDC7E])*\\uDB40\\uDC7C|\\u200C?\\uDB40\\uDC29((?:\\uDB40[\\uDC21-\\uDC7B\\uDC7D\\uDC7E]){4})\\uDB40\\uDC7C/g;function shown(element){return !element.checkVisibility||element.checkVisibility({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true});}function clipped(element,box){var style,edge,view,frame,at=element,fixed=false,moved=[0,0];while(at){style=at.ownerDocument.defaultView.getComputedStyle(at);if(!(fixed&&style.position==='static')&&/hidden|clip|auto|scroll/.test(style.overflowX+style.overflowY)&&at!==at.ownerDocument.documentElement&&at!==at.ownerDocument.body){edge=at.getBoundingClientRect();box=[Math.max(box[0],edge.left),Math.max(box[1],edge.top),Math.min(box[2],edge.right),Math.min(box[3],edge.bottom)];}if(style.position==='fixed'){fixed=true;}view=at.ownerDocument.defaultView;at=at.assignedSlot||at.parentElement||(at.getRootNode().host||null);frame=at||view===window?null:view.frameElement;if(frame){if(!shown(frame)){return [0,0,0,0];}box=[Math.max(box[0],0),Math.max(box[1],0),Math.min(box[2],view.innerWidth),Math.min(box[3],view.innerHeight)];edge=inner(frame);box=[box[0]+edge[0],box[1]+edge[1],box[2]+edge[0],box[3]+edge[1]];moved=[moved[0]+edge[0],moved[1]+edge[1]];at=frame;fixed=false;}}return [box[0]-moved[0],box[1]-moved[1],box[2]-moved[0],box[3]-moved[1]];}function inner(frame){var edge=frame.getBoundingClientRect();return [edge.left+frame.clientLeft,edge.top+frame.clientTop];}function put(raw,where,element,boxes,whole,shift){var box=null,at,one,cut;for(at=0;at<boxes.length;at++){one=boxes[at];if(one.width>0&&one.height>0){box=box?[Math.min(box[0],one.left),Math.min(box[1],one.top),Math.max(box[2],one.right),Math.max(box[3],one.bottom)]:[one.left,one.top,one.right,one.bottom];}}var visible=false;if(box){cut=clipped(element,box);visible=shown(element)&&cut[2]>cut[0]&&cut[3]>cut[1];if(visible){box=cut;}}else{box=[0,0,0,0];}var left=Math.floor(box[0]+shift[0]),top=Math.floor(box[1]+shift[1]);return [raw,where,left,top,Math.ceil(box[2]+shift[0])-left,Math.ceil(box[3]+shift[1])-top,visible,whole];}function texts(root,shift){var doc=root.ownerDocument||root,walk=doc.createTreeWalker(root,5),node=walk.currentNode,open=[],last=null,match,mark,at,range,inside;function close(mark,node,to,whole){range=doc.createRange();range.setStart(mark.node,mark.from);range.setEnd(node,to);found[mark.at]=put(mark.raw,'text',mark.node.parentElement||root.host||doc.documentElement,range.getClientRects(),whole,shift);}while(node){if(node.nodeType===3&&!/^(script|style|title|template|noscript|textarea)$/.test((node.parentElement||{}).localName||'')){opener.lastIndex=0;last=node;while((match=opener.exec(node.data))){if(match[1]===undefined){if(found.length<=most){open.push({raw:match[0],check:match[0].slice(-10,-2),node:node,from:opener.lastIndex,at:found.length});found.push(null);}}else{for(at=open.length-1;at>=0;at--){if(open[at].check===match[1]){mark=open.splice(at,1)[0];close(mark,node,match.index,true);break;}}}}}else if(node.nodeType===1){['placeholder','title','aria-label','alt','value'].forEach(function(name){var said=name==='value'?(/^(button|submit|reset)$/.test(node.type)&&node.localName==='input'?node.value:null):node.getAttribute(name);if(said){opener.lastIndex=0;while((match=opener.exec(said))){if(match[1]===undefined&&found.length<=most){var from=opener.lastIndex,ends=said.indexOf('\\uDB40\\uDC29'+match[0].slice(-10,-2)+'\\uDB40\\uDC7C',from)>=0;found.push(put(match[0],name,node,[node.getBoundingClientRect()],ends,shift));opener.lastIndex=from;}}}});if(node.shadowRoot){texts(node.shadowRoot,shift);}if(/^i?frame$/.test(node.localName)){inside=null;try{inside=node.contentDocument;}catch(e){}if(inside&&inside.documentElement){at=inner(node);texts(inside,[shift[0]+at[0],shift[1]+at[1]]);}else{frames++;}}}node=walk.nextNode();}open.forEach(function(mark){close(mark,mark.node,mark.node.data.length,false);});}texts(document,[window.scrollX,window.scrollY]);return JSON.stringify({texts:found,frames:frames});}",
+                "resultOwnership": "none",
+                "target": {
+                  "context": "C1",
+                  "sandbox": "lunarlight"
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 9,
+              "method": "script.callFunction",
+              "params": {
+                "arguments": [],
+                "awaitPromise": false,
+                "functionDeclaration": "function(){return Array.from(document.querySelectorAll('*')).filter(function(element){return !element.shadowRoot&&(element.localName.indexOf('-')>0||/^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/.test(element.localName));}).slice(0,10000);}",
+                "resultOwnership": "none",
+                "serializationOptions": {
+                  "maxDomDepth": 0
+                },
+                "target": {
+                  "context": "C1",
+                  "sandbox": "lunarlight"
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "page": {
+              "elements": [],
+              "height": 2000,
+              "index": 0,
+              "passed_over": {
+                "closed_roots": 3,
+                "frames": 2,
+                "unreadable": 0
+              },
+              "png": "iVBORw0KGgpzaG90IDE=",
+              "texts": [],
+              "truncated": false,
+              "url": "https://app.example/home",
+              "width": 1280
+            }
+          },
+          {
+            "send": {
+              "id": 10,
+              "method": "browsingContext.close",
+              "params": {
+                "context": "C1"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

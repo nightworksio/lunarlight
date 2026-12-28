@@ -1,0 +1,302 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/connection-that-ends-in-a-step",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://app.example/in?next=home"
+        },
+        {
+          "fill": "#word",
+          "value": "correct \"horse\""
+        },
+        {
+          "click": "button[type=submit]"
+        },
+        {
+          "at": "https://App.example/home?x=1#y"
+        },
+        {
+          "wait": "h1"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home",
+        "https://app.example/two"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "targetId": "T1"
+          }
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "sessionId": "S1"
+          }
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "id": 6,
+          "result": {
+            "frameId": "F1",
+            "loaderId": "L1"
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "method": "Page.lifecycleEvent",
+          "params": {
+            "frameId": "F1",
+            "loaderId": "L1",
+            "name": "load",
+            "timestamp": 1.5
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "id": 7,
+          "result": {
+            "executionContextId": 3
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 90,
+        "closed": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "Target.createTarget",
+              "params": {
+                "url": "about:blank"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "Target.attachToTarget",
+              "params": {
+                "flatten": true,
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "Page.enable",
+              "params": {},
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "Page.setLifecycleEventsEnabled",
+              "params": {
+                "enabled": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "Emulation.setDeviceMetricsOverride",
+              "params": {
+                "deviceScaleFactor": 1,
+                "height": 800,
+                "mobile": false,
+                "width": 1280
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "Page.navigate",
+              "params": {
+                "url": "https://app.example/in?next=home"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 7,
+              "method": "Page.createIsolatedWorld",
+              "params": {
+                "frameId": "F1",
+                "worldName": "lunarlight"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 8,
+              "method": "Runtime.callFunctionOn",
+              "params": {
+                "arguments": [
+                  {
+                    "value": "fill"
+                  },
+                  {
+                    "value": "#word"
+                  },
+                  {
+                    "value": "correct \"horse\""
+                  },
+                  {
+                    "value": "https://app.example"
+                  }
+                ],
+                "executionContextId": 3,
+                "functionDeclaration": "function(action,selector,value,origin){if(action==='fill'&&location.origin!==origin){return 'elsewhere';}if(action==='address'){return location.origin+location.pathname===value?'done':'absent';}function find(root){var hit=root.querySelector(selector),all,at;if(hit){return hit;}all=root.querySelectorAll('*');for(at=0;at<all.length;at++){if(all[at].shadowRoot&&(hit=find(all[at].shadowRoot))){return hit;}}return null;}var element;try{element=find(document);}catch(e){return 'unfit';}if(!element||(element.checkVisibility&&!element.checkVisibility({visibilityProperty:true}))){return 'absent';}if(action==='wait'){return 'done';}if(element.disabled){return 'absent';}if(action==='click'){setTimeout(function(){element.click();},0);return 'done';}var kind=element.localName==='textarea'?HTMLTextAreaElement:element.localName==='input'?HTMLInputElement:null;if(!kind||element.readOnly||/^(checkbox|radio|file|button|submit|reset|image|hidden)$/.test(element.type)){return 'unfit';}element.focus();Object.getOwnPropertyDescriptor(kind.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true,composed:true}));element.dispatchEvent(new Event('change',{bubbles:true}));return 'done';}",
+                "returnByValue": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "closed",
+              "url": "https://app.example/home"
+            }
+          },
+          {
+            "failed": {
+              "index": 1,
+              "reason": "closed",
+              "url": "https://app.example/two"
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/step-with-no-selector",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "wait": " \t"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_selector"
+  }
+}

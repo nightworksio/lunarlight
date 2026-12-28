@@ -1,0 +1,29 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/steps-that-end-with-a-click",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "click": "a"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_steps"
+  }
+}

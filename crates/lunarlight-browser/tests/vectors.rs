@@ -40,7 +40,11 @@
 //! A `plan` is `{ "urls" }`, a list of addresses, and may have `marker`,
 //! `viewport` (`[width, height]`), `scale` (hundredths), `wait` (`loaded`
 //! or `parsed`), `settle_ms`, `within_ms`, `most_elements` and `limits`,
-//! each the crate's default where absent.
+//! each the crate's default where absent. With `texts`, `{ "margin", "most"
+//! }`, each the default where absent, it looks for marked texts. Its `steps`
+//! are what is done before the pages, each an object: `go`, an address;
+//! `fill`, a selector, with `value` and, for one bound to its hosts,
+//! `only_to`; `click` or `wait`, a selector; or `at`, an address.
 //!
 //! Every time is in whole milliseconds since 1970, on a clock that only
 //! the steps move. `steps` is a list of objects, each with `at_ms` and one
@@ -58,7 +62,12 @@
 //! - `page`, `{ "index", "url", "width", "height", "truncated", "png",
 //!   "elements" }`, the PNG in base64, and each element `{ "name", "rect",
 //!   "png" }` or `{ "name", "rect", "skipped" }`, a rectangle `{ "x", "y",
-//!   "width", "height" }` and `skipped` one of `zero_size` and `off_page`;
+//!   "width", "height" }` and `skipped` one of `zero_size` and `off_page`; and where
+//!   the plan looks for texts `texts`, each `{ "name", "place", "rect",
+//!   "around", "whole" }` with its `png` or `skipped`, which may be `hidden`,
+//!   and `passed_over`, `{ "frames", "closed_roots", "unreadable" }`, the
+//!   second `null` where the browser does not say;
+//! - `unprepared`, `{ "step", "reason" }`;
 //! - `failed`, `{ "index", "url", "reason" }`;
 //! - `done`, `true`.
 //!
@@ -66,7 +75,8 @@
 //! `repeated`, `malformed`, `no_pages`, `too_many_pages`, `bad_url`,
 //! `bad_marker`, `bad_viewport`, `bad_scale`, `timed_out`, `navigation`,
 //! `crashed`, `refused`, `bad_measure`, `bad_name`, `duplicate_name`,
-//! `too_many`, `bad_rect`, `bad_image` and `closed`.
+//! `too_many`, `bad_rect`, `bad_image`, `closed`, `bad_selector`,
+//! `bad_steps`, `misdirected`, `bad_margin`, `elsewhere`, `unfit` and `not_prepared`.
 
 #[cfg(test)]
 mod runner {
@@ -74,11 +84,12 @@ mod runner {
 
     use jiff::Timestamp;
     use lunarlight_browser::{
-        Effect, Element, Error, Frame, Limits, Message, Page, Plan, Protocol, Shots, Wait, bidi,
-        cdp, read,
+        Effect, Element, Error, Frame, Limits, MARGIN, Message, Page, Plan, Protocol, Rect, Shots,
+        Skipped, Text, Wait, bidi, cdp, read,
     };
     use lunarlight_encoding::encode_base64;
     use lunarlight_json::New;
+    use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -134,6 +145,62 @@ mod runner {
         within_ms: Option<u64>,
         most_elements: Option<usize>,
         limits: Option<Bounds>,
+        texts: Option<Looked>,
+        #[serde(default)]
+        steps: Vec<Prepared>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Looked {
+        margin: Option<u32>,
+        most: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged, deny_unknown_fields)]
+    enum Prepared {
+        Go {
+            go: String,
+        },
+        Fill {
+            fill: String,
+            value: String,
+            only_to: Option<Vec<String>>,
+        },
+        Click {
+            click: String,
+        },
+        Wait {
+            wait: String,
+        },
+        At {
+            at: String,
+        },
+    }
+
+    impl Prepared {
+        fn step(&self) -> Result<lunarlight_browser::Step, Error> {
+            use lunarlight_browser::Step;
+            match self {
+                Self::Go { go } => Step::go(go),
+                Self::Fill {
+                    fill,
+                    value,
+                    only_to,
+                } => {
+                    let secret = Secret::new(value.as_str());
+                    let secret = match only_to {
+                        Some(hosts) => secret.only_to(hosts).unwrap(),
+                        None => secret,
+                    };
+                    Step::fill(fill, secret)
+                }
+                Self::Click { click } => Step::click(click),
+                Self::Wait { wait } => Step::wait_for(wait),
+                Self::At { at } => Step::wait_at(at),
+            }
+        }
     }
 
     #[derive(Deserialize)]
@@ -288,16 +355,45 @@ mod runner {
         if let Some(most) = planned.most_elements {
             plan = plan.most_elements(most);
         }
+        if let Some(looked) = &planned.texts {
+            plan = plan.texts(looked.margin.unwrap_or(MARGIN))?;
+            plan = looked
+                .most
+                .map_or(plan.clone(), |most| plan.most_texts(most));
+        }
+        let steps: Result<Vec<_>, Error> = planned.steps.iter().map(Prepared::step).collect();
+        let plan = plan.prepared_by(steps?)?;
         Ok(plan.limits(limits(planned.limits)))
     }
 
+    fn placed(rect: Rect) -> Json {
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = rect;
+        json!({ "x": x, "y": y, "width": width, "height": height })
+    }
+
     fn element(element: &Element) -> Json {
-        let rect = element.rect();
-        let mut shown = json!({
-            "name": element.name(),
-            "rect": { "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height },
+        let shown = json!({ "name": element.name(), "rect": placed(element.rect()) });
+        with_shot(shown, element.shot())
+    }
+
+    fn text(text: &Text) -> Json {
+        let shown = json!({
+            "name": text.name(),
+            "place": text.place().name(),
+            "rect": placed(text.rect()),
+            "around": placed(text.around()),
+            "whole": text.is_whole(),
         });
-        match element.shot() {
+        with_shot(shown, text.shot())
+    }
+
+    fn with_shot(mut shown: Json, shot: Result<&[u8], Skipped>) -> Json {
+        match shot {
             Ok(png) => shown["png"] = json!(encode_base64(png)),
             Err(skipped) => shown["skipped"] = json!(skipped.name()),
         }
@@ -305,7 +401,7 @@ mod runner {
     }
 
     fn page(page: &Page) -> Json {
-        json!({
+        let mut shown = json!({
             "index": page.index(),
             "url": page.url().as_str(),
             "width": page.width(),
@@ -313,7 +409,16 @@ mod runner {
             "truncated": page.truncated(),
             "png": encode_base64(page.png()),
             "elements": page.elements().iter().map(element).collect::<Vec<Json>>(),
-        })
+        });
+        if let Some(passed) = page.passed_over() {
+            shown["texts"] = page.texts().iter().map(text).collect();
+            shown["passed_over"] = json!({
+                "frames": passed.frames,
+                "closed_roots": passed.closed_roots,
+                "unreadable": passed.unreadable,
+            });
+        }
+        shown
     }
 
     fn effect(effect: &Effect) -> Json {
@@ -321,6 +426,10 @@ mod runner {
             Effect::Send(frame) => json!({ "send": raw(frame.as_str()) }),
             Effect::Wait(until) => json!({ "wait": until.as_millisecond() }),
             Effect::Page(shot) => json!({ "page": page(shot) }),
+            Effect::Unprepared(step) => json!({ "unprepared": {
+                "step": step.step(),
+                "reason": step.reason().name(),
+            }}),
             Effect::Failed(failed) => json!({ "failed": {
                 "index": failed.index(),
                 "url": failed.url().as_str(),
@@ -393,6 +502,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 232, "{answered} vectors");
+        assert!(answered >= 316, "{answered} vectors");
     }
 }

@@ -1,0 +1,93 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/steps-whose-tab-is-not-opened",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://app.example/in?next=home"
+        },
+        {
+          "fill": "#word",
+          "value": "correct \"horse\""
+        },
+        {
+          "click": "button[type=submit]"
+        },
+        {
+          "at": "https://App.example/home?x=1#y"
+        },
+        {
+          "wait": "h1"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home",
+        "https://app.example/two"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "error": "no such frame",
+          "id": 1,
+          "message": "gone",
+          "type": "error"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "unprepared": {
+              "reason": "refused",
+              "step": 0
+            }
+          },
+          {
+            "failed": {
+              "index": 0,
+              "reason": "not_prepared",
+              "url": "https://app.example/home"
+            }
+          },
+          {
+            "failed": {
+              "index": 1,
+              "reason": "not_prepared",
+              "url": "https://app.example/two"
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

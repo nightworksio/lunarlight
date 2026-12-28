@@ -1,0 +1,26 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/step-to-a-file",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "file:///etc/passwd"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

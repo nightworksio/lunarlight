@@ -1,0 +1,36 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/value-filled-in-in-cleartext",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "http://id.example/"
+        },
+        {
+          "fill": "#w",
+          "only_to": [
+            "id.example"
+          ],
+          "value": "v"
+        },
+        {
+          "wait": "a"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "misdirected"
+  }
+}

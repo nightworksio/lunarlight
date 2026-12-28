@@ -1,0 +1,23 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/margin-that-is-too-wide",
+  "input": {
+    "plan": {
+      "texts": {
+        "margin": 1025
+      },
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_margin"
+  }
+}

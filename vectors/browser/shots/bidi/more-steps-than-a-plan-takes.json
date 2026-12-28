@@ -1,0 +1,218 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/more-steps-than-a-plan-takes",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "go": "https://app.example/"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_steps"
+  }
+}

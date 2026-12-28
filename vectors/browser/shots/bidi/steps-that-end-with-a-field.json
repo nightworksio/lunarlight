@@ -1,0 +1,30 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/steps-that-end-with-a-field",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://app.example/"
+        },
+        {
+          "fill": "a",
+          "value": "b"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_steps"
+  }
+}

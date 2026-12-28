@@ -1,0 +1,39 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/value-filled-in-where-it-may-not-go",
+  "input": {
+    "plan": {
+      "steps": [
+        {
+          "go": "https://id.example/"
+        },
+        {
+          "at": "https://app.example/"
+        },
+        {
+          "fill": "#w",
+          "only_to": [
+            "id.example"
+          ],
+          "value": "v"
+        },
+        {
+          "wait": "a"
+        }
+      ],
+      "texts": {},
+      "urls": [
+        "https://app.example/home"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "misdirected"
+  }
+}
