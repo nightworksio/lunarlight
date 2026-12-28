@@ -304,6 +304,12 @@ importers:
       '@nightworksio/lunarlight-json':
         specifier: workspace:^
         version: link:../json
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+      '@nightworksio/lunarlight-textmark':
+        specifier: workspace:^
+        version: link:../textmark
       '@nightworksio/lunarlight-url':
         specifier: workspace:^
         version: link:../url

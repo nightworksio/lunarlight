@@ -1,15 +1,12 @@
 // What a run shoots, and the bounds it holds a page to, as the Rust crate's `plan` module does.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { Url } from '@nightworksio/lunarlight-url';
-
+import { Address } from './address.ts';
 import { BrowserError } from './error.ts';
 import { Limits } from './frame.ts';
+import { type Step, prepared } from './step.ts';
 
 /** The most pages a plan names. */
 export const MOST_PAGES = 256;
-/** The most bytes of an address a plan takes, in UTF-8. */
-export const MOST_URL = 2048;
 /** The most bytes of a marker. */
 export const MOST_MARKER = 64;
 /** The most bytes of an element's name. */
@@ -33,6 +30,13 @@ export const MOST_SCALE = 800;
 /** The milliseconds a page has, from its tab being asked for to its last capture. */
 export const WITHIN = 30_000;
 
+/** The most marked texts of a page a run shoots, unless the plan says otherwise. */
+export const MOST_TEXTS = 256;
+/** How many CSS pixels of what is around a marked text its shot shows, unless the plan says otherwise. */
+export const MARGIN = 48;
+/** The most a plan shows around a marked text. */
+export const MOST_MARGIN = 1024;
+
 /** How far a page is loaded before it is measured: all of it, or its document alone. */
 export type Wait = 'loaded' | 'parsed';
 
@@ -45,55 +49,6 @@ export interface Rect {
     readonly y: number;
     readonly width: number;
     readonly height: number;
-}
-
-/**
- * A page's address: an `http` or `https` URL with no login, as a browser reads it.
- *
- * Its query may hold a token, so its text and its JSON are without its query and its fragment,
- * and it is held where an inspection shows nothing of it; {@link Address.expose} is all of it.
- */
-export class Address {
-    readonly #href: string;
-
-    private constructor(href: string) {
-        this.#href = href;
-    }
-
-    /** `text` read as a browser reads a URL, where it is one a run takes. */
-    static read(text: string): Address | undefined {
-        if (utf8(text).length > MOST_URL) {
-            return undefined;
-        }
-        let url: Url;
-        try {
-            url = Url.parse(text);
-        } catch {
-            return undefined;
-        }
-        // An `http` or `https` URL that is read has a host: one without is no URL.
-        const web = url.scheme() === 'http' || url.scheme() === 'https';
-        return web && url.userinfo() === undefined ? new Address(url.exposeHref()) : undefined;
-    }
-
-    /** The whole address, its query included. */
-    expose(): string {
-        return this.#href;
-    }
-
-    /** The address without its query and its fragment. */
-    shown(): string {
-        // One piece is asked for, and a list of one is written as what it holds.
-        return String(this.#href.split(/[?#]/, 1));
-    }
-
-    toString(): string {
-        return this.shown();
-    }
-
-    toJSON(): string {
-        return this.shown();
-    }
 }
 
 /**
@@ -135,6 +90,27 @@ export interface Options {
     readonly mostElements?: number | undefined;
     /** The most a run reads of one frame. */
     readonly limits?: Limits | undefined;
+    /**
+     * Where it is given, the texts of each page that carry a name in the markers of
+     * `lunarlight-textmark` are looked for, and each that is seen is shot with a box around it.
+     */
+    readonly texts?:
+        { readonly margin?: number | undefined; readonly most?: number | undefined } | undefined;
+    /**
+     * What is done before the first page, once, in a tab of its own that has the time a page has.
+     * What the browser keeps of it, its cookies and its storage, is there for every page; what a tab
+     * keeps for itself, its `sessionStorage`, is not. A step that cannot be carried out ends the
+     * run, every page failed as `not_prepared`.
+     */
+    readonly steps?: readonly Step[] | undefined;
+}
+
+/** How a plan's marked texts are shot. */
+export interface Texts {
+    /** How many CSS pixels of what is around a text its shot shows. */
+    readonly margin: number;
+    /** The most marked texts of a page; one that has more fails as `too_many`. */
+    readonly most: number;
 }
 
 /** What a run shoots: the pages, how each is laid out and waited for, and the bounds it is held to. */
@@ -149,12 +125,19 @@ export class Plan {
     readonly within: number;
     readonly mostElements: number;
     readonly limits: Limits;
+    /** How the marked texts are shot, where they are looked for. */
+    readonly texts: Texts | undefined;
+    /** What is done before the pages. */
+    readonly steps: readonly Step[];
 
     /**
      * A plan to shoot the pages at `urls`, as `options` say.
      *
      * @throws {BrowserError} `no_pages`, `too_many_pages`, `bad_url` with the number of the page
-     * whose address is not one a run takes, `bad_marker`, `bad_viewport` or `bad_scale`.
+     * whose address is not one a run takes, `bad_marker`, `bad_viewport`, `bad_scale`, `bad_margin`,
+     * `bad_steps` for steps that do not begin by going somewhere, that end by filling or clicking, or
+     * that are more than a plan takes, or `misdirected` for a value that is bound to its hosts and
+     * filled in at another.
      */
     constructor(urls: readonly string[], options: Options = {}) {
         this.urls = urls.map((url, index) => {
@@ -190,5 +173,14 @@ export class Plan {
         this.within = options.within ?? WITHIN;
         this.mostElements = options.mostElements ?? MOST_ELEMENTS;
         this.limits = options.limits ?? new Limits();
+        this.texts = options.texts && {
+            margin: options.texts.margin ?? MARGIN,
+            most: options.texts.most ?? MOST_TEXTS,
+        };
+        const margin = this.texts?.margin ?? MARGIN;
+        if (!Number.isInteger(margin) || margin < 0 || margin > MOST_MARGIN) {
+            throw new BrowserError('bad_margin');
+        }
+        this.steps = prepared(options.steps ?? []);
     }
 }

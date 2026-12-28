@@ -12,20 +12,22 @@ import {
     asString,
     count,
     hundredths,
+    listOf,
     member,
     objectOf,
     optional,
     string,
     stringOf,
+    value,
     written,
 } from './frame.ts';
 import type { Wait } from './plan.ts';
 import {
     type Ask,
+    type Call,
     DONE,
     type Heard,
     NOTHING,
-    SCRIPT,
     WORLD,
     type Wire,
     answer,
@@ -90,10 +92,7 @@ export function message(root: Node): Message {
     return { is: 'event', method, session, params };
 }
 
-/** A measure asked for: the reply that names its world is answered with the call it is made by. */
-type Measure = Extract<Ask, { readonly ask: 'measure' }>;
-
-/** The command a run waits for the reply to, and for a measure's world the measure itself. */
+/** The command a run waits for the reply to, and for a call's world the call itself. */
 type Step =
     | 'create'
     | 'attach'
@@ -101,8 +100,9 @@ type Step =
     | 'lifecycle'
     | 'metrics'
     | 'navigate'
-    | Measure
-    | 'call'
+    | Call
+    | 'called'
+    | 'closed'
     | 'capture';
 
 /** The protocol as a run speaks it: the tab it holds, and the command it waits for. */
@@ -152,11 +152,14 @@ export class CdpWire implements Wire {
                 this.#reached = [];
                 this.#send('navigate', 'Page.navigate', `{"url":${string(ask.url)}}`, out);
                 break;
-            case 'measure': {
+            case 'call': {
                 const params = `{"frameId":${string(this.#frame)},"worldName":${string(WORLD)}}`;
                 this.#send(ask, 'Page.createIsolatedWorld', params, out);
                 break;
             }
+            case 'closed':
+                this.#send('closed', 'DOMSnapshot.captureSnapshot', '{"computedStyles":[]}', out);
+                break;
             case 'capture': {
                 const { x, y, width, height } = ask.rect;
                 const clip = `{"x":${x},"y":${y},"width":${width},"height":${height},"scale":1}`;
@@ -231,8 +234,10 @@ export class CdpWire implements Wire {
                 return DONE;
             case 'navigate':
                 return this.#navigated(result);
-            case 'call':
+            case 'called':
                 return called(result);
+            case 'closed':
+                return closed(result);
             case 'capture': {
                 const data = stringOf(result, 'data');
                 return data === undefined ? refused('bad_image') : answer(data);
@@ -240,17 +245,17 @@ export class CdpWire implements Wire {
         }
     }
 
-    /** The reply to `Page.createIsolatedWorld`: `measure` is made in the world it names. */
-    #world(measure: Measure, result: Node, out: string[]): Heard {
+    /** The reply to `Page.createIsolatedWorld`: `call` is made in the world it names. */
+    #world(call: Call, result: Node, out: string[]): Heard {
         const context = count(member(result, 'executionContextId'));
         if (context === undefined) {
             return refused('malformed');
         }
+        const given = call.arguments.map((one) => `{"value":${value(one)}}`).join(',');
         const params =
-            `{"functionDeclaration":${string(SCRIPT)},"executionContextId":${context},` +
-            `"arguments":[{"value":${string(measure.marker)}},{"value":${measure.most}}],` +
-            `"returnByValue":true}`;
-        this.#send('call', 'Runtime.callFunctionOn', params, out);
+            `{"functionDeclaration":${string(call.script)},"executionContextId":${context},` +
+            `"arguments":[${given}],"returnByValue":true}`;
+        this.#send('called', 'Runtime.callFunctionOn', params, out);
         return NOTHING;
     }
 
@@ -284,6 +289,16 @@ export class CdpWire implements Wire {
             case 'Page.lifecycleEvent':
                 if (ours && stringOf(params, 'name') === LIFECYCLE[this.#wait]) {
                     return this.#reach(stringOf(params, 'loaderId'));
+                }
+                // A page whose script goes on before it is loaded never is: the document its frame
+                // begins next is waited for instead.
+                if (
+                    ours &&
+                    this.#loader !== undefined &&
+                    stringOf(params, 'name') === 'init' &&
+                    stringOf(params, 'frameId') === this.#frame
+                ) {
+                    this.#loader = stringOf(params, 'loaderId') ?? this.#loader;
                 }
                 break;
             case 'Inspector.targetCrashed':
@@ -323,8 +338,8 @@ export class CdpWire implements Wire {
 }
 
 /**
- * The reply to `Runtime.callFunctionOn`: what the measuring function wrote, where it wrote a string
- * and threw nothing.
+ * The reply to `Runtime.callFunctionOn`: what the function called wrote, where it wrote a string and
+ * threw nothing.
  */
 function called(result: Node): Heard {
     const wrote = objectOf(result, 'result');
@@ -332,4 +347,24 @@ function called(result: Node): Heard {
     return text === undefined || member(result, 'exceptionDetails') !== undefined
         ? refused('bad_measure')
         : answer(text);
+}
+
+/**
+ * The reply to `DOMSnapshot.captureSnapshot`: how many shadow roots of its documents are closed. The
+ * snapshot is flat, each root a number that names its kind in one list of strings, so a page nested
+ * deep is read as any other.
+ */
+function closed(result: Node): Heard {
+    const strings = member(result, 'strings');
+    const documents = member(result, 'documents');
+    if (strings?.kind !== 'array' || documents?.kind !== 'array') {
+        return refused('malformed');
+    }
+    const kinds = documents.children.flatMap((document) => {
+        const types = objectOf(objectOf(document, 'nodes'), 'shadowRootType');
+        return listOf(member(types, 'value'));
+    });
+    // Where no string says so, no kind is numbered so either.
+    const said = strings.children.findIndex((string) => asString(string) === 'closed');
+    return answer(String(kinds.filter((kind) => count(kind) === said).length));
 }

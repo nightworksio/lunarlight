@@ -11,23 +11,17 @@ import {
     type Node,
     count,
     hundredths,
+    listOf,
+    member,
     objectOf,
     optional,
     string,
     stringOf,
+    value,
 } from './frame.ts';
 import type { Wait } from './plan.ts';
-import {
-    type Ask,
-    DONE,
-    type Heard,
-    NOTHING,
-    SCRIPT,
-    WORLD,
-    type Wire,
-    answer,
-    refused,
-} from './wire.ts';
+import { HOSTS } from './scripts.ts';
+import { type Ask, DONE, type Heard, NOTHING, WORLD, type Wire, answer, refused } from './wire.ts';
 
 /** The event a tab that is gone is told by. */
 export const DESTROYED = 'browsingContext.contextDestroyed';
@@ -91,7 +85,8 @@ export function message(root: Node): Message {
 }
 
 /** The command a run waits for the reply to. */
-type Step = 'new' | 'subscribe' | 'create' | 'viewport' | 'navigate' | 'call' | 'capture';
+type Step =
+    'new' | 'subscribe' | 'create' | 'viewport' | 'navigate' | 'call' | 'closed' | 'capture';
 
 /**
  * The protocol as a run speaks it: whether its session is begun, the tab it holds, and the command
@@ -121,6 +116,15 @@ export class BidiWire implements Wire {
         this.#send('create', 'browsingContext.create', '{"type":"tab"}', out);
     }
 
+    /** `script` called with the arguments `given` writes, in a world of its own. */
+    #call(step: Step, script: string, given: string, more: string, out: string[]): void {
+        const params =
+            `{"functionDeclaration":${string(script)},"awaitPromise":false,` +
+            `"target":{"context":${this.#context},"sandbox":${string(WORLD)}},` +
+            `"arguments":[${given}],"resultOwnership":"none"${more}}`;
+        this.#send(step, 'script.callFunction', params, out);
+    }
+
     ask(ask: Ask, out: string[]): void {
         switch (ask.ask) {
             case 'open':
@@ -138,13 +142,17 @@ export class BidiWire implements Wire {
                 this.#send('navigate', 'browsingContext.navigate', params, out);
                 break;
             }
-            case 'measure': {
-                const params =
-                    `{"functionDeclaration":${string(SCRIPT)},"awaitPromise":false,` +
-                    `"target":{"context":${this.#context},"sandbox":${string(WORLD)}},` +
-                    `"arguments":[{"type":"string","value":${string(ask.marker)}},` +
-                    `{"type":"number","value":${ask.most}}],"resultOwnership":"none"}`;
-                this.#send('call', 'script.callFunction', params, out);
+            case 'call': {
+                const given = ask.arguments
+                    .map((one) => `{"type":"${typeof one}","value":${value(one)}}`)
+                    .join(',');
+                this.#call('call', ask.script, given, '', out);
+                break;
+            }
+            case 'closed': {
+                // An element is written with its shadow root and whether that is closed, and with
+                // none of what is in either.
+                this.#call('closed', HOSTS, '', ',"serializationOptions":{"maxDomDepth":0}', out);
                 break;
             }
             case 'capture': {
@@ -229,16 +237,34 @@ export class BidiWire implements Wire {
             case 'navigate':
                 return DONE;
             case 'call': {
-                const wrote =
-                    stringOf(result, 'type') === 'success' ? objectOf(result, 'result') : undefined;
+                const wrote = answered(result);
                 const text =
                     stringOf(wrote, 'type') === 'string' ? stringOf(wrote, 'value') : undefined;
                 return text === undefined ? refused('bad_measure') : answer(text);
             }
+            case 'closed':
+                return closed(result);
             case 'capture': {
                 const data = stringOf(result, 'data');
                 return data === undefined ? refused('bad_image') : answer(data);
             }
         }
     }
+}
+
+/** What a function that was called answered with, where it threw nothing. */
+function answered(result: Node): Node | undefined {
+    return stringOf(result, 'type') === 'success' ? objectOf(result, 'result') : undefined;
+}
+
+/** How many of the elements a page answered with have a closed shadow root. */
+function closed(result: Node): Heard {
+    const hosts = member(answered(result), 'value');
+    if (hosts?.kind !== 'array') {
+        return refused('malformed');
+    }
+    const mode = (host: Node) =>
+        stringOf(objectOf(objectOf(objectOf(host, 'value'), 'shadowRoot'), 'value'), 'mode');
+    const closed = listOf(hosts).filter((host) => mode(host) === 'closed');
+    return answer(String(closed.length));
 }

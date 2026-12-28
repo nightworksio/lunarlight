@@ -4,6 +4,7 @@
 
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64 } from '@nightworksio/lunarlight-encoding';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
@@ -13,10 +14,13 @@ import {
     Limits,
     type Message,
     type Node,
+    type Options,
     type Page,
     Plan,
     type Protocol,
     Shots,
+    Step,
+    type Text,
     WAITS,
     bidi,
     cdp,
@@ -139,11 +143,48 @@ const PLAN = [
     'within_ms',
     'most_elements',
     'limits',
+    'texts',
+    'steps',
 ];
 
 /** `value` as a number, where it was not left out. */
 function maybe(value: unknown): number | undefined {
     return value === undefined ? undefined : number(value);
+}
+
+/** How the marked texts are shot, as `looked` says, where they are looked for. */
+function textsOf(looked: unknown): Options['texts'] {
+    if (looked === undefined) {
+        return undefined;
+    }
+    const { margin, most } = fields(looked, ['margin', 'most']);
+    return { margin: maybe(margin), most: maybe(most) };
+}
+
+/** The step `prepared` names. */
+function stepOf(prepared: unknown): Step {
+    const step = fields(prepared, ['go', 'fill', 'value', 'only_to', 'click', 'wait', 'at']);
+    if (step['fill'] !== undefined) {
+        const value = Secret.of(text(step['value']));
+        const hosts = step['only_to'];
+        return Step.fill(
+            text(step['fill']),
+            hosts === undefined ? value : value.onlyTo(list(hosts).map(text)),
+        );
+    }
+    const [does, to] = Object.entries(step)[0] ?? [];
+    switch (does) {
+        case 'go':
+            return Step.go(text(to));
+        case 'click':
+            return Step.click(text(to));
+        case 'wait':
+            return Step.waitFor(text(to));
+        case 'at':
+            return Step.waitAt(text(to));
+        default:
+            throw new TypeError(`no step ${String(does)}`);
+    }
 }
 
 /** The plan `planned` names. */
@@ -158,6 +199,8 @@ function planOf(planned: Fields): Plan {
         within: maybe(planned['within_ms']),
         mostElements: maybe(planned['most_elements']),
         limits: limited(planned['limits']),
+        texts: textsOf(planned['texts']),
+        steps: list(planned['steps'] ?? []).map(stepOf),
     });
 }
 
@@ -166,6 +209,24 @@ function element(shot: Element): unknown {
     return shot.png === undefined
         ? { ...named, skipped: shot.skipped }
         : { ...named, png: base64(shot.png) };
+}
+
+function marked(shot: Text): unknown {
+    const { name, place, rect, around, whole } = shot;
+    const named = { name, place, rect, around, whole };
+    return shot.png === undefined
+        ? { ...named, skipped: shot.skipped }
+        : { ...named, png: base64(shot.png) };
+}
+
+/** What a page was looked through for, where it was. */
+function looked(shot: Page): object {
+    if (shot.passedOver === undefined) {
+        return {};
+    }
+    const { frames, closedRoots, unreadable } = shot.passedOver;
+    const passed = { frames, closed_roots: closedRoots ?? null, unreadable };
+    return { texts: shot.texts.map(marked), passed_over: passed };
 }
 
 function page(shot: Page): unknown {
@@ -177,6 +238,7 @@ function page(shot: Page): unknown {
         truncated: shot.truncated,
         png: base64(shot.png),
         elements: shot.elements.map(element),
+        ...looked(shot),
     };
 }
 
@@ -188,6 +250,8 @@ function shown(effect: Effect): unknown {
             return { wait: effect.until.getTime() };
         case 'page':
             return { page: page(effect.page) };
+        case 'unprepared':
+            return { unprepared: effect.unprepared };
         case 'failed': {
             const { index, url, reason } = effect.failed;
             return { failed: { index, url: url.expose(), reason } };

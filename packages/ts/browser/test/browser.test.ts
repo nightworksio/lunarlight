@@ -26,17 +26,7 @@ import {
     read,
 } from '../src/index.ts';
 import { measured, png } from '../src/page.ts';
-
-/** The kind and the offset `call` throws. */
-function refused(call: () => unknown): [string, number | undefined] {
-    try {
-        call();
-    } catch (error) {
-        const { kind, offset } = error as BrowserError;
-        return [kind, offset];
-    }
-    throw new Error('it was not refused');
-}
+import { refused } from './refused.ts';
 
 const PNG: string = base64(Uint8Array.from(SIGNATURE));
 
@@ -378,6 +368,8 @@ describe('what a page wrote', () => {
             truncated: false,
             png: new Uint8Array(),
             elements: [],
+            texts: [],
+            passedOver: undefined,
         });
         expect(sized(MOST_SIDE, MOST_SIDE)).toEqual([MOST_SIDE, MOST_SIDE, false]);
         expect(sized(MOST_SIDE + 1, 1)).toEqual([MOST_SIDE, 1, true]);

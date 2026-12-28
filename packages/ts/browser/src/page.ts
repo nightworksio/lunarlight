@@ -5,16 +5,21 @@ import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import type { Reason } from './error.ts';
 import { type Limits, type Node, asString, member, read, written } from './frame.ts';
-import { type Address, MOST_COORDINATE, MOST_SIDE, type Rect, isName } from './plan.ts';
+import type { Address } from './address.ts';
+import { MOST_COORDINATE, MOST_SIDE, type Rect, isName } from './plan.ts';
+import type { PassedOver, Text } from './text.ts';
 
 /** The eight bytes every PNG begins with. */
 export const SIGNATURE: readonly number[] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** Why a marked element was not shot: it is nothing wide or high, or nothing of it is on the page. */
-export type Skipped = 'zero_size' | 'off_page';
+/**
+ * Why a marked element or a marked text was not shot: it is nothing wide or high, nothing of it is
+ * on the page, or, of a text, nobody sees it.
+ */
+export type Skipped = 'zero_size' | 'off_page' | 'hidden';
 
-/** Every reason an element is not shot for, in the order Rust lists them. */
-export const SKIPPED: readonly Skipped[] = ['zero_size', 'off_page'];
+/** Every reason, in the order Rust lists them. */
+export const SKIPPED: readonly Skipped[] = ['zero_size', 'off_page', 'hidden'];
 
 /** One marked element of a page. */
 export interface Element {
@@ -42,10 +47,14 @@ export interface Page {
     /** The PNG of the whole page. */
     readonly png: Uint8Array;
     readonly elements: readonly Element[];
+    /** Its marked texts, in the order of the document, where the plan looks for them. */
+    readonly texts: readonly Text[];
+    /** What it was not looked for marked texts in, where the plan looks for them. */
+    readonly passedOver: PassedOver | undefined;
 }
 
 /** A reason a page fails for, as what is thrown while it is read. */
-class Unread extends Error {
+export class Unread extends Error {
     readonly reason: Reason;
 
     constructor(reason: Reason) {
@@ -84,7 +93,7 @@ function whole(node: Node | undefined, signed: boolean): number | 'bad_measure' 
 }
 
 /** The member `key` of `root` as a size: a whole number, not below nothing. */
-function size(root: Node, key: string): number {
+export function size(root: Node, key: string): number {
     const read = whole(member(root, key), false);
     if (typeof read !== 'number') {
         throw new Unread(read);
@@ -105,34 +114,61 @@ function element(item: Node, width: number, height: number): Element {
         throw new Unread('bad_measure');
     }
     // How each part is written is judged first, then the name, then how far out each number is.
-    const [x, y, wide, high] = [true, true, false, false].map((signed, at) =>
-        whole(parts[at + 1], signed),
-    );
-    if ([x, y, wide, high].includes('bad_measure')) {
-        throw new Unread('bad_measure');
-    }
+    const said = parted(parts.slice(1));
     if (!isName(name)) {
         throw new Unread('bad_name');
     }
+    return { name, ...cut(placed(said), width, height), png: undefined };
+}
+
+/** A corner and a size, each as {@link whole} reads it. */
+type Parts = readonly (number | 'bad_rect')[];
+
+/** The first four of `parts` as a corner, which may be below nothing, and a size, which may not. */
+export function parted(parts: readonly Node[]): Parts {
+    return [true, true, false, false].map((signed, at) => {
+        const read = whole(parts[at], signed);
+        if (read === 'bad_measure') {
+            throw new Unread(read);
+        }
+        return read;
+    });
+}
+
+/** The rectangle `parts` are. */
+export function placed(parts: Parts): Rect {
+    const [x, y, width, height] = parts;
     if (
         typeof x !== 'number' ||
         typeof y !== 'number' ||
-        typeof wide !== 'number' ||
-        typeof high !== 'number'
+        typeof width !== 'number' ||
+        typeof height !== 'number'
     ) {
         throw new Unread('bad_rect');
     }
-    const said: Rect = { x, y, width: wide, height: high };
-    if (wide === 0 || high === 0) {
-        return { name, rect: said, skipped: 'zero_size', png: undefined };
+    return { x, y, width, height };
+}
+
+/**
+ * The part of `said` that is on a captured page `width` by `height`; or `said` itself and why there
+ * is none.
+ */
+export function cut(
+    said: Rect,
+    width: number,
+    height: number,
+): { readonly rect: Rect; readonly skipped: Skipped | undefined } {
+    if (said.width === 0 || said.height === 0) {
+        return { rect: said, skipped: 'zero_size' };
     }
-    const [left, top] = [Math.max(x, 0), Math.max(y, 0)];
-    const [right, bottom] = [Math.min(x + wide, width), Math.min(y + high, height)];
+    const [left, top] = [Math.max(said.x, 0), Math.max(said.y, 0)];
+    const right = Math.min(said.x + said.width, width);
+    const bottom = Math.min(said.y + said.height, height);
     if (right <= left || bottom <= top) {
-        return { name, rect: said, skipped: 'off_page', png: undefined };
+        return { rect: said, skipped: 'off_page' };
     }
-    const rect: Rect = { x: left, y: top, width: right - left, height: bottom - top };
-    return { name, rect, skipped: undefined, png: undefined };
+    const rect = { x: left, y: top, width: right - left, height: bottom - top };
+    return { rect, skipped: undefined };
 }
 
 /**
@@ -154,34 +190,52 @@ export function measured(
     most: number,
     limits: Limits,
 ): Page | Reason {
+    return attempted(() => page(index, url, text, most, limits));
+}
+
+/** What `read` answers, or the reason it throws as an {@link Unread}. */
+export function attempted<T>(read: () => T): T | Reason {
     try {
-        return page(index, url, text, most, limits);
+        return read();
     } catch (error) {
         // Nothing else is thrown: every refusal of what a page wrote is an `Unread`.
         return (error as Unread).reason;
     }
 }
 
-/** {@link measured}, which throws the reason as an {@link Unread}. */
-function page(index: number, url: Address, text: string, most: number, limits: Limits): Page {
-    let root: Node;
+/** What a page wrote, read as an object within `limits`. */
+export function wrote(text: string, limits: Limits): Node {
     try {
-        root = read(text, limits);
+        return read(text, limits);
     } catch {
         throw new Unread('bad_measure');
     }
-    const wide = size(root, 'width');
-    const high = size(root, 'height');
-    const listed = member(root, 'elements');
-    if (wide === 0 || high === 0 || listed?.kind !== 'array') {
+}
+
+/** The list under `key` of what a page wrote, `most` items at most. */
+export function listed(root: Node, key: string, most: number): readonly Node[] {
+    const list = member(root, key);
+    if (list?.kind !== 'array') {
         throw new Unread('bad_measure');
     }
-    if (listed.children.length > most) {
+    if (list.children.length > most) {
         throw new Unread('too_many');
     }
+    return list.children;
+}
+
+/** {@link measured}, which throws the reason as an {@link Unread}. */
+function page(index: number, url: Address, text: string, most: number, limits: Limits): Page {
+    const root = wrote(text, limits);
+    const wide = size(root, 'width');
+    const high = size(root, 'height');
+    if (wide === 0 || high === 0) {
+        throw new Unread('bad_measure');
+    }
+    const items = listed(root, 'elements', most);
     const [width, height] = [captured(wide), captured(high)];
     const elements: Element[] = [];
-    for (const item of listed.children) {
+    for (const item of items) {
         const read = element(item, width, height);
         if (elements.some((seen) => seen.name === read.name)) {
             throw new Unread('duplicate_name');
@@ -189,5 +243,15 @@ function page(index: number, url: Address, text: string, most: number, limits: L
         elements.push(read);
     }
     const truncated = wide > MOST_SIDE || high > MOST_SIDE;
-    return { index, url, width, height, truncated, png: new Uint8Array(), elements };
+    return {
+        index,
+        url,
+        width,
+        height,
+        truncated,
+        png: new Uint8Array(),
+        elements,
+        texts: [],
+        passedOver: undefined,
+    };
 }

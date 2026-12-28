@@ -23,7 +23,14 @@ export type Reason =
     | 'too_many'
     | 'bad_rect'
     | 'bad_image'
-    | 'closed';
+    | 'closed'
+    | 'bad_selector'
+    | 'bad_steps'
+    | 'misdirected'
+    | 'bad_margin'
+    | 'elsewhere'
+    | 'unfit'
+    | 'not_prepared';
 
 /** What each reason means, as a sentence without its full stop. */
 export const SAYS: Readonly<Record<Reason, string>> = {
@@ -45,10 +52,17 @@ export const SAYS: Readonly<Record<Reason, string>> = {
     bad_measure: 'the page did not answer the measuring script as it writes',
     bad_name: "a marked element's name is not one a run takes",
     duplicate_name: 'two marked elements have the same name',
-    too_many: 'the page marks more elements than a run shoots',
+    too_many: 'the page marks more elements or texts than a run shoots',
     bad_rect: 'a rectangle is further out than any page reaches',
     bad_image: "the browser's capture is not a PNG in base64",
     closed: 'the connection to the browser ended',
+    bad_selector: "a step's selector is not one a run takes",
+    bad_steps: 'the steps do not begin by going somewhere and end by waiting',
+    misdirected: 'a step fills in a value on a host it is not bound to',
+    bad_margin: 'the margin around a text is wider than a run takes',
+    elsewhere: 'the page is not of the origin a value was to be filled in at',
+    unfit: 'the page has nothing the step can be done to',
+    not_prepared: 'a step before the pages was not carried out',
 };
 
 /** Every reason, in the order Rust lists them. */

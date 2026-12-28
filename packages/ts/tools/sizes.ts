@@ -22,8 +22,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     backoff: 2_700,
     // Both protocols' frames, the run over them and the measuring function it hands a browser,
     // with the JSON reader of a frame, the reader of an address and base64 read strictly; a key as a
-    // keyboard sends it, and the elements of a page as a screen reader is handed them.
-    browser: 9_000,
+    // keyboard sends it, and the elements of a page as a screen reader is handed them. Raised for
+    // the marked texts, whose names `textmark` reads, the functions that find one and draw a box
+    // around it, and the steps before the pages, whose values are `secret`'s.
+    browser: 12_200,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case both
     // ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json reads it,
     // its integers exact where asked, a text cut after its first characters, the bytes of UTF-8 a

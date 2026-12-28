@@ -93,6 +93,11 @@ export function member(object: Node | undefined, key: string): Node | undefined 
         : undefined;
 }
 
+/** The items of `node`, where it is a list, and none where it is not. */
+export function listOf(node: Node | undefined): readonly Node[] {
+    return node?.kind === 'array' ? node.children : [];
+}
+
 /** The member `key` of `object`, where it is an object. */
 export function objectOf(object: Node | undefined, key: string): Node | undefined {
     const node = member(object, key);
@@ -153,4 +158,9 @@ export function string(text: string): string {
  */
 export function hundredths(value: number): string {
     return String(value / 100);
+}
+
+/** An argument of a call as JSON writes it. */
+export function value(argument: string | number): string {
+    return typeof argument === 'string' ? string(argument) : String(argument);
 }

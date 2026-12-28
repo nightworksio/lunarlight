@@ -2,12 +2,12 @@
 
 A browser driven over the Chrome DevTools Protocol or WebDriver BiDi as
 state machines that do no I/O, and screenshots of a page's marked elements
-on top, with the WebSocket and the timer left to the caller.
+and marked texts on top, with the WebSocket and the timer left to the caller.
 
 It holds a run as the Rust crate `lunarlight-browser` does, and the shared
 vectors in `vectors/browser` hold both to that. It needs
-`@nightworksio/lunarlight-bytes`, `-encoding`, `-json` and `-url`, and
-nothing of Node's: it runs in a Worker as it does in Node.
+`@nightworksio/lunarlight-bytes`, `-encoding`, `-json`, `-secret`,
+`-textmark` and `-url`, and nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
 import { type Effect, Plan, Shots } from '@nightworksio/lunarlight-browser';
@@ -18,7 +18,8 @@ const act = (effects: Effect[]) => {
     for (const effect of effects) {
         // `send`: send `effect.frame` as a text frame; `wait`: call
         // `tick` at `effect.until`; `page`: a page, whole, and each
-        // element's PNG; `failed`: a page and why; `done`: close.
+        // element's PNG; `failed`: a page and why; `unprepared`: the
+        // step that was not carried out; `done`: close.
     }
 };
 act(shots.start(new Date()));
@@ -49,6 +50,16 @@ shot: `<section data-shot="hero">`.
   no dot and is 64 long at most; a count, a rectangle and a frame are each
   within a bound; and a capture is strict base64 of a PNG. A page that
   breaks one fails with a `Reason`, and the run goes on to the next page.
+- With `texts` a plan has each page looked through for the texts that carry
+  a name in the markers of `@nightworksio/lunarlight-textmark`, and each that
+  is seen is shot with a box around it. `passedOver` counts what was not
+  looked into: frames of another origin, closed shadow roots, and markers a
+  page cut or changed.
+- With `steps` each `Step` is carried out first, once, in a tab of its own:
+  `Step.go`, `fill`, `click`, `waitFor` and `waitAt`, as a sign-in is. What a
+  field is filled with is a `Secret`, and one bound to its hosts is filled in
+  nowhere else. A step that cannot be carried out ends the run with
+  `unprepared`.
 - An element nothing wide or high, or with nothing of it on the captured
   page, is kept with `skipped` saying which, and is not shot. A page
   longer or wider than 16,384 pixels is captured up to there and says

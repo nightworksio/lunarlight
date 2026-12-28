@@ -3,13 +3,17 @@
 
 import { millisLater, millisOf } from '@nightworksio/lunarlight-bytes';
 
+import type { Address } from './address.ts';
 import { BidiWire } from './bidi.ts';
 import { CdpWire } from './cdp.ts';
 import type { BrowserError, Reason } from './error.ts';
 import { read } from './frame.ts';
 import { type Element, type Page, measured, png } from './page.ts';
-import type { Address, Plan, Rect } from './plan.ts';
-import type { Ask, Heard, Protocol, Wire } from './wire.ts';
+import type { Plan, Rect, Texts, Wait } from './plan.ts';
+import { ACT, FIND, HIGHLIGHT } from './scripts.ts';
+import { type Does, originOf } from './step.ts';
+import { type Text, found } from './text.ts';
+import { type Ask, type Heard, type Protocol, SCRIPT, type Wire } from './wire.ts';
 
 /** A page that was not shot, and why. */
 export interface Failed {
@@ -19,18 +23,53 @@ export interface Failed {
     readonly reason: Reason;
 }
 
+/** A step before the pages that was not carried out, and why. */
+export interface Unprepared {
+    /** Its number in the plan, from 0. */
+    readonly step: number;
+    readonly reason: Reason;
+}
+
+/** The milliseconds a run waits before it asks again for what a step waits for. */
+export const POLL = 100;
+
 /** What a run asks its caller to do, or hands it, in the order to carry them out. */
 export type Effect =
     /** Send this text frame to the browser. */
     | { readonly act: 'send'; readonly frame: string }
     /** Call `tick` at this time, unless something arrives first. The last effect of a call, while the run goes on. */
     | { readonly act: 'wait'; readonly until: Date }
+    /**
+     * A step before the pages was not carried out, so no page is shot: each fails after this as
+     * `not_prepared`.
+     */
+    | { readonly act: 'unprepared'; readonly unprepared: Unprepared }
     /** A page was shot. */
     | { readonly act: 'page'; readonly page: Page }
     /** A page was not shot. */
     | { readonly act: 'failed'; readonly failed: Failed }
     /** The run is over: every page was handed over, and nothing more comes. */
     | { readonly act: 'done' };
+
+/** What is asked of a browser for a step to be carried out, the page of an address loaded as `wait` says, a
+ * value filled in at `origin` alone. */
+function asked(does: Does, wait: Wait, origin: string): Ask {
+    const act = (...given: string[]): Ask => ({
+        ask: 'call',
+        script: ACT,
+        arguments: [...given, origin],
+    });
+    switch (does.name) {
+        case 'go':
+            return { ask: 'load', url: does.address.expose(), wait };
+        case 'fill':
+            return act('fill', does.selector, does.value.expose());
+        case 'address':
+            return act('address', '', does.address.shown());
+        default:
+            return act(does.name, does.selector, '');
+    }
+}
 
 /** Where a run is with the page it is at. */
 type Stage =
@@ -41,6 +80,23 @@ type Stage =
     | { readonly at: 'measuring' }
     | { readonly at: 'whole' }
     | { readonly at: 'element'; readonly element: number }
+    /** This page is asked for its marked texts, which are shot as these say. */
+    | { readonly at: 'finding'; readonly page: Page; readonly looked: Texts }
+    /** The browser is asked for this page's closed shadow roots. */
+    | { readonly at: 'sealing'; readonly page: Page }
+    /** The box is drawn around the text of this number, and what is around it captured next. */
+    | { readonly at: 'drawing'; readonly page: Page; readonly text: number; readonly around: Rect }
+    | { readonly at: 'text'; readonly page: Page; readonly text: number }
+    /** The step of this number is carried out. */
+    | { readonly at: 'step'; readonly step: number }
+    /** The step of this number is asked for again at this time. */
+    | {
+          readonly at: 'pausing';
+          readonly step: number;
+          readonly until: number;
+          /** What it fails for where the time is over first. */
+          readonly late: Reason;
+      }
     | { readonly at: 'done' };
 
 /**
@@ -55,6 +111,8 @@ export class Shots {
     readonly #wire: Wire;
     /** The number of the page the run is at. */
     #at = 0;
+    /** Whether the steps before the pages are done. */
+    #prepared: boolean;
     #stage: Stage = { at: 'idle' };
     /** When the page the run is at fails for its time. */
     #due: number | undefined;
@@ -64,6 +122,7 @@ export class Shots {
     /** A run of `plan` against a browser that speaks `protocol`. It does nothing until it is started. */
     constructor(plan: Plan, protocol: Protocol) {
         this.plan = plan;
+        this.#prepared = plan.steps.length === 0;
         this.#wire = protocol === 'cdp' ? new CdpWire() : new BidiWire();
     }
 
@@ -78,8 +137,9 @@ export class Shots {
 
     #deadline(): number | undefined {
         const due = this.#due;
-        return this.#stage.at === 'settling' && due !== undefined
-            ? Math.min(due, this.#stage.until)
+        const stage = this.#stage;
+        return (stage.at === 'settling' || stage.at === 'pausing') && due !== undefined
+            ? Math.min(due, stage.until)
             : due;
     }
 
@@ -124,7 +184,7 @@ export class Shots {
             case 'nothing':
                 break;
             case 'refused':
-                this.#fail(at, heard.reason, out);
+                this.#refused(at, heard.reason, out);
                 break;
             case 'gone':
                 this.#fail(at, 'crashed', out);
@@ -150,6 +210,8 @@ export class Shots {
             this.#fail(at, 'timed_out', out);
         } else if (this.#stage.at === 'settling' && this.#stage.until <= at) {
             this.#measure(out);
+        } else if (this.#stage.at === 'pausing' && this.#stage.until <= at) {
+            this.#step(at, this.#stage.step, out);
         }
         return this.#waiting(out);
     }
@@ -217,8 +279,60 @@ export class Shots {
         });
     }
 
-    /** The page the run is at failed for `reason`, and left. */
+    /**
+     * What was asked last was refused for `reason`.
+     *
+     * A page that a step waits for may be between two documents, and has nothing a function is
+     * called in then: it is asked again. A browser that does not say how many shadow roots are
+     * closed is one that does not say.
+     */
+    #refused(now: number, reason: Reason, out: Effect[]): void {
+        const stage = this.#stage;
+        if (stage.at === 'step' && reason !== 'navigation') {
+            this.#pause(now, stage.step, 'timed_out');
+        } else if (stage.at === 'sealing') {
+            this.#sealed(now, stage.page, undefined, out);
+        } else {
+            this.#fail(now, reason, out);
+        }
+    }
+
+    /** The step numbered `step` asked for again in a while, and failed for `late` where its time is over. */
+    #pause(now: number, step: number, late: Reason): void {
+        this.#stage = { at: 'pausing', step, until: millisLater(now, POLL), late };
+    }
+
+    /**
+     * The step numbered `at` carried out; or, where there is none, the tab closed and the first page
+     * begun.
+     */
+    #step(now: number, at: number, out: Effect[]): void {
+        const step = this.plan.steps[at];
+        if (step === undefined) {
+            this.#prepared = true;
+            this.#ask({ ask: 'close' }, out);
+            this.#begin(now, out);
+            return;
+        }
+        this.#stage = { at: 'step', step: at };
+        this.#ask(asked(step.does, this.plan.wait, originOf(this.plan.steps.slice(0, at))), out);
+    }
+
+    /**
+     * The page the run is at failed for `reason`, and left; or, before the first, every page for a
+     * step that was not carried out.
+     */
     #fail(now: number, reason: Reason, out: Effect[]): void {
+        if (!this.#prepared) {
+            const stage = this.#stage;
+            const step = stage.at === 'step' || stage.at === 'pausing' ? stage.step : 0;
+            const late = stage.at === 'pausing' && reason === 'timed_out' ? stage.late : reason;
+            out.push({ act: 'unprepared', unprepared: { step, reason: late } });
+            this.#ask({ ask: 'close' }, out);
+            this.#failed(this.plan.urls.length, 'not_prepared', out);
+            this.#finish(out);
+            return;
+        }
         this.#failed(this.#at + 1, reason, out);
         this.#leave(now, out);
     }
@@ -234,13 +348,17 @@ export class Shots {
     /** The measuring function called. */
     #measure(out: Effect[]): void {
         this.#stage = { at: 'measuring' };
-        this.#ask({ ask: 'measure', marker: this.plan.marker, most: this.plan.mostElements }, out);
+        const given = [this.plan.marker, this.plan.mostElements];
+        this.#ask({ ask: 'call', script: SCRIPT, arguments: given }, out);
     }
 
     /** What was asked last is done: the tab is open, or the page loaded. */
     #done(now: number, out: Effect[]): void {
         const url = this.plan.urls[this.#at];
-        if (this.#stage.at === 'opening' && url !== undefined) {
+        if (!this.#prepared) {
+            const next = this.#stage.at === 'step' ? this.#stage.step + 1 : 0;
+            this.#step(now, next, out);
+        } else if (this.#stage.at === 'opening' && url !== undefined) {
             this.#stage = { at: 'loading' };
             this.#ask({ ask: 'load', url: url.expose(), wait: this.plan.wait }, out);
         } else if (this.plan.settle === 0) {
@@ -256,12 +374,40 @@ export class Shots {
         const url = this.plan.urls[this.#at];
         if (stage.at === 'measuring' && url !== undefined) {
             this.#measured(now, url, text, out);
-            return;
+        } else if (stage.at === 'step') {
+            if (text === 'done') {
+                this.#step(now, stage.step + 1, out);
+            } else if (text === 'absent') {
+                this.#pause(now, stage.step, 'timed_out');
+            } else if (text === 'elsewhere') {
+                this.#pause(now, stage.step, 'elsewhere');
+            } else {
+                this.#fail(now, 'unfit', out);
+            }
+        } else if (stage.at === 'finding') {
+            this.#found(now, stage.page, stage.looked, text, out);
+        } else if (stage.at === 'sealing') {
+            this.#sealed(now, stage.page, Number(text), out);
+        } else if (stage.at === 'drawing') {
+            this.#stage = { at: 'text', page: stage.page, text: stage.text };
+            this.#ask({ ask: 'capture', rect: stage.around }, out);
+        } else {
+            this.#shot(now, text, out);
         }
+    }
+
+    /** A capture, `text` in base64, kept, and the next thing captured. */
+    #shot(now: number, text: string, out: Effect[]): void {
+        const stage = this.#stage;
         const shot = png(text);
         const page = this.#held;
         if (shot === undefined || page === undefined) {
             this.#fail(now, 'bad_image', out);
+        } else if (stage.at === 'text') {
+            const texts = stage.page.texts.map((one, at): Text =>
+                at === stage.text ? { ...one, png: shot } : one,
+            );
+            this.#shootText(now, { ...stage.page, texts }, stage.text + 1, out);
         } else if (stage.at === 'element') {
             const elements = page.elements.map((element, at): Element =>
                 at === stage.element ? { ...element, png: shot } : element,
@@ -296,12 +442,57 @@ export class Shots {
         );
         // Where none is left, `next` is before the first, and there is no rectangle there.
         const rect = page.elements[next]?.rect;
-        if (rect === undefined) {
-            out.push({ act: 'page', page });
-            this.#leave(now, out);
+        if (rect !== undefined) {
+            this.#stage = { at: 'element', element: next };
+            this.#ask({ ask: 'capture', rect }, out);
+        } else if (this.plan.texts === undefined) {
+            this.#handed(now, page, out);
+        } else {
+            this.#stage = { at: 'finding', page, looked: this.plan.texts };
+            const given = [this.plan.texts.most];
+            this.#ask({ ask: 'call', script: FIND, arguments: given }, out);
+        }
+    }
+
+    /** `page` handed over, and left. */
+    #handed(now: number, page: Page, out: Effect[]): void {
+        out.push({ act: 'page', page });
+        this.#leave(now, out);
+    }
+
+    /**
+     * The marked texts `page` answered with kept, and the browser asked for what they were not
+     * looked for in.
+     */
+    #found(now: number, page: Page, looked: Texts, text: string, out: Effect[]): void {
+        const read = found(text, page, looked.most, looked.margin, this.plan.limits);
+        if (typeof read === 'string') {
+            this.#fail(now, read, out);
             return;
         }
-        this.#stage = { at: 'element', element: next };
-        this.#ask({ ask: 'capture', rect }, out);
+        this.#stage = { at: 'sealing', page: { ...page, ...read } };
+        this.#ask({ ask: 'closed' }, out);
+    }
+
+    /** How many shadow roots are closed kept, where the browser said, and the first text shot. */
+    #sealed(now: number, page: Page, closedRoots: number | undefined, out: Effect[]): void {
+        const passedOver = page.passedOver && { ...page.passedOver, closedRoots };
+        this.#shootText(now, { ...page, passedOver }, 0, out);
+    }
+
+    /**
+     * The box drawn around the next text of `page` from `from` on, or the page handed over where
+     * every one is shot.
+     */
+    #shootText(now: number, page: Page, from: number, out: Effect[]): void {
+        const next = page.texts.findIndex((text, at) => at >= from && text.skipped === undefined);
+        const text = page.texts[next];
+        if (text === undefined) {
+            this.#handed(now, page, out);
+            return;
+        }
+        this.#stage = { at: 'drawing', page, text: next, around: text.around };
+        const { x, y, width, height } = text.rect;
+        this.#ask({ ask: 'call', script: HIGHLIGHT, arguments: [x, y, width, height] }, out);
     }
 }

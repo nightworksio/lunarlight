@@ -1,4 +1,4 @@
-// The seam between the shots and the protocol a browser speaks: the four things a run asks of a
+// The seam between the shots and the protocol a browser speaks: the few things a run asks of a
 // browser, and what a frame came to for the one asked last.
 
 import type { Reason } from './error.ts';
@@ -47,6 +47,13 @@ export type Protocol = 'cdp' | 'bidi';
 /** Every protocol, in the order Rust lists them. */
 export const PROTOCOLS: readonly Protocol[] = ['cdp', 'bidi'];
 
+/** A function called in the page, with a text or a whole number as each argument. */
+export interface Call {
+    readonly ask: 'call';
+    readonly script: string;
+    readonly arguments: readonly (string | number)[];
+}
+
 /** What a run asks of a browser. */
 export type Ask =
     /** A tab of its own, with this viewport in CSS pixels and this many hundredths of a device pixel to each. */
@@ -58,8 +65,10 @@ export type Ask =
       }
     /** The page at this address, loaded as far as the wait says. */
     | { readonly ask: 'load'; readonly url: string; readonly wait: Wait }
-    /** The measuring function, called with this marker and this many elements at most. */
-    | { readonly ask: 'measure'; readonly marker: string; readonly most: number }
+    /** This function of the package's, called with these arguments in a world of its own. */
+    | Call
+    /** How many closed shadow roots the page has. */
+    | { readonly ask: 'closed' }
     /** A PNG of this rectangle of the document. */
     | { readonly ask: 'capture'; readonly rect: Rect }
     /** The tab closed. Nothing is waited for. */
@@ -71,7 +80,7 @@ export type Heard =
     | { readonly heard: 'nothing' }
     /** It is done, and answers with nothing. */
     | { readonly heard: 'done' }
-    /** It is done, with the text it answers with: what the measuring function wrote, or a capture in base64. */
+    /** It is done, with the text it answers with: what a function wrote, a count of closed shadow roots, or a capture in base64. */
     | { readonly heard: 'answer'; readonly text: string }
     /** It was not done. */
     | { readonly heard: 'refused'; readonly reason: Reason }
