@@ -40,7 +40,7 @@ const STALE = 'STALE_DATA';
 const NOT_FOUND = 'NOT_FOUND';
 
 /** The mode git gives a symbolic link, written: a blob, but no plain file. */
-const LINK = String(0o120000);
+export const LINK: string = String(0o120000);
 
 /** The mutation that writes a commit on a branch from the head it expects. */
 const MUTATION =

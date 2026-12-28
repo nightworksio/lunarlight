@@ -15,9 +15,11 @@ export const graphql: Family = {
         'connection',
         'batch',
         'texts',
+        'read_files',
         'commit_files_graphed',
         'commit_at',
         'replace_tree',
+        'found_branch',
     ],
     done: true,
 };

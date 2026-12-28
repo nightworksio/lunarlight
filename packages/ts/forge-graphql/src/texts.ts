@@ -177,7 +177,7 @@ function read(
             const blob = memberOf(repository, `f${String(at)}`);
             const whole =
                 memberOf(blob, 'isBinary') === false && memberOf(blob, 'isTruncated') === false;
-            return whole ? text(memberOf(blob, 'text'), memberOf(blob, 'byteSize')) : undefined;
+            return whole ? textOf(memberOf(blob, 'text'), memberOf(blob, 'byteSize')) : undefined;
         });
     }
     const blobs = memberOf(memberOf(memberOf(data, 'project'), 'repository'), 'blobs');
@@ -187,7 +187,7 @@ function read(
     if (Array.isArray(nodes)) {
         for (const node of nodes as readonly Json[]) {
             const path = memberOf(node, 'path');
-            const content = text(memberOf(node, 'rawTextBlob'), memberOf(node, 'size'));
+            const content = textOf(memberOf(node, 'rawTextBlob'), memberOf(node, 'size'));
             if (typeof path === 'string' && content !== undefined) {
                 read.set(path, content);
             }
@@ -202,8 +202,10 @@ function read(
 
 /**
  * The bytes of `content`, a blob's text, where it holds as many as `size` says the blob does.
+ *
+ * @internal
  */
-function text(content: Json | undefined, size: Json | undefined): Uint8Array | undefined {
+export function textOf(content: Json | undefined, size: Json | undefined): Uint8Array | undefined {
     if (typeof content !== 'string') {
         return undefined;
     }

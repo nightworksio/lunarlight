@@ -25,9 +25,11 @@ import {
     commitAt,
     commitFilesGraphed,
     connection,
+    foundBranch,
     graphql,
     graphqlMutation,
     replaceTree,
+    readFiles,
     texts,
 } from '../src/index.ts';
 import { graphql as family } from './family.ts';
@@ -192,6 +194,12 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return writing(replaceTree(asked, ...known(value)), (found) => ({
                 commit: found.commit(),
             }));
+        case 'found_branch': {
+            const [branch, files] = known(value);
+            return writing(foundBranch(asked, branch, files), (found) => ({
+                commit: found.commit(),
+            }));
+        }
         case 'texts': {
             const files = list(value).map((asking) => {
                 const file = fields(asking, ['reference', 'path']);
@@ -199,6 +207,23 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             });
             return writing(texts(asked, files), (found) =>
                 found.map((bytes) => (bytes === undefined ? null : base64(bytes))),
+            );
+        }
+        case 'read_files': {
+            const { reference, paths } = fields(value, ['reference', 'paths']);
+            const flow = readFiles(asked, text(reference), list(paths).map(text));
+            return writing(flow, (found) =>
+                found.map((read) =>
+                    typeof read === 'string'
+                        ? { read }
+                        : {
+                              read: 'file',
+                              path: read.path(),
+                              sha: read.sha(),
+                              revision: read.revision().asStr(),
+                              base64: base64(read.content()),
+                          },
+                ),
             );
         }
         default:
