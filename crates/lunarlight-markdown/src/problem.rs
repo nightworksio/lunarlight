@@ -86,12 +86,12 @@ impl Explain for crate::chat::Fault {
 #[cfg(test)]
 #[cfg(feature = "parse")]
 mod tests {
-    use lunarlight_problem::file::{self, UNCHANGED, UNREAD};
-
     use super::*;
     use crate::{FrontMatter, Limits, Options, parse};
 
-    const LARGER: &str = file::larger(Held::Read);
+    const UNCHANGED: &str = "The file was left as it was.";
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
