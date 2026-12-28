@@ -20,7 +20,7 @@ builds for no processor in particular.
 | `lunarlight-problem` | Problems of a declared code as RFC 9457 writes them, and how long to wait before a retry. |
 | `lunarlight-redact` | Credentials taken out of texts, values and streams. |
 | `lunarlight-schedule` | When a cron expression or an interval fires, and whether a quiet window holds, on the wall clock of a zone. |
-| `lunarlight-secret` | A credential that nothing prints, a text that carries one, and where it may go. |
+| `lunarlight-secret` | A credential that nothing prints, a text or a header that carries one, and where it may go. |
 | `lunarlight-statement` | Bank statements of CAMT, MT940, CODA, PayPal and CSV in one shape. |
 | `lunarlight-trace` | Spans, metrics and log records, written for an OpenTelemetry collector. |
 | `lunarlight-webhook` | Deliveries of webhooks verified and signed, and ID tokens checked. |
@@ -52,6 +52,17 @@ ContentRange part = Ranges.received(asked, response.code(), response.header("Con
 
 `null` is the whole, from its first byte, so what is there already is
 written over. An answer that is not what was asked for is refused.
+
+## A header in a log
+
+```java
+SecretHeader sent = SecretHeader.of("Authorization", SecretText.of("Bearer " + token));
+log.info("sent {}", sent); // Authorization: Bearer [REDACTED]
+```
+
+A name that says its value is a credential withholds it, though it was
+given as plain text, and a URL loses its login and its query. Show the
+headers of one request together with `SecretHeader.shown`.
 
 ## Schedules
 

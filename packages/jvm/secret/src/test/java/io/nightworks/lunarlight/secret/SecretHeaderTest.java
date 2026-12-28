@@ -1,0 +1,75 @@
+package io.nightworks.lunarlight.secret;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** What the vectors do not ask of a header: its markers, how it compares and how long it takes. */
+class SecretHeaderTest {
+    /** Read once, each takes far less, and once for every piece of it, minutes. */
+    private static final Duration LONGEST = Duration.ofSeconds(20);
+
+    private static String shown(String name, String value) {
+        return SecretHeader.of(name, SecretText.of(value)).toString();
+    }
+
+    @Test
+    void aMarkerStaysAndWhatOnlyLooksLikeOneGoes() {
+        SecretText bearer = SecretText.of("Bearer ").and(Secret.of("hunter2").named("API_TOKEN"));
+        assertEquals(
+                "Authorization: Bearer [REDACTED:API_TOKEN]",
+                SecretHeader.of("Authorization", bearer).toString());
+        String longest = "A".repeat(HeaderValues.LONGEST_MARKER_NAME);
+        for (String kept :
+                Arrays.asList("[REDACTED]", "[REDACTED:A]", "[REDACTED:" + longest + "]")) {
+            assertEquals("x-api-key: " + kept, shown("x-api-key", kept));
+        }
+        for (String taken :
+                Arrays.asList(
+                        "[REDACTED:]", "[REDACTED:a b]", "[REDACTED:a]b]", "[REDACTED:a",
+                        "[REDACTED]a", "[REDACTED:" + longest + "A]")) {
+            assertEquals("x-api-key: [REDACTED]", shown("x-api-key", taken));
+        }
+    }
+
+    @Test
+    void aHeaderIsTheSameByItsNameAndItsValue() {
+        SecretHeader one = SecretHeader.of("Cookie", SecretText.of("a=b"));
+        SecretHeader same = SecretHeader.of("Cookie", SecretText.of("a=b"));
+        assertEquals(one, same);
+        assertEquals(one.hashCode(), same.hashCode());
+        assertNotEquals(one, SecretHeader.of("Cookie", SecretText.of("a=c")));
+        assertNotEquals(one, SecretHeader.of("Link", SecretText.of("a=b")));
+        assertEquals("Cookie", one.name());
+        assertEquals("a=b", one.value().expose());
+    }
+
+    @Test
+    void aLongHeaderIsReadOnceWhateverItRepeats() throws IOException {
+        List<String[]> headers =
+                Arrays.asList(
+                        new String[] {"Cookie", ""},
+                        new String[] {"Link", ""},
+                        new String[] {"Link", "<"},
+                        new String[] {"Link", "<a>;b="},
+                        new String[] {"Link", "<a>;b=\""},
+                        new String[] {"Location", ""},
+                        new String[] {"Refresh", "0;url="},
+                        new String[] {"Sec-WebSocket-Protocol", ""},
+                        new String[] {"X-Other", ""});
+        for (String piece : WithholderTest.pieces()) {
+            String text = piece.repeat(200_000 / piece.length());
+            for (String[] header : headers) {
+                assertTimeoutPreemptively(
+                        LONGEST, () -> shown(header[0], header[1] + text), header[0] + " " + piece);
+            }
+            assertTimeoutPreemptively(LONGEST, () -> SecretHeader.withholds(text), piece);
+        }
+    }
+}

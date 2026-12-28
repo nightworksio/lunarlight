@@ -7,11 +7,13 @@ import io.nightworks.lunarlight.secret.Bound;
 import io.nightworks.lunarlight.secret.Login;
 import io.nightworks.lunarlight.secret.Misdirected;
 import io.nightworks.lunarlight.secret.Secret;
+import io.nightworks.lunarlight.secret.SecretHeader;
 import io.nightworks.lunarlight.secret.SecretText;
 import io.nightworks.lunarlight.secret.SettingNames;
 import io.nightworks.lunarlight.secret.Withholder;
 import io.nightworks.lunarlight.vectors.Vectors.Case;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,60 @@ final class Secrets {
 
     static int all(Vectors vectors) {
         return vectors.answer("secret", "", Secrets::answer);
+    }
+
+    /** How the headers of {@code http} are shown, which this package has of it. */
+    static int headers(Vectors vectors) {
+        int shown = 0;
+        for (String kind : Arrays.asList("drawn", "header", "lines", "names")) {
+            shown += vectors.answer("http", "credential/" + kind + "/", Secrets::header);
+        }
+        return shown;
+    }
+
+    private static @Nullable Object header(Case one) {
+        switch (one.part(1)) {
+            case "drawn":
+                String each = one.text("name");
+                return Vectors.field(
+                        "ok",
+                        Json.each(
+                                one.input.get("texts"),
+                                text -> shown(each, SecretText.of(Json.text(text)))));
+            case "header":
+                SecretText value = SecretText.of(one.text("value"));
+                String credential = Vectors.textOrNone(one.input.get("credential"));
+                if (credential != null) {
+                    String named = Vectors.textOrNone(one.input.get("named"));
+                    Secret secret = Secret.of(credential);
+                    value = value.and(named == null ? secret : secret.named(named));
+                }
+                return Vectors.field("ok", shown(one.text("name"), value));
+            case "lines":
+                String name = one.text("name");
+                List<SecretHeader> lines = new ArrayList<>();
+                for (String line : Json.texts(one.input.get("lines"))) {
+                    lines.add(SecretHeader.of(name, SecretText.of(line)));
+                }
+                List<String> values = new ArrayList<>();
+                for (String line : SecretHeader.shown(lines)) {
+                    values.add(line.substring(name.length() + 2));
+                }
+                return Vectors.field("ok", values);
+            case "names":
+                return Vectors.field(
+                        "ok",
+                        Json.each(
+                                one.input.get("texts"),
+                                text -> SecretHeader.withholds(Json.text(text))));
+            default:
+                throw new IllegalArgumentException("no such kind of case");
+        }
+    }
+
+    /** What is shown after the name of a header. */
+    private static String shown(String name, SecretText value) {
+        return SecretHeader.of(name, value).toString().substring(name.length() + 2);
     }
 
     private static @Nullable Object answer(Case one) {

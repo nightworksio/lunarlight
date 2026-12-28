@@ -18,6 +18,7 @@ public final class Device {
         COMPONENTS.put("http", Answers::http);
         COMPONENTS.put("schedule", Answers::schedule);
         COMPONENTS.put("secret", Secrets::all);
+        COMPONENTS.put("headers", Secrets::headers);
         COMPONENTS.put("problem", Problems::all);
         COMPONENTS.put("doctor", Doctors::all);
         COMPONENTS.put("statement", Bank::all);

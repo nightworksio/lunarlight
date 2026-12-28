@@ -29,6 +29,11 @@ class VectorsTest {
     }
 
     @Test
+    void everyHeaderIsShownAsItExpects() {
+        assertTrue(Secrets.headers(vectors) > 200);
+    }
+
+    @Test
     void everyProblemIsAnswered() {
         assertTrue(Problems.all(vectors) > 100);
     }

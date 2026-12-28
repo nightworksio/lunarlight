@@ -20,7 +20,7 @@ class WithholderTest {
     private static final Duration LONGEST = Duration.ofSeconds(20);
 
     /** The pieces of {@code vectors/secret/repeated/}, which every language reads. */
-    private static List<String> pieces() throws IOException {
+    static List<String> pieces() throws IOException {
         byte[] written = Files.readAllBytes(Paths.get(System.getProperty("lunarlight.repeated")));
         Map<String, @Nullable Object> vector =
                 Json.object(Json.read(new String(written, StandardCharsets.UTF_8)));

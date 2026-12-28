@@ -18,11 +18,11 @@ import org.junit.jupiter.api.Test;
 
 /** The constants and the tables are the crate's, as its {@code tables.json} writes them. */
 class TablesTest {
-    private final Map<String, @Nullable Object> tables = read();
+    private final Map<String, @Nullable Object> tables = read("lunarlight.tables");
 
-    private static Map<String, @Nullable Object> read() {
+    private static Map<String, @Nullable Object> read(String property) {
         try {
-            byte[] written = Files.readAllBytes(Paths.get(System.getProperty("lunarlight.tables")));
+            byte[] written = Files.readAllBytes(Paths.get(System.getProperty(property)));
             return Json.object(Json.read(new String(written, StandardCharsets.UTF_8)));
         } catch (IOException refused) {
             throw new AssertionError(refused);
@@ -81,5 +81,25 @@ class TablesTest {
         assertEquals(Json.texts(tables.get("ACCOUNT_WORDS")), SettingNames.ACCOUNT_WORDS);
         assertEquals(Json.texts(tables.get("WHOLE_WORDS")), SettingNames.WHOLE_WORDS);
         assertEquals(Json.texts(tables.get("SECRET_HEADERS")), SettingNames.SECRET_HEADERS);
+    }
+
+    @Test
+    void theHeadersThatCarryACredentialAreTheCrates() {
+        Map<String, @Nullable Object> http =
+                Json.object(read("lunarlight.http").get("WITHHELD"));
+        Map<String, List<String>> own = new LinkedHashMap<>();
+        own.put("ADDRESSES", HeaderNames.ADDRESSES);
+        own.put("ADDRESS_LAST_WORDS", HeaderNames.ADDRESS_LAST_WORDS);
+        own.put("HEADERS", HeaderNames.CREDENTIALS);
+        own.put("NAMED", HeaderNames.NAMED);
+        own.put("OPEN_ENDS", HeaderNames.OPEN_ENDS);
+        own.put("OPEN_KEYS", HeaderNames.OPEN_KEYS);
+        own.put("OPEN_WORDS", HeaderNames.OPEN_WORDS);
+        own.put("PROTOCOL_NAMES", SubProtocols.NAMES);
+        own.put("SCHEMES", HeaderValues.SCHEMES);
+        own.put("WORDS", HeaderNames.WORDS);
+        for (Map.Entry<String, List<String>> list : own.entrySet()) {
+            assertEquals(Json.texts(http.get(list.getKey())), list.getValue(), list.getKey());
+        }
     }
 }
