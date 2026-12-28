@@ -1,10 +1,13 @@
 //! The bridge's `messageformat` module, through the C ABI.
 
+use lunarlight_c::messageformat::pseudo::{
+    lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_keeping,
+    lunarlight_messageformat_pseudo_laravel,
+};
 use lunarlight_c::messageformat::{
     LunarlightMessage, LunarlightPluralForms, LunarlightPluralRules, lunarlight_message_arguments,
     lunarlight_message_check, lunarlight_message_compare, lunarlight_message_format,
-    lunarlight_message_free, lunarlight_message_parse, lunarlight_messageformat_pseudo,
-    lunarlight_messageformat_pseudo_laravel, lunarlight_plural_forms_categories,
+    lunarlight_message_free, lunarlight_message_parse, lunarlight_plural_forms_categories,
     lunarlight_plural_forms_evaluate, lunarlight_plural_forms_form, lunarlight_plural_forms_free,
     lunarlight_plural_forms_from_header, lunarlight_plural_forms_parse,
     lunarlight_plural_forms_written, lunarlight_plural_rules_cardinal,
@@ -43,6 +46,27 @@ pub fn pseudo_laravel(text: &str, options: &str) -> Result<String, Failure> {
             lunarlight_messageformat_pseudo_laravel(
                 text.as_ptr(),
                 text.len(),
+                options.as_ptr(),
+                options.len(),
+                out,
+                failure,
+            )
+        }
+    })
+    .map(self::text)
+}
+
+/// A text written as a pseudo-localised one around the ranges the JSON
+/// `keep` writes, as the JSON `options` ask.
+pub fn pseudo_keeping(text: &str, keep: &str, options: &str) -> Result<String, Failure> {
+    called(|out, failure| {
+        // SAFETY: all three are lent for the call.
+        unsafe {
+            lunarlight_messageformat_pseudo_keeping(
+                text.as_ptr(),
+                text.len(),
+                keep.as_ptr(),
+                keep.len(),
                 options.as_ptr(),
                 options.len(),
                 out,

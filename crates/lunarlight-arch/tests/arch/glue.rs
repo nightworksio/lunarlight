@@ -46,6 +46,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/c/src/lib.rs", 300),
     ("bindings/c/src/locale.rs", 650),
     ("bindings/c/src/messageformat.rs", 500),
+    ("bindings/c/src/messageformat/pseudo.rs", 200),
     ("bindings/c/src/problem.rs", 150),
     ("bindings/c/src/redact.rs", 500),
     ("bindings/c/src/redact/learned.rs", 500),

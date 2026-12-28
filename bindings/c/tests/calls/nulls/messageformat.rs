@@ -1,10 +1,13 @@
 //! A message's and the plural rules' calls lent a null.
 
+use lunarlight_c::messageformat::pseudo::{
+    lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_keeping,
+    lunarlight_messageformat_pseudo_laravel,
+};
 use lunarlight_c::messageformat::{
     lunarlight_message_arguments, lunarlight_message_check, lunarlight_message_compare,
     lunarlight_message_format, lunarlight_message_free, lunarlight_message_parse,
     lunarlight_messageformat_is_function_error, lunarlight_messageformat_number,
-    lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_laravel,
     lunarlight_plural_forms_categories, lunarlight_plural_forms_evaluate,
     lunarlight_plural_forms_form, lunarlight_plural_forms_free,
     lunarlight_plural_forms_from_header, lunarlight_plural_forms_nplurals,
@@ -52,6 +55,21 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
         unsafe {
             lunarlight_messageformat_pseudo_laravel(
                 b"hi".as_ptr(),
+                2,
+                b"{}".as_ptr(),
+                2,
+                None,
+                failure,
+            )
+        }
+    });
+    unplaced(|failure| {
+        // SAFETY: all three are lent for the call.
+        unsafe {
+            lunarlight_messageformat_pseudo_keeping(
+                b"hi".as_ptr(),
+                2,
+                b"[]".as_ptr(),
                 2,
                 b"{}".as_ptr(),
                 2,

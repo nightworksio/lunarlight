@@ -3,16 +3,21 @@
 //! as the bridge answers it.
 
 use lunarlight_bridge::messageformat as bridge;
+use lunarlight_c::messageformat::pseudo::{
+    lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_keeping,
+    lunarlight_messageformat_pseudo_laravel,
+};
 use lunarlight_c::messageformat::{
     lunarlight_message_arguments, lunarlight_message_compare, lunarlight_message_format,
     lunarlight_messageformat_is_function_error, lunarlight_messageformat_number,
-    lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_laravel,
     lunarlight_plural_forms_nplurals, lunarlight_plural_forms_written,
     lunarlight_plural_rules_categories, lunarlight_plural_rules_samples,
 };
 use serde_json::{Value, json};
 
-use super::surface::messageformat::{Message, PluralForms, PluralRules, pseudo, pseudo_laravel};
+use super::surface::messageformat::{
+    Message, PluralForms, PluralRules, pseudo, pseudo_keeping, pseudo_laravel,
+};
 use super::surface::{Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, answered, declined, said};
 
@@ -326,4 +331,50 @@ fn plural_rules_and_forms_answer_as_the_bridge_s_do() {
         said(&declined(none)),
         ("request", "the forms handle is null")
     );
+}
+
+#[test]
+fn a_text_is_written_around_what_it_keeps_as_the_bridge_writes_it() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    for (text, keep, options) in [
+        ("Hello {{name}}!", "[[6,14]]", expanded),
+        ("a", "[[2,1]]", expanded),
+        ("a", "no json", expanded),
+        ("a", "[]", "no json"),
+    ] {
+        assert_eq!(
+            pseudo_keeping(text, keep, options),
+            bridge::pseudo_keeping(text, keep, options),
+            "{text}"
+        );
+    }
+    let written = pseudo_keeping("Hi %s", "[[3,5]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[Ĥí~ %s]"));
+    // Each of the three texts is read as UTF-8.
+    let lent = [b"a".as_slice(), b"[]", expanded.as_bytes()];
+    for place in 0..lent.len() {
+        let mut given = lent;
+        given[place] = NOT_UTF8;
+        let [text, keep, options] = given;
+        let unread = answered(|out, failure| {
+            // SAFETY: all three are lent for the call.
+            unsafe {
+                lunarlight_messageformat_pseudo_keeping(
+                    text.as_ptr(),
+                    text.len(),
+                    keep.as_ptr(),
+                    keep.len(),
+                    options.as_ptr(),
+                    options.len(),
+                    out,
+                    failure,
+                )
+            }
+        });
+        assert_eq!(
+            said(&declined(unread)),
+            ("request", "the text is not UTF-8"),
+            "{place}"
+        );
+    }
 }

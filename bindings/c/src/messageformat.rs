@@ -17,6 +17,8 @@ use crate::abi::{
 };
 use crate::task::{self, LunarlightTask};
 
+pub mod pseudo;
+
 /// A message that was read, and has nothing wrong with it.
 pub struct LunarlightMessage(Message);
 
@@ -65,62 +67,6 @@ pub unsafe extern "C" fn lunarlight_messageformat_is_function_error(
         // SAFETY: the caller lends `kind_len` bytes at `kind`.
         let kind = unsafe { text(kind, kind_len) }?;
         Ok(told(out, messageformat::is_function_error(kind)))
-    })
-}
-
-/// The message the text at `text` writes, in the syntax named at `syntax`,
-/// written as a pseudo-localised message in the same syntax, as the JSON at
-/// `options` asks: a preset by its name, or accents, share, open and close.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_messageformat_pseudo(
-    text: *const u8,
-    text_len: usize,
-    syntax: *const u8,
-    syntax_len: usize,
-    options: *const u8,
-    options_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `syntax_len` bytes at `syntax`.
-        let syntax = unsafe { self::text(syntax, syntax_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
-        Ok(answered(out, messageformat::pseudo(text, syntax, options)?))
-    })
-}
-
-/// The plain message of Laravel the text at `text` writes, written as a
-/// pseudo-localised one, as the JSON at `options` asks: a preset by its
-/// name, or accents, share, open and close.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_messageformat_pseudo_laravel(
-    text: *const u8,
-    text_len: usize,
-    options: *const u8,
-    options_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `text_len` bytes at `text`.
-        let text = unsafe { self::text(text, text_len) }?;
-        // SAFETY: the caller lends `options_len` bytes at `options`.
-        let options = unsafe { self::text(options, options_len) }?;
-        Ok(answered(out, messageformat::pseudo_laravel(text, options)?))
     })
 }
 
