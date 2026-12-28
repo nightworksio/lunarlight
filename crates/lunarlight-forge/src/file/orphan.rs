@@ -113,7 +113,7 @@ impl Flow for Orphaning {
         match self.repository.forge() {
             Forge::GitHub => {
                 let (ladder, request) =
-                    Ladder::climbed(&self.repository, &self.branch, &self.change, None);
+                    Ladder::climbed(&self.repository, &self.branch, &self.change, None, None);
                 self.stage = Stage::Climbing(ladder);
                 request
             }

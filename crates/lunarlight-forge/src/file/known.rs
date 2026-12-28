@@ -19,7 +19,8 @@ use lunarlight_http::{Flow, Method, Request, Response, Step};
 use serde_json::{Value, json};
 
 use super::graphed::{landed, writes};
-use super::{Committed, HubSha, PLAIN, checked_path, encoded, moving};
+use super::ladder::blob;
+use super::{Committed, HubSha, PLAIN, checked_path, moving};
 use crate::answer::{checked, json};
 use crate::api::{Forge, github_alone};
 use crate::branch::full_sha;
@@ -213,9 +214,8 @@ impl Replacing {
             .skip(at)
             .find(|(_, (_, content))| inline(content).is_none());
         if let Some((at, (_, content))) = next {
-            let body = json!({ "content": encoded(content), "encoding": "base64" });
             self.stage = Stage::Blob(at);
-            return self.repository.sealed(Method::Post, "/git/blobs", &body);
+            return blob(&self.repository, content);
         }
         let entries: Vec<Value> = self
             .files

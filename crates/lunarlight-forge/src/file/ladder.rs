@@ -73,20 +73,27 @@ pub(super) struct Ladder {
 impl Ladder {
     /// The ladder of `change` on `head`, or with no history where there is
     /// none, and the request of its first rung: the blob of the first file
-    /// with content, or the tree where none has any.
+    /// with content that has none yet, or the tree where each has one.
+    /// `blob` is that of the first file with content, where it is made
+    /// already.
     pub(super) fn climbed(
         repository: &Repository,
         branch: &str,
         change: &Change,
         head: Option<Head>,
+        mut blob: Option<String>,
     ) -> (Self, Request) {
         let mut ladder = Self {
             head,
             rung: Rung::Tree,
             tree: String::new(),
-            blobs: vec![None; change.files.len()],
+            blobs: change
+                .files
+                .iter()
+                .map(|file| file.content().and_then(|_| blob.take()))
+                .collect(),
         };
-        let rung = Self::blob_from(change, 0);
+        let rung = ladder.unmade(change);
         let request = ladder.go(repository, branch, change, rung);
         (ladder, request)
     }
@@ -110,16 +117,15 @@ impl Ladder {
         self.head.as_ref().map_or("", |head| head.commit.as_str())
     }
 
-    /// The rung of the first file from `at` on that writes a blob, or the
-    /// tree where none is left.
-    fn blob_from(change: &Change, at: usize) -> Rung {
+    /// The rung of the first file with content that has no blob yet, or the
+    /// tree where each has one.
+    fn unmade(&self, change: &Change) -> Rung {
         change
             .files
             .iter()
-            .enumerate()
-            .skip(at)
-            .find(|(_, file)| file.content().is_some())
-            .map_or(Rung::Tree, |(at, _)| Rung::Blob(at))
+            .zip(&self.blobs)
+            .position(|(file, blob)| file.content().is_some() && blob.is_none())
+            .map_or(Rung::Tree, Rung::Blob)
     }
 
     /// The request `rung` sends.
@@ -137,8 +143,7 @@ impl Ladder {
                     .get(*at)
                     .and_then(Changed::content)
                     .unwrap_or_default();
-                let body = json!({ "content": encoded(content), "encoding": "base64" });
-                repository.sealed(Method::Post, "/git/blobs", &body)
+                blob(repository, content)
             }
             Rung::Tree => {
                 // A file with no blob is one the change removes.
@@ -205,7 +210,7 @@ impl Ladder {
                 if let Some(slot) = self.blobs.get_mut(at) {
                     *slot = Some(blob.sha);
                 }
-                Self::blob_from(change, at.saturating_add(1))
+                self.unmade(change)
             }
             Rung::Tree => {
                 let tree: HubSha = json(checked(forge, response)?)?;
@@ -243,6 +248,12 @@ impl Ladder {
         };
         Ok(Step::Send(self.go(repository, branch, change, next)))
     }
+}
+
+/// The request that makes a blob of `content`.
+pub(super) fn blob(repository: &Repository, content: &[u8]) -> Request {
+    let body = json!({ "content": encoded(content), "encoding": "base64" });
+    repository.sealed(Method::Post, "/git/blobs", &body)
 }
 
 /// `error`, why a branch was not moved, with a move GitHub refused told as a

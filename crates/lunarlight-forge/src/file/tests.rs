@@ -443,10 +443,10 @@ fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
         flow,
         &[
             (200, BRANCH),
+            (201, r#"{"sha":"b1"}"#),
             (404, ""),
             (200, r#"{"type":"file","sha":"r1"}"#),
             (200, r#"{"type":"file","sha":"r2"}"#),
-            (201, r#"{"sha":"b1"}"#),
             (201, r#"{"sha":"b2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
@@ -459,6 +459,11 @@ fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
     let graphql = "https://api.github.com/graphql".to_owned();
     let expected = [
         (Method::Get, format!("{api}/branches/main"), Value::Null),
+        (
+            Method::Post,
+            format!("{api}/git/blobs"),
+            json!({ "content": encoded(b"1"), "encoding": "base64" }),
+        ),
         (Method::Get, format!("{api}/contents/a?ref=h1"), Value::Null),
         (
             Method::Get,
@@ -466,11 +471,6 @@ fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
             Value::Null,
         ),
         (Method::Get, format!("{api}/contents/c?ref=h1"), Value::Null),
-        (
-            Method::Post,
-            format!("{api}/git/blobs"),
-            json!({ "content": encoded(b"1"), "encoding": "base64" }),
-        ),
         (
             Method::Post,
             format!("{api}/git/blobs"),
@@ -514,28 +514,52 @@ fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
     assert_eq!(asked, expected);
 }
 
+/// The answer to the first blob, made before any file is compared.
+const BLOB: (u16, &str) = (201, r#"{"sha":"b1"}"#);
+
+#[test]
+fn a_token_that_may_not_write_is_refused_before_a_file_is_compared() {
+    // The first file with content is not the first of the change.
+    let change = (0..90).fold(Change::new("Sync"), |change, at| {
+        change.delete(&format!("old/{at}"), Revision::new("r"))
+    });
+    let change = change.create("new", "1");
+    for (status, kind) in [(403, Kind::Forbidden), (404, Kind::Answered)] {
+        let flow = github().commit_files("main", &change).unwrap();
+        let (asked, found) = driven(flow, &[(200, BRANCH), (status, "")]);
+        assert_eq!(found.unwrap_err().reason(), kind);
+        assert_eq!(asked.len(), 2, "{status}");
+        assert_eq!(
+            asked[1].2,
+            json!({ "content": encoded(b"1"), "encoding": "base64" })
+        );
+    }
+}
+
 #[test]
 fn several_files_on_github_that_the_head_does_not_hold_as_expected_are_a_conflict() {
     let cases: [&[(u16, &str)]; 6] = [
-        &[(200, BRANCH), (200, r#"{"type":"file","sha":"new"}"#)],
-        &[(200, BRANCH), (404, ""), (404, "")],
+        &[(200, BRANCH), BLOB, (200, r#"{"type":"file","sha":"new"}"#)],
+        &[(200, BRANCH), BLOB, (404, ""), (404, "")],
         &[
             (200, BRANCH),
+            BLOB,
             (404, ""),
             (200, r#"{"type":"file","sha":"r9"}"#),
         ],
-        &[(200, BRANCH), (404, ""), (200, "[]")],
+        &[(200, BRANCH), BLOB, (404, ""), (200, "[]")],
         &[
             (200, BRANCH),
+            BLOB,
             (404, ""),
             (200, r#"{"type":"dir","sha":"r1"}"#),
         ],
         &[
             (200, BRANCH),
+            (201, r#"{"sha":"b1"}"#),
             (404, ""),
             (200, r#"{"type":"file","sha":"r1"}"#),
             (200, r#"{"type":"file","sha":"r2"}"#),
-            (201, r#"{"sha":"b1"}"#),
             (201, r#"{"sha":"b2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
@@ -553,10 +577,10 @@ fn several_files_on_github_that_the_head_does_not_hold_as_expected_are_a_conflic
     let (_, found) = driven(flow, &[(404, "")]);
     assert_eq!(found.unwrap_err().reason(), Kind::Missing);
     let flow = github().commit_files("main", &several()).unwrap();
-    let (_, found) = driven(flow, &[(200, BRANCH), (403, "")]);
+    let (_, found) = driven(flow, &[(200, BRANCH), BLOB, (403, "")]);
     assert_eq!(found.unwrap_err().reason(), Kind::Forbidden);
     let flow = github().commit_files("main", &several()).unwrap();
-    let (_, found) = driven(flow, &[(200, BRANCH), (404, ""), (200, "{")]);
+    let (_, found) = driven(flow, &[(200, BRANCH), BLOB, (404, ""), (200, "{")]);
     assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
 }
 
@@ -756,10 +780,10 @@ fn several_files_on_github_are_committed_from_the_head_the_caller_names() {
         flow,
         &[
             (200, r#"{"sha":"h 1","tree":{"sha":"t1"}}"#),
+            (201, r#"{"sha":"b1"}"#),
             (404, ""),
             (200, r#"{"type":"file","sha":"r1"}"#),
             (200, r#"{"type":"file","sha":"r2"}"#),
-            (201, r#"{"sha":"b1"}"#),
             (201, r#"{"sha":"b2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
@@ -773,13 +797,14 @@ fn several_files_on_github_are_committed_from_the_head_the_caller_names() {
     // each file is compared at it.
     let read: Vec<(Method, String)> = asked
         .iter()
-        .take(4)
+        .take(5)
         .map(|(method, url, _)| (*method, url.clone()))
         .collect();
     assert_eq!(
         read,
         [
             (Method::Get, format!("{api}/git/commits/h%201")),
+            (Method::Post, format!("{api}/git/blobs")),
             (Method::Get, format!("{api}/contents/a?ref=h%201")),
             (Method::Get, format!("{api}/contents/d/b?ref=h%201")),
             (Method::Get, format!("{api}/contents/c?ref=h%201")),
@@ -803,10 +828,10 @@ fn a_branch_that_moved_on_from_the_head_named_or_a_head_that_is_not_there_is_ref
     };
     let ladder = [
         (200, r#"{"sha":"h1","tree":{"sha":"t1"}}"#),
+        (201, r#"{"sha":"b1"}"#),
         (404, ""),
         (200, r#"{"type":"file","sha":"r1"}"#),
         (200, r#"{"type":"file","sha":"r2"}"#),
-        (201, r#"{"sha":"b1"}"#),
         (201, r#"{"sha":"b2"}"#),
         (201, r#"{"sha":"t2"}"#),
         (201, r#"{"sha":"c2"}"#),
@@ -823,7 +848,7 @@ fn a_branch_that_moved_on_from_the_head_named_or_a_head_that_is_not_there_is_ref
     assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
     let (_, differs) = driven(
         named(),
-        &[ladder[0], (200, r#"{"type":"file","sha":"r1"}"#)],
+        &[ladder[0], BLOB, (200, r#"{"type":"file","sha":"r1"}"#)],
     );
     let differs = differs.unwrap_err();
     assert_eq!(

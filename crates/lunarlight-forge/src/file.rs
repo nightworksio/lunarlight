@@ -551,9 +551,10 @@ struct HubTree {
 }
 
 /// Where a change written through GitHub's Git data API stands: each step
-/// is one request, the branch's head read, each file compared at it, and
-/// then the commit made on the head through the Git data API, which moves
-/// the branch on to it only where it is still at that head.
+/// is one request, the branch's head read, the first file's blob made, each
+/// file compared at the head, and then the commit made on it through the Git
+/// data API, which moves the branch on to it only where it is still at that
+/// head.
 #[derive(Debug)]
 enum Stage {
     /// The one request of a change the forge takes whole.
@@ -562,8 +563,13 @@ enum Stage {
     Branch,
     /// The commit the caller names as the head, read for its tree.
     Pinned(String),
-    /// The file of this index is compared with what it expects at the head.
-    Compared(usize, Head),
+    /// The blob of the first file with content is made: nothing names it
+    /// until the commit does, so a token that may not write is refused
+    /// before each file is compared, and the branch holds what it held.
+    Tried(Head),
+    /// The file of this index is compared with what it expects at the head,
+    /// the blob of the first file with content made, where there is one.
+    Compared(usize, Head, Option<String>),
     /// The commit is made on the head.
     Climbing(Ladder),
 }
@@ -573,6 +579,11 @@ enum Stage {
 /// Forgejo's for several files, and GitHub's Git data API for several,
 /// whose files are compared at the branch's head and whose commit moves
 /// the branch on from that head alone.
+///
+/// Each file is compared in a request of its own there. So where the change
+/// writes content, the blob of its first file is made before they are: a
+/// token that may read and not write is refused at once, and not after as
+/// many requests as the change has files.
 ///
 /// GitHub's Git data API compares no head: it moves a branch to any commit
 /// that follows on from where it is, one set back to an older commit since it
@@ -601,16 +612,30 @@ struct HubPinned {
 }
 
 impl Committing {
+    /// The request after the branch's `head` is known: the blob of the first
+    /// file with content, or where the change writes none, the compare of its
+    /// first file.
+    fn begin(&mut self, head: Head) -> Request {
+        let content = self.change.files.iter().find_map(Changed::content);
+        match content.map(|content| ladder::blob(&self.repository, content)) {
+            Some(request) => {
+                self.stage = Stage::Tried(head);
+                request
+            }
+            None => self.compare(0, head, None),
+        }
+    }
+
     /// The request that compares the file of index `at` at `head`, which is
-    /// where the flow stands after it.
-    fn compare(&mut self, at: usize, head: Head) -> Request {
+    /// where the flow stands after it, with the first `blob` made kept.
+    fn compare(&mut self, at: usize, head: Head, blob: Option<String>) -> Request {
         let path = self.change.files.get(at).map_or("", Changed::path);
         let request = self.repository.get(&format!(
             "/contents/{}?ref={}",
             path_segments(path),
             encode_segment(&head.commit)
         ));
-        self.stage = Stage::Compared(at, head);
+        self.stage = Stage::Compared(at, head, blob);
         request
     }
 
@@ -678,7 +703,7 @@ impl Flow for Committing {
                     commit: branch.commit.sha,
                     tree: branch.commit.commit.tree.sha,
                 };
-                Ok(Step::Send(self.compare(0, head)))
+                Ok(Step::Send(self.begin(head)))
             }
             Stage::Pinned(commit) => {
                 let pinned: HubPinned = json(written(forge, &response)?)?;
@@ -686,19 +711,28 @@ impl Flow for Committing {
                     commit,
                     tree: pinned.tree.sha,
                 };
-                Ok(Step::Send(self.compare(0, head)))
+                Ok(Step::Send(self.begin(head)))
             }
-            Stage::Compared(at, head) => {
+            Stage::Tried(head) => {
+                let blob: HubSha = json(checked(forge, &response)?)?;
+                Ok(Step::Send(self.compare(0, head, Some(blob.sha))))
+            }
+            Stage::Compared(at, head, blob) => {
                 if !self.holds(at, &response)? {
                     let path = self.change.files.get(at).map_or("", Changed::path);
                     return Err(Error::new(Kind::Conflict).of_file(path));
                 }
                 let next = at.saturating_add(1);
                 if next < self.change.files.len() {
-                    return Ok(Step::Send(self.compare(next, head)));
+                    return Ok(Step::Send(self.compare(next, head, blob)));
                 }
-                let (ladder, request) =
-                    Ladder::climbed(&self.repository, &self.branch, &self.change, Some(head));
+                let (ladder, request) = Ladder::climbed(
+                    &self.repository,
+                    &self.branch,
+                    &self.change,
+                    Some(head),
+                    blob,
+                );
                 self.stage = Stage::Climbing(ladder);
                 Ok(Step::Send(request))
             }
