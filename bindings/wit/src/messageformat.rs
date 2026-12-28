@@ -384,4 +384,14 @@ impl Guest for Component {
         let options = Request::of(&options)?.text();
         Ok(messageformat::pseudo_laravel(&text, &options)?)
     }
+
+    fn pseudo_keeping(
+        text: String,
+        keep: Vec<(u32, u32)>,
+        options: PseudoOptions,
+    ) -> Result<String, Failure> {
+        let keep = Request::of(&keep)?.text();
+        let options = Request::of(&options)?.text();
+        Ok(messageformat::pseudo_keeping(&text, &keep, &options)?)
+    }
 }

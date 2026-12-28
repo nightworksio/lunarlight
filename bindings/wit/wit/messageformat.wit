@@ -11,6 +11,7 @@ interface messageformat {
     /// The message cannot be read, by the name of its first error.
     unreadable(string),
     share-out-of-bounds, bracket-too-long, bracket-character, pseudo-too-long,
+    keep-out-of-place,
     not-a-number, not-a-count, division-by-zero, too-deep,
     /// A kind this version has no case for, by its name.
     other(string),
@@ -212,4 +213,8 @@ interface messageformat {
 
   /// The same of a plain message of Laravel.
   pseudo-laravel: func(text: string, options: pseudo-options) -> result<string, failure>;
+
+  /// The same of a text in a syntax of the caller's own, around what it
+  /// says to keep: the first byte of each range, and the one after its last.
+  pseudo-keeping: func(text: string, keep: list<tuple<u32, u32>>, options: pseudo-options) -> result<string, failure>;
 }

@@ -345,6 +345,17 @@ pub fn pseudo_laravel(text: &str, asked: &str) -> Result<String, Failure> {
     }
 }
 
+pub fn pseudo_keeping(text: &str, keep: &str, asked: &str) -> Result<String, Failure> {
+    let ranges: Option<Vec<(u32, u32)>> = typed(keep, &[]);
+    if ranges.is_none() {
+        unsaid("messageformat.pseudo");
+    }
+    match (ranges, options(asked)) {
+        (Some(ranges), Some(asked)) => Ok(wit::pseudo_keeping(text, &ranges, &asked)?),
+        _ => bridge::pseudo_keeping(text, keep, asked),
+    }
+}
+
 #[test]
 fn a_number_is_written_as_the_engine_writes_it() {
     assert_eq!(wit::number("1e3").unwrap(), "1000");
