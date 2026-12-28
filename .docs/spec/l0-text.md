@@ -218,6 +218,9 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   and NFKC, a change of case, a trim and the folding of white space leave
   them. A name of `n` ASCII signs adds `2n + 26` units of UTF-16 and one
   grapheme, at the start of a text or a line. A line breaks where it did.
+  Both characters are boundary neutrals (`BN`) to the bidirectional
+  algorithm, so a text from the right, one with a name from the left in it,
+  and `dir="auto"` are as they were.
   `ucfirst` and `::first-letter` find the marker first and do nothing.
 - A name is 1 to 4096 bytes. A text is read in one pass, whatever it
   holds.

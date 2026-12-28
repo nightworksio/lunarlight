@@ -4,10 +4,11 @@
 //! A page shows a sentence, and somebody wants to know which entry of a
 //! catalog it is: to take a picture of it for a translator, or to open it
 //! from the page. Between the catalog and the page are an application, its
-//! templates and a browser, none of which keep track. So the text carries
-//! its own name: [`mark`] puts it around the text before the application
-//! reads it, in characters that are drawn as nothing, and [`read`] finds it
-//! in whatever the page came to.
+//! templates and a browser, none of which keep track.
+//!
+//! So the text carries its own name: [`mark`] puts it around the text
+//! before the application reads it, in characters that are drawn as
+//! nothing, and [`read`] finds it in whatever the page came to.
 //!
 //! ```
 //! use lunarlight_textmark::{mark, read};
@@ -30,10 +31,11 @@
 //! A marker is U+200C, the zero width non-joiner, and then tag characters,
 //! the invisible twins of ASCII from U+E0020 to U+E007E. As ASCII, the
 //! marker before a text is `(`, the name, four characters that check it,
-//! and `|`; the one after it is `)`, the same four, and `|`. A byte of the
-//! name that is no ASCII sign, or is a space or one of `(`, `)`, `|` and
-//! `%`, is `%` and two hexadecimal digits. The check is `OpenPGP`'s CRC-24 of
-//! the name in the alphabet of base64url.
+//! and `|`; the one after it is `)`, the same four, and `|`.
+//!
+//! A byte of the name that is no ASCII sign, or is a space or one of `(`,
+//! `)`, `|` and `%`, is `%` and two hexadecimal digits. The check is
+//! `OpenPGP`'s CRC-24 of the name in the alphabet of base64url.
 //!
 //! So an end says which start it closes, a marker that was cut or changed
 //! is a [`Fault`] and never another name, and names nest and cross.
@@ -56,6 +58,12 @@
 //! - A line breaks where it did, and a count of graphemes is one more where
 //!   a marker begins the text or follows a line's end, and the same
 //!   elsewhere.
+//! - A text runs the way it did, from the left or from the right: the
+//!   bidirectional algorithm passes over both characters, and so does
+//!   `dir="auto"` as it looks for the first letter that has a direction.
+//! - A syntax whose placeholder ends where a character is not of a name may
+//!   take a marker into the name, as vue-i18n does after a `@:key` at the
+//!   end of a text. There the part [`mark_each`] marks ends before it.
 //! - The first letter of a text is not its first character. PHP's `ucfirst`
 //!   and a style sheet's `::first-letter` do nothing to a marked text.
 //!
