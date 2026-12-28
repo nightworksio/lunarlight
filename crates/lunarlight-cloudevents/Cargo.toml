@@ -27,6 +27,8 @@ lunarlight-http.workspace = true
 # its data stands at, and the one way a string is quoted.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Whether a text is a moment of RFC 3339, or a URI or a reference of RFC
 # 3986.
 lunarlight-schema.workspace = true

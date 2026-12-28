@@ -2330,6 +2330,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-testkit",

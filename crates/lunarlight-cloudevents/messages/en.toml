@@ -1,0 +1,147 @@
+# Why an event is not read, or not made. An event says that something happened,
+# written as the standard CloudEvents writes one: attributes, each a name with a
+# value, and the data of what happened.
+
+[kind.json]
+note = "The document is what somebody sent as an event."
+message = "the document is not JSON"
+
+[kind.repeated]
+note = "The name is of an attribute of an event, or of a member of the JSON it is written in."
+message = "a name is given twice"
+
+[kind.too_large]
+note = "An event says that something happened, and is what somebody sent."
+message = "the event is longer than is read"
+
+[kind.too_deep]
+note = "The document is JSON, whose lists and objects stand within each other."
+message = "the document nests deeper than is read"
+
+[kind.too_many_extensions]
+note = "An event says that something happened, and an extension is an attribute of it that the standard does not name."
+message = "the event has more extensions than are read"
+
+[kind.too_many_events]
+note = "A batch is a list of events sent in one."
+message = "the batch has more events than are read"
+
+[kind.not_an_event]
+note = "The document is what somebody sent as an event."
+message = "the document is no JSON object"
+
+[kind.not_a_batch]
+note = "The document is what somebody sent as a list of events."
+message = "the document is no JSON array"
+
+[kind.mode]
+note = "The message carries an event, and its mode is whether its attributes are in the headers or in the body."
+message = "the message is in a mode or a format that is not read"
+
+[kind.missing]
+note = "An attribute is a name with a value that says something of an event."
+message = "a required attribute is missing"
+
+[kind.empty]
+note = "An attribute is a name with a value that says something of an event."
+message = "the attribute is empty"
+
+[kind.spec_version]
+note = "The version is that of the standard the event is written by."
+message = "the event is of another version than 1.0"
+
+[kind.name]
+note = "An attribute is a name with a value that says something of an event. CloudEvents is the name of the standard it is written by."
+message = "an attribute's name is not one CloudEvents allows"
+
+[kind.type]
+note = "An attribute is a name with a value that says something of an event, and its type is whether that is a text, a number or something else."
+message = "the attribute is of a type it does not have"
+
+[kind.characters]
+note = "An attribute is a name with a value that says something of an event."
+message = "the attribute holds a character none may hold"
+
+[kind.escape]
+note = "The header is one of a request that carries an event, and holds an attribute of it."
+message = "the header's value is not escaped as an attribute's is"
+
+[kind.uri]
+note = "An attribute is a name with a value that says something of an event. RFC 3986 is the standard an address is written by."
+message = "the attribute is no URI as RFC 3986 writes one"
+
+[kind.media_type]
+note = "An attribute is a name with a value that says something of an event. A media type says what kind of data something is, such as text/plain."
+message = "the attribute is no media type"
+
+[kind.time]
+note = "An attribute is a name with a value that says something of an event. RFC 3339 is the standard a moment is written by."
+message = "the attribute is no moment as RFC 3339 writes one"
+
+[kind.data]
+note = "The data is that of an event. A media type says what kind of data something is, such as text/plain."
+message = "the data is not of its media type"
+
+[kind.both_data]
+note = "The data is that of an event, which may be given as it is or as base64."
+message = "the event holds its data twice"
+
+[kind.base64]
+note = "The data is that of an event. The name base64 is of a way to write bytes as text."
+message = "the data is not base64"
+
+[kind.charset]
+note = "The data is that of an event. A character encoding is a way to write text as bytes, such as UTF-8."
+message = "the data is in a character encoding that is not written"
+
+# Where in what was sent it is, around what is wrong.
+
+[part.attribute]
+note = "What is one of the messages under `kind`. The attribute is the name of the one it is about."
+message = "{$attribute}: {$what}"
+arguments.attribute = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[part.event]
+note = "What is a message of its own that says what is wrong with an event. The number is the event's place in the list it was sent in, counted from 0."
+message = "event {$event :integer useGrouping=never}: {$what}"
+arguments.event = { kind = "whole", shown = "public" }
+arguments.what = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "An event says that something happened, and is what somebody sent."
+message = "The event cannot be taken."
+
+[explained.unread.means]
+note = "CloudEvents is the name of the standard an event is written by."
+message = "What was sent is not an event as CloudEvents 1.0 writes one."
+
+[explained.unread.todo]
+note = "A batch is a list of events sent in one. An attribute says something of an event."
+message = "Send one event as JSON, a batch of them where batches are asked for, or an event's attributes as headers."
+
+[explained.larger.means]
+note = "The application is the one the event was sent to."
+message = "The event is larger than this application reads."
+
+[explained.larger.todo]
+note = "A batch is a list of events sent in one."
+message = "Send less in one event, or fewer events in one batch, or raise the limit."
+
+[explained.attribute.means]
+note = "An attribute is a name with a value that says something of an event. CloudEvents is the name of the standard it is written by."
+message = "An attribute of the event is not as CloudEvents 1.0 asks."
+
+[explained.attribute.todo]
+note = "An attribute is a name with a value that says something of an event. The detail is a sentence beside this one."
+message = "Correct the attribute the detail names, and send the event again."
+
+[explained.data.means]
+note = "A media type says what kind of data something is, such as text/plain."
+message = "The data of the event is not what its media type says it is."
+
+[explained.data.todo]
+note = "`datacontenttype` is the name of the attribute that says what kind of data an event holds, and stays as it is."
+message = "Correct the data or `datacontenttype`, and send the event again."

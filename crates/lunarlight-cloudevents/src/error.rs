@@ -1,6 +1,8 @@
 //! Why an event is not read, or not made.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong.
 ///
@@ -128,36 +130,38 @@ impl Kind {
     }
 }
 
-/// What is wrong, without where: `a required attribute is missing`.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Json => "the document is not JSON",
-            Self::Repeated => "a name is given twice",
-            Self::TooLarge => "the event is longer than is read",
-            Self::TooDeep => "the document nests deeper than is read",
-            Self::TooManyExtensions => "the event has more extensions than are read",
-            Self::TooManyEvents => "the batch has more events than are read",
-            Self::NotAnEvent => "the document is no JSON object",
-            Self::NotABatch => "the document is no JSON array",
-            Self::Mode => "the message is in a mode or a format that is not read",
-            Self::Missing => "a required attribute is missing",
-            Self::Empty => "the attribute is empty",
-            Self::SpecVersion => "the event is of another version than 1.0",
-            Self::Name => "an attribute's name is not one CloudEvents allows",
-            Self::Type => "the attribute is of a type it does not have",
-            Self::Characters => "the attribute holds a character none may hold",
-            Self::Escape => "the header's value is not escaped as an attribute's is",
-            Self::Uri => "the attribute is no URI as RFC 3986 writes one",
-            Self::MediaType => "the attribute is no media type",
-            Self::Time => "the attribute is no moment as RFC 3339 writes one",
-            Self::Data => "the data is not of its media type",
-            Self::BothData => "the event holds its data twice",
-            Self::Base64 => "the data is not base64",
-            Self::Charset => "the data is in a character encoding that is not written",
-        })
+impl Kind {
+    /// What is wrong, without where: `a required attribute is missing`.
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Json => messages::kind_json(),
+            Self::Repeated => messages::kind_repeated(),
+            Self::TooLarge => messages::kind_too_large(),
+            Self::TooDeep => messages::kind_too_deep(),
+            Self::TooManyExtensions => messages::kind_too_many_extensions(),
+            Self::TooManyEvents => messages::kind_too_many_events(),
+            Self::NotAnEvent => messages::kind_not_an_event(),
+            Self::NotABatch => messages::kind_not_a_batch(),
+            Self::Mode => messages::kind_mode(),
+            Self::Missing => messages::kind_missing(),
+            Self::Empty => messages::kind_empty(),
+            Self::SpecVersion => messages::kind_spec_version(),
+            Self::Name => messages::kind_name(),
+            Self::Type => messages::kind_type(),
+            Self::Characters => messages::kind_characters(),
+            Self::Escape => messages::kind_escape(),
+            Self::Uri => messages::kind_uri(),
+            Self::MediaType => messages::kind_media_type(),
+            Self::Time => messages::kind_time(),
+            Self::Data => messages::kind_data(),
+            Self::BothData => messages::kind_both_data(),
+            Self::Base64 => messages::kind_base64(),
+            Self::Charset => messages::kind_charset(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why an event was not read or not made, the attribute it is about where
 /// it is about one, and in a batch which event.
@@ -227,23 +231,28 @@ impl Error {
     }
 }
 
-/// `event 2: time: the attribute is no moment as RFC 3339 writes one`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(event) = self.event {
-            write!(f, "event {event}: ")?;
+impl Error {
+    /// `event 2: time: the attribute is no moment as RFC 3339 writes one`.
+    fn message(&self) -> Message<'_> {
+        let what = match &self.attribute {
+            Some(attribute) => messages::part_attribute(attribute, &self.kind),
+            None => self.kind.message(),
+        };
+        match self.event {
+            Some(event) => messages::part_event(event, &what).into_owned(),
+            None => what,
         }
-        if let Some(attribute) = &self.attribute {
-            write!(f, "{attribute}: ")?;
-        }
-        self.kind.fmt(f)
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -259,6 +268,10 @@ mod tests {
             "event 2: time: the attribute is no moment as RFC 3339 writes one"
         );
         assert_eq!((about.attribute(), about.event()), (Some("time"), Some(2)));
+        assert_eq!(
+            about.said().json(),
+            r#"{"id":"cloudevents.part.event","arguments":{"event":2,"what":{"id":"cloudevents.part.attribute","arguments":{"attribute":"time","what":{"id":"cloudevents.kind.time","arguments":{}}}}}}"#
+        );
         let boxed: Box<dyn std::error::Error> = Box::new(about);
         assert!(boxed.to_string().starts_with("event 2: "));
     }
@@ -272,5 +285,11 @@ mod tests {
         words.sort_unstable();
         words.dedup();
         assert_eq!((names.len(), words.len()), (23, 23));
+        for kind in Kind::ALL {
+            assert_eq!(
+                kind.said().id(),
+                format!("cloudevents.kind.{}", kind.name())
+            );
+        }
     }
 }

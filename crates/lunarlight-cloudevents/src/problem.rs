@@ -2,43 +2,19 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What happened, whatever is wrong with the event.
-const WHAT: &str = "The event cannot be taken.";
-
-/// What it means that a document or a message is not one of an event, and
-/// what to do.
-const UNREAD: (&str, &str) = (
-    "What was sent is not an event as CloudEvents 1.0 writes one.",
-    "Send one event as JSON, a batch of them where batches are asked for, or an event's attributes as headers.",
-);
-
-/// What it means that an event passes a bound, and what to do.
-const LARGER: (&str, &str) = (
-    "The event is larger than this application reads.",
-    "Send less in one event, or fewer events in one batch, or raise the limit.",
-);
-
-/// What it means that an attribute is off its rule, and what to do.
-const ATTRIBUTE: (&str, &str) = (
-    "An attribute of the event is not as CloudEvents 1.0 asks.",
-    "Correct the attribute the detail names, and send the event again.",
-);
-
-/// What it means that the data is off its media type, and what to do.
-const DATA: (&str, &str) = (
-    "The data of the event is not what its media type says it is.",
-    "Correct the data or `datacontenttype`, and send the event again.",
-);
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self.reason() {
-            Kind::Json | Kind::NotAnEvent | Kind::NotABatch | Kind::Mode => UNREAD,
-            Kind::TooLarge | Kind::TooDeep | Kind::TooManyExtensions | Kind::TooManyEvents => {
-                LARGER
-            }
+            Kind::Json | Kind::NotAnEvent | Kind::NotABatch | Kind::Mode => (
+                messages::explained_unread_means(),
+                messages::explained_unread_todo(),
+            ),
+            Kind::TooLarge | Kind::TooDeep | Kind::TooManyExtensions | Kind::TooManyEvents => (
+                messages::explained_larger_means(),
+                messages::explained_larger_todo(),
+            ),
             Kind::Repeated
             | Kind::Missing
             | Kind::Empty
@@ -49,15 +25,23 @@ impl Explain for Error {
             | Kind::Escape
             | Kind::Uri
             | Kind::MediaType
-            | Kind::Time => ATTRIBUTE,
-            Kind::Data | Kind::BothData | Kind::Base64 | Kind::Charset => DATA,
+            | Kind::Time => (
+                messages::explained_attribute_means(),
+                messages::explained_attribute_todo(),
+            ),
+            Kind::Data | Kind::BothData | Kind::Base64 | Kind::Charset => (
+                messages::explained_data_means(),
+                messages::explained_data_todo(),
+            ),
         };
-        Problem::new(code, WHAT, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     lunarlight_problem::codes! {
@@ -88,6 +72,11 @@ mod tests {
             assert!(problem.means().starts_with(means), "{}", problem.means());
             assert!(problem.todo().starts_with(todo), "{}", problem.todo());
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

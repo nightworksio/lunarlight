@@ -94,6 +94,9 @@ mod document;
 mod error;
 mod event;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod message;
 #[cfg(feature = "problem")]
 mod problem;
@@ -109,3 +112,12 @@ pub use event::{Data, Event, SPEC_VERSION};
 pub use limits::Limits;
 pub use message::{HEADER_PREFIX, Message, Mode, Received};
 pub use value::{MOST_NAME_BYTES, Value};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why an
+/// event is not read or not made into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -971,6 +971,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-said",
  "lunarlight-schema",
  "lunarlight-trace",
 ]
