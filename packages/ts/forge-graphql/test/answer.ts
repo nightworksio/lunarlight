@@ -6,7 +6,7 @@ import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json';
 import type { Flow, Listed, Release, Repository } from '@nightworksio/lunarlight-forge';
 
-import { fields, list, number, text } from '../../tools/vectors.ts';
+import { fields, list, number, optional, text } from '../../tools/vectors.ts';
 import type { Answer } from '../../tools/vectors.ts';
 import { answerWith, changing } from '../../forge/test/answer.ts';
 import { writing } from '../../forge/test/extra/core.ts';
@@ -170,7 +170,7 @@ function known(value: unknown): [string, Files, string] {
             files = files.hold(path, bytes);
         }
     }
-    return [text(read['branch']), files, text(read['head'])];
+    return [text(read['branch']), files, optional(read['head']) ?? ''];
 }
 
 /** The flow the call `name` makes of `value` on `asked`. */
