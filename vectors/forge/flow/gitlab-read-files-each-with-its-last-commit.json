@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-read-files-each-with-its-last-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "read_files": {
+        "reference": "c0ffee",
+        "paths": [
+          "a",
+          "b/c"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"s0\", \"last_commit_id\": \"c1\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"MQ==\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 File Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "read": "file",
+          "path": "a",
+          "sha": "s0",
+          "revision": "c1",
+          "base64": "MQ=="
+        },
+        {
+          "read": "nothing"
+        }
+      ],
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/a?ref=c0ffee",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/b%2Fc?ref=c0ffee",
+          "body": null
+        }
+      ]
+    }
+  }
+}

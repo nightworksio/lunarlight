@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-read-files-one-it-holds-back",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "read_files": {
+        "reference": "c0ffee",
+        "paths": [
+          "a",
+          "b/c"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"s0\", \"size\": 9, \"content\": null}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"s1\", \"size\": 1, \"content\": \"Mg==\", \"encoding\": \"base64\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "read": "too_long"
+        },
+        {
+          "read": "file",
+          "path": "b/c",
+          "sha": "s1",
+          "revision": "s1",
+          "base64": "Mg=="
+        }
+      ],
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/a?ref=c0ffee",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/b/c?ref=c0ffee",
+          "body": null
+        }
+      ]
+    }
+  }
+}

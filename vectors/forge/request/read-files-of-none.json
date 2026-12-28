@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/read-files-of-none",
+  "input": {
+    "forge": "github",
+    "call": {
+      "read_files": {
+        "reference": "main",
+        "paths": []
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

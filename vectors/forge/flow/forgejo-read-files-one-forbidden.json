@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-read-files-one-forbidden",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "read_files": {
+        "reference": "c0ffee",
+        "paths": [
+          "a",
+          "b/c"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"message\": \"no\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "no"
+  }
+}

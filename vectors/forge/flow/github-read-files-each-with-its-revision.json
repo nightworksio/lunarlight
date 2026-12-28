@@ -1,0 +1,142 @@
+{
+  "component": "forge",
+  "case": "flow/github-read-files-each-with-its-revision",
+  "input": {
+    "forge": "github",
+    "call": {
+      "read_files": {
+        "reference": "c0ffee",
+        "paths": [
+          "a",
+          "run.sh",
+          "bin",
+          "long",
+          "link",
+          "dir",
+          "gone"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"object\": {\"f0\": {\"type\": \"blob\", \"mode\": 33188, \"object\": {\"oid\": \"s0\", \"text\": \"héllo\", \"isBinary\": false, \"isTruncated\": false, \"byteSize\": 6}}, \"f1\": {\"type\": \"blob\", \"mode\": 33261, \"object\": {\"oid\": \"s1\", \"text\": \"#!/bin/sh\", \"isBinary\": false, \"isTruncated\": false, \"byteSize\": 9}}, \"f2\": {\"type\": \"blob\", \"mode\": 33188, \"object\": {\"oid\": \"s2\", \"text\": null, \"isBinary\": true, \"isTruncated\": false, \"byteSize\": 2}}, \"f3\": {\"type\": \"blob\", \"mode\": 33188, \"object\": {\"oid\": \"s3\", \"text\": \"cut\", \"isBinary\": false, \"isTruncated\": true, \"byteSize\": 5}}, \"f4\": {\"type\": \"blob\", \"mode\": 40960, \"object\": {\"oid\": \"s4\", \"text\": \"a\", \"isBinary\": false, \"isTruncated\": false, \"byteSize\": 1}}, \"f5\": {\"type\": \"tree\", \"mode\": 16384, \"object\": {}}, \"f6\": null}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"s2\", \"size\": 2, \"content\": \"YWI=\", \"encoding\": \"base64\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"s3\", \"size\": 5, \"content\": \"Y3V0J3M=\", \"encoding\": \"base64\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"symlink\", \"sha\": \"s4\", \"size\": 1, \"target\": \"a\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "read": "file",
+          "path": "a",
+          "sha": "s0",
+          "revision": "s0",
+          "base64": "aMOpbGxv"
+        },
+        {
+          "read": "file",
+          "path": "run.sh",
+          "sha": "s1",
+          "revision": "s1",
+          "base64": "IyEvYmluL3No"
+        },
+        {
+          "read": "file",
+          "path": "bin",
+          "sha": "s2",
+          "revision": "s2",
+          "base64": "YWI="
+        },
+        {
+          "read": "file",
+          "path": "long",
+          "sha": "s3",
+          "revision": "s3",
+          "base64": "Y3V0J3M="
+        },
+        {
+          "read": "not_a_file"
+        },
+        {
+          "read": "not_a_file"
+        },
+        {
+          "read": "nothing"
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $at: String!, $p0: String!, $p1: String!, $p2: String!, $p3: String!, $p4: String!, $p5: String!, $p6: String!) { repository(owner: $owner, name: $name) { object(expression: $at) { ... on Commit { f0: file(path: $p0) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } f1: file(path: $p1) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } f2: file(path: $p2) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } f3: file(path: $p3) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } f4: file(path: $p4) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } f5: file(path: $p5) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } f6: file(path: $p6) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "at": "c0ffee",
+              "p0": "a",
+              "p1": "run.sh",
+              "p2": "bin",
+              "p3": "long",
+              "p4": "link",
+              "p5": "dir",
+              "p6": "gone"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/bin?ref=c0ffee",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/long?ref=c0ffee",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/link?ref=c0ffee",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/dir?ref=c0ffee",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/gone?ref=c0ffee",
+          "body": null
+        }
+      ]
+    }
+  }
+}

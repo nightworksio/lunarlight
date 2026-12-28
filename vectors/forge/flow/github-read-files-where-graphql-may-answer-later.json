@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "flow/github-read-files-where-graphql-may-answer-later",
+  "input": {
+    "forge": "github",
+    "call": {
+      "read_files": {
+        "reference": "main",
+        "paths": [
+          "a",
+          "b/c"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 502,
+        "headers": [],
+        "body": "{\"message\": \"Bad Gateway\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Bad Gateway"
+  }
+}

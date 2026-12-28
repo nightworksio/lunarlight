@@ -1,0 +1,60 @@
+{
+  "component": "forge",
+  "case": "flow/github-read-files-at-a-tag-object",
+  "input": {
+    "forge": "github",
+    "call": {
+      "read_files": {
+        "reference": "v1",
+        "paths": [
+          "a"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"object\": {}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"s0\", \"size\": 1, \"content\": \"MQ==\", \"encoding\": \"base64\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "read": "file",
+          "path": "a",
+          "sha": "s0",
+          "revision": "s0",
+          "base64": "MQ=="
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $at: String!, $p0: String!) { repository(owner: $owner, name: $name) { object(expression: $at) { ... on Commit { f0: file(path: $p0) { type mode object { ... on Blob { oid text isBinary isTruncated byteSize } } } } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "at": "v1",
+              "p0": "a"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/a?ref=v1",
+          "body": null
+        }
+      ]
+    }
+  }
+}

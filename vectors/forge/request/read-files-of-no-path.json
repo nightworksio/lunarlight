@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "request/read-files-of-no-path",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "read_files": {
+        "reference": "main",
+        "paths": [
+          "a",
+          "b//c"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}
