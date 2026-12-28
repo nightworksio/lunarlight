@@ -1,0 +1,95 @@
+# Why the files that hold what a program says to people, in each language, are
+# not read. Together the files are the program's message catalog.
+
+[kind.toml]
+note = "It is a file or a value in one. TOML is the name of a format and stays as it is. The reason is the name of a mistake, a word in English."
+message = "it is not read as TOML ({$reason})"
+arguments.reason = { kind = "name", shown = "public" }
+
+[kind.no_file]
+note = "The catalog is the files that hold what a program says to people."
+message = "the catalog has no such file"
+
+[kind.bad_language]
+note = "A file is named after the language it is in, by the tag of the language, such as pt-BR."
+message = "it is named after no language as its tag is written"
+
+[kind.unknown_key]
+note = "A key is the name of a value in the file."
+message = "nothing reads this key here"
+
+[kind.missing_key]
+note = "A key is the name of a value in the file."
+message = "this key is needed and not there"
+
+[kind.wrong_type]
+note = "A key is the name of a value in the file, which is a text, a list or another type of value."
+message = "the value is of another type than its key takes"
+
+[kind.bad_name]
+note = "An id is the name of a message, in parts, and an argument a value the message is given."
+message = "this is no name of a part of an id or of an argument"
+
+[kind.unknown_word]
+note = "A key is the name of a value in the file, which has to be one of a few words."
+message = "the word is none of those its key takes"
+
+[kind.repeated_file]
+note = "The code is a file a program writes of the catalog, and another place in the catalog names the same file."
+message = "the code of another entry is written to this file"
+
+[kind.too_many_messages]
+note = "It is a file of the catalog."
+message = "it holds more than {$limit :integer useGrouping=never} messages"
+arguments.limit = { kind = "whole", shown = "public" }
+
+# Where in the files it is. What is one of the messages under `kind`.
+
+[placed.file]
+note = "The file is one of the catalog."
+message = "{$file}: {$what}"
+arguments.file = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[placed.line]
+note = "The file is one of the catalog, and the line a number."
+message = "{$file}:{$line :integer useGrouping=never}: {$what}"
+arguments.file = { kind = "text", shown = "public", holds = "name" }
+arguments.line = { kind = "whole", shown = "public" }
+arguments.what = { kind = "message", shown = "public" }
+
+[placed.path]
+note = "The path is the names that lead to a value in the file."
+message = "{$path}: {$what}"
+arguments.path = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.no_file.what]
+note = "The message catalog is the files that hold what a program says to people."
+message = "A file of the message catalog is missing."
+
+[explained.no_file.means]
+note = "The messages are what a program says to people."
+message = "No message was read."
+
+[explained.no_file.todo]
+note = "catalog.toml and en.toml are the names of two files and stay as they are."
+message = "Write catalog.toml, which says what the catalog is of, and en.toml, which holds its messages in English."
+
+[explained.bad_language.what]
+note = "The message catalog is the files that hold what a program says to people, each named after its language."
+message = "A file of the message catalog is named after no language."
+
+[explained.bad_language.todo]
+note = "A tag is a short name of a language, such as nl or pt-BR. The two names of files stay as they are."
+message = "Name it by the language's tag, such as nl.toml or pt-BR.toml."
+
+[explained.too_many.what]
+note = "The message catalog is the files that hold what a program says to people."
+message = "A file of the message catalog holds more messages than are read."
+
+[explained.unwritten.what]
+note = "The message catalog is the files that hold what a program says to people."
+message = "A file of the message catalog is not written as one is."

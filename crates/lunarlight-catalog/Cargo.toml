@@ -36,7 +36,8 @@ lunarlight-messageformat.workspace = true
 # A kind of argument and a state found by the word a catalog writes.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# Who may see an argument, as `said` marks one.
+# Who may see an argument, as `said` marks one, and what an error says: a
+# message's id with its arguments.
 lunarlight-said.workspace = true
 # The files, read within bounds, and the line a setting is on.
 lunarlight-toml.workspace = true

@@ -111,6 +111,9 @@ mod fit;
 #[cfg(feature = "generate")]
 mod generate;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
@@ -129,6 +132,15 @@ pub use limits::Limits;
 pub use settings::{Retired, Settings, Target, Written};
 pub use source::{ArgumentKind, Declared, Entry, Holds, source_of};
 pub use translation::{State, Translated, Translation};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a catalog is not read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 /// The longest id of a message that is read, in bytes, without the prefix.
 /// An id is a few words, and each of its parts is a table of the file.

@@ -1,40 +1,38 @@
 //! A catalog that is not read, explained.
 
-use lunarlight_problem::file::{REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::file::said;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, ErrorKind};
+use crate::{Error, ErrorKind, messages};
 
 /// What the reader of TOML says of a file that is none, and what is wrong
 /// with one that is, with the file, the line and the key as the detail.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let what = match self.reason() {
-            ErrorKind::Toml(kind) => {
-                return kind.explain(code).with_detail(&self.to_string());
-            }
-            ErrorKind::NoFile => [
-                "A file of the message catalog is missing.",
-                "No message was read.",
-                "Write catalog.toml, which says what the catalog is of, and en.toml, which holds its messages in English.",
-            ],
-            ErrorKind::BadLanguage => [
-                "A file of the message catalog is named after no language.",
-                UNREAD,
-                "Name it by the language's tag, such as nl.toml or pt-BR.toml.",
-            ],
-            ErrorKind::TooManyMessages { .. } => [
-                "A file of the message catalog holds more messages than are read.",
-                UNREAD,
-                SPLIT,
-            ],
-            _ => [
-                "A file of the message catalog is not written as one is.",
-                UNREAD,
-                REPAIR,
-            ],
+        let (what, means, todo) = match self.reason() {
+            ErrorKind::Toml(kind) => return kind.explain(code).detailed(self),
+            ErrorKind::NoFile => (
+                messages::explained_no_file_what(),
+                messages::explained_no_file_means(),
+                messages::explained_no_file_todo(),
+            ),
+            ErrorKind::BadLanguage => (
+                messages::explained_bad_language_what(),
+                said::unread(),
+                messages::explained_bad_language_todo(),
+            ),
+            ErrorKind::TooManyMessages { .. } => (
+                messages::explained_too_many_what(),
+                said::unread(),
+                said::split(),
+            ),
+            _ => (
+                messages::explained_unwritten_what(),
+                said::unread(),
+                said::repair(),
+            ),
         };
-        Problem::of(code, what, self)
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -42,6 +40,9 @@ impl Explain for Error {
 mod tests {
     use super::*;
     use crate::{Catalog, Limits};
+
+    const REPAIR: &str = "Check the file at that line, or ask for a copy that is whole.";
+    const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -53,6 +54,7 @@ mod tests {
         let problem = Catalog::read(files.iter().copied(), limits)
             .unwrap_err()
             .explain(UNREAD_CATALOG);
+        assert!(problem.said().is_some() && problem.detail_said().is_some());
         [
             problem.what(),
             problem.means(),

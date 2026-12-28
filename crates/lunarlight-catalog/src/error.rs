@@ -1,6 +1,8 @@
 //! Why a catalog is not read, and where.
 
-use std::fmt;
+use lunarlight_said::{Message, Name};
+
+use crate::messages;
 
 /// What is wrong with a file of a catalog, as a file. What is wrong with
 /// what its messages say is a [`Finding`](crate::Finding).
@@ -57,25 +59,24 @@ impl ErrorKind {
     }
 }
 
-impl fmt::Display for ErrorKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let words = match self {
-            Self::Toml(kind) => return write!(f, "it is not read as TOML ({})", kind.name()),
-            Self::TooManyMessages { limit } => {
-                return write!(f, "it holds more than {limit} messages");
-            }
-            Self::NoFile => "the catalog has no such file",
-            Self::BadLanguage => "it is named after no language as its tag is written",
-            Self::UnknownKey => "nothing reads this key here",
-            Self::MissingKey => "this key is needed and not there",
-            Self::WrongType => "the value is of another type than its key takes",
-            Self::BadName => "this is no name of a part of an id or of an argument",
-            Self::UnknownWord => "the word is none of those its key takes",
-            Self::RepeatedFile => "the code of another entry is written to this file",
-        };
-        f.write_str(words)
+impl ErrorKind {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Toml(kind) => messages::kind_toml(Name::of(kind.name())),
+            Self::NoFile => messages::kind_no_file(),
+            Self::BadLanguage => messages::kind_bad_language(),
+            Self::UnknownKey => messages::kind_unknown_key(),
+            Self::MissingKey => messages::kind_missing_key(),
+            Self::WrongType => messages::kind_wrong_type(),
+            Self::BadName => messages::kind_bad_name(),
+            Self::UnknownWord => messages::kind_unknown_word(),
+            Self::RepeatedFile => messages::kind_repeated_file(),
+            Self::TooManyMessages { limit } => messages::kind_too_many_messages(limit),
+        }
     }
 }
+
+lunarlight_said::says!(ErrorKind);
 
 /// Why a catalog is not read: what is wrong, in which file, and at which
 /// key.
@@ -130,18 +131,23 @@ impl Error {
     }
 }
 
-/// `en.toml:7: tag.too_long.note: this key is needed and not there`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:", self.file)?;
-        if let Some(line) = self.line {
-            write!(f, "{line}:")?;
-        }
+impl Error {
+    /// `en.toml:7: tag.too_long.note: this key is needed and not there`.
+    fn message(&self) -> Message<'static> {
+        let mut what = self.reason.message();
         if !self.path.is_empty() {
-            write!(f, " {}:", self.path)?;
+            what = messages::placed_path(&self.path, &what).into_owned();
         }
-        write!(f, " {}", self.reason)
+        match self.line {
+            Some(line) => messages::placed_line(&self.file, line, &what).into_owned(),
+            None => messages::placed_file(&self.file, &what).into_owned(),
+        }
     }
 }
 
+lunarlight_said::says!(Error);
+
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests;

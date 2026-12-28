@@ -167,6 +167,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   TypeScript one, a function for each message that writes the English and
   gives its arguments to `said`. A message that needs a locale's data in
   English, a date or a currency, is refused and not written otherwise.
+- What an `Error` says is a message of the crate's own catalog, and `said()`
+  its id with its arguments. A `Finding` is in English alone.
 - `:lunarlight:quoted` writes a text in double quotes with what hides in
   it escaped, as Rust's `Debug` does.
 - A text says whose it is, by `holds`: a `name`, the same in every language,
