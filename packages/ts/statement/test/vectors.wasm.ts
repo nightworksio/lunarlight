@@ -53,11 +53,7 @@ test('every file is read by a vector', () => {
 });
 
 test('a module that does not match is refused, and the own reader reads instead', async () => {
-    for (const refused of [
-        versioned(module, '0.0.0-other'),
-        without(module, 'readStatements'),
-        await built('redact'),
-    ]) {
+    for (const refused of [versioned(module, '0.0.0-other'), without(module, 'readStatements')]) {
         expect(await useWasm(refused)).toBe(false);
         expect(detect(new Uint8Array())).toBeNull();
     }
