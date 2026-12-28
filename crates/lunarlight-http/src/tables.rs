@@ -82,6 +82,7 @@ fn the_tables_are_the_constants() {
                 "ADDRESS_LAST_WORDS": crate::withheld::ADDRESS_LAST_WORDS,
                 "HEADERS": crate::withheld::HEADERS,
                 "NAMED": crate::withheld::NAMED,
+                "OPEN_ENDS": crate::withheld::OPEN_ENDS,
                 "OPEN_KEYS": crate::withheld::OPEN_KEYS,
                 "OPEN_WORDS": crate::withheld::OPEN_WORDS,
                 "PROTOCOL_NAMES": crate::withheld::PROTOCOL_NAMES,

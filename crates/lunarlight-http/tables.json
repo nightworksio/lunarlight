@@ -456,14 +456,31 @@
     "NAMED": [
       "openticket-identifier"
     ],
+    "OPEN_ENDS": [
+      "after",
+      "at",
+      "in",
+      "on"
+    ],
     "OPEN_KEYS": [
+      "accept-signature",
       "access-control-allow-credentials",
+      "auth0",
       "cache-key",
+      "completion-tokens",
       "idempotency-key",
+      "input-tokens",
+      "key-id",
+      "max-tokens",
+      "output-tokens",
+      "prompt-tokens",
       "public-key",
       "sec-web-socket-key",
       "sec-websocket-key",
-      "surrogate-key"
+      "signature-input",
+      "sort-key",
+      "surrogate-key",
+      "total-tokens"
     ],
     "OPEN_WORDS": [
       "algorithm",
@@ -474,6 +491,9 @@
       "ratelimit",
       "remaining",
       "reset",
+      "status",
+      "timestamp",
+      "type",
       "used"
     ],
     "PROTOCOL_NAMES": [
@@ -523,11 +543,18 @@
       "assertion",
       "auth",
       "cookie",
+      "csrf",
       "jwt",
+      "mfa",
       "otp",
+      "phpsessid",
       "session",
       "sessionid",
-      "ticket"
+      "sid",
+      "signature",
+      "ticket",
+      "totp",
+      "xsrf"
     ]
   }
 }

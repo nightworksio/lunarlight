@@ -106,6 +106,15 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "X-Auth",
         "X-Tickets",
         "X-Authorizations",
+        "X-OTPCode",
+        "X-Session1",
+        "X-Republic-Key",
+        "X-Token-Reset-Code",
+        "X-Token-At",
+        "X-RateLimit-Access-Tokens",
+        "X-Key-Id-Secret",
+        "X-JWTs",
+        "X-APIkey",
     ] {
         assert!(withholds(name), "{name}");
     }
@@ -122,6 +131,11 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "X-OAuth-Scopes",
         "Access-Control-Allow-Credentials",
         "ETag",
+        "X--Token--Count",
+        "X-Token-Expires-At",
+        "X-Api-Key-Id",
+        "X-Input-Tokens",
+        "X-Auth0-Client",
     ] {
         assert!(!withholds(name), "{name}");
     }

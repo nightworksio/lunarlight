@@ -40,22 +40,31 @@ pub const HEADERS: &[&str] = &[
 pub const NAMED: &[&str] = &["openticket-identifier"];
 
 /// Words of a header's name that say its value is a credential, beside those
-/// that name one anywhere, `token` and `key` among them.
+/// that name one anywhere, `token` and `key` among them. A number at the end of a
+/// word is none of it: `Session1` is a session.
 pub const WORDS: &[&str] = &[
     "assertion",
     "auth",
     "cookie",
+    "csrf",
     "jwt",
+    "mfa",
     "otp",
+    "phpsessid",
     "session",
     "sessionid",
+    "sid",
+    "signature",
     "ticket",
+    "totp",
+    "xsrf",
 ];
 
-/// Words of a header's name that say its value is a number, a time or a choice
-/// about the credential that is named in front of them, as those of
+/// Last words of a header's name that say its value is a number, a time or a
+/// choice about the credential that is named in front of them, as those of
 /// `X-Token-Count` and `X-Token-Expires` do. In front of the credential's name
-/// they say nothing of it: the value of `X-Reset-Token` is a token.
+/// they say nothing of it, as the value of `X-Reset-Token` is a token, and nor do
+/// they in front of another word: that of `X-Token-Reset-Code` is a code.
 pub const OPEN_WORDS: &[&str] = &[
     "algorithm",
     "allow",
@@ -65,8 +74,15 @@ pub const OPEN_WORDS: &[&str] = &[
     "ratelimit",
     "remaining",
     "reset",
+    "status",
+    "timestamp",
+    "type",
     "used",
 ];
+
+/// What may stand behind one of [`OPEN_WORDS`] and say no more than it, as in
+/// `X-Token-Expires-At`.
+pub const OPEN_ENDS: &[&str] = &["after", "at", "in", "on"];
 
 /// The schemes an `Authorization` is written in: those that are registered, and
 /// those that real services ask for. What stands first in one of another scheme
@@ -111,18 +127,31 @@ pub const SCHEMES: &[&str] = &[
 /// What a sub-protocol announces a credential by, beside a credential's name.
 pub const PROTOCOL_NAMES: &[&str] = &["auth", "authorization", "jwt", "session", "ticket"];
 
-/// The keys that open nothing, as a header's name writes them: the name of a
-/// request, of what a cache holds, of a handshake's nonce, and a key that is
-/// published. The choice about credentials of a request across origins is one of
-/// them. A name is read cut where its capitals cut it, and `WebSocket` is.
+/// What opens nothing though a word of it names a credential, as a header's name
+/// writes it, by its whole words: the name of a request, of what a cache holds, of
+/// a key and of a handshake's nonce, a key that is published or sorted by, how many
+/// tokens a model reads and writes, what a signature covers, and a vendor. The
+/// choice about credentials of a request across origins is one of them. A name is
+/// read cut where its capitals cut it, and `WebSocket` is.
 pub const OPEN_KEYS: &[&str] = &[
+    "accept-signature",
     "access-control-allow-credentials",
+    "auth0",
     "cache-key",
+    "completion-tokens",
     "idempotency-key",
+    "input-tokens",
+    "key-id",
+    "max-tokens",
+    "output-tokens",
+    "prompt-tokens",
     "public-key",
     "sec-web-socket-key",
     "sec-websocket-key",
+    "signature-input",
+    "sort-key",
     "surrogate-key",
+    "total-tokens",
 ];
 
 /// Headers whose value is a URL, beside those whose name ends with one of
@@ -158,55 +187,101 @@ pub fn carries(name: &str) -> bool {
 /// Whether what shows the header `name` withholds its value: it [`carries`] a
 /// credential, or its name says that it does, as one of [`NAMED`] or by a word
 /// of it, whole, as a path's segment says it ([`names_a_key`]) or as one of
-/// [`WORDS`] does: each vendor names its own. The few keys that open nothing,
+/// [`WORDS`] does: each vendor names its own. The few names that open nothing,
 /// such as `Idempotency-Key`, are [`OPEN_KEYS`], and are read in a log, and so
-/// is what one of [`OPEN_WORDS`] after the last such word says is no
-/// credential, and a number of `tokens` a limit of a rate counts.
+/// is what one of [`OPEN_WORDS`] at the end says is no credential, and a number
+/// of `tokens` a limit of a rate counts.
 #[must_use]
 pub fn withholds(name: &str) -> bool {
     let whole = spelled(name);
     if HEADERS.contains(&whole.as_str()) || NAMED.contains(&whole.as_str()) {
         return true;
     }
-    let name = cut(name);
-    let rated = RATES.iter().any(|rate| name.contains(rate));
-    let says = |word: &&str| {
-        let one = word.strip_suffix('s').unwrap_or(word);
-        (names_a_key(word) || WORDS.contains(&one)) && !(rated && *word == COUNTED)
-    };
-    let named = OPEN_KEYS
-        .iter()
-        .fold(name.clone(), |name, open| name.replace(open, ""));
-    let after: Vec<&str> = named.rsplit('-').take_while(|word| !says(word)).collect();
-    let one_says = after.len() < named.split('-').count();
-    authorizes(&name) || one_says && !after.iter().any(|word| OPEN_WORDS.contains(word))
+    cuts(name).iter().any(|name| names_one(name))
 }
 
-/// Whether the header `name`, as [`cut`] writes one, is an `Authorization`,
+/// Whether a word of `name`, as one of its [`cuts`] writes it, says that its value
+/// is a credential.
+fn names_one(name: &str) -> bool {
+    let words: Vec<&str> = name.split('-').filter(|word| !word.is_empty()).collect();
+    let rated = RATES.iter().any(|rate| name.contains(rate));
+    let named = (0..words.len()).any(|at| says(&words, at, rated) && !is_open(&words, at));
+    authorizes(name) || named && !ends_open(&words)
+}
+
+/// Whether the word at `at` of `words`, a header's name, names a credential. A
+/// limit of a rate counts `tokens`, but for those that are named, as access tokens
+/// are.
+fn says(words: &[&str], at: usize, rated: bool) -> bool {
+    let word = words.get(at).copied().unwrap_or_default();
+    let before = at.checked_sub(1).and_then(|at| words.get(at)).copied();
+    let counted = rated
+        && word == COUNTED
+        && !before.is_some_and(|before| is_a_key_name(&format!("{before}-{word}")));
+    let plain = word.trim_end_matches(|character: char| character.is_ascii_digit());
+    let one = plain.strip_suffix('s').unwrap_or(plain);
+    (names_a_key(word) || WORDS.contains(&one)) && !counted
+}
+
+/// Whether the word at `at` of `words` is a word of one of [`OPEN_KEYS`].
+fn is_open(words: &[&str], at: usize) -> bool {
+    OPEN_KEYS.iter().any(|open| {
+        let length = open.split('-').count();
+        words.windows(length).enumerate().any(|(starts, held)| {
+            (starts..starts.saturating_add(length)).contains(&at)
+                && open.split('-').eq(held.iter().copied())
+        })
+    })
+}
+
+/// Whether `words`, a header's name, end with one of [`OPEN_WORDS`], whichever of
+/// [`OPEN_ENDS`] stands behind it.
+fn ends_open(words: &[&str]) -> bool {
+    let last = match words {
+        [front @ .., last] if OPEN_ENDS.contains(last) => front.last(),
+        _ => words.last(),
+    };
+    last.is_some_and(|last| OPEN_WORDS.contains(last))
+}
+
+/// Whether the header `name`, as one of its [`cuts`] writes it, is an `Authorization`,
 /// whoever hands it on.
 fn authorizes(name: &str) -> bool {
     name.split('-')
         .any(|word| matches!(word, "authorization" | "authorizations"))
 }
 
-/// The last word of `name`, as [`cut`] writes one.
+/// The last word of `name`, as one of its [`cuts`] writes it.
 fn last_word(name: &str) -> &str {
     name.rsplit('-').next().unwrap_or_default()
 }
 
-/// `name` as the lists write one, cut where a capital begins a word too:
-/// `X-SessionId` is `x-session-id`, and `X-OAuth-Scopes` holds no `auth`.
-fn cut(name: &str) -> String {
-    let mut cut = String::with_capacity(name.len());
-    let mut before = false;
-    for character in name.chars() {
-        if before && character.is_ascii_uppercase() {
-            cut.push('-');
+/// `name` as the lists write one, cut where a capital begins a word too, in the two
+/// ways one does. `X-SessionId` is `x-session-id` in both, for a capital behind a
+/// small letter. For one behind two others, `X-OTPCode` is `x-otp-code` in the second
+/// alone, and `X-JWTs` is `x-jwts` in the first alone: a header is withheld where
+/// either says so. Behind one capital none begins a word, so `X-OAuth-Scopes` holds
+/// no `auth`.
+fn cuts(name: &str) -> [String; 2] {
+    let mut cuts = [String::new(), String::new()];
+    let (mut small, mut raised) = (false, 0_usize);
+    let mut characters = name.chars().peekable();
+    while let Some(character) = characters.next() {
+        let capital = character.is_ascii_uppercase();
+        let opens = characters.peek().is_some_and(char::is_ascii_lowercase);
+        let [first, second] = &mut cuts;
+        if capital && small {
+            first.push('-');
         }
-        before = character.is_ascii_lowercase() || character.is_ascii_digit();
-        cut.push(character);
+        if capital && (small || raised > 1 && opens) {
+            second.push('-');
+        }
+        small = character.is_ascii_lowercase() || character.is_ascii_digit();
+        raised = if capital { raised.saturating_add(1) } else { 0 };
+        first.push(character);
+        second.push(character);
     }
-    spelled(&cut)
+    cuts.map(|cut| spelled(&cut))
 }
 
 /// `name` as the lists write one.
@@ -293,8 +368,8 @@ pub fn credentials<'v>(name: &str, value: &'v str) -> impl Iterator<Item = &'v s
 /// `value` as the header `name` is shown with it: each secret in it by its
 /// redaction, and where the header [`withholds`] its value, what was given as
 /// plain text withheld too. One that holds a URL, such as `Location` or any
-/// whose whole value reads as one, or several, as `Link` does, shows each as a
-/// URL is shown ([`SecretText::without_credentials`]), and what does not read as
+/// whose whole value reads as one, or that holds some between other words, as
+/// `Link` and `Report-To` do, shows each as a URL is shown ([`SecretText::without_credentials`]), and what does not read as
 /// one is withheld. A sub-protocol that carries a credential is withheld by
 /// [`shown_protocols`], and of an `Authorization` no more is shown than its
 /// scheme, where that is one of [`SCHEMES`].
@@ -318,20 +393,25 @@ pub fn shown_each<'h>(
 /// `value` as the header `name` is shown with it, after the sub-protocols
 /// `offered` has read.
 fn shown_after(name: &str, value: &SecretText, offered: &mut Offered) -> String {
-    let (spelled, cut) = (spelled(name), cut(name));
+    let (spelled, cuts) = (spelled(name), cuts(name));
+    let addressed = |name: &String| ADDRESS_LAST_WORDS.contains(&last_word(name));
     let bare = value.redacted_with(|_| REDACTED);
     match spelled.as_str() {
-        name if ADDRESSES.contains(&name) || ADDRESS_LAST_WORDS.contains(&last_word(&cut)) => {
-            address(&bare)
-        }
+        name if ADDRESSES.contains(&name) || cuts.iter().any(addressed) => address(&bare),
         "link" => links(&bare).unwrap_or_else(|| REDACTED.to_owned()),
         "refresh" => refresh(&bare),
         "sec-websocket-protocol" => offered.value(&bare),
-        _ if authorizes(&cut) => authorization(&value.redacted()),
+        _ if cuts.iter().any(|name| authorizes(name)) => authorization(&value.redacted()),
         _ if withholds(name) => masked(name, &value.redacted()),
         _ => {
-            let shown = Some(address(&bare)).filter(|shown| is_a_url(&bare) && *shown != bare);
-            shown.unwrap_or_else(|| value.redacted())
+            let shown = if is_a_url(&bare) {
+                address(&bare)
+            } else {
+                urls_within(&bare)
+            };
+            Some(shown)
+                .filter(|shown| *shown != bare)
+                .unwrap_or_else(|| value.redacted())
         }
     }
 }
@@ -363,6 +443,21 @@ fn is_a_url(value: &str) -> bool {
     });
     (schemed || value.starts_with('/') && value.contains('?'))
         && !value.contains(char::is_whitespace)
+}
+
+/// `value`, a text, with each URL in it as a URL is shown. What parts one from
+/// what is around it is white space, a quote, a `<` or a `>`, none of which a URL
+/// holds. A `,` or a `;` may be a part of its query, and goes with it.
+fn urls_within(value: &str) -> String {
+    let parts =
+        |character: char| character.is_whitespace() || matches!(character, '"' | '\'' | '<' | '>');
+    let mut shown = String::with_capacity(value.len());
+    for piece in value.split_inclusive(parts) {
+        let held = piece.trim_end_matches(parts);
+        shown.push_str(&word(held));
+        shown.push_str(piece.strip_prefix(held).unwrap_or_default());
+    }
+    shown
 }
 
 /// Whether `text`, a word with no `/` in it, would be withheld as the segment
@@ -407,7 +502,11 @@ impl Offered {
         if let Some(held) = held_after_a_name(protocol) {
             let (name, _) = protocol.split_at(held);
             // What stands in front may hold a key of its own.
-            let name = if reads_as_key(name) { "" } else { name };
+            let name = if reads_as_key(name) {
+                String::new()
+            } else {
+                without_front(name)
+            };
             // A name at its end may still announce the next.
             self.after_a_name = protocol.rsplit(SIGNS).next().is_some_and(announces);
             return format!("{name}{REDACTED}");
@@ -416,7 +515,11 @@ impl Offered {
             return REDACTED.to_owned();
         }
         self.after_a_name = announces(protocol);
-        protocol.to_owned()
+        if self.after_a_name {
+            without_front(protocol)
+        } else {
+            protocol.to_owned()
+        }
     }
 
     /// `value` of a `Sec-WebSocket-Protocol`, a list of the next ones, with each
@@ -462,6 +565,38 @@ fn held_after_a_name(protocol: &str) -> Option<usize> {
         starts = ends.saturating_add(1);
     }
     None
+}
+
+/// `protocol`, which names a credential, with what stands in front of that name
+/// withheld where it may be the credential itself: a `:` or a `=` stands behind it,
+/// as in `given:token` and `given:access-token`, or a word of it holds letters and
+/// digits, as `hunter2` does, and is no version. `openai-api-key` is shown whole.
+fn without_front(protocol: &str) -> String {
+    let mut starts = 0_usize;
+    for word in protocol.split(SIGNS) {
+        if announces(word) {
+            break;
+        }
+        starts = starts.saturating_add(word.len()).saturating_add(1);
+    }
+    let front = protocol.get(..starts).unwrap_or_default();
+    let ends = if front.split(SIGNS).any(is_mixed) {
+        // The sign in front of the name stays.
+        front.len().checked_sub(1)
+    } else {
+        front.rfind([':', '='])
+    };
+    match ends.and_then(|ends| protocol.get(ends..)) {
+        Some(rest) => format!("{REDACTED}{rest}"),
+        None => protocol.to_owned(),
+    }
+}
+
+/// Whether `word` holds letters and digits, and is no version, as `v2` is.
+fn is_mixed(word: &str) -> bool {
+    let number = word.strip_prefix(['v', 'V']).unwrap_or(word);
+    number.contains(|character: char| character.is_ascii_digit())
+        && number.contains(|character: char| !character.is_ascii_digit())
 }
 
 /// Whether `more`, what a `-` or a `_` joins to a word that announces a
