@@ -32,24 +32,21 @@ public final class Misdirected {
         return host;
     }
 
+    /** Why, in the words of the crate's catalog, with the secret's name where it has one. */
     @Override
     public String toString() {
-        String named = secret == null ? "" : ", in the secret " + secret;
+        String said = said(host == null ? "" : host);
+        return secret == null ? said : Messages.misdirectedNamed(said, secret);
+    }
+
+    private String said(String host) {
         switch (kind) {
             case HOSTLESS:
-                return "a secret bound to hosts goes to no URL without a host that is a name or an"
-                        + " address every reader finds"
-                        + named;
+                return Messages.MISDIRECTED_HOSTLESS;
             case UNLISTED:
-                return "a secret bound to hosts goes to no other, and "
-                        + host
-                        + " is not one of them"
-                        + named;
+                return Messages.misdirectedUnlisted(host);
             default:
-                return "a secret bound to hosts goes over https alone, and the request to "
-                        + host
-                        + " is plain http"
-                        + named;
+                return Messages.misdirectedPlain(host);
         }
     }
 

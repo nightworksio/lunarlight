@@ -24,3 +24,8 @@ groups = ["misdirected"]
 language = "swift"
 file = "../../packages/swift/secret/Messages.swift"
 groups = ["misdirected"]
+
+[[written]]
+language = "java"
+file = "../../packages/jvm/secret/src/main/java/io/nightworks/lunarlight/secret/Messages.java"
+groups = ["misdirected"]
