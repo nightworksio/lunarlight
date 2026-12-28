@@ -87,8 +87,11 @@ type Stage =
     /** The box is drawn around the text of this number, and what is around it captured next. */
     | { readonly at: 'drawing'; readonly page: Page; readonly text: number; readonly around: Rect }
     | { readonly at: 'text'; readonly page: Page; readonly text: number }
-    /** The step of this number is carried out. */
-    | { readonly at: 'step'; readonly step: number }
+    /**
+     * The step of this number is carried out, and fails for `late` where the time is over before it
+     * is answered: what the try before it was told.
+     */
+    | { readonly at: 'step'; readonly step: number; readonly late: Reason }
     /** The step of this number is asked for again at this time. */
     | {
           readonly at: 'pausing';
@@ -211,7 +214,7 @@ export class Shots {
         } else if (this.#stage.at === 'settling' && this.#stage.until <= at) {
             this.#measure(out);
         } else if (this.#stage.at === 'pausing' && this.#stage.until <= at) {
-            this.#step(at, this.#stage.step, out);
+            this.#step(at, this.#stage.step, this.#stage.late, out);
         }
         return this.#waiting(out);
     }
@@ -304,9 +307,9 @@ export class Shots {
 
     /**
      * The step numbered `at` carried out; or, where there is none, the tab closed and the first page
-     * begun.
+     * begun. It fails for `late` where its time is over before it is answered.
      */
-    #step(now: number, at: number, out: Effect[]): void {
+    #step(now: number, at: number, late: Reason, out: Effect[]): void {
         const step = this.plan.steps[at];
         if (step === undefined) {
             this.#prepared = true;
@@ -314,7 +317,7 @@ export class Shots {
             this.#begin(now, out);
             return;
         }
-        this.#stage = { at: 'step', step: at };
+        this.#stage = { at: 'step', step: at, late };
         this.#ask(asked(step.does, this.plan.wait, originOf(this.plan.steps.slice(0, at))), out);
     }
 
@@ -325,9 +328,10 @@ export class Shots {
     #fail(now: number, reason: Reason, out: Effect[]): void {
         if (!this.#prepared) {
             const stage = this.#stage;
-            const step = stage.at === 'step' || stage.at === 'pausing' ? stage.step : 0;
-            const late = stage.at === 'pausing' && reason === 'timed_out' ? stage.late : reason;
-            out.push({ act: 'unprepared', unprepared: { step, reason: late } });
+            const { step, late } =
+                stage.at === 'step' || stage.at === 'pausing' ? stage : { step: 0, late: reason };
+            const told = reason === 'timed_out' ? late : reason;
+            out.push({ act: 'unprepared', unprepared: { step, reason: told } });
             this.#ask({ ask: 'close' }, out);
             this.#failed(this.plan.urls.length, 'not_prepared', out);
             this.#finish(out);
@@ -357,7 +361,7 @@ export class Shots {
         const url = this.plan.urls[this.#at];
         if (!this.#prepared) {
             const next = this.#stage.at === 'step' ? this.#stage.step + 1 : 0;
-            this.#step(now, next, out);
+            this.#step(now, next, 'timed_out', out);
         } else if (this.#stage.at === 'opening' && url !== undefined) {
             this.#stage = { at: 'loading' };
             this.#ask({ ask: 'load', url: url.expose(), wait: this.plan.wait }, out);
@@ -376,7 +380,7 @@ export class Shots {
             this.#measured(now, url, text, out);
         } else if (stage.at === 'step') {
             if (text === 'done') {
-                this.#step(now, stage.step + 1, out);
+                this.#step(now, stage.step + 1, 'timed_out', out);
             } else if (text === 'absent') {
                 this.#pause(now, stage.step, 'timed_out');
             } else if (text === 'elsewhere') {
