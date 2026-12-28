@@ -10,7 +10,7 @@ import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import type { Listing } from './listing.ts';
 import { MOST_GITLAB_NAMES, MOST_PATH, escaped, segment } from './names.ts';
-import { type OwnedRepository, repositories } from './owned.ts';
+import { type OwnedRepository, repositories, repositoriesByRest } from './owned.ts';
 import { type Package, packageVersions, packages } from './package.ts';
 
 /**
@@ -78,6 +78,20 @@ export class Owner {
      */
     repositories(): Listing<OwnedRepository> {
         return repositories(this);
+    }
+
+    /**
+     * The flow that lists the repositories it owns through the forge's REST API, page by numbered
+     * page, each of which a caller asks again by the validators it was answered with, by
+     * {@link Listing.relisted}: GitHub answers `304` to a page that did not change and counts it
+     * against no rate limit, where each GraphQL query costs points.
+     *
+     * It lists what {@link Owner.repositories} lists, GitHub's of a user those the user owns and not
+     * those shared with them, and GitLab's of a group its own projects and not those shared with it.
+     * GitHub's are by name, GitLab's and Forgejo's the oldest first, orders a push does not change.
+     */
+    repositoriesByRest(): Listing<OwnedRepository> {
+        return repositoriesByRest(this);
     }
 
     /**

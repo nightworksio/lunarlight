@@ -403,12 +403,9 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * owner there holds no other owner, so there is nothing below it to list.
      */
     withSubgroups(this: Listing<OwnedRepository>): Listing<OwnedRepository> {
-        const read = this.#read;
-        if (typeof read === 'function' || !('subgroups' in read.variables)) {
-            return this;
-        }
-        const variables = { ...read.variables, subgroups: true };
-        return new Listing(this.#api, this.#first, { ...read, variables }, this.#polling);
+        return this.forge() === 'gitlab' && !this.ofGraph()
+            ? this.askingAnew('include_subgroups', 'true')
+            : this.varied('subgroups', true);
     }
 
     /**
@@ -445,6 +442,21 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      */
     asking(name: string, value: string): Listing<T> {
         return this.#with(`${this.#first}&${name}=${value}`);
+    }
+
+    /**
+     * The same listing, its first page asking for `name=value` in place of what it asked `name` for.
+     *
+     * @internal
+     */
+    askingAnew(name: string, value: string): Listing<T> {
+        const at = this.#first.indexOf('?') + 1;
+        const kept = this.#first
+            .slice(at)
+            .split('&')
+            .filter((pair) => !pair.startsWith(`${name}=`));
+        const asked = [...kept, `${name}=${value}`].join('&');
+        return this.#with(this.#first.slice(0, at) + asked);
     }
 
     start(): HttpRequest {

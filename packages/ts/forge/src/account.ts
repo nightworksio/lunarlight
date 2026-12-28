@@ -35,10 +35,12 @@ const GITLAB_BOT_ENDS = ['-bot', '[bot]'];
 /** An account on a forge: who opened, merged or commented. */
 export class Account {
     readonly #login: string;
+    readonly #id: number | undefined;
     readonly #bot: boolean;
 
-    private constructor(login: string, bot: boolean) {
+    private constructor(login: string, id: number | undefined, bot: boolean) {
         this.#login = login;
+        this.#id = id;
         this.#bot = bot;
     }
 
@@ -50,15 +52,17 @@ export class Account {
      */
     static read(forge: Forge, node: Node): Account {
         if (forge === 'gitlab') {
-            const username = text(members(node), 'username');
+            const found = members(node);
+            const username = text(found, 'username');
             const bot =
                 username.includes(TOKEN_BOT) ||
                 GITLAB_BOT_ENDS.some((end) => username.endsWith(end));
-            return new Account(username, bot);
+            return new Account(username, maybeNumber(found, 'id'), bot);
         }
         const found = members(node);
         const login = text(found, 'login');
-        return new Account(login, maybeText(found, 'type') === BOT || login.endsWith(BOT_SUFFIX));
+        const bot = maybeText(found, 'type') === BOT || login.endsWith(BOT_SUFFIX);
+        return new Account(login, maybeNumber(found, 'id'), bot);
     }
 
     /**
@@ -73,6 +77,14 @@ export class Account {
     /** Its login, as the forge writes it: GitHub's and Forgejo's `login`, GitLab's `username`. */
     login(): string {
         return this.#login;
+    }
+
+    /**
+     * The forge's number of it, where the answer names one: it stays the same where the login is
+     * renamed, and GitLab asks a member's role by it, not by the login.
+     */
+    id(): number | undefined {
+        return this.#id;
     }
 
     /**

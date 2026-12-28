@@ -354,37 +354,98 @@ function page(forge: Forge, response: HttpResponse): Graphed<OwnedRepository> | 
     return named === undefined ? undefined : graphedOf(named, (written) => weighed(made(written)));
 }
 
-/** A repository, as Forgejo's REST API lists an owner's. */
-function joRepository(node: Node): OwnedRepository {
+/**
+ * A repository, as GitHub's and Forgejo's REST APIs list an owner's: what GitHub alone names is none
+ * on Forgejo.
+ */
+function restRepository(node: Node): OwnedRepository {
     const found = members(node);
+    const said = maybeText(found, 'visibility');
+    const open = flagged(maybeFlag(found, 'private'), flag(found, 'internal'));
     const read = {
         id: number(found, 'id'),
         name: text(found, 'name'),
         path: text(found, 'full_name'),
         description: given(maybeText(found, 'description')),
         url: text(found, 'html_url'),
-        visibility: flagged(maybeFlag(found, 'private'), flag(found, 'internal')),
+        visibility: said === undefined ? open : named(said),
         archived: flag(found, 'archived'),
         fork: flag(found, 'fork'),
         defaultBranch: given(maybeText(found, 'default_branch')),
         topics: maybeTexts(found, 'topics'),
-        template: maybeFlag(found, 'template') ?? false,
+        template: maybeFlag(found, 'is_template') ?? maybeFlag(found, 'template') ?? false,
         language: given(maybeText(found, 'language')),
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
+        pushed: maybeText(found, 'pushed_at'),
     };
     return OwnedRepository.of({
         ...read,
         created: atAny(read.created),
         updated: atAny(read.updated),
-        pushed: undefined,
+        pushed: atAny(read.pushed),
     });
 }
 
-/** The repositories one page of Forgejo's lists, and how many. */
-function listed(_: Forge, body: string): Page<OwnedRepository> {
+/** A project, as GitLab's REST API lists an owner's. */
+function restProject(node: Node): OwnedRepository {
+    const found = members(node);
+    const visibility = maybeText(found, 'visibility');
+    const read = {
+        id: number(found, 'id'),
+        name: text(found, 'path'),
+        path: text(found, 'path_with_namespace'),
+        description: given(maybeText(found, 'description')),
+        url: text(found, 'web_url'),
+        visibility: visibility === undefined ? ('private' as const) : named(visibility),
+        archived: flag(found, 'archived'),
+        fork: maybe(found, 'forked_from_project') !== undefined,
+        defaultBranch: given(maybeText(found, 'default_branch')),
+        topics: maybeTexts(found, 'topics'),
+        template: false,
+        language: undefined,
+        created: maybeText(found, 'created_at'),
+        updated: maybeText(found, 'updated_at'),
+        pushed: maybeText(found, 'last_activity_at'),
+    };
+    return OwnedRepository.of({
+        ...read,
+        created: atAny(read.created),
+        updated: atAny(read.updated),
+        pushed: atAny(read.pushed),
+    });
+}
+
+/** The repositories one page of `forge`'s REST API lists, and how many. */
+function listed(forge: Forge, body: string): Page<OwnedRepository> {
     const found = items(root(body));
-    return [found.map(joRepository), found.length];
+    return [found.map(forge === 'gitlab' ? restProject : restRepository), found.length];
+}
+
+/** What the path of an owner's repositories asks for, and how, before how many. */
+const BY_REST = {
+    github: {
+        user: 'repos?type=owner&sort=full_name&direction=asc&per_page=',
+        organization: 'repos?type=all&sort=full_name&direction=asc&per_page=',
+    },
+    gitlab: {
+        user: 'projects?order_by=id&sort=asc&per_page=',
+        organization: 'projects?with_shared=false&order_by=id&sort=asc&per_page=',
+    },
+    forgejo: { user: 'repos?limit=', organization: 'repos?limit=' },
+} as const;
+
+/**
+ * The flow that lists the repositories `owner` owns through its forge's REST API.
+ *
+ * @internal
+ */
+export function repositoriesByRest(owner: Owner): Listing<OwnedRepository> {
+    const api = owner.api();
+    const forge = owner.forge();
+    const size = String(api.readWithin().pageOn(forge));
+    const first = `${owner.url()}/${BY_REST[forge][owner.kind()]}${size}`;
+    return new Listing(api, first, listed);
 }
 
 /**
@@ -410,5 +471,5 @@ export function repositories(owner: Owner): Listing<OwnedRepository> {
             read: page,
         });
     }
-    return new Listing(api, `${owner.url()}/repos?limit=${String(first)}`, listed);
+    return repositoriesByRest(owner);
 }
