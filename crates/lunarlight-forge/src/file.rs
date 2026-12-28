@@ -27,6 +27,7 @@ use crate::error::{Error, Kind};
 use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
+mod founding;
 mod graphed;
 mod known;
 mod ladder;
@@ -39,6 +40,7 @@ mod texts;
 pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
+pub use founding::Founding;
 pub use graphed::CommittingGraphed;
 pub use known::{CommittingAt, Files, Replacing};
 pub use many::{FileRead, ReadingFiles};

@@ -107,7 +107,7 @@ impl Files {
     }
 
     /// Each file that holds something, its path and what it holds.
-    fn held(&self) -> impl Iterator<Item = (&str, &[u8])> {
+    pub(super) fn held(&self) -> impl Iterator<Item = (&str, &[u8])> {
         self.left
             .iter()
             .filter_map(|file| Some((file.path.as_str(), file.content.as_deref()?)))
@@ -120,6 +120,45 @@ fn inline(content: &[u8]) -> Option<&str> {
     std::str::from_utf8(content)
         .ok()
         .filter(|text| !text.contains('\0'))
+}
+
+/// What is made next of a tree of files alone.
+#[derive(Debug)]
+pub(super) enum Making {
+    /// The blob of the file of this index, which is no text.
+    Blob(usize),
+    /// The tree of every file.
+    Tree,
+}
+
+/// The request that makes the blob of the first of `files`, from `at` on,
+/// that is no text, or their tree where none is left, with each blob of
+/// `blobs`: a file that is text is written in the tree itself, so that text
+/// alone is one request whatever the files.
+pub(super) fn making(
+    repository: &Repository,
+    files: &Files,
+    blobs: &[Option<String>],
+    at: usize,
+) -> (Making, Request) {
+    let next = files
+        .held()
+        .enumerate()
+        .skip(at)
+        .find(|(_, (_, content))| inline(content).is_none());
+    if let Some((at, (_, content))) = next {
+        return (Making::Blob(at), blob(repository, content));
+    }
+    let entries: Vec<Value> = files
+        .held()
+        .zip(blobs)
+        .map(|((path, content), blob)| match inline(content) {
+            Some(text) => json!({ "path": path, "mode": PLAIN, "type": "blob", "content": text }),
+            None => json!({ "path": path, "mode": PLAIN, "type": "blob", "sha": blob }),
+        })
+        .collect();
+    let tree = repository.sealed(Method::Post, "/git/trees", &json!({ "tree": entries }));
+    (Making::Tree, tree)
 }
 
 /// The flow that writes [`Files`] on a GitHub branch as one commit made on
@@ -207,30 +246,12 @@ impl Replacing {
     /// The blob of the first file from `at` on that is no text, or the tree
     /// where none is left.
     fn making(&mut self, at: usize) -> Request {
-        let next = self
-            .files
-            .held()
-            .enumerate()
-            .skip(at)
-            .find(|(_, (_, content))| inline(content).is_none());
-        if let Some((at, (_, content))) = next {
-            self.stage = Stage::Blob(at);
-            return blob(&self.repository, content);
-        }
-        let entries: Vec<Value> = self
-            .files
-            .held()
-            .zip(&self.blobs)
-            .map(|((path, content), blob)| match inline(content) {
-                Some(text) => {
-                    json!({ "path": path, "mode": PLAIN, "type": "blob", "content": text })
-                }
-                None => json!({ "path": path, "mode": PLAIN, "type": "blob", "sha": blob }),
-            })
-            .collect();
-        self.stage = Stage::Tree;
-        self.repository
-            .sealed(Method::Post, "/git/trees", &json!({ "tree": entries }))
+        let (next, request) = making(&self.repository, &self.files, &self.blobs, at);
+        self.stage = match next {
+            Making::Blob(at) => Stage::Blob(at),
+            Making::Tree => Stage::Tree,
+        };
+        request
     }
 }
 
@@ -334,7 +355,7 @@ impl Repository {
         files: &Files,
         head: &str,
     ) -> Result<CommittingAt, Error> {
-        checked_files(self, branch, files, head)?;
+        checked_files(self, branch, files, Some(head))?;
         let named = files
             .left
             .iter()
@@ -365,7 +386,7 @@ impl Repository {
         files: &Files,
         head: &str,
     ) -> Result<Replacing, Error> {
-        checked_files(self, branch, files, head)?;
+        checked_files(self, branch, files, Some(head))?;
         if files.held().next().is_none() {
             return Err(Error::new(Kind::Empty));
         }
@@ -381,19 +402,20 @@ impl Repository {
     }
 }
 
-/// That `files` can be written on `branch` of `repository` from `head`.
+/// That `files` can be written on `branch` of `repository`, from `head`
+/// where the write names one.
 ///
 /// # Errors
 ///
 /// As [`Repository::commit_at`] says.
-fn checked_files(
+pub(super) fn checked_files(
     repository: &Repository,
     branch: &str,
     files: &Files,
-    head: &str,
+    head: Option<&str>,
 ) -> Result<(), Error> {
     segment(branch)?;
-    if !full_sha(head) {
+    if head.is_some_and(|head| !full_sha(head)) {
         return Err(Error::new(Kind::BadName));
     }
     if files.is_empty() || blank(&files.message) {

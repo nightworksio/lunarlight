@@ -70,7 +70,8 @@
 //!   [`Replacing`], the branch moved from that head alone; a [`Branch`]
 //!   read, or made from a commit, or by
 //!   [`Orphaning`] with no history, its first commit a change of files each
-//!   made where none is, which [`Ensuring`] makes only where it is not
+//!   made where none is, or on GitHub by [`Founding`] from [`Files`], however
+//!   many, which [`Ensuring`] makes only where it is not
 //!   there, removed, or on GitHub moved to a commit, forced or only
 //!   forward; a set of files written by [`Writing`], which reads each, asks
 //!   the caller what is [`Wanted`] of it, and commits those that change,
@@ -398,8 +399,9 @@ pub use event::{
 };
 pub use file::{
     Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring, File,
-    FileAt, FileRead, Files, MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN, Orphaning,
-    ReadFile, ReadingFiles, ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
+    FileAt, FileRead, Files, Founding, MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN,
+    Orphaning, ReadFile, ReadingFiles, ReadingTexts, Replacing, Revision, Wanted, WriteError,
+    Writing,
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};

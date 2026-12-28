@@ -191,6 +191,7 @@ impl Changing {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Known {
     branch: String,
+    #[serde(default)]
     head: String,
     message: String,
     files: Vec<Left>,
@@ -340,6 +341,7 @@ pub(crate) enum Call {
     CommitFilesGraphed(Changing),
     CommitAt(Known),
     ReplaceTree(Known),
+    FoundBranch(Known),
     CreateOrphanBranch(Changing),
     EnsureOrphanBranch(Changing),
     WriteFiles(Setting),
@@ -712,6 +714,10 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         ),
         Call::CommitAt(known) => made(
             repository.commit_at(&known.branch, &known.files(), &known.head)?,
+            committed,
+        ),
+        Call::FoundBranch(known) => made(
+            repository.found_branch(&known.branch, &known.files())?,
             committed,
         ),
         Call::ReplaceTree(known) => made(
