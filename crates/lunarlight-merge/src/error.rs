@@ -2,6 +2,10 @@
 
 use std::fmt;
 
+use lunarlight_said::{Message, Name};
+
+use crate::messages;
+
 /// One of the three texts of a merge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Version {
@@ -77,16 +81,16 @@ impl Kind {
 
 /// What is wrong, without which text or how much: `a text has more lines
 /// than are merged`.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooManyLines { .. } => "a text has more lines than are merged",
-            Self::TooManyEdits { .. } => {
-                "a side differs from the base by more lines than are merged"
-            }
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::TooManyLines { .. } => messages::kind_too_many_lines(),
+            Self::TooManyEdits { .. } => messages::kind_too_many_edits(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why three texts were refused, and which of them it is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -126,15 +130,13 @@ impl Error {
 }
 
 /// `ours: a text has more lines than are merged, which is 3 lines`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}, which is ", self.version, self.kind)?;
-        match self.kind.most() {
-            1 => f.write_str("1 line"),
-            most => write!(f, "{most} lines"),
-        }
+impl Error {
+    fn message(&self) -> Message<'_> {
+        messages::part_of(Name::of(self.version.name()), &self.kind, self.kind.most())
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

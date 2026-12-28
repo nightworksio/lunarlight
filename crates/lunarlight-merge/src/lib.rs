@@ -101,6 +101,9 @@ mod diff;
 mod error;
 mod keyed;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(test)]
@@ -114,3 +117,12 @@ pub use text::{
     Hunk, MARKER_BASE, MARKER_END, MARKER_OURS, MARKER_THEIRS, Markers, TextMerge, TextOptions,
     merge_text,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why three
+/// texts are not merged into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

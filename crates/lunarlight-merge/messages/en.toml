@@ -1,0 +1,44 @@
+# Why three texts are not merged. Two people changed one text, the base, and
+# their two versions of it are put together, line by line.
+
+[kind.too_many_lines]
+note = "The text is the base, or one of the two versions made of it."
+message = "a text has more lines than are merged"
+
+[kind.too_many_edits]
+note = "A side is one of the two versions made of the base, the text they both began from."
+message = "a side differs from the base by more lines than are merged"
+
+[part.of]
+note = "What is one of the messages under `kind`. The version is one of the names `base`, `ours` and `theirs`, for the text both began from and the two made of it, and stays as it is."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$version}: {$what}, which is 1 line}}
+* {{{$version}: {$what}, which is {$most} lines}}
+"""
+arguments.version = { kind = "name", shown = "public" }
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "The texts are the base, which both sides began from, and the two versions made of it."
+message = "The texts cannot be merged."
+
+[explained.longer.means]
+note = "The texts are the base, which both sides began from, and the two versions made of it."
+message = "One of the texts has more lines than this application merges."
+
+[explained.longer.todo]
+note = "It is said of a text that was too long."
+message = "Check that it is the text you meant, or raise the limit."
+
+[explained.apart.means]
+note = "A side is one of the two versions made of the base, the text they both began from."
+message = "One side differs from the base by more lines than this application merges."
+
+[explained.apart.todo]
+note = "The texts are the base, which both sides began from, and the two versions made of it."
+message = "Check that the three texts are versions of one text, or raise the limit."
