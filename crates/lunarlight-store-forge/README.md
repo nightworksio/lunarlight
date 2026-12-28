@@ -9,6 +9,10 @@ and sent by any `Http`. So a tool that already has a
 token for a repository keeps its state there, in the open and in its
 history, with no database beside it.
 
+A forge answers the tree of a directory, and none from a file on. So a
+page of the keys under a prefix is cut from the prefix's whole tree, with
+no value read, in the order of the keys' parts, each compared byte by byte.
+
 Each file holds, before its value, a write stamp drawn for that write
 alone, and a write compares that stamp with the one the caller read.
 
