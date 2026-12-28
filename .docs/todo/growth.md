@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.224: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.225: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -489,3 +489,12 @@ twins and its docs, as a pull request of its own or a stack of them.
       tenth of the time or less, with each answer the same: a segment too
       short to be a key, or of one kind of characters, is let go before a
       list is read. In Rust, TypeScript, Go and Python.
+- [ ] **P9.225 `messageformat`: a plain text pseudo-localised around what it
+      has to keep.** (agent: `lunarlight-extractor`, S) `Pseudo` writes a
+      message in the syntaxes it reads. A caller with another, such as
+      i18next's `{{name}}`, Android's `%1$s` or vue-i18n's `@:key`, finds the
+      placeholders itself and hands the text with the ranges of its bytes to
+      keep: those stay as they are, count for no length and are read by no
+      parser. A range out of order, past the end or within a character is
+      refused by a kind of its own. In every language that has `Pseudo`, with
+      vectors.
