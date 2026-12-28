@@ -489,7 +489,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       tenth of the time or less, with each answer the same: a segment too
       short to be a key, or of one kind of characters, is let go before a
       list is read. In Rust, TypeScript, Go and Python.
-- [ ] **P9.225 `messageformat`: a plain text pseudo-localised around what it
+- [x] **P9.225 `messageformat`: a plain text pseudo-localised around what it
       has to keep.** (agent: `lunarlight-extractor`, S) `Pseudo` writes a
       message in the syntaxes it reads. A caller with another, such as
       i18next's `{{name}}`, Android's `%1$s` or vue-i18n's `@:key`, finds the
