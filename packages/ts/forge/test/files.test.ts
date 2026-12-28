@@ -142,6 +142,7 @@ describe('files on a branch', () => {
             const flow = Api.github().repository('a/b').commitFiles('main', change);
             flow.start();
             flow.answer(response(200, branch));
+            flow.answer(response(201, '{"sha":"b1"}'));
             flow.answer(response(200, '{"type":"file","sha":"s1"}'));
             expect(kindOf(() => flow.answer(response(200, second)))).toBe(kind);
         }
@@ -152,13 +153,13 @@ describe('files on a branch', () => {
         const flow = Api.github().repository('a/b').commitFiles('main', change);
         flow.start();
         const head = '{"commit":{"sha":"h","commit":{"tree":{"sha":"t"}}}}';
-        flow.answer(response(200, head));
-        flow.answer(response(404, null));
-        const blob = sent(flow.answer(response(404, null)));
+        const blob = sent(flow.answer(response(200, head)));
         expect(blob.url.expose()).toBe('https://api.github.com/repos/a/b/git/blobs');
         expect(JSON.stringify(blob)).not.toContain('aHVudGVyMg');
         expect(exposedBody(blob)).toContain('aHVudGVyMg');
         flow.answer(response(201, '{"sha":"b1"}'));
+        flow.answer(response(404, null));
+        flow.answer(response(404, null));
         const tree = sent(flow.answer(response(201, '{"sha":"b2"}')));
         expect(tree.body).toBe(
             '{"base_tree":"t","tree":[{"mode":"100644","path":"a","sha":"b1","type":"blob"},{"mode":"100644","path":"b","sha":"b2","type":"blob"}]}',
@@ -395,11 +396,12 @@ describe('a change committed from the head a caller names', () => {
         expect(flow.start().url.expose()).toBe(`${api}/git/commits/h%201`);
         // Started again, it reads the commit named again.
         expect(flow.start().url.expose()).toBe(`${api}/git/commits/h%201`);
-        const compared = sent(flow.answer(response(200, '{"sha":"h 1","tree":{"sha":"t1"}}')));
+        const blob = sent(flow.answer(response(200, '{"sha":"h 1","tree":{"sha":"t1"}}')));
+        expect(blob.url.expose()).toBe(`${api}/git/blobs`);
+        const compared = sent(flow.answer(response(201, '{"sha":"b1"}')));
         expect(compared.url.expose()).toBe(`${api}/contents/a?ref=h%201`);
         sent(flow.answer(response(404, null)));
         sent(flow.answer(response(404, null)));
-        sent(flow.answer(response(201, '{"sha":"b1"}')));
         const tree = sent(flow.answer(response(201, '{"sha":"b2"}')));
         expect(JSON.parse(exposedBody(tree) as string)).toMatchObject({ base_tree: 't1' });
         const commit = sent(flow.answer(response(201, '{"sha":"t2"}')));
@@ -413,6 +415,16 @@ describe('a change committed from the head a caller names', () => {
         expect(done.act === 'done' && done.found.commit()).toBe('c2');
     });
 
+    test('is refused to a token that may not write before a file is compared', () => {
+        const change = Change.new('m').delete('x', new Revision('r')).create('y', '1');
+        const flow = Api.github().repository('a/b').commitFiles('main', change);
+        flow.start();
+        const branch = '{"commit":{"sha":"h","commit":{"tree":{"sha":"t"}}}}';
+        const blob = sent(flow.answer(response(200, branch)));
+        expect(exposedBody(blob)).toBe('{"content":"MQ==","encoding":"base64"}');
+        expect(kindOf(() => flow.answer(response(403, null)))).toBe('forbidden');
+    });
+
     test('is refused where the head is not there, holds no tree, or the branch moved on', () => {
         const named = () => {
             const flow = Api.github().repository('a/b').commitFilesFrom('main', several, 'h1');
@@ -424,10 +436,11 @@ describe('a change committed from the head a caller names', () => {
         );
         expect(kindOf(() => named().answer(response(200, '{"sha":"h1"}')))).toBe('malformed');
         const flow = named();
-        for (const body of ['{"sha":"h1","tree":{"sha":"t1"}}', null, null]) {
-            flow.answer(response(body === null ? 404 : 200, body));
-        }
-        for (const sha of ['b1', 'b2', 't2', 'c2']) {
+        flow.answer(response(200, '{"sha":"h1","tree":{"sha":"t1"}}'));
+        flow.answer(response(201, '{"sha":"b1"}'));
+        flow.answer(response(404, null));
+        flow.answer(response(404, null));
+        for (const sha of ['b2', 't2', 'c2']) {
             flow.answer(response(201, `{"sha":"${sha}"}`));
         }
         flow.answer(response(200, standingAt('h1')));

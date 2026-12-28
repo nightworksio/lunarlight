@@ -494,17 +494,21 @@ export class ReadFile implements Flow<File | undefined> {
 
 /**
  * Where a change written through GitHub's Git data API stands: each stage is one request, the
- * head read, each file compared at it, and then the commit made on the head through the Git data
- * API, which moves the branch on to it only where it is still at that head; `whole` is the one
- * request of a change the forge takes whole.
+ * head read, the first file's blob made, each file compared at the head, and then the commit made on
+ * it through the Git data API, which moves the branch on to it only where it is still at that head;
+ * `whole` is the one request of a change the forge takes whole.
  */
-type Stage = 'whole' | 'head' | 'compared' | 'climbing';
+type Stage = 'whole' | 'head' | 'tried' | 'compared' | 'climbing';
 
 /**
  * The flow that writes a {@link Change} on a branch as one commit: the forge's contents API for one
  * file on GitHub and Forgejo, GitLab's commits API, Forgejo's for several files, and GitHub's Git
  * data API for several, whose files are compared at the branch's head and whose commit moves the
  * branch on from that head alone.
+ *
+ * Each file is compared in a request of its own there. So where the change writes content, the blob
+ * of its first file is made before they are: a token that may read and not write is refused at once,
+ * and not after as many requests as the change has files.
  *
  * GitHub's Git data API compares no head: it moves a branch to any commit that follows on from
  * where it is, one set back to an older commit since it was read among them. So GitHub's GraphQL
@@ -526,6 +530,8 @@ export class Committing implements Flow<Committed> {
     // The branch's head, read before its files are compared at it, and the commit made on it.
     #head!: Head;
     #ladder!: Ladder;
+    // What the commit asks next, once each file is compared.
+    #next!: Step<Committed>;
 
     /** @internal */
     constructor(repository: Repository, branch: string, change: Change, pinned?: string) {
@@ -585,8 +591,11 @@ export class Committing implements Flow<Committed> {
                         tree: text(members(needed(read, 'tree')), 'sha'),
                     };
                 }
-                return this.#compare(0);
+                return this.#begin();
             }
+            case 'tried':
+                this.#next = this.#ladder.answer(response);
+                return this.#compare(0);
             case 'compared': {
                 const file = this.#file();
                 if (!this.#holds(file, response)) {
@@ -597,8 +606,7 @@ export class Committing implements Flow<Committed> {
                     return this.#compare(next);
                 }
                 this.#stage = 'climbing';
-                this.#ladder = new Ladder(this.#repository, this.#branch, this.#change, this.#head);
-                return { act: 'send', request: this.#ladder.first() };
+                return this.#next;
             }
             default:
                 return this.#ladder.answer(response);
@@ -608,6 +616,20 @@ export class Committing implements Flow<Committed> {
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
     run(send: Send): Promise<Committed> {
         return run(this, send);
+    }
+
+    /**
+     * The request after the head is known: the blob of the first file with content, or where the
+     * change writes none, the compare of its first file.
+     */
+    #begin(): Step<Committed> {
+        this.#ladder = new Ladder(this.#repository, this.#branch, this.#change, this.#head);
+        this.#next = { act: 'send', request: this.#ladder.first() };
+        if (this.#change.files().every((file) => file.content === undefined)) {
+            return this.#compare(0);
+        }
+        this.#stage = 'tried';
+        return this.#next;
     }
 
     /** The request that compares the file of index `at` at the head, where the flow stands after it. */
