@@ -38,6 +38,14 @@
 //! delete that names a generation: [`FastlyKv::remembering`] sets another time. Values
 //! stay until they are deleted.
 //!
+//! A page of the keys under a prefix is cut from the names of the items there, in the
+//! order of the keys' parts, each compared byte by byte, as Fastly promises no order
+//! of its own.
+//!
+//! The names are listed whole for each page, and the items of its own keys alone are
+//! read. One that was deleted takes its place on the page and is left out, so a page
+//! may hold fewer keys than it was asked for, and none.
+//!
 //! A store that another program writes is read in its own [`Layout`], which
 //! [`FastlyKv::laid_out`] takes: the item at a key named by its parts joined with a
 //! character, the versionstamp the generation Fastly gives each write, and another

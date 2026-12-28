@@ -3,7 +3,9 @@ use std::sync::Mutex;
 
 use lunarlight_rand::{RandomError, SystemRandom};
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+use lunarlight_testkit::conformance::{
+    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+};
 
 use super::*;
 use crate::layout::Names;
@@ -24,6 +26,8 @@ struct Memory {
     between: Mutex<Option<&'static str>>,
     /// Another writer, who writes this value right after the next write.
     after: Mutex<Option<&'static [u8]>>,
+    /// How many times an item was read.
+    reads: Mutex<usize>,
 }
 
 impl Memory {
@@ -41,6 +45,7 @@ impl Items for &Memory {
     }
 
     fn read(&self, name: &str) -> Result<Option<Item>, StoreError> {
+        *self.reads.lock().unwrap() += 1;
         let item = self.items.lock().unwrap().get(name).cloned();
         if let Some(metadata) = self.between.lock().unwrap().take() {
             self.put(name, b"theirs", metadata);
@@ -397,4 +402,43 @@ fn a_store_of_generations_takes_no_layout_whose_stamps_are_drawn() {
     );
     // One with a generator takes it.
     assert!(over(&memory).laid_out(drawn).is_ok());
+}
+
+/// Fastly answers names, and of what they name a page reads the items of its own
+/// keys and no other, in either layout.
+#[test]
+fn a_page_reads_the_items_of_its_own_keys_alone() {
+    let memory = Memory::default();
+    let reads = || *memory.reads.lock().unwrap();
+    done(reads_a_page_alone(&over(&memory), reads)).unwrap();
+    let memory = Memory::default();
+    let reads = || *memory.reads.lock().unwrap();
+    done(reads_a_page_alone(&laid_out(&memory), reads)).unwrap();
+}
+
+/// A deleted key keeps its item for a while, and its place on the page, so a run
+/// of them is read a page at a time too.
+#[test]
+fn a_page_of_deleted_keys_holds_none_and_goes_on() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let prefix = ["n".to_owned()];
+    let at = |name: &str| vec!["n".to_owned(), name.to_owned()];
+    memory.put("n~a~", b"", Layout::TOMBSTONE);
+    memory.put("n~b~", b"", Layout::TOMBSTONE);
+    memory.put("n~c~", b"1", "a stamp");
+    let two = PageSize::new(2).unwrap();
+    let first = done(kv.page(&prefix, None, two)).unwrap();
+    assert_eq!(first.keys, Vec::<Vec<String>>::new());
+    assert_eq!(first.next, Cursor::after(&prefix, &at("b")).ok());
+    assert_eq!(*memory.reads.lock().unwrap(), 2);
+    let last = done(kv.page(&prefix, first.next, two)).unwrap();
+    assert_eq!((last.keys, last.next), (vec![at("c")], None));
+    let elsewhere = Cursor::after(&["m".to_owned()], &["m".to_owned(), "a".to_owned()]).unwrap();
+    let refused = done(kv.page(&prefix, Some(elsewhere), two)).unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert!(
+        refused.reason().starts_with("the KV store memory: "),
+        "{refused}"
+    );
 }

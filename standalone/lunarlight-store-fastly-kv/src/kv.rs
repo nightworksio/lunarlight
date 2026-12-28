@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use lunarlight_encoding::encode_hex;
 use lunarlight_rand::{Random, Undrawn};
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::items::{Item, Items, Write};
 use crate::key;
@@ -225,22 +225,54 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         self.items.write(&name, write)
     }
 
-    fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+    /// The name of each item under `prefix`, deleted or not, and its key, in the
+    /// order Fastly answers the names in.
+    fn beneath(&self, prefix: &[String]) -> Result<Vec<(String, Vec<String>)>, StoreError> {
         let names = self.layout.names;
-        let mut pairs = Vec::new();
+        let mut found = Vec::new();
         for name in self.items.names(&key::prefix(names, prefix))? {
             // The key that the prefix is, and an item of another, are not under it.
-            let Some(key) = key::read(names, &name)
-                .filter(|key| key.len() > prefix.len() && key.starts_with(prefix))
-            else {
-                continue;
-            };
+            let key = key::read(names, &name)
+                .filter(|key| key.len() > prefix.len() && key.starts_with(prefix));
+            if let Some(key) = key {
+                found.push((name, key));
+            }
+        }
+        Ok(found)
+    }
+
+    fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let mut pairs = Vec::new();
+        for (name, key) in self.beneath(prefix)? {
             if let Some(item) = self.live(&name)? {
                 let value = item.value;
                 pairs.push(Pair { key, value });
             }
         }
         Ok(pairs)
+    }
+
+    /// Fastly promises no order of its names, and its own cursor is a text that
+    /// names no key, which a [`Cursor`] has no place for. So the page is cut from
+    /// the names, and the items of its own keys alone are read. A deleted key is
+    /// told by its item, and left out with its place on the page: a run of them
+    /// makes pages of no key, and no long read.
+    fn page_under(
+        &self,
+        prefix: &[String],
+        after: Option<&Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let named = self.beneath(prefix)?.into_iter().map(|(_, key)| key);
+        let page = Page::cut(prefix, named.collect(), after, size)?;
+        let mut keys = Vec::new();
+        for key in page.keys {
+            if self.live(&key::name(self.layout.names, &key)?)?.is_some() {
+                keys.push(key);
+            }
+        }
+        let next = page.next;
+        Ok(Page { keys, next })
     }
 }
 
@@ -271,6 +303,17 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         ready(self.under(prefix).map_err(|error| self.named(error))).await
+    }
+
+    /// In the order of the keys' parts, each compared byte by byte.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let page = self.page_under(prefix, after.as_ref(), size);
+        ready(page.map_err(|error| self.named(error))).await
     }
 
     /// Fastly does not say that its check of an item's generation and its
