@@ -30,7 +30,9 @@
 
 use std::fmt;
 
-use crate::New;
+use lunarlight_said::{Message, Sentence};
+
+use crate::{New, messages};
 
 mod read;
 mod write;
@@ -180,23 +182,27 @@ impl Flaw {
             Self::Empty => "empty",
         }
     }
-}
 
-impl fmt::Display for Flaw {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::NotAnObject => "it is not an object",
-            Self::Repeated => "it has a key twice",
-            Self::Version => "its version is not 2.0",
-            Self::Method => "it names no method",
-            Self::Params => "its parameters are not an array or an object",
-            Self::Id => "its id is not a string, a number or null",
-            Self::Outcome => "it is not a result or an error alone",
-            Self::Error => "its error is not an object with a code and a message",
-            Self::Empty => "it is a batch of nothing",
-        })
+    /// What it says of the envelope, with its id, for whoever puts it into
+    /// another language.
+    #[must_use]
+    pub const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::NotAnObject => messages::envelope_not_an_object(),
+            Self::Repeated => messages::envelope_repeated(),
+            Self::Version => messages::envelope_version(),
+            Self::Method => messages::envelope_method(),
+            Self::Params => messages::envelope_params(),
+            Self::Id => messages::envelope_id(),
+            Self::Outcome => messages::envelope_outcome(),
+            Self::Error => messages::envelope_error(),
+            Self::Empty => messages::envelope_empty(),
+        }
     }
 }
+
+// What is wrong and where, never what the envelope says.
+lunarlight_said::says!(Flaw, Invalid<'_>);
 
 /// An envelope that is no JSON-RPC one: what is wrong, where, the version a
 /// reply to it is written in, and its `id` where it has one that could be
@@ -263,16 +269,12 @@ impl<'d> Invalid<'d> {
         let id = self.id.unwrap_or(Id::Null);
         Reply::error(self.version, id, Failure::INVALID_REQUEST)
     }
-}
 
-/// What is wrong and where, never what the envelope says.
-impl fmt::Display for Invalid<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "the envelope is no JSON-RPC one: {}, at byte {}",
-            self.reason, self.at
-        )
+    /// What it says, with its id, for whoever puts it into another
+    /// language: the flaw's message and the byte, and not the envelope's id.
+    #[must_use]
+    pub fn message(&self) -> Message<'_> {
+        messages::placed_envelope(&self.reason, self.at)
     }
 }
 

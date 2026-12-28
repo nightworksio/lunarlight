@@ -1,11 +1,12 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "json"
 # What a refusal and a problem say to whoever sent the text, in English.
-sentences = ["explained", "kind"]
+sentences = ["envelope", "explained", "kind", "pointer"]
 
 [features]
 explained = ["problem"]
 "explained.unfit" = ["serde"]
+"placed.unfit" = ["serde"]
 
 [[written]]
 language = "rust"

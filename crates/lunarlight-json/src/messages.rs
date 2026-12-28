@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::{Sentence, Whole};
+use lunarlight_said::{Message, Says, Sentence, Whole};
 
 /// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
 pub(crate) const fn kind_end() -> Sentence<'static> {
@@ -108,6 +108,100 @@ pub(crate) const fn kind_inexact() -> Sentence<'static> {
 /// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
 pub(crate) const fn kind_not_an_object() -> Sentence<'static> {
     Sentence::plain("json.kind.not_an_object", "the value is no object")
+}
+
+/// JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one.
+pub(crate) const fn pointer_too_long() -> Sentence<'static> {
+    Sentence::plain("json.pointer.too_long", "the pointer is longer than is read")
+}
+
+/// JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one.
+pub(crate) const fn pointer_too_deep() -> Sentence<'static> {
+    Sentence::plain("json.pointer.too_deep", "the pointer is deeper than is read")
+}
+
+/// JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one. The sign between accents stays as it is.
+pub(crate) const fn pointer_rooted() -> Sentence<'static> {
+    Sentence::plain("json.pointer.rooted", "a pointer is empty or starts with `/`")
+}
+
+/// JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one. A token is a part of it, and the signs between accents stay as they are.
+pub(crate) const fn pointer_escape() -> Sentence<'static> {
+    Sentence::plain("json.pointer.escape", "a `~` in a pointer is written `~0`, and a `/` in a token `~1`")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program.
+pub(crate) const fn envelope_not_an_object() -> Sentence<'static> {
+    Sentence::plain("json.envelope.not_an_object", "it is not an object")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. A key names a value in it.
+pub(crate) const fn envelope_repeated() -> Sentence<'static> {
+    Sentence::plain("json.envelope.repeated", "it has a key twice")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program.
+pub(crate) const fn envelope_version() -> Sentence<'static> {
+    Sentence::plain("json.envelope.version", "its version is not 2.0")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. The method is the name of what is called.
+pub(crate) const fn envelope_method() -> Sentence<'static> {
+    Sentence::plain("json.envelope.method", "it names no method")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. The parameters are what a call is given, and an array is a list.
+pub(crate) const fn envelope_params() -> Sentence<'static> {
+    Sentence::plain("json.envelope.params", "its parameters are not an array or an object")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. The id tells which request an answer is of, a string is a text between quotes, and null stays as it is.
+pub(crate) const fn envelope_id() -> Sentence<'static> {
+    Sentence::plain("json.envelope.id", "its id is not a string, a number or null")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. An answer holds what a call came to, or why it failed.
+pub(crate) const fn envelope_outcome() -> Sentence<'static> {
+    Sentence::plain("json.envelope.outcome", "it is not a result or an error alone")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. The error is the part of an answer that says why a call failed.
+pub(crate) const fn envelope_error() -> Sentence<'static> {
+    Sentence::plain("json.envelope.error", "its error is not an object with a code and a message")
+}
+
+/// The envelope is the outer part of a message in JSON-RPC, a way to call a program. A batch is several envelopes sent as one.
+pub(crate) const fn envelope_empty() -> Sentence<'static> {
+    Sentence::plain("json.envelope.empty", "it is a batch of nothing")
+}
+
+/// What is wrong is one of the messages under `pointer`. The bytes are those of the pointer, counted from 0.
+pub(crate) fn placed_pointer(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
+    let at: Whole = at.into();
+    let english = format!("{fault}, at byte {at}");
+    Message::new("json.placed.pointer", english)
+        .public("fault", fault.said())
+        .public("at", at)
+}
+
+/// The flaw is one of the messages under `envelope`. JSON-RPC is the name of a way to call a program and stays as it is. The bytes are those of the text, counted from 0.
+pub(crate) fn placed_envelope(flaw: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
+    let at: Whole = at.into();
+    let english = format!("the envelope is no JSON-RPC one: {flaw}, at byte {at}");
+    Message::new("json.placed.envelope", english)
+        .public("flaw", flaw.said())
+        .public("at", at)
+}
+
+/// JSON is the name of a format and stays as it is. The line and the column are where the reading stopped.
+#[cfg(feature = "serde")]
+pub(crate) fn placed_unfit(line: impl Into<Whole>, column: impl Into<Whole>) -> Message<'static> {
+    let line: Whole = line.into();
+    let column: Whole = column.into();
+    let english = format!("line {line}, column {column}: the JSON is not what is read");
+    Message::new("json.placed.unfit", english)
+        .public("line", line)
+        .public("column", column)
 }
 
 /// JSON is the name of a format and stays as it is.

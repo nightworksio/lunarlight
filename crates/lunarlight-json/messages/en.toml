@@ -83,6 +83,82 @@ message = "an integer reads as a double written otherwise"
 note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
 message = "the value is no object"
 
+# Why a text is no JSON Pointer.
+
+[pointer.too_long]
+note = "JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one."
+message = "the pointer is longer than is read"
+
+[pointer.too_deep]
+note = "JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one."
+message = "the pointer is deeper than is read"
+
+[pointer.rooted]
+note = "JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one. The sign between accents stays as it is."
+message = "a pointer is empty or starts with `/`"
+
+[pointer.escape]
+note = "JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one. A token is a part of it, and the signs between accents stay as they are."
+message = "a `~` in a pointer is written `~0`, and a `/` in a token `~1`"
+
+# What makes an envelope no JSON-RPC one.
+
+[envelope.not_an_object]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program."
+message = "it is not an object"
+
+[envelope.repeated]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. A key names a value in it."
+message = "it has a key twice"
+
+[envelope.version]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program."
+message = "its version is not 2.0"
+
+[envelope.method]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. The method is the name of what is called."
+message = "it names no method"
+
+[envelope.params]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. The parameters are what a call is given, and an array is a list."
+message = "its parameters are not an array or an object"
+
+[envelope.id]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. The id tells which request an answer is of, a string is a text between quotes, and null stays as it is."
+message = "its id is not a string, a number or null"
+
+[envelope.outcome]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. An answer holds what a call came to, or why it failed."
+message = "it is not a result or an error alone"
+
+[envelope.error]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. The error is the part of an answer that says why a call failed."
+message = "its error is not an object with a code and a message"
+
+[envelope.empty]
+note = "The envelope is the outer part of a message in JSON-RPC, a way to call a program. A batch is several envelopes sent as one."
+message = "it is a batch of nothing"
+
+# Where it is. What is wrong is one of the messages above.
+
+[placed.pointer]
+note = "What is wrong is one of the messages under `pointer`. The bytes are those of the pointer, counted from 0."
+message = "{$fault}, at byte {$at :integer useGrouping=never}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[placed.envelope]
+note = "The flaw is one of the messages under `envelope`. JSON-RPC is the name of a way to call a program and stays as it is. The bytes are those of the text, counted from 0."
+message = "the envelope is no JSON-RPC one: {$flaw}, at byte {$at :integer useGrouping=never}"
+arguments.flaw = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[placed.unfit]
+note = "JSON is the name of a format and stays as it is. The line and the column are where the reading stopped."
+message = "line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}: the JSON is not what is read"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+
 # In three sentences: what happened, what it means and what to do.
 
 [explained.unread.what]

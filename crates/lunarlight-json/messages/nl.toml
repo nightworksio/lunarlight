@@ -102,6 +102,86 @@ message = "de waarde is geen object"
 state = "draft"
 source = "ece14e0da2fcf453"
 
+[pointer.too_long]
+message = "de pointer is langer dan er wordt gelezen"
+state = "draft"
+source = "ecd87cecb7dd125b"
+
+[pointer.too_deep]
+message = "de pointer is dieper dan er wordt gelezen"
+state = "draft"
+source = "72c10650b1bbe2b0"
+
+[pointer.rooted]
+message = "een pointer is leeg of begint met `/`"
+state = "draft"
+source = "dded76795d3da6fe"
+
+[pointer.escape]
+message = "een `~` in een pointer wordt geschreven als `~0`, en een `/` in een deel ervan als `~1`"
+state = "draft"
+source = "5c8672b34f36111c"
+
+[envelope.not_an_object]
+message = "ze is geen object"
+state = "draft"
+source = "28040bb58fb57b35"
+
+[envelope.repeated]
+message = "ze heeft een sleutel twee keer"
+state = "draft"
+source = "7367b141af95ab42"
+
+[envelope.version]
+message = "haar versie is niet 2.0"
+state = "draft"
+source = "69e10ed6f469c532"
+
+[envelope.method]
+message = "ze noemt geen methode"
+state = "draft"
+source = "2e6daab53d568ae3"
+
+[envelope.params]
+message = "haar parameters zijn geen lijst en geen object"
+state = "draft"
+source = "cc8dac7657eaf114"
+
+[envelope.id]
+message = "haar id is geen tekst tussen aanhalingstekens, geen getal en niet null"
+state = "draft"
+source = "f9a24a2fe8f3f26f"
+
+[envelope.outcome]
+message = "ze is niet alleen een resultaat of alleen een fout"
+state = "draft"
+source = "77a645e4320b90a2"
+
+[envelope.error]
+message = "haar fout is geen object met een code en een bericht"
+state = "draft"
+source = "690c803775fb92bc"
+
+[envelope.empty]
+message = "ze is een reeks van niets"
+state = "draft"
+source = "c33306aca3fa6e08"
+
+[placed.pointer]
+message = "{$fault}, op byte {$at :integer useGrouping=never}"
+state = "draft"
+source = "3f5ee63487c81bfc"
+
+[placed.envelope]
+message = "de envelop is er geen van JSON-RPC: {$flaw}, op byte {$at :integer useGrouping=never}"
+state = "draft"
+source = "9dc3d57f56456ca5"
+
+[placed.unfit]
+message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: de JSON is niet wat er wordt gelezen"
+state = "draft"
+source = "2acc33394dab96ca"
+
 [explained.unread.what]
 message = "De JSON kan niet worden gelezen."
 state = "draft"

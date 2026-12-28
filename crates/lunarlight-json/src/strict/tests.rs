@@ -447,6 +447,15 @@ fn why_a_text_is_unread_is_said_without_the_text() {
         unfit.to_string(),
         "line 2, column 5: the JSON is not what is read"
     );
+    assert_eq!(
+        unfit.said().json(),
+        r#"{"id":"json.placed.unfit","arguments":{"line":2,"column":5}}"#
+    );
+    assert_eq!(json.said().json(), own.said().json());
+    assert_eq!(
+        json.said().json(),
+        r#"{"id":"lines.on_line","arguments":{"line":1,"fault":{"id":"json.kind.repeated","arguments":{}}}}"#
+    );
     let said = read::<Named>(r#"{"name":["s3cret"]}"#).unwrap_err();
     assert!(!format!("{said} {said:?}").contains("s3cret"));
     let error: &dyn std::error::Error = &said;

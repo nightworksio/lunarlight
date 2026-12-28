@@ -1,3 +1,5 @@
+use lunarlight_said::Says;
+
 use super::*;
 use crate::{Document, Options, parse};
 
@@ -409,6 +411,10 @@ fn an_invalid_envelope_says_what_and_where_and_never_what_it_holds() {
         said,
         "the envelope is no JSON-RPC one: its parameters are not an array or an object, at byte 45"
     );
+    assert_eq!(
+        invalid.said().json(),
+        r#"{"id":"json.placed.envelope","arguments":{"flaw":{"id":"json.envelope.params","arguments":{}},"at":45}}"#
+    );
     for (flaw, name, said) in [
         (Flaw::NotAnObject, "not_an_object", "it is not an object"),
         (Flaw::Repeated, "repeated", "it has a key twice"),
@@ -433,6 +439,7 @@ fn an_invalid_envelope_says_what_and_where_and_never_what_it_holds() {
         (Flaw::Empty, "empty", "it is a batch of nothing"),
     ] {
         assert_eq!((flaw.name(), flaw.to_string().as_str()), (name, said));
+        assert_eq!(flaw.said().id(), format!("json.envelope.{name}"));
     }
     assert_eq!((Version::One.name(), Version::Two.name()), ("1.0", "2.0"));
 }

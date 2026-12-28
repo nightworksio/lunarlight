@@ -133,6 +133,9 @@ in [L1 names](l1-names.md), the readers of archives in
   digits alone, to 2⁶⁴ − 1, and `Node::as_str` (TS `asString`) a string.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
+- What each refusal says, a pointer's, an envelope's and `strict::Unread`'s
+  among them, is a message of the crate's catalog, and `said()` its id with
+  its arguments.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
   canonical form write it: the quote, the backslash and the control
   characters escaped, and every other character as it is. A writer of a

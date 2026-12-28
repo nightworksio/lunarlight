@@ -83,8 +83,7 @@ impl Explain for PointerError {
                 messages::explained_pointer_unread_todo(),
             ),
         };
-        Problem::saying(code, &what, &messages::explained_pointer_means(), &todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_pointer_means(), &todo).detailed(self)
     }
 }
 
@@ -108,7 +107,7 @@ impl Explain for Invalid<'_> {
             messages::explained_envelope_what(),
             messages::explained_envelope_means(),
         );
-        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -127,13 +126,15 @@ impl Explain for crate::strict::Unread {
                 &said::unread(),
                 &messages::explained_unfit_todo(),
             )
-            .with_detail(&self.to_string()),
+            .detailed(self),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Said;
+
     use super::*;
     use crate::rpc::Version;
     use crate::{Edits, Error, Integers, Limits, New, Options, Pointer, Step, parse};
@@ -380,6 +381,10 @@ mod tests {
             "Send the members the application asks for, each of the kind it reads."
         );
         assert!(problem.said().is_some());
+        assert_eq!(
+            problem.detail_said().map(Said::id),
+            Some("json.placed.unfit")
+        );
         let detail = problem.detail().expect("where serde stopped");
         assert_eq!(detail, unfit.to_string());
         assert!(detail.starts_with("line 2, column "), "{detail}");
@@ -440,6 +445,11 @@ mod tests {
             assert_eq!(problem.todo(), todo, "{text}");
             assert_eq!(problem.detail(), Some(detail), "{text}");
             assert!(problem.said().is_some(), "{text}");
+            assert_eq!(
+                problem.detail_said().map(Said::id),
+                Some("json.placed.pointer"),
+                "{text}"
+            );
         }
     }
 
@@ -483,6 +493,11 @@ mod tests {
             let detail = format!("the envelope is no JSON-RPC one: {flaw}, at byte 7");
             assert_eq!(problem.detail(), Some(detail.as_str()));
             assert!(problem.said().is_some(), "{flaw:?}");
+            assert_eq!(
+                problem.detail_said().map(Said::id),
+                Some("json.placed.envelope"),
+                "{flaw:?}"
+            );
         }
     }
 }

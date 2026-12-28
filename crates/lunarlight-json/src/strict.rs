@@ -36,12 +36,13 @@
 use std::cell::Cell;
 use std::fmt;
 
+use lunarlight_said::{Said, Says};
 use serde::de::{
     DeserializeOwned, DeserializeSeed, Deserializer, EnumAccess, IgnoredAny, MapAccess, SeqAccess,
     VariantAccess, Visitor,
 };
 
-use crate::{Error, Limits, Options, parse_unique};
+use crate::{Error, Limits, Options, messages, parse_unique};
 
 /// `bytes` read whole as `T`, each struct from an object alone.
 ///
@@ -208,11 +209,19 @@ impl fmt::Display for Unread {
         match self {
             Self::Json(error) => fmt::Display::fmt(error, f),
             Self::Unfit { line, column } => {
-                write!(
-                    f,
-                    "line {line}, column {column}: the JSON is not what is read"
-                )
+                fmt::Display::fmt(&messages::placed_unfit(*line, *column), f)
             }
+        }
+    }
+}
+
+/// The message the bounded reader's error is, or the one of where serde
+/// stopped, for whoever puts it into another language.
+impl Says for Unread {
+    fn said(&self) -> Said<'_> {
+        match self {
+            Self::Json(error) => error.said(),
+            Self::Unfit { line, column } => messages::placed_unfit(*line, *column).into(),
         }
     }
 }

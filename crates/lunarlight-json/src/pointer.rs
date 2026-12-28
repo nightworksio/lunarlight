@@ -9,7 +9,10 @@
 
 use std::fmt;
 
+use lunarlight_said::{Message, Sentence};
+
 use crate::document::{Document, Node, Step, Value};
+use crate::messages;
 use crate::options::Limits;
 
 /// A JSON Pointer: the tokens on the way to a value, each a key of an
@@ -201,16 +204,20 @@ impl PointerKind {
     }
 }
 
-impl fmt::Display for PointerKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLong => "the pointer is longer than is read",
-            Self::TooDeep => "the pointer is deeper than is read",
-            Self::Rooted => "a pointer is empty or starts with `/`",
-            Self::Escape => "a `~` in a pointer is written `~0`, and a `/` in a token `~1`",
-        })
+impl PointerKind {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::TooLong => messages::pointer_too_long(),
+            Self::TooDeep => messages::pointer_too_deep(),
+            Self::Rooted => messages::pointer_rooted(),
+            Self::Escape => messages::pointer_escape(),
+        }
     }
 }
+
+lunarlight_said::says!(PointerKind, PointerError);
 
 /// Why a text is no pointer, and where. It holds the place and never the
 /// text: a key may be a credential's name and value both.
@@ -248,11 +255,12 @@ impl PointerError {
     pub const fn at(&self) -> usize {
         self.at
     }
-}
 
-impl fmt::Display for PointerError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}, at byte {}", self.kind, self.at)
+    /// What it says, with its id, for whoever puts it into another
+    /// language: the kind's message, and the byte.
+    #[must_use]
+    pub fn message(&self) -> Message<'_> {
+        messages::placed_pointer(&self.kind, self.at)
     }
 }
 

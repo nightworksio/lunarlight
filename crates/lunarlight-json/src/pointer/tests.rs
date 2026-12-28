@@ -1,5 +1,6 @@
-use super::*;
+use lunarlight_said::Says;
 
+use super::*;
 use crate::{Options, parse};
 
 /// The example of RFC 6901, section 5.
@@ -132,11 +133,20 @@ fn an_error_says_where_and_never_what() {
         "a `~` in a pointer is written `~0`, and a `/` in a token `~1`, at byte 6"
     );
     assert!(!format!("{refused:?}").contains("s3cr3t"));
-    for kind in [
-        PointerKind::TooLong,
-        PointerKind::TooDeep,
-        PointerKind::Rooted,
+    assert_eq!(
+        refused.said().json(),
+        r#"{"id":"json.placed.pointer","arguments":{"fault":{"id":"json.pointer.escape","arguments":{}},"at":6}}"#
+    );
+    for (kind, english) in [
+        (PointerKind::TooLong, "the pointer is longer than is read"),
+        (PointerKind::TooDeep, "the pointer is deeper than is read"),
+        (PointerKind::Rooted, "a pointer is empty or starts with `/`"),
+        (
+            PointerKind::Escape,
+            "a `~` in a pointer is written `~0`, and a `/` in a token `~1`",
+        ),
     ] {
-        assert_ne!(kind.to_string(), "");
+        assert_eq!(kind.to_string(), english);
+        assert_eq!(kind.said().id(), format!("json.pointer.{}", kind.name()));
     }
 }
