@@ -132,13 +132,13 @@ twins and its docs, as a pull request of its own or a stack of them.
       `lunarlight-extractor`, L) `egress` reads and judges a request for a
       tunnel, and `TunnelProxy` accepts the connections, dials what was
       judged and copies both ways.
-- [ ] **P9.199 `egress`, `egress-tokio`: a proxy that asks who its clients
+- [x] **P9.199 `egress`, `egress-tokio`: a proxy that asks who its clients
       are.** (agent: `lunarlight-extractor`, M) `TunnelProxy` takes the
       logins it lets in, checks a head's `Proxy-Authorization` against them
       in a time that does not depend on it, and answers one with none or
       another with `407` and a `Proxy-Authenticate`, a kind of `Refused` of
-      its own. No note holds a login. Left: all of it. `TunnelProxy` asks
-      nobody who they are.
+      its own. No note holds a login. Asking nobody is `Admits::Anyone`,
+      which its application writes.
 
 ## Problems, keys and proofs
 
