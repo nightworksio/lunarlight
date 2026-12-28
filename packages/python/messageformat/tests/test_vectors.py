@@ -85,6 +85,23 @@ def pseudo(groups: list[dict[str, Any]], syntax: str) -> Any:
     return [answered(group) for group in groups]
 
 
+def pseudo_keeping(groups: list[dict[str, Any]]) -> Any:
+    """Each text of each group as its options write it around the ranges
+    under it, or the kind it is refused by."""
+
+    def written(options: dict[str, Any], text: str, keep: list[Any]) -> Any:
+        try:
+            held = Pseudo.preset(options["preset"]) if "preset" in options else Pseudo(**options)
+            return held.keeping(text, keep)
+        except PseudoRefused as refused:
+            return [refused.kind]
+
+    def answered(group: dict[str, Any]) -> Any:
+        return each(group["messages"], lambda text, keep: written(group["options"], text, keep))
+
+    return [answered(group) for group in groups]
+
+
 def plural(asked: dict[str, Any], rules: Callable[[str], PluralRules]) -> Any:
     return each(asked, lambda locale, numbers: under_texts(numbers, rules(locale).category))
 
@@ -373,6 +390,8 @@ def answer(given: dict[str, Any], expected: Any) -> Any:
         return pseudo(held, syntax)
     if asked == "pseudo_laravel":
         return pseudo(held, "laravel")
+    if asked == "pseudo_keeping":
+        return pseudo_keeping(held)
     if asked == "check":
         return each(
             held, lambda locale, messages: under_texts(messages, lambda text: findings(read(text).check(locale)))

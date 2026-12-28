@@ -54,6 +54,8 @@ a message that would be written too long, raise `PseudoRefused` with its
 
 `laravel(text)` writes a plain message of Laravel segment by segment, with
 its conditions, each `|` and every `:name` as they are.
+`keeping(text, [(6, 14)])` writes a text in any other syntax around the
+ranges of its bytes to keep, such as the placeholders the caller found.
 
 Every answer is the engine's, the answer of the Rust crate, the PHP
 extension and the TypeScript package to the cases of

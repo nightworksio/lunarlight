@@ -57,6 +57,30 @@ def test_a_plain_message_of_laravel_is_written_by_its_segments() -> None:
     assert Pseudo.preset("bracketed").laravel("5 a") == "[5 a]"
 
 
+def test_a_text_is_written_around_what_it_keeps() -> None:
+    expanded = Pseudo.preset(EXPANDED)
+    assert expanded.keeping("Hello {{name}}!", [(6, 14)]) == "[Ĥéļļö {{name}}!~~~]"
+    assert expanded.keeping("a%s", iter([(1, 3)])) == "[á~%s]"
+    assert expanded.keeping("a", []) == "[á~]"
+
+
+@pytest.mark.parametrize("keep", [[(2, 1)], [(0, 3)], [(-1, 1)], [(0, 10**30)], [(0, 1), (0, 1)]])
+def test_a_range_out_of_its_place_is_refused(keep: list[tuple[int, int]]) -> None:
+    expanded = Pseudo.preset(EXPANDED)
+    with pytest.raises(PseudoRefused) as refused:
+        expanded.keeping("ab", keep)
+    said = "the ranges to keep are in order, within the text and between its characters"
+    assert (refused.value.kind, str(refused.value)) == ("keep_out_of_place", said)
+
+
+@pytest.mark.parametrize("place", [True, 1.0, "1", None])
+def test_a_place_that_is_no_whole_number_is_a_type_error(place: object) -> None:
+    expanded = Pseudo.preset(EXPANDED)
+    for one in ((place, 1), (0, place)):
+        with pytest.raises(TypeError, match=r"^a place is a whole number$"):
+            expanded.keeping("ab", [one])  # type: ignore[list-item]
+
+
 @pytest.mark.parametrize(
     ("share", "opening", "closing", "kind", "said"),
     [

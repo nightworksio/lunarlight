@@ -19,6 +19,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(messageformat_is_function_error, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_pseudo, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_pseudo_laravel, module)?)?;
+    module.add_function(wrap_pyfunction!(messageformat_pseudo_keeping, module)?)?;
     Ok(())
 }
 
@@ -162,4 +163,11 @@ fn messageformat_pseudo(text: &str, syntax: &str, options: &str) -> PyResult<Str
 #[pyfunction]
 fn messageformat_pseudo_laravel(text: &str, options: &str) -> PyResult<String> {
     guarded(|| bridge::pseudo_laravel(text, options))
+}
+
+/// `text`, in a syntax of the caller's own, written as a pseudo-localised
+/// one around the ranges the JSON `keep` writes, as the JSON `options` ask.
+#[pyfunction]
+fn messageformat_pseudo_keeping(text: &str, keep: &str, options: &str) -> PyResult<String> {
+    guarded(|| bridge::pseudo_keeping(text, keep, options))
 }

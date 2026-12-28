@@ -13,7 +13,7 @@ of the message in UTF-8 and the one after the last, as in the vectors.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from types import MappingProxyType
 from typing import Any, Final, NamedTuple, NotRequired, Protocol, TypedDict, final, runtime_checkable
@@ -123,9 +123,10 @@ class FunctionError(Exception):
 
 
 class PseudoRefused(ValueError):
-    """Options of a :class:`Pseudo` past their bounds, or a message it would
-    write too long: ``share_out_of_bounds``, ``bracket_too_long``,
-    ``bracket_character`` or ``pseudo_too_long``."""
+    """Options of a :class:`Pseudo` past their bounds, a message it would
+    write too long, or a range to keep out of its place:
+    ``share_out_of_bounds``, ``bracket_too_long``, ``bracket_character``,
+    ``pseudo_too_long`` or ``keep_out_of_place``."""
 
     def __init__(self, kind: str, message: str) -> None:
         super().__init__(message)
@@ -159,6 +160,7 @@ _PSEUDO_KINDS: Final[Mapping[str, Callable[[Failed], PseudoRefused]]] = {
     "bracket_too_long": _pseudo_refused,
     "bracket_character": _pseudo_refused,
     "pseudo_too_long": _pseudo_refused,
+    "keep_out_of_place": _pseudo_refused,
 }
 
 
@@ -321,6 +323,24 @@ class Pseudo:
         """
         try:
             return native.messageformat_pseudo_laravel(text, self._options)
+        except Failure as failure:
+            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
+
+    def keeping(self, text: str, keep: Iterable[tuple[int, int]]) -> str:
+        """``text``, in a syntax of the caller's own, written as a
+        pseudo-localised one around the ranges to ``keep``, in their order:
+        each the first of its bytes in UTF-8 and the one after its last.
+
+        :raises TypeError: where a place is no whole number.
+        :raises PseudoRefused: where a range is out of order, past the end
+            or within a character, or the text is, or would be written,
+            longer than a message that is read.
+        """
+        ranges = [[start, end] for start, end in keep]
+        if any(isinstance(place, bool) or not isinstance(place, int) for one in ranges for place in one):
+            raise TypeError("a place is a whole number")
+        try:
+            return native.messageformat_pseudo_keeping(text, json.dumps(ranges), self._options)
         except Failure as failure:
             raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
 
