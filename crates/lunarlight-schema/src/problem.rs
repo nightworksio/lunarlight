@@ -81,13 +81,11 @@ impl Explain for Error {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file;
-
     use super::*;
     use crate::{Limits, Schema};
 
-    const UNREAD: &str = file::UNREAD;
-    const LARGER: &str = file::larger(Held::Read);
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
     const UNTAKEN: &str = "Nothing was checked against the schema.";
     const UNFINISHED: &str = "The value was neither taken nor refused.";
     const UNMODELLED: &str = "No types were read from the schema.";
