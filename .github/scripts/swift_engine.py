@@ -4,14 +4,21 @@ what swift.sh reads of the package itself:
 
     swift_engine.py framework   writes CLunarlight.xcframework into the package
     swift_engine.py zipped      holds it to PLATFORMS, and packs it to the output
-    swift_engine.py manifest <url> <sha256>
-                                prints the manifest as it is published
+    swift_engine.py bundled     packs the libraries of TRIPLES to the output, as
+                                the artifact bundle SwiftPM links on Linux
+    swift_engine.py manifest <url> <sha256> <sha256>
+                                prints the manifest as it is published: where the
+                                zips of the engine are, and the checksum of the
+                                framework's and of the bundle's
+    swift_engine.py rehearsed   prints the published manifest it is given, with
+                                each zip beside it and the tests with it
     swift_engine.py pointers    fails on a raw pointer outside Native.swift
     swift_engine.py sizes       prints what each module adds to an application
     swift_engine.py uncovered   prints the lines no test ran, of the export it is given
 
-The libraries `framework` reads are those c.sh builds, one for each of
-PLATFORMS, and each is held to its platform and its architectures. No argument
+The libraries it reads are those c.sh builds, one for each of PLATFORMS and of
+TRIPLES, and each is held to its platform and its architectures. A zip holds
+the licences and the notices beside the engine. No argument
 names a file or reaches a command: each path is one of this repository, and
 swift.sh names the files the output goes to. The bytes a command writes follow
 from what it reads alone: no date, no order of a directory and no path of the
@@ -28,9 +35,14 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from collections.abc import Iterable
+
+import licences
+import third_party
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "packages/swift"
+MANIFEST = PACKAGE / "Package.swift"
 HEADER = ROOT / "bindings/c/lunarlight.h"
 MODULE = "CLunarlight"
 MODULE_MAP = PACKAGE / MODULE / "module.modulemap"
@@ -39,6 +51,13 @@ LIBRARY = "liblunarlight_c.a"
 # the framework of them.
 APPLE = ROOT / "target/apple"
 FRAMEWORK = PACKAGE / f"{MODULE}.xcframework"
+LINUX = ROOT / "target/linux"
+# What SwiftPM links on Linux, in the format of SE-0482, and what it says of
+# itself.
+BUNDLE = f"{MODULE}.artifactbundle"
+BUNDLED = "info.json"
+# The notices of the crates in every library, which swift.sh writes.
+NOTICES = ROOT / "target/swift" / third_party.NAME
 # What an application is linked for to be measured: an iPhone, of the first
 # system the package is for.
 SDK, TARGET = "iphoneos", "arm64-apple-ios16.0"
@@ -59,9 +78,16 @@ PLATFORMS = {
 }
 # What an object says it was built for, by the number Mach-O gives a platform.
 BUILT_FOR = {"ios": 2, "simulator": 7, "macos": 1}
+# The systems of Linux there is a library for, as rustc and SwiftPM both name
+# them, and the number ELF gives the processor of each.
+TRIPLES = {"aarch64-unknown-linux-gnu": 183, "x86_64-unknown-linux-gnu": 62}
+# What the library takes of the system on Linux, by what rustc prints of it
+# (`--print native-static-libs`). The compiler links the unwinder by itself.
+SYSTEM = ("dl", "m", "pthread", "rt", "util")
 # The first moment a zip can say: each file in it is of that date.
 EPOCH = (1980, 1, 1, 0, 0, 0)
 
+VERSION = re.compile(r'^public let version = "(.+)"$', re.M)
 POINTER = re.compile(r"\b(?:Unsafe\w*|OpaquePointer|Unmanaged|withUnsafe\w*|unsafeBitCast)\b")
 CALLED = re.compile(r"\blunarlight_[a-z0-9_]+\b")
 DECLARED = re.compile(r"^[\w ]+?[ *](lunarlight_[a-z0-9_]+)\(", re.M)
@@ -70,6 +96,9 @@ IMPORTED = re.compile(r"^(?:@testable )?import (Lunarlight\w+)$", re.M)
 # does not call it leaves out of a module it takes.
 ALONE = {"the database of time zones, for a zone by its name": "lunarlight_zone_named"}
 BINARY = f'Target.binaryTarget(name: "{MODULE}", path: "{MODULE}.xcframework")'
+SHARED = f'Target.systemLibrary(name: "{MODULE}", path: "{MODULE}")'
+LINKED = '[.linkedLibrary("lunarlight_c", .when(platforms: [.linux]))]'
+ZIPPED = re.compile(r'url: "[^"]*/(\w+\.\w+\.zip)",\s*checksum: "[0-9a-f]{64}"')
 TESTS = re.compile(r"/// The tests:.*?\n\)\n\n", re.S)
 
 
@@ -139,7 +168,22 @@ def files(source: pathlib.Path) -> list[pathlib.Path]:
     return [source / path for path in sorted(wanted)]
 
 
-def zipped(source: pathlib.Path, read=built) -> bytes:
+def packed(entries: dict[str, bytes], notices: bytes) -> bytes:
+    """A zip of `entries` by their paths, with the licences and `notices`
+    beside them."""
+    beside = {name: (ROOT / name).read_bytes() for name in licences.CARRIED} | {third_party.NAME: notices}
+    every = entries | beside
+    written = io.BytesIO()
+    with zipfile.ZipFile(written, "w") as into:
+        for path in sorted(every, key=lambda path: path.split("/")):
+            entry = zipfile.ZipInfo(path, EPOCH)
+            entry.external_attr = 0o100644 << 16
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            into.writestr(entry, every[path], compresslevel=9)
+    return written.getvalue()
+
+
+def zipped(source: pathlib.Path, notices: bytes, read=built) -> bytes:
     """The zip of the framework `source`, under its own name. It is held to PLATFORMS first, and to the header the
     package is published with, so none of an older build is packed."""
     listed = files(source)
@@ -148,25 +192,76 @@ def zipped(source: pathlib.Path, read=built) -> bytes:
         for one in (HEADER, MODULE_MAP):
             if (source / identifier / "Headers" / MODULE / one.name).read_bytes() != one.read_bytes():
                 raise ValueError(f"{source} holds another {one.name} than the package: it is of another build")
-    written = io.BytesIO()
-    with zipfile.ZipFile(written, "w") as packed:
-        for path in listed:
-            entry = zipfile.ZipInfo((source.name / path.relative_to(source)).as_posix(), EPOCH)
-            entry.external_attr = 0o100644 << 16
-            entry.compress_type = zipfile.ZIP_DEFLATED
-            packed.writestr(entry, path.read_bytes(), compresslevel=9)
-    return written.getvalue()
+    return packed({(source.name / path.relative_to(source)).as_posix(): path.read_bytes() for path in listed}, notices)
 
 
-def manifest(text: str, url: str, checksum: str) -> str:
-    """The manifest as it is published: the engine by its address and its
-    checksum, and no tests, which read this repository."""
-    if not re.fullmatch(r"[0-9a-f]{64}", checksum):
-        raise ValueError(f"{checksum} is no SHA-256")
-    if text.count(BINARY) != 1 or len(TESTS.findall(text)) != 1 or text.count(" + [tests]") != 1:
+def members(archive: bytes) -> Iterable[bytes]:
+    """Each object of a static library, as `ar` lays them out: a header of 60
+    bytes, which holds the size in the ten before its last two, and the object,
+    at an even place. The index and the table of long names are none."""
+    if not archive.startswith(b"!<arch>\n"):
+        raise ValueError("it is no static library")
+    at = 8
+    while at < len(archive):
+        header = archive[at:at + 60]
+        size = int(header[48:58])
+        if header[:16].rstrip() not in (b"/", b"//", b"/SYM64/"):
+            yield archive[at + 60:at + 60 + size]
+        at += 60 + size + size % 2
+
+
+def elf(library: bytes) -> set[int]:
+    """The processors the objects of `library` are for, by ELF's numbers; 0
+    is an object that is no ELF of 64 bits, its lowest byte first."""
+    return {int.from_bytes(each[18:20], "little") if each.startswith(b"\x7fELF\x02\x01") else 0
+            for each in members(library)}
+
+
+def bundled(libraries: dict[str, bytes], version: str, notices: bytes) -> bytes:
+    """The zip of the artifact bundle of `libraries`, by their names in
+    TRIPLES. A module map and a header are of the bundle, for every library."""
+    if set(libraries) != set(TRIPLES):
+        raise ValueError(f"the bundle is of {', '.join(TRIPLES)}, and {', '.join(libraries)} were given")
+    for triple, library in libraries.items():
+        if (found := elf(library)) != {TRIPLES[triple]}:
+            raise ValueError(f"the library is not for {triple}: its objects are for ELF's processors {sorted(found)}")
+    described = {"schemaVersion": "1.0", "artifacts": {MODULE: {
+        "type": "staticLibrary", "version": version, "variants": [{
+            "path": f"{triple}/{LIBRARY}", "supportedTriples": [triple],
+            "staticLibraryMetadata": {"headerPaths": ["include"], "moduleMapPath": f"include/{MODULE_MAP.name}"},
+        } for triple in sorted(libraries)]}}}
+    entries = {f"{triple}/{LIBRARY}": library for triple, library in libraries.items()}
+    entries |= {f"include/{each.name}": each.read_bytes() for each in (HEADER, MODULE_MAP)}
+    entries[BUNDLED] = (json.dumps(described, indent=2) + "\n").encode()
+    return packed({f"{BUNDLE}/{path}": text for path, text in entries.items()}, notices)
+
+
+def manifest(text: str, url: str, framework_sum: str, bundle_sum: str) -> str:
+    """The manifest as it is published: each engine by its address under
+    `url` and its checksum, what it takes of Linux, and no tests, which read
+    this repository."""
+    for checksum in (framework_sum, bundle_sum):
+        if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+            raise ValueError(f"{checksum} is no SHA-256")
+    if any(text.count(each) != 1 for each in (BINARY, SHARED, LINKED, " + [tests]")) or len(TESTS.findall(text)) != 1:
         raise ValueError("the manifest names its engine or its tests otherwise than swift_engine.py reads")
-    published = f'Target.binaryTarget(\n        name: "{MODULE}", url: "{url}",\n        checksum: "{checksum}")'
-    return TESTS.sub("", text.replace(BINARY, published)).replace(" + [tests]", "")
+
+    def published(name: str, checksum: str) -> str:
+        return (f'Target.binaryTarget(\n        name: "{MODULE}", url: "{url}/{name}.zip",\n'
+                f'        checksum: "{checksum}")')
+
+    system = ", ".join(f'.linkedLibrary("{name}", .when(platforms: [.linux]))' for name in SYSTEM)
+    text = text.replace(BINARY, published(FRAMEWORK.name, framework_sum)).replace(SHARED, published(BUNDLE, bundle_sum))
+    return TESTS.sub("", text.replace(LINKED, f"[{system}]")).replace(" + [tests]", "")
+
+
+def rehearsed(published: str, source: str) -> str:
+    """The `published` manifest over the zips beside it, which no address
+    serves until it is released, with the tests of `source`."""
+    local, count = ZIPPED.subn(r'path: "\1"', published)
+    if count != 2:
+        raise ValueError(f"the published manifest names {count} zips by an address and a checksum, and not 2")
+    return f"{local}\n{TESTS.search(source).group(0)}package.targets.append(tests)\n"
 
 
 def sources(directory: pathlib.Path) -> str:
@@ -292,9 +387,15 @@ def main(arguments: list[str]) -> int:
         case ["framework"]:
             framework(FRAMEWORK, {name: APPLE / name / LIBRARY for name in PLATFORMS})
         case ["zipped"]:
-            sys.stdout.buffer.write(zipped(FRAMEWORK))
-        case ["manifest", url, checksum]:
-            print(manifest((PACKAGE / "Package.swift").read_text(), url, checksum), end="")
+            sys.stdout.buffer.write(zipped(FRAMEWORK, NOTICES.read_bytes()))
+        case ["bundled"]:
+            libraries = {triple: (LINUX / triple / LIBRARY).read_bytes() for triple in TRIPLES}
+            version = VERSION.search((PACKAGE / CORE / "Version.swift").read_text()).group(1)
+            sys.stdout.buffer.write(bundled(libraries, version, NOTICES.read_bytes()))
+        case ["manifest", url, framework_sum, bundle_sum]:
+            print(manifest(MANIFEST.read_text(), url, framework_sum, bundle_sum), end="")
+        case ["rehearsed"]:
+            print(rehearsed(sys.stdin.read(), MANIFEST.read_text()), end="")
         case ["pointers"]:
             if found := pointers(PACKAGE):
                 print(f"swift: a raw pointer is held outside {NATIVE}:", *found, sep="\n", file=sys.stderr)

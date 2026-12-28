@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 
 import PackageDescription
 
@@ -6,7 +6,8 @@ import PackageDescription
 // library in an XCFramework, which `.github/scripts/swift.sh engine` builds
 // here and a release names by its address and its checksum. On Linux it is
 // the shared library cargo builds, beside the module map and the header that
-// `swift.sh engine` copies there.
+// `swift.sh engine` copies there; a release names a static library there too,
+// in an artifact bundle, which SwiftPM takes from 6.2 on.
 #if os(Linux)
     let library = Target.systemLibrary(name: "CLunarlight", path: "CLunarlight")
 #else

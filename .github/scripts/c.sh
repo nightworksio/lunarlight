@@ -2,7 +2,7 @@
 # The gates of the C ABI, `bindings/c`, that the workspace's own do not
 # run (SPEC 2.3). Its tests and its vectors run with the workspace's.
 #
-# usage: c.sh [header|native|wasm|miri|apple]...
+# usage: c.sh [header|native|wasm|miri|apple|linux]...
 #   header  writes bindings/c/lunarlight.h again with the cbindgen
 #           .github/tools.json pins, and fails where it differs from the
 #           header that is committed. `c.sh write` writes it and stops.
@@ -15,9 +15,11 @@
 #           blocks read and free.
 #   apple   builds it as a static library for each of Apple's platforms, in
 #           target/apple/<platform>, which swift.sh packs. It needs a Mac.
-#   Without a step, every one but `write` and `apple`.
+#   linux   builds it as a static library for Linux on x86_64 and aarch64,
+#           in target/linux/<target>, which swift.sh packs too.
+#   Without a step, every one but `write`, `apple` and `linux`.
 #
-# `native`, `wasm` and `apple` build every component, or those
+# `native`, `wasm`, `apple` and `linux` build every component, or those
 # LUNARLIGHT_C_FEATURES names, the crate's features with commas between
 # them, for a library that carries no more than its language or its
 # application uses.
@@ -152,6 +154,24 @@ macos aarch64-apple-darwin x86_64-apple-darwin
 PLATFORMS
 }
 
+# Nothing is linked and no C is compiled, so one machine builds both. A
+# static library names what it takes of glibc without a version, and an
+# application's linker finds each in the glibc it is built on: which glibc is
+# old enough is a matter of what is named, and swift.sh published links it
+# with the oldest.
+linux() {
+  local features triple
+  read -ra features <<<"$(carrying)"
+  remapped
+  for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+    rustup target add "$triple"
+    cargo rustc --locked -p lunarlight-c --release ${features[@]+"${features[@]}"} \
+      --target "$triple" --crate-type staticlib
+    mkdir -p "target/linux/${triple}"
+    install -m 0644 "target/${triple}/release/liblunarlight_c.a" "target/linux/${triple}/liblunarlight_c.a"
+  done
+}
+
 miri() {
   local toolchain
   toolchain="$(.github/scripts/nightly.sh)"
@@ -167,7 +187,7 @@ fi
 for step in "${steps[@]}"; do
   case "$step" in
     write) written "$header" ;;
-    header | native | wasm | miri | apple)
+    header | native | wasm | miri | apple | linux)
       echo "c: ${step}"
       "$step"
       ;;

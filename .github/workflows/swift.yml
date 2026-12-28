@@ -2,8 +2,9 @@
 # its simulator and macOS and packed as the XCFramework the package links,
 # the package's tests on a Mac under AddressSanitizer, every module built for
 # an iPhone and a simulator, what each module adds to an application, in the
-# run's summary, and the package written as it is published (swift.sh).
-# `just swift` runs the same.
+# run's summary, and the package written as it is published (swift.sh), whose
+# tests then run on Linux over the static library in it, as release.yml runs
+# them. `just swift` runs the Mac's.
 #
 # A minute of a Mac costs ten of a Linux runner, so this runs only where a
 # change touches the package, the C ABI or how either is built. Every other
@@ -19,6 +20,8 @@ on:
       - .github/scripts/c.sh
       - .github/scripts/swift.sh
       - .github/scripts/swift_engine.py
+      - .github/scripts/licences.py
+      - .github/scripts/third_party.py
       - .github/workflows/swift.yml
       - rust-toolchain.toml
   push:
@@ -40,7 +43,23 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/swift.sh linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: swift-linux
+          path: target/linux
+          if-no-files-found: error
+          retention-days: 1
+
   apple:
+    needs: linux
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -53,4 +72,31 @@ jobs:
       - run: .github/scripts/swift.sh sizes
       - run: .github/scripts/swift.sh vectors uncovered
       - run: .github/scripts/swift.sh ios
-      - run: .github/scripts/swift.sh package "${RUNNER_TEMP}/lunarlight-swift"
+      - run: .github/scripts/install-tool.sh cargo-about
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swift-linux
+          path: target/linux
+      - run: .github/scripts/swift.sh package target/swift-package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: swift-package
+          path: target/swift-package
+          if-no-files-found: error
+          retention-days: 1
+
+  published:
+    needs: apple
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swift-package
+          path: target/swift-package
+      - run: .github/scripts/swift.sh rehearse target/swift-package container published
+        env:
+          SWIFT_IMAGE: swift:6.2.4-amazonlinux2@sha256:c1df1a895f60e8f2933528cea7f56b990eab0bb4b66ff9e48e80dc3e260fff93

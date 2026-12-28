@@ -20,9 +20,19 @@
 #   ios        builds every module for iOS and for its simulator. A Mac's.
 #   sizes      prints what each module adds to an application on an iPhone,
 #              linked with what nothing calls left out. A Mac's.
+#   linux      builds the engine as the static libraries a release has for
+#              Linux, on x86_64 and aarch64 (c.sh).
 #   package <dir>
-#              writes the package as it is published into <dir>, beside the
-#              zip of the engine its manifest names by its checksum. A Mac's.
+#              writes the package as it is published into <dir>/package, beside
+#              the two zips of the engine its manifest names by their
+#              checksums, the framework's and the artifact bundle's. It needs
+#              `engine` and `linux` before it, and cargo-about. A Mac's.
+#   rehearse <dir>
+#              lays the package `package` wrote into <dir> out in
+#              target/swift-published as an application gets it, over the zips
+#              themselves, with the tests and what they read of this one.
+#   published  runs those tests on Linux, over the static library, with the
+#              oldest Swift and the oldest glibc the package is for.
 #   container <step>...
 #              runs the steps in the image of the pinned Swift, on Linux.
 #   `check`, the default, is engine fmt pointers vectors uncovered, and on a
@@ -38,6 +48,10 @@ cd "$(dirname "$0")/../.."
 package=packages/swift
 framework="${package}/CLunarlight.xcframework"
 system="$(uname -s)"
+
+rehearsal=target/swift-published
+# The glibc of Amazon Linux 2, the oldest a Swift 6.2 is released for.
+oldest_glibc=2.26
 
 script() { python3 .github/scripts/swift_engine.py "$@"; }
 
@@ -127,39 +141,87 @@ sizes() {
     tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
+linux() { .github/scripts/c.sh linux; }
+
+# The notices of the crates in the engine, for every target it is built for.
+notices() {
+  local targets=aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+  targets+=,aarch64-apple-darwin,x86_64-apple-darwin
+  targets+=,aarch64-unknown-linux-gnu,x86_64-unknown-linux-gnu
+  mkdir -p target/swift
+  .github/scripts/third_party.py bindings/c/Cargo.toml "$targets" > "target/swift/NOTICE-THIRD-PARTY.txt"
+}
+
+checksum() {
+  local file="$1"
+  shasum -a 256 "$file" | cut -d ' ' -f 1
+}
+
 # The package as it is published: its modules without their tests, which
-# read the vectors of this repository, with the licence and the notice, each
+# read the vectors of this repository, with the licences and the notices, each
 # link into this repository made absolute at TAG, or main, and the manifest
-# naming the engine by its address and its checksum.
+# naming each zip of the engine by its address and its checksum. The zips are
+# of this repository's release, which its own token attaches them to: the
+# package's repository is written with a key that pushes and does no more.
 assembled() {
   mac package
-  local into="${1:?usage: swift.sh package <dir>}" at="${TAG:-main}" version checksum file
+  local into="${1:?usage: swift.sh package <dir>}" at="${TAG:-main}" version file
   if [[ ! -d "$framework" ]]; then
     echo "swift: the engine is not built; swift.sh engine builds it" >&2
+    exit 1
+  fi
+  if ! compgen -G 'target/linux/*/liblunarlight_c.a' >/dev/null; then
+    echo "swift: the engine is not built for Linux; swift.sh linux builds it" >&2
     exit 1
   fi
   version="$(sed -n 's/^public let version = "\(.*\)"$/\1/p' "${package}/Lunarlight/Version.swift")"
   rm -rf "$into"
   mkdir -p "${into}/package"
+  notices
   script zipped >"${into}/CLunarlight.xcframework.zip"
-  # What `swift package compute-checksum` prints of it.
-  checksum="$(shasum -a 256 "${into}/CLunarlight.xcframework.zip" | cut -d ' ' -f 1)"
+  script bundled >"${into}/CLunarlight.artifactbundle.zip"
+  .github/scripts/licences.py check "${into}"/*.zip
   while IFS= read -r -d '' file; do
     mkdir -p "${into}/package/$(dirname "$file")"
     install -m 0644 "${package}/${file}" "${into}/package/${file}"
-  done < <(cd "$package" && git ls-files -z -- . ':!:tests' ':!:.gitignore' ':!:.swift-format')
-  install -m 0644 bindings/c/lunarlight.h "${into}/package/CLunarlight/lunarlight.h"
-  for file in LICENSE* NOTICE.md; do install -m 0644 "$file" "${into}/package/${file}"; done
-  script manifest \
-    "https://github.com/nightworksio/lunarlight-swift/releases/download/${version}/CLunarlight.xcframework.zip" \
-    "$checksum" >"${into}/package/Package.swift"
+  done < <(cd "$package" && git ls-files -z -- . ':!:tests' ':!:CLunarlight' ':!:.gitignore' ':!:.swift-format')
+  .github/scripts/licences.py put "${into}/package"
+  install -m 0644 target/swift/NOTICE-THIRD-PARTY.txt "${into}/package/NOTICE-THIRD-PARTY.txt"
+  # A checksum is what `swift package compute-checksum` prints of a zip.
+  script manifest "https://github.com/nightworksio/lunarlight/releases/download/v${version}" \
+    "$(checksum "${into}/CLunarlight.xcframework.zip")" \
+    "$(checksum "${into}/CLunarlight.artifactbundle.zip")" >"${into}/package/Package.swift"
   while IFS= read -r -d '' file; do
     sed -E -i.bak 's#\]\((\.\./)+#](https://github.com/nightworksio/lunarlight/blob/'"${at}"'/#g' "$file"
     rm -f "${file}.bak"
   done < <(find "${into}/package" -name README.md -print0)
   # SwiftPM reads the manifest, and fetches nothing to do so.
   swift package --package-path "${into}/package" dump-package >/dev/null
-  echo "swift: the package is in ${into}/package, and its engine, ${checksum}, beside it"
+  echo "swift: the package is in ${into}/package, and the zips of its engine beside it"
+}
+
+# The tests find the vectors from where they lie, so the package lies here as
+# it does in this repository.
+rehearse() {
+  local from="${1:?usage: swift.sh rehearse <dir>}" into="${rehearsal}/packages/swift" shared
+  rm -rf "$rehearsal"
+  mkdir -p "$into"
+  cp -R "${from}/package/." "$into"
+  cp "${from}"/*.zip "$into"
+  cp -R "${package}/tests" "${into}/tests"
+  for shared in Cargo.toml crates vectors; do ln -s "$(pwd)/${shared}" "${rehearsal}/${shared}"; done
+  script rehearsed <"${from}/package/Package.swift" >"${into}/Package.swift"
+}
+
+published() {
+  local glibc
+  glibc="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
+  if [[ "$glibc" != "glibc ${oldest_glibc}" ]]; then
+    echo "swift: the package is held to glibc ${oldest_glibc}, and this system has ${glibc:-none}" >&2
+    exit 1
+  fi
+  swift --version
+  swift test --package-path "${rehearsal}/packages/swift"
 }
 
 # The steps in the pinned image, as the user who runs them and at the path
@@ -197,7 +259,11 @@ while [[ "$#" -gt 0 ]]; do
       script pointers
       shift
       ;;
-    engine | fmt | vectors | threads | uncovered | ios | sizes)
+    rehearse)
+      rehearse "${2:-}"
+      shift 2
+      ;;
+    engine | fmt | vectors | threads | uncovered | ios | sizes | linux | published)
       "$1"
       shift
       ;;

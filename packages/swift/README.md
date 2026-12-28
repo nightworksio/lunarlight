@@ -2,7 +2,11 @@
 
 The engines of Lunarlight for iOS 16, macOS 13 and Linux: one package for
 SwiftPM, with a module for each component, over the Rust crates built as a C
-library.
+library. It takes SwiftPM 6.2 or later. From 0.1.0 on:
+
+```swift
+.package(url: "https://github.com/nightworksio/lunarlight-swift", from: "0.1.0")
+```
 
 | Module | What it is |
 | --- | --- |
@@ -75,13 +79,24 @@ awaited.
 ## The engine
 
 On Apple's systems it is `CLunarlight.xcframework`, a static library for
-iOS, its simulator and macOS. On Linux it is the shared library
-`liblunarlight_c.so`, which SwiftPM links through a system library target. A
-module refuses an engine of another version than its own.
+iOS, its simulator and macOS. On Linux it is `CLunarlight.artifactbundle`, a
+static library too, for x86_64 and aarch64. SwiftPM fetches the one of the
+system it builds on, and holds it to the checksum the package names. A module
+refuses an engine of another version than its own.
+
+Linux means one with glibc 2.26 or later: Amazon Linux 2 has the oldest that
+Swift 6.2 is released for, and the package's tests run there before a release.
+A static library names no version of glibc, so an application needs the one it
+is itself built on. A system with musl, such as Alpine or Swift's static Linux
+SDK, is not served, and a Mac does not build for Linux.
 
 ## Building it here
 
-The engine is built from source and never committed. In this repository,
+In Lunarlight's own repository the engine on Linux is a shared library,
+`liblunarlight_c.so`, which SwiftPM links through a system library target. A
+build there is told where it lies by `-Xlinker -L<directory>`.
+
+The engine is built from source and never committed. In that repository,
 `just swift` builds it and runs every gate (`.github/scripts/swift.sh`): the
 format, the tests with every vector, the build for iOS, and the sizes. A Mac
 needs Xcode; Linux needs Swift 6.3, or Docker for

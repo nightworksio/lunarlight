@@ -5,6 +5,7 @@ Building the engine and running the package's tests is swift.sh's own run,
 in ci.yml and swift.yml."""
 import contextlib
 import io
+import json
 import os
 import pathlib
 import plistlib
@@ -13,11 +14,27 @@ import tempfile
 import unittest
 import zipfile
 
+import licences
 import swift_engine
+import third_party
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "packages/swift"
 MANIFEST = (PACKAGE / "Package.swift").read_text()
+NOTICES = f"The crates\n- a 1.0.0\n\n{third_party.RULE}\nCopyright notices for The Rust Standard Library\n".encode()
+ADDRESS = "https://example.com/v0.1.0"
+
+
+def library(*processors: int, begins: bytes = b"\x7fELF\x02\x01") -> bytes:
+    """A static library of an object for each of `processors`, one of an odd
+    size among them, with the index and the long names `ar` writes."""
+    written = b"!<arch>\n"
+    objects = [(f"{at}.o/", begins.ljust(18, b"\0") + each.to_bytes(2, "little") + b"x" * (at % 2))
+               for at, each in enumerate(processors, 1)]
+    for name, body in [("/", b"index"), ("/SYM64/", b"index"), ("//", b"a long name"), *objects]:
+        written += f"{name:<16}{0:<12}{0:<6}{0:<6}{644:<8}{len(body):<10}`\n".encode() + body
+        written += b"\n" * (len(body) % 2)
+    return written
 
 
 class Framework(unittest.TestCase):
@@ -42,7 +59,7 @@ class Framework(unittest.TestCase):
         return path
 
     def zipped(self, source: pathlib.Path) -> bytes:
-        return swift_engine.zipped(source, self.built)
+        return swift_engine.zipped(source, NOTICES, self.built)
 
     def test_each_platform_has_its_library_the_header_and_the_module_map(self):
         made = self.made("one")
@@ -71,6 +88,7 @@ class Framework(unittest.TestCase):
             names = packed.namelist()
             self.assertEqual(names, sorted(names, key=lambda name: pathlib.PurePath(name).parts))
             self.assertIn("CLunarlight.xcframework/Info.plist", names)
+            self.assertEqual({name for name in names if "/" not in name}, {*licences.CARRIED, third_party.NAME})
             self.assertEqual({entry.date_time for entry in packed.infolist()}, {swift_engine.EPOCH})
         self.libraries["ios"].write_bytes(b"ios another")
         self.assertNotEqual(first, self.zipped(self.made("three")))
@@ -131,10 +149,57 @@ class Framework(unittest.TestCase):
                 self.zipped(source)
 
 
+class Bundle(unittest.TestCase):
+    def setUp(self):
+        self.libraries = {triple: library(each, each) for triple, each in swift_engine.TRIPLES.items()}
+
+    def test_each_system_has_its_library_the_header_and_the_module_map(self):
+        with zipfile.ZipFile(io.BytesIO(swift_engine.bundled(self.libraries, "0.1.0", NOTICES))) as packed:
+            top = "CLunarlight.artifactbundle"
+            described = json.loads(packed.read(f"{top}/info.json"))
+            artifact = described["artifacts"]["CLunarlight"]
+            self.assertEqual((described["schemaVersion"], artifact["type"], artifact["version"]),
+                             ("1.0", "staticLibrary", "0.1.0"))
+            self.assertEqual([each["supportedTriples"] for each in artifact["variants"]],
+                             [[triple] for triple in sorted(swift_engine.TRIPLES)])
+            for each in artifact["variants"]:
+                self.assertEqual(packed.read(f"{top}/{each['path']}"), self.libraries[each["supportedTriples"][0]])
+                metadata = each["staticLibraryMetadata"]
+                self.assertEqual(packed.read(f"{top}/{metadata['headerPaths'][0]}/lunarlight.h"),
+                                 swift_engine.HEADER.read_bytes())
+                self.assertIn(b"module CLunarlight", packed.read(f"{top}/{metadata['moduleMapPath']}"))
+            self.assertEqual({entry.date_time for entry in packed.infolist()}, {swift_engine.EPOCH})
+
+    def test_a_zip_carries_the_licences_and_the_notices(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            for notices, lacking in ((NOTICES, []), (b"another", [third_party.NAME])):
+                archive = pathlib.Path(scratch) / "CLunarlight.artifactbundle.zip"
+                archive.write_bytes(swift_engine.bundled(self.libraries, "0.1.0", notices))
+                self.assertEqual(licences.missing(archive), lacking)
+
+    def test_a_library_is_held_to_the_system_it_is_named_for(self):
+        arm, intel = swift_engine.TRIPLES
+        for given in (library(62), library(183, 62), library(), library(183, begins=b"\x7fELF\x01\x01"),
+                      library(183, begins=b"\xcf\xfa\xed\xfe")):
+            with self.assertRaisesRegex(ValueError, f"not for {arm}"):
+                swift_engine.bundled({arm: given, intel: library(62)}, "0.1.0", NOTICES)
+        with self.assertRaisesRegex(ValueError, "no static library"):
+            swift_engine.bundled({arm: b"\x7fELF", intel: library(62)}, "0.1.0", NOTICES)
+        with self.assertRaisesRegex(ValueError, "were given"):
+            swift_engine.bundled({arm: library(183)}, "0.1.0", NOTICES)
+
+    def test_each_library_is_built_and_noticed_for_the_system_it_is_named_for(self):
+        for script, told in (("c.sh", r"for triple in (x86.*); do"), ("swift.sh", r"targets\+=,(.*linux.*)")):
+            named = re.search(told, (ROOT / ".github/scripts" / script).read_text()).group(1)
+            with self.subTest(script=script):
+                self.assertEqual(sorted(re.split("[ ,]", named)), sorted(swift_engine.TRIPLES))
+
+
 class Arguments(unittest.TestCase):
     def test_no_argument_names_a_file(self):
         for arguments in (["framework", "elsewhere"], ["zipped", "elsewhere"], ["sizes", "elsewhere"],
-                          ["uncovered", "elsewhere"], ["manifest", "Package.swift", "url", "a" * 64], []):
+                          ["uncovered", "elsewhere"], ["manifest", "Package.swift", "url", "a" * 64, "b" * 64],
+                          ["manifest", "url", "a" * 64], ["bundled", "elsewhere"], ["rehearsed", "elsewhere"], []):
             with self.subTest(arguments=arguments), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(swift_engine.main(arguments), 2)
 
@@ -144,20 +209,51 @@ class Arguments(unittest.TestCase):
 
 
 class Manifest(unittest.TestCase):
-    def test_what_is_published_names_the_engine_by_its_checksum_and_no_test(self):
-        published = swift_engine.manifest(MANIFEST, "https://example.com/engine.zip", "a" * 64)
-        self.assertIn(f'checksum: "{"a" * 64}"', published)
-        self.assertIn('url: "https://example.com/engine.zip"', published)
+    def test_what_is_published_names_each_engine_by_its_checksum_and_no_test(self):
+        published = swift_engine.manifest(MANIFEST, ADDRESS, "a" * 64, "b" * 64)
+        linux, apple = published.split("#if os(Linux)\n")[1].split("#endif")[0].split("#else\n")
+        for part, name, checksum in ((linux, "artifactbundle", "b" * 64), (apple, "xcframework", "a" * 64)):
+            with self.subTest(name=name):
+                self.assertIn(f'url: "{ADDRESS}/CLunarlight.{name}.zip"', part)
+                self.assertIn(f'checksum: "{checksum}"', part)
+        self.assertNotIn("systemLibrary", published)
+        self.assertNotIn("lunarlight_c", published)
+        for name in swift_engine.SYSTEM:
+            self.assertIn(f'.linkedLibrary("{name}", .when(platforms: [.linux]))', published)
         self.assertNotIn("testTarget", published)
         self.assertNotIn("tests", published)
         self.assertNotIn(".xcframework\")", published)
         self.assertIn("] + components\n)", published)
 
     def test_a_manifest_or_a_checksum_it_cannot_read_is_refused(self):
-        for text, checksum in ((MANIFEST, "a" * 63), (MANIFEST.replace(" + [tests]", ""), "a" * 64),
-                               (MANIFEST.replace("binaryTarget", "target"), "a" * 64)):
-            with self.assertRaises(ValueError):
-                swift_engine.manifest(text, "https://example.com/engine.zip", checksum)
+        for text in (MANIFEST.replace(" + [tests]", ""), MANIFEST.replace("binaryTarget", "target"),
+                     MANIFEST.replace("systemLibrary", "target"), MANIFEST.replace('"lunarlight_c"', '"c"'),
+                     MANIFEST.replace("/// The tests:", "/// Tests:")):
+            with self.assertRaisesRegex(ValueError, "otherwise"):
+                swift_engine.manifest(text, ADDRESS, "a" * 64, "b" * 64)
+        for framework, bundle in (("a" * 63, "b" * 64), ("a" * 64, "b" * 63)):
+            with self.assertRaisesRegex(ValueError, "no SHA-256"):
+                swift_engine.manifest(MANIFEST, ADDRESS, framework, bundle)
+
+    def test_what_is_rehearsed_is_what_is_published_over_the_zips_with_the_tests(self):
+        published = swift_engine.manifest(MANIFEST, ADDRESS, "a" * 64, "b" * 64)
+        rehearsed = swift_engine.rehearsed(published, MANIFEST)
+        for name in ("artifactbundle", "xcframework"):
+            self.assertIn(f'(\n        name: "CLunarlight", path: "CLunarlight.{name}.zip")', rehearsed)
+        self.assertNotIn("url:", rehearsed)
+        self.assertNotIn("checksum:", rehearsed)
+        self.assertTrue(rehearsed.endswith("path: \"tests\"\n)\n\npackage.targets.append(tests)\n"))
+        with self.assertRaisesRegex(ValueError, "names 0 zips"):
+            swift_engine.rehearsed(MANIFEST, MANIFEST)
+
+    def test_the_package_asks_for_the_swift_it_is_proven_on(self):
+        self.assertTrue(MANIFEST.startswith("// swift-tools-version: 6.2\n"))
+        for name in ("swift.yml",):
+            with self.subTest(workflow=name):
+                images = re.findall(r"SWIFT_IMAGE: (\S+)@sha256:([0-9a-f]{64})\n",
+                                    (ROOT / ".github/workflows" / name).read_text())
+                self.assertEqual({image for image, _ in images}, {"swift:6.2.4-amazonlinux2"})
+        self.assertIn("\noldest_glibc=2.26\n", (ROOT / ".github/scripts/swift.sh").read_text())
 
     def test_the_library_is_built_for_the_systems_the_package_names(self):
         script = (ROOT / ".github/scripts/c.sh").read_text()
