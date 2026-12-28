@@ -298,7 +298,9 @@ final class SecretTimeTests: XCTestCase {
     ///
     /// A build that measures coverage on a busy machine takes longer for every
     /// text, so one that takes long is held to a text of a quarter of it: read
-    /// once it takes four times that, and read for each piece sixteen times.
+    /// once it takes four times that, and read for each piece sixteen times. A
+    /// machine that pauses in one measure does not in each of three, and a text
+    /// that is read for each piece is slow in all of them.
     static func readsOnce(file: StaticString = #filePath, line: UInt = #line, _ read: (String) -> Void) throws {
         let bytes = 10_000
         let pieces = try Vectors.read("secret").filter { $0.kind == "repeated" }
@@ -311,9 +313,11 @@ final class SecretTimeTests: XCTestCase {
                     let text = String(repeating: word, count: bytes) + repeated
                     return ContinuousClock().measure { read(text) }
                 }
-                let whole = took(bytes)
-                if whole < .seconds(1) { continue }
-                XCTAssertLessThan(whole, took(bytes / 4) * 8, "\(piece) behind \"\(word)\"", file: file, line: line)
+                let once = (1...3).contains { _ in
+                    let whole = took(bytes)
+                    return whole < .seconds(1) || whole < took(bytes / 4) * 8
+                }
+                XCTAssertTrue(once, "\(piece) behind \"\(word)\" is read again and again", file: file, line: line)
             }
         }
     }
