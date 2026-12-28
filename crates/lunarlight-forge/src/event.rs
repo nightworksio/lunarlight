@@ -31,9 +31,11 @@ mod push;
 mod release;
 mod run;
 
+use jiff::Timestamp;
 use lunarlight_http::{Headers, TooLong};
 
-use crate::answer::json;
+use crate::account::Account;
+use crate::answer::{Counted, hook_at, json};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 
@@ -408,6 +410,29 @@ pub enum Event {
     InstallationRepositories(InstallationRepositoriesEvent),
     /// An event not read here, of the [`EventKind::Other`] kind.
     Other,
+}
+
+/// The moment the first of `written` that names one writes: a forge written
+/// in Go writes a time it has none of as the first there is, or as the first
+/// of 1970, and neither is when anything of a forge happened.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where one before it, or it, is no time.
+fn latest<const N: usize>(written: [Option<String>; N]) -> Result<Option<Timestamp>, Error> {
+    for text in written.into_iter().flatten() {
+        let moment = hook_at(&text)?;
+        if moment > Timestamp::UNIX_EPOCH {
+            return Ok(Some(moment));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether `acted`, the account GitLab's hook says acted, is its `author`,
+/// whom the hook names by an id alone.
+fn wrote(acted: &Account, author: Option<Counted>) -> bool {
+    author.is_some_and(|Counted(author)| acted.id() == Some(author))
 }
 
 /// `body` read as GitLab writes its `L` where `forge` is GitLab, and as

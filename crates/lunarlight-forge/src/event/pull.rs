@@ -3,9 +3,9 @@
 
 use serde::Deserialize;
 
-use super::either;
+use super::{either, wrote};
 use crate::account::{Account, LabUser};
-use crate::answer::{hook_at, hook_at_any, number};
+use crate::answer::{Counted, hook_at, hook_at_any, number};
 use crate::api::Forge;
 use crate::detail::Detail;
 use crate::error::Error;
@@ -31,6 +31,13 @@ pub enum PullAction {
     Closed,
     /// Merged it: `closed` of one merged, and GitLab's `merge`.
     Merged,
+    /// Said a draft is ready to review: GitHub's `ready_for_review`, and
+    /// GitLab's `update` whose changes make it no draft. Forgejo and Gitea
+    /// tell a draft by its title, and send an edit of it.
+    Ready,
+    /// Made it a draft again: GitHub's `converted_to_draft`, and GitLab's
+    /// `update` whose changes make it one.
+    Drafted,
     /// Anything else, such as an edit, a label or a review asked for,
     /// which the event's [`said`](PullEvent::said) names.
     Other,
@@ -38,12 +45,14 @@ pub enum PullAction {
 
 impl PullAction {
     /// Every action, in this order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Opened,
         Self::Reopened,
         Self::Pushed,
         Self::Closed,
         Self::Merged,
+        Self::Ready,
+        Self::Drafted,
         Self::Other,
     ];
 
@@ -56,6 +65,8 @@ impl PullAction {
             Self::Pushed => "pushed",
             Self::Closed => "closed",
             Self::Merged => "merged",
+            Self::Ready => "ready",
+            Self::Drafted => "drafted",
             Self::Other => "other",
         }
     }
@@ -69,17 +80,22 @@ impl PullAction {
             (Forge::GitHub, "synchronize") | (Forge::Forgejo, "synchronized") => Self::Pushed,
             (_, "closed") if pull.state == State::Merged => Self::Merged,
             (_, "closed") => Self::Closed,
+            (Forge::GitHub, "ready_for_review") => Self::Ready,
+            (Forge::GitHub, "converted_to_draft") => Self::Drafted,
             _ => Self::Other,
         }
     }
 
     /// The action GitLab names `said`, an update naming the head it had
-    /// before where `pushed`.
-    fn lab(said: &str, pushed: bool) -> Self {
+    /// before where `pushed`, and what it became where it changed whether it
+    /// is a `draft`.
+    fn lab(said: &str, pushed: bool, draft: Option<bool>) -> Self {
         match said {
             "open" => Self::Opened,
             "reopen" => Self::Reopened,
             "update" if pushed => Self::Pushed,
+            "update" if draft == Some(false) => Self::Ready,
+            "update" if draft == Some(true) => Self::Drafted,
             "close" => Self::Closed,
             "merge" => Self::Merged,
             _ => Self::Other,
@@ -135,8 +151,9 @@ impl PullEvent {
     }
 
     /// The pull request, as it is after the event. GitLab's hook names the
-    /// account that acted alone, so its author is named only where the
-    /// event opened it, and who merged it only where the event merged it.
+    /// account that acted alone, and its author by an id, so its author is
+    /// named only where they acted, as who opened it did, and who merged it
+    /// only where the event merged it.
     #[must_use]
     pub const fn pull(&self) -> &PullRequest {
         &self.pull
@@ -184,6 +201,19 @@ struct LabAttributes {
     oldrev: Option<String>,
     created_at: String,
     updated_at: Option<String>,
+    author_id: Option<Counted>,
+}
+
+/// What a merge request's member became, as GitLab's hook tells a change.
+#[derive(Deserialize)]
+struct LabChanged<T> {
+    current: Option<T>,
+}
+
+/// What an event changed of a merge request, of what is read here.
+#[derive(Deserialize)]
+struct LabChanges {
+    draft: Option<LabChanged<bool>>,
 }
 
 /// A merge request event, as GitLab's `Merge Request Hook` sends it.
@@ -193,15 +223,19 @@ struct LabEvent {
     project: LabInfo,
     object_attributes: LabAttributes,
     labels: Option<Vec<LabLabel>>,
+    changes: Option<LabChanges>,
 }
 
 impl LabEvent {
     fn read(self) -> Result<PullEvent, Error> {
         let attributes = self.object_attributes;
         let said = attributes.action.unwrap_or_default();
-        let action = PullAction::lab(&said, attributes.oldrev.is_some());
+        let draft = self.changes.and_then(|changes| changes.draft?.current);
+        let action = PullAction::lab(&said, attributes.oldrev.is_some(), draft);
         let acted = self.user.map(Account::from);
-        let by = |of: PullAction| acted.clone().filter(|_| action == of);
+        let author = acted
+            .clone()
+            .filter(|acted| action == PullAction::Opened || wrote(acted, attributes.author_id));
         let pull = PullRequest {
             number: attributes.iid,
             title: attributes.title,
@@ -209,11 +243,11 @@ impl LabEvent {
             state: lab_state(&attributes.state)?,
             // `work_in_progress` is the name GitLab gave it before `draft`.
             draft: attributes.draft || attributes.work_in_progress,
-            author: by(PullAction::Opened),
+            author,
             base: attributes.target_branch,
             head: attributes.source_branch,
             head_sha: attributes.last_commit.map(|commit| commit.id),
-            merged_by: by(PullAction::Merged),
+            merged_by: acted.filter(|_| action == PullAction::Merged),
             labels: self
                 .labels
                 .unwrap_or_default()

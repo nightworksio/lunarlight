@@ -117,7 +117,7 @@ pub(crate) fn filled<'de, D: Deserializer<'de>>(
 
 /// A number a forge wrote that is read as [`number`] reads one, where it is
 /// one member of a body among others that may be left out.
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 pub(crate) struct Counted(#[serde(deserialize_with = "number")] pub(crate) u64);
 
 /// What GitLab writes after the time of day in a webhook's times, which

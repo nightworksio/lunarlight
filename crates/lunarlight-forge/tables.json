@@ -224,6 +224,8 @@
     "pushed",
     "closed",
     "merged",
+    "ready",
+    "drafted",
     "other"
   ],
   "QUEUE_STATES": [

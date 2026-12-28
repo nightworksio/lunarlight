@@ -2,8 +2,9 @@
 
 use serde::Deserialize;
 
-use super::either;
-use crate::answer::{hook_at, hook_at_any, number};
+use super::{either, wrote};
+use crate::account::{Account, LabUser};
+use crate::answer::{Counted, hook_at, hook_at_any, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::info::{HubInfo, LabInfo, RepositoryInfo};
@@ -108,8 +109,10 @@ impl IssueEvent {
         &self.said
     }
 
-    /// The issue, as it is after the event. A GitLab issue names no
-    /// author, as its hook names its author by an id alone.
+    /// The issue, as it is after the event. GitLab's hook names the account
+    /// that acted, and the author by an id, so its author is named only where
+    /// they acted. Who opened it is its author, but where GitLab says
+    /// otherwise, as it does of an issue another moved to the project.
     #[must_use]
     pub const fn issue(&self) -> &Issue {
         &self.issue
@@ -142,6 +145,7 @@ struct LabIssue {
     created_at: String,
     updated_at: Option<String>,
     closed_at: Option<String>,
+    author_id: Option<Counted>,
     #[serde(default)]
     confidential: bool,
     action: Option<String>,
@@ -151,6 +155,7 @@ struct LabIssue {
 /// send it.
 #[derive(Deserialize)]
 struct LabEvent {
+    user: Option<LabUser>,
     object_attributes: LabIssue,
     #[serde(default)]
     labels: Vec<LabLabel>,
@@ -187,15 +192,23 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<IssueEvent, Error> {
             };
             let said = attributes.action.unwrap_or_default();
             let source = event.project.read();
+            let action = IssueAction::named(forge, &said);
+            let author = event
+                .user
+                .map(Account::from)
+                .filter(|acted| match attributes.author_id {
+                    Some(author) => wrote(acted, Some(author)),
+                    None => action == IssueAction::Opened,
+                });
             Ok(IssueEvent {
-                action: IssueAction::named(forge, &said),
+                action,
                 said,
                 issue: Issue {
                     number: attributes.iid,
                     title: attributes.title,
                     body: attributes.description,
                     state,
-                    author: None,
+                    author,
                     labels: event.labels.into_iter().map(|label| label.title).collect(),
                     url: attributes.url,
                     created: hook_at(&attributes.created_at)?,

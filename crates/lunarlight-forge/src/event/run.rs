@@ -1,9 +1,11 @@
 //! A CI run requested, started or ended: a GitHub Actions workflow run, a
 //! GitLab pipeline, a Forgejo Actions run.
 
+use jiff::Timestamp;
 use serde::Deserialize;
 
-use super::either;
+use super::{either, latest};
+use crate::account::{Account, HubUser, LabUser};
 use crate::answer::{Counted, json, number};
 use crate::api::Forge;
 use crate::check::{CheckState, ran_state, run_state, status_state};
@@ -29,6 +31,8 @@ pub struct WorkflowRun {
     said: String,
     url: Option<String>,
     title: Option<String>,
+    changed: Option<Timestamp>,
+    actor: Option<Account>,
 }
 
 impl WorkflowRun {
@@ -119,6 +123,21 @@ impl WorkflowRun {
     pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
     }
+
+    /// When it came to stand where it does, where the forge says: when
+    /// GitHub and Forgejo last changed it, and when GitLab's pipeline and
+    /// Gitea's run ended, or before that began or was made.
+    #[must_use]
+    pub const fn changed(&self) -> Option<Timestamp> {
+        self.changed
+    }
+
+    /// Who started it, where the forge names them: on GitHub who started
+    /// this attempt, who may not be who started the first.
+    #[must_use]
+    pub const fn actor(&self) -> Option<&Account> {
+        self.actor.as_ref()
+    }
 }
 
 /// A workflow, as GitHub and Gitea name the one a run ran.
@@ -143,6 +162,14 @@ struct HubRun {
     head_sha: Option<String>,
     html_url: Option<String>,
     display_title: Option<String>,
+    updated_at: Option<String>,
+    completed_at: Option<String>,
+    started_at: Option<String>,
+    created_at: Option<String>,
+    actor: Option<HubUser>,
+    // Who started the attempt, as GitHub names them, and then Gitea.
+    triggering_actor: Option<HubUser>,
+    trigger_actor: Option<HubUser>,
 }
 
 /// A workflow run event, as GitHub and Gitea send it.
@@ -154,9 +181,20 @@ struct HubEvent {
 }
 
 impl HubEvent {
-    fn read(self, forge: Forge) -> WorkflowRun {
+    fn read(self, forge: Forge) -> Result<WorkflowRun, Error> {
         let run = self.workflow_run;
-        WorkflowRun {
+        Ok(WorkflowRun {
+            changed: latest([
+                run.updated_at,
+                run.completed_at,
+                run.started_at,
+                run.created_at,
+            ])?,
+            actor: run
+                .triggering_actor
+                .or(run.trigger_actor)
+                .or(run.actor)
+                .map(Account::from),
             source: self.repository.read(forge),
             id: run.id,
             number: run.run_number.map(|number| number.0),
@@ -171,7 +209,7 @@ impl HubEvent {
             said: run.conclusion.unwrap_or(run.status),
             url: run.html_url,
             title: run.display_title,
-        }
+        })
     }
 }
 
@@ -188,19 +226,24 @@ struct LabAttributes {
     status: String,
     source: Option<String>,
     url: Option<String>,
+    created_at: Option<String>,
+    finished_at: Option<String>,
 }
 
 /// A pipeline event, as GitLab's `Pipeline Hook` sends it.
 #[derive(Deserialize)]
 struct LabEvent {
+    user: Option<LabUser>,
     object_attributes: LabAttributes,
     project: LabInfo,
 }
 
 impl LabEvent {
-    fn read(self) -> WorkflowRun {
+    fn read(self) -> Result<WorkflowRun, Error> {
         let pipeline = self.object_attributes;
-        WorkflowRun {
+        Ok(WorkflowRun {
+            changed: latest([pipeline.finished_at, pipeline.created_at])?,
+            actor: self.user.map(Account::from),
             source: self.project.read(),
             id: pipeline.id,
             number: pipeline.iid.map(|number| number.0),
@@ -213,7 +256,7 @@ impl LabEvent {
             said: pipeline.status,
             url: pipeline.url,
             title: None,
-        }
+        })
     }
 }
 
@@ -230,6 +273,8 @@ struct ForgejoRun {
     prettyref: Option<String>,
     commit_sha: Option<String>,
     html_url: Option<String>,
+    updated: Option<String>,
+    trigger_user: Option<HubUser>,
     repository: HubInfo,
 }
 
@@ -240,9 +285,11 @@ struct ForgejoEvent {
 }
 
 impl ForgejoEvent {
-    fn read(self) -> WorkflowRun {
+    fn read(self) -> Result<WorkflowRun, Error> {
         let run = self.run;
-        WorkflowRun {
+        Ok(WorkflowRun {
+            changed: latest([run.updated])?,
+            actor: run.trigger_user.map(Account::from),
             source: run.repository.read(Forge::Forgejo),
             id: run.id,
             number: run.index_in_repo.map(|number| number.0),
@@ -255,7 +302,7 @@ impl ForgejoEvent {
             said: run.status,
             url: run.html_url,
             title: run.title,
-        }
+        })
     }
 }
 
@@ -266,12 +313,12 @@ impl ForgejoEvent {
 /// [`Kind::Malformed`](crate::Kind::Malformed) where it is not one.
 pub(super) fn read(forge: Forge, name: &str, body: &[u8]) -> Result<WorkflowRun, Error> {
     if forge == Forge::Forgejo && name != WORKFLOW_RUN {
-        return json(body).map(ForgejoEvent::read);
+        return json::<ForgejoEvent>(body)?.read();
     }
     either(
         forge,
         body,
-        |event: HubEvent| Ok(event.read(forge)),
-        |event: LabEvent| Ok(event.read()),
+        |event: HubEvent| event.read(forge),
+        LabEvent::read,
     )
 }

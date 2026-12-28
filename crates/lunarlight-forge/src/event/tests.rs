@@ -609,6 +609,20 @@ fn a_pull_request_event_s_action_is_read_as_each_forge_names_it() {
         (Forge::GitHub, "closed", false, PullAction::Closed),
         (Forge::GitHub, "closed", true, PullAction::Merged),
         (Forge::GitHub, "labeled", false, PullAction::Other),
+        (Forge::GitHub, "ready_for_review", false, PullAction::Ready),
+        (
+            Forge::GitHub,
+            "converted_to_draft",
+            false,
+            PullAction::Drafted,
+        ),
+        (Forge::Forgejo, "ready_for_review", false, PullAction::Other),
+        (
+            Forge::Forgejo,
+            "converted_to_draft",
+            false,
+            PullAction::Other,
+        ),
         (Forge::Forgejo, "synchronized", false, PullAction::Pushed),
         (Forge::Forgejo, "synchronize", false, PullAction::Other),
         (Forge::Forgejo, "closed", true, PullAction::Merged),
@@ -629,8 +643,58 @@ fn a_pull_request_event_s_action_is_read_as_each_forge_names_it() {
     let names: Vec<&str> = PullAction::ALL.iter().map(|action| action.name()).collect();
     assert_eq!(
         names,
-        ["opened", "reopened", "pushed", "closed", "merged", "other"]
+        [
+            "opened", "reopened", "pushed", "closed", "merged", "ready", "drafted", "other"
+        ]
     );
+}
+
+#[test]
+fn a_gitlab_update_that_changes_whether_it_is_a_draft_says_which() {
+    let lab = |action: &str, oldrev: Option<&str>, changes: Value| {
+        let body = json!({
+            "user": { "id": 1, "username": "ana" }, "changes": changes,
+            "project": { "path_with_namespace": "g/a" },
+            "object_attributes": {
+                "iid": 3, "title": "x", "state": "opened", "action": action, "oldrev": oldrev,
+                "url": "https://gitlab.example/g/a/-/merge_requests/3",
+                "created_at": "2026-01-01 00:00:00 UTC", "author_id": 2,
+            },
+        });
+        let event = pull_of(read(Forge::GitLab, "Merge Request Hook", &body));
+        assert_eq!(event.pull().author().is_some(), action == "open");
+        event.action()
+    };
+    let draft = |current: Value| json!({ "draft": { "previous": null, "current": current } });
+    for (action, oldrev, changes, expected) in [
+        ("update", None, draft(json!(false)), PullAction::Ready),
+        ("update", None, draft(json!(true)), PullAction::Drafted),
+        ("update", None, draft(Value::Null), PullAction::Other),
+        ("update", None, json!({}), PullAction::Other),
+        ("update", None, Value::Null, PullAction::Other),
+        (
+            "update",
+            Some("a1"),
+            draft(json!(false)),
+            PullAction::Pushed,
+        ),
+        ("close", None, draft(json!(false)), PullAction::Closed),
+        ("open", None, draft(json!(true)), PullAction::Opened),
+    ] {
+        assert_eq!(lab(action, oldrev, changes.clone()), expected, "{changes}");
+    }
+}
+
+#[test]
+fn a_time_a_forge_has_none_of_is_no_time_and_the_next_is_read() {
+    let none = Some("0001-01-01T00:00:00Z".to_owned());
+    let first = Some("1970-01-01T00:00:00Z".to_owned());
+    let written = Some("2026-01-01 00:00:00 UTC".to_owned());
+    let read = latest([None, none.clone(), first.clone(), written]).unwrap();
+    assert_eq!(read.unwrap().to_string(), "2026-01-01T00:00:00Z");
+    assert_eq!(latest([None, none, first]).unwrap(), None);
+    let refused = latest([Some("yesterday".to_owned())]).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Malformed);
 }
 
 #[test]
