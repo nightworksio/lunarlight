@@ -114,6 +114,9 @@ mod cosign;
 mod entry;
 mod error;
 mod identity;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
@@ -136,3 +139,12 @@ pub use statement::{
     Artifact, Provenance, Resource, SLSA_PROVENANCE_V0_2, SLSA_PROVENANCE_V1, Statement,
 };
 pub use timestamp::MOST_TOKEN_CERTIFICATES;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// signature is not taken into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

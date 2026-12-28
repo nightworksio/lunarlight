@@ -1668,6 +1668,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-glob",
  "lunarlight-json",
+ "lunarlight-said",
  "serde",
  "serde_json",
 ]

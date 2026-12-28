@@ -2,79 +2,75 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that what was signed is not taken.
-const UNTRUSTED: &str = "What was signed is not to be trusted.";
-
-/// What it means that nothing was checked.
-const UNCHECKED: &str = "Nothing was checked.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             Kind::TrustedRoot => (
-                "The trusted root cannot be read.",
-                UNCHECKED,
-                "Fetch it again with a TUF client, such as `cosign trusted-root create`.",
+                messages::explained_trusted_root_what(),
+                messages::explained_unchecked(),
+                messages::explained_trusted_root_todo(),
             ),
             Kind::Rule => (
-                "The rule the signer is held to holds nobody to anything, or is too long.",
-                UNCHECKED,
-                "Write the issuer or the identity out, with a `*` for one part of it at most.",
+                messages::explained_rule_what(),
+                messages::explained_unchecked(),
+                messages::explained_rule_todo(),
             ),
             Kind::Bundle | Kind::MediaType | Kind::Certificate => (
-                "The signature cannot be read.",
-                UNTRUSTED,
-                "Fetch it again, and have it made again in the bundle format, version 0.3, where it still cannot be read.",
+                messages::explained_unread_what(),
+                messages::explained_untrusted(),
+                messages::explained_unread_todo(),
             ),
             Kind::NoCertificate => (
-                "It was signed with a key and not by an identity.",
-                UNTRUSTED,
-                "Check it against that key, or have it signed keylessly.",
+                messages::explained_keyed_what(),
+                messages::explained_untrusted(),
+                messages::explained_keyed_todo(),
             ),
             Kind::Issuer | Kind::Subject | Kind::Claim | Kind::Identity => (
-                "It was signed by somebody else than expected.",
-                UNTRUSTED,
-                "Find out who published it. Change the identity expected only where its owner says it changed.",
+                messages::explained_signer_what(),
+                messages::explained_untrusted(),
+                messages::explained_signer_todo(),
             ),
             Kind::NoEntry | Kind::NoTime | Kind::NoProof => (
-                "The signature comes without the proof of when it was made, or that it is public.",
-                UNTRUSTED,
-                "Have it signed again with a log and a timestamp, or say that a private instance keeps none.",
+                messages::explained_unproved_what(),
+                messages::explained_untrusted(),
+                messages::explained_unproved_todo(),
             ),
             Kind::Log | Kind::Chain | Kind::Unlisted | Kind::Timestamp => (
-                "The trusted root does not vouch for the signature.",
-                UNTRUSTED,
-                "Renew the trusted root, and see that it is of the instance that signed.",
+                messages::explained_unvouched_what(),
+                messages::explained_untrusted(),
+                messages::explained_unvouched_todo(),
             ),
             Kind::Ahead => (
-                "It was signed later than it is checked.",
-                UNTRUSTED,
-                "Set the clock of the machine that checks it.",
+                messages::explained_ahead_what(),
+                messages::explained_untrusted(),
+                messages::explained_ahead_todo(),
             ),
             Kind::Content | Kind::PayloadType | Kind::Statement => (
-                "Something else was signed than what was asked about.",
-                UNTRUSTED,
-                "Ask for the signature of the file, or for the attestation, whichever it is.",
+                messages::explained_content_what(),
+                messages::explained_untrusted(),
+                messages::explained_content_todo(),
             ),
             Kind::Unverifiable => (
-                "The signature could not be checked.",
-                UNTRUSTED,
-                "Check it with an implementation that takes the key's algorithm.",
+                messages::explained_unverifiable_what(),
+                messages::explained_untrusted(),
+                messages::explained_unverifiable_todo(),
             ),
             _ => (
-                "The signature is not of what it comes with.",
-                UNTRUSTED,
-                "Fetch both again from where they were published, and do not use them where that changes nothing.",
+                messages::explained_other_what(),
+                messages::explained_untrusted(),
+                messages::explained_other_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     lunarlight_problem::codes! {
@@ -102,6 +98,11 @@ mod tests {
             assert_eq!(problem.code(), SIGNED);
             assert!(problem.what().starts_with(what), "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

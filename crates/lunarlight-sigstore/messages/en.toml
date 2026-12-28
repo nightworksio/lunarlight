@@ -1,0 +1,225 @@
+# Why a signature made with Sigstore is not taken. A program is signed by an
+# identity, such as a person's or a build's, with a certificate that is good for
+# minutes and says whose it is. A bundle is the file the signature travels in, a
+# transparency log a public list every signature is entered in, and the trusted
+# root the list of the authorities and the logs that are trusted.
+
+[kind.trusted_root]
+note = "The trusted root is a file that lists the authorities and the logs that are trusted."
+message = "the trusted root is not JSON a trusted root is read from"
+
+[kind.rule]
+note = "The rule says whose signature is taken."
+message = "the rule is too long, or takes anything at all"
+
+[kind.bundle]
+note = "A bundle is the file a signature travels in."
+message = "the bundle is not JSON of a bundle's shape, or holds more than is read"
+
+[kind.media_type]
+note = "A bundle is the file a signature travels in, and its media type says which version of it."
+message = "the bundle is of a media type that is not read"
+
+[kind.no_certificate]
+note = "A bundle is the file a signature travels in. The certificate would say who signed."
+message = "the bundle names a key and carries no certificate"
+
+[kind.certificate]
+note = "The certificate says who signed."
+message = "the signing certificate cannot be read"
+
+[kind.content]
+note = "A bundle is the file a signature travels in. It signs a file itself, or a statement about one."
+message = "the bundle signs another form of content than was asked for"
+
+[kind.no_entry]
+note = "A transparency log is a public list every signature is entered in."
+message = "the signature is in no transparency log"
+
+[kind.timestamp]
+note = "A timestamp says when a signature was made, signed by an authority that vouches for the time."
+message = "a timestamp is not a trusted authority's of this signature"
+
+[kind.log]
+note = "A transparency log is a public list every signature is entered in."
+message = "the transparency log is not one trusted when the signature was made"
+
+[kind.promise]
+note = "The log is a public list every signature is entered in, and the entry this signature's."
+message = "the log's promise to include the entry is not signed by it"
+
+[kind.no_proof]
+note = "The log is a public list every signature is entered in, and the entry this signature's."
+message = "the entry carries no proof that the log includes it"
+
+[kind.checkpoint]
+note = "The log is a public list every signature is entered in, and a checkpoint what it signs to say how it stands."
+message = "the checkpoint is not one the log signed"
+
+[kind.proof]
+note = "The entry is a signature's in a public list, and a checkpoint what the list signs to say how it stands."
+message = "the proof does not lead from the entry to the checkpoint"
+
+[kind.no_time]
+note = "What says so would be a log or an authority that vouches for the time."
+message = "nothing trusted says when the signature was made"
+
+[kind.ahead]
+note = "The time it is checked is that of the machine that says so."
+message = "the signature was made later than it is checked"
+
+[kind.chain]
+note = "The certificate says who signed, and an authority issues it."
+message = "the signing certificate is not a trusted authority's"
+
+[kind.unlisted]
+note = "The log is a public list every certificate is entered in."
+message = "no trusted log says it was handed the signing certificate"
+
+[kind.identity]
+note = "The certificate says who signed: a person's address, or a build."
+message = "the signing certificate names no one identity"
+
+[kind.issuer]
+note = "The issuer is the service the signer logged in at."
+message = "the identity was vouched for by another issuer than expected"
+
+[kind.subject]
+note = "The identity is who signed: a person's address, or a build."
+message = "the identity is another than expected"
+
+[kind.claim]
+note = "The certificate says who signed, and more of it, such as the project a build is of."
+message = "the certificate says something else of the identity than expected"
+
+[kind.entry]
+note = "The log is a public list every signature is entered in."
+message = "the log's entry is not of this signature"
+
+[kind.signature]
+note = "It is said of a signature that is not that of the content and the key."
+message = "the signature does not hold"
+
+[kind.digest]
+note = "A bundle is the file a signature travels in. A digest is a short value worked out from all of a file, by which a change is seen."
+message = "the digest the bundle names is not the message's"
+
+[kind.payload_type]
+note = "The envelope is what a signed statement is put in, and in-toto the name of the form a statement is written in."
+message = "the envelope does not hold an in-toto statement"
+
+[kind.statement]
+note = "A statement says something of a file, such as how it was built."
+message = "what was signed is not a statement that is read"
+
+[kind.artifact]
+note = "An artifact is a file or an image somebody publishes."
+message = "what was signed is of another artifact"
+
+[kind.unverifiable]
+note = "The key may be of a kind that is not checked here."
+message = "the signature could not be checked"
+
+[because]
+note = "What is one of the messages under `kind`. The reason is a message of its own, which says why a certificate or a key was refused."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.untrusted]
+note = "It is said where the signature of a program or a file is not taken."
+message = "What was signed is not to be trusted."
+
+[explained.unchecked]
+note = "It is said where a signature could not be looked at."
+message = "Nothing was checked."
+
+[explained.trusted_root.what]
+note = "The trusted root is a file that lists the authorities and the logs that are trusted."
+message = "The trusted root cannot be read."
+
+[explained.trusted_root.todo]
+note = "TUF is the name of a standard to fetch such a file by, and what is between backticks a command."
+message = "Fetch it again with a TUF client, such as `cosign trusted-root create`."
+
+[explained.rule.what]
+note = "The rule says whose signature is taken."
+message = "The rule the signer is held to holds nobody to anything, or is too long."
+
+[explained.rule.todo]
+note = "The issuer is the service the signer logged in at, and the identity who signed."
+message = "Write the issuer or the identity out, with a `*` for one part of it at most."
+
+[explained.unread.what]
+note = "The signature is that of a program or a file."
+message = "The signature cannot be read."
+
+[explained.unread.todo]
+note = "It is the signature, and the bundle format the form of the file it travels in."
+message = "Fetch it again, and have it made again in the bundle format, version 0.3, where it still cannot be read."
+
+[explained.keyed.what]
+note = "It is a program or a file."
+message = "It was signed with a key and not by an identity."
+
+[explained.keyed.todo]
+note = "Keyless is signing by an identity, with a certificate that is good for minutes."
+message = "Check it against that key, or have it signed keylessly."
+
+[explained.signer.what]
+note = "It is a program or a file."
+message = "It was signed by somebody else than expected."
+
+[explained.signer.todo]
+note = "The identity is who is expected to have signed."
+message = "Find out who published it. Change the identity expected only where its owner says it changed."
+
+[explained.unproved.what]
+note = "The signature is that of a program or a file, and public where it is entered in a public list."
+message = "The signature comes without the proof of when it was made, or that it is public."
+
+[explained.unproved.todo]
+note = "The log is a public list every signature is entered in, and a private instance an organisation's own."
+message = "Have it signed again with a log and a timestamp, or say that a private instance keeps none."
+
+[explained.unvouched.what]
+note = "The trusted root is a file that lists the authorities and the logs that are trusted."
+message = "The trusted root does not vouch for the signature."
+
+[explained.unvouched.todo]
+note = "The instance is the one of Sigstore's services the signature was made with."
+message = "Renew the trusted root, and see that it is of the instance that signed."
+
+[explained.ahead.what]
+note = "It is a program or a file."
+message = "It was signed later than it is checked."
+
+[explained.ahead.todo]
+note = "The clock of that machine may be wrong."
+message = "Set the clock of the machine that checks it."
+
+[explained.content.what]
+note = "It is said where a statement about a file was signed and not the file, or the other way round."
+message = "Something else was signed than what was asked about."
+
+[explained.content.todo]
+note = "An attestation is a signed statement about a file."
+message = "Ask for the signature of the file, or for the attestation, whichever it is."
+
+[explained.unverifiable.what]
+note = "The signature is that of a program or a file."
+message = "The signature could not be checked."
+
+[explained.unverifiable.todo]
+note = "An implementation is a library that checks signatures, and an algorithm a way to sign."
+message = "Check it with an implementation that takes the key's algorithm."
+
+[explained.other.what]
+note = "The signature came with a program or a file."
+message = "The signature is not of what it comes with."
+
+[explained.other.todo]
+note = "Both are the signature and what it came with."
+message = "Fetch both again from where they were published, and do not use them where that changes nothing."

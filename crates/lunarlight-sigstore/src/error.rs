@@ -1,10 +1,11 @@
 //! Why a trusted root, a rule or a bundle was not read, or a signature not
 //! taken.
 
-use std::fmt;
-
 use lunarlight_crypto::CryptoError;
 use lunarlight_crypto::x509::ChainError;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What was wrong.
 ///
@@ -128,43 +129,43 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TrustedRoot => "the trusted root is not JSON a trusted root is read from",
-            Self::Rule => "the rule is too long, or takes anything at all",
-            Self::Bundle => {
-                "the bundle is not JSON of a bundle's shape, or holds more than is read"
-            }
-            Self::MediaType => "the bundle is of a media type that is not read",
-            Self::NoCertificate => "the bundle names a key and carries no certificate",
-            Self::Certificate => "the signing certificate cannot be read",
-            Self::Content => "the bundle signs another form of content than was asked for",
-            Self::NoEntry => "the signature is in no transparency log",
-            Self::Timestamp => "a timestamp is not a trusted authority's of this signature",
-            Self::Log => "the transparency log is not one trusted when the signature was made",
-            Self::Promise => "the log's promise to include the entry is not signed by it",
-            Self::NoProof => "the entry carries no proof that the log includes it",
-            Self::Checkpoint => "the checkpoint is not one the log signed",
-            Self::Proof => "the proof does not lead from the entry to the checkpoint",
-            Self::NoTime => "nothing trusted says when the signature was made",
-            Self::Ahead => "the signature was made later than it is checked",
-            Self::Chain => "the signing certificate is not a trusted authority's",
-            Self::Unlisted => "no trusted log says it was handed the signing certificate",
-            Self::Identity => "the signing certificate names no one identity",
-            Self::Issuer => "the identity was vouched for by another issuer than expected",
-            Self::Subject => "the identity is another than expected",
-            Self::Claim => "the certificate says something else of the identity than expected",
-            Self::Entry => "the log's entry is not of this signature",
-            Self::Signature => "the signature does not hold",
-            Self::Digest => "the digest the bundle names is not the message's",
-            Self::PayloadType => "the envelope does not hold an in-toto statement",
-            Self::Statement => "what was signed is not a statement that is read",
-            Self::Artifact => "what was signed is of another artifact",
-            Self::Unverifiable => "the signature could not be checked",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::TrustedRoot => messages::kind_trusted_root(),
+            Self::Rule => messages::kind_rule(),
+            Self::Bundle => messages::kind_bundle(),
+            Self::MediaType => messages::kind_media_type(),
+            Self::NoCertificate => messages::kind_no_certificate(),
+            Self::Certificate => messages::kind_certificate(),
+            Self::Content => messages::kind_content(),
+            Self::NoEntry => messages::kind_no_entry(),
+            Self::Timestamp => messages::kind_timestamp(),
+            Self::Log => messages::kind_log(),
+            Self::Promise => messages::kind_promise(),
+            Self::NoProof => messages::kind_no_proof(),
+            Self::Checkpoint => messages::kind_checkpoint(),
+            Self::Proof => messages::kind_proof(),
+            Self::NoTime => messages::kind_no_time(),
+            Self::Ahead => messages::kind_ahead(),
+            Self::Chain => messages::kind_chain(),
+            Self::Unlisted => messages::kind_unlisted(),
+            Self::Identity => messages::kind_identity(),
+            Self::Issuer => messages::kind_issuer(),
+            Self::Subject => messages::kind_subject(),
+            Self::Claim => messages::kind_claim(),
+            Self::Entry => messages::kind_entry(),
+            Self::Signature => messages::kind_signature(),
+            Self::Digest => messages::kind_digest(),
+            Self::PayloadType => messages::kind_payload_type(),
+            Self::Statement => messages::kind_statement(),
+            Self::Artifact => messages::kind_artifact(),
+            Self::Unverifiable => messages::kind_unverifiable(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a trusted root, a rule or a bundle was not read, or a signature not
 /// taken: its [`Kind`], with the chain's or the verifier's own reason where
@@ -240,15 +241,17 @@ impl From<Kind> for Error {
 }
 
 /// The reason, then the chain's or the verifier's own account of it.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(beneath) = std::error::Error::source(self) {
-            write!(f, ": {beneath}")?;
+impl Error {
+    fn message(&self) -> Message<'_> {
+        match (&self.chain, &self.crypto) {
+            (Some(chain), _) => messages::because(&self.kind, chain),
+            (None, Some(crypto)) => messages::because(&self.kind, crypto),
+            (None, None) => self.kind.message(),
         }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

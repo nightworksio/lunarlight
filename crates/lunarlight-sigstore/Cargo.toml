@@ -30,6 +30,8 @@ lunarlight-glob.workspace = true
 # A stranger's JSON read within bounds, each key of an object once.
 lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

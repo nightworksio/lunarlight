@@ -305,6 +305,9 @@ registries images and packages are published to; the others are in
   `MOST_TOKEN_CERTIFICATES` (16). JSON that names a key twice is refused.
 - Vectors under `vectors/sigstore/`, of an instance made for them, and
   published bundles under the crate's `tests/fixtures/`.
+- What each refusal says is a message of the crate's catalog, with the
+  chain's or the verifier's own as an argument, and `said()` its id with its
+  arguments.
 
 ## L2 `lunarlight-registry` (Rust only)
 

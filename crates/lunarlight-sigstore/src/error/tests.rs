@@ -1,5 +1,7 @@
 use std::error::Error as _;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 const KINDS: [(Kind, &str); 29] = [
@@ -43,6 +45,7 @@ fn each_kind_has_a_name_and_a_sentence_of_its_own() {
             assert_eq!(error.kind(), *name);
             assert_eq!(error.reason(), *kind);
             assert_eq!(error.to_string(), kind.to_string());
+            assert_eq!(error.said().id(), format!("sigstore.kind.{name}"));
             assert!(error.source().is_none(), "{name}");
             error.to_string()
         })
@@ -63,6 +66,8 @@ fn a_chain_and_a_verifier_say_why_they_refused() {
         chain.to_string(),
         format!("{}: {}", Kind::Chain, ChainError::OutOfDate)
     );
+
+    assert_eq!(chain.said().id(), "sigstore.because");
 
     let why = CryptoError::Refused { name: None };
     let refused = Error::unverifiable(why.clone());
