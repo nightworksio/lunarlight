@@ -70,6 +70,21 @@ test.each([
         {},
     ],
     [messages.kindNotAnObject(), 'the value is no object', 'json.kind.not_an_object', {}],
+    [messages.pointerTooLong(), 'the pointer is longer than is read', 'json.pointer.too_long', {}],
+    [messages.pointerTooDeep(), 'the pointer is deeper than is read', 'json.pointer.too_deep', {}],
+    [messages.pointerRooted(), 'a pointer is empty or starts with `/`', 'json.pointer.rooted', {}],
+    [
+        messages.pointerEscape(),
+        'a `~` in a pointer is written `~0`, and a `/` in a token `~1`',
+        'json.pointer.escape',
+        {},
+    ],
+    [
+        messages.placedPointer(messages.pointerRooted(), 3),
+        'a pointer is empty or starts with `/`, at byte 3',
+        'json.placed.pointer',
+        { fault: { id: 'json.pointer.rooted', arguments: {} }, at: 3 },
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));

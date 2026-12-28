@@ -2,27 +2,34 @@
 // on the way to a value, each a key of an object or an index of an array.
 
 import { longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import type { Document, Node } from './document.ts';
+import * as messages from './messages.ts';
 import { Limits } from './parse.ts';
 
 /** What makes a text no JSON Pointer, by its name in every language. */
 export type PointerKind = 'too_long' | 'too_deep' | 'rooted' | 'escape';
 
-const SAYS: Readonly<Record<PointerKind, string>> = {
-    too_long: 'the pointer is longer than is read',
-    too_deep: 'the pointer is deeper than is read',
-    rooted: 'a pointer is empty or starts with `/`',
-    escape: 'a `~` in a pointer is written `~0`, and a `/` in a token `~1`',
+/** What each kind means, by the name it has in every language. */
+const SAYS: Readonly<Record<PointerKind, () => Message>> = {
+    too_long: messages.pointerTooLong,
+    too_deep: messages.pointerTooDeep,
+    rooted: messages.pointerRooted,
+    escape: messages.pointerEscape,
 };
 
 /** Why a text is no JSON Pointer, and where: never the text, as a key may be a credential. */
-export class PointerError extends RefusedAt<PointerKind> {
+export class PointerError extends RefusedAt<PointerKind> implements Says {
     override readonly name = 'PointerError';
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: PointerKind, at: number) {
-        super(kind, SAYS[kind], at);
+        const fault = SAYS[kind]();
+        super(kind, fault.english, at);
+        this.said = messages.placedPointer(fault, at).said;
     }
 }
 

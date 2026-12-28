@@ -3,6 +3,7 @@ import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
 import { Limits, Pointer, PointerError, parse, pointed, pointerOf } from '../src/index.ts';
+import * as messages from '../src/messages.ts';
 
 test('every value has the pointer that names it', () => {
     const document = parse('{"a/b": [1, {"~": null}], "": true}');
@@ -50,6 +51,20 @@ test('a refusal is named and says why in the words every language says it in', (
         'PointerError',
         'a `~` in a pointer is written `~0`, and a `/` in a token `~1`, at byte 1',
     ]);
+});
+
+test('a refusal says in no language what it says in English', () => {
+    for (const [kind, fault] of [
+        ['too_long', messages.pointerTooLong()],
+        ['too_deep', messages.pointerTooDeep()],
+        ['rooted', messages.pointerRooted()],
+        ['escape', messages.pointerEscape()],
+    ] as const) {
+        const refused = new PointerError(kind, 7);
+        const placed = messages.placedPointer(fault, 7);
+        expect(refused.message).toBe(placed.english);
+        expect(JSON.stringify(refused.said)).toBe(JSON.stringify(placed.said));
+    }
 });
 
 test('a pointer of a token names no root, and an index of more than one digit is read', () => {
