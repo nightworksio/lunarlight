@@ -171,8 +171,8 @@ lunarlight_port::port! {
         ///
         /// A store that can read from a key on reads the page alone. One
         /// that has no way but to read all its keys at once answers each
-        /// page from all of them, as [`Page::cut`] does, and looks at no
-        /// value but those of the page.
+        /// page from all of them, as [`Page::cut`] does. So does every
+        /// store with no `page` of its own, from its [`keys`](Kv::keys).
         ///
         /// # Errors
         ///
