@@ -138,6 +138,7 @@ _OPENING: Final = "eyJ"
 _SHORTEST_HEADER: Final = 14
 _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 _HEX: Final = frozenset("0123456789abcdefABCDEF")
+_SMALL_HEX: Final = frozenset("0123456789abcdef")
 _FOREIGN: Final = re.compile(f"[^A-Za-z0-9{_JOINTS}]+")
 _FOREIGN_ESCAPE: Final = re.compile("%[89A-Fa-f][0-9A-Fa-f]")
 _PREFIXED: Final = re.compile(
@@ -514,6 +515,18 @@ def _within_path(value: str, shown: Callable[[str], str]) -> str:
     return f"{scheme}://{authority}/{shown(path)}"
 
 
+def _before_a_commit(text: str) -> str:
+    """What stands in front of the ``@`` in ``text`` where a commit's hash
+    follows it, as in ``/actions/checkout@<hash>``, and otherwise all of it.
+    After the name of a credential, forty hexadecimal digits are that
+    credential, and what is in front may be one itself. It is asked of a
+    segment behind another alone, as what none is in front of is a login as
+    likely."""
+    name, _, digest = text.rpartition("@")
+    is_a_commit = len(digest) == _COMMIT and _SMALL_HEX.issuperset(digest)
+    return name if name != "" and is_a_commit and not names.names_a_key(name) else text
+
+
 def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
     """Whether ``text`` reads as a key rather than as a name: it opens a word
     with what a vendor's keys open with, or a run of ASCII letters and digits
@@ -617,9 +630,12 @@ class _Announced(NamedTuple):
     """That it is a credential."""
     commit: bool
     """That forty hexadecimal digits in it are a commit's hash."""
+    owned: bool
+    """That it stands behind another that is shown, as a name behind its
+    owner's does."""
 
 
-_NOTHING: Final = _Announced(name=False, commit=False)
+_NOTHING: Final = _Announced(name=False, commit=False, owned=False)
 
 
 class Withholder:
@@ -811,13 +827,14 @@ class Withholder:
         if not whole and piece in _PASSED_OVER:
             return written, announced
         named = whole or (announced.name and not names.is_a_key_name(piece))
-        if named or self._holds_key(piece, announced.commit):
+        if named or self._holds_key(piece, announced):
             return (written if self._already_withheld(piece) else self._marker), _NOTHING
-        return written, _Announced(names.names_a_key(piece), names.names_a_commit(piece))
+        return written, _Announced(names.names_a_key(piece), names.names_a_commit(piece), owned=True)
 
-    def _holds_key(self, name: str, after_a_commit_word: bool) -> bool:
+    def _holds_key(self, name: str, announced: _Announced) -> bool:
         """Whether ``name`` reads as a key, or holds a JWT."""
-        return _reads_as_key(name, after_a_commit_word=after_a_commit_word) or self._without_tokens(name) != name
+        read = _before_a_commit(name) if announced.owned else name
+        return _reads_as_key(read, after_a_commit_word=announced.commit) or self._without_tokens(name) != name
 
     def _without_given(self, path: str) -> str:
         """``path``, with its query and its fragment, with the parameters of

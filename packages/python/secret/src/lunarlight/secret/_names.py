@@ -94,6 +94,7 @@ COMMIT_WORDS: Final = (
     "blame",
     "blob",
     "blobs",
+    "check-runs",
     "commit",
     "commits",
     "compare",

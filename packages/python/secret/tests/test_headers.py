@@ -66,30 +66,59 @@ def withholds(name: str) -> bool:
     """Whether the value of the header ``name`` is a credential.
 
     A list says it of the whole name. Otherwise its words do, which stand
-    between a ``-`` and a ``_`` and where a capital follows a small letter or a
-    digit, each in the singular or the plural. Any with ``authorization`` in it
-    is one. Read from its front, a word that names a credential says so, and
-    one after it that says a number, a time or a choice takes it back. The keys
-    that open nothing are no such words, nor is the ``tokens`` a limit of a rate
-    counts."""
+    between a ``-`` and a ``_``, where a capital follows a small letter or a
+    digit, and, in a second reading that may withhold it too, where the last of
+    three capitals or more opens a word, each in the singular or the plural
+    and with a number behind it or none. Any with ``authorization`` in it is
+    one. What opens nothing is taken out, by whole words, and so is the
+    ``tokens`` a limit of a rate counts, but for named ones. The last word left
+    that names a credential says so, unless the name ends in one that says a
+    number, a time or a choice."""
     written = name.strip().replace("_", "-")
     if written.lower() in NAMED_WHOLE:
         return True
-    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", written).lower()
+    cut = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", written)
+    return names_one(cut) or names_one(re.sub(r"(?<=[A-Z]{2})(?=[A-Z][a-z])", "-", cut))
+
+
+def names_one(written: str) -> bool:
+    """Whether a word of ``written``, a header's name cut into its words, says
+    that its value is a credential."""
+    cut = written.lower()
+    words = "-".join(word for word in cut.split("-") if word != "")
     if re.search(r"(?<![^-])authorizations?(?![^-])", words):
         return True
-    counts = re.search(r"rate-?limit", words) is not None
-    for key in LISTS["OPEN_KEYS"]:
-        words = words.replace(key, "")
-    says = False
-    for word in words.split("-"):
-        if word in LISTS["OPEN_WORDS"]:
-            says = False
-        elif word == "tokens" and counts:
-            continue
-        elif _names.names_a_key(word) or word in LISTS["WORDS"] or word.removesuffix("s") in LISTS["WORDS"]:
-            says = True
-    return says
+    counts = re.search(r"rate-?limit", cut) is not None
+    taken = [
+        (match.start(), match.start() + len(key))
+        for key in LISTS["OPEN_KEYS"]
+        for match in re.finditer(rf"(?<![^-])(?={key}(?![^-]))", words)
+    ]
+    behind = None
+    for match in re.finditer(r"[^-]+", words):
+        word = match[0]
+        one = re.sub(r"[0-9]+$", "", word).removesuffix("s")
+        named = _names.names_a_key(word) or one in LISTS["WORDS"]
+        front = re.search(r"[^-]+-$", words[: match.start()])
+        if counts and word == "tokens" and not (front and _names.is_a_key_name(front[0] + word)):
+            named = False
+        if named and not any(start <= match.start() < end for start, end in taken):
+            behind = words[match.end() :]
+    ends = "|".join(LISTS["OPEN_ENDS"])
+    last = "|".join(LISTS["OPEN_WORDS"])
+    return behind is not None and re.search(rf"-(?:{last})(?:-(?:{ends}))?$", behind) is None
+
+
+def fronted(text: str) -> str:
+    """``text`` with what stands in front of the name in it withheld: up to the
+    last ``:`` or ``=`` there, or all of it where a word of it holds letters
+    and digits and is no version."""
+    parts = re.split(r"([-_.:=])", text)
+    names = next((at for at in range(0, len(parts), 2) if announces(parts[at])), 0)
+    front, rest = "".join(parts[:names]), "".join(parts[names:])
+    if any(re.search(r"[0-9]", word) and not re.fullmatch(r"[vV]?[0-9]+", word) for word in parts[:names:2]):
+        return REDACTED + front[-1] + rest
+    return re.sub(r"\A.*(?=[:=])", REDACTED, front, count=1, flags=re.DOTALL) + rest
 
 
 def protocol(text: str) -> tuple[str, bool]:
@@ -115,9 +144,9 @@ def protocol(text: str) -> tuple[str, bool]:
         joined = more > last or is_name("".join(parts[more : last + 1]))
         ends = last if joined else at
         if ends + 1 >= len(parts):
-            return whole, whole == text
+            return (REDACTED, False) if whole != text else (fronted(text), True)
         front = "".join(parts[: ends + 2])
-        return REDACTED if reads_as_key(front) else front + REDACTED, announces(parts[-1])
+        return REDACTED if reads_as_key(front) else fronted(front) + REDACTED, announces(parts[-1])
     return whole, False
 
 
@@ -141,9 +170,12 @@ def protocols(value: str) -> str:
 
 def any_other(value: str) -> str:
     """The value of a header no list names is shown as a URL where the whole of
-    it is one, or a path with a query."""
+    it is one, or a path with a query, and so is each URL in it, and each query
+    with a parameter, between white space, quotes and angles."""
     addressed = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://|/[^?]*\?", value) is not None
-    return url(value) if addressed and re.search(r"\s", value) is None else value
+    if addressed and re.search(r"\s", value) is None:
+        return url(value)
+    return re.sub(r"[^\s\"'<>]+", lambda word: url(word[0]) if re.search(r"://|\?.*=", word[0]) else word[0], value)
 
 
 @pytest.mark.parametrize(
