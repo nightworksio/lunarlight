@@ -485,6 +485,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
     statement: 17_400,
+    // A marker written and read, its check, and the places of each name; UTF-8 and the white space
+    // around a text are `bytes`'.
+    textmark: 1_900,
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
     // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'. Raised
     // for one-time codes: their draw, the HMAC kept of each and the check of one presented, and

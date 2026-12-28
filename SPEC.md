@@ -245,7 +245,7 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      .0 port · backoff · named · ip · cbor · bytes
-                calendar · unicode · encoding · lock · said
+                calendar · unicode · encoding · lock · said · textmark
              .1 clock · rand · lines · units · idna · places · glob
              .2 secret · shown
 L1 values    .0 problem · directive
@@ -444,7 +444,8 @@ Each layer's components are described in a file of their own:
 - [L0 base](.docs/spec/l0.md) and [what a text is read
   by](.docs/spec/l0-text.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
-  `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`, `said`.
+  `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`, `said`,
+  `textmark`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), [versions, identifiers and
   URLs](.docs/spec/l1-names.md), [those that read an
@@ -563,6 +564,7 @@ there, so no credential is written into the JSON either way.
 | `mcp` | package | no | no | no | no | no | no | no | A message of a few kilobytes is read and answered once for each request of a client, which crossing into a binding costs more than. |
 | `browser` | package | no | no | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
 | `said` | package | no | no | no | no | no | no | no | An id, a few arguments and a sentence, made once for each message, which crossing into a binding costs more than. The extension's errors carry the ones the crate made. |
+| `textmark` | package | no | no | no | no | no | no | no | A text is marked once, by the tool that writes a catalog, and a page read once for each picture of it, which crossing into a binding costs more than. The package is for the script that reads a page where it is. |
 | `prose` | package | yes | no | no | no | no | no | no | A label, a message or a key is a few dozen characters, asked once for each text a tool reads and many thousands in a run, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `parts` | package | no | no | no | no | no | no | no | What a page's parts answer a key and a scroll with, many times a second, where the page is. In TypeScript the package is small, and crossing into the module would cost more than the work. No server has a focus. |
 | `shortcuts` | package | no | no | no | no | no | no | no | A press of a key is answered where the page is, in the time between it and what it does. In TypeScript the package is small, and crossing into the module at each press would cost more than the work. No server has a keyboard. |

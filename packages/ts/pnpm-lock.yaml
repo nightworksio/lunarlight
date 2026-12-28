@@ -1131,6 +1131,12 @@ importers:
         specifier: workspace:^
         version: link:../said
 
+  textmark:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   token:
     dependencies:
       '@nightworksio/lunarlight-bytes':
