@@ -128,6 +128,12 @@ class Written(unittest.TestCase):
         called = (self.top / "called").read_text().split()
         self.assertEqual(called[-5:], ["--features", "auth", "--features", "webhook-sign", ".github/third-party.hbs"])
 
+    def test_the_targets_of_a_binary_for_several_are_named_one_by_one(self):
+        self.about()
+        self.assertEqual(self.run_with("bindings/c/Cargo.toml", f"{MUSL},{WASM}").returncode, 0)
+        self.assertIn(f"--target {MUSL} --target {WASM} --no-default-features",
+                      " ".join((self.top / "called").read_text().split()))
+
     def test_nothing_is_written_by_another_version_or_where_a_licence_cannot_be_told(self):
         for settings, said in (({"version": "0.0.1"}, f"cargo-about {PINNED}"), ({"status": 1}, "")):
             with self.subTest(settings=settings):
@@ -143,6 +149,7 @@ class Written(unittest.TestCase):
             (["fuzz/Cargo.toml", WASM], "'fuzz/Cargo.toml' is no manifest of a crate or a binding"),
             ([f"crates/../{wasm}", WASM], "is no manifest"),
             ([wasm, "--config"], "'--config' is no target rustc knows"),
+            ([wasm, f"{WASM},--config"], "'--config' is no target rustc knows"),
             ([wasm, WASM, "auth,--all-features"], f"'--all-features' is no feature of {wasm}"),
             ([wasm, WASM, ""], "'' is no feature"),
         ):

@@ -172,6 +172,18 @@ class Archives(unittest.TestCase):
                     held = {**self.texts, "library": licences.BINARY[0], third_party.NAME: part}
                     self.assertEqual(licences.missing(pack(held)), [third_party.NAME])
 
+    def test_a_class_is_no_binary_and_what_is_left_of_an_engine_beside_it_is(self):
+        classes = {"A.class": licences.CLASS + b"\0\0\0\x37 and the rest"}
+        for version, is_class in ((44, False), (45, True), (255, True), (2, False)):
+            with self.subTest(version=version):
+                self.assertEqual(licences.compiled(licences.CLASS + b"\0\0" + version.to_bytes(2)), not is_class)
+        jar = self.top / "a-0.1.0.jar"
+        for held, lacking in ((classes, []), ({**classes, "Module.meta": b"\0asm\x01"}, [third_party.NAME])):
+            with zipfile.ZipFile(jar, "w") as opened:
+                for name, text in {**self.texts, **held}.items():
+                    opened.writestr(f"META-INF/{name}", text)
+            self.assertEqual(licences.missing(jar), lacking)
+
     def test_a_call_that_names_nothing_is_refused(self):
         for arguments in ([], ["put"], ["check"], ["pack", "a"]):
             with self.subTest(arguments=arguments):

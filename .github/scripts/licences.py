@@ -5,8 +5,8 @@
                                      written into each, which cargo, npm,
                                      maturin and hatchling then pack
     licences.py check <archive>...   exits 1 where one of the three is missing
-                                     from a zip, a wheel or a .tar.gz, .tgz or
-                                     .crate, or is another text there, and
+                                     from a zip, a jar, a wheel or a .tar.gz,
+                                     .tgz or .crate, or is another text there, and
                                      where one holds a binary without the
                                      notices third_party.py writes
 
@@ -29,6 +29,12 @@ CARRIED = ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md")
 BINARY = (b"\x7fELF", b"\0asm", b"MZ", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"!<arch>\n")
 
 
+# A class of the JVM begins as a macOS file for several processors does. After
+# that a class names the version of its format, 45 or later, where the other
+# counts its processors.
+CLASS, OLDEST_CLASS = b"\xca\xfe\xba\xbe", 45
+
+
 def put(directory: pathlib.Path) -> None:
     for name in CARRIED:
         shutil.copyfile(ROOT / name, directory / name)
@@ -36,7 +42,7 @@ def put(directory: pathlib.Path) -> None:
 
 def entries(archive: pathlib.Path) -> Iterator[tuple[str, bytes]]:
     """Every file of an archive: its name, without where it lies, and its bytes."""
-    if archive.suffix in (".whl", ".zip"):
+    if archive.suffix in (".jar", ".whl", ".zip"):
         with zipfile.ZipFile(archive) as opened:
             for path in opened.namelist():
                 yield path.rsplit("/", 1)[-1], opened.read(path)
@@ -46,6 +52,15 @@ def entries(archive: pathlib.Path) -> Iterator[tuple[str, bytes]]:
             text = opened.extractfile(entry) if entry.isfile() else None
             if text is not None:
                 yield entry.name.rsplit("/", 1)[-1], text.read()
+
+
+def compiled(text: bytes) -> bool:
+    """Whether a file is a binary of ours, which holds the work of others. A
+    class is none by itself: a jar that holds an engine compiled to classes
+    holds what is left of its module beside them, which is one."""
+    if text.startswith(CLASS) and OLDEST_CLASS <= int.from_bytes(text[6:8]) < 256:
+        return False
+    return text.startswith(BINARY)
 
 
 def noticed(text: bytes) -> bool:
@@ -59,7 +74,7 @@ def missing(archive: pathlib.Path) -> list[str]:
     held: dict[str, set[bytes]] = {}
     binary = False
     for name, text in entries(archive):
-        binary = binary or text.startswith(BINARY)
+        binary = binary or compiled(text)
         if name in (*CARRIED, third_party.NAME):
             held.setdefault(name, set()).add(text)
     lacking = [name for name in CARRIED if (ROOT / name).read_bytes() not in held.get(name, set())]

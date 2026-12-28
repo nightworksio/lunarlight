@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Writes the notices of the work of others that is compiled into a binary.
 
-    third_party.py <Cargo.toml> <target> [<feature>[,<feature>...]]
+    third_party.py <Cargo.toml> <target>[,<target>...] [<feature>[,<feature>...]]
 
 The caller writes its standard output, which is UTF-8 with a line feed at
 each line's end on every system, to NOTICE-THIRD-PARTY.txt in the directory a
 binary is packed from. The manifest is one of a crate or a binding of this
-repository, the target one rustc knows, and a feature one the manifest names.
+repository, a target one rustc knows, and a feature one the manifest names.
 
 The output holds the licence of every crate the manifest's lock and the
-features named compile in for that target, `default` where none is, with the
-text each crate carries; and after them the notices of Rust's standard
-library, which every binary holds too. The licences of both ask that they go
-along (ADR-0004).
+features named compile in for any of those targets, `default` where no feature
+is, with the text each crate carries; and after them the notices of Rust's
+standard library, which every binary holds too. The licences of both ask that
+they go along (ADR-0004).
 
 cargo-about reads the crates, at the version .github/tools.json pins, by
 .github/about.toml, and fails on a crate whose licence it cannot tell. The
@@ -119,17 +119,19 @@ def named_by(manifest: str) -> list[str]:
     return ["default", *held.get("features", {})]
 
 
-def crates(manifest: str, target: str, features: list[str]) -> str:
+def crates(manifest: str, targets: list[str], features: list[str]) -> str:
     """The licence of each crate compiled in, as cargo-about writes them."""
     pinned = json.loads((ROOT / ".github/tools.json").read_text(encoding="utf-8"))["tools"]["cargo-about"]["version"]
     found = output("cargo-about", "--version").split()[-1]
     if found != pinned:
         raise SystemExit(f"third-party: the notices are written by cargo-about {pinned}, and the command on the"
                          f" PATH is {found}; install-tool.sh cargo-about installs it")
-    # A feature is an argument of its own, as cargo-about hands each on.
+    # A target and a feature are each an argument of their own, as cargo-about
+    # hands each on.
+    built = [argument for target in targets for argument in ("--target", target)]
     named = [argument for feature in features for argument in ("--features", feature)]
     return output("cargo-about", "generate", "--fail", "--locked", "--config", ".github/about.toml",
-                  "--manifest-path", manifest, "--target", target, "--no-default-features", *named,
+                  "--manifest-path", manifest, *built, "--no-default-features", *named,
                   ".github/third-party.hbs")
 
 
@@ -144,10 +146,11 @@ def main(arguments: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     manifest = known(arguments[0], manifests(), "manifest of a crate or a binding")
-    target = known(arguments[1], output("rustc", "--print", "target-list").split(), "target rustc knows")
+    listed = output("rustc", "--print", "target-list").split()
+    targets = [known(target, listed, "target rustc knows") for target in arguments[1].split(",")]
     asked = arguments[2].split(",") if len(arguments) == 3 else ["default"]
     features = [known(feature, named_by(manifest), f"feature of {manifest}") for feature in asked]
-    text = f"{crates(manifest, target, features).rstrip()}\n\n{RULE}\n{library()}"
+    text = f"{crates(manifest, targets, features).rstrip()}\n\n{RULE}\n{library()}"
     # The bytes, since the text of a standard output is in the system's own
     # encoding, and on Windows with its own line ends.
     sys.stdout.buffer.write(text.encode("utf-8"))
