@@ -94,9 +94,33 @@ host alone.
 the same checks as a request.
 
 `egress-tokio`'s `TunnelProxy` keeps the same policy for others: a proxy
-that opens the tunnels they ask for with `CONNECT`. It asks nobody who they
-are, so bind it where its clients alone reach it. `TunnelBounds::per_client`
-bounds what one of them holds at a time. See the
+that opens the tunnels they ask for with `CONNECT`. Its `Tunnels` say whom
+it `Admits`: anyone, for a proxy only its clients reach, or whoever sends
+one of its logins. `TunnelBounds::per_client` bounds what one of them holds
+at a time.
+
+<!-- from: crates/lunarlight-egress/src/login.rs -->
+
+```rust
+use lunarlight_egress::{Admits, Login, Refused, Tunnels};
+use lunarlight_secret::Secret;
+
+let user = Secret::new("Aladdin".to_owned());
+let password = Secret::named("PROXY_PASSWORD", "open sesame");
+let admits = Admits::Logins(vec![Login::new(user, password)?]);
+let tunnels = Tunnels::https(admits);
+
+let asked = "CONNECT api.example:443 HTTP/1.1\r\nHost: api.example\r\n";
+let unknown = tunnels.read(format!("{asked}\r\n").as_bytes());
+assert_eq!(unknown, Err(Refused::Login));
+
+let login = "Proxy-Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==\r\n";
+let known = tunnels.read(format!("{asked}{login}\r\n").as_bytes());
+assert!(known?.is_some());
+```
+
+A login reaches the proxy in the clear, so ask for one on a network whose
+readers may know it, or in a tunnel of your own. See the
 [crate README](../../crates/lunarlight-egress/README.md),
 [the spec](../spec/l3.md) and [`vectors/egress`](../../vectors/egress).
 

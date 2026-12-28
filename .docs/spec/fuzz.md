@@ -21,8 +21,9 @@ This is what each target holds:
 - `egress::outward::literal`.
 - `egress_tunnel`: any bytes read as a request for a `CONNECT` tunnel, every
   tunnel read again from its head alone and judged without waiting, one to the
-  host's own address refused in any spelling, and every refusal answered with
-  its status and its sentence alone.
+  host's own address refused in any spelling, every refusal answered with
+  its status and its sentence alone, and none read without the login where
+  one is asked for.
 - `unicode_graphemes`: the ends of any text's grapheme clusters rising to its
   length, none between a CR and its LF, and a text cut where a cluster ends
   read as its two parts are.

@@ -245,6 +245,32 @@ pub(crate) const fn explained_proxy_user() -> Sentence<'static> {
     Sentence::plain("egress.explained.proxy.user", "Write the user without a colon, and the user and the password without control characters.")
 }
 
+/// A login is a user and a password, by which a client of this program's own proxy is let in. The reason is one of the messages under `login`.
+#[cfg(feature = "problem")]
+pub(crate) fn explained_login_what<'m>(reason: &'m Sentence<'m>) -> Sentence<'m> {
+    let english = format!("The login is not taken: {reason}.");
+    Sentence::new("egress.explained.login.what", english)
+        .public("reason", reason)
+}
+
+/// A login is a user and a password, by which a client of this program's own proxy is let in.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_login_means() -> Sentence<'static> {
+    Sentence::plain("egress.explained.login.means", "Nobody is let in by it.")
+}
+
+/// A login is a user and a password, by which a client of this program's own proxy is let in.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_login_filled() -> Sentence<'static> {
+    Sentence::plain("egress.explained.login.filled", "Give the login a user and a password.")
+}
+
+/// A login is a user and a password, by which a client of this program's own proxy is let in.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_login_sendable() -> Sentence<'static> {
+    Sentence::plain("egress.explained.login.sendable", "Write the user without a colon, and the user and the password without control characters.")
+}
+
 /// A pin is the hash of a certificate a service may show. The reason is one of the messages under `pins`.
 #[cfg(feature = "problem")]
 pub(crate) fn explained_pins_what<'m>(reason: &'m Sentence<'m>) -> Sentence<'m> {
@@ -301,6 +327,12 @@ pub(crate) const fn explained_tunnel_means() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_tunnel_ask() -> Sentence<'static> {
     Sentence::plain("egress.explained.tunnel.ask", "Ask with a CONNECT request of HTTP/1 whose target is a host and a port alone, such as api.example:443.")
+}
+
+/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. `Proxy-Authorization` is a field of a request, and HTTP Basic the way a user and a password are written in it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tunnel_login() -> Sentence<'static> {
+    Sentence::plain("egress.explained.tunnel.login", "Send a Proxy-Authorization of HTTP Basic, with a user and a password the proxy lets in.")
 }
 
 /// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The head is the first lines of a request.

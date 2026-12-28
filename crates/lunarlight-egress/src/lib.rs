@@ -109,9 +109,11 @@
 //! - [`Tunnels`], what a proxy reads a request for a tunnel with, HTTP's
 //!   `CONNECT`: the bytes received read as a [`Tunnel`], a host and a port
 //!   that [`Egress::tunnelling`] judges as it judges a dial, and answered
-//!   with [`OPENED`] or a [`Refused`]'s answer, which says why. It reads and
-//!   writes no socket: the proxy connects to the addresses the tunnel is
-//!   held to, and copies each side to the other.
+//!   with [`OPENED`] or a [`Refused`]'s answer, which says why. It is told
+//!   whom it [`Admits`]: anyone, or whoever sends one of the [`Login`]s it
+//!   holds, each a user and a password a client can send, or [`NotALogin`].
+//!   It reads and writes no socket: the proxy connects to the addresses the
+//!   tunnel is held to, and copies each side to the other.
 //! - [`outward`], the check on its own, for an application that judges an
 //!   address before it stores it, and `outward::internal_ranges`, the ranges
 //!   it refuses as a list to read.
@@ -120,8 +122,8 @@
 //!
 //! With the `problem` feature, which is off by default, an
 //! [`Inward`](outward::Inward), a tunnel's [`Refused`], an [`Unresolved`],
-//! a [`NotAHost`], a [`NotAnOrigin`], a [`NotAProxy`], a [`NotAPinList`]
-//! and a [`NoTimeout`] each explain themselves as a
+//! a [`NotAHost`], a [`NotAnOrigin`], a [`NotAProxy`], a [`NotAPinList`],
+//! a [`NotALogin`] and a [`NoTimeout`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
 //! The last does so with that crate's own `clock` feature, as the errors of
@@ -147,6 +149,7 @@ mod hosted;
 mod hosts;
 mod identity;
 mod list;
+mod login;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
@@ -171,6 +174,7 @@ pub use hosted::{NoResolver, Timed, Unkept, counted, held_to_addresses, timer_mi
 pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
+pub use login::{Admits, Login, NotALogin};
 pub use lunarlight_clock::{Clock, NoTimeout, Timeout, Timer};
 pub use misread::as_judged;
 pub use one_label::OneLabel;

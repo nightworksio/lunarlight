@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::future::ready;
 use std::sync::Mutex;
 
-use lunarlight_egress::{OneLabel, Unresolved};
+use lunarlight_egress::{Admits, OneLabel, Unresolved};
 
 use super::*;
 
@@ -89,7 +89,7 @@ fn the_bounds_nobody_set_are_those_that_are_written() {
 
 #[tokio::test(start_paused = true)]
 async fn a_head_that_does_not_come_in_time_is_answered_as_late() {
-    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https()).unwrap();
+    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https(Admits::Anyone)).unwrap();
     let (mut client, near) = tokio::io::duplex(1024);
     let from = SocketAddr::from(([192, 0, 2, 9], 40_000));
     let began = tokio::time::Instant::now();
@@ -110,7 +110,7 @@ async fn a_head_that_does_not_come_in_time_is_answered_as_late() {
 
 #[tokio::test(start_paused = true)]
 async fn a_client_that_is_refused_is_heard_out_so_that_it_hears_why() {
-    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https()).unwrap();
+    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https(Admits::Anyone)).unwrap();
     let (client, near) = tokio::io::duplex(64);
     let from = SocketAddr::from(([192, 0, 2, 9], 40_000));
     let (mut hears, mut says) = tokio::io::split(client);
@@ -182,7 +182,7 @@ impl Accepts for Failing {
 
 #[tokio::test(start_paused = true)]
 async fn an_accept_that_fails_is_told_of_and_rested_after_but_for_a_client_that_gave_up() {
-    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https()).unwrap();
+    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https(Admits::Anyone)).unwrap();
     let (gone, full) = (io::ErrorKind::ConnectionAborted, io::ErrorKind::Other);
     let listener = Failing(VecDeque::from([gone, full, gone, full, full]));
     let (began, told) = (
@@ -222,7 +222,7 @@ async fn ended<T>(
     let host = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = host.local_addr().unwrap().port();
     let policy = Policy::STANDARD.one_label(OneLabel::new(["db"]).unwrap());
-    let proxy = TunnelProxy::resolving(Here, policy, Tunnels::to([port])).unwrap();
+    let proxy = TunnelProxy::resolving(Here, policy, Tunnels::to([port], Admits::Anyone)).unwrap();
     let proxy = proxy.bounded(bounds);
     let (mut client, near) = tokio::io::duplex(1024);
     let head = format!("CONNECT db:{port} HTTP/1.1\r\nHost: db\r\n\r\n");

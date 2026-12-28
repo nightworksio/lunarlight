@@ -12,6 +12,7 @@ use crate::explained;
 use crate::hosted::Unkept;
 use crate::hosts::NotAHost;
 use crate::list::{self, EntryFault};
+use crate::login::NotALogin;
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
 use crate::pins::PinListFault;
@@ -144,6 +145,20 @@ impl Explain for NotAProxy {
     }
 }
 
+/// The same sentence as the error, which holds nothing of the login, with
+/// what to do about it.
+impl Explain for NotALogin {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::NoUser | Self::NoPassword => explained::explained_login_filled(),
+            Self::Colon | Self::Control => explained::explained_login_sendable(),
+        };
+        let why = self.sentence();
+        let what = explained::explained_login_what(&why);
+        Problem::saying(code, &what, &explained::explained_login_means(), &todo)
+    }
+}
+
 /// The same sentence as the answer's body, which never names an internal
 /// address nor what a resolver said, with what to do about it. A refusal of
 /// the policy is told what to do as the policy's own refusal is.
@@ -156,6 +171,7 @@ impl Explain for Refused {
             | Self::Target
             | Self::Port
             | Self::Host(_) => explained::explained_tunnel_ask(),
+            Self::Login => explained::explained_tunnel_login(),
             Self::Cut => explained::explained_tunnel_cut(),
             Self::Late => explained::explained_tunnel_late(),
             Self::TooLong => explained::explained_tunnel_too_long(),
@@ -490,6 +506,10 @@ mod tests {
             (Refused::Port, asked),
             (unhosted, asked),
             (
+                Refused::Login,
+                "Send a Proxy-Authorization of HTTP Basic, with a user and a password the proxy lets in.",
+            ),
+            (
                 Refused::Cut,
                 "Send the whole head of the request before closing the connection.",
             ),
@@ -555,6 +575,27 @@ mod tests {
             "Check the name, and that names can be looked up from here."
         );
         assert!(!format!("{problem:?}").contains("ns1.corp"));
+    }
+
+    #[test]
+    fn a_login_not_taken_says_why_and_what_to_do_and_nothing_of_it() {
+        let filled = "Give the login a user and a password.";
+        let sendable = "Write the user without a colon, and the user and the password without control characters.";
+        for (refused, todo) in [
+            (NotALogin::NoUser, filled),
+            (NotALogin::NoPassword, filled),
+            (NotALogin::Colon, sendable),
+            (NotALogin::Control, sendable),
+        ] {
+            let problem = refused.explain(INWARD);
+            assert_eq!(problem.code(), INWARD);
+            assert_eq!(
+                problem.what(),
+                format!("The login is not taken: {refused}.")
+            );
+            assert_eq!(problem.means(), "Nobody is let in by it.");
+            assert_eq!(problem.todo(), todo);
+        }
     }
 
     #[test]

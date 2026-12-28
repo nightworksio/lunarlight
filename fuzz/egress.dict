@@ -8,6 +8,7 @@
 "\x0d\x0a\x0d\x0a"
 "Host: "
 "Proxy-Authorization: Basic "
+"Proxy-Authorization: Basic dXNlcjp3b3Jk\x0d\x0a"
 "Content-Length: 0"
 "Transfer-Encoding: chunked"
 ":443"

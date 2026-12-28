@@ -162,6 +162,26 @@ message = "de gebruiker ervan kan niet worden verstuurd"
 state = "draft"
 source = "3043b8068c0fa613"
 
+[login.no_user]
+message = "de gebruiker ervan is leeg"
+state = "draft"
+source = "9886fcd9ca39c99c"
+
+[login.no_password]
+message = "het wachtwoord ervan is leeg"
+state = "draft"
+source = "3d8f052e24e3dcbc"
+
+[login.colon]
+message = "de gebruiker ervan bevat een dubbele punt, en daarmee eindigt een gebruiker"
+state = "draft"
+source = "6f365544d8324b77"
+
+[login.control]
+message = "de gebruiker of het wachtwoord ervan bevat een stuurteken"
+state = "draft"
+source = "9ed316b10ecac9c2"
+
 [pins.too_large]
 message = "de lijst met pins is langer dan {$limit :integer useGrouping=never} bytes"
 state = "draft"
@@ -216,6 +236,11 @@ source = "4b37763240b133fb"
 message = "alleen CONNECT wordt hier beantwoord"
 state = "draft"
 source = "71c3575ec45f5a46"
+
+[tunnel.login]
+message = "het verzoek draagt geen login die hier wordt toegelaten"
+state = "draft"
+source = "51079248fd7e603a"
 
 [tunnel.target]
 message = "het doel is niet alleen een host en een poort"
@@ -452,6 +477,26 @@ message = "Schrijf de gebruiker zonder dubbele punt, en de gebruiker en het wach
 state = "draft"
 source = "ae1e0ece95d3ddb9"
 
+[explained.login.what]
+message = "De login wordt niet aangenomen: {$reason}."
+state = "draft"
+source = "6fe4076840d4caaa"
+
+[explained.login.means]
+message = "Niemand wordt ermee toegelaten."
+state = "draft"
+source = "814415dc8c146a4c"
+
+[explained.login.filled]
+message = "Geef de login een gebruiker en een wachtwoord."
+state = "draft"
+source = "7691ca9ebc6e66c2"
+
+[explained.login.sendable]
+message = "Schrijf de gebruiker zonder dubbele punt, en de gebruiker en het wachtwoord zonder stuurtekens."
+state = "draft"
+source = "ae1e0ece95d3ddb9"
+
 [explained.pins.what]
 message = "De pins zijn niet gelezen: {$reason}."
 state = "draft"
@@ -496,6 +541,11 @@ source = "cbd2e0ea010a6ea1"
 message = "Vraag erom met een CONNECT-verzoek van HTTP/1 waarvan het doel alleen een host en een poort is, zoals api.example:443."
 state = "draft"
 source = "112d4a2df75a3285"
+
+[explained.tunnel.login]
+message = "Stuur een Proxy-Authorization van HTTP Basic, met een gebruiker en een wachtwoord die de proxy toelaat."
+state = "draft"
+source = "40bbdd4789f4ec4a"
 
 [explained.tunnel.cut]
 message = "Stuur de hele head van het verzoek voordat je de verbinding sluit."

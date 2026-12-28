@@ -146,12 +146,12 @@ impl Default for TunnelBounds {
 /// [`Tunnels`]. Name the hosts such a policy is for with [`Policy::only`].
 ///
 /// ```no_run
-/// use lunarlight_egress::{Hosts, Policy, Tunnels};
+/// use lunarlight_egress::{Admits, Hosts, Policy, Tunnels};
 /// use lunarlight_egress_tokio::TunnelProxy;
 ///
 /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// let policy = Policy::STANDARD.only(Hosts::new(["api.example.com"])?);
-/// let proxy = TunnelProxy::new(policy, Tunnels::https())?;
+/// let proxy = TunnelProxy::new(policy, Tunnels::https(Admits::Anyone))?;
 /// let listener = tokio::net::TcpListener::bind("127.0.0.1:3128").await?;
 /// // Until the process ends; an application that stops hands its signal over.
 /// let stop = std::future::pending();

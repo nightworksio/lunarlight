@@ -23,6 +23,10 @@
 //! to keep `CONNECT` to a set of known ports, since a tunnel to any port
 //! turns the proxy into a relay for mail, databases and whatever else
 //! listens. HTTPS's port is the one allowed unless the caller says others.
+//!
+//! Who may ask is said with the ports, by [`Admits`]: anyone, or whoever
+//! sends one of the logins it holds. A client without one is refused before
+//! its target is read, and told how to say who it is and nothing else.
 
 use std::collections::BTreeSet;
 
@@ -32,6 +36,7 @@ use lunarlight_said::{Message, Sentence};
 use lunarlight_socket::{Dial, NotADial};
 
 use crate::egress::Egress;
+use crate::login::Admits;
 use crate::messages;
 use crate::outward::Inward;
 use crate::resolver::Resolver;
@@ -46,16 +51,24 @@ const END: &[u8] = b"\r\n\r\n";
 /// The line end of HTTP/1.1, the one a head is read with.
 const LINE_END: &str = "\r\n";
 
+/// How a client that is not let in is asked who it is (RFC 9110, section
+/// 11.7.1): HTTP Basic, whose realm RFC 7617 has it name, and whose
+/// `charset` tells a client to write a login in UTF-8, as it is compared.
+const CHALLENGE: &str = "Proxy-Authenticate: Basic realm=\"proxy\", charset=\"UTF-8\"\r\n";
+
 /// The method that asks for a tunnel.
 const CONNECT: &str = "CONNECT";
 
 /// HTTPS's port, the one a tunnel goes to unless the caller allows others.
 const HTTPS: u16 = 443;
 
-/// The ports a tunnel may be opened to, and how long a request's head may
-/// be.
+/// Who may ask for a tunnel, the ports it may be opened to, and how long a
+/// request's head may be.
+///
+/// Its `Debug` shows no login.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tunnels {
+    admits: Admits,
     ports: BTreeSet<u16>,
     most: usize,
 }
@@ -74,19 +87,20 @@ impl Tunnels {
     /// the memory.
     pub const MOST_ALLOWED: usize = 64 * 1024;
 
-    /// Tunnels to HTTPS's port, 443, alone: what a service asks for to reach
-    /// a host over TLS of its own.
+    /// Tunnels to HTTPS's port, 443, alone, for those `admits` lets in: what
+    /// a service asks for to reach a host over TLS of its own.
     #[must_use]
-    pub fn https() -> Self {
-        Self::to([HTTPS])
+    pub fn https(admits: Admits) -> Self {
+        Self::to([HTTPS], admits)
     }
 
-    /// Tunnels to `ports` alone. No port at all lets no tunnel through:
-    /// a list that came out empty is a mistake, and reading it as any port
-    /// would open them all.
+    /// Tunnels to `ports` alone, for those `admits` lets in. No port at all
+    /// lets no tunnel through: a list that came out empty is a mistake, and
+    /// reading it as any port would open them all.
     #[must_use]
-    pub fn to(ports: impl IntoIterator<Item = u16>) -> Self {
+    pub fn to(ports: impl IntoIterator<Item = u16>, admits: Admits) -> Self {
         Self {
+            admits,
             ports: ports.into_iter().collect(),
             most: Self::MOST_HEAD,
         }
@@ -131,12 +145,17 @@ impl Tunnels {
     /// refuse them: nothing past the head is HTTP, so nothing is gained by
     /// reading a head two ways.
     ///
+    /// A client that is not let in is refused as soon as its head is known
+    /// to be a `CONNECT` of HTTP/1, before its target is read, so it learns
+    /// neither which ports are allowed nor anything the policy says.
+    ///
     /// # Errors
     ///
     /// Where the head is no request, longer than [`most`](Self::most),
-    /// of another version of HTTP, of another method, names no host and
-    /// port as `CONNECT` names them, or a port not allowed, has no `Host`
-    /// or two of them, or carries content, as [`Refused`] says.
+    /// of another version of HTTP, of another method, from a client that is
+    /// not let in, names no host and port as `CONNECT` names them, or a port
+    /// not allowed, has no `Host` or two of them, or carries content, as
+    /// [`Refused`] says.
     pub fn read(&self, received: &[u8]) -> Result<Option<Tunnel>, Refused> {
         let start = blank_lines(received);
         let Some(found) = received
@@ -166,6 +185,7 @@ impl Tunnels {
         if asked.method != CONNECT {
             return Err(Refused::Method);
         }
+        let fields = self.admits.admitted(fields).ok_or(Refused::Login)?;
         let dial = target(asked.target)?;
         hosted(&fields, asked.minor)?;
         let content = ["content-length", "transfer-encoding"];
@@ -338,8 +358,9 @@ impl Tunnel {
     }
 
     /// The head's fields, each value held as a secret unless its field is
-    /// known to carry none: a proxy that asks for a credential reads it
-    /// from `Proxy-Authorization` here.
+    /// known to carry none. A `Proxy-Authorization` is among them only where
+    /// [`Admits::Anyone`] let the client in: a login that was asked for was
+    /// read, and goes no further.
     #[must_use]
     pub const fn headers(&self) -> &Headers {
         &self.headers
@@ -401,6 +422,10 @@ pub enum Refused {
     Version,
     /// The method is not `CONNECT`.
     Method,
+    /// The client sent no login that is let in: none, two of them, one that
+    /// cannot be read, or another. Which of these it was is not said, nor
+    /// where it asked to go, which was not read.
+    Login,
     /// The target is not a host and a port alone, as `CONNECT` names them.
     Target,
     /// The target names no port, or one that is empty, 0 or past 65535.
@@ -456,6 +481,7 @@ impl Refused {
             Self::TooLong => "too_long",
             Self::Version => "version",
             Self::Method => "method",
+            Self::Login => "login",
             Self::Target => "target",
             Self::Port => "port",
             Self::Host(_) => "host",
@@ -471,8 +497,8 @@ impl Refused {
     /// The status it is answered with: `400` for a request written wrong,
     /// `403` for a tunnel that may not go where it asks, `502` where the
     /// host stands for nothing that can be reached, and `504` where it did
-    /// not answer in time; `405`, `408`, `431` and `505` as HTTP names
-    /// them.
+    /// not answer in time; `405`, `407`, `408`, `431` and `505` as HTTP
+    /// names them.
     #[must_use]
     pub const fn status(&self) -> u16 {
         match self {
@@ -495,6 +521,7 @@ impl Refused {
                 | Inward::Misdirected(_),
             ) => 403,
             Self::Method => 405,
+            Self::Login => 407,
             Self::Late => 408,
             Self::TooLong => 431,
             Self::Unreached | Self::Inward(Inward::Unresolved(_) | Inward::Nowhere) => 502,
@@ -504,18 +531,19 @@ impl Refused {
     }
 
     /// The answer to write, which closes the connection: its status, the
-    /// `Allow` a `405` names, and a body of plain text that says why.
+    /// `Allow` a `405` names or the `Proxy-Authenticate` a `407` does, and a
+    /// body of plain text that says why.
     #[must_use]
     pub fn answer(&self) -> Vec<u8> {
         let status = self.status();
-        let allow = if status == 405 {
-            "Allow: CONNECT\r\n"
-        } else {
-            ""
+        let instead = match status {
+            405 => "Allow: CONNECT\r\n",
+            407 => CHALLENGE,
+            _ => "",
         };
         let said = self.to_string();
         format!(
-            "HTTP/1.1 {status} {}\r\n{allow}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{said}",
+            "HTTP/1.1 {status} {}\r\n{instead}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{said}",
             reason(status),
             said.len()
         )
@@ -528,6 +556,7 @@ const fn reason(status: u16) -> &'static str {
     match status {
         403 => "Forbidden",
         405 => "Method Not Allowed",
+        407 => "Proxy Authentication Required",
         408 => "Request Timeout",
         431 => "Request Header Fields Too Large",
         502 => "Bad Gateway",
@@ -558,6 +587,7 @@ impl Refused {
             Self::TooLong => messages::tunnel_too_long(),
             Self::Version => messages::tunnel_version(),
             Self::Method => messages::tunnel_method(),
+            Self::Login => messages::tunnel_login(),
             Self::Target => messages::tunnel_target(),
             Self::Port => messages::tunnel_port(),
             Self::Host(why) => messages::tunnel_host(why),

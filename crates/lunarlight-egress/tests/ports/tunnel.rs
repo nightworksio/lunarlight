@@ -1,7 +1,7 @@
 //! A tunnel asked for with `CONNECT`, judged by the policy as a dial is.
 
 use lunarlight_egress::outward::Inward;
-use lunarlight_egress::{Egress, Hosts, Outward, Policy, Refused, Tunnel, Tunnels};
+use lunarlight_egress::{Admits, Egress, Hosts, Outward, Policy, Refused, Tunnel, Tunnels};
 use lunarlight_socket::{Dial, Dialer as _};
 use lunarlight_testkit::{FakeResolver, ScriptedDialer, ScriptedStream, answered};
 
@@ -10,7 +10,10 @@ use crate::shared::{OUT_V4, OUT_V6, at, ip};
 /// A request for a tunnel to `target`, as a client writes one.
 fn asked(target: &str) -> Tunnel {
     let head = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n");
-    Tunnels::https().read(head.as_bytes()).unwrap().unwrap()
+    Tunnels::https(Admits::Anyone)
+        .read(head.as_bytes())
+        .unwrap()
+        .unwrap()
 }
 
 /// What `policy` makes of the tunnel to `target`, with names looked up

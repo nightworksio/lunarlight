@@ -45,16 +45,20 @@
 //!   "policy", "names", "bound" }`, `signed` whether the handshake carries a
 //!   secret header, bound as `bound` says. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
 //!   is sent, and the addresses as a dial's.
-//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "policy", "names" }`:
-//!   the bytes a proxy received, as text, the ports a tunnel may go to,
-//!   and the most bytes of a head read, which may be left out for 8192.
+//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "logins", "policy",
+//!   "names" }`: the bytes a proxy received, as text, the ports a tunnel may
+//!   go to, the most bytes of a head read, which may be left out for 8192,
+//!   and the logins that are let in, each `{ "user", "password" }`, which may
+//!   be left out where nobody is asked who they are.
 //!   `expect` is `{ "ok": { "host", "port", "head", "addresses" } }`: the
 //!   host and the port the tunnel goes to, the bytes of the head, and the
 //!   addresses as a dial's; or `{ "ok": null }` where the head has not
 //!   ended and more is to be read. A refusal also names the `status` it is
 //!   answered with: `{ "error": <kind>, "status": <status> }`, the kind
-//!   one of a dial's or `head`, `too_long`, `version`, `method`, `target`,
-//!   `port`, `host`, `host_header`, `content` or `unlisted_port`.
+//!   one of a dial's or `head`, `too_long`, `version`, `method`, `login`,
+//!   `target`, `port`, `host`, `host_header`, `content` or `unlisted_port`.
+//!   One refused for its `login` had no name looked up. A tunnel opened for
+//!   a login holds no `Proxy-Authorization`.
 //! - `request/…`: `input` is `{ "url", "connect", "lookup", "policy",
 //!   "names" }`: a `GET` of `url`, sent through a policy whose `connect`
 //!   is the standard 10000 ms; `connect` the time in milliseconds its
@@ -142,7 +146,8 @@ mod runner {
     use lunarlight_clock::Timer as _;
     use lunarlight_egress::outward::{Inward, internal_ranges};
     use lunarlight_egress::{
-        Egress, Hosts, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout, Tunnels,
+        Admits, Egress, Hosts, Login, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout,
+        Tunnels,
     };
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Jar, Method, Request, Response, Scope,
@@ -210,6 +215,14 @@ mod runner {
         plain: bool,
     }
 
+    /// A login a proxy lets in.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Known {
+        user: String,
+        password: String,
+    }
+
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Tunnelled {
@@ -217,6 +230,8 @@ mod runner {
         ports: Vec<u16>,
         #[serde(default)]
         most: Option<usize>,
+        #[serde(default)]
+        logins: Option<Vec<Known>>,
         policy: Judged,
         names: BTreeMap<String, Answer>,
     }
@@ -508,7 +523,14 @@ mod runner {
 
     fn tunnel(given: Json) -> Json {
         let given: Tunnelled = serde_json::from_value(given).unwrap();
-        let mut tunnels = Tunnels::to(given.ports);
+        let asked = given.logins.is_some();
+        let admits = given.logins.map_or(Admits::Anyone, |logins| {
+            let login = |known: Known| {
+                Login::new(Secret::new(known.user), Secret::new(known.password)).unwrap()
+            };
+            Admits::Logins(logins.into_iter().map(login).collect())
+        });
+        let mut tunnels = Tunnels::to(given.ports, admits);
         if let Some(most) = given.most {
             tunnels = tunnels.within(most);
         }
@@ -519,12 +541,16 @@ mod runner {
             Err(refused) => Err(refused),
         };
         match judged {
-            Ok(tunnel) => json!({ "ok": {
-                "host": tunnel.dial().host(),
-                "port": tunnel.dial().port(),
-                "head": tunnel.head(),
-                "addresses": shown(tunnel.dial().addresses.clone()),
-            } }),
+            Ok(tunnel) => {
+                let carried = tunnel.headers().get("proxy-authorization");
+                assert!(!asked || carried.is_none(), "a login goes no further");
+                json!({ "ok": {
+                    "host": tunnel.dial().host(),
+                    "port": tunnel.dial().port(),
+                    "head": tunnel.head(),
+                    "addresses": shown(tunnel.dial().addresses.clone()),
+                } })
+            }
             Err(why) => json!({ "error": why.kind(), "status": why.status() }),
         }
     }

@@ -12,6 +12,10 @@
 //! for here, or refused by the policy's own kind with the status that kind
 //! is answered with, and refused as the host's own wherever its host is
 //! written as the address the policy names so, in any spelling.
+//!
+//! Where a login is asked for, a tunnel is read only from a head that sent
+//! it and that reads the same where nobody is asked, and holds no
+//! `Proxy-Authorization`; a refusal for it says neither a port nor a host.
 
 #![no_main]
 
@@ -19,7 +23,10 @@ use std::future::{Future, ready};
 use std::net::{IpAddr, Ipv4Addr};
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_egress::{Egress, Policy, Refused, Resolver, Tunnels, Unresolved};
+use lunarlight_egress::{
+    Admits, Egress, Login, Policy, Refused, Resolver, Tunnel, Tunnels, Unresolved,
+};
+use lunarlight_secret::Secret;
 
 /// An address out on the internet, which every name stands for here.
 const OUTSIDE: IpAddr = IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1));
@@ -53,11 +60,46 @@ fn answered(refused: &Refused) {
         answer.contains("Allow: CONNECT\r\n"),
         refused.status() == 405
     );
+    assert_eq!(
+        answer.contains("Proxy-Authenticate: Basic "),
+        refused.status() == 407
+    );
+}
+
+/// The login that is asked for, and what HTTP Basic writes it as.
+const LOGIN: (&str, &str) = ("user", "word");
+const SENT: &str = "dXNlcjp3b3Jk";
+
+/// Holds what is read of `data` where a login is asked for to what is read
+/// where nobody is.
+fn asked(data: &[u8]) {
+    let secret = |text: &str| Secret::new(text.to_owned());
+    let login = Login::new(secret(LOGIN.0), secret(LOGIN.1)).expect("a login");
+    let known = Tunnels::https(Admits::Logins(vec![login])).read(data);
+    let anyone = Tunnels::https(Admits::Anyone).read(data);
+    let place = |tunnel: &Tunnel| (tunnel.dial().clone(), tunnel.head());
+    match &known {
+        Ok(Some(tunnel)) => {
+            let sent = data.windows(SENT.len()).any(|part| part == SENT.as_bytes());
+            assert!(sent, "let in without the login");
+            assert!(tunnel.headers().get("proxy-authorization").is_none());
+            let anyone = anyone.expect("a tunnel").expect("a whole head");
+            assert_eq!(place(tunnel), place(&anyone));
+        }
+        Err(Refused::Login) => {
+            // Whatever is wrong with what comes after it is not told.
+            let early = |kind| ["head", "too_long", "version", "method"].contains(&kind);
+            assert!(!anyone.is_err_and(|refused| early(refused.kind())));
+            answered(&Refused::Login);
+        }
+        same => assert_eq!(*same, anyone),
+    }
 }
 
 fuzz_target!(|data: &[u8]| {
-    let small = Tunnels::to([443, 8443]).within(64);
-    for tunnels in [Tunnels::https(), small] {
+    asked(data);
+    let small = Tunnels::to([443, 8443], Admits::Anyone).within(64);
+    for tunnels in [Tunnels::https(Admits::Anyone), small] {
         match tunnels.read(data) {
             Ok(None) => assert!(data.len() < tunnels.most(), "a head past the most waits"),
             Ok(Some(tunnel)) => {

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lunarlight_egress::{
-    Hosts, OPENED, OneLabel, Outward, Policy, Resolver, Timeout, Tunnels, Unresolved,
+    Admits, Hosts, OPENED, OneLabel, Outward, Policy, Resolver, Timeout, Tunnels, Unresolved,
 };
 use lunarlight_egress_tokio::{
     BuildError, PerClient, TunnelBounds, TunnelHow, TunnelNote, TunnelProxy,
@@ -70,7 +70,8 @@ impl Running {
         port: u16,
         bounds: TunnelBounds,
     ) -> Self {
-        let proxy = TunnelProxy::resolving(resolver, policy, Tunnels::to([port])).unwrap();
+        let proxy =
+            TunnelProxy::resolving(resolver, policy, Tunnels::to([port], Admits::Anyone)).unwrap();
         let (listener, _) = bound().await;
         let at = listener.local_addr().unwrap();
         let (stop, stopped) = oneshot::channel();
@@ -387,9 +388,9 @@ async fn a_proxy_with_no_place_left_stops_all_the_same() {
 #[test]
 fn a_policy_that_cannot_be_kept_makes_no_proxy() {
     let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
-    let refused = TunnelProxy::new(unchecked, Tunnels::https()).err();
+    let refused = TunnelProxy::new(unchecked, Tunnels::https(Admits::Anyone)).err();
     assert_eq!(refused, Some(BuildError::Unchecked));
-    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https()).unwrap();
+    let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https(Admits::Anyone)).unwrap();
     let shown = format!("{proxy:?}");
     assert!(
         shown.contains("TunnelBounds") && shown.contains("443"),

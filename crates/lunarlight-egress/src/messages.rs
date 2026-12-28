@@ -190,6 +190,26 @@ pub(crate) const fn proxy_user() -> Sentence<'static> {
     Sentence::plain("egress.proxy.user", "its user cannot be sent")
 }
 
+/// A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message.
+pub(crate) const fn login_no_user() -> Sentence<'static> {
+    Sentence::plain("egress.login.no_user", "its user is empty")
+}
+
+/// A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message.
+pub(crate) const fn login_no_password() -> Sentence<'static> {
+    Sentence::plain("egress.login.no_password", "its password is empty")
+}
+
+/// A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message. A colon is the character between the user and the password when they are sent.
+pub(crate) const fn login_colon() -> Sentence<'static> {
+    Sentence::plain("egress.login.colon", "its user holds a colon, which ends a user")
+}
+
+/// A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message. A control character is one with no sign of its own, such as a tab.
+pub(crate) const fn login_control() -> Sentence<'static> {
+    Sentence::plain("egress.login.control", "its user or its password holds a control character")
+}
+
 /// A pin is the hash of a certificate a service may show.
 pub(crate) fn pins_too_large(limit: impl Into<Whole>) -> Sentence<'static> {
     let limit: Whole = limit.into();
@@ -249,6 +269,11 @@ pub(crate) const fn tunnel_version() -> Message<'static> {
 /// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`.
 pub(crate) const fn tunnel_method() -> Message<'static> {
     Message::plain("egress.tunnel.method", "only CONNECT is answered here")
+}
+
+/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. A login is a user and a password.
+pub(crate) const fn tunnel_login() -> Message<'static> {
+    Message::plain("egress.tunnel.login", "the request carries no login that is let in here")
 }
 
 /// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The target is where it is to go.

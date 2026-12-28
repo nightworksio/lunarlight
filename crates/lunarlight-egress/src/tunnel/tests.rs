@@ -6,9 +6,14 @@ use lunarlight_secret::{Secret, SecretText};
 use super::*;
 use crate::resolver::Unresolved;
 
+/// HTTPS's tunnels, for whoever asks.
+fn https() -> Tunnels {
+    Tunnels::https(Admits::Anyone)
+}
+
 /// What HTTPS's tunnels make of `head`.
 fn read(head: &str) -> Result<Option<Tunnel>, Refused> {
-    Tunnels::https().read(head.as_bytes())
+    https().read(head.as_bytes())
 }
 
 /// The refusal of a secret bound to another host.
@@ -42,7 +47,7 @@ fn a_tunnel_to_a_hosts_port_443_is_read_with_where_its_head_ends() {
         Some("api.out-there:443")
     );
     let hello = [head.as_bytes(), b"\x16\x03\x01 hello"].concat();
-    let tunnel = Tunnels::https().read(&hello).unwrap().unwrap();
+    let tunnel = https().read(&hello).unwrap().unwrap();
     assert_eq!(tunnel.head(), head.len(), "what follows is the tunnel's");
 }
 
@@ -94,18 +99,18 @@ fn a_head_not_ended_yet_asks_for_more() {
 #[test]
 fn a_head_longer_than_allowed_is_refused_whether_or_not_it_ended() {
     let head = "CONNECT api.out-there:443 HTTP/1.0\r\n\r\n";
-    let fits = Tunnels::https().within(head.len());
+    let fits = https().within(head.len());
     assert!(fits.read(head.as_bytes()).unwrap().is_some());
-    let short = Tunnels::https().within(head.len() - 1);
+    let short = https().within(head.len() - 1);
     assert_eq!(short.read(head.as_bytes()), Err(Refused::TooLong));
     let unended = &head.as_bytes()[..head.len() - 1];
     assert_eq!(short.read(unended), Err(Refused::TooLong));
     let waiting = &head.as_bytes()[..head.len() - 2];
     assert_eq!(short.read(waiting), Ok(None));
     let filling = [b'a'; Tunnels::MOST_HEAD];
-    assert_eq!(Tunnels::https().read(&filling), Err(Refused::TooLong));
-    assert_eq!(Tunnels::https().read(&filling[1..]), Ok(None));
-    assert_eq!(Tunnels::https().most(), 8 * 1024);
+    assert_eq!(https().read(&filling), Err(Refused::TooLong));
+    assert_eq!(https().read(&filling[1..]), Ok(None));
+    assert_eq!(https().most(), 8 * 1024);
     assert_eq!(short.most(), head.len() - 1);
 }
 
@@ -113,11 +118,11 @@ fn a_head_longer_than_allowed_is_refused_whether_or_not_it_ended() {
 fn a_head_is_read_to_no_more_than_the_most_allowed() {
     assert_eq!(Tunnels::MOST_ALLOWED, 64 * 1024);
     for most in [Tunnels::MOST_ALLOWED, Tunnels::MOST_ALLOWED + 1, usize::MAX] {
-        let tunnels = Tunnels::https().within(most);
+        let tunnels = https().within(most);
         assert_eq!(tunnels.most(), Tunnels::MOST_ALLOWED, "{most}");
     }
     let filling = vec![b'a'; Tunnels::MOST_ALLOWED];
-    let tunnels = Tunnels::https().within(usize::MAX);
+    let tunnels = https().within(usize::MAX);
     assert_eq!(tunnels.read(&filling), Err(Refused::TooLong));
     assert_eq!(tunnels.read(&filling[1..]), Ok(None));
 }
@@ -145,7 +150,7 @@ fn a_head_that_is_no_http_1_request_is_refused() {
         assert_eq!(read(head).err(), Some(Refused::Head), "{head:?}");
     }
     let unread = b"CONNECT api.out-there:443 HTTP/1.0\r\nX: \xff\r\n\r\n";
-    assert_eq!(Tunnels::https().read(unread), Err(Refused::Head));
+    assert_eq!(https().read(unread), Err(Refused::Head));
 }
 
 #[test]
@@ -251,17 +256,17 @@ fn unlisted(port: u16) -> Refused {
 fn a_tunnel_goes_only_to_a_port_allowed() {
     let head = "CONNECT api.out-there:25 HTTP/1.0\r\n\r\n";
     assert_eq!(refused(head), "unlisted_port");
-    let mail = Tunnels::to([25, 587]);
+    let mail = Tunnels::to([25, 587], Admits::Anyone);
     assert_eq!(
         mail.read(head.as_bytes()).unwrap().unwrap().dial().port(),
         25
     );
     assert_eq!(mail.ports().collect::<Vec<_>>(), [25, 587]);
-    let https = "CONNECT api.out-there:443 HTTP/1.0\r\n\r\n";
-    assert_eq!(mail.read(https.as_bytes()).unwrap_err(), unlisted(443));
-    let none = Tunnels::to([]);
-    assert_eq!(none.read(https.as_bytes()), Err(unlisted(443)));
-    assert_eq!(Tunnels::https().ports().collect::<Vec<_>>(), [443]);
+    let head = "CONNECT api.out-there:443 HTTP/1.0\r\n\r\n";
+    assert_eq!(mail.read(head.as_bytes()).unwrap_err(), unlisted(443));
+    let none = Tunnels::to([], Admits::Anyone);
+    assert_eq!(none.read(head.as_bytes()), Err(unlisted(443)));
+    assert_eq!(https().ports().collect::<Vec<_>>(), [443]);
 }
 
 #[test]
@@ -272,6 +277,22 @@ fn the_faults_are_found_in_the_order_a_head_is_read() {
     // The version before the method, the method before the target.
     assert_eq!(refused("GET api.out-there HTTP/2.0\r\n\r\n"), "version");
     assert_eq!(refused("GET api.out-there HTTP/1.1\r\n\r\n"), "method");
+    // Who asks before the target and all that comes after it, so a client
+    // that is not let in learns nothing of what is allowed.
+    let asking = Tunnels::https(Admits::Logins(Vec::new()));
+    for (head, kind) in [
+        ("GET / HTTP/2.0\r\nHost : x\r\n\r\n", "head"),
+        ("GET api.out-there HTTP/2.0\r\n\r\n", "version"),
+        ("GET api.out-there HTTP/1.1\r\n\r\n", "method"),
+        ("CONNECT api.out-there HTTP/1.1\r\n\r\n", "login"),
+        ("CONNECT user@api.out-there:443 HTTP/1.0\r\n\r\n", "login"),
+        ("CONNECT api.out-there:443 HTTP/1.1\r\n\r\n", "login"),
+        ("CONNECT api.out-there:25 HTTP/1.0\r\n\r\n", "login"),
+        ("CONNECT api.out-there:443 HTTP/1.0\r\n\r\n", "login"),
+    ] {
+        let refused = asking.read(head.as_bytes()).unwrap_err();
+        assert_eq!(refused.kind(), kind, "{head:?}");
+    }
     // The target before the Host, the Host before content, and content
     // before the port.
     let target = "CONNECT api.out-there HTTP/1.1\r\n\r\n";
@@ -295,6 +316,7 @@ fn each_refusal_has_its_kind_and_status() {
         (Refused::TooLong, "too_long", 431),
         (Refused::Version, "version", 505),
         (Refused::Method, "method", 405),
+        (Refused::Login, "login", 407),
         (Refused::Target, "target", 400),
         (Refused::Port, "port", 400),
         (Refused::Host(host), "host", 400),
@@ -344,6 +366,11 @@ fn an_answer_says_its_status_and_why_and_closes_the_connection() {
         answer,
         "HTTP/1.1 405 Method Not Allowed\r\nAllow: CONNECT\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 29\r\nConnection: close\r\n\r\nonly CONNECT is answered here"
     );
+    let answer = String::from_utf8(Refused::Login.answer()).unwrap();
+    assert_eq!(
+        answer,
+        "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"proxy\", charset=\"UTF-8\"\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 48\r\nConnection: close\r\n\r\nthe request carries no login that is let in here"
+    );
     for (refusal, line) in [
         (Refused::Head, "HTTP/1.1 400 Bad Request\r\n"),
         (Refused::Late, "HTTP/1.1 408 Request Timeout\r\n"),
@@ -361,6 +388,7 @@ fn an_answer_says_its_status_and_why_and_closes_the_connection() {
         let answer = String::from_utf8(refusal.answer()).unwrap();
         assert!(answer.starts_with(line), "{answer}");
         assert!(!answer.contains("Allow:"), "{answer}");
+        assert!(!answer.contains("Proxy-Authenticate:"), "{answer}");
         let said = refusal.to_string();
         assert!(answer.ends_with(&format!("\r\n\r\n{said}")), "{answer}");
         let length = format!("Content-Length: {}\r\n", said.len());
@@ -413,6 +441,10 @@ fn each_refusal_says_what_is_wrong_and_never_what_the_head_says() {
         (Refused::Late, "the request's head did not arrive in time"),
         (Refused::TooLong, "the request's head is too long"),
         (Refused::Version, "only HTTP/1 asks for a tunnel here"),
+        (
+            Refused::Login,
+            "the request carries no login that is let in here",
+        ),
         (Refused::Target, "the target is not a host and a port alone"),
         (
             Refused::Port,

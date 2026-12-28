@@ -151,6 +151,24 @@ message = "its user would be sent in the clear, so it is reached over https or t
 note = "A proxy is a server requests go through. It stands within a message. The user is who logs in to it."
 message = "its user cannot be sent"
 
+# What is wrong with a login a proxy is told to let in.
+
+[login.no_user]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message."
+message = "its user is empty"
+
+[login.no_password]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message."
+message = "its password is empty"
+
+[login.colon]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message. A colon is the character between the user and the password when they are sent."
+message = "its user holds a colon, which ends a user"
+
+[login.control]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in. It stands within a message. A control character is one with no sign of its own, such as a tab."
+message = "its user or its password holds a control character"
+
 # What is wrong with a list of pins.
 
 [pins.too_large]
@@ -200,6 +218,10 @@ message = "only HTTP/1 asks for a tunnel here"
 [tunnel.method]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
 message = "only CONNECT is answered here"
+
+[tunnel.login]
+note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. A login is a user and a password."
+message = "the request carries no login that is let in here"
 
 [tunnel.target]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The target is where it is to go."
@@ -400,6 +422,23 @@ message = "Reach the proxy at an https URL, take the user out of its URL, or let
 note = "A proxy is a server requests go through. The user is who logs in to it."
 message = "Write the user without a colon, and the user and the password without control characters."
 
+[explained.login.what]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in. The reason is one of the messages under `login`."
+message = "The login is not taken: {$reason}."
+arguments.reason = { kind = "message", shown = "public" }
+
+[explained.login.means]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in."
+message = "Nobody is let in by it."
+
+[explained.login.filled]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in."
+message = "Give the login a user and a password."
+
+[explained.login.sendable]
+note = "A login is a user and a password, by which a client of this program's own proxy is let in."
+message = "Write the user without a colon, and the user and the password without control characters."
+
 [explained.pins.what]
 note = "A pin is the hash of a certificate a service may show. The reason is one of the messages under `pins`."
 message = "The pins are not read: {$reason}."
@@ -437,6 +476,10 @@ message = "No tunnel was opened, so nothing passed through it."
 [explained.tunnel.ask]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The target is where it is to go."
 message = "Ask with a CONNECT request of HTTP/1 whose target is a host and a port alone, such as api.example:443."
+
+[explained.tunnel.login]
+note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. `Proxy-Authorization` is a field of a request, and HTTP Basic the way a user and a password are written in it."
+message = "Send a Proxy-Authorization of HTTP Basic, with a user and a password the proxy lets in."
 
 [explained.tunnel.cut]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The head is the first lines of a request."
