@@ -12,7 +12,9 @@
 //! - [`AppAuth`], through which an application admits bearer tokens,
 //!   `app.bearers(bearers, verifier, clock, sessions, kv)`, access keys,
 //!   `app.access_keys(keys, kv, clock)`, and sessions,
-//!   `app.sessions(sessions, kv, clock)`. It puts what each request it
+//!   `app.sessions(sessions, kv, clock)`, or
+//!   `app.irrevocable_sessions(sessions, sealer, clock)` where no store of the
+//!   application's promises a current read. It puts what each request it
 //!   routes carries beside it, on every host alike: an extractor reads what
 //!   a request holds and does not wait, so what has to wait for the store
 //!   or a verifier is done before the handler runs.

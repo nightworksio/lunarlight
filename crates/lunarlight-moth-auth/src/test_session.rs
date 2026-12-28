@@ -90,6 +90,14 @@ impl TestSession {
     }
 }
 
+/// A session the test began itself, such as one its cookie alone holds, which
+/// `IrrevocableSessions::start` answers.
+impl From<Started> for TestSession {
+    fn from(started: Started) -> Self {
+        Self(started)
+    }
+}
+
 /// The session's cookie, as a browser carries it back beside what cookies
 /// the request has.
 impl Actor for TestSession {

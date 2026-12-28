@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use http::request::Parts;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{DynVerifier, Verifier};
+use lunarlight_crypto::{DynSealer, DynVerifier, Sealer, Verifier};
 #[cfg(feature = "schedule")]
 use lunarlight_moth::JobError;
 #[cfg(feature = "oauth")]
@@ -22,7 +22,7 @@ use lunarlight_moth::{Admission, App, Hold, mark_admitted};
 use lunarlight_schedule::Schedule;
 #[cfg(feature = "access-key")]
 use lunarlight_signin::AccessKeys;
-use lunarlight_signin::{Bearers, Outbox, Sessions, SignInRefusal};
+use lunarlight_signin::{Bearers, IrrevocableSessions, Outbox, Sessions, SignInRefusal};
 #[cfg(feature = "schedule")]
 use lunarlight_store::PageSize;
 use lunarlight_store::{Current, CurrentKv, Kv};
@@ -159,6 +159,48 @@ pub trait AppAuth: Sized {
     fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
     where
         K: Kv + Current + Send + 'static,
+        T: Clock + Send + 'static;
+
+    /// The application, reading the session of each request it routes out of
+    /// the cookie that holds it, as `sessions` says, opened through `sealer`
+    /// at the time `clock` reads, with no store asked: for an application
+    /// that has none [`AppAuth::sessions`] takes.
+    ///
+    /// What it gives up is in its name. Nobody can end one of these sessions
+    /// before its time is up, not by a sign-out and not for an account that
+    /// was closed, as [`IrrevocableSessions`] says. An application that has a
+    /// store that is `Current` takes [`AppAuth::sessions`] instead.
+    ///
+    /// A handler takes a [`Session`](crate::Session), a
+    /// [`MaybeSession`](crate::MaybeSession) and a
+    /// [`SameOrigin`](crate::SameOrigin) as it does of sessions in a store,
+    /// and the application admits sessions one way: of this and
+    /// [`AppAuth::sessions`], the later call replaces the first.
+    ///
+    /// ```
+    /// use lunarlight_crypto::SharedKey;
+    /// use lunarlight_crypto_rustcrypto::RustCrypto;
+    /// use lunarlight_moth::App;
+    /// use lunarlight_moth_auth::{AppAuth, Session};
+    /// use lunarlight_rand::Undrawn;
+    /// use lunarlight_secret::Secret;
+    /// use lunarlight_signin::{CookieKeys, IrrevocableSessions};
+    /// use lunarlight_testkit::FakeClock;
+    ///
+    /// let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
+    /// let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
+    /// let app = App::new(())
+    ///     .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), FakeClock::default())
+    ///     .get("/me", |session: Session| async move {
+    ///         session.subject().to_owned()
+    ///     })?;
+    /// # drop(app);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    fn irrevocable_sessions<S, T>(self, sessions: IrrevocableSessions, sealer: S, clock: T) -> Self
+    where
+        S: Sealer + Send + 'static,
         T: Clock + Send + 'static;
 
     /// The application, checking the access token of each request it routes
@@ -336,6 +378,14 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         self.admitting(SessionAdmission::new(sessions, kv, clock))
     }
 
+    fn irrevocable_sessions<S, T>(self, sessions: IrrevocableSessions, sealer: S, clock: T) -> Self
+    where
+        S: Sealer + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        self.admitting(SessionAdmission::irrevocable(sessions, sealer, clock))
+    }
+
     #[cfg(feature = "oauth")]
     fn access_tokens(self, access: ApiAccess) -> Result<Self, RouteError> {
         access.mounted(self)
@@ -443,11 +493,17 @@ impl Ports {
     }
 }
 
-/// The admission of sessions, of one type whatever its ports, as the
-/// admission of bearer tokens is.
-pub(crate) struct SessionAdmission {
-    sessions: Sessions,
-    ports: Ports,
+/// The admission of sessions, of one type whatever its ports and wherever
+/// they are held, as the admission of bearer tokens is.
+pub(crate) enum SessionAdmission {
+    /// Sessions a store keeps.
+    Kept(Sessions, Ports),
+    /// Sessions their cookie alone holds, what opens it, and the clock.
+    Irrevocable(
+        IrrevocableSessions,
+        Box<dyn DynSealer + Send>,
+        Box<dyn Clock + Send>,
+    ),
 }
 
 impl SessionAdmission {
@@ -457,17 +513,29 @@ impl SessionAdmission {
         K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
-        Self {
-            sessions,
-            ports: Ports::new(kv, clock),
-        }
+        Self::Kept(sessions, Ports::new(kv, clock))
+    }
+
+    /// The admission of the sessions `sessions` opens through `sealer`, by
+    /// `clock`.
+    pub(crate) fn irrevocable<S, T>(sessions: IrrevocableSessions, sealer: S, clock: T) -> Self
+    where
+        S: Sealer + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        Self::Irrevocable(sessions, Box::new(sealer), Box::new(clock))
     }
 }
 
 impl Admission for SessionAdmission {
     async fn admit(&self, request: &mut Parts) {
-        let (kv, clock) = (&self.ports.kv, &*self.ports.clock);
-        let found = self.sessions.load(kv, clock, &request.headers).await;
+        let headers = &request.headers;
+        let found = match self {
+            Self::Kept(sessions, ports) => sessions.load(&ports.kv, &*ports.clock, headers).await,
+            Self::Irrevocable(sessions, sealer, clock) => {
+                sessions.load(&**sealer, &**clock, headers).await
+            }
+        };
         // A page anyone may see is answered whatever the cookie was, so a
         // refusal is put beside the request and refuses nothing here.
         let found = found.and_then(|session| session.ok_or(SignInRefusal::NoSession));

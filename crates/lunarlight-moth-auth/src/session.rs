@@ -1,5 +1,5 @@
 //! The session a handler takes: the one its request carried, as its
-//! admission found it in the store.
+//! admission found it in the store or in its cookie.
 
 use std::convert::Infallible;
 use std::ops::Deref;
@@ -15,15 +15,17 @@ use crate::refused::AuthRefusal;
 /// What setting the refusal of a session nothing admitted names.
 const UNADMITTED: &str = "admission of sessions";
 
-/// The session a request carries, as [`AppAuth::sessions`] found it: the
-/// `Session` of `lunarlight-signin`, which it stands for wherever one is
-/// read or handed to the engine.
+/// The session a request carries, as [`AppAuth::sessions`] or
+/// [`AppAuth::irrevocable_sessions`] found it: the `Session` of
+/// `lunarlight-signin`, which it stands for wherever one is read or handed to
+/// the engine.
 ///
 /// A handler takes it as an argument; a request that carries none, or one
 /// whose cookie was refused, is answered with the refusal in the handler's
 /// place, as one of an application that admits no session is.
 ///
 /// [`AppAuth::sessions`]: crate::AppAuth::sessions
+/// [`AppAuth::irrevocable_sessions`]: crate::AppAuth::irrevocable_sessions
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Session(lunarlight_signin::Session);
 
@@ -78,8 +80,8 @@ impl<C> Extract<C> for Session {
     }
 }
 
-/// The session a request carries, where it carries one the store holds:
-/// for a page anyone may see, which shows more to whoever is signed in. A
+/// The session a request carries, where it carries one that stands: for a
+/// page anyone may see, which shows more to whoever is signed in. A
 /// cookie that names no session is no session here.
 ///
 /// An application that admits no session has none to show more to, so one

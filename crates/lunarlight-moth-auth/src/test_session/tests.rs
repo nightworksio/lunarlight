@@ -156,3 +156,12 @@ fn it_shows_its_session_and_nothing_of_its_cookie() {
         "{shown}"
     );
 }
+
+#[test]
+fn a_session_a_test_began_itself_acts_as_whose_it_is() {
+    let ports = Ports::seeded(1);
+    let host = host(&ports, Sessions::new());
+    let account = TestSession::from(ports.started(&Sessions::new(), "account-7"));
+    let asked = host.get("/me").acting(&account).answer().unwrap();
+    asked.status(200).unwrap().text("account-7").unwrap();
+}

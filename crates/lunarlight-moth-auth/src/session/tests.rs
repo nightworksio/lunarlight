@@ -1,30 +1,36 @@
 use std::time::Duration;
 
 use http::{HeaderMap, HeaderValue, StatusCode};
+use lunarlight_crypto::SharedKey;
 use lunarlight_moth::{Admission as _, App};
-use lunarlight_signin::Sessions;
+use lunarlight_secret::Secret;
+use lunarlight_signin::{CookieKeys, IrrevocableSessions, Sessions, Started};
 use lunarlight_store::Kv as _;
 
 use super::*;
 use crate::AppAuth;
-use crate::testing::{Ports, body, browser, get, getting, run};
+use crate::testing::{Ports, body, browser, crypto, get, getting, run};
 
 /// The application of the tests that take a session by its extractors,
 /// admitting each request's session by `sessions` over `ports`.
 fn app(ports: &Ports, sessions: &Sessions) -> App<()> {
-    App::new(())
-        .sessions(sessions.clone(), Arc::clone(&ports.kv), ports.clock.clone())
-        .get("/me", |session: Session| async move {
-            session.subject().to_owned()
-        })
-        .unwrap()
-        .get("/", |MaybeSession(session): MaybeSession| async move {
-            session.map_or_else(
-                || "anyone".to_owned(),
-                |session| session.subject().to_owned(),
-            )
-        })
-        .unwrap()
+    let app = App::new(()).sessions(sessions.clone(), Arc::clone(&ports.kv), ports.clock.clone());
+    routed(app)
+}
+
+/// `app`, with a page for whoever is signed in and one for anyone.
+fn routed(app: App<()>) -> App<()> {
+    app.get("/me", |session: Session| async move {
+        session.subject().to_owned()
+    })
+    .unwrap()
+    .get("/", |MaybeSession(session): MaybeSession| async move {
+        session.map_or_else(
+            || "anyone".to_owned(),
+            |session| session.subject().to_owned(),
+        )
+    })
+    .unwrap()
 }
 
 /// What `app` answers a `GET` of `path` with `headers`, and its status.
@@ -128,4 +134,55 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
         failed: lunarlight_store::FailedKind::Unavailable,
     };
     assert_eq!(answer(Some(Err(down))), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+/// Sessions their cookie alone holds, lasting ten minutes.
+fn irrevocable() -> IrrevocableSessions {
+    let key = SharedKey::new(Secret::new(vec![3; 32])).unwrap();
+    let sessions = IrrevocableSessions::new(CookieKeys::new(key).unwrap());
+    sessions.lasts(Duration::from_mins(10)).unwrap()
+}
+
+/// One of them begun for `account-7`.
+fn held(ports: &Ports) -> Started {
+    let (sessions, sealer) = (irrevocable(), crypto());
+    let begun = sessions.start(&sealer, &ports.random, &ports.clock, "account-7", None);
+    run(begun).unwrap()
+}
+
+#[test]
+fn a_handler_takes_a_session_its_cookie_holds_as_it_takes_one_in_a_store() {
+    let ports = Ports::seeded(1);
+    let clock = ports.clock.clone();
+    let app = App::new(()).irrevocable_sessions(irrevocable(), crypto(), clock);
+    let app = routed(app);
+    let browser = browser(&held(&ports));
+    let signed_in = (StatusCode::OK, "account-7".to_owned());
+    assert_eq!(asked(&app, "/me", &browser), signed_in);
+    assert_eq!(asked(&app, "/", &browser), signed_in);
+    let theirs = get(&app, "/me", browser.clone());
+    assert_eq!(theirs.headers()["cache-control"], "private, no-store");
+    let none = HeaderMap::new();
+    assert_eq!(asked(&app, "/me", &none).0, StatusCode::UNAUTHORIZED);
+    assert_eq!(asked(&app, "/", &none).1, "anyone");
+    ports.later(600);
+    assert_eq!(asked(&app, "/me", &browser).0, StatusCode::UNAUTHORIZED);
+    assert_eq!(asked(&app, "/", &browser).1, "anyone");
+    assert_eq!(run(ports.kv.list(&[])).unwrap(), [], "no store was asked");
+}
+
+#[test]
+fn an_application_admits_sessions_one_way_the_later_one() {
+    let ports = Ports::seeded(1);
+    let (kv, clock) = (Arc::clone(&ports.kv), ports.clock.clone());
+    let kept = browser(&ports.started(&Sessions::new(), "account-7"));
+    let held = browser(&held(&ports));
+    let first = App::new(()).irrevocable_sessions(irrevocable(), crypto(), clock.clone());
+    let stored = routed(first.sessions(Sessions::new(), Arc::clone(&kv), clock.clone()));
+    assert_eq!(asked(&stored, "/me", &kept).0, StatusCode::OK);
+    assert_eq!(asked(&stored, "/me", &held).0, StatusCode::UNAUTHORIZED);
+    let first = App::new(()).sessions(Sessions::new(), kv, clock.clone());
+    let carried = routed(first.irrevocable_sessions(irrevocable(), crypto(), clock));
+    assert_eq!(asked(&carried, "/me", &held).0, StatusCode::OK);
+    assert_eq!(asked(&carried, "/me", &kept).0, StatusCode::UNAUTHORIZED);
 }

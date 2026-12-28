@@ -7,6 +7,8 @@ use super::*;
 use crate::testing::{Ports, bearers, bearing, browser, crypto, get, run};
 use crate::{Bearer, MaybeSession, Session};
 
+#[cfg(feature = "oauth")]
+mod irrevocable;
 mod second_factor;
 #[cfg(feature = "schedule")]
 mod sweeping;
