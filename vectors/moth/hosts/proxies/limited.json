@@ -57,7 +57,8 @@
           "ratelimit-policy"
         ]
       }
-    ]
+    ],
+    "needs": "client"
   },
   "expect": {
     "ok": [

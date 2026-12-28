@@ -59,7 +59,8 @@
           "set-cookie"
         ]
       }
-    ]
+    ],
+    "needs": "client"
   },
   "expect": {
     "ok": [

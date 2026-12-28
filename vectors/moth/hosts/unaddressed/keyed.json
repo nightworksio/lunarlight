@@ -1,0 +1,31 @@
+{
+  "component": "moth",
+  "case": "hosts/unaddressed/keyed",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "again"
+          ]
+        ],
+        "body": "5 EUR"
+      }
+    ],
+    "needs": "no-client"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "idempotency_key_callerless"
+      }
+    ]
+  }
+}

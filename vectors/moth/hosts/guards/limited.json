@@ -15,7 +15,8 @@
         "method": "GET",
         "path": "/limited"
       }
-    ]
+    ],
+    "needs": "client"
   },
   "expect": {
     "ok": [

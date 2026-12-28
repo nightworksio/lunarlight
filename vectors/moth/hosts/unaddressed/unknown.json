@@ -1,0 +1,35 @@
+{
+  "component": "moth",
+  "case": "hosts/unaddressed/unknown",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/peer"
+      },
+      {
+        "method": "GET",
+        "path": "/client"
+      }
+    ],
+    "needs": "no-client"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "unknown"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      }
+    ]
+  }
+}

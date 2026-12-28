@@ -36,7 +36,8 @@
           "strict-transport-security"
         ]
       }
-    ]
+    ],
+    "needs": "client"
   },
   "expect": {
     "ok": [

@@ -33,7 +33,8 @@
           ]
         ]
       }
-    ]
+    ],
+    "needs": "client"
   },
   "expect": {
     "ok": [
