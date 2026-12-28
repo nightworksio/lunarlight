@@ -38,7 +38,25 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   prefix and its key with a `.` between them, which `read` reads back. The
   port cuts a page from `keys`, in the order of the keys' parts; `SqlKv`
   reads the names after the cursor's, one more than the page holds, and
-  `Sealed` and `Pieced` hand on the page of the store beneath.
+  `Sealed` and `Pieced` hand on the page of the store beneath. `list` and
+  `keys` stay beside it, for what is known to be small.
+- **How each backend pages.** The key a cursor stands after is all any of
+  them goes on from, and none keeps a token of its host's. DynamoDB is asked
+  one query, or one scan of the whole table, of as many items as the page
+  holds, begun after that key: its order is that of the sort keys, and of a
+  scan its own. It stops at its limit with nothing left as well, so the last
+  page may hold no key. Deno KV is asked for the keys from the first there
+  can be after the cursor's, one more than the page holds, in the order of
+  the keys' parts.
+- Spin and Fastly KV promise no order of their names, so `store-spin` and
+  `store-fastly-kv` list the names, cut the page from them in the order of
+  the keys' parts, and read the cells or the items of the page's own keys
+  alone. Spin keeps the cell of a deleted key for ever, so it is passed over
+  and a page is full while keys are left; on Fastly, which keeps one for a
+  day, it takes its place on the page and is left out.
+- A forge answers a tree whole, so `store-forge` cuts a page from it.
+  `testkit`'s `reads_a_page_alone` holds every other of these to what a page
+  may read, by what a fake counts.
 - `Current` is the promise that a read sees every write answered before it. It
   has no method: an adapter has it where its store promises as much by its
   own documentation, or is known to do so by its source, and a wrapper where

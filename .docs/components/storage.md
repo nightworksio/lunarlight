@@ -59,9 +59,24 @@ assert!(last.next.is_none());
 ```
 
 Each store pages in an order of its own, and answers every key that
-stays under the prefix once. A SQL store and the store in memory read
-the page alone; every other store cuts it from all its keys, as
-`Page::cut` does here.
+stays under the prefix once. A key made or deleted between two pages is
+answered once or not at all. A page may hold fewer keys than it was
+asked for, and none: the listing is done where `next` is none.
+
+| Store | Its order | What a page reads |
+|---|---|---|
+| `MemoryKv` | the keys' parts, byte by byte | the page |
+| `SqlKv` | the keys' names, byte by byte | one row past the page |
+| `store-deno-kv` | the keys' parts, byte by byte | one entry past the page, with its value |
+| `store-dynamodb` | the sort keys, byte by byte; over the whole table, a scan's | the page, in one request |
+| `store-spin` | the keys' parts, byte by byte | every name, and the page's cells |
+| `store-fastly-kv` | the keys' parts, byte by byte | the names under the prefix, and the page's items |
+| `store-forge` | the keys' parts, byte by byte | the tree of the prefix, and no value |
+
+`Sealed` and `Pieced` page as the store beneath them does. A cursor
+names no store, so keep it with the one that answered it. It is a place
+and no permission: a text that was altered is refused, or is another
+place under the same prefix.
 
 A rate limit is kept in any `Kv`, as a token bucket or a window:
 

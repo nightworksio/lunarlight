@@ -248,12 +248,12 @@ twins and its docs, as a pull request of its own or a stack of them.
       `Limits`, refused as `strict::Unread`, a byte order mark as
       `strict::Mark` says. `llm`, `webhook`, `oci`, `moth` and `translate`
       read through it.
-- [ ] **P9.189 `store`: the keys under a prefix, a page at a time.**
+- [x] **P9.189 `store`: the keys under a prefix, a page at a time.**
       (agent: `lunarlight-extractor`, M) `Kv::page` answers a `PageSize` of
-      keys and a `Cursor` for the next, and `kv_conformance` holds every
-      store to it. Left, each the owner's choice: whether `list` and
-      `keys` become the paged call; one order for every store, or each
-      store's own; and whether DynamoDB and Deno KV read a page alone.
+      keys and a `Cursor` for the next, beside `list` and `keys`, and
+      `kv_conformance` holds every store to it. Each store pages in its own
+      order and says which. DynamoDB and Deno KV read a page alone, and
+      Spin and Fastly KV read the values of a page's own keys alone.
 - [x] **P9.190 `unicode`: Unicode's tables in one crate.** (agent:
       `lunarlight-architect`, M) Letters, small letters, numbers, white
       space and combining marks, what IDNA reads of a character and
