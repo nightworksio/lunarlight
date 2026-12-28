@@ -1,6 +1,7 @@
 //! A page in the Chrome that is installed here, as each test over one opens it.
 
-use std::ffi::OsString;
+mod variable;
+
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -11,18 +12,13 @@ use lunarlight_egress_tokio::{Blocking, client};
 use lunarlight_shots::{Kind, LOOKS, Tab, find, open, policy, start};
 use serde_json::Value as Json;
 
+pub(crate) use variable::variable;
+
 pub(crate) type Page = Tab<Blocking, SystemClock>;
 
 /// How long anything has to come: far longer than any of it takes, so that
 /// a busy runner fails nothing.
 pub(crate) const WITHIN: Duration = Duration::from_secs(20);
-
-/// The variable `name` of the environment, where it says anything.
-pub(crate) fn variable(name: &str) -> Option<OsString> {
-    std::env::vars_os()
-        .find_map(|(key, value)| (key == name).then_some(value))
-        .filter(|value| !value.is_empty())
-}
 
 /// The Chrome to try the page in, or nothing where this machine has none
 /// and is no CI's.

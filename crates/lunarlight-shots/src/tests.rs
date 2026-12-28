@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_browser::{CLOSE, Frame, Plan};
+use lunarlight_browser::{ACT, CLOSE, FIND, Frame, HIGHLIGHT, Plan, Step};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::Received;
@@ -62,12 +62,33 @@ impl Browser {
             "Page.navigate" => json!({ "frameId": "F" }),
             "Page.createIsolatedWorld" => json!({ "executionContextId": 1 }),
             "Runtime.callFunctionOn" => {
-                json!({ "result": { "type": "string", "value": measure } })
+                let script = sent["params"]["functionDeclaration"].as_str().unwrap();
+                let said = match script {
+                    FIND => found(),
+                    HIGHLIGHT | ACT => "done".to_owned(),
+                    _ => measure.to_owned(),
+                };
+                json!({ "result": { "type": "string", "value": said } })
             }
+            "DOMSnapshot.captureSnapshot" => json!({ "strings": [], "documents": [] }),
             "Page.captureScreenshot" => json!({ "data": PNG }),
             _ => json!({}),
         })
     }
+}
+
+/// What a page with a text that is seen and one that is not answers with.
+fn found() -> String {
+    let marker = |name: &str| {
+        let both = lunarlight_textmark::mark("", name).unwrap();
+        both[..both.rfind('\u{200C}').unwrap()].to_owned()
+    };
+    let texts = json!([
+        [marker("../a b"), "title", 1, 2, 3, 4, true, true],
+        [marker("menu"), "text", 0, 0, 0, 0, false, false],
+        ["", "text", 0, 0, 1, 1, true, true],
+    ]);
+    json!({ "texts": texts, "frames": 1 }).to_string()
 }
 
 fn broken(kind: UnansweredKind) -> HttpError {
@@ -124,7 +145,12 @@ impl Files for Kept {
 /// A run of `urls` over `browser` into `files`: its code, and what it
 /// wrote to its output and of what went wrong.
 fn shot(browser: &mut Browser, files: &mut Kept, urls: &[&str]) -> (u8, String, String) {
-    let shots = Shots::new(Plan::new(urls).unwrap(), Protocol::Cdp);
+    shot_by(browser, files, Plan::new(urls).unwrap())
+}
+
+/// The same, of `plan`.
+fn shot_by(browser: &mut Browser, files: &mut Kept, plan: Plan) -> (u8, String, String) {
+    let shots = Shots::new(plan, Protocol::Cdp);
     let clock = browser.clock.clone();
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = shoot(
@@ -307,7 +333,12 @@ fn ran_over(
         .map(|argument| (*argument).to_owned())
         .collect();
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = run_over(&owned, OsStr::new(""), temp, &mut out, &mut err, sockets);
+    let host = Host {
+        path: OsStr::new(""),
+        temp,
+        variable: &|name| (name == "APP_WORD").then(|| "hunter2".to_owned()),
+    };
+    let code = run_over(&owned, host, &mut out, &mut err, sockets);
     (
         code,
         String::from_utf8(out).unwrap(),
@@ -443,4 +474,145 @@ fn a_command_starts_its_browser_and_takes_it_away_when_the_run_is_over() {
     );
     let left = temp.read_dir().unwrap().count();
     assert_eq!(left, 0, "the browser's profile was left behind");
+}
+
+#[test]
+fn each_marked_text_is_written_by_its_number_and_named_in_the_manifest_alone() {
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    let plan = Plan::new(["https://a.example/"]).unwrap().texts(5).unwrap();
+    let (code, _, err) = shot_by(&mut browser, &mut files, plan);
+    assert_eq!((code, err.as_str()), (SHOT, ""));
+    let names: Vec<_> = files.written.keys().map(String::as_str).collect();
+    let all = [
+        "manifest.json",
+        "page-0-0-hero.png",
+        "page-0-text-0.png",
+        "page-0.png",
+    ];
+    assert_eq!(names, all);
+    let manifest: Json = serde_json::from_slice(&files.written["manifest.json"]).unwrap();
+    let page = &manifest["pages"][0];
+    assert_eq!(
+        page["texts"],
+        json!([
+            {
+                "name": "../a b", "place": "title", "whole": true, "file": "page-0-text-0.png",
+                "rect": { "x": 1, "y": 2, "width": 3, "height": 4 },
+                "around": { "x": 0, "y": 0, "width": 9, "height": 11 },
+            },
+            {
+                "name": "menu", "place": "text", "whole": false, "skipped": "hidden",
+                "rect": { "x": 0, "y": 0, "width": 0, "height": 0 },
+                "around": { "x": 0, "y": 0, "width": 0, "height": 0 },
+            },
+        ])
+    );
+    assert_eq!(
+        page["passed_over"],
+        json!({ "frames": 1, "closed_roots": 0, "unreadable": 1 })
+    );
+    assert_eq!(manifest["unprepared"], Json::Null);
+}
+
+#[test]
+fn a_text_that_cannot_be_written_is_said() {
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    files.unwritable = Some("page-0-text-0.png");
+    let plan = Plan::new(["https://a.example/"]).unwrap().texts(5).unwrap();
+    let (code, _, err) = shot_by(&mut browser, &mut files, plan);
+    let said = "lunarlight-shots: a file could not be written: the disk is full\n";
+    assert_eq!((code, err.as_str()), (FAILED, said));
+}
+
+#[test]
+fn a_step_that_is_not_carried_out_is_said_and_noted() {
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    let steps = vec![Step::go("https://slow.example/").unwrap()];
+    let plan = Plan::new(["https://a.example/?token=t-1"]).unwrap();
+    let plan = plan.prepared_by(steps).unwrap();
+    let (code, out, err) = shot_by(&mut browser, &mut files, plan);
+    assert_eq!((code, err.as_str()), (FAILED, ""));
+    assert_eq!(
+        out,
+        "step 0 was not carried out: the page was not shot within its time\n\
+         failed 0 https://a.example/: a step before the pages was not carried out\n"
+    );
+    let manifest: Json = serde_json::from_slice(&files.written["manifest.json"]).unwrap();
+    assert_eq!(
+        manifest["unprepared"],
+        json!({ "step": 0, "reason": "timed_out" })
+    );
+}
+
+#[test]
+fn the_steps_are_read_from_their_file_before_any_browser_is_started() {
+    let scratch = Scratch::new("shots-steps").unwrap();
+    let (out, file) = (scratch.path().join("out"), scratch.path().join("in.json"));
+    let arguments = [
+        "--out",
+        out.to_str().unwrap(),
+        "--endpoint",
+        "ws://127.0.0.1:9222/devtools/browser/guid-1",
+        "--steps",
+        file.to_str().unwrap(),
+        "https://a.example/",
+    ];
+    let (code, err) = ran(&arguments, scratch.path());
+    assert_eq!(code, UNBEGUN);
+    assert!(
+        err.starts_with("lunarlight-shots: the steps cannot be read: "),
+        "{err}"
+    );
+
+    let go = r#"{"go":"https://a.example/in"}"#;
+    let filled = |name: &str| format!(r##"{{"fill":"#w","with":"{name}"}}"##);
+    for (steps, said) in [
+        (
+            format!("[{go},{}]", filled("APP_MAIL")),
+            "step 1 is filled with the variable APP_MAIL, which is not set",
+        ),
+        (
+            format!("[{go},{}]", filled("APP_WORD")),
+            "the steps do not begin by going somewhere and end by waiting",
+        ),
+    ] {
+        std::fs::write(&file, steps).unwrap();
+        let (code, err) = ran(&arguments, scratch.path());
+        assert_eq!(
+            (code, err),
+            (UNBEGUN, format!("lunarlight-shots: {said}\n"))
+        );
+    }
+
+    // Steps that are read are carried out first.
+    std::fs::write(
+        &file,
+        format!(r#"[{go},{},{{"wait":"h1"}}]"#, filled("APP_WORD")),
+    )
+    .unwrap();
+    let (code, wrote, err) = ran_over(&arguments, scratch.path(), |_| {
+        let create = r#"{"id":1,"method":"Target.createTarget","params":{"url":"about:blank"}}"#;
+        let socket = ScriptedWebSocket::default()
+            .expects(create)
+            .receives(Received::Closed(None));
+        Ok(ScriptedWebSockets::default().opening(arguments[3], socket))
+    });
+    assert_eq!((code, err.as_str()), (FAILED, ""));
+    assert_eq!(
+        wrote,
+        "failed 0 https://a.example/: the connection to the browser ended\n"
+    );
+}
+
+#[test]
+fn what_a_run_takes_from_its_process_shows_no_variable() {
+    let host = Host {
+        path: OsStr::new("/bin"),
+        temp: Path::new("/tmp"),
+        variable: &|_| None,
+    };
+    assert_eq!(
+        format!("{host:?}"),
+        r#"Host { path: "/bin", temp: "/tmp", .. }"#
+    );
 }

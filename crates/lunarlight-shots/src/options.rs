@@ -11,7 +11,7 @@ use crate::browser::Kind;
 use crate::endpoint::Endpoint;
 
 /// Every option, each of which takes a value.
-const NAMED: [&str; 11] = [
+const NAMED: [&str; 14] = [
     "--out",
     "--browser",
     "--binary",
@@ -23,6 +23,9 @@ const NAMED: [&str; 11] = [
     "--wait",
     "--settle",
     "--within",
+    "--texts",
+    "--most-texts",
+    "--steps",
 ];
 
 /// How the command is called.
@@ -42,6 +45,10 @@ usage: lunarlight-shots --out DIRECTORY [options] URL...
   --wait NAME           loaded (the default) or parsed
   --settle MILLISECONDS how long a page is left alone once it is there (0)
   --within MILLISECONDS how long a page may take as a whole (30000)
+  --texts PIXELS        shoot each text that is marked with its name too, with
+                        this much of what is around it
+  --most-texts COUNT    how many marked texts a page may have (256)
+  --steps FILE          what is done before the pages, as a sign-in is
 ";
 
 /// What one call of the command is asked.
@@ -57,7 +64,9 @@ pub struct Options {
     pub endpoint: Option<Endpoint>,
     /// The protocol the run speaks.
     pub protocol: Protocol,
-    /// The pages, and how each is shot.
+    /// The file of the steps before the pages, where one is named.
+    pub steps: Option<PathBuf>,
+    /// The pages, and how each is shot, with no steps yet.
     pub plan: Plan,
 }
 
@@ -123,6 +132,7 @@ impl Options {
             binary: named.get("--binary").map(PathBuf::from),
             endpoint,
             protocol,
+            steps: named.get("--steps").map(PathBuf::from),
             plan: plan(&urls, &named)?,
         })
     }
@@ -171,6 +181,13 @@ fn plan(urls: &[&str], named: &BTreeMap<&str, &str>) -> Result<Plan, String> {
         let wrong = "--within is a number of milliseconds";
         plan = plan.within(Duration::from_millis(count(within, wrong)?));
     }
+    if let Some(margin) = named.get("--texts") {
+        let wrong = "--texts is a number of pixels";
+        plan = plan.texts(count(margin, wrong)?).map_err(refused)?;
+    }
+    if let Some(most) = named.get("--most-texts") {
+        plan = plan.most_texts(count(most, "--most-texts is a number of texts")?);
+    }
     Ok(plan)
 }
 
@@ -206,6 +223,7 @@ mod tests {
             .map(lunarlight_browser::Address::as_str)
             .collect();
         assert_eq!(urls, [URL, "https://app.example/"]);
+        assert!(options.steps.is_none());
         let plain = Plan::new([URL, "https://app.example/"]).unwrap();
         assert_eq!(format!("{:?}", options.plan), format!("{plain:?}"));
     }
@@ -226,6 +244,12 @@ mod tests {
             "150",
             "--within",
             "9000",
+            "--texts",
+            "20",
+            "--most-texts",
+            "900",
+            "--steps",
+            "in.json",
             "--browser",
             "firefox",
             "--binary",
@@ -244,8 +268,12 @@ mod tests {
             .unwrap()
             .wait(Wait::Parsed)
             .settle(Duration::from_millis(150))
-            .within(Duration::from_millis(9000));
+            .within(Duration::from_millis(9000))
+            .texts(20)
+            .unwrap()
+            .most_texts(900);
         assert_eq!(format!("{:?}", options.plan), format!("{set:?}"));
+        assert_eq!(options.steps, Some(PathBuf::from("in.json")));
         assert_eq!(options.browser, Kind::Firefox);
         assert_eq!(options.protocol, Protocol::Bidi);
         assert_eq!(options.binary, Some(PathBuf::from("/opt/firefox/firefox")));
@@ -383,6 +411,18 @@ mod tests {
             (
                 &["--out", "o", "--within", "99999999999999999999999", URL][..],
                 "--within is a number of milliseconds",
+            ),
+            (
+                &["--out", "o", "--texts", "yes", URL][..],
+                "--texts is a number of pixels",
+            ),
+            (
+                &["--out", "o", "--texts", "1025", URL][..],
+                "the margin around a text is wider than a run takes",
+            ),
+            (
+                &["--out", "o", "--most-texts", "-1", URL][..],
+                "--most-texts is a number of texts",
             ),
         ] {
             assert_eq!(refused(arguments), said);

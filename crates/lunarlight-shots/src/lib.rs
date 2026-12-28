@@ -68,6 +68,57 @@
 //! was not shot, with the reason. An address is written without its
 //! query, which may hold a token.
 //!
+//! # The texts of a page
+//!
+//! With `--texts` a page is looked through for the texts that carry a name
+//! in the markers of `lunarlight-textmark`, which an application puts
+//! around its translations, so that a translator is shown where on a page
+//! each one is.
+//!
+//! `page-<n>-text-<p>.png` is the `p`th of them, with a box drawn around
+//! it and as many pixels of the page around that as the option says.
+//!
+//! The manifest lists each with its name, its place (`text`, or the
+//! attribute it is in), its rectangle and that of its picture, whether the
+//! page shows it `whole`, and its file or why it has none, which may be
+//! that it is `hidden`.
+//!
+//! What was not looked into is counted under `passed_over`: the frames of
+//! another origin, the closed shadow roots (`null` where the browser does not
+//! say), and the markers a page cut or changed.
+//!
+//! # Before the pages
+//!
+//! `--steps` names a file of what is done first, once, in a tab of its own:
+//!
+//! ```json
+//! [
+//!   { "go": "https://app.example/login" },
+//!   { "fill": "#email", "with": "APP_EMAIL" },
+//!   { "fill": "#password", "with": "APP_PASSWORD" },
+//!   { "click": "button[type=submit]" },
+//!   { "at": "https://app.example/home" }
+//! ]
+//! ```
+//!
+//! `fill` names a variable of the environment, and the file never holds a
+//! value; what is read goes to the browser alone, and to no output, error
+//! or file.
+//!
+//! An element is waited for until it is there and shown, `wait` waits for
+//! one and does nothing to it, and `at` waits for an address, whatever its
+//! query is.
+//!
+//! The last step is one of those that wait, so that the sign-in is done
+//! before the tab is closed. A step that cannot be carried out ends the
+//! run, and the manifest says which under `unprepared`.
+//!
+//! A value is typed into a page of the address the steps last went to or
+//! waited at, and into no other: where an application leads to a sign-in on
+//! another host, an `at` for that host comes before the `fill`. Whoever writes
+//! the file says which variable goes where, so it is trusted as the command
+//! line is.
+//!
 //! # A tab of its own
 //!
 //! The library holds what the command is made of, and beside it a [`Tab`]
@@ -91,10 +142,11 @@ mod endpoint;
 mod launch;
 mod options;
 mod output;
+mod steps;
 mod tab;
 
 use std::ffi::OsStr;
-use std::fmt::Display;
+use std::fmt::{self, Display};
 use std::io::Write;
 use std::path::Path;
 
@@ -108,7 +160,8 @@ pub use carry::{Shot, Socket, carry, open, policy};
 pub use endpoint::Endpoint;
 pub use launch::{LOOK, LOOKS, NotStarted, Running, find, start};
 pub use options::{Options, USAGE};
-pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file};
+pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file, text_file};
+pub use steps::steps;
 pub use tab::{Tab, Untried};
 
 /// The code of a run that shot and wrote every page.
@@ -121,25 +174,32 @@ pub const FAILED: u8 = 1;
 /// The code of a run that could not begin.
 pub const UNBEGUN: u8 = 2;
 
-/// One run of the command: `arguments` after the program's name, a
-/// browser found on `path`, a PATH as the host writes one, and its
-/// profile made under `temp`. What was shot goes to `out`, and what went
-/// wrong to `err`. It answers the code the process exits with.
-pub fn run(
-    arguments: &[String],
-    path: &OsStr,
-    temp: &Path,
-    out: &mut impl Write,
-    err: &mut impl Write,
-) -> u8 {
-    run_over(
-        arguments,
-        path,
-        temp,
-        out,
-        err,
-        lunarlight_egress_tokio::client,
-    )
+/// What a run of the command takes from the process it is in.
+#[derive(Clone, Copy)]
+pub struct Host<'a> {
+    /// The PATH a browser is found on, as the system writes one.
+    pub path: &'a OsStr,
+    /// Where the browser's profile is made.
+    pub temp: &'a Path,
+    /// The environment, by the name of a variable, which is asked for those
+    /// alone that the steps before the pages name.
+    pub variable: &'a dyn Fn(&str) -> Option<String>,
+}
+
+impl fmt::Debug for Host<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Host")
+            .field("path", &self.path)
+            .field("temp", &self.temp)
+            .finish_non_exhaustive()
+    }
+}
+
+/// One run of the command: `arguments` after the program's name, in `host`.
+/// What was shot goes to `out`, and what went wrong to `err`. It answers the
+/// code the process exits with.
+pub fn run(arguments: &[String], host: Host<'_>, out: &mut impl Write, err: &mut impl Write) -> u8 {
+    run_over(arguments, host, out, err, lunarlight_egress_tokio::client)
 }
 
 /// [`run`], over the sockets `sockets` makes of the policy the one
@@ -147,8 +207,7 @@ pub fn run(
 /// caller with sockets of its own hands those over.
 pub fn run_over<W: WebSockets, E: Display>(
     arguments: &[String],
-    path: &OsStr,
-    temp: &Path,
+    host: Host<'_>,
     out: &mut impl Write,
     err: &mut impl Write,
     sockets: impl FnOnce(Policy) -> Result<W, E>,
@@ -157,7 +216,14 @@ pub fn run_over<W: WebSockets, E: Display>(
     let stamp = format!("{}-{}", std::process::id(), clock.now().as_nanosecond());
     let begun = Options::read(arguments)
         .map_err(|why| format!("{why}\n\n{USAGE}"))
-        .and_then(|options| {
+        .and_then(|mut options| {
+            if let Some(file) = &options.steps {
+                let steps = steps::read(file, host.variable)?;
+                options.plan = options
+                    .plan
+                    .prepared_by(steps)
+                    .map_err(|why| why.to_string())?;
+            }
             let files = Directory::at(&options.out)
                 .map_err(|why| format!("the output directory cannot be made: {why}"))?;
             let (running, endpoint) = if let Some(endpoint) = options.endpoint.clone() {
@@ -166,9 +232,9 @@ pub fn run_over<W: WebSockets, E: Display>(
                 let (running, endpoint) = options
                     .binary
                     .clone()
-                    .or_else(|| find(options.browser, path))
+                    .or_else(|| find(options.browser, host.path))
                     .ok_or(NotStarted::NotFound(options.browser))
-                    .and_then(|program| start(options.browser, &program, temp, &stamp, LOOKS))
+                    .and_then(|program| start(options.browser, &program, host.temp, &stamp, LOOKS))
                     .map_err(|why| why.to_string())?;
                 (Some(running), endpoint)
             };
@@ -221,6 +287,11 @@ pub fn shoot<S: Socket, C: Clock>(
             let (index, url) = (failed.index(), failed.url().shown());
             let _ = writeln!(out, "failed {index} {url}: {}", failed.reason().says());
             manifest.failed(&failed);
+        }
+        Shot::Unprepared(step) => {
+            let (at, why) = (step.step(), step.reason().says());
+            let _ = writeln!(out, "step {at} was not carried out: {why}");
+            manifest.unprepared(&step);
         }
     });
     // The manifest is written whatever else was not: it says what there is.

@@ -4,12 +4,14 @@
 # beside it, serves it on this machine alone, and has it tried by the
 # keyboard in the Chrome that is installed
 # (crates/lunarlight-shots/tests/page.rs). A person tries the same page with a
-# screen reader (.docs/guides/try-a-page.md).
+# screen reader (.docs/guides/try-a-page.md). Beside it are pages whose texts
+# are shot in Chrome and in Firefox (crates/lunarlight-shots/tests/texts.rs).
 #
 # It needs python3, which serves the page, the wasm32-unknown-unknown target,
 # and a wasm-bindgen of the version in Cargo.lock, which wasm-bindgen.sh
-# checks. With no Chrome on the PATH the tests fail in CI and say that they
-# were skipped elsewhere; LUNARLIGHT_CHROME names one that is not on it.
+# checks. With no Chrome or no Firefox on the PATH the tests fail in CI and say
+# that they were skipped elsewhere; LUNARLIGHT_CHROME and LUNARLIGHT_FIREFOX
+# name one that is not on it.
 #
 # usage: page.sh [--install]
 #   --install   install the wasm-bindgen of the right version where it is not
@@ -35,7 +37,7 @@ cp crates/lunarlight-dom/examples/page.html target/page/index.html
 
 # The tests are built before the page is served, so that nothing is left to
 # wait for but the page.
-cargo test --locked -p lunarlight-shots --test page --no-run
+cargo test --locked -p lunarlight-shots --test page --test texts --no-run
 
 # The server takes a port of the system's choosing and says which in its
 # first line, which is waited for through a pipe beside the page.
@@ -52,5 +54,5 @@ if ! read -r -t 30 said <"$pipe" || [[ ! "$said" =~ port\ ([0-9]+) ]]; then
 fi
 
 # Two browsers at a time, so that none waits long for a runner's few cores.
-LUNARLIGHT_PAGE="http://127.0.0.1:${BASH_REMATCH[1]}/" \
-  cargo test --locked -p lunarlight-shots --test page -- --ignored --test-threads=2
+LUNARLIGHT_PAGE="http://127.0.0.1:${BASH_REMATCH[1]}/" LUNARLIGHT_PAGE_FILES="$PWD/target/page" \
+  cargo test --locked -p lunarlight-shots --test page --test texts -- --ignored --test-threads=2

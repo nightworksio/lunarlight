@@ -4,8 +4,8 @@
 use std::io;
 use std::path::PathBuf;
 
-use lunarlight_browser::{Element, Failed, Page, Protocol, is_name};
-use serde_json::{Value as Json, json};
+use lunarlight_browser::{Element, Failed, Page, Protocol, Rect, Text, Unprepared, is_name};
+use serde_json::{Map, Value as Json, json};
 
 /// The file the manifest is written as.
 pub const MANIFEST: &str = "manifest.json";
@@ -65,12 +65,21 @@ pub fn element_file(index: usize, position: usize, name: &str) -> Option<String>
     is_name(name).then(|| format!("page-{index}-{position}-{name}.png"))
 }
 
+/// The file the `position`th marked text of the page numbered `index` is
+/// written as. A text's name is any text at all, so it is in the manifest
+/// alone and no part of a path.
+#[must_use]
+pub fn text_file(index: usize, position: usize) -> String {
+    format!("page-{index}-text-{position}.png")
+}
+
 /// What a run came to, as it is written into [`MANIFEST`].
 #[derive(Debug)]
 pub struct Manifest {
     protocol: Protocol,
     pages: Vec<Json>,
     failed: Vec<Json>,
+    unprepared: Option<Json>,
 }
 
 impl Manifest {
@@ -81,6 +90,7 @@ impl Manifest {
             protocol,
             pages: Vec::new(),
             failed: Vec::new(),
+            unprepared: None,
         }
     }
 
@@ -98,15 +108,29 @@ impl Manifest {
         for (position, element) in page.elements().iter().enumerate() {
             elements.push(shot(files, page.index(), position, element)?);
         }
-        self.pages.push(json!({
-            "index": page.index(),
-            "url": page.url().shown(),
-            "width": page.width(),
-            "height": page.height(),
-            "truncated": page.truncated(),
-            "file": whole,
-            "elements": elements,
-        }));
+        let mut noted = members([
+            ("index", json!(page.index())),
+            ("url", json!(page.url().shown())),
+            ("width", json!(page.width())),
+            ("height", json!(page.height())),
+            ("truncated", json!(page.truncated())),
+            ("file", json!(whole)),
+            ("elements", json!(elements)),
+        ]);
+        // A page that was looked through says so, though it has no text.
+        if let Some(passed) = page.passed_over() {
+            let mut texts = Vec::new();
+            for (position, text) in page.texts().iter().enumerate() {
+                texts.push(shot_text(files, page.index(), position, text)?);
+            }
+            let passed = json!({
+                "frames": passed.frames,
+                "closed_roots": passed.closed_roots,
+                "unreadable": passed.unreadable,
+            });
+            noted.extend(members([("texts", json!(texts)), ("passed_over", passed)]));
+        }
+        self.pages.push(Json::Object(noted));
         Ok(())
     }
 
@@ -119,6 +143,14 @@ impl Manifest {
         }));
     }
 
+    /// `unprepared` noted: the step that was not carried out, and why.
+    pub fn unprepared(&mut self, unprepared: &Unprepared) {
+        self.unprepared = Some(json!({
+            "step": unprepared.step(),
+            "reason": unprepared.reason().name(),
+        }));
+    }
+
     /// How many pages were shot, and how many were not.
     #[must_use]
     pub fn counts(&self) -> (usize, usize) {
@@ -128,13 +160,25 @@ impl Manifest {
     /// The manifest as JSON, a line for each value's member.
     #[must_use]
     pub fn written(&self) -> String {
-        let manifest = json!({
-            "protocol": self.protocol.name(),
-            "pages": self.pages,
-            "failed": self.failed,
-        });
+        let mut manifest = members([
+            ("protocol", json!(self.protocol.name())),
+            ("pages", json!(self.pages)),
+            ("failed", json!(self.failed)),
+        ]);
+        manifest.extend(
+            self.unprepared
+                .clone()
+                .map(|why| ("unprepared".to_owned(), why)),
+        );
+        let manifest = Json::Object(manifest);
         format!("{manifest:#}\n")
     }
+}
+
+/// An object of `listed`.
+fn members<const N: usize>(listed: [(&str, Json); N]) -> Map<String, Json> {
+    let owned = listed.map(|(name, value)| (name.to_owned(), value));
+    owned.into_iter().collect()
 }
 
 /// `element` as the manifest notes it, written into `files` where it was
@@ -145,7 +189,6 @@ fn shot(
     position: usize,
     element: &Element,
 ) -> io::Result<Json> {
-    let rect = element.rect();
     let (member, noted) = match element.shot() {
         Ok(png) => {
             // The run takes no name a file may not have, and none is
@@ -159,7 +202,37 @@ fn shot(
     };
     Ok(json!({
         "name": element.name(),
-        "rect": { "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height },
+        "rect": written(element.rect()),
+        (member): noted,
+    }))
+}
+
+/// `rect` as the manifest notes one.
+fn written(rect: Rect) -> Json {
+    json!({ "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height })
+}
+
+/// `text` as the manifest notes it, written into `files` where it was shot.
+fn shot_text(
+    files: &mut impl Files,
+    index: usize,
+    position: usize,
+    text: &Text,
+) -> io::Result<Json> {
+    let (member, noted) = match text.shot() {
+        Ok(png) => {
+            let file = text_file(index, position);
+            files.write(&file, png)?;
+            ("file", file)
+        }
+        Err(skipped) => ("skipped", skipped.name().to_owned()),
+    };
+    Ok(json!({
+        "name": text.name(),
+        "place": text.place().name(),
+        "rect": written(text.rect()),
+        "around": written(text.around()),
+        "whole": text.is_whole(),
         (member): noted,
     }))
 }
@@ -172,6 +245,7 @@ mod tests {
     fn a_file_is_named_by_its_page_its_position_and_a_name_a_file_may_have() {
         assert_eq!(page_file(0), "page-0.png");
         assert_eq!(page_file(12), "page-12.png");
+        assert_eq!(text_file(3, 14), "page-3-text-14.png");
         assert_eq!(
             element_file(3, 1, "Hero_2.dark-mode").as_deref(),
             Some("page-3-1-Hero_2.dark-mode.png")

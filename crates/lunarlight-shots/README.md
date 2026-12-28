@@ -70,6 +70,57 @@ why it was not shot (`zero_size` or `off_page`); and each page that
 was not shot, with the reason. An address is written without its
 query, which may hold a token.
 
+## The texts of a page
+
+With `--texts` a page is looked through for the texts that carry a name
+in the markers of `lunarlight-textmark`, which an application puts
+around its translations, so that a translator is shown where on a page
+each one is.
+
+`page-<n>-text-<p>.png` is the `p`th of them, with a box drawn around
+it and as many pixels of the page around that as the option says.
+
+The manifest lists each with its name, its place (`text`, or the
+attribute it is in), its rectangle and that of its picture, whether the
+page shows it `whole`, and its file or why it has none, which may be
+that it is `hidden`.
+
+What was not looked into is counted under `passed_over`: the frames of
+another origin, the closed shadow roots (`null` where the browser does not
+say), and the markers a page cut or changed.
+
+## Before the pages
+
+`--steps` names a file of what is done first, once, in a tab of its own:
+
+```json
+[
+  { "go": "https://app.example/login" },
+  { "fill": "#email", "with": "APP_EMAIL" },
+  { "fill": "#password", "with": "APP_PASSWORD" },
+  { "click": "button[type=submit]" },
+  { "at": "https://app.example/home" }
+]
+```
+
+`fill` names a variable of the environment, and the file never holds a
+value; what is read goes to the browser alone, and to no output, error
+or file.
+
+An element is waited for until it is there and shown, `wait` waits for
+one and does nothing to it, and `at` waits for an address, whatever its
+query is.
+
+The last step is one of those that wait, so that the sign-in is done
+before the tab is closed. A step that cannot be carried out ends the
+run, and the manifest says which under `unprepared`.
+
+A value is typed into a page of the address the steps last went to or
+waited at, and into no other: where an application leads to a sign-in on
+another host, an `at` for that host comes before the `fill`. Whoever writes
+the file says which variable goes where, so it is trusted as the command
+line is.
+
 ## A tab of its own
 
 The library holds what the command is made of, and beside it a `Tab`

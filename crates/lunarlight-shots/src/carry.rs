@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use lunarlight_browser::{CLOSE, Effect, Failed, Frame, Page, Shots};
+use lunarlight_browser::{CLOSE, Effect, Failed, Frame, Page, Shots, Unprepared};
 use lunarlight_clock::Clock;
 use lunarlight_egress::{Hosts, NotAHost, Outward, Policy};
 use lunarlight_egress_tokio::Blocking;
@@ -92,6 +92,8 @@ pub enum Shot {
     Page(Page),
     /// The page was not shot.
     Failed(Failed),
+    /// A step before the pages was not carried out, and no page is shot.
+    Unprepared(Unprepared),
 }
 
 /// `shots` carried over `socket` to its end by `clock`, what each page
@@ -119,6 +121,7 @@ pub fn carry<S: Socket, C: Clock>(
                 }
                 Effect::Page(page) => each(Shot::Page(page)),
                 Effect::Failed(failed) => each(Shot::Failed(failed)),
+                Effect::Unprepared(step) => each(Shot::Unprepared(step)),
                 // How long to wait, and that the run is over, are asked
                 // of the run itself, below.
                 _ => {}

@@ -26,7 +26,8 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # The browser a name names.
 lunarlight-named.workspace = true
-# A frame is handed to the socket as a text that may hold a secret.
+# A frame is handed to the socket as a text that may hold a secret, and what a
+# step fills in is one.
 lunarlight-secret.workspace = true
 # The handshake, and what a socket receives.
 lunarlight-socket.workspace = true
@@ -37,6 +38,8 @@ serde_json.workspace = true
 # A directory of a test's own, a browser that is a script, and sockets that
 # answer as a test scripted.
 lunarlight-testkit = { workspace = true, features = ["program", "socket"] }
+# The markers around the texts of a page a test serves.
+lunarlight-textmark.workspace = true
 
 [lints]
 workspace = true
