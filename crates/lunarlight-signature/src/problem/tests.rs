@@ -10,11 +10,25 @@ lunarlight_problem::codes! {
     SIGNATURE = "ACME-1" { status: 401, title: "Signature refused", docs: "Sign it again." }
 }
 
+const UNACTED: &str = "It was not acted on.";
+const UNSIGNED: &str = "Nothing was signed or checked.";
+const SENDER: &str = "If the sender did sign it, check that it signs with the key and the \
+                      algorithm this receiver expects.";
+const DEMANDED: &str = "Ask the sender to sign it as this receiver demands: the detail says what \
+                        it left out.";
+const CLOCKS: &str = "Check that the clocks of the sender and of this machine are right.";
+const REFUSED: &str = "A message's signature was refused.";
+
 /// What `explained` says, its code held and its detail the error's own
-/// sentence.
-fn said(explained: &Problem, error: &impl std::fmt::Display) -> [String; 3] {
+/// sentence, each with the id another language says it by.
+fn said(explained: &Problem, error: &impl Says) -> [String; 3] {
     assert_eq!(explained.code(), SIGNATURE);
     assert_eq!(explained.detail(), Some(error.to_string().as_str()));
+    assert!(explained.said().is_some());
+    assert_eq!(
+        explained.detail_said().map(lunarlight_said::Said::json),
+        Some(error.said().json())
+    );
     [explained.what(), explained.means(), explained.todo()].map(str::to_owned)
 }
 

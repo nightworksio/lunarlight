@@ -23,16 +23,16 @@
 //! `Authorization` among them where one is covered, so it is handed out as
 //! a [`Secret`].
 
-use std::fmt;
-
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::Algorithm;
 use lunarlight_http::Headers;
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 
 use crate::message::combined;
 use crate::message::target::Target;
+use crate::messages;
 
 pub mod digest;
 mod header;
@@ -607,52 +607,31 @@ impl Refused {
     }
 }
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Refused {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unsigned => f.write_str("the request carries no Signature header"),
-            Self::TooLong { most: 1 } => {
-                f.write_str("the Signature header holds more than the 1 byte read")
-            }
-            Self::TooLong { most } => {
-                write!(f, "the Signature header holds more than the {most} bytes read")
-            }
-            Self::Malformed { field } => write!(f, "the {field} header is not in its form"),
-            Self::Algorithm => f.write_str("the signature names an algorithm that is not read"),
-            Self::TooMany { most: 1 } => {
-                f.write_str("the signature covers more than the 1 name read")
-            }
-            Self::TooMany { most } => {
-                write!(f, "the signature covers more than the {most} names read")
-            }
-            Self::Component => {
-                f.write_str("the signature covers a name in parentheses that is not known")
-            }
-            Self::Nothing => f.write_str("the signature covers nothing"),
-            Self::KeyId => f.write_str("the key's id cannot be written in a header"),
-            Self::Missing { name } => {
-                write!(f, "the request has no {name}, which the signature covers")
-            }
-            Self::Broken { name } => write!(
-                f,
-                "the request's {name} holds a line break, so it cannot be signed"
-            ),
-            Self::Target => f.write_str(
-                "the request's target is not an absolute URI with a host and no user information",
-            ),
-            Self::Legacy => f.write_str(
-                "the signature covers its own times under an algorithm name older than them",
-            ),
-            Self::Uncovered { name } => write!(f, "the signature does not cover {name}"),
-            Self::Undated => f.write_str("the signature covers no time it was made at"),
-            Self::Early => f.write_str("the signature was made later than now"),
-            Self::Expired => f.write_str("the signature has expired"),
-            Self::Stale => f.write_str(
-                "the signature was made too long ago, so it is taken for a replay; check that the sender's clock and the receiver's are set right",
-            ),
+            Self::Unsigned => messages::draft_unsigned(),
+            Self::TooLong { most } => messages::draft_too_long(*most),
+            Self::Malformed { field } => messages::draft_malformed(field),
+            Self::Algorithm => messages::draft_algorithm(),
+            Self::TooMany { most } => messages::draft_too_many(*most),
+            Self::Component => messages::draft_component(),
+            Self::Nothing => messages::draft_nothing(),
+            Self::KeyId => messages::draft_key_id(),
+            Self::Missing { name } => messages::draft_missing(name),
+            Self::Broken { name } => messages::draft_broken(name),
+            Self::Target => messages::target(),
+            Self::Legacy => messages::draft_legacy(),
+            Self::Uncovered { name } => messages::refused_uncovered(name),
+            Self::Undated => messages::draft_undated(),
+            Self::Early => messages::refused_early(),
+            Self::Expired => messages::refused_expired(),
+            Self::Stale => messages::draft_stale(),
         }
     }
 }
+
+lunarlight_said::says!(Refused);
 
 impl std::error::Error for Refused {}
 

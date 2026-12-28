@@ -1,0 +1,364 @@
+# Why no signature base can be made of a message. The base is the text a
+# signature is made over, a line for each part of the message it covers.
+
+[base.missing]
+note = "The message is one sent over HTTP. The component is the name of a part of it, such as a header's, and whoever signed wrote it."
+message = "the message has no {$component}, which the signature covers"
+arguments.component = { kind = "text", shown = "private", holds = "name" }
+
+[base.broken]
+note = "The message is one sent over HTTP. The component is the name of a part of it, such as a header's, and whoever signed wrote it."
+message = "the message's {$component} holds a line break, so it cannot be signed"
+arguments.component = { kind = "text", shown = "private", holds = "name" }
+
+[base.not_a_dictionary]
+note = "The message is one sent over HTTP. The component is the name of a part of it, a header's. A dictionary is one of the forms a header is written in, of names with a value each."
+message = "the message's {$component} is not a dictionary"
+arguments.component = { kind = "text", shown = "private", holds = "name" }
+
+[base.repeated]
+note = "The component is the name of a part of a message sent over HTTP, such as a header's, and whoever signed wrote it."
+message = "the signature covers {$component} twice"
+arguments.component = { kind = "text", shown = "private", holds = "name" }
+
+[base.unwritable]
+note = "A structured field is a header written in one of a few forms, and a parameter one of the values in it."
+message = "a parameter cannot be written in a structured field"
+
+[target]
+note = "The target is the address a request was sent to. User information is a name and a password written before the host."
+message = "the request's target is not an absolute URI with a host and no user information"
+
+# Why a signature shown with a message is refused, by RFC 9421.
+
+[shown.unsigned]
+note = "The message is one sent over HTTP. None of its signatures is one the receiver looks for."
+message = "the message carries no such signature"
+
+[shown.too_long]
+note = "The field is the name of a header a signature is sent in."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the {$field} field holds more than the 1 byte read}}
+* {{the {$field} field holds more than the {$most} bytes read}}
+"""
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[shown.malformed]
+note = "The field is the name of a header a signature is sent in. A dictionary is one of the forms a header is written in, of names with a value each."
+message = "the {$field} field is not a dictionary"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+
+[shown.component]
+note = "A component is a part of a message a signature covers, and one that is derived is worked out from the message, such as its method."
+message = "the signature covers a component that is not derived"
+
+[shown.parameter]
+note = "A parameter says something of the signature, such as when it was made."
+message = "a parameter of the signature is not of its type"
+
+[shown.no_signature]
+note = "A message names each of its signatures by a label."
+message = "no signature travels under its label"
+
+[shown.algorithm]
+note = "An algorithm is a way to sign."
+message = "the signature names another algorithm than its key's"
+
+[shown.unnonced]
+note = "A nonce is a value that is used once, so that a message that is sent again is found."
+message = "the signature carries no nonce"
+
+[shown.undated]
+note = "It is said of a signature of a message sent over HTTP."
+message = "the signature does not say when it was made"
+
+[shown.unexpiring]
+note = "It is said of a signature of a message sent over HTTP."
+message = "the signature does not say when it expires"
+
+[shown.lasting]
+note = "It is said of a signature of a message sent over HTTP."
+message = "the signature lasts longer than allowed"
+
+# Why a signature is refused, by RFC 9421 and by the draft it came of alike.
+
+[refused.uncovered]
+note = "It is said of a signature of a message sent over HTTP. The component is the name of a part of the message the receiver asks to be signed, such as a header's."
+message = "the signature does not cover {$component}"
+arguments.component = { kind = "text", shown = "public", holds = "name" }
+
+[refused.early]
+note = "It is said of a signature of a message sent over HTTP."
+message = "the signature was made later than now"
+
+[refused.expired]
+note = "It is said of a signature of a message sent over HTTP."
+message = "the signature has expired"
+
+# Why a signature shown with a request is refused, by the draft RFC 9421 came of.
+
+[draft.unsigned]
+note = "Signature is the name of a header and stays as it is."
+message = "the request carries no Signature header"
+
+[draft.too_long]
+note = "Signature is the name of a header and stays as it is."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the Signature header holds more than the 1 byte read}}
+* {{the Signature header holds more than the {$most} bytes read}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[draft.malformed]
+note = "The field is the name of a header."
+message = "the {$field} header is not in its form"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+
+[draft.algorithm]
+note = "An algorithm is a way to sign."
+message = "the signature names an algorithm that is not read"
+
+[draft.too_many]
+note = "A signature lists the names of the headers it covers."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the signature covers more than the 1 name read}}
+* {{the signature covers more than the {$most} names read}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[draft.component]
+note = "A signature lists the names of the headers it covers. A name in parentheses, such as `(created)`, is of something that is no header."
+message = "the signature covers a name in parentheses that is not known"
+
+[draft.nothing]
+note = "A signature lists the names of the headers it covers, and this one lists none."
+message = "the signature covers nothing"
+
+[draft.key_id]
+note = "A key is what a request is signed with, and its id the name it is known by."
+message = "the key's id cannot be written in a header"
+
+[draft.missing]
+note = "The name is of a header, and whoever signed the request wrote it."
+message = "the request has no {$name}, which the signature covers"
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[draft.broken]
+note = "The name is of a header, and whoever signed the request wrote it."
+message = "the request's {$name} holds a line break, so it cannot be signed"
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[draft.legacy]
+note = "A signature can say when it was made and when it expires, and cover both. Some names of an algorithm, a way to sign, are from before it could."
+message = "the signature covers its own times under an algorithm name older than them"
+
+[draft.undated]
+note = "It is said of a signature of a request."
+message = "the signature covers no time it was made at"
+
+[draft.stale]
+note = "A replay is a request somebody copied and sent again."
+message = "the signature was made too long ago, so it is taken for a replay; check that the sender's clock and the receiver's are set right"
+
+# Why a signature could not be made or checked.
+
+[algorithm.parameter]
+note = "An algorithm is a way to sign. The parameter `alg` of a signature names one, and stays as it is. The algorithm is a message of its own, which names it."
+message = "the signature's alg parameter does not name {$used}, the algorithm its key is used with"
+arguments.used = { kind = "message", shown = "public" }
+
+[algorithm.draft]
+note = "An algorithm is a way to sign, and a signature names the one it was made by. The algorithm is a message of its own, which names it."
+message = "the signature's algorithm does not name {$used}, the algorithm its key is used with"
+arguments.used = { kind = "message", shown = "public" }
+
+# Why a digest does not name a body. A digest is a short value worked out from
+# all of a text, by which a change is seen.
+
+[digest.too_long]
+note = "The digest is of the body of a message sent over HTTP, and is sent in a header of its own, the field."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the digest field is longer than 1 byte}}
+* {{the digest field is longer than {$most} bytes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[digest.malformed]
+note = "The digest is of the body of a message sent over HTTP, and is sent in a header of its own, the field."
+message = "the digest field is not a dictionary of digests"
+
+[digest.unknown]
+note = "The digest is of the body of a message sent over HTTP, and is sent in a header of its own, the field."
+message = "the digest field names no algorithm that is checked"
+
+[digest.mismatch]
+note = "The digest is of the body of a message sent over HTTP. The algorithm is the name of the one it was made by, such as sha-256."
+message = "the {$hash} digest is not the body's"
+arguments.hash = { kind = "name", shown = "public" }
+
+# Why a document cannot be proved, or its proof is refused. A document is JSON
+# that carries its own signature, the proof.
+
+[proof.unreadable]
+note = "The reason is a message of its own, which says why the document is not JSON that is read."
+message = "the document cannot be read: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[proof.not_an_object]
+note = "A proof is a signature a JSON document carries."
+message = "only a JSON object carries a proof"
+
+[proof.unproved]
+note = "A proof is a signature a JSON document carries."
+message = "the document carries no proof"
+
+[proof.shape]
+note = "A proof is a signature a JSON document carries. The suite is the name of the one way of making it that is read, and the fault one of the messages under `shape`."
+message = "the proof is not an {$suite} proof: {$fault}"
+arguments.suite = { kind = "name", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[proof.context]
+note = "A proof is a signature a JSON document carries. `@context` is the name of a member of it and stays as it is."
+message = "the proof's @context is not the start of the document's"
+
+[proof.uncanonical]
+note = "The canonical form of a document is the one way to write it that everybody signs. The reason is a message of its own."
+message = "the document has no canonical form: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[proof.reserved]
+note = "A proof is a signature a JSON document carries. The name is of a member of the proof, and an option one the program asked to be added to it."
+message = "the proof writes {$name} itself, so no option may name it"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[proof.purpose]
+note = "A proof is a signature a JSON document carries. Its purpose is what it was made for, such as to vouch for the document."
+message = "the proof is for another purpose"
+
+[proof.undated]
+note = "A proof is a signature a JSON document carries."
+message = "the proof does not say when it was made"
+
+[proof.early]
+note = "A proof is a signature a JSON document carries."
+message = "the proof was made later than now"
+
+[proof.expired]
+note = "A proof is a signature a JSON document carries."
+message = "the proof has expired"
+
+[shape.not_one_object]
+note = "It ends the message `proof.shape`. A proof is a signature a JSON document carries."
+message = "it is not one object"
+
+[shape.proof_type]
+note = "It ends the message `proof.shape`. `DataIntegrityProof` is a value the proof has to hold and stays as it is."
+message = "its type is not DataIntegrityProof"
+
+[shape.cryptosuite]
+note = "It ends the message `proof.shape`. The cryptosuite is the way the proof was made."
+message = "its cryptosuite is another one"
+
+[shape.proof_value]
+note = "It ends the message `proof.shape`. `proofValue` is the name of a member, Ed25519 of a way to sign, and base58btc of a way to write bytes as text."
+message = "its proofValue is not an Ed25519 signature in base58btc"
+
+[shape.no_method]
+note = "It ends the message `proof.shape`. The verification method is the address of the key the proof is checked with."
+message = "it names no verification method"
+
+[shape.no_purpose]
+note = "It ends the message `proof.shape`. The purpose is what the proof was made for."
+message = "it names no purpose"
+
+[shape.time]
+note = "It ends the message `proof.shape`. `created` and `expires` are the names of members and stay as they are."
+message = "its created or its expires is not a string"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unacted]
+note = "It is said of a message sent over HTTP, a body or a document whose signature was refused."
+message = "It was not acted on."
+
+[explained.unsigned]
+note = "It is said where a signature could not be made or checked."
+message = "Nothing was signed or checked."
+
+[explained.sender]
+note = "The receiver is the program that says so, and an algorithm a way to sign."
+message = "If the sender did sign it, check that it signs with the key and the algorithm this receiver expects."
+
+[explained.demanded]
+note = "The receiver is the program that says so. The detail is a sentence beside this one."
+message = "Ask the sender to sign it as this receiver demands: the detail says what it left out."
+
+[explained.clocks]
+note = "The machine is the one the program that says so runs on."
+message = "Check that the clocks of the sender and of this machine are right."
+
+[explained.refused_what]
+note = "The message is one sent over HTTP."
+message = "A message's signature was refused."
+
+[explained.base_what]
+note = "The signature base is the text a signature is made over. The message is one sent over HTTP."
+message = "No signature base could be made of the message."
+
+[explained.base_todo]
+note = "The message is one sent over HTTP, and a signature covers the parts of it that it was made over. The detail is a sentence beside this one."
+message = "Cover only what the message holds, each part once and without a line break, as the detail says."
+
+[explained.key_id_todo]
+note = "ASCII is the set of plain characters."
+message = "Give the key an id of printable ASCII without a quote."
+
+[explained.algorithm_what]
+note = "The message is one sent over HTTP. An algorithm is a way to sign."
+message = "A message's signature names another algorithm than its key's."
+
+[explained.algorithm_todo]
+note = "An algorithm is a way to sign."
+message = "Name the algorithm the key is used with, or leave the name out."
+
+[explained.digest_what]
+note = "A digest is a short value worked out from the whole body of a message, by which a change is seen."
+message = "A body's digest was refused."
+
+[explained.digest_mismatch_todo]
+note = "The body is that of a message sent over HTTP."
+message = "If the sender did send it, check that nothing changed the body on the way."
+
+[explained.digest_todo]
+note = "SHA-256 and SHA-512 are the names of ways to make a digest, and RFC 9530 of the standard that says how one is sent."
+message = "Ask the sender for a digest of SHA-256 or SHA-512, written as RFC 9530 writes one."
+
+[explained.unproved_what]
+note = "A proof is a signature a JSON document carries."
+message = "A document could not be proved."
+
+[explained.unproved_todo]
+note = "The options are what the program asked to be added to a proof, which is a signature a JSON document carries."
+message = "Leave out of the options the members a proof writes itself."
+
+[explained.proof_what]
+note = "A proof is a signature a JSON document carries."
+message = "A document's proof was refused."
+
+[explained.document_todo]
+note = "The document is JSON, and the whole of it one object."
+message = "Check that the document is the JSON object the sender sent, whole."
+
+[explained.proof_todo]
+note = "A proof is a signature a JSON document carries. Its cryptosuite is the way it was made, and its purpose what it was made for."
+message = "If the sender did prove it, check that its proof is of the cryptosuite and the purpose this receiver demands."

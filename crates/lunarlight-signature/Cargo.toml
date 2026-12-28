@@ -36,6 +36,8 @@ lunarlight-http.workspace = true
 # The canonical form a proof is made over.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A signature base holds the fields it covers, a credential among them.
 lunarlight-secret.workspace = true
 # What a proof is handed over as, with the `serde` feature.

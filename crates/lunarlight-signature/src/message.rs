@@ -31,6 +31,8 @@ use std::fmt;
 use lunarlight_http::Headers;
 use lunarlight_secret::withheld::without_credentials;
 
+use crate::messages;
+
 mod component;
 mod input;
 mod presented;
@@ -153,32 +155,20 @@ impl BaseError {
     }
 }
 
-impl fmt::Display for BaseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl BaseError {
+    fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::Missing { component } => {
-                write!(
-                    f,
-                    "the message has no {component}, which the signature covers"
-                )
-            }
-            Self::Broken { component } => write!(
-                f,
-                "the message's {component} holds a line break, so it cannot be signed"
-            ),
-            Self::Target => f.write_str(
-                "the request's target is not an absolute URI with a host and no user information",
-            ),
-            Self::NotADictionary { component } => {
-                write!(f, "the message's {component} is not a dictionary")
-            }
-            Self::Repeated { component } => {
-                write!(f, "the signature covers {component} twice")
-            }
-            Self::Unwritable => f.write_str("a parameter cannot be written in a structured field"),
+            Self::Missing { component } => messages::base_missing(component),
+            Self::Broken { component } => messages::base_broken(component),
+            Self::Target => messages::target(),
+            Self::NotADictionary { component } => messages::base_not_a_dictionary(component),
+            Self::Repeated { component } => messages::base_repeated(component),
+            Self::Unwritable => messages::base_unwritable(),
         }
     }
 }
+
+lunarlight_said::says!(BaseError);
 
 impl std::error::Error for BaseError {}
 

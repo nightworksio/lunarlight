@@ -3,9 +3,10 @@
 //! byte sequence. A signature that covers the field covers the body, so a
 //! receiver checks the body against the field it was signed with.
 
-use std::fmt;
-
 use lunarlight_http::structured::{Bare, Item, Member, parse_dictionary};
+use lunarlight_said::{Message, Name};
+
+use crate::messages;
 
 /// The field the digest of the content a message carries travels in.
 pub const CONTENT_DIGEST: &str = "content-digest";
@@ -101,19 +102,18 @@ impl Unnamed {
     }
 }
 
-impl fmt::Display for Unnamed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Unnamed {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { most: 1 } => f.write_str("the digest field is longer than 1 byte"),
-            Self::TooLong { most } => write!(f, "the digest field is longer than {most} bytes"),
-            Self::Malformed => f.write_str("the digest field is not a dictionary of digests"),
-            Self::Unknown => f.write_str("the digest field names no algorithm that is checked"),
-            Self::Mismatch { hash } => {
-                write!(f, "the {} digest is not the body's", hash.key())
-            }
+            Self::TooLong { most } => messages::digest_too_long(most),
+            Self::Malformed => messages::digest_malformed(),
+            Self::Unknown => messages::digest_unknown(),
+            Self::Mismatch { hash } => messages::digest_mismatch(Name::of(hash.key())),
         }
     }
 }
+
+lunarlight_said::says!(Unnamed);
 
 impl std::error::Error for Unnamed {}
 

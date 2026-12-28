@@ -4084,6 +4084,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-url",

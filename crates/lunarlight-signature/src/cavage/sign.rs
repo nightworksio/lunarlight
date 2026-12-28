@@ -10,12 +10,14 @@
 //! full length of the curve. The header carries it as DER, as the
 //! libraries its senders use write it, so it is converted here.
 
-use std::fmt;
 use std::future::Future;
 
 use lunarlight_crypto::{
     Algorithm, CryptoError, KeyKind, Signer, SigningKey, Verifier, VerifyingKey,
 };
+use lunarlight_said::Message;
+
+use crate::messages;
 
 use super::{Input, Presented, Refused, Request};
 
@@ -48,18 +50,17 @@ impl SignatureError {
     }
 }
 
-impl fmt::Display for SignatureError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SignatureError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Refused(refused) => refused.fmt(f),
-            Self::Algorithm { used } => write!(
-                f,
-                "the signature's algorithm does not name {used}, the algorithm its key is used with"
-            ),
-            Self::Crypto(error) => error.fmt(f),
+            Self::Refused(refused) => refused.message(),
+            Self::Algorithm { used } => messages::algorithm_draft(used),
+            Self::Crypto(error) => Message::of(error),
         }
     }
 }
+
+lunarlight_said::says!(SignatureError);
 
 impl std::error::Error for SignatureError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

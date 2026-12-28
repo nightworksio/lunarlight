@@ -1,12 +1,12 @@
 //! A signature a message carries, found by its label or its tag, and what
 //! a receiver demands of it.
 
-use std::fmt;
-
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::Headers;
 use lunarlight_http::structured::{Bare, Item, Member, parse_dictionary};
 use lunarlight_secret::Secret;
+
+use crate::messages;
 
 use super::{BaseError, Component, Input, Message, SIGNATURE, SIGNATURE_INPUT};
 
@@ -308,33 +308,28 @@ impl Refused {
     }
 }
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Refused {
+    fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::Unsigned => f.write_str("the message carries no such signature"),
-            Self::TooLong { field, most: 1 } => {
-                write!(f, "the {field} field holds more than the 1 byte read")
-            }
-            Self::TooLong { field, most } => {
-                write!(f, "the {field} field holds more than the {most} bytes read")
-            }
-            Self::Malformed { field } => write!(f, "the {field} field is not a dictionary"),
-            Self::Component => f.write_str("the signature covers a component that is not derived"),
-            Self::Parameter => f.write_str("a parameter of the signature is not of its type"),
-            Self::NoSignature => f.write_str("no signature travels under its label"),
-            Self::Algorithm => f.write_str("the signature names another algorithm than its key's"),
-            Self::Uncovered { component } => {
-                write!(f, "the signature does not cover {component}")
-            }
-            Self::Unnonced => f.write_str("the signature carries no nonce"),
-            Self::Undated => f.write_str("the signature does not say when it was made"),
-            Self::Unexpiring => f.write_str("the signature does not say when it expires"),
-            Self::Early => f.write_str("the signature was made later than now"),
-            Self::Expired => f.write_str("the signature has expired"),
-            Self::Lasting => f.write_str("the signature lasts longer than allowed"),
+            Self::Unsigned => messages::shown_unsigned(),
+            Self::TooLong { field, most } => messages::shown_too_long(field, *most),
+            Self::Malformed { field } => messages::shown_malformed(field),
+            Self::Component => messages::shown_component(),
+            Self::Parameter => messages::shown_parameter(),
+            Self::NoSignature => messages::shown_no_signature(),
+            Self::Algorithm => messages::shown_algorithm(),
+            Self::Uncovered { component } => messages::refused_uncovered(component),
+            Self::Unnonced => messages::shown_unnonced(),
+            Self::Undated => messages::shown_undated(),
+            Self::Unexpiring => messages::shown_unexpiring(),
+            Self::Early => messages::refused_early(),
+            Self::Expired => messages::refused_expired(),
+            Self::Lasting => messages::shown_lasting(),
         }
     }
 }
+
+lunarlight_said::says!(Refused);
 
 impl std::error::Error for Refused {}
 

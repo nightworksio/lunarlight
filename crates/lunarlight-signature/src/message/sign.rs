@@ -9,10 +9,11 @@
 //! never from the parameter alone; a parameter that names another one is
 //! a signature that was not made the way it says, so it is refused.
 
-use std::fmt;
 use std::future::Future;
 
 use lunarlight_crypto::{Algorithm, CryptoError, Signer, SigningKey, Verifier, VerifyingKey};
+
+use crate::messages;
 
 use super::{BaseError, Input, Message, Presented};
 
@@ -46,18 +47,17 @@ impl SignatureError {
     }
 }
 
-impl fmt::Display for SignatureError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SignatureError {
+    fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::Base(error) => error.fmt(f),
-            Self::Algorithm { used } => write!(
-                f,
-                "the signature's alg parameter does not name {used}, the algorithm its key is used with"
-            ),
-            Self::Crypto(error) => error.fmt(f),
+            Self::Base(error) => error.message(),
+            Self::Algorithm { used } => messages::algorithm_parameter(used),
+            Self::Crypto(error) => lunarlight_said::Message::of(error),
         }
     }
 }
+
+lunarlight_said::says!(SignatureError);
 
 impl std::error::Error for SignatureError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

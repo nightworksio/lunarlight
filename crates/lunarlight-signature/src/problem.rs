@@ -6,46 +6,25 @@
 //! the detail.
 
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::{Says, Sentence};
 
 use crate::cavage;
 use crate::digest::Unnamed;
 use crate::message::{self, BaseError};
+use crate::messages;
 use crate::proof::Unproven;
-
-/// What it means that a message's signature, digest or proof was refused.
-const UNACTED: &str = "It was not acted on.";
-
-/// What it means that nothing could be signed.
-const UNSIGNED: &str = "Nothing was signed or checked.";
-
-/// What to do about a signature that may be a sender's mistake or a
-/// forgery.
-const SENDER: &str = "If the sender did sign it, check that it signs with the key and the \
-                      algorithm this receiver expects.";
-
-/// What to do about a signature that leaves out what the receiver
-/// demands.
-const DEMANDED: &str = "Ask the sender to sign it as this receiver demands: the detail says what \
-                        it left out.";
-
-/// What to do about a time that is not now.
-const CLOCKS: &str = "Check that the clocks of the sender and of this machine are right.";
-
-/// What a signature that was refused is called.
-const REFUSED: &str = "A message's signature was refused.";
 
 /// The parts of a message a signature covers are named by the signer, so
 /// each fault is the signer's to correct.
 impl Explain for BaseError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "No signature base could be made of the message.",
-            UNSIGNED,
-            "Cover only what the message holds, each part once and without a line break, as \
-             the detail says.",
+            &messages::explained_base_what(),
+            &messages::explained_unsigned(),
+            &messages::explained_base_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -56,11 +35,11 @@ impl Explain for message::Refused {
             | Self::Unnonced
             | Self::Undated
             | Self::Unexpiring
-            | Self::Lasting => DEMANDED,
-            Self::Early | Self::Expired => CLOCKS,
-            _ => SENDER,
+            | Self::Lasting => messages::explained_demanded(),
+            Self::Early | Self::Expired => messages::explained_clocks(),
+            _ => messages::explained_sender(),
         };
-        Problem::new(code, REFUSED, UNACTED, todo).with_detail(&self.to_string())
+        refused(code, &messages::explained_refused_what(), &todo, self)
     }
 }
 
@@ -71,7 +50,7 @@ impl Explain for message::SignatureError {
         match self {
             Self::Base(base) => base.explain(code),
             Self::Crypto(crypto) => crypto.explain(code),
-            Self::Algorithm { .. } => algorithm(code, &self.to_string()),
+            Self::Algorithm { .. } => algorithm(code, self),
         }
     }
 }
@@ -82,12 +61,12 @@ impl Explain for message::SignatureError {
 impl Explain for cavage::Refused {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Uncovered { .. } | Self::Undated => DEMANDED,
-            Self::Early | Self::Expired | Self::Stale => CLOCKS,
-            Self::KeyId => "Give the key an id of printable ASCII without a quote.",
-            _ => SENDER,
+            Self::Uncovered { .. } | Self::Undated => messages::explained_demanded(),
+            Self::Early | Self::Expired | Self::Stale => messages::explained_clocks(),
+            Self::KeyId => messages::explained_key_id_todo(),
+            _ => messages::explained_sender(),
         };
-        Problem::new(code, REFUSED, UNACTED, todo).with_detail(&self.to_string())
+        refused(code, &messages::explained_refused_what(), &todo, self)
     }
 }
 
@@ -96,21 +75,21 @@ impl Explain for cavage::SignatureError {
         match self {
             Self::Refused(refused) => refused.explain(code),
             Self::Crypto(crypto) => crypto.explain(code),
-            Self::Algorithm { .. } => algorithm(code, &self.to_string()),
+            Self::Algorithm { .. } => algorithm(code, self),
         }
     }
 }
 
 /// A signature that names another algorithm than its key's, which a
 /// signer that names its own algorithm corrects.
-fn algorithm(code: Code, detail: &str) -> Problem {
-    Problem::new(
+fn algorithm(code: Code, error: &impl Says) -> Problem {
+    Problem::saying(
         code,
-        "A message's signature names another algorithm than its key's.",
-        UNSIGNED,
-        "Name the algorithm the key is used with, or leave the name out.",
+        &messages::explained_algorithm_what(),
+        &messages::explained_unsigned(),
+        &messages::explained_algorithm_todo(),
     )
-    .with_detail(detail)
+    .detailed(error)
 }
 
 /// A digest that differs is a body changed on the way, or a forgery; one
@@ -118,16 +97,10 @@ fn algorithm(code: Code, detail: &str) -> Problem {
 impl Explain for Unnamed {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Mismatch { .. } => {
-                "If the sender did send it, check that nothing changed the body on the way."
-            }
-            _ => {
-                "Ask the sender for a digest of SHA-256 or SHA-512, written as RFC 9530 writes \
-                  one."
-            }
+            Self::Mismatch { .. } => messages::explained_digest_mismatch_todo(),
+            _ => messages::explained_digest_todo(),
         };
-        Problem::new(code, "A body's digest was refused.", UNACTED, todo)
-            .with_detail(&self.to_string())
+        refused(code, &messages::explained_digest_what(), &todo, self)
     }
 }
 
@@ -138,28 +111,30 @@ impl Explain for Unnamed {
 /// option that names a member a proof writes is the prover's own.
 impl Explain for Unproven {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self {
-            Self::Reserved { .. } => (
-                "A document could not be proved.",
-                UNSIGNED,
-                "Leave out of the options the members a proof writes itself.",
-            ),
-            Self::Unreadable(_) | Self::NotAnObject | Self::Uncanonical(_) => (
-                "A document's proof was refused.",
-                UNACTED,
-                "Check that the document is the JSON object the sender sent, whole.",
-            ),
-            Self::Early | Self::Expired => ("A document's proof was refused.", UNACTED, CLOCKS),
-            Self::Undated => ("A document's proof was refused.", UNACTED, DEMANDED),
-            _ => (
-                "A document's proof was refused.",
-                UNACTED,
-                "If the sender did prove it, check that its proof is of the cryptosuite and the \
-                 purpose this receiver demands.",
-            ),
+        let todo = match self {
+            Self::Reserved { .. } => {
+                return Problem::saying(
+                    code,
+                    &messages::explained_unproved_what(),
+                    &messages::explained_unsigned(),
+                    &messages::explained_unproved_todo(),
+                )
+                .detailed(self);
+            }
+            Self::Unreadable(_) | Self::NotAnObject | Self::Uncanonical(_) => {
+                messages::explained_document_todo()
+            }
+            Self::Early | Self::Expired => messages::explained_clocks(),
+            Self::Undated => messages::explained_demanded(),
+            _ => messages::explained_proof_todo(),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        refused(code, &messages::explained_proof_what(), &todo, self)
     }
+}
+
+/// What a receiver refused, as `what` says, so that it was not acted on.
+fn refused(code: Code, what: &Sentence<'_>, todo: &Sentence<'_>, error: &impl Says) -> Problem {
+    Problem::saying(code, what, &messages::explained_unacted(), todo).detailed(error)
 }
 
 #[cfg(test)]

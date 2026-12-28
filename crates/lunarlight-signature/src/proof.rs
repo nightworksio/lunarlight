@@ -26,13 +26,14 @@
 //! of proofs, is refused.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Hash;
 use lunarlight_json::{Document, Integers, Kind, Limits, New, Node, Step, Value, parse};
+use lunarlight_said::{Message, Name};
 
+use crate::messages;
 use crate::multibase;
 
 mod sign;
@@ -111,19 +112,21 @@ impl Shape {
     }
 }
 
-impl fmt::Display for Shape {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::NotOneObject => "it is not one object",
-            Self::Type => "its type is not DataIntegrityProof",
-            Self::Cryptosuite => "its cryptosuite is another one",
-            Self::Value => "its proofValue is not an Ed25519 signature in base58btc",
-            Self::Method => "it names no verification method",
-            Self::Purpose => "it names no purpose",
-            Self::Time => "its created or its expires is not a string",
-        })
+impl Shape {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::NotOneObject => messages::shape_not_one_object(),
+            Self::Type => messages::shape_proof_type(),
+            Self::Cryptosuite => messages::shape_cryptosuite(),
+            Self::Value => messages::shape_proof_value(),
+            Self::Method => messages::shape_no_method(),
+            Self::Purpose => messages::shape_no_purpose(),
+            Self::Time => messages::shape_time(),
+        }
     }
 }
+
+lunarlight_said::says!(Shape);
 
 /// Why a document cannot be proved, or its proof is refused before, or
 /// instead of, its signature being checked.
@@ -182,30 +185,25 @@ impl Unproven {
     }
 }
 
-impl fmt::Display for Unproven {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Unproven {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unreadable(kind) => write!(f, "the document cannot be read: {kind}"),
-            Self::NotAnObject => f.write_str("only a JSON object carries a proof"),
-            Self::Unproved => f.write_str("the document carries no proof"),
-            Self::Shape(shape) => write!(f, "the proof is not an {CRYPTOSUITE} proof: {shape}"),
-            Self::Context => f.write_str("the proof's @context is not the start of the document's"),
-            Self::Uncanonical(kind) => {
-                write!(f, "the document has no canonical form: {kind}")
-            }
-            Self::Reserved { name } => {
-                write!(
-                    f,
-                    "the proof writes {name} itself, so no option may name it"
-                )
-            }
-            Self::Purpose => f.write_str("the proof is for another purpose"),
-            Self::Undated => f.write_str("the proof does not say when it was made"),
-            Self::Early => f.write_str("the proof was made later than now"),
-            Self::Expired => f.write_str("the proof has expired"),
+            Self::Unreadable(kind) => messages::proof_unreadable(kind),
+            Self::NotAnObject => messages::proof_not_an_object(),
+            Self::Unproved => messages::proof_unproved(),
+            Self::Shape(shape) => messages::proof_shape(Name::of(CRYPTOSUITE), shape),
+            Self::Context => messages::proof_context(),
+            Self::Uncanonical(kind) => messages::proof_uncanonical(kind),
+            Self::Reserved { name } => messages::proof_reserved(name),
+            Self::Purpose => messages::proof_purpose(),
+            Self::Undated => messages::proof_undated(),
+            Self::Early => messages::proof_early(),
+            Self::Expired => messages::proof_expired(),
         }
     }
 }
+
+lunarlight_said::says!(Unproven);
 
 impl std::error::Error for Unproven {}
 
