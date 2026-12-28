@@ -169,7 +169,7 @@ class Callers(unittest.TestCase):
     def test_each_script_writes_the_notices_to_the_file_they_are_looked_for_in(self):
         calls = [call for top in (".github/scripts", "bindings/wasm") for path in sorted((ROOT / top).glob("*.sh"))
                  for call in re.findall(r"(?m)^ *(?:python )?\.github/scripts/third_party\.py (?:.*\\\n)*.*$", path.read_text())]
-        self.assertEqual(len(calls), 7)
+        self.assertEqual(len(calls), 8)
         for call in calls:
             with self.subTest(call=call):
                 self.assertRegex(call, rf'> "?[^ >]+/{re.escape(third_party.NAME)}"?$')

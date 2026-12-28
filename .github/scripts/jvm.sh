@@ -11,6 +11,8 @@
 #   package   writes each package as Maven Central would hold it, with its
 #             sources and its documentation, into packages/jvm/build/repository,
 #             and says how large what an application takes is.
+#   notices   writes the notices of the crates in each engine beside it, which
+#             `package` puts into its jars. A release's, with cargo-about.
 #   android   answers the vectors on the oldest Android the packages are for,
 #             and on later ones, each an emulator of this run (android.sh).
 #   verification   writes the hash of every file the build takes again, after
@@ -58,6 +60,13 @@ engine() {
   echo "jvm: the module of the $1 engine is $(wc -c <"$written") bytes"
 }
 
+# <engine> <components>: the notices of the crates in it.
+noticed() {
+  local engine="$1" components="$2"
+  .github/scripts/third_party.py bindings/c/Cargo.toml wasm32-unknown-unknown "$components" \
+    > "${packages}/engine-${engine}/NOTICE-THIRD-PARTY.txt"
+}
+
 # The engines the packages carry, which no step but wasm writes.
 built() {
   local each
@@ -77,12 +86,18 @@ step() {
       engine phone "$phone"
       engine full "$full"
       ;;
+    notices)
+      noticed phone "$phone"
+      noticed full "$full"
+      ;;
     check)
       built
       gradle check
       ;;
     package)
       built
+      # What an older build wrote is no part of this one.
+      rm -rf "${packages}/build/repository"
       gradle publishAllPublicationsToLocalRepository :vectors:device
       echo "jvm: the bytes of each jar an application takes, the runner of the vectors beside them"
       wc -c "${packages}"/vectors/build/device/*.jar
@@ -97,7 +112,7 @@ step() {
       gradle --write-verification-metadata sha256 check javadoc
       ;;
     *)
-      echo "jvm: ${name} is no step; name wasm, check, package, android or verification" >&2
+      echo "jvm: ${name} is no step; name wasm, check, package, notices, android or verification" >&2
       exit 2
       ;;
   esac

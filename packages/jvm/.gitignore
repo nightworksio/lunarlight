@@ -4,3 +4,5 @@
 # Each engine, built from bindings/c by .github/scripts/jvm.sh wasm: what a
 # jar carries as bytecode, and never a file of this repository.
 /engine-*/lunarlight.wasm
+# The notices of its crates, by jvm.sh notices.
+/engine-*/NOTICE-THIRD-PARTY.txt

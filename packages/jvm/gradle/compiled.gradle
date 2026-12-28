@@ -40,6 +40,14 @@ def compileWasm = tasks.register('compileWasm', JavaExec) {
     ]
 }
 
+// The notices of the crates in the engine, which jvm.sh notices writes for a
+// release. maven_central.py refuses an engine without them.
+tasks.withType(Jar).configureEach {
+    metaInf {
+        from layout.projectDirectory.file('NOTICE-THIRD-PARTY.txt')
+    }
+}
+
 sourceSets.main {
     java.srcDir(files("${compiled.get().asFile}/java").builtBy(compileWasm))
     resources.srcDir(files("${compiled.get().asFile}/resources").builtBy(compileWasm))

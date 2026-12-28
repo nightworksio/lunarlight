@@ -67,11 +67,15 @@ subprojects {
         options.addBooleanOption('Werror', true)
     }
 
-    tasks.named('jar') {
-        archiveBaseName = "lunarlight-${project.name}"
+    // Each jar is taken by itself, the sources and the documentation too.
+    tasks.withType(Jar).configureEach {
         metaInf {
             from rootProject.files('../../LICENSE-APACHE', '../../LICENSE-MIT', '../../NOTICE.md')
         }
+    }
+
+    tasks.named('jar') {
+        archiveBaseName = "lunarlight-${project.name}"
         manifest {
             attributes('Automatic-Module-Name': project.name == 'engine'
                     ? 'io.nightworks.lunarlight'
@@ -109,14 +113,24 @@ subprojects {
                                 comments = 'MIT OR Apache-2.0'
                             }
                         }
+                        developers {
+                            developer {
+                                id = 'nightworksio'
+                                name = 'NightWorksIO'
+                                url = 'https://github.com/nightworksio'
+                            }
+                        }
                         scm {
+                            connection = 'scm:git:https://github.com/nightworksio/lunarlight.git'
+                            developerConnection = 'scm:git:ssh://git@github.com/nightworksio/lunarlight.git'
                             url = 'https://github.com/nightworksio/lunarlight'
                         }
                     }
                 }
             }
             repositories {
-                // A directory, and no server: nothing here publishes.
+                // A directory, and no server: maven_central.py signs what is
+                // in it and hands it to Maven Central.
                 maven {
                     name = 'local'
                     url = rootProject.layout.buildDirectory.dir('repository')

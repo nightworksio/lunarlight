@@ -28,8 +28,15 @@ builds for no processor in particular.
 Their group is `io.nightworks.lunarlight`. Take every package at one version,
 since they share an engine. There are two: `hls`, `http`, `schedule` and
 `secret` are over a small one, so a phone that takes those carries no more,
-and the others are over one that holds every component. Nothing is published before 0.1.0: `just jvm`
-writes them into `build/repository`, a Maven repository in a directory.
+and the others are over one that holds every component. They are on Maven
+Central from 0.1.0 on:
+
+```kotlin
+implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
+```
+
+`just jvm` writes them into `build/repository`, a Maven repository in a
+directory.
 
 ## Playlists
 
@@ -187,5 +194,6 @@ writes whatever Maven Central serves at that moment, so its diff is read.
 
 ## Licence
 
-`MIT OR Apache-2.0`. The runtime an application takes beside the packages,
+`MIT OR Apache-2.0`. Each jar holds both texts, and an engine's the notices of
+the crates in it, as `META-INF/NOTICE-THIRD-PARTY.txt`. The runtime an application takes beside the packages,
 Endive's, is Apache-2.0, and so is JSpecify.
