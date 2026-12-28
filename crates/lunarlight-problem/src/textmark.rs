@@ -20,13 +20,14 @@ impl Explain for Error {
             _ => messages::textmark_todo_parts(),
         };
         let what = messages::textmark_what();
-        Problem::saying(code, &what, &messages::textmark_means(), &todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::textmark_means(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     crate::codes! {
@@ -52,6 +53,10 @@ mod tests {
             assert_eq!(problem.means(), "The text carries no name.");
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

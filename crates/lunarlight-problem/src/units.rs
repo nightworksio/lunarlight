@@ -23,7 +23,7 @@ impl Explain for Error {
             _ => messages::units_size_todo_other(),
         };
         let what = messages::units_size_what();
-        Problem::saying(code, &what, &messages::units_means(), &todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::units_means(), &todo).detailed(self)
     }
 }
 
@@ -38,12 +38,14 @@ impl Explain for time::Error {
             _ => messages::units_time_todo_other(),
         };
         let what = messages::units_time_what();
-        Problem::saying(code, &what, &messages::units_means(), &todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::units_means(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     crate::codes! {
@@ -83,6 +85,10 @@ mod tests {
             assert_eq!(problem.means(), "Nothing is held to it.");
             assert_eq!(problem.todo(), todo, "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 
@@ -115,6 +121,10 @@ mod tests {
             assert_eq!(problem.means(), "Nothing is held to it.");
             assert_eq!(problem.todo(), todo, "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

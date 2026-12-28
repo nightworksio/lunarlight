@@ -22,13 +22,15 @@ impl Explain for Error {
             }
             _ => (messages::cbor_means_other(), messages::cbor_todo_other()),
         };
-        Problem::saying(code, &messages::cbor_what(), &means, &todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::cbor_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_cbor::{Document, Limits};
+
+    use lunarlight_said::Says as _;
 
     use super::*;
 
@@ -57,6 +59,10 @@ mod tests {
             assert_eq!(problem.what(), "CBOR could not be read.");
             assert_eq!(problem.todo(), todo, "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
         assert_eq!(
             refusal(&[0x01, 0x02], Limits::new())
