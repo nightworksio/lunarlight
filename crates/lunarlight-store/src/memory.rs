@@ -193,7 +193,8 @@ impl Kv for MemoryKv {
     }
 
     /// A page is read from the map where the cursor stands, and no key before
-    /// it or past the page is.
+    /// it or past the page is. The order is that of the keys' parts, each
+    /// compared byte by byte.
     async fn page(
         &self,
         prefix: &[String],

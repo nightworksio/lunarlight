@@ -151,21 +151,28 @@ lunarlight_port::port! {
         /// the cursor the next page is asked with, or `None` where the
         /// listing is done.
         ///
-        /// The pages follow one order, the store's own, which is not the
-        /// order of [`list`](Kv::list). A key that is under `prefix` from
+        /// The pages follow one order, the store's own, which its
+        /// documentation names and which may not be the order of
+        /// [`list`](Kv::list). A key that is under `prefix` from
         /// the first page to the last is answered once. One that is made
         /// or deleted in between is answered once or not at all.
         ///
         /// A page may hold fewer keys than `size`, and none, while it has
         /// a cursor: a store that reads past what is no key of the listing
         /// answers so. The listing is done where `next` is `None`, and not
-        /// before.
+        /// before. A store that finds the end only by reading on answers a
+        /// last page with no key.
         ///
         /// A cursor is one a page of this store answered, read back from
         /// its text or not, and no other: another store's stands at a
-        /// place in another order. A store that reads all its keys at once
-        /// answers each page from all of them, as [`Page::cut`] does, and
-        /// one that can read from a key on reads the page alone.
+        /// place in another order. A cursor is a place and no permission: a
+        /// text that was altered is refused, or is another place under the
+        /// same prefix, and none reads a key of another.
+        ///
+        /// A store that can read from a key on reads the page alone. One
+        /// that has no way but to read all its keys at once answers each
+        /// page from all of them, as [`Page::cut`] does, and looks at no
+        /// value but those of the page.
         ///
         /// # Errors
         ///
