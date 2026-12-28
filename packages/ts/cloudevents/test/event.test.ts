@@ -9,6 +9,7 @@ import {
     CloudEventError,
     Data,
     type EventParts,
+    KINDS,
     Limits,
     type Value,
     writeEvent,
@@ -227,5 +228,21 @@ test('an error says which event and which attribute', () => {
     expect(error.name).toBe('CloudEventError');
     expect(error.message).toBe('event 2: time: the attribute is no moment as RFC 3339 writes one');
     expect([error.kind, error.attribute, error.event]).toEqual(['time', 'time', 2]);
+    expect(JSON.parse(JSON.stringify(error.said))).toEqual({
+        id: 'cloudevents.part.event',
+        arguments: {
+            event: 2,
+            what: {
+                id: 'cloudevents.part.attribute',
+                arguments: {
+                    attribute: 'time',
+                    what: { id: 'cloudevents.kind.time', arguments: {} },
+                },
+            },
+        },
+    });
     expect(new CloudEventError('json').message).toBe('the document is not JSON');
+    expect(KINDS.map(([kind]) => new CloudEventError(kind).said.id)).toEqual(
+        KINDS.map(([kind]) => `cloudevents.kind.${kind}`),
+    );
 });

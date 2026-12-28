@@ -1,6 +1,10 @@
 // Why an event is not read, or not made, by the name each reason has in every language, and the
 // words the Rust crate says it in.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
+
 /** Why an event is not read, or not made. */
 export type Kind =
     | 'json'
@@ -28,45 +32,46 @@ export type Kind =
     | 'charset';
 
 /** What each kind says, without where, in the order the crate declares them. */
-const WORDS: Readonly<Record<Kind, string>> = {
-    json: 'the document is not JSON',
-    repeated: 'a name is given twice',
-    too_large: 'the event is longer than is read',
-    too_deep: 'the document nests deeper than is read',
-    too_many_extensions: 'the event has more extensions than are read',
-    too_many_events: 'the batch has more events than are read',
-    not_an_event: 'the document is no JSON object',
-    not_a_batch: 'the document is no JSON array',
-    mode: 'the message is in a mode or a format that is not read',
-    missing: 'a required attribute is missing',
-    empty: 'the attribute is empty',
-    spec_version: 'the event is of another version than 1.0',
-    name: "an attribute's name is not one CloudEvents allows",
-    type: 'the attribute is of a type it does not have',
-    characters: 'the attribute holds a character none may hold',
-    escape: "the header's value is not escaped as an attribute's is",
-    uri: 'the attribute is no URI as RFC 3986 writes one',
-    media_type: 'the attribute is no media type',
-    time: 'the attribute is no moment as RFC 3339 writes one',
-    data: 'the data is not of its media type',
-    both_data: 'the event holds its data twice',
-    base64: 'the data is not base64',
-    charset: 'the data is in a character encoding that is not written',
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    json: messages.kindJson,
+    repeated: messages.kindRepeated,
+    too_large: messages.kindTooLarge,
+    too_deep: messages.kindTooDeep,
+    too_many_extensions: messages.kindTooManyExtensions,
+    too_many_events: messages.kindTooManyEvents,
+    not_an_event: messages.kindNotAnEvent,
+    not_a_batch: messages.kindNotABatch,
+    mode: messages.kindMode,
+    missing: messages.kindMissing,
+    empty: messages.kindEmpty,
+    spec_version: messages.kindSpecVersion,
+    name: messages.kindName,
+    type: messages.kindType,
+    characters: messages.kindCharacters,
+    escape: messages.kindEscape,
+    uri: messages.kindUri,
+    media_type: messages.kindMediaType,
+    time: messages.kindTime,
+    data: messages.kindData,
+    both_data: messages.kindBothData,
+    base64: messages.kindBase64,
+    charset: messages.kindCharset,
 };
 
 /** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS) as [
-    Kind,
-    string,
-][];
+export const KINDS: readonly (readonly [Kind, string])[] = (Object.keys(SAID) as Kind[]).map(
+    (kind) => [kind, SAID[kind]().english],
+);
 
 /**
  * Why an event was not read or not made, the attribute it is about where it is about one, and in a
  * batch which event. It names an attribute and never says its value: an event may carry anything
  * its producer wrote, a credential included, and an error is the thing most often printed.
  */
-export class CloudEventError extends Error {
+export class CloudEventError extends Error implements Says {
     override readonly name = 'CloudEventError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The kind's name, the same in every language. */
     readonly kind: Kind;
     /**
@@ -80,9 +85,11 @@ export class CloudEventError extends Error {
 
     /** @internal */
     constructor(kind: Kind, attribute?: string, event?: number) {
-        const placed = event === undefined ? '' : `event ${event}: `;
-        const about = attribute === undefined ? '' : `${attribute}: `;
-        super(`${placed}${about}${WORDS[kind]}`);
+        const what = SAID[kind]();
+        const about = attribute === undefined ? what : messages.partAttribute(attribute, what);
+        const message = event === undefined ? about : messages.partEvent(event, about);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.attribute = attribute;
         this.event = event;
