@@ -5,8 +5,9 @@
 //! last; while it goes on, each call ends with the wait its deadline
 //! names; each page is handed over once, shot or failed, in the plan's
 //! order; a page that was shot is within every bound, whatever the page
-//! said of itself; nothing it shows holds an address's query; and once it
-//! is over it does nothing more.
+//! said of itself, its marked texts too; no page is shot after a step before
+//! them failed; nothing it shows holds an address's query or the value of a
+//! field; and once it is over it does nothing more.
 //!
 //! The same run carried by `Driven` over a socket that receives the same
 //! frames ends within its time, opens the browser's endpoint alone and
@@ -30,14 +31,16 @@ use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_browser::{
-    CLOSE, Driven, Effect, Limits, MOST_SIDE, Page, Plan, Protocol, Shots, is_name,
+    ACT, CLOSE, Driven, Effect, Event, FIND, HIGHLIGHT, Limits, MOST_SIDE, Page, Place, Plan,
+    Protocol, Rect, Shots, Step as Prepared, is_name,
 };
 use lunarlight_clock::Timer as _;
 use lunarlight_http::HttpError;
 use lunarlight_port::{Raced, first};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
 use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_textmark::mark;
 use serde_json::{Value as Json, json};
 
 /// Where the browser of a driven run listens.
@@ -103,8 +106,8 @@ fn driven(plan: Plan, protocol: Protocol, heard: VecDeque<Received>) {
     let mut driven = Driven::new(shots, ENDPOINT, sockets, &clock, &timer);
     let run = async {
         let mut handed = 0;
-        while driven.next().await.is_some() {
-            handed += 1;
+        while let Some(event) = driven.next().await {
+            handed += usize::from(!matches!(event, Event::Unprepared(_)));
         }
         assert_eq!(handed, pages);
         assert!(driven.next().await.is_none());
@@ -125,9 +128,37 @@ struct Measure {
     /// A name of a few, so that two are the same now and then, or any
     /// text; and a box.
     elements: Vec<(Result<u8, String>, i32, i32, u32, u32)>,
+    /// A name to be marked by, or any text in a marker's place; the number of
+    /// a place; a box; whether it is seen, and whole.
+    texts: Vec<(Result<String, String>, u8, (i32, i32, u32, u32), bool, bool)>,
+    frames: u8,
+    /// What a step comes to, by its number.
+    act: u8,
 }
 
 impl Measure {
+    /// What the function `script` of the crate's writes.
+    fn wrote(&self, script: &str) -> String {
+        match script {
+            FIND => self.found(),
+            HIGHLIGHT => "done".to_owned(),
+            ACT => ["done", "absent", "unfit"][usize::from(self.act % 3)].to_owned(),
+            _ => self.text(),
+        }
+    }
+
+    fn found(&self) -> String {
+        let texts = self.texts.iter().map(|(name, place, at, seen, whole)| {
+            let marker = match name {
+                Ok(name) => mark("", name).unwrap_or_default(),
+                Err(text) => text.clone(),
+            };
+            let place = Place::ALL[usize::from(*place) % Place::ALL.len()].name();
+            json!([marker, place, at.0, at.1, at.2, at.3, seen, whole])
+        });
+        json!({ "texts": texts.collect::<Vec<Json>>(), "frames": self.frames }).to_string()
+    }
+
     fn text(&self) -> String {
         let elements: Vec<Json> = self
             .elements
@@ -167,6 +198,11 @@ struct Input {
     bytes: u16,
     depth: u8,
     most_elements: u8,
+    /// How many marked texts of a page are shot, and the margin around each,
+    /// where they are looked for.
+    texts: Option<(u8, u16)>,
+    /// Whether the run signs in first.
+    signs_in: bool,
     settle: u16,
     within: u16,
     steps: Vec<(u16, Step)>,
@@ -174,7 +210,8 @@ struct Input {
 
 /// The reply a browser gives the command `sent`.
 fn answered(bidi: bool, sent: &Json, measure: &Measure, capture: Option<&str>) -> String {
-    let wrote = json!({ "type": "string", "value": measure.text() });
+    let script = sent["params"]["functionDeclaration"].as_str();
+    let wrote = json!({ "type": "string", "value": measure.wrote(script.unwrap_or_default()) });
     let result = match sent["method"].as_str().unwrap_or_default() {
         "Target.createTarget" => json!({ "targetId": "T" }),
         "Target.attachToTarget" => json!({ "sessionId": "S" }),
@@ -198,7 +235,23 @@ fn answered(bidi: bool, sent: &Json, measure: &Measure, capture: Option<&str>) -
 }
 
 /// A page that was shot is within every bound a run holds one to.
-fn within_bounds(page: &Page, most: usize) {
+fn within_bounds(page: &Page, most: usize, most_texts: Option<usize>) {
+    assert_eq!(page.passed_over().is_some(), most_texts.is_some());
+    assert!(page.texts().len() <= most_texts.unwrap_or_default());
+    for text in page.texts() {
+        assert!((1..=4096).contains(&text.name().len()));
+        if let Ok(png) = text.shot() {
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+            let (rect, around) = (text.rect(), text.around());
+            assert!(around.x >= 0 && around.x <= rect.x && around.y >= 0 && around.y <= rect.y);
+            let right = |rect: Rect| rect.x.unsigned_abs() + rect.width;
+            let bottom = |rect: Rect| rect.y.unsigned_abs() + rect.height;
+            assert!(rect.width > 0 && right(rect) <= right(around));
+            assert!(rect.height > 0 && bottom(rect) <= bottom(around));
+            assert!(right(around) <= u64::from(page.width()));
+            assert!(bottom(around) <= u64::from(page.height()));
+        }
+    }
     assert!((1..=MOST_SIDE).contains(&page.width()));
     assert!((1..=MOST_SIDE).contains(&page.height()));
     assert!(page.png().starts_with(b"\x89PNG\r\n\x1a\n"));
@@ -232,6 +285,22 @@ fuzz_target!(|input: Input| {
         .most_elements(most)
         .settle(Duration::from_millis(u64::from(input.settle)))
         .within(Duration::from_millis(u64::from(input.within)));
+    let most_texts = input.texts.map(|(most, _)| usize::from(most % 8));
+    let plan = match input.texts {
+        Some((_, margin)) => {
+            let plan = plan.texts(u32::from(margin) % 1025).unwrap();
+            plan.most_texts(most_texts.unwrap_or_default())
+        }
+        None => plan,
+    };
+    let signs_in = vec![
+        Prepared::go("https://app.example/in?token=fuzz-token").unwrap(),
+        Prepared::fill("#word", Secret::new("fuzz-secret")).unwrap(),
+        Prepared::click("button").unwrap(),
+        Prepared::wait_for("h1").unwrap(),
+    ];
+    let steps = if input.signs_in { signs_in } else { Vec::new() };
+    let plan = plan.prepared_by(steps).unwrap();
     let protocol = if input.bidi {
         Protocol::Bidi
     } else {
@@ -253,6 +322,7 @@ fuzz_target!(|input: Input| {
     let mut shots = Shots::new(plan, protocol);
     let mut now = Timestamp::UNIX_EPOCH;
     let (mut last, mut sent, mut handed, mut over) = (0, Json::Null, 0, false);
+    let mut unprepared = false;
     for (passed, step) in input.steps {
         now = now
             .checked_add(Duration::from_millis(u64::from(passed)))
@@ -291,7 +361,8 @@ fuzz_target!(|input: Input| {
             !over || effects.is_empty(),
             "a run that is over does nothing"
         );
-        assert!(!format!("{shots:?} {effects:?}").contains("fuzz-token"));
+        let shown = format!("{shots:?} {effects:?}");
+        assert!(!shown.contains("fuzz-token") && !shown.contains("fuzz-secret"));
         let ends = shots.deadline().map(Effect::Wait);
         let waits = effects
             .last()
@@ -307,13 +378,18 @@ fuzz_target!(|input: Input| {
                 }
                 Effect::Page(page) => {
                     assert_eq!(page.index(), handed, "each page once, in order");
-                    within_bounds(page, most);
+                    assert!(!unprepared, "no page is shot after a step failed");
+                    within_bounds(page, most, most_texts);
                     handed += 1;
                 }
                 Effect::Failed(failed) => {
                     assert_eq!(failed.index(), handed, "each page once, in order");
                     assert!(failed.url().as_str().ends_with("?token=fuzz-token"));
                     handed += 1;
+                }
+                Effect::Unprepared(step) => {
+                    assert!(input.signs_in && handed == 0 && !unprepared && step.step() < 4);
+                    unprepared = true;
                 }
                 Effect::Done => {
                     assert_eq!(handed, pages, "every page was handed over");

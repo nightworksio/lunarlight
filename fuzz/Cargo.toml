@@ -104,6 +104,8 @@ lunarlight-store = { path = "../crates/lunarlight-store" }
 # An archive read from any bytes, and one written from entries, changed
 # and read again.
 lunarlight-tar = { path = "../crates/lunarlight-tar" }
+# The markers around the texts of a page, which a page may cut anywhere.
+lunarlight-textmark = { path = "../crates/lunarlight-textmark" }
 # The fakes every test draws and tells the time with: a source of the bytes
 # it is handed, which the gateway targets fill with the fuzzer's own, a
 # clock that stands still, and ports that sign and seal without
@@ -252,6 +254,13 @@ bench = false
 [[bin]]
 name = "webhook_id_token"
 path = "fuzz_targets/webhook_id_token.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "textmark_read"
+path = "fuzz_targets/textmark_read.rs"
 test = false
 doc = false
 bench = false

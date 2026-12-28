@@ -894,6 +894,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
  "lunarlight-socket",
+ "lunarlight-textmark",
  "lunarlight-url",
 ]
 
@@ -1233,6 +1234,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-tar",
  "lunarlight-testkit",
+ "lunarlight-textmark",
  "lunarlight-token",
  "lunarlight-toml",
  "lunarlight-trace",
@@ -1729,6 +1731,10 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
 ]
+
+[[package]]
+name = "lunarlight-textmark"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-token"
