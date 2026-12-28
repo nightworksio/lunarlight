@@ -44,12 +44,12 @@ A box is ticked once its batch passes.
   - the docs of a code, as a message;
   - the id and the public arguments of an error, in a log's fields and a
     span's;
-  - the sentences of `problem::file`, which `file::said` has as messages, and
-    which some twenty crates still take as constants;
-  - the messages of `webhook` and `secret` in the Python and Go packages,
-    which are written there by hand;
   - `said()` on the extension's exceptions, whose sentences are the
     crate's.
+
+  Every reader takes the sentences of `problem::file` as messages, and the
+  Python and Go packages of `secret` and `webhook` say what the crates'
+  catalogs do.
 - [ ] **P9.218 The crates that speak English alone.** (agent:
       `lunarlight-extractor`, XL) Some seventy crates explain an error in
       sentences written in Rust. They get a catalog in the order of who
