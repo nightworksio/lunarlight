@@ -79,7 +79,7 @@ rest from a clone; the registry commands work once 0.1.0 is released.
 | C, Kotlin | `just c native`, with `lunarlight.h` | built from source as well | [others](.docs/start/other-languages.md#c-and-kotlin) |
 | Python | `just python` | `lunarlight-native` and a package per component | [others](.docs/start/other-languages.md#python) |
 | Go | `just go wasm` | `go get github.com/nightworksio/lunarlight-go` | [others](.docs/start/other-languages.md#go) |
-| Swift | `just swift engine`, then depend by path | a package for SwiftPM | [others](.docs/start/other-languages.md#swift) |
+| Swift | `just swift engine`, then depend by path | `github.com/nightworksio/lunarlight-swift` | [others](.docs/start/other-languages.md#swift) |
 | Java, Kotlin, Android | `just jvm`, then depend on the repository it writes | `io.nightworks.lunarlight:lunarlight-<component>` | [others](.docs/start/other-languages.md#java-kotlin-and-android) |
 
 In Rust, from git:

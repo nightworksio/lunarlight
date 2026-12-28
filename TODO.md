@@ -269,8 +269,10 @@ language at once.
       `packages/jvm/<component>`, for Java 11 and later, Kotlin and Android,
       over the core-wasm build compiled to JVM bytecode when the jar is
       built. The components Go has are there, with `hls`, `http`'s byte
-      ranges and `schedule`. Left: publishing to Maven Central, which asks
-      for a proven namespace and a signing key. A Panama FFM carrier for
+      ranges and `schedule`. `release.yml` publishes them to Maven Central from
+      0.1.0. Left: the namespace, the signing key and the environment `maven`,
+      which the owner sets up by `.docs/guides/release-train.md`, and the
+      first upload. A Panama FFM carrier for
       Java 22 and later is a second box, taken only if a benchmark asks for
       it. Size: L.
 - [ ] **P6.8 Elixir** (agent: `lunarlight-languages`; waits for the owner).
@@ -278,21 +280,11 @@ language at once.
       (Rustler) and `packages/elixir/<component>`, with NIFs published with
       rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.
 - [ ] **P6.9 Swift** (agent: `lunarlight-languages`). `lunarlight-c` as an
-      XCFramework (iOS, iOS simulator, macOS) and `packages/swift`, published
-      through a Package.swift where SwiftPM can read it. Size: M. Left: the
-      release. SwiftPM reads a tag and a `Package.swift` at the top of a
-      repository, and this one's top is not a Swift package.
-  - [ ] Owner: where it is published from. Recommended: a repository of its
-        own, `lunarlight-swift`, as Go's module has, which a release writes
-        what `swift.sh package` makes to, tags `<version>` and attaches the
-        zip of the engine to, with a deploy key of an environment. A
-        `Package.swift` at this repository's top would have every
-        application clone the whole of it.
-  - [ ] Then: the two jobs of `release.yml`, on a Mac and pushing from
-        0.1.0, with `swift` among the train's registries.
-  - [ ] Owner: Linux from a release. SwiftPM 6.2 takes a static library for
-        Linux in an artifact bundle, and the package builds with 6.0.
-        Recommended: iOS and macOS alone until a server asks for it.
+      XCFramework (iOS, iOS simulator, macOS) and an artifact bundle (Linux on
+      x86_64 and aarch64), and `packages/swift`, which `release.yml` writes to
+      a repository of its own, `lunarlight-swift`, from 0.1.0. Size: M. Left:
+      that repository, its deploy key and the environment `swift`, which the
+      owner sets up by `.docs/guides/release-train.md`, and the first release.
 - [ ] **P6.10 The proof components through the bridge** (agent:
       `lunarlight-bindings`). `doctor` (report and its renderers), `cassette`
       (reader, replay matching, and the recorder's leak gate, with the host's

@@ -17,7 +17,7 @@ says which language carries which component.
 | Python | `lunarlight-native`, and a typed package per component | one extension of the engines |
 | Any that speaks WIT | `lunarlight-wit` | the engines as a WebAssembly component, typed by a WIT world |
 | Go | `github.com/nightworksio/lunarlight-go` | a package for each component its engine carries |
-| Swift | the package in `packages/swift`, by SwiftPM | a module for each component, over the C ABI |
+| Swift | `github.com/nightworksio/lunarlight-swift`, by SwiftPM | a module for each component, over the C ABI |
 | Java, Kotlin, Android | `io.nightworks.lunarlight:lunarlight-<component>` | a package per component, over the engines as JVM bytecode |
 
 Any language that calls C gets `lunarlight-c`, a mobile plugin's Kotlin
@@ -35,7 +35,7 @@ and wazero runs. It builds without cgo on every platform Go does, and its
 `secret` package is Go's own.
 
 Swift's package links the C ABI as an XCFramework on iOS and macOS, and as
-a shared library on Linux. Beside what Go has it carries `hls`, `http`'s
+a static library on Linux, on x86_64 and aarch64 with glibc 2.26 or later. Beside what Go has it carries `hls`, `http`'s
 byte ranges and `schedule`, and an application links only what the modules
 it imports call.
 

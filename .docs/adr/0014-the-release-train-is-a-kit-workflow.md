@@ -192,15 +192,17 @@ that calls it grants, whichever of them runs.
 ## Out of scope
 
 - Publishing to a registry. The release workflow publishes; the train hands
-  it `registries` and `credentials`, and its PyPI and Go jobs run only for a
-  registry `registries` names. Lunarlight's train names none, so its
-  releases are GitHub releases alone until the owner names a registry.
-- Each registry the release publishes to takes it by trusted publishing
-  (OIDC), but the Go module. Go has no registry that takes a release that
-  way: its proxy serves a module from the repository that holds it. So the
-  release pushes the module there with a deploy key of that repository
-  alone, and only where `registries` names `go`, as the owner chose on
-  2026-12-18.
+  it `registries` and `credentials`, and each of its publishing jobs runs
+  only for a registry `registries` names. Lunarlight's train names `swift`
+  and `maven`.
+- PyPI takes a release by trusted publishing (OIDC). Go and SwiftPM have no
+  registry: each reads a package from the repository that holds it. So the
+  release pushes each to a repository of its own, with a deploy key of that
+  repository alone. Maven Central takes a token of its Portal's and files
+  signed with OpenPGP, and has no trusted publishing.
+- Such a key or token is a secret of its registry's environment, which only a
+  release's tag may use, and reaches the one step that uses it. The jobs that
+  build, and every run of a pull request, have none.
 - A version per package. The train is lockstep; a project that versions
   each package apart needs another train.
 - Signed tags. A tag made through the API is lightweight; the release

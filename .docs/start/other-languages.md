@@ -102,12 +102,19 @@ it as `[REDACTED]`, and `Expose` alone reads it. Until 0.1.0,
 
 ## Swift
 
-One package for SwiftPM, a module per component, for iOS 16, macOS 13 and
-Linux. On Apple's systems it links the engines as an XCFramework, and an
-application carries only what the modules it imports call.
+One package for SwiftPM from 6.2 on, a module per component, for iOS 16,
+macOS 13 and Linux on x86_64 and aarch64 with glibc 2.26 or later. The engines
+are linked as a static library, and an application carries only what the
+modules it imports call. Once 0.1.0 is released:
 
-Nothing is published yet. Until 0.1.0, build the engine in a clone, which
-needs Xcode on a Mac, and depend on the package by its path:
+```swift
+.package(url: "https://github.com/nightworksio/lunarlight-swift", from: "0.1.0")
+```
+
+Until then, build the engine in a clone, which needs Xcode on a Mac, and
+depend on the package by its path. On Linux that path links the engine as a
+shared library, which the linker has to be told of
+([packages/swift](../../packages/swift/README.md)):
 
 ```sh
 just swift engine
@@ -120,8 +127,7 @@ just swift engine
 `Secret` is Swift's own: `print`, `dump`, an interpolation and the debugger
 show it as `[REDACTED]`, and `expose()` alone reads it. A module throws the
 component's own errors, and awaits what only the application can answer,
-such as a name looked up. See
-[packages/swift](../../packages/swift/README.md).
+such as a name looked up.
 
 ## Java, Kotlin and Android
 
@@ -129,8 +135,14 @@ A package per component, for Java 11 and later and for Android from API 29
 on. The engines are JVM bytecode in a jar, so there is nothing native to
 load or to build for each processor.
 
-Nothing is published yet. Until 0.1.0, build the packages from a clone into
-a Maven repository in a directory:
+Once 0.1.0 is released, they are on Maven Central:
+
+```kotlin
+implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
+```
+
+Until then, build the packages from a clone into a Maven repository in a
+directory:
 
 ```sh
 just jvm

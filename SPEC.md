@@ -88,9 +88,11 @@ HTTP fixtures, and `doctor` reports.
   part of either licence.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
   Packagist (`nightworksio/lunarlight`), npm (TS + wasm), PyPI (the
-  Python extension and packages, by trusted publishing) and the Go module
-  `github.com/nightworksio/lunarlight-go`, whose repository a release
-  writes with the engine built from its tag. The extension is installed with
+  Python extension and packages, by trusted publishing), Maven Central (the
+  JVM packages, under `io.nightworks.lunarlight`), the Go module
+  `github.com/nightworksio/lunarlight-go` and the Swift package
+  `github.com/nightworksio/lunarlight-swift`, each of the two in a repository
+  that a release writes with the engine built from its tag. The extension is installed with
   PIE, from the archives a release builds. A release builds and attaches the
   default of the extension and of the module, which is every component each
   carries; a variant is one command (2.3).

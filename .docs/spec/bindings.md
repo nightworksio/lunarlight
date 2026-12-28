@@ -212,6 +212,11 @@ is built, what it holds and what a package over it adds.
   `http`, and hold its constants to the crate's `tables.json`. They run on
   Linux for every change to a component, and under AddressSanitizer on a Mac
   for a change to the package, the C ABI or their build.
+- A release writes the package to its own repository, tagged `<version>`, from
+  0.1.0. There the engine on Linux is a static library, in the artifact bundle
+  SwiftPM takes from 6.2 on, for x86_64 and aarch64 with glibc 2.26 or later.
+  That is the oldest glibc Swift 6.2 is released for, and the package's tests
+  run there over the very zip that is published (`swift.sh published`).
 
 ## JVM: `packages/jvm`
 
@@ -235,6 +240,9 @@ is built, what it holds and what a package over it adds.
 - The vectors are answered on Java 11 and 25, and on x86_64 emulators of
   API 29, 33 and 35 (`adapters / jvm`). `gradle/verification-metadata.xml`
   holds the SHA-256 of every file the build takes.
+- A release publishes them to Maven Central from 0.1.0, signed, with their
+  sources and their documentation. `maven_central.py` holds each to what
+  Central asks before it signs one, and Gradle meets no secret.
 
 ## TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
