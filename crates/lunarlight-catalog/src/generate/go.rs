@@ -1,26 +1,13 @@
 //! A file of a Go package, whose functions answer the English of each
 //! message as a `string`.
 
-use lunarlight_codegen::{Indent, Language, Style, Writer};
+use lunarlight_codegen::{Indent, Language, Writer};
 
 use super::sentence::{Piece, Sentence, When};
+use super::text::{self, ABOUT, HEAD, parameters, unkept};
 use super::{Told, camel, doc};
 use crate::ArgumentKind;
 use crate::read::named;
-
-/// The comment at the head of the file, in the form Go's tools know a file
-/// nobody edits by.
-const HEAD: &str = concat!(
-    "Code generated from `messages/en.toml` by `lunarlight-check messages --write`. ",
-    "DO NOT EDIT.",
-);
-
-/// What the file is of.
-const ABOUT: &str = concat!(
-    "What this package says to a person, each message a function of its arguments\n",
-    "that answers its English, a private argument in it too. A test fails where\n",
-    "the crate's catalog says another thing.",
-);
 
 /// Go's keywords, from "Keywords" of its specification, which are no name.
 const KEYWORDS: [&str; 25] = [
@@ -141,71 +128,41 @@ fn writes_a_number(sentence: &Sentence) -> bool {
 }
 
 fn function(writer: &mut Writer, one: &Told<'_>) {
-    let Sentence { chosen, otherwise } = &one.sentence;
     let name = function_name(&camel(one.entry.id()));
-    let arguments: Vec<(String, &str)> = one
-        .entry
-        .arguments()
-        .iter()
-        .map(|argument| {
-            let ty = match argument.kind() {
-                ArgumentKind::Whole => "int64",
-                _ => "string",
-            };
-            (variable(argument.name()), ty)
-        })
+    let arguments: Vec<(&str, String)> = parameters(one.entry, "int64", "string")
+        .map(|(ty, name)| (ty, variable(name)))
         .collect();
     // On one line, as gofmt lays out the lists and the headings of a comment
     // of several.
     let note = doc(one).split_whitespace().collect::<Vec<_>>().join(" ");
-    writer.comment(&format!("{name}: {note}")).open(&format!(
-        "func {name}({}) string {{",
-        parameters(&arguments)
-    ));
-    for (when, pieces) in chosen {
-        writer
-            .open(&format!("if {} {{", asked(when)))
-            .line(&format!("return {}", english(pieces)))
-            .close("}");
-    }
     writer
-        .line(&format!("return {}", english(otherwise)))
-        .close("}");
+        .comment(&format!("{name}: {note}"))
+        .open(&format!("func {name}({}) string {{", grouped(&arguments)));
+    text::answers(writer, &one.sentence, opened, english, "");
+    writer.close("}");
 }
 
-/// The names and the types of `arguments`, a type written once after the names
+/// The types and the names of `arguments`, a type written once after the names
 /// of all those beside each other that have it, as Go's own code has it.
-fn parameters(arguments: &[(String, &str)]) -> String {
-    let runs = arguments.chunk_by(|(_, one), (_, next)| one == next);
+fn grouped(arguments: &[(&str, String)]) -> String {
+    let runs = arguments.chunk_by(|(one, _), (next, _)| one == next);
     let runs = runs.filter_map(|run| {
-        let (_, ty) = run.first()?;
-        let names: Vec<&str> = run.iter().map(|(name, _)| name.as_str()).collect();
+        let (ty, _) = run.first()?;
+        let names: Vec<&str> = run.iter().map(|(_, name)| name.as_str()).collect();
         Some(format!("{} {ty}", names.join(", ")))
     });
     runs.collect::<Vec<_>>().join(", ")
 }
 
-/// All of `when`, as gofmt writes it: a condition of two parts is in
-/// parentheses beside another, and in none alone.
-fn asked(when: &[When]) -> String {
-    let alone = when.len() == 1;
-    let asked: Vec<String> = when
-        .iter()
-        .map(|when| match when {
-            When::Exactly(name, number) => format!("{} == {number}", variable(name)),
-            When::One(name) => {
-                let name = variable(name);
-                let one = format!("{name} == 1 || {name} == -1");
-                if alone { one } else { format!("({one})") }
-            }
-            When::Many(name) => {
-                let name = variable(name);
-                format!("{name} != 1 && {name} != -1")
-            }
-            When::Is(name, _, text) => format!("{} == {}", variable(name), literal(text)),
-        })
-        .collect();
-    asked.join(" && ")
+/// The line that asks for all of `when`, as gofmt writes it.
+fn opened(when: &[When]) -> String {
+    let asked = text::asked(when, variable, |number| number.to_string(), is);
+    format!("if {asked} {{")
+}
+
+/// Whether the text `name` is `text`.
+fn is(name: &str, text: &str) -> String {
+    format!("{name} == {}", literal(text))
 }
 
 /// The name of a function, `name` with a `_` after it where Go keeps it.
@@ -220,32 +177,18 @@ fn function_name(name: &str) -> String {
 /// The name of the argument `name` in the function: one that Go keeps, or
 /// that is the package's a number is written with, has a `_` after it.
 fn variable(name: &str) -> String {
-    let cased = camel(name);
-    if cased == STRCONV || KEYWORDS.contains(&cased.as_str()) {
+    let cased = unkept(name, &KEYWORDS);
+    if cased == STRCONV {
         format!("{cased}_")
     } else {
         cased
     }
 }
 
-/// `text` as an interpreted string literal of Go's, on one line that shows
-/// what it holds.
-///
-/// Rust's literal has the same quote and the same escapes but that of a code
-/// point, `\u{202e}`, which Go writes in eight digits, `\U0000202e`.
+/// `text` as an interpreted string literal of Go's, which writes a code point
+/// in eight digits, `\U0000202e`.
 fn literal(text: &str) -> String {
-    let written: String = text.chars().map(written).collect();
-    format!("\"{written}\"")
-}
-
-/// `character` as it is written within a literal.
-fn written(character: char) -> String {
-    let rust = Language::Rust.literal(character.encode_utf8(&mut [0; 4]), Style::default());
-    if rust.starts_with("\"\\u{") {
-        return format!("\\U{:08x}", u32::from(character));
-    }
-    let end = rust.len().saturating_sub(1);
-    rust.get(1..end).unwrap_or_default().to_owned()
+    text::literal(text, |character| format!("\\U{:08x}", u32::from(character)))
 }
 
 /// The expression that writes a sentence as a `string`: its words and its

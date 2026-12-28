@@ -7,9 +7,11 @@
 //! written some other way.
 
 mod go;
+mod java;
 mod python;
 mod rust;
 mod sentence;
+mod swift;
 mod text;
 mod typescript;
 
@@ -79,18 +81,18 @@ impl Catalog {
     /// It is laid out one way, which no formatter's settings change, so a
     /// test can hold the files that are kept to it: the module is declared
     /// under `#[rustfmt::skip]`, and Prettier told to pass it over. A module
-    /// of Python tells its formatter so itself, and one of Go is as gofmt
-    /// writes it.
+    /// of Python and a file of Swift tell their formatter so themselves, and
+    /// one of Go is as gofmt writes it.
     ///
     /// # Errors
     ///
     /// Every fault [`check`](crate::check) finds, and where it finds none,
     /// every message of one of those files that cannot be written as code, or
-    /// not in the language of the file, every file of Go whose directory has
-    /// no name a package can have,
-    /// every two whose ids give one name, and every one two of whose
-    /// arguments do. A message no file holds is
-    /// rendered from the catalog alone, and may need a locale's data.
+    /// not in the language of the file, every file of Go, Swift or Java whose
+    /// path names no package or no type of its language, every two whose ids
+    /// give one name, and every one two of whose arguments do. A message no
+    /// file holds is rendered from the catalog alone, and may need a locale's
+    /// data.
     pub fn code(&self) -> Result<Vec<Code>, Vec<Finding>> {
         let faults: Vec<Finding> = check(self)
             .into_iter()
@@ -181,16 +183,26 @@ fn holds(output: &Written, entry: &Entry) -> bool {
 }
 
 /// Each message of `output` that its language cannot say, and the file itself
-/// where Go has no package for it.
+/// where its path does not name what the language needs a name for.
 fn untold(output: &Written, told: &[Told<'_>]) -> Vec<Finding> {
-    if !matches!(output.target(), Target::Python | Target::Go) {
-        return Vec::new();
-    }
+    let file = output.file();
+    let unnamed = match output.target() {
+        Target::Rust | Target::TypeScript => return Vec::new(),
+        Target::Python => None,
+        Target::Go => go::package(file)
+            .is_none()
+            .then_some("the file is in no directory whose name a Go package can have"),
+        Target::Swift => swift::holder(file).is_none().then_some(
+            "the file is not named after a type Swift can have, as Messages.swift is",
+        ),
+        Target::Java => java::class(file).is_none().then_some(
+            "the file is not a class in a package of Java's, as src/main/java/shop/Messages.java is",
+        ),
+    };
     let kind = FindingKind::Unwritable;
     let mut found = Vec::new();
-    if output.target() == Target::Go && go::package(output.file()).is_none() {
-        let what = "the file is in no directory whose name a Go package can have";
-        found.push(Finding::new(kind, SETTINGS, output.file().to_owned(), what));
+    if let Some(what) = unnamed {
+        found.push(Finding::new(kind, SETTINGS, file.to_owned(), what));
     }
     for one in told.iter().filter(|one| holds(output, one.entry)) {
         if let Some(why) = text::refused(one) {
@@ -206,8 +218,14 @@ fn code(output: &Written, told: &[Told<'_>]) -> Code {
         Target::Rust => rust::module(&chosen),
         Target::TypeScript => typescript::module(&chosen),
         Target::Python => python::module(&chosen),
-        // A file of no package is refused before it is written.
+        // A file that names no package or no type is refused before it is
+        // written.
         Target::Go => go::module(go::package(output.file()).unwrap_or_default(), &chosen),
+        Target::Swift => swift::module(swift::holder(output.file()).unwrap_or_default(), &chosen),
+        Target::Java => {
+            let (package, class) = java::class(output.file()).unwrap_or_default();
+            java::module(&package, class, &chosen)
+        }
     };
     Code {
         file: output.file().to_owned(),
@@ -221,8 +239,8 @@ fn snake(id: &str) -> String {
     id.replace('.', "_")
 }
 
-/// The name of the function of the message `id` in TypeScript and in Go:
-/// `tagTooLong`.
+/// The name of the function of the message `id` in TypeScript, Go, Swift and
+/// Java: `tagTooLong`.
 fn camel(id: &str) -> String {
     Casing::Camel.of(&snake(id))
 }
@@ -239,15 +257,21 @@ impl Told<'_> {
 /// is left to the code below it, as a comment that holds the word `todo`,
 /// which an id may end in, is read as a task left open.
 ///
-/// A note is Markdown, and what reads a doc comment runs a block of code in
-/// one as a test of the crate. So its lines keep one space alone where they
-/// have more, as four begin a block, and a fence is written as its marks.
-fn doc(one: &Told<'_>) -> String {
+/// Its lines keep one space alone where they have more, as four begin a block
+/// of code in Markdown.
+fn note(one: &Told<'_>) -> String {
     let lines = one.entry.note().split(['\n', '\r']);
     let lines: Vec<String> = lines
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .collect();
-    let note = lines.join("\n");
+    lines.join("\n")
+}
+
+/// The note of a message where a doc comment is Markdown, and what reads one
+/// runs a block of code in it as a test of the crate: a fence is written as
+/// its marks.
+fn doc(one: &Told<'_>) -> String {
+    let note = note(one);
     note.replace("```", "\\`\\`\\`").replace("~~~", "\\~\\~\\~")
 }
 

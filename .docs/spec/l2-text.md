@@ -167,9 +167,12 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   TypeScript one, a function for each message that writes the English and
   gives its arguments to `said`. A message that needs a locale's data in
   English, a date or a currency, is refused and not written otherwise.
-- It writes a Python module and a Go file too, whose functions answer the
-  English as a text, as neither language has `said`. A message that needs
-  what `said` writes, such as a list or a quoted text, is refused there.
+- It writes a Python module, and a Go, a Swift and a Java file, too, whose
+  functions answer the English as a text, as none of those languages has
+  `said`. A message that needs what `said` writes, such as a list or a
+  quoted text, is refused there. A type in Swift and a class in Java hold
+  the functions, named after the file. A message of no arguments is a
+  constant in Java.
 - What an `Error` says is a message of the crate's own catalog, and `said()`
   its id with its arguments. A `Finding` is in English alone.
 - `:lunarlight:quoted` writes a text in double quotes with what hides in

@@ -21,6 +21,14 @@ pub enum Target {
     /// functions answer the English as a text: there is no `lunarlight-said`
     /// in Go.
     Go,
+    /// A file of a Swift module, with a type named after the file whose
+    /// functions answer the English as a text: there is no `lunarlight-said`
+    /// in Swift.
+    Swift,
+    /// A file of a Java package below `src/main/java`, with a class named
+    /// after the file whose functions answer the English as a text: there is
+    /// no `lunarlight-said` in Java.
+    Java,
 }
 
 // `Target::named`, by the word a catalog writes.
@@ -28,7 +36,14 @@ lunarlight_named::named!(Target);
 
 impl Target {
     /// Every target.
-    pub const ALL: [Self; 4] = [Self::Rust, Self::TypeScript, Self::Python, Self::Go];
+    pub const ALL: [Self; 6] = [
+        Self::Rust,
+        Self::TypeScript,
+        Self::Python,
+        Self::Go,
+        Self::Swift,
+        Self::Java,
+    ];
 
     /// The word a catalog writes.
     #[must_use]
@@ -38,6 +53,8 @@ impl Target {
             Self::TypeScript => "typescript",
             Self::Python => "python",
             Self::Go => "go",
+            Self::Swift => "swift",
+            Self::Java => "java",
         }
     }
 }

@@ -1,6 +1,8 @@
 use super::*;
 use crate::Limits;
 
+mod typed;
+
 fn catalog(settings: &str, english: &str) -> Catalog {
     let settings = format!("prefix = \"acme\"\n{settings}");
     let files = [("catalog.toml", settings.as_str()), ("en.toml", english)];
@@ -577,7 +579,12 @@ fn what_only_said_writes_is_refused_where_there_is_none() {
         ),
     ] {
         assert!(catalog(RUST, &english).code().is_ok(), "{english}");
-        for (language, file) in [("python", "a.py"), ("go", "shop/a.go")] {
+        for (language, file) in [
+            ("python", "a.py"),
+            ("go", "shop/a.go"),
+            ("swift", "A.swift"),
+            ("java", "src/main/java/shop/A.java"),
+        ] {
             let found = catalog(&written_in(language, file), &english).code();
             let found = found.unwrap_err();
             let said: Vec<_> = found.iter().map(ToString::to_string).collect();
