@@ -201,6 +201,8 @@
 //!   refusal as any other, behind the guards, which no handler sees.
 //! - [`Unserved`]: why a host answers a request in its application's
 //!   place, which every host answers alike, with its status alone.
+//! - [`run`]: a future run to its answer on a host with no executor, and
+//!   [`Stalled`] where it waits for what nothing there wakes.
 //! - [`TestHost`]: a host in the test's own process, which runs an
 //!   application as every host runs it, over the ports its context was
 //!   built with, such as `lunarlight-testkit`'s fakes and a
@@ -639,6 +641,7 @@ mod reader;
 mod redirect;
 mod refusal;
 mod router;
+mod run;
 mod start;
 mod stream;
 mod taken;
@@ -719,6 +722,7 @@ pub use reader::{Reader, Readers, Told, told};
 pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;
+pub use run::{Stalled, run};
 pub use start::StartError;
 pub use stream::read::{BodySource, BodyStream};
 pub use stream::write::{AnswerStream, PieceWriter, Pieces, PiecesWriting};

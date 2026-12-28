@@ -202,6 +202,8 @@ assert_eq!(response.body(), b"Buy milk");
   refusal as any other, behind the guards, which no handler sees.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
+- `run`: a future run to its answer on a host with no executor, and
+  `Stalled` where it waits for what nothing there wakes.
 - `TestHost`: a host in the test's own process, which runs an
   application as every host runs it, over the ports its context was
   built with, such as `lunarlight-testkit`'s fakes and a
