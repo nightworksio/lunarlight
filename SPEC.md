@@ -450,15 +450,15 @@ Each layer's components are described in a file of their own:
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
   `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`, `said`,
   `textmark`.
-- [L1 values](.docs/spec/l1.md), [those that read and write a written
-  form](.docs/spec/l1-formats.md), [versions, identifiers and
-  URLs](.docs/spec/l1-names.md), [those that read an
-  archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
+- [L1 values](.docs/spec/l1.md), [those of HTTP](.docs/spec/l1-http.md),
+  [those that read and write a written form](.docs/spec/l1-formats.md),
+  [versions, identifiers and URLs](.docs/spec/l1-names.md), [those that read
+  an archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,
-  `csv`, `ident`, `gitconfig`, `re2`, `schema`, `typed`, `url`, `exposition`, `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`,
-  `settings`, `crypto`, `crypto-rustcrypto`, `crypto-native` and
-  `crypto-webcrypto`.
+  `csv`, `ident`, `gitconfig`, `re2`, `schema`, `typed`, `url`, `exposition`,
+  `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`, `settings`,
+  `crypto`, `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [to clouds and
   registries](.docs/spec/l2-cloud.md), [to a

@@ -122,7 +122,7 @@ assert_eq!(
 
 Also here: GitHub Actions' cache and artifacts, and a workflow file
 read. See the [crate README](../../crates/lunarlight-ci/README.md) and
-[the spec](../spec/l2.md).
+[the spec](../spec/l2-forge.md).
 
 ## `version`
 

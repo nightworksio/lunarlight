@@ -92,7 +92,7 @@ What is here:
 A response's body is read up to `Request::at_most`. Where it is longer,
 the response has no body, and `Response::too_long` says how much was
 read. See the [crate README](../../crates/lunarlight-http/README.md),
-[the spec](../spec/l1.md) and [`vectors/http`](../../vectors/http).
+[the spec](../spec/l1-http.md) and [`vectors/http`](../../vectors/http).
 
 ## `url`
 
@@ -326,4 +326,4 @@ egress policy: [the egress page](egress.md#in-php) and
 [WebSockets in PHP](../guides/websockets-in-php.md).
 
 See the [crate README](../../crates/lunarlight-socket/README.md),
-[the spec](../spec/l1.md) and [`vectors/socket`](../../vectors/socket).
+[the spec](../spec/l1-http.md) and [`vectors/socket`](../../vectors/socket).

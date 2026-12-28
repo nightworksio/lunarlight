@@ -1,8 +1,9 @@
-# Lunarlight — specification, the L2 engine that speaks to a forge
+# Lunarlight — specification, L2 engines of a forge
 
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
-and says what a component of each may use. This is the engine whose
-work is the requests and answers of GitHub, GitLab and Forgejo.
+and says what a component of each may use. These are the engine whose
+work is the requests and answers of GitHub, GitLab and Forgejo, and the
+one that reads and writes what a job of their CI is told and answers.
 
 The other engines that speak to a service are in
 [L2 engines that speak to services](l2-services.md), and the rest in
@@ -498,3 +499,93 @@ The other engines that speak to a service are in
   own GraphQL queries and batches) and `forge-events` (webhook
   deliveries). Vectors under `vectors/forge/`, where a token or a JWT has
   a seam; each case is answered by the package its call is of.
+
+## L2 `lunarlight-ci` (Rust + TS)
+
+- `Job` says which CI a job runs in, and what it builds, from a map of the
+  job's variables, never the environment, each name and value owned or
+  lent by the caller's own map, so none is copied: GitHub Actions, Forgejo and
+  Gitea Actions, GitLab CI, Buildkite, CircleCI, Azure Pipelines,
+  Bitbucket Pipelines and Jenkins, each by its documented variables. It
+  gives the repository, the ref, the commit, the default branch, the pull
+  request and whether it comes from a fork, the link to the run, the
+  files a step writes to, the forge's API, the workflow file and the ref
+  it was read at, the run's id and its attempt from 1 (on GitLab and
+  Buildkite, which count retries from 0, that count plus 1), GitLab's id
+  of the job itself (`CI_JOB_ID`, which a retry runs under anew, and the
+  one name of a job's attempt on a GitLab that counts no retries), and
+  the event that started it and its file. `Job::of` reads the variables as a
+  CI the caller names, without telling it from them, and
+  `Variables::required` refuses an unset variable with an error that
+  names it. A Jenkins job's repository is its remote's URL as
+  `gitconfig`'s `Remote` reads it, or none where it names none or where
+  what it reads as the path holds an `@`, a `?` or a `#`, so a token in
+  the URL, its query or before the host of an scp-like remote never
+  reaches the job.
+- What a job writes to its CI's log and step summary, written so that
+  nothing quoted in it is read as a command or as Markdown: an
+  `Annotation`, the masks of a secret, an output between delimiters, a
+  line that starts no command, text quoted in a summary, and a summary
+  kept within the size a runner takes. A log line drops the format
+  characters `shown`'s list names, and text quoted in a summary is
+  written by `shown` first. `inert_json` writes JSON text on one line of
+  the log, with the white space between its tokens left out and each
+  `#`, control character, line or paragraph separator and format
+  character in a string as its `\uXXXX` escape, so no runner reads a
+  command in it and every JSON reader reads back the same value; every
+  other token, each number among them, is kept as it is written, so the
+  TypeScript package, which carries it, writes the same line. Nothing here prints.
+- `id_token` gives the run's own OIDC ID token from the job's variables:
+  held on GitLab CI, in the variable its `id_tokens` names, which the
+  caller names, on CircleCI, its second version first, and on Bitbucket
+  Pipelines, for a step that says `oidc: true`; or asked of
+  GitHub Actions, and of Forgejo and Gitea where their runner sets the
+  same variables, and of Azure Pipelines for a service connection, by a
+  `Flow` of one request. A token is checked to be a JWT of at most 16 KiB
+  that names the audience asked; its signature is the checking party's.
+  It is a `Secret`, which a caller hands to `oauth` as a client assertion
+  or the subject of a token exchange. The request's URL and token keep
+  the names of the variables they were read from, so whatever shows the
+  request says which secret stands where. `Asking::github` asks GitHub
+  Actions with a URL and a request token the caller holds itself, with no
+  CI detected, and keeps their names and the check of the endpoint:
+  `https`, or plain `http` to this machine. A URL refused names `http`'s
+  fault of it, so one with a login is not told as plain HTTP. The
+  TypeScript package carries it.
+- `results` writes the requests of GitHub Actions' results service, which
+  nothing documents, as its toolkit makes them, and names the version of
+  the toolkit read: a cache entry looked up, reserved and kept (cache
+  service v2), an artifact made, kept, listed, addressed and deleted, each
+  answer read, and the upload to and download from the signed address the
+  service gives, which shows its origin alone. A reservation the job may
+  not make, as for a run a stranger started, is told from an entry
+  another job saved. Rust alone.
+- What an answer of the results service does not say is never read as an
+  answer: one with no `ok`, or one that is no boolean, is `unsaid`, and
+  neither a miss, an entry taken nor one not kept, and one with no
+  `artifacts` is no listing. What was kept or deleted is `Done`, with its
+  id where it can be read. An error names the field it is about, and
+  `http`'s fault of an address. A signed address is held under a name its
+  caller may give, and may be asked to be `https` alone.
+- `workflow` reads a GitHub Actions workflow through `yaml`, within the
+  bounds the caller hands: its triggers and their filters, its
+  permissions, and its jobs and steps. An expression is kept as text and
+  never evaluated; an anchor is the value it names, and a plain `<<` is a
+  key, as the runner reads it. Each `uses:` is read by the runner's
+  grammar, `owner/repository[/path]@ref`, `./path` or `docker://image`,
+  and on Forgejo also `https://host/owner/repository[/path]@ref`, read
+  with its host, and keeps its line, and is pinned where what it names
+  cannot change: an action at a full commit in lower case, an image by
+  its `sha256:` digest, or one of the workflow's own repository. The
+  `env` of a workflow, a job and a step and a step's `with` are names
+  with values, each scalar written as text as GitHub's runner writes it
+  (a boolean `true` or `false`, a number in .NET's `G15`, a null as
+  nothing), or in their place text that holds an expression; a step's
+  `run` gives each of its lines with the line of the file it is on, a
+  literal block's each on its own, beside its `shell` and
+  `working-directory`. `ActionFile` reads an action's `action.yml` the
+  same way: its name, its `runs.using`, and a composite action's steps,
+  which a pin check reads beside a workflow's.
+- Every token, request token and signed address is a `Secret`, which no
+  `Debug`, `Display` or error shows. Vectors under `vectors/ci/`. `doctor`
+  writes its annotations and its summary through it.

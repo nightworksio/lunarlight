@@ -547,6 +547,7 @@ pub const SPEC: Spec<Layer> = Spec {
             label: "L1 values",
             files: &[
                 ".docs/spec/l1.md",
+                ".docs/spec/l1-http.md",
                 ".docs/spec/l1-formats.md",
                 ".docs/spec/l1-names.md",
                 ".docs/spec/l1-archives.md",
