@@ -5,7 +5,9 @@ use std::thread;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::FakeRandom;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+use lunarlight_testkit::conformance::{
+    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+};
 
 use super::*;
 
@@ -665,4 +667,34 @@ fn a_write_that_stops_before_the_swap_leaves_the_key_as_it_was() {
 fn neither_the_store_nor_the_source_is_shown() {
     let memory = Memory::default();
     assert_eq!(format!("{:?}", over(&memory)), "SpinKv { .. }");
+}
+
+/// The host answers its names at once, and of what they name a page reads the
+/// cells of its own keys and one past them.
+#[test]
+fn a_page_reads_the_cells_of_its_own_keys_alone() {
+    let memory = Memory::default();
+    done(reads_a_page_alone(&over(&memory), || memory.called("get"))).unwrap();
+}
+
+/// A deleted key keeps its cell and takes no place on a page, so a page is full
+/// while there are keys left, however many were deleted before them.
+#[test]
+fn a_page_passes_over_the_keys_that_were_deleted() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let prefix = ["n".to_owned()];
+    let at = |name: &str| vec!["n".to_owned(), name.to_owned()];
+    for name in ["a", "b", "c", "d", "e", "f"] {
+        let made = done(kv.set_if(&at(name), b"1".to_vec(), None)).unwrap();
+        if ["a", "b", "d", "f"].contains(&name) {
+            assert_eq!(done(kv.delete_if(&at(name), made.unwrap())), Ok(true));
+        }
+    }
+    let one = PageSize::new(1).unwrap();
+    let first = done(kv.page(&prefix, None, one)).unwrap();
+    assert_eq!(first.keys, [at("c")]);
+    assert_eq!(first.next, Cursor::after(&prefix, &at("c")).ok());
+    let last = done(kv.page(&prefix, first.next, one)).unwrap();
+    assert_eq!((last.keys, last.next), (vec![at("e")], None));
 }

@@ -36,6 +36,16 @@ nothing is written without protection.
 By the source of Spin 4.3.1 the one over Redis keeps a count as text.
 None of the three is run by the tests of this crate.
 
+### How keys are paged
+
+The host answers the name of every row at once, in no order it promises. So a
+page of the keys under a prefix is cut from the names, in the order of the keys'
+parts, each compared byte by byte, and the cells of its own keys and of one past
+them are read.
+
+A deleted key keeps its cell, which is read and passed over: it takes no place on
+the page, and a page is full while there are keys left.
+
 ### How a write is made
 
 A key is two rows. Its **cell**, under the name of the key, is eight bytes: the

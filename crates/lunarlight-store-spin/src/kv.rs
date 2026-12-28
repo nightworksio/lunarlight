@@ -4,7 +4,9 @@ use std::fmt;
 use std::future::ready;
 
 use lunarlight_rand::Random;
-use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp, names};
+use lunarlight_store::{
+    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp, names,
+};
 
 use crate::bucket::Bucket;
 use crate::cell::{self, Stamp};
@@ -182,14 +184,48 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
     fn keys_under(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
         let mut keys = Vec::new();
         for (name, key) in self.named(prefix)? {
-            let Some(there) = self.bucket.get(&name)? else {
-                continue;
-            };
-            if cell::read(&there)?.is_some() {
+            if self.stands(&name)? {
                 keys.push(key);
             }
         }
         Ok(keys)
+    }
+
+    /// Whether the key whose cell is `name` has a value.
+    fn stands(&self, name: &str) -> Result<bool, StoreError> {
+        let there = self.bucket.get(name)?;
+        let stamp = there.map(|there| cell::read(&there)).transpose()?;
+        Ok(stamp.flatten().is_some())
+    }
+
+    /// The host answers every name at once and in no order it promises, so the
+    /// names are put in order here, and their cells read from the cursor on until
+    /// the page is full and one key past it is found.
+    ///
+    /// A deleted key keeps its cell for ever, so it is passed over and takes no
+    /// place on the page. A caller that looks at a page at a time, as a queue does
+    /// that lets go of what is done, would fall ever further behind the cells of
+    /// the keys it deleted.
+    fn page_under(
+        &self,
+        prefix: &[String],
+        after: Option<&Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let after = after.map(|cursor| cursor.under(prefix)).transpose()?;
+        let mut named = self.named(prefix)?;
+        named.retain(|(_, key)| after.is_none_or(|after| key.as_slice() > after));
+        named.sort_unstable_by(|(_, one), (_, other)| one.cmp(other));
+        let mut keys = Vec::new();
+        for (name, key) in named {
+            if keys.len() > size.get() {
+                break;
+            }
+            if self.stands(&name)? {
+                keys.push(key);
+            }
+        }
+        Page::taken(prefix, keys, size)
     }
 }
 
@@ -222,6 +258,16 @@ impl<B: Bucket, R: Random> Kv for SpinKv<B, R> {
 
     async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
         ready(self.keys_under(prefix)).await
+    }
+
+    /// In the order of the keys' parts, each compared byte by byte.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        ready(self.page_under(prefix, after.as_ref(), size)).await
     }
 }
 
