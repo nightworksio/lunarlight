@@ -424,15 +424,14 @@ twins and its docs, as a pull request of its own or a stack of them.
       `SecretText::without_credentials`, and `lunarlight-url`'s `Url`
       withholds its query. `lunarlight-arch` fails a type that derives
       `Debug` over a field that is a URL.
-- [ ] **P9.216 `http`: a header shows no credential given as plain text.**
+- [x] **P9.216 `http`: a header shows no credential given as plain text.**
       (agent: `lunarlight-extractor`, M) `http::withheld` names the headers
       that carry a credential, and a request, an answer and `Headers` show
       them by it. `Location`, `Link` and `Refresh` show a URL as one, held
       by `vectors/http/credential/header/`. A path held alone loses the
       keys in it, held by `vectors/secret/path/`. An `HttpRequest` of
       TypeScript and a `Target` of the extension hold their parts from
-      whatever walks them. The Swift package carries it, and the JVM's the
-      path. Left: the JVM's headers.
+      whatever walks them. The Swift package and the JVM's carry it.
 - [x] **P9.217 `messageformat`: Laravel's placeholders by the keys an
       application passes.** (agent: `lunarlight-extractor`, S)
       `laravel_with` finds each key where Laravel replaces it, its span
