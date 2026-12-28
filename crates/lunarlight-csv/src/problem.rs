@@ -23,12 +23,13 @@ impl Explain for Error {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, REPAIR, SPLIT, UNREAD};
-
     use super::*;
     use crate::{Limits, Reading};
 
-    const LARGER: &str = file::larger(Held::Read);
+    const REPAIR: &str = "Check the file at that line, or ask for a copy that is whole.";
+    const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
