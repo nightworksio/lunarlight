@@ -310,6 +310,49 @@ final class WebhookTests: XCTestCase {
         XCTAssertEqual(Delivery.mostSignatures, tables["MOST_SIGNATURES"]?.asInt)
         XCTAssertEqual(Delivery.mostTolerance, tables["MOST_TOLERANCE"]?.asInt.map { Duration.seconds($0) })
     }
+
+    /// Each case of the enumeration `name` in the module's source, as its raw
+    /// value and what its comment says.
+    private static func documented(_ name: String) throws -> [[String]] {
+        let source = String(decoding: try Vectors.bytes("packages/swift/webhook/Component.swift"), as: UTF8.self)
+        var isWithin = false
+        var said: [String] = []
+        var cases: [[String]] = []
+        for line in source.split(separator: "\n") {
+            let words = line.split(separator: " ").map(String.init)
+            if words.contains("enum") {
+                isWithin = words.contains("\(name):")
+            } else if words.first == "///" {
+                said += words.dropFirst()
+                continue
+            } else if words.first == "case", isWithin {
+                let value = words.count > 2 ? words[3].trimmingCharacters(in: ["\""]) : words[1]
+                cases.append([value, said.joined(separator: " ")])
+            }
+            said = []
+        }
+        return cases
+    }
+
+    /// The engine words a refusal, and the source quotes it, each value of it
+    /// as the property that has it.
+    func testWhatAReasonSaysIsWhatTheCratesCatalogDoes() throws {
+        let tables = try Vectors.tables("webhook")
+        for (name, key, before) in [("Reason", "REFUSALS", ""), ("Timing", "TIMINGS", "it ")] {
+            let held = try (tables[key]?.items ?? []).map { row in
+                guard let row = row.asTexts, row.count == 2 else {
+                    throw Unanswerable("a reason is a name with what it says")
+                }
+                var said = "\(before)\(row[1])."
+                for (value, property) in [("what", "what"), ("timing", "timing"), ("reason", "cause")] {
+                    said = said.replacingOccurrences(of: "{\(value)}", with: "``WebhookRefusal/\(property)``")
+                }
+                return [row[0], said.prefix(1).uppercased() + said.dropFirst()]
+            }
+            XCTAssertFalse(held.isEmpty)
+            XCTAssertEqual(try WebhookTests.documented(name), held)
+        }
+    }
 }
 
 /// What the vectors do not say of the module.

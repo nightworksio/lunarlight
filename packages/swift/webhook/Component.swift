@@ -33,13 +33,14 @@ public struct WebhookRefusal: Refusal, Redacting {
         case malformed
         /// No key verifies the delivery.
         case wrongSignature = "wrong_signature"
-        /// The delivery's time is not accepted: ``WebhookRefusal/timing``.
+        /// The delivery's time is not accepted: it ``WebhookRefusal/timing``.
         case outsideTolerance = "outside_tolerance"
         /// The delivery was accepted before.
         case replayed
         /// Nothing signed in the delivery says which delivery it is.
         case unidentified
-        /// Whether the delivery was accepted before could not be kept.
+        /// Whether the delivery was accepted before could not be kept:
+        /// ``WebhookRefusal/cause``.
         case unkept
         /// There is no key to verify the delivery with.
         case noKey = "no_key"
