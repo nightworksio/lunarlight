@@ -122,9 +122,18 @@ impl Default for TunnelBounds {
 /// A proxy that opens the tunnels its clients ask for with HTTP's
 /// `CONNECT`, held to a policy.
 ///
-/// **It asks nobody who they are.** Whoever reaches its listener may open
-/// every tunnel the policy allows, so bind it where its clients alone reach
-/// it: on loopback, or on a network that holds nobody else.
+/// **It asks who its clients are only where its [`Tunnels`] do**, by the
+/// logins in [`Admits::Logins`](lunarlight_egress::Admits::Logins). With
+/// [`Admits::Anyone`](lunarlight_egress::Admits::Anyone), whoever reaches its
+/// listener may open every tunnel the policy allows, so bind it where its
+/// clients alone reach it: on loopback, or on a network that holds nobody
+/// else.
+///
+/// A client that sends no login that is let in is refused before a name is
+/// looked up or a connection made for it. It holds its place until it is
+/// told so, as every client does, and the application is told of it by its
+/// address. The listener has no TLS: a login is read by whoever reads the
+/// network between a client and the proxy.
 ///
 /// Each client's head is read within a time and a size, and judged by
 /// [`Egress::tunnelling`]. The host's name is looked up once, and the tunnel
@@ -146,12 +155,15 @@ impl Default for TunnelBounds {
 /// [`Tunnels`]. Name the hosts such a policy is for with [`Policy::only`].
 ///
 /// ```no_run
-/// use lunarlight_egress::{Admits, Hosts, Policy, Tunnels};
+/// use lunarlight_egress::{Admits, Hosts, Login, Policy, Tunnels};
 /// use lunarlight_egress_tokio::TunnelProxy;
+/// use lunarlight_secret::Secret;
 ///
-/// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+/// # async fn run(user: String, password: String) -> Result<(), Box<dyn std::error::Error>> {
 /// let policy = Policy::STANDARD.only(Hosts::new(["api.example.com"])?);
-/// let proxy = TunnelProxy::new(policy, Tunnels::https(Admits::Anyone))?;
+/// let login = Login::new(Secret::new(user), Secret::new(password))?;
+/// let tunnels = Tunnels::https(Admits::Logins(vec![login]));
+/// let proxy = TunnelProxy::new(policy, tunnels)?;
 /// let listener = tokio::net::TcpListener::bind("127.0.0.1:3128").await?;
 /// // Until the process ends; an application that stops hands its signal over.
 /// let stop = std::future::pending();
@@ -565,7 +577,8 @@ pub struct TunnelEnd {
     /// The address the client connected from.
     pub client: IpAddr,
     /// The host and the port it asked for, where it asked for one that can
-    /// be read.
+    /// be read. One that sent no login that is let in has none: where it
+    /// asked to go is not read.
     pub to: Option<(String, u16)>,
     /// How it ended.
     pub how: TunnelHow,

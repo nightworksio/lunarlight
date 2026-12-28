@@ -8,11 +8,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lunarlight_egress::{
-    Admits, Hosts, OPENED, OneLabel, Outward, Policy, Resolver, Timeout, Tunnels, Unresolved,
+    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Refused, Resolver, Timeout,
+    Tunnels, Unresolved,
 };
 use lunarlight_egress_tokio::{
     BuildError, PerClient, TunnelBounds, TunnelHow, TunnelNote, TunnelProxy,
 };
+use lunarlight_secret::{Secret, SecretText};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -64,20 +66,37 @@ impl Running {
         Self::resolving(Loopback::default(), policy, port, bounds).await
     }
 
+    /// `policy` kept over tunnels to `port` for the login `mail`, within
+    /// `bounds`, and how often a name is looked up.
+    async fn asking(policy: Policy, port: u16, bounds: TunnelBounds) -> (Self, Arc<AtomicUsize>) {
+        let secret = |text: &str| Secret::new(text.to_owned());
+        let login = Login::new(secret("mail"), secret("open sesame")).unwrap();
+        let tunnels = Tunnels::to([port], Admits::Logins(vec![login]));
+        let resolver = Loopback::default();
+        let asked = Arc::clone(&resolver.0);
+        let proxy = TunnelProxy::resolving(resolver, policy, tunnels).unwrap();
+        assert!(!format!("{proxy:?}").contains("open sesame"));
+        (Self::serving(proxy.bounded(bounds)).await, asked)
+    }
+
     async fn resolving(
         resolver: Loopback,
         policy: Policy,
         port: u16,
         bounds: TunnelBounds,
     ) -> Self {
-        let proxy =
-            TunnelProxy::resolving(resolver, policy, Tunnels::to([port], Admits::Anyone)).unwrap();
+        let tunnels = Tunnels::to([port], Admits::Anyone);
+        let proxy = TunnelProxy::resolving(resolver, policy, tunnels).unwrap();
+        Self::serving(proxy.bounded(bounds)).await
+    }
+
+    async fn serving(proxy: TunnelProxy<Loopback>) -> Self {
         let (listener, _) = bound().await;
         let at = listener.local_addr().unwrap();
         let (stop, stopped) = oneshot::channel();
         let notes = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&notes);
-        let task = tokio::spawn(proxy.bounded(bounds).serve(
+        let task = tokio::spawn(proxy.serve(
             listener,
             async { stopped.await.unwrap_or_default() },
             move |note| kept.lock().unwrap().push(note),
@@ -128,6 +147,17 @@ async fn opened(client: &mut TcpStream) {
 
 fn connect(host: &str, port: u16) -> String {
     format!("CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}\r\n\r\n")
+}
+
+/// `mail` with its password as HTTP Basic writes it, and with another.
+const RIGHT: &str = "bWFpbDpvcGVuIHNlc2FtZQ==";
+const WRONG: &str = "bWFpbDpvcGVuIHNlc2FtZg==";
+
+/// A request for a tunnel to `db`, which sends `login`.
+fn sending(port: u16, login: &str) -> String {
+    let asked = connect("db", port);
+    let fields = asked.trim_end();
+    format!("{fields}\r\nProxy-Authorization: Basic {login}\r\n\r\n")
 }
 
 fn how(note: &TunnelNote) -> &TunnelHow {
@@ -383,6 +413,118 @@ async fn a_proxy_with_no_place_left_stops_all_the_same() {
     opened(&mut client).await;
     let (_, lines) = proxy.stopped().await;
     assert_eq!(lines, Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_client_with_no_login_that_is_let_in_learns_that_alone() {
+    let (_host, port) = bound().await;
+    let (proxy, asked) = Running::asking(named(), port, TunnelBounds::STANDARD).await;
+    let mut answers = Vec::new();
+    // Where it asks to go makes no difference to what it hears: a host that
+    // is there, one that is not, one inside the network, a port not allowed.
+    for head in [
+        connect("db", port),
+        sending(port, WRONG),
+        connect("nowhere.out-there", port),
+        connect("10.0.0.7", port),
+        connect("db", 25),
+    ] {
+        answers.push(proxy.answer(&head).await);
+    }
+    let first = answers[0].clone();
+    assert!(first.starts_with("HTTP/1.1 407 "), "{first}");
+    assert!(
+        first.contains("\r\nProxy-Authenticate: Basic realm="),
+        "{first}"
+    );
+    assert_eq!(answers, vec![first; 5]);
+    assert_eq!(asked.load(Ordering::SeqCst), 0, "no name is looked up");
+    let (notes, lines) = proxy.stopped().await;
+    assert_eq!(lines, vec!["tunnel from 127.0.0.1 refused: login"; 5]);
+    let shown = format!("{notes:?}");
+    for held in ["mail", "sesam", RIGHT, WRONG] {
+        assert!(!shown.contains(held), "{shown}");
+    }
+}
+
+#[tokio::test]
+async fn a_client_with_a_login_is_let_in_and_its_host_is_sent_none_of_it() {
+    let (host, port) = bound().await;
+    let (proxy, asked) = Running::asking(named(), port, TunnelBounds::STANDARD).await;
+    let head = format!("{}hello", sending(port, RIGHT));
+    let mut client = proxy.asked(&head).await;
+    let (mut far, _) = in_time(host.accept()).await.unwrap();
+    opened(&mut client).await;
+    client.shutdown().await.unwrap();
+    assert_eq!(rest(&mut far).await, "hello");
+    drop(far);
+    assert_eq!(rest(&mut client).await, "");
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    let (_, lines) = proxy.stopped().await;
+    let line = format!("tunnel from 127.0.0.1 to db port {port} closed: 5 bytes sent, 0 received");
+    assert_eq!(lines, [line]);
+}
+
+#[tokio::test]
+async fn a_client_s_login_is_not_sent_the_proxy_the_policy_goes_through() {
+    let (next, at) = bound().await;
+    let policy = Policy {
+        proxy: Proxy::At(SecretText::plain(format!("http://127.0.0.1:{at}"))),
+        ..named()
+    };
+    let (proxy, _) = Running::asking(policy, 443, TunnelBounds::STANDARD).await;
+    let mut client = proxy.asked(&sending(443, RIGHT)).await;
+    let (mut next, _) = in_time(next.accept()).await.unwrap();
+    let mut asked = Vec::new();
+    while !asked.ends_with(b"\r\n\r\n") {
+        asked.push(in_time(next.read_u8()).await.unwrap());
+    }
+    let asked = String::from_utf8(asked).unwrap();
+    assert!(asked.starts_with("CONNECT 127.0.0.1:443 "), "{asked}");
+    let sent = asked.to_ascii_lowercase();
+    assert!(!sent.contains("proxy-authorization"), "{asked}");
+    next.write_all(OPENED).await.unwrap();
+    opened(&mut client).await;
+}
+
+#[tokio::test]
+async fn a_client_that_is_not_let_in_holds_its_place_until_it_was_told() {
+    let (_host, port) = bound().await;
+    let bounds = TunnelBounds {
+        per_client: Some(PerClient::new(std::num::NonZeroU32::MIN)),
+        ..TunnelBounds::STANDARD
+    };
+    let (proxy, _) = Running::asking(named(), port, bounds).await;
+    let head = sending(port, WRONG);
+    let (first, last) = head.split_at(head.len() - 2);
+    let mut one = proxy.asked(first).await;
+    assert_eq!(proxy.answer("").await, "", "it holds the one place");
+    one.write_all(last.as_bytes()).await.unwrap();
+    let answer = rest(&mut one).await;
+    assert!(answer.starts_with("HTTP/1.1 407 "), "{answer}");
+    drop(one);
+    // Its place is given back once the proxy has seen it end, so the client
+    // asks until it is heard again.
+    let told = async {
+        loop {
+            let mut next = TcpStream::connect(proxy.at).await.unwrap();
+            let mut answer = Vec::new();
+            // One that is closed fails the write, or reads nothing.
+            if next.write_all(head.as_bytes()).await.is_ok()
+                && next.read_to_end(&mut answer).await.is_ok()
+                && !answer.is_empty()
+            {
+                return String::from_utf8(answer).unwrap();
+            }
+        }
+    };
+    let answer = in_time(told).await;
+    assert!(answer.starts_with("HTTP/1.1 407 "), "{answer}");
+    let (notes, lines) = proxy.stopped().await;
+    assert!(matches!(notes[0], TunnelNote::Crowded(_)), "{lines:?}");
+    let refused = TunnelHow::Refused(Refused::Login);
+    assert_eq!([how(&notes[1]), how(&notes[2])], [&refused, &refused]);
+    assert_eq!(notes.len(), 3, "{lines:?}");
 }
 
 #[test]

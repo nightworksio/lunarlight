@@ -15,8 +15,9 @@
 //! caller with no runtime of its own, each call blocking until it is done.
 //!
 //! [`TunnelProxy`] is the other side: a proxy whose clients ask for tunnels
-//! with HTTP's `CONNECT`. **It asks nobody who they are**, so bind it where
-//! its clients alone reach it.
+//! with HTTP's `CONNECT`. Its `Tunnels` say whom it lets in: whoever sends
+//! one of its logins, or anyone, and then bind it where its clients alone
+//! reach it.
 //!
 //! Each tunnel is judged by a policy, dialled
 //! to the addresses that were judged and copied both ways, every step
