@@ -190,7 +190,8 @@ fn tried(kind: Kind, named: &str) {
     ]);
     let page = format!("{base}/home.html");
     let away = scratch.path().join("away");
-    let (code, manifest) = ran(program, &away, &listed, &["--within", "8000", &page]);
+    // It is asked until its time is over, which a browser's first start is in.
+    let (code, manifest) = ran(program, &away, &listed, &["--within", "20000", &page]);
     assert_eq!(code, FAILED);
     assert_eq!(
         manifest["unprepared"],
