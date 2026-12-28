@@ -15,14 +15,26 @@ let credentialHeaders: Set<String> = [
 let namedHeaders: Set<String> = ["openticket-identifier"]
 
 /// Words of a header's name that say its value is a credential, beside those
-/// that name one anywhere, `token` and `key` among them.
-let credentialHeaderWords = ["assertion", "auth", "cookie", "jwt", "otp", "session", "sessionid", "ticket"]
+/// that name one anywhere, `token` and `key` among them. A number at the end of
+/// a word is none of it.
+let credentialHeaderWords = [
+    "assertion", "auth", "cookie", "csrf", "jwt", "mfa", "otp", "phpsessid", "session", "sessionid", "sid",
+    "signature", "ticket", "totp", "xsrf",
+]
 
-/// Words of a header's name that say its value is a number, a time or a choice
-/// about the credential named in front of them, as in `X-Token-Expires`. In
-/// front of its name they say nothing: the value of `X-Reset-Token` is a
-/// token.
-let openWords = ["algorithm", "allow", "count", "expires", "limit", "ratelimit", "remaining", "reset", "used"]
+/// Last words of a header's name that say its value is a number, a time or a
+/// choice about the credential named in front of them, as in
+/// `X-Token-Expires`. In front of its name they say nothing, as the value of
+/// `X-Reset-Token` is a token, and nor do they in front of another word: that
+/// of `X-Token-Reset-Code` is a code.
+let openWords = [
+    "algorithm", "allow", "count", "expires", "limit", "ratelimit", "remaining", "reset", "status", "timestamp",
+    "type", "used",
+]
+
+/// What may stand behind one of ``openWords`` and say no more than it, as in
+/// `X-Token-Expires-At`.
+let openEnds = ["after", "at", "in", "on"]
 
 /// The schemes an `Authorization` is written in. What stands first in one of
 /// another scheme may be the credential itself, so nothing of it is shown.
@@ -36,12 +48,16 @@ let authorizationSchemes = [
 /// What a sub-protocol announces a credential by, beside a credential's name.
 let protocolNames = ["auth", "authorization", "jwt", "session", "ticket"]
 
-/// The keys that open nothing, as a header's name writes them: the name of a
-/// request, of what a cache holds, of a handshake's nonce, and a key that is
-/// published, and the choice about credentials of a request across origins.
+/// What opens nothing though a word of it names a credential, as a header's
+/// name writes it, by its whole words: the name of a request, of what a cache
+/// holds, of a key and of a handshake's nonce, a key that is published or
+/// sorted by, how many tokens a model reads and writes, what a signature
+/// covers, a vendor, and the choice about credentials of a request across
+/// origins.
 let openKeys = [
-    "access-control-allow-credentials", "cache-key", "idempotency-key", "public-key", "sec-web-socket-key",
-    "sec-websocket-key", "surrogate-key",
+    "accept-signature", "access-control-allow-credentials", "auth0", "cache-key", "completion-tokens",
+    "idempotency-key", "input-tokens", "key-id", "max-tokens", "output-tokens", "prompt-tokens", "public-key",
+    "sec-web-socket-key", "sec-websocket-key", "signature-input", "sort-key", "surrogate-key", "total-tokens",
 ]
 
 /// The headers whose value is a URL, beside those the last word tells.
@@ -77,7 +93,8 @@ struct ShownHeaders {
         let spelled = spelled(name)
         let bare = Array(value.redacted { _ in Secret.redacted }.utf8)
         let shown: [UInt8]
-        if addressHeaders.contains(spelled) || addressLastWords.contains(nameWords(name).last ?? "") {
+        let isAddressed = nameCuts(name).contains { addressLastWords.contains($0.last ?? "") }
+        if addressHeaders.contains(spelled) || isAddressed {
             shown = address(bare)
         } else if spelled == "link" {
             shown = Links(bare).shown() ?? redacted
@@ -85,12 +102,12 @@ struct ShownHeaders {
             shown = refresh(bare)
         } else if spelled == "sec-websocket-protocol" {
             shown = protocols(bare)
-        } else if authorizes(nameWords(name)) {
+        } else if nameCuts(name).contains(where: authorizes) {
             shown = authorization(Array(value.description.utf8))
         } else if withholdsValue(ofHeader: name) {
             shown = masked(name, Array(value.description.utf8))
         } else {
-            shown = isURL(bare) ? address(bare) : bare
+            shown = isURL(bare) ? address(bare) : urlsWithin(bare)
             if shown == bare { return value.description }
         }
         return String(decoding: shown, as: UTF8.self)
@@ -124,12 +141,33 @@ struct ShownHeaders {
             afterAName = announces(last)
             // What stands in front may hold a key of its own.
             let front = Array(name[..<held])
-            return isKey(front) ? redacted : front + redacted
+            return isKey(front) ? redacted : withoutFront(front) + redacted
         }
         if isKey(name) { return redacted }
         afterAName = announces(name)
-        return name
+        return afterAName ? withoutFront(name) : name
     }
+}
+
+/// A sub-protocol that names a credential, with what stands in front of that
+/// name withheld where it may be the credential itself: a `:` or a `=` stands
+/// behind it, as in `given:token` and `given:access-token`, or a word of it
+/// holds letters and digits, as `hunter2` does, and is no version.
+/// `openai-api-key` is shown whole.
+private func withoutFront(_ name: [UInt8]) -> [UInt8] {
+    let words = cutAt(name, ".:=_-")
+    guard let names = words.firstIndex(where: announces) else { return name }
+    let starts = words[..<names].map { $0.count + 1 }.reduce(0, +)
+    // The sign in front of the name stays.
+    let ends =
+        words[..<names].contains(where: isMixed) ? starts - 1 : name[..<starts].lastIndex { ":=".utf8.contains($0) }
+    return ends.map { redacted + name[$0...] } ?? name
+}
+
+/// Whether a word holds letters and digits, and is no version, as `v2` is.
+private func isMixed(_ word: [UInt8]) -> Bool {
+    let number = word.first.map { lowered($0) == UInt8(ascii: "v") } == true ? word.dropFirst() : word[...]
+    return number.contains(where: isDigit) && !number.allSatisfy(isDigit)
 }
 
 /// The parts of `text` between any of the bytes of `signs`, each of them, the
@@ -198,22 +236,48 @@ private func isKey(_ text: [UInt8]) -> Bool {
     return Withholder.standard.pathWithoutCredentials(path) != path
 }
 
+/// `value`, a text, with each URL in it as a URL is shown. What parts one from
+/// what is around it is white space, a quote, a `<` or a `>`, none of which a
+/// URL holds. A `,` or a `;` may be a part of its query, and goes with it.
+private func urlsWithin(_ value: [UInt8]) -> [UInt8] {
+    var shown: [UInt8] = []
+    var from = 0
+    let around = "\"'<>".unicodeScalars.map { $0.value }
+    for one in scalars(value) where isWhite(one.value) || around.contains(one.value) {
+        let end = one.at + scalar(value, one.at).width
+        shown += shownWord(Array(value[from..<one.at])) + value[one.at..<end]
+        from = end
+    }
+    return shown + shownWord(Array(value[from...]))
+}
+
 /// The white space of a header's grammar.
 private func isBlank(_ byte: UInt8) -> Bool { byte == 0x20 || byte == 0x09 }
 
 /// The words of a header's name as the lists write them, cut where a capital
-/// begins a word too: `X-SessionId` is `x-session-id`, and `X-OAuth-Scopes`
-/// holds no `auth`.
-private func nameWords(_ name: String) -> [String] {
-    spelledApart(name).split(separator: "-", omittingEmptySubsequences: false).map { String($0) }
+/// begins a word too, in the two ways one does. `X-SessionId` is
+/// `x-session-id` in both, for a capital behind a small letter. For one behind
+/// two others, `X-OTPCode` is `x-otp-code` in the second alone, and `X-JWTs`
+/// is `x-jwts` in the first alone: a header is withheld where either says so.
+/// Behind one capital none begins a word, so `X-OAuth-Scopes` holds no `auth`.
+private func nameCuts(_ name: String) -> [[String]] {
+    [false, true].map { behindCapitals in
+        spelledApart(name, behindCapitals).split(separator: "-", omittingEmptySubsequences: false).map { String($0) }
+    }
 }
 
 /// `name` as the lists write one, with a `-` in front of each capital that
-/// follows a small letter or a digit.
-private func spelledApart(_ name: String) -> String {
+/// begins a word: it follows a small letter or a digit, or, `behindCapitals`,
+/// two capitals where a small letter follows it.
+private func spelledApart(_ name: String, _ behindCapitals: Bool) -> String {
+    let bytes = Array(name.utf8)
     var apart: [UInt8] = []
-    for byte in name.utf8 {
-        if isCapital(byte), let last = apart.last, isSmall(last) || isDigit(last) { apart.append(UInt8(ascii: "-")) }
+    for (at, byte) in bytes.enumerated() {
+        let before = bytes[..<at].suffix(2)
+        let endsWord = before.last.map { isSmall($0) || isDigit($0) } ?? false
+        let endsCapitals = before.count == 2 && before.allSatisfy(isCapital)
+        let opens = at + 1 < bytes.count && isSmall(bytes[at + 1])
+        if isCapital(byte), endsWord || behindCapitals && endsCapitals && opens { apart.append(UInt8(ascii: "-")) }
         apart.append(byte)
     }
     return spelled(String(decoding: apart, as: UTF8.self))
@@ -236,24 +300,53 @@ private func lowered(_ byte: UInt8) -> UInt8 { isCapital(byte) ? byte + 0x20 : b
 /// Whether what shows the header `name` withholds its value: it is one of the
 /// lists, or a word of its name says so, whole, as a path's segment says it or
 /// as one of ``credentialHeaderWords`` does: each vendor names its own. The
-/// few keys that open nothing are ``openKeys``, and so is what one of
-/// ``openWords`` after the last such word says is no credential, and a number
-/// of `tokens` that a limit of a rate counts.
+/// few names that open nothing are ``openKeys``, and so is what one of
+/// ``openWords`` at the end says is no credential, and a number of `tokens`
+/// that a limit of a rate counts.
 func withholdsValue(ofHeader name: String) -> Bool {
     let whole = spelled(name)
-    if credentialHeaders.contains(whole) || namedHeaders.contains(whole) || authorizes(nameWords(name)) { return true }
-    var own = Array(spelledApart(name).utf8)
+    return credentialHeaders.contains(whole) || namedHeaders.contains(whole) || nameCuts(name).contains(where: namesOne)
+}
+
+/// Whether one of the words of a header's name says that its value is a
+/// credential.
+private func namesOne(_ cut: [String]) -> Bool {
+    if authorizes(cut) { return true }
+    let own = Array(cut.joined(separator: "-").utf8)
     let isRate = ["ratelimit", "rate-limit"].contains { find(Array($0.utf8), in: own) != nil }
-    for open in openKeys { own = replaced(own, Array(open.utf8), with: []) }
-    let words = own.split(separator: UInt8(ascii: "-")).map { Array($0) }
-    let says = words.lastIndex { word in
-        let one = word.last == UInt8(ascii: "s") ? Array(word.dropLast()) : word
-        return !(isRate && word == Array("tokens".utf8))
-            && (namesAKey(word) || credentialHeaderWords.contains(String(decoding: one, as: UTF8.self)))
+    let words = cut.filter { !$0.isEmpty }
+    let open = openPlaces(words)
+    return words.indices.contains { !open.contains($0) && saysCredential(words, $0, isRate) } && !endsOpen(words)
+}
+
+/// Whether the word at `at` of a header's name names a credential. A limit of
+/// a rate counts `tokens`, but for those that are named, as access tokens are.
+private func saysCredential(_ words: [String], _ at: Int, _ isRate: Bool) -> Bool {
+    let word = words[at]
+    let isNamed = at > 0 && isAKeyName(Array("\(words[at - 1])-\(word)".utf8))
+    if isRate, word == "tokens", !isNamed { return false }
+    let digits = word.utf8.reversed().prefix(while: isDigit).count
+    let plain = word.dropLast(digits)
+    let one = plain.hasSuffix("s") ? plain.dropLast() : plain
+    return namesAKey(Array(word.utf8)) || credentialHeaderWords.contains(String(one))
+}
+
+/// Where the words of a header's name are those of one of ``openKeys``.
+private func openPlaces(_ words: [String]) -> Set<Int> {
+    var places: Set<Int> = []
+    for open in openKeys.map({ $0.split(separator: "-").map { String($0) } }) where open.count <= words.count {
+        for at in 0...(words.count - open.count) where Array(words[at..<(at + open.count)]) == open {
+            places.formUnion(at..<(at + open.count))
+        }
     }
-    return says.map { says in
-        !words[says...].contains { openWords.contains(String(decoding: $0, as: UTF8.self)) }
-    } ?? false
+    return places
+}
+
+/// Whether the words of a header's name end with one of ``openWords``,
+/// whichever of ``openEnds`` stands behind it.
+private func endsOpen(_ words: [String]) -> Bool {
+    let last = words.last.map { openEnds.contains($0) } ?? false ? words.dropLast().last : words.last
+    return last.map { openWords.contains($0) } ?? false
 }
 
 extension Array where Element == UInt8 {

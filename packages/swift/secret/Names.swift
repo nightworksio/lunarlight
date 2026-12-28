@@ -73,8 +73,8 @@ let keyNames = [
 /// Anywhere else they are as likely a token, which several code hosts write
 /// so.
 let commitWords = [
-    "archive", "blame", "blob", "blobs", "commit", "commits", "compare", "diff", "patch", "raw", "rev", "revision",
-    "revisions", "statuses", "tree", "trees",
+    "archive", "blame", "blob", "blobs", "check-runs", "commit", "commits", "compare", "diff", "patch", "raw", "rev",
+    "revision", "revisions", "statuses", "tree", "trees",
 ]
 
 private let plainNames = Set(keyNames.map { plain(Array($0.utf8)) })

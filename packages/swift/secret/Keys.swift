@@ -162,6 +162,12 @@ private func isDrawn(_ run: [UInt8], _ afterACommitWord: Bool) -> Bool {
     return isMixed && (!isWorded || drawn.contains { $0.count > KeyPieces.short })
 }
 
+/// Whether `text` is, whole, written as a commit's hash is, in small
+/// hexadecimal digits.
+func isACommit(_ text: [UInt8]) -> Bool {
+    text.count == KeyPieces.commit && text.allSatisfy { isDigit($0) || isHex($0) && isSmall($0) }
+}
+
 /// Whether `piece` is the name of a hash, `sha256` or `md5`.
 private func namesAHash(_ piece: [UInt8]) -> Bool {
     let name = raised(piece)

@@ -398,6 +398,7 @@ final class SecretHeaderTests: XCTestCase {
         XCTAssertEqual(addressLastWords, try withheld.strings("ADDRESS_LAST_WORDS"))
         XCTAssertEqual(credentialHeaderWords, try withheld.strings("WORDS"))
         XCTAssertEqual(openWords, try withheld.strings("OPEN_WORDS"))
+        XCTAssertEqual(openEnds, try withheld.strings("OPEN_ENDS"))
         XCTAssertEqual(authorizationSchemes, try withheld.strings("SCHEMES"))
         XCTAssertEqual(protocolNames, try withheld.strings("PROTOCOL_NAMES"))
         XCTAssertEqual(credentialEndings, try Vectors.tables("redact").strings("CREDENTIAL_ENDINGS"))

@@ -322,15 +322,31 @@ public struct Withholder: Sendable, Hashable {
             } else {
                 let isKey =
                     announced.isCredential && !isAKeyName(read)
-                    || readsAsKey(read, afterACommitWord: announced.isCommit) || withoutTokens(read) != read
+                    || readsAsKey(
+                        announced.isOwned ? beforeACommit(read) : read, afterACommitWord: announced.isCommit)
+                    || withoutTokens(read) != read
                 announced = Announced(
-                    isCredential: !isKey && namesAKey(read), isCommit: !isKey && namesACommit(read))
+                    isCredential: !isKey && namesAKey(read), isCommit: !isKey && namesACommit(read),
+                    isOwned: !isKey)
                 shown += isKey ? withheldPiece(piece) : piece
             }
             guard let slash else { return shown }
             at = slash + slashes.count
             shown += name[slash..<at]
         }
+    }
+
+    /// What stands in front of the `@` where a commit's hash follows it, as in
+    /// `/actions/checkout@<hash>`, and otherwise all of it. After the name of
+    /// a credential, forty hexadecimal digits are that credential, and what is
+    /// in front may be one itself. It is asked of a segment behind another
+    /// alone, as what none is in front of is a login as likely.
+    private func beforeACommit(_ text: [UInt8]) -> [UInt8] {
+        guard let at = text.lastIndex(of: UInt8(ascii: "@")), at > 0, isACommit(Array(text[(at + 1)...])) else {
+            return text
+        }
+        let name = Array(text[..<at])
+        return namesAKey(name) ? text : name
     }
 
     /// A piece of a path that is a credential withheld, or as it is where an
@@ -367,6 +383,9 @@ private struct Announced {
     var isCredential = false
     /// That forty hexadecimal digits in it are a commit's hash.
     var isCommit = false
+    /// That it stands behind another that is shown, as a name behind its
+    /// owner's does.
+    var isOwned = false
 }
 
 /// Whether a segment is none, as an empty one is and one a client takes out,
