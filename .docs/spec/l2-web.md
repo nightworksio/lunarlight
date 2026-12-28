@@ -189,20 +189,22 @@ The others are in [L2 engines](l2.md),
   (64 MiB, 64 deep), no member named twice, and `cdp::message` and
   `bidi::message` say what it is: a `Message::Reply`, a `Failure` or an
   `Event`.
-- `Shots` runs a `Plan` and is written once, over a seam of four things
+- `Shots` runs a `Plan` and is written once, over a seam of five things
   asked of a browser: a tab of its own with a viewport and a device
-  scale, a page loaded as far as the plan's `Wait` says, the measuring
-  function called, and a rectangle of the document captured as a PNG.
+  scale, a page loaded as far as the plan's `Wait` says, a function of
+  the crate's called, the closed shadow roots counted, and a rectangle of
+  the document captured as a PNG.
   Over the DevTools Protocol those are `Target.createTarget`,
   `Target.attachToTarget` (flat), `Page.enable`,
   `Page.setLifecycleEventsEnabled`, `Emulation.setDeviceMetricsOverride`,
   `Page.navigate` and its `Page.lifecycleEvent`,
   `Page.createIsolatedWorld`, `Runtime.callFunctionOn`,
-  `Page.captureScreenshot` with a `clip` beyond the viewport, and
+  `DOMSnapshot.captureSnapshot`, `Page.captureScreenshot` with a `clip` beyond the viewport, and
   `Target.closeTarget`. Over BiDi they are `session.new`,
   `session.subscribe`, `browsingContext.create`,
   `browsingContext.setViewport`, `browsingContext.navigate` with its
-  `wait`, `script.callFunction` in a sandbox,
+  `wait`, `script.callFunction` in a sandbox, whose elements are written
+  with the mode of their shadow roots,
   `browsingContext.captureScreenshot` with `origin: document` and a
   `clip`, and `browsingContext.close`.
 - A run is told the time with each call (`start`, `received`, `tick`,
@@ -220,6 +222,31 @@ The others are in [L2 engines](l2.md),
   DevTools Protocol's box model does neither of. It answers the page's
   size and, for each marked element, its name and its box in whole CSS
   pixels of the document.
+- `Plan::texts(margin)` finds the texts marked by `textmark`, 256 of a page
+  at most or `most_texts`. `FIND` reads text nodes and the attributes
+  `placeholder`, `title`, `aria-label`, `alt` and a button's `value`, in the
+  page, its open shadow roots and its frames of the same origin, and answers
+  each marker as it stands with its place, box, whether any of it is seen
+  and whether its end is there. The crate reads the marker, and a `Text` is
+  its name, `Place`, rectangle, the rectangle of its shot (the margin around
+  it, cut to the page) and its PNG or why it has none, `hidden` included.
+  `HIGHLIGHT` draws its box as a popover, above any dialog, before it is
+  captured. `PassedOver` counts the frames of another origin, the closed
+  shadow roots (none where the browser does not say) and the markers that
+  name nothing.
+- `Plan::prepared_by` has 64 `Step`s at most carried out before the pages in
+  a tab of their own: `go`, `fill`, `click`, `wait_for` and `wait_at`, which
+  compares an address without its query. `ACT` does each, with the selector
+  and the value as arguments, and answers `done`, `absent`,
+  `elsewhere` or `unfit`; an absent element, or a call refused while the tab is between two documents,
+  is asked for again every `POLL`, 100 milliseconds. The first step goes
+  somewhere and the last waits or goes. A value is a `Secret`, and one bound
+  to hosts is refused with the plan (`misdirected`) where the tab was last
+  sent to another. `fill` is handed the origin the steps last went to or
+  waited at and compares the page's own in the same call, so a page that led
+  elsewhere is told no value and the step fails as `elsewhere`; a sign-in on
+  another host is waited for by `wait_at` first. A step that fails is `Effect::Unprepared`, and every page
+  fails as `not_prepared`.
 - `cdp` tries a page as a person does too. `press` is the two commands of a
   key named with its modifiers, `Shift+Tab` or `j`, by which a browser moves
   the focus and presses a button, as it does for no event a script makes.

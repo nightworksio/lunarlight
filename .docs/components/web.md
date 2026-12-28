@@ -172,6 +172,10 @@ assert!(!format!("{shots:?}").contains("t-1"));
 ```
 
 The caller carries the frames, or `Driven` does over any `WebSockets`.
+`Plan::texts` shoots each text an application marked with its translation
+key by [`textmark`](text.md#textmark) as well, with a box drawn around it.
+`Plan::prepared_by` signs in first, each value a `Secret`.
+
 A page that never loads, crashes or answers out of bounds fails with a
 reason, and the run goes on in a new tab.
 
