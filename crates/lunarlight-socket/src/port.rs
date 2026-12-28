@@ -180,5 +180,10 @@ lunarlight_port::port! {
     /// [`WebSocket`] as a trait object, which is how [`WebSockets`] hands
     /// one over: every `WebSocket` is one, and a `dyn DynWebSocket` is a
     /// [`WebSocket`] again.
+    ///
+    /// `Send` is a bound of the trait, so a `Box<dyn DynWebSocket>` is
+    /// `Send` as it is written, with no `+ Send` beside it: a future that
+    /// holds an open socket moves between threads as the port's own do. An
+    /// adapter whose host's socket is not `Send` wraps it before it is one.
     pub trait DynWebSocket;
 }

@@ -29,8 +29,10 @@ zeroize.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, its bytes
-# written as hex; and the constants the twins read, kept in `tables.json`.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# written as hex; the constants the twins read, kept in `tables.json`; and a
+# socket that answers as scripted, held in a future that may move to another
+# thread.
+lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
