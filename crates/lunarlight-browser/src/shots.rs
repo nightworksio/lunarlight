@@ -131,8 +131,10 @@ enum Stage {
     Drawing(usize),
     /// The text of this number is captured.
     Text(usize),
-    /// The step of this number is carried out.
-    Step(usize),
+    /// The step of this number is carried out, and failed for this reason
+    /// where the time is over before it is answered: what the try before it
+    /// was told.
+    Step(usize, Reason),
     /// The step of this number is asked for again at this time, and fails
     /// for this where the time is over first.
     Pausing(usize, Timestamp, Reason),
@@ -270,10 +272,10 @@ impl Shots {
             && until <= now
         {
             self.measure(&mut out);
-        } else if let Stage::Pausing(step, until, _) = self.stage
+        } else if let Stage::Pausing(step, until, late) = self.stage
             && until <= now
         {
-            self.step(now, step, &mut out);
+            self.step(now, step, late, &mut out);
         }
         self.waiting(out)
     }
@@ -347,7 +349,7 @@ impl Shots {
     /// not say.
     fn refused(&mut self, now: Timestamp, reason: Reason, out: &mut Vec<Effect>) {
         match self.stage {
-            Stage::Step(step) if reason != Reason::Navigation => {
+            Stage::Step(step, _) if reason != Reason::Navigation => {
                 self.pause(now, step, Reason::TimedOut);
             }
             Stage::Sealing => self.sealed(now, None, out),
@@ -362,15 +364,16 @@ impl Shots {
     }
 
     /// The step numbered `at` carried out; or, where there is none, the tab
-    /// closed and the first page begun.
-    fn step(&mut self, now: Timestamp, at: usize, out: &mut Vec<Effect>) {
+    /// closed and the first page begun. It fails for `late` where its time is
+    /// over before it is answered.
+    fn step(&mut self, now: Timestamp, at: usize, late: Reason, out: &mut Vec<Effect>) {
         let Some(Step(step)) = self.plan.steps.get(at) else {
             self.prepared = true;
             asked(&mut self.wire, &Ask::Close, out);
             self.begin(now, out);
             return;
         };
-        self.stage = Stage::Step(at);
+        self.stage = Stage::Step(at, late);
         let (action, selector, value) = match step {
             Done::Go(url) => {
                 let load = Ask::Load {
@@ -402,8 +405,12 @@ impl Shots {
     fn fail(&mut self, now: Timestamp, reason: Reason, out: &mut Vec<Effect>) {
         if !self.prepared {
             let (step, reason) = match self.stage {
-                Stage::Pausing(step, _, late) if reason == Reason::TimedOut => (step, late),
-                Stage::Step(step) | Stage::Pausing(step, ..) => (step, reason),
+                Stage::Step(step, late) | Stage::Pausing(step, _, late)
+                    if reason == Reason::TimedOut =>
+                {
+                    (step, late)
+                }
+                Stage::Step(step, _) | Stage::Pausing(step, ..) => (step, reason),
                 _ => (0, reason),
             };
             out.push(Effect::Unprepared(Unprepared { step, reason }));
@@ -447,10 +454,10 @@ impl Shots {
     fn done(&mut self, now: Timestamp, out: &mut Vec<Effect>) {
         if !self.prepared {
             let next = match self.stage {
-                Stage::Step(step) => step.saturating_add(1),
+                Stage::Step(step, _) => step.saturating_add(1),
                 _ => 0,
             };
-            self.step(now, next, out);
+            self.step(now, next, Reason::TimedOut, out);
         } else if self.stage == Stage::Opening
             && let Some(url) = self.plan.urls.get(self.at)
         {
@@ -478,8 +485,8 @@ impl Shots {
                     self.capture(now, read, out);
                 }
             }
-            Stage::Step(step) => match text {
-                "done" => self.step(now, step.saturating_add(1), out),
+            Stage::Step(step, _) => match text {
+                "done" => self.step(now, step.saturating_add(1), Reason::TimedOut, out),
                 "absent" => self.pause(now, step, Reason::TimedOut),
                 "elsewhere" => self.pause(now, step, Reason::Elsewhere),
                 _ => self.fail(now, Reason::Unfit, out),
