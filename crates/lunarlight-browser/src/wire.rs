@@ -1,8 +1,10 @@
-//! The seam between the shots and the protocol a browser speaks: the four
+//! The seam between the shots and the protocol a browser speaks: the few
 //! things a run asks of a browser, and what a frame came to for the one
 //! asked last.
 
-use lunarlight_json::Document;
+use std::fmt;
+
+use lunarlight_json::{Document, New};
 
 use crate::error::Reason;
 use crate::frame::Frame;
@@ -77,13 +79,56 @@ pub(crate) enum Ask<'a> {
     Open { width: u32, height: u32, scale: u32 },
     /// The page at this address, loaded as far as the wait says.
     Load { url: &'a str, wait: Wait },
-    /// The measuring function, called with this marker and this many
-    /// elements at most.
-    Measure { marker: &'a str, most: usize },
+    /// This function of the crate's, called with these arguments in a world
+    /// of its own.
+    Call {
+        script: &'static str,
+        arguments: &'a [Argument<'a>],
+    },
+    /// How many closed shadow roots the page has.
+    Closed,
     /// A PNG of this rectangle of the document.
     Capture(Rect),
     /// The tab closed. Nothing is waited for.
     Close,
+}
+
+/// What a function of the crate's is called with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Argument<'a> {
+    /// A text, which may be a secret.
+    Text(&'a str),
+    /// A whole number.
+    Number(i64),
+}
+
+impl fmt::Debug for Argument<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(text) => write!(f, "Text({} bytes)", text.len()),
+            Self::Number(number) => write!(f, "Number({number})"),
+        }
+    }
+}
+
+/// `arguments` as a protocol writes them, each an object that holds its
+/// value, and where `typed` its type before that: in a frame, which shows
+/// nothing of what it holds.
+pub(crate) fn written(arguments: &[Argument<'_>], typed: bool) -> Frame {
+    let each = arguments.iter().map(|argument| {
+        let digits;
+        let (kind, value) = match argument {
+            Argument::Text(text) => ("string", New::String(text)),
+            Argument::Number(number) => {
+                digits = number.to_string();
+                ("number", New::Number(&digits))
+            }
+        };
+        let kind = typed.then_some(("type", New::String(kind)));
+        let members = kind.into_iter().chain([("value", value)]);
+        New::Object(members.collect()).compact()
+    });
+    Frame::new(format!("[{}]", each.collect::<Vec<_>>().join(",")))
 }
 
 /// What a frame came to for the one thing a run asked last.
@@ -97,6 +142,8 @@ pub(crate) enum Heard<'a> {
     /// It is done, and answers with this text: what the measuring function
     /// wrote, or a capture in base64.
     Answer(&'a str),
+    /// It is done, and answers with this number.
+    Count(u64),
     /// It was not done.
     Refused(Reason),
     /// The tab is gone.
@@ -172,6 +219,12 @@ mod tests {
     fn each_protocol_has_its_own_name() {
         let names: Vec<&str> = Protocol::ALL.into_iter().map(Protocol::name).collect();
         assert_eq!(names, ["cdp", "bidi"]);
+    }
+
+    #[test]
+    fn an_argument_shows_a_number_and_only_how_long_a_text_is() {
+        let shown = format!("{:?}", [Argument::Text("hunter2"), Argument::Number(-3)]);
+        assert_eq!(shown, "[Text(7 bytes), Number(-3)]");
     }
 
     #[test]

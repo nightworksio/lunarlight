@@ -14,7 +14,8 @@ use lunarlight_json::{Document, New, Node, Value};
 use crate::error::{Error, Reason};
 use crate::frame::{Frame, Message, hundredths, object, optional, string};
 use crate::plan::Wait;
-use crate::wire::{Ask, Heard, SCRIPT, WORLD};
+use crate::scripts::HOSTS;
+use crate::wire::{Ask, Heard, WORLD, written};
 
 /// The event a run subscribes to: a tab closed or crashed under it.
 pub(crate) const DESTROYED: &str = "browsingContext.contextDestroyed";
@@ -95,6 +96,7 @@ enum Step {
     Viewport,
     Navigate,
     Call,
+    Closed,
     Capture,
 }
 
@@ -149,30 +151,22 @@ impl Wire {
                 ]);
                 self.send(Step::Navigate, "browsingContext.navigate", params, out);
             }
-            Ask::Measure { marker, most } => {
-                let most = most.to_string();
-                let target = New::Object(vec![
-                    ("context", New::String(&context)),
-                    ("sandbox", New::String(WORLD)),
-                ]);
-                let arguments = New::Array(vec![
-                    New::Object(vec![
-                        ("type", New::String("string")),
-                        ("value", New::String(marker)),
-                    ]),
-                    New::Object(vec![
-                        ("type", New::String("number")),
-                        ("value", New::Number(&most)),
-                    ]),
-                ]);
-                let params = New::Object(vec![
-                    ("functionDeclaration", New::String(SCRIPT)),
-                    ("awaitPromise", New::Bool(false)),
-                    ("target", target),
-                    ("arguments", arguments),
-                    ("resultOwnership", New::String("none")),
-                ]);
+            Ask::Call { script, arguments } => {
+                let arguments = written(arguments, true);
+                let params = calling(&context, script, New::Raw(arguments.as_str()));
+                let params = New::Object(params);
                 self.send(Step::Call, "script.callFunction", params, out);
+            }
+            Ask::Closed => {
+                // An element is written with its shadow root and whether
+                // that is closed, and with none of what is in either.
+                let mut params = calling(&context, HOSTS, New::Array(vec![]));
+                params.push((
+                    "serializationOptions",
+                    New::Object(vec![("maxDomDepth", New::Number("0"))]),
+                ));
+                let params = New::Object(params);
+                self.send(Step::Closed, "script.callFunction", params, out);
             }
             Ask::Capture(rect) => {
                 let (x, y) = (rect.x.to_string(), rect.y.to_string());
@@ -281,13 +275,12 @@ impl Wire {
             }
             Step::Viewport | Step::Navigate => return Heard::Done,
             Step::Call => {
-                let wrote = Some(*result)
-                    .filter(|result| string(result, "type") == Some("success"))
-                    .and_then(|result| object(&result, "result"))
+                let wrote = answer(result)
                     .filter(|wrote| string(wrote, "type") == Some("string"))
                     .and_then(|wrote| string(&wrote, "value"));
                 return wrote.map_or(Heard::Refused(Reason::BadMeasure), Heard::Answer);
             }
+            Step::Closed => return closed(result),
             Step::Capture => {
                 return string(result, "data")
                     .map_or(Heard::Refused(Reason::BadImage), Heard::Answer);
@@ -295,6 +288,43 @@ impl Wire {
         }
         Heard::Nothing
     }
+}
+
+/// The parameters of a call of `script` in the tab `context`, in a world of
+/// its own.
+fn calling<'a>(context: &'a str, script: &'a str, arguments: New<'a>) -> Vec<(&'a str, New<'a>)> {
+    let target = New::Object(vec![
+        ("context", New::String(context)),
+        ("sandbox", New::String(WORLD)),
+    ]);
+    vec![
+        ("functionDeclaration", New::String(script)),
+        ("awaitPromise", New::Bool(false)),
+        ("target", target),
+        ("arguments", arguments),
+        ("resultOwnership", New::String("none")),
+    ]
+}
+
+/// What a function that was called answered with, where it threw nothing.
+fn answer<'a>(result: &Node<'a>) -> Option<Node<'a>> {
+    Some(*result)
+        .filter(|result| string(result, "type") == Some("success"))
+        .and_then(|result| object(&result, "result"))
+}
+
+/// How many of the elements a page answered with have a closed shadow root.
+fn closed<'a>(result: &Node<'a>) -> Heard<'a> {
+    let listed = answer(result).and_then(|answer| answer.get("value".into()));
+    let Some(Value::Array(hosts)) = listed.map(|listed| listed.value()) else {
+        return Heard::Refused(Reason::Malformed);
+    };
+    let mode = |host: &Node<'a>| {
+        let root = object(&object(host, "value")?, "shadowRoot")?;
+        string(&object(&root, "value")?, "mode")
+    };
+    let closed = hosts.items().filter(|host| mode(host) == Some("closed"));
+    Heard::Count(u64::try_from(closed.count()).unwrap_or(u64::MAX))
 }
 
 impl Wait {

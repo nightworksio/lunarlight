@@ -11,7 +11,7 @@ use lunarlight_secret::SecretText;
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
 
 use crate::page::Page;
-use crate::shots::{Effect, Failed, Shots};
+use crate::shots::{Effect, Failed, Shots, Unprepared};
 
 /// The close code a run ends its connection with: all is done.
 pub const CLOSE: u16 = 1000;
@@ -20,6 +20,8 @@ pub const CLOSE: u16 = 1000;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
+    /// A step before the pages was not carried out, so no page is shot.
+    Unprepared(Unprepared),
     /// A page was shot.
     Page(Page),
     /// A page was not shot.
@@ -101,13 +103,15 @@ where
     C: Clock,
     T: Timer,
 {
-    /// The next page, shot or failed; or none once the run is over, and
+    /// The next page, shot or failed, or before them the step that was not
+    /// carried out; or none once the run is over, and
     /// ever after.
     pub async fn next(&mut self) -> Option<Event> {
         loop {
             if let Some(effect) = self.effects.pop_front() {
                 match effect {
                     Effect::Send(frame) => self.send(frame.into_string()).await,
+                    Effect::Unprepared(step) => return Some(Event::Unprepared(step)),
                     Effect::Page(page) => return Some(Event::Page(page)),
                     Effect::Failed(failed) => return Some(Event::Failed(failed)),
                     Effect::Done => self.end().await,

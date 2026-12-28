@@ -100,7 +100,10 @@ fn an_element_is_cut_to_the_page_or_kept_with_why_it_is_not_shot() {
     assert_eq!(page.next(1), Some((7, rect(0, 0, 5, 4))));
     assert_eq!(page.next(8), Some((8, rect(1275, 795, 5, 5))));
     assert_eq!(page.next(9), None);
-    assert_eq!(Skipped::ALL.map(Skipped::name), ["zero_size", "off_page"]);
+    assert_eq!(
+        Skipped::ALL.map(Skipped::name),
+        ["zero_size", "off_page", "hidden"]
+    );
 }
 
 #[test]
@@ -118,7 +121,7 @@ fn a_shot_is_kept_by_its_element_and_shown_by_its_length() {
         concat!(
             "Page { index: 3, url: Address(https://a.example/x), width: 1280, height: 800, ",
             "truncated: false, png: 3 bytes, elements: [Element { name: \"a\", ",
-            "rect: Rect { x: 0, y: 0, width: 1, height: 1 }, skipped: None, png: 1 bytes }] }"
+            "rect: Rect { x: 0, y: 0, width: 1, height: 1 }, skipped: None, png: 1 bytes }], texts: [], passed_over: None }"
         )
     );
 }

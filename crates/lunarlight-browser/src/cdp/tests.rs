@@ -1,7 +1,7 @@
 use super::*;
 use crate::plan::Rect;
 use crate::wire::testing::{asked, heard};
-use crate::wire::{Protocol, Wire};
+use crate::wire::{Argument, Protocol, SCRIPT, Wire};
 
 const OPEN: Ask<'static> = Ask::Open {
     width: 390,
@@ -86,9 +86,9 @@ fn a_page_is_gone_to_measured_and_captured_in_its_session() {
     assert_eq!(heard(&mut wire, &event("DOMContentLoaded")).0, "Done");
     assert_eq!(heard(&mut wire, &event("DOMContentLoaded")).0, "Nothing");
 
-    let measure = Ask::Measure {
-        marker: "data-shot",
-        most: 64,
+    let measure = Ask::Call {
+        script: SCRIPT,
+        arguments: &[Argument::Text("data-shot"), Argument::Number(64)],
     };
     assert_eq!(
         asked(&mut wire, &measure),

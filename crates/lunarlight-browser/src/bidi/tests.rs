@@ -1,7 +1,7 @@
 use super::*;
 use crate::plan::Rect;
 use crate::wire::testing::{asked, heard};
-use crate::wire::{Protocol, Wire};
+use crate::wire::{Argument, Protocol, SCRIPT, Wire};
 
 fn done(id: u64, result: &str) -> String {
     format!(r#"{{"type":"success","id":{id},"result":{result}}}"#)
@@ -71,9 +71,9 @@ fn a_page_is_gone_to_measured_and_captured_in_its_context() {
         )]
     );
     assert_eq!(heard(&mut wire, &done(5, "{}")).0, "Done");
-    let measure = Ask::Measure {
-        marker: "data-shot",
-        most: 64,
+    let measure = Ask::Call {
+        script: SCRIPT,
+        arguments: &[Argument::Text("data-shot"), Argument::Number(64)],
     };
     let expected = format!(
         r#"{{"id":6,"method":"script.callFunction","params":{{"functionDeclaration":"{SCRIPT}","awaitPromise":false,"target":{{"context":"C1","sandbox":"lunarlight"}},"arguments":[{{"type":"string","value":"data-shot"}},{{"type":"number","value":64}}],"resultOwnership":"none"}}}}"#

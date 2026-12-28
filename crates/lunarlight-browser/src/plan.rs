@@ -7,6 +7,7 @@ use lunarlight_url::Url;
 
 use crate::error::{Error, Reason};
 use crate::frame::Limits;
+use crate::step::{MOST_STEPS, Step};
 
 /// The most pages a plan names.
 pub const MOST_PAGES: usize = 256;
@@ -55,6 +56,17 @@ pub const MOST_SCALE: u32 = 800;
 /// How long a page has to be opened, loaded, measured and shot, unless a
 /// plan says otherwise.
 pub const WITHIN: Duration = Duration::from_secs(30);
+
+/// The most marked texts of a page a run shoots, unless it is told
+/// otherwise.
+pub const MOST_TEXTS: usize = 256;
+
+/// How much of what is around a marked text its shot shows, in CSS pixels,
+/// unless a plan says otherwise: enough to see where on the page it is.
+pub const MARGIN: u32 = 48;
+
+/// The most a plan shows around a marked text.
+pub const MOST_MARGIN: u32 = 1024;
 
 /// How far a page is loaded before it is measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -125,6 +137,21 @@ impl Address {
         &self.0
     }
 
+    /// Its scheme, host and port, as a page of it says its own origin.
+    pub(crate) fn origin(&self) -> String {
+        Url::parse(&self.0).map_or_else(|_| String::new(), |url| url.origin().to_string())
+    }
+
+    /// The host it reaches, and whether over TLS.
+    pub(crate) fn reached(&self) -> (Option<String>, bool) {
+        let url = Url::parse(&self.0).ok();
+        let host = url
+            .as_ref()
+            .and_then(Url::host)
+            .map(|host| host.to_string());
+        (host, self.0.starts_with("https:"))
+    }
+
     /// The address without its query and its fragment.
     #[must_use]
     pub fn shown(&self) -> &str {
@@ -181,7 +208,7 @@ pub fn is_name(name: &str) -> bool {
 /// the viewport and the device scale they are laid out at, how far each is
 /// loaded and how long it then settles, how long each may take, and the
 /// bounds each is held to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Plan {
     pub(crate) urls: Vec<Address>,
     pub(crate) marker: String,
@@ -192,6 +219,15 @@ pub struct Plan {
     pub(crate) within: Duration,
     pub(crate) most_elements: usize,
     pub(crate) limits: Limits,
+    pub(crate) texts: Option<Texts>,
+    pub(crate) steps: Vec<Step>,
+}
+
+/// How a plan's marked texts are shot.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Texts {
+    pub(crate) margin: u32,
+    pub(crate) most: usize,
 }
 
 impl Plan {
@@ -229,6 +265,8 @@ impl Plan {
             within: WITHIN,
             most_elements: MOST_ELEMENTS,
             limits: Limits::default(),
+            texts: None,
+            steps: Vec::new(),
         })
     }
 
@@ -312,6 +350,64 @@ impl Plan {
             most_elements: most,
             ..self
         }
+    }
+
+    /// The same, looking for the texts of each page that carry a name in the
+    /// markers of `lunarlight-textmark`, and shooting each that is seen with
+    /// a box around it and `margin` CSS pixels of what is around that,
+    /// [`MOST_TEXTS`] of a page at most.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::BadMargin`] for a margin over [`MOST_MARGIN`].
+    pub fn texts(self, margin: u32) -> Result<Self, Error> {
+        if margin > MOST_MARGIN {
+            return Err(Error::new(Reason::BadMargin));
+        }
+        let most = self.texts.map_or(MOST_TEXTS, |texts| texts.most);
+        Ok(Self {
+            texts: Some(Texts { margin, most }),
+            ..self
+        })
+    }
+
+    /// The same, looking for `most` marked texts of a page at most, with
+    /// [`MARGIN`] around each unless [`texts`](Self::texts) said otherwise; a
+    /// page that has more fails as [`Reason::TooMany`].
+    #[must_use]
+    pub fn most_texts(self, most: usize) -> Self {
+        let margin = self.texts.map_or(MARGIN, |texts| texts.margin);
+        Self {
+            texts: Some(Texts { margin, most }),
+            ..self
+        }
+    }
+
+    /// The same, with `steps` carried out before the first page, once, in a
+    /// tab of their own that has the time a page has. What the browser keeps
+    /// of them, its cookies and its storage, is there for every page; what a
+    /// tab keeps for itself, its `sessionStorage`, is not.
+    ///
+    /// A step that cannot be carried out ends the run, every page failed as
+    /// [`Reason::NotPrepared`].
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::BadSteps`] for steps that do not begin by going somewhere,
+    /// that end by filling or clicking, so that the tab would be closed
+    /// before what the click began is done, or that are more than
+    /// [`MOST_STEPS`]; and [`Reason::Misdirected`] for a value that is bound
+    /// to its hosts and filled in at another, or in cleartext.
+    pub fn prepared_by(self, steps: Vec<Step>) -> Result<Self, Error> {
+        let begins = steps.first().is_none_or(|step| step.name() == "go");
+        let ends = steps.last().is_none_or(Step::settles);
+        if !begins || !ends || steps.len() > MOST_STEPS {
+            return Err(Error::new(Reason::BadSteps));
+        }
+        if !Step::directed(&steps) {
+            return Err(Error::new(Reason::Misdirected));
+        }
+        Ok(Self { steps, ..self })
     }
 
     /// The same, reading each frame within `limits`.

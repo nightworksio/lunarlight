@@ -2105,6 +2105,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-testkit",
+ "lunarlight-textmark",
  "lunarlight-url",
  "serde",
  "serde_json",

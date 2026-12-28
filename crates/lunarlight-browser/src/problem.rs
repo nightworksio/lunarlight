@@ -14,6 +14,9 @@ const UNPLANNED: &str = "No plan was made, so no browser was told anything.";
 /// What it means that a page was not shot.
 const UNSHOT: &str = "The page has no shots, and the run went on to the next page.";
 
+/// What it means that a step was not carried out.
+const UNPREPARED: &str = "The run ended there, and no page was shot.";
+
 /// What `reason` is, what it means and what to do about it.
 const fn explained(reason: Reason) -> (&'static str, &'static str, &'static str) {
     match reason {
@@ -78,9 +81,29 @@ const fn explained(reason: Reason) -> (&'static str, &'static str, &'static str)
             "Name each marked element once, in letters, digits, dots, underscores and hyphens.",
         ),
         Reason::TooMany => (
-            "The page marks more elements than a run shoots.",
+            "The page marks more elements or texts than a run shoots.",
             UNSHOT,
-            "Mark fewer elements, or raise the plan's bound on them.",
+            "Mark fewer of them, or raise the plan's bound on them.",
+        ),
+        Reason::BadSelector | Reason::BadSteps | Reason::BadMargin => (
+            "The steps or the margin of the plan are not ones a run takes.",
+            UNPLANNED,
+            "Begin the steps by going somewhere, end them by waiting, and name each element.",
+        ),
+        Reason::Misdirected => (
+            "A step fills in a value on a host it is not bound to.",
+            UNPLANNED,
+            "Go to a host the value may be sent to, or wait there, before the step that fills it.",
+        ),
+        Reason::Elsewhere => (
+            "The page led elsewhere before a value was filled in.",
+            UNPREPARED,
+            "Wait for the address the page leads to in a step of its own, if the value is for it.",
+        ),
+        Reason::Unfit | Reason::NotPrepared => (
+            "What is done before the pages was not done.",
+            UNPREPARED,
+            "Check the step's selector against the page the step before leads to.",
         ),
     }
 }
@@ -119,7 +142,10 @@ mod tests {
             let means_by_kind = match reason.name() {
                 "unreadable" | "too_large" | "too_deep" | "repeated" | "malformed" => UNREAD,
                 "no_pages" | "too_many_pages" | "bad_url" | "bad_marker" | "bad_viewport"
-                | "bad_scale" => UNPLANNED,
+                | "bad_scale" | "bad_selector" | "bad_steps" | "bad_margin" | "misdirected" => {
+                    UNPLANNED
+                }
+                "elsewhere" | "unfit" | "not_prepared" => UNPREPARED,
                 _ => UNSHOT,
             };
             assert_eq!(means, means_by_kind, "{reason:?}");
@@ -136,7 +162,7 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
-        assert_eq!(classes.len(), 13);
+        assert_eq!(classes.len(), 17);
         assert_eq!(
             explained(Reason::TimedOut).2,
             "Check that the page loads, or give the plan a longer time for each page."

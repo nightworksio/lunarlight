@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-browser"
-description = "A browser driven over the Chrome DevTools Protocol or WebDriver BiDi as state machines that do no I/O, and screenshots of a page's marked elements on top"
+description = "A browser driven over the Chrome DevTools Protocol or WebDriver BiDi as state machines that do no I/O, and screenshots of a page's marked elements and marked texts on top"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -35,6 +35,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # The WebSocket a driven run is carried over.
 lunarlight-socket.workspace = true
+# The names a page's texts carry, read out of the markers it answers with.
+lunarlight-textmark.workspace = true
 # A page's address is read as a browser reads it, and held to http and
 # https.
 lunarlight-url.workspace = true

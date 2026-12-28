@@ -144,11 +144,17 @@ impl WebSocket for Browser {
 /// Every event of a run of `urls` against `browser`, the time it ended at
 /// in milliseconds, and what its socket came to.
 fn run(browser: &Browser, urls: &[&str]) -> (Vec<String>, i64, Option<UnansweredKind>) {
+    run_by(browser, Plan::new(urls).unwrap())
+}
+
+/// The same, of `plan`.
+fn run_by(browser: &Browser, plan: Plan) -> (Vec<String>, i64, Option<UnansweredKind>) {
     let clock = browser.talks.clone().unwrap_or_default();
     let timer = FakeTimer::new(&clock);
-    let shots = Shots::new(Plan::new(urls).unwrap(), Protocol::Bidi);
+    let many = plan.urls().len() > 1;
+    let shots = Shots::new(plan, Protocol::Bidi);
     let mut driven = Driven::new(shots, ENDPOINT, browser, &clock, &timer);
-    if urls.len() > 1 {
+    if many {
         driven = driven.cleartext_allowed();
     }
     let shown = format!("{driven:?}");
@@ -159,6 +165,9 @@ fn run(browser: &Browser, urls: &[&str]) -> (Vec<String>, i64, Option<Unanswered
         assert!(events.len() < 16, "{events:?}");
         events.push(match event {
             Event::Page(page) => format!("page {} {}", page.index(), page.png().len()),
+            Event::Unprepared(step) => {
+                format!("unprepared {} {}", step.step(), step.reason().name())
+            }
             Event::Failed(failed) => {
                 format!("failed {} {}", failed.index(), failed.reason().name())
             }
@@ -192,6 +201,14 @@ fn a_run_is_carried_to_its_end_and_its_socket_closed() {
         browser.told(|told| told.opened.clone()),
         [(64 * 1024 * 1024, false)]
     );
+}
+
+#[test]
+fn a_step_that_is_not_carried_out_is_handed_over_before_the_pages_it_fails() {
+    let steps = vec![crate::Step::go("https://slow.example/").unwrap()];
+    let plan = Plan::new(["https://a.example/"]).unwrap();
+    let ran = run_by(&Browser::default(), plan.prepared_by(steps).unwrap());
+    assert_eq!(ran.0, ["unprepared 0 timed_out", "failed 0 not_prepared"]);
 }
 
 #[test]

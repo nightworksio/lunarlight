@@ -25,7 +25,7 @@ use lunarlight_json::{Document, New, Node, Value};
 use crate::error::{Error, Reason};
 use crate::frame::{Frame, Message, hundredths, object, optional, string};
 use crate::plan::Wait;
-use crate::wire::{Ask, Heard, SCRIPT, WORLD};
+use crate::wire::{Ask, Heard, WORLD, written};
 
 pub use keys::{HELD, KEYS, Keystroke, compose, insert, press};
 pub use seen::{Exposed, exposed, tree};
@@ -122,6 +122,7 @@ enum Step {
     Navigate,
     World,
     Call,
+    Closed,
     Capture,
 }
 
@@ -143,8 +144,9 @@ pub(crate) struct Wire {
     reached: Vec<String>,
     view: (u32, u32, u32),
     wait: Wait,
-    marker: String,
-    most: usize,
+    /// The function that is called once its world is made, and its
+    /// arguments.
+    call: Option<(&'static str, Frame)>,
 }
 
 impl Wire {
@@ -185,15 +187,18 @@ impl Wire {
                 let params = New::Object(vec![("url", New::String(url))]);
                 self.send(Step::Navigate, "Page.navigate", params, out);
             }
-            Ask::Measure { marker, most } => {
-                marker.clone_into(&mut self.marker);
-                self.most = most;
+            Ask::Call { script, arguments } => {
+                self.call = Some((script, written(arguments, false)));
                 let frame = self.frame.clone().unwrap_or_default();
                 let params = New::Object(vec![
                     ("frameId", New::String(&frame)),
                     ("worldName", New::String(WORLD)),
                 ]);
                 self.send(Step::World, "Page.createIsolatedWorld", params, out);
+            }
+            Ask::Closed => {
+                let params = New::Object(vec![("computedStyles", New::Array(vec![]))]);
+                self.send(Step::Closed, "DOMSnapshot.captureSnapshot", params, out);
             }
             Ask::Capture(rect) => {
                 let (x, y) = (rect.x.to_string(), rect.y.to_string());
@@ -303,6 +308,7 @@ impl Wire {
             Step::Navigate => return self.navigated(result),
             Step::World => return self.world(result, out),
             Step::Call => return called(result),
+            Step::Closed => return closed(result),
             Step::Capture => {
                 return string(result, "data")
                     .map_or(Heard::Refused(Reason::BadImage), Heard::Answer);
@@ -311,8 +317,8 @@ impl Wire {
         Heard::Nothing
     }
 
-    /// The reply to `Page.createIsolatedWorld`: the measuring function is
-    /// called in the world it names.
+    /// The reply to `Page.createIsolatedWorld`: the function is called in the
+    /// world it names.
     fn world<'a>(&mut self, result: &Node<'_>, out: &mut Vec<Frame>) -> Heard<'a> {
         let context = result
             .get("executionContextId".into())
@@ -320,15 +326,15 @@ impl Wire {
         let Some(context) = context else {
             return Heard::Refused(Reason::Malformed);
         };
-        let (context, most) = (context.to_string(), self.most.to_string());
-        let arguments = New::Array(vec![
-            New::Object(vec![("value", New::String(&self.marker))]),
-            New::Object(vec![("value", New::Number(&most))]),
-        ]);
+        let context = context.to_string();
+        let (script, arguments) = self
+            .call
+            .take()
+            .unwrap_or(("", Frame::new("[]".to_owned())));
         let params = New::Object(vec![
-            ("functionDeclaration", New::String(SCRIPT)),
+            ("functionDeclaration", New::String(script)),
             ("executionContextId", New::Number(&context)),
-            ("arguments", arguments),
+            ("arguments", New::Raw(arguments.as_str())),
             ("returnByValue", New::Bool(true)),
         ]);
         let id = self.sent.saturating_add(1);
@@ -379,6 +385,16 @@ impl Wire {
                 if ours && named("name") == Some(self.wait.lifecycle()) {
                     return self.reached(named("loaderId"));
                 }
+                // A page whose script goes on before it is loaded never is:
+                // the document its frame begins next is waited for instead.
+                if ours
+                    && self.loader.is_some()
+                    && named("name") == Some("init")
+                    && named("frameId") == self.frame.as_deref()
+                    && let Some(next) = named("loaderId")
+                {
+                    self.loader = Some(next.to_owned());
+                }
                 false
             }
             "Inspector.targetCrashed" => ours,
@@ -414,7 +430,36 @@ impl Wire {
     }
 }
 
-/// The reply to `Runtime.callFunctionOn`: what the measuring function
+/// The reply to `DOMSnapshot.captureSnapshot`: how many shadow roots of its
+/// documents are closed. The snapshot is flat, each root a number that
+/// names its kind in one list of strings, so a page nested deep is read as
+/// any other.
+fn closed<'a>(result: &Node<'a>) -> Heard<'a> {
+    let list = |node: Option<Node<'a>>| match node.map(|node| node.value()) {
+        Some(Value::Array(list)) => Some(list),
+        _ => None,
+    };
+    let strings = list(result.get("strings".into()));
+    let documents = list(result.get("documents".into()));
+    let (Some(strings), Some(documents)) = (strings, documents) else {
+        return Heard::Refused(Reason::Malformed);
+    };
+    let strings: Vec<_> = strings.items().map(|string| string.as_str()).collect();
+    let named = |kind: Node<'a>| {
+        let at = usize::try_from(kind.as_u64()?).ok()?;
+        *strings.get(at)?
+    };
+    let kinds = documents.items().filter_map(|document| {
+        let nodes = object(&document, "nodes")?;
+        list(object(&nodes, "shadowRootType")?.get("value".into()))
+    });
+    let closed = kinds
+        .flat_map(|kinds| kinds.items())
+        .filter(|kind| named(*kind) == Some("closed"));
+    Heard::Count(u64::try_from(closed.count()).unwrap_or(u64::MAX))
+}
+
+/// The reply to `Runtime.callFunctionOn`: what the function called
 /// wrote, where it wrote a string and threw nothing.
 fn called<'a>(result: &Node<'a>) -> Heard<'a> {
     let wrote = object(result, "result")

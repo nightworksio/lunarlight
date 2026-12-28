@@ -1,6 +1,6 @@
 //! Layer 2, engines: a browser driven over the Chrome `DevTools` Protocol or
 //! `WebDriver` `BiDi` as state machines that do no I/O, and screenshots of a
-//! page's marked elements on top.
+//! page's marked elements and marked texts on top.
 //!
 //! A design review, a visual test and a manual's pictures all want the
 //! same thing of a browser: this page, whole, and each of the parts
@@ -26,7 +26,7 @@
 //!   own, sets the viewport and the device scale, goes to the page and
 //!   waits for it as the plan says, measures the marked elements, captures
 //!   the whole page and then each element with a clip of its own, and
-//!   closes the tab. It is written once, over a seam of four things asked
+//!   closes the tab. It is written once, over a seam of a few things asked
 //!   of a browser, and each protocol answers them its own way: the effects
 //!   and the results are the same whichever is spoken.
 //! - `Driven`: the run carried over a `lunarlight_socket::WebSockets`,
@@ -44,6 +44,54 @@
 //! receives, calls `tick` at that time, and says so where the connection
 //! ended. Nothing waits inside a run.
 //!
+//! # The texts of a page
+//!
+//! `Plan::texts` has each page looked through for the texts that carry a
+//! name in the markers of `lunarlight-textmark`, so that a translator is
+//! shown where on a page the text of a key is.
+//!
+//! One function, `FIND`, reads the text of the page, of its open shadow
+//! roots and of its frames of the same origin, and the attributes a person
+//! meets: `placeholder`, `title`, `aria-label`, `alt`, and what a button
+//! of a form says.
+//!
+//! Each that is seen is captured with some of what is around it, with a
+//! box drawn around it in the browser's top layer, which moves nothing and
+//! which no dialog covers. One that is hidden, or cut off by what it is
+//! in, is kept and not shot.
+//!
+//! What a run cannot look into is counted, `PassedOver`, so that no text in
+//! it is taken for one the page does not show: the frames of another origin,
+//! the closed shadow roots, which only the browser can tell of, and the
+//! markers a page cut or changed.
+//!
+//! A text covered by another element is taken for seen: whether it is, a
+//! layout does not say.
+//!
+//! # Before the pages
+//!
+//! `Plan::prepared_by` has `Step`s carried out first, once, in a tab of their
+//! own: an address gone to, a field filled, an element clicked, an element or
+//! an address waited for. A sign-in done so holds for each page by what the
+//! browser keeps of it.
+//!
+//! Each step waits for its element to be there and shown, asked again
+//! every tenth of a second, within the time a page has. The steps end by
+//! waiting, since what a click begins is not done when the click is.
+//!
+//! A step that cannot be carried out ends the run as `Unprepared`, with
+//! each page failed: a page shot without its sign-in is a picture of the
+//! wrong page.
+//!
+//! What a field is filled with is a `Secret`, whatever it is. It is handed to
+//! the page's field as an argument, is in the frame that does so and nowhere
+//! else, and one that is bound to its hosts is refused with the plan where
+//! the tab was last sent to another.
+//!
+//! The page is asked its origin in the same call: where it led elsewhere
+//! than the steps say, it is told nothing, and the step fails as
+//! `Reason::Elsewhere`.
+//!
 //! # What a page is held to
 //!
 //! A page is loaded by the browser, and what it answers is a stranger's:
@@ -56,7 +104,9 @@
 //!   needs the browser itself kept from what it must not reach.
 //! - **The marker.** It is an attribute's name of lower-case letters,
 //!   digits and hyphens, and is handed to the measuring function as an
-//!   argument. The function's text is one constant, `SCRIPT`.
+//!   argument. The function's text is one constant, `SCRIPT`, as each other
+//!   function a run calls in a page is: no text of a plan, a selector and a
+//!   value included, is ever written into one.
 //! - **Names.** An element's name is the value of its marker: letters,
 //!   digits, `.`, `_` and `-`, no dot first, 64 bytes at most, and no
 //!   other element's of its page, so a caller may keep a shot under it.
@@ -65,8 +115,8 @@
 //!   the page, is kept with why it was not shot. Any other is cut to the
 //!   part of it that is on the page.
 //! - **Counts and sizes.** A plan names 256 pages at most, a page marks
-//!   64 elements at most unless the plan says otherwise, a capture is
-//!   16,384 CSS pixels a side at most, with the page said to be truncated
+//!   64 elements and shows 256 marked texts at most unless the plan says
+//!   otherwise, a capture is 16,384 CSS pixels a side at most, with the page said to be truncated
 //!   where it is larger, and a frame is read within `Limits`.
 //! - **Time.** A page has 30 seconds, unless the plan says otherwise, from
 //!   its tab being asked for to its last capture.
@@ -80,11 +130,13 @@
 //! # What may be printed
 //!
 //! A page's address may hold a token in its query, and a shot shows
-//! whatever the page showed. So an `Address` is shown without its query,
-//! a `Frame`, a `Page` and an `Element` show the length of what they
-//! hold, and an `Error` holds a reason and a number alone. With the
-//! `problem` feature, which is off by default, an `Error` and a `Reason`
-//! explain themselves as a `lunarlight_problem::Problem`.
+//! whatever the page showed. So an `Address` is shown without its query, a
+//! `Step` without the value it fills in, and a `Frame`, a `Page`, an
+//! `Element` and a `Text` by the length of what they hold.
+//!
+//! An `Error` holds a reason and a number alone. With the `problem`
+//! feature, which is off by default, an `Error` and a `Reason` explain
+//! themselves as a `lunarlight_problem::Problem`.
 //!
 //! ```
 //! use jiff::Timestamp;
@@ -119,7 +171,10 @@ mod page;
 mod plan;
 #[cfg(feature = "problem")]
 mod problem;
+mod scripts;
 mod shots;
+mod step;
+mod text;
 mod wire;
 
 pub use driven::{CLOSE, Driven, Event};
@@ -127,11 +182,14 @@ pub use error::{Error, Reason};
 pub use frame::{Frame, Limits, Message, read};
 pub use page::{Element, Page, Skipped};
 pub use plan::{
-    Address, LEAST_SCALE, MARKER, MOST_COORDINATE, MOST_ELEMENTS, MOST_MARKER, MOST_NAME,
-    MOST_PAGES, MOST_SCALE, MOST_SIDE, MOST_URL, Plan, Rect, SCALE, VIEWPORT, WITHIN, Wait,
-    is_marker, is_name,
+    Address, LEAST_SCALE, MARGIN, MARKER, MOST_COORDINATE, MOST_ELEMENTS, MOST_MARGIN, MOST_MARKER,
+    MOST_NAME, MOST_PAGES, MOST_SCALE, MOST_SIDE, MOST_TEXTS, MOST_URL, Plan, Rect, SCALE,
+    VIEWPORT, WITHIN, Wait, is_marker, is_name,
 };
-pub use shots::{Effect, Failed, Shots};
+pub use scripts::{ACT, FIND, HIGHLIGHT, HOSTS};
+pub use shots::{Effect, Failed, POLL, Shots, Unprepared};
+pub use step::{MOST_SELECTOR, MOST_STEPS, Step};
+pub use text::{PassedOver, Place, Text};
 pub use wire::{Protocol, SCRIPT, WORLD};
 
 #[cfg(test)]

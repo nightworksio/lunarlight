@@ -4,16 +4,17 @@
 use std::fmt;
 
 use lunarlight_encoding::decode_base64;
-use lunarlight_json::{Node, Value};
+use lunarlight_json::{Array, Node, Value};
 
 use crate::error::Reason;
 use crate::frame::{self, Limits};
 use crate::plan::{Address, MOST_COORDINATE, MOST_SIDE, Rect, is_name};
+use crate::text::{PassedOver, Text};
 
 /// The eight bytes every PNG begins with.
 pub(crate) const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
-/// Why a marked element was not shot.
+/// Why a marked element or a marked text was not shot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Skipped {
@@ -22,11 +23,14 @@ pub enum Skipped {
     /// None of it is on the page that was captured: it lies left of or
     /// above the document, or past what a capture holds.
     OffPage,
+    /// Nobody sees it: it is not displayed, is transparent, or is cut off by
+    /// what it is in, as a line scrolled out of a list is.
+    Hidden,
 }
 
 impl Skipped {
-    /// Both, in the order of the variants.
-    pub const ALL: [Self; 2] = [Self::ZeroSize, Self::OffPage];
+    /// Every reason, in the order of the variants.
+    pub const ALL: [Self; 3] = [Self::ZeroSize, Self::OffPage, Self::Hidden];
 
     /// Its name, the same in every language.
     #[must_use]
@@ -34,6 +38,7 @@ impl Skipped {
         match self {
             Self::ZeroSize => "zero_size",
             Self::OffPage => "off_page",
+            Self::Hidden => "hidden",
         }
     }
 }
@@ -98,6 +103,8 @@ pub struct Page {
     truncated: bool,
     png: Vec<u8>,
     elements: Vec<Element>,
+    texts: Vec<Text>,
+    passed_over: Option<PassedOver>,
 }
 
 impl Page {
@@ -144,6 +151,46 @@ impl Page {
         &self.elements
     }
 
+    /// Its marked texts, in the order of the document, where the plan looks
+    /// for them.
+    #[must_use]
+    pub fn texts(&self) -> &[Text] {
+        &self.texts
+    }
+
+    /// What it was not looked for marked texts in, where the plan looks for
+    /// them.
+    #[must_use]
+    pub const fn passed_over(&self) -> Option<PassedOver> {
+        self.passed_over
+    }
+
+    /// The texts the page answered with kept, none of them shot.
+    pub(crate) fn find(&mut self, (texts, passed_over): (Vec<Text>, PassedOver)) {
+        self.texts = texts;
+        self.passed_over = Some(passed_over);
+    }
+
+    /// How many closed shadow roots the browser said it has.
+    pub(crate) fn seal(&mut self, closed: u64) {
+        if let Some(passed_over) = &mut self.passed_over {
+            passed_over.closed_roots = Some(closed);
+        }
+    }
+
+    /// `png` kept as the shot of the text numbered `at`.
+    pub(crate) fn shoot_text(&mut self, at: usize, png: Vec<u8>) {
+        if let Some(text) = self.texts.get_mut(at) {
+            text.png = png;
+        }
+    }
+
+    /// The first text from `from` on that is to be shot.
+    pub(crate) fn next_text(&self, from: usize) -> Option<(usize, &Text)> {
+        let mut texts = self.texts.iter().enumerate().skip(from);
+        texts.find(|(_, text)| text.skipped.is_none())
+    }
+
     /// The rectangle the capture of the whole page takes.
     pub(crate) fn whole(&self) -> Rect {
         Rect {
@@ -188,6 +235,8 @@ impl fmt::Debug for Page {
             .field("truncated", &self.truncated)
             .field("png", &format_args!("{} bytes", self.png.len()))
             .field("elements", &self.elements)
+            .field("texts", &self.texts)
+            .field("passed_over", &self.passed_over)
             .finish()
     }
 }
@@ -221,7 +270,7 @@ fn whole(node: Node<'_>, signed: bool) -> Option<Result<i64, Reason>> {
 
 /// The member `key` of `object` as a size: a whole number, not below
 /// nothing.
-fn size(object: &Node<'_>, key: &str) -> Result<u64, Reason> {
+pub(crate) fn size(object: &Node<'_>, key: &str) -> Result<u64, Reason> {
     let read = object.get(key.into()).and_then(|node| whole(node, false));
     read.ok_or(Reason::BadMeasure)?.map(i64::unsigned_abs)
 }
@@ -255,12 +304,7 @@ pub(crate) fn measured(
     if wide == 0 || high == 0 {
         return Err(Reason::BadMeasure);
     }
-    let Some(Value::Array(listed)) = root.get("elements".into()).map(|node| node.value()) else {
-        return Err(Reason::BadMeasure);
-    };
-    if listed.len() > most {
-        return Err(Reason::TooMany);
-    }
+    let listed = listed(&root, "elements", most)?;
     let (width, height) = (captured(wide), captured(high));
     let mut elements: Vec<Element> = Vec::new();
     for item in listed.items() {
@@ -278,7 +322,72 @@ pub(crate) fn measured(
         truncated: wide > u64::from(MOST_SIDE) || high > u64::from(MOST_SIDE),
         png: Vec::new(),
         elements,
+        texts: Vec::new(),
+        passed_over: None,
     })
+}
+
+/// The list under `key` of what a page wrote, `most` items at most.
+pub(crate) fn listed<'a>(root: &Node<'a>, key: &str, most: usize) -> Result<Array<'a>, Reason> {
+    let Some(Value::Array(listed)) = root.get(key.into()).map(|node| node.value()) else {
+        return Err(Reason::BadMeasure);
+    };
+    if listed.len() > most {
+        return Err(Reason::TooMany);
+    }
+    Ok(listed)
+}
+
+/// A corner and a size, each as [`whole`] reads it.
+type Parts = [Result<i64, Reason>; 4];
+
+/// The next four of `parts` as a corner, which may be below nothing, and a
+/// size, which may not.
+fn parts_of<'a>(parts: &mut impl Iterator<Item = Node<'a>>) -> Result<Parts, Reason> {
+    let mut number = |signed| {
+        let read = parts.next().and_then(|node| whole(node, signed));
+        read.ok_or(Reason::BadMeasure)
+    };
+    Ok([number(true)?, number(true)?, number(false)?, number(false)?])
+}
+
+/// The rectangle `parts` are.
+fn placed([x, y, width, height]: Parts) -> Result<Rect, Reason> {
+    Ok(Rect {
+        x: x?,
+        y: y?,
+        width: width?.unsigned_abs(),
+        height: height?.unsigned_abs(),
+    })
+}
+
+/// The next four of `parts` as a rectangle.
+pub(crate) fn rectangle<'a>(parts: &mut impl Iterator<Item = Node<'a>>) -> Result<Rect, Reason> {
+    placed(parts_of(parts)?)
+}
+
+/// The part of `said` that is on a captured page `width` by `height`; or
+/// `said` itself and why there is none.
+pub(crate) fn cut(said: Rect, (width, height): (u32, u32)) -> (Rect, Option<Skipped>) {
+    if said.width == 0 || said.height == 0 {
+        return (said, Some(Skipped::ZeroSize));
+    }
+    let (right, bottom) = (
+        said.x.saturating_add_unsigned(said.width),
+        said.y.saturating_add_unsigned(said.height),
+    );
+    let (left, top) = (said.x.max(0), said.y.max(0));
+    let (right, bottom) = (right.min(i64::from(width)), bottom.min(i64::from(height)));
+    if right <= left || bottom <= top {
+        return (said, Some(Skipped::OffPage));
+    }
+    let part = Rect {
+        x: left,
+        y: top,
+        width: right.abs_diff(left),
+        height: bottom.abs_diff(top),
+    };
+    (part, None)
 }
 
 /// One element as the measuring function wrote it, `[name, x, y, width,
@@ -289,40 +398,17 @@ fn element(item: Node<'_>, width: u32, height: u32) -> Result<Element, Reason> {
     };
     let mut parts = parts.items();
     let name = parts.next().and_then(|node| node.as_str());
-    let mut number = |signed| parts.next().and_then(|node| whole(node, signed));
-    let (x, y, wide, high) = (number(true), number(true), number(false), number(false));
-    let (Some(name), Some(x), Some(y), Some(wide), Some(high), None) =
-        (name, x, y, wide, high, parts.next())
-    else {
+    let name = name.ok_or(Reason::BadMeasure)?;
+    // Each part is there before any is judged: a name after a number that is
+    // none is no name.
+    let said = parts_of(&mut parts)?;
+    if parts.next().is_some() {
         return Err(Reason::BadMeasure);
-    };
+    }
     if !is_name(name) {
         return Err(Reason::BadName);
     }
-    let (x, y, wide, high) = (x?, y?, wide?, high?);
-    // Each is within `MOST_COORDINATE`, so no sum of two leaves an `i64`.
-    let (right, bottom) = (x.saturating_add(wide), y.saturating_add(high));
-    let (left, top) = (x.max(0), y.max(0));
-    let (right, bottom) = (right.min(i64::from(width)), bottom.min(i64::from(height)));
-    let said = Rect {
-        x,
-        y,
-        width: wide.unsigned_abs(),
-        height: high.unsigned_abs(),
-    };
-    let (rect, skipped) = if wide == 0 || high == 0 {
-        (said, Some(Skipped::ZeroSize))
-    } else if right <= left || bottom <= top {
-        (said, Some(Skipped::OffPage))
-    } else {
-        let part = Rect {
-            x: left,
-            y: top,
-            width: right.abs_diff(left),
-            height: bottom.abs_diff(top),
-        };
-        (part, None)
-    };
+    let (rect, skipped) = cut(placed(said)?, (width, height));
     Ok(Element {
         name: name.to_owned(),
         rect,

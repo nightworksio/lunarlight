@@ -9,9 +9,16 @@
 //! its own, and closes the tab. The browser crops: a run holds no image
 //! code, and checks only that each capture is a PNG.
 //!
+//! Where the plan has steps, they are carried out first, once, in a tab of
+//! their own. Where it looks for marked texts, a page is asked for them once
+//! its elements are shot, the browser for the closed shadow roots nobody can
+//! look into, and each text that is seen is captured with a box around it.
+//!
 //! A page that cannot be shot fails with its [`Reason`] and the run goes
 //! on to the next, in a new tab, so that one page's crash or its silence
 //! costs that page alone.
+
+use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::later;
@@ -20,7 +27,10 @@ use crate::error::Reason;
 use crate::frame::{self, Frame};
 use crate::page::{Page, measured, png};
 use crate::plan::{Address, Plan};
-use crate::wire::{Ask, Heard, Protocol, Wire};
+use crate::scripts::{ACT, FIND, HIGHLIGHT};
+use crate::step::{Done, Step};
+use crate::text::found;
+use crate::wire::{Argument, Ask, Heard, Protocol, SCRIPT, Wire};
 
 /// A page that was not shot, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +60,30 @@ impl Failed {
     }
 }
 
+/// How long a run waits before it asks again for what a step waits for.
+pub const POLL: Duration = Duration::from_millis(100);
+
+/// A step before the pages that was not carried out, and why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unprepared {
+    step: usize,
+    reason: Reason,
+}
+
+impl Unprepared {
+    /// The step's number in the plan, from 0.
+    #[must_use]
+    pub const fn step(&self) -> usize {
+        self.step
+    }
+
+    /// Why it was not carried out.
+    #[must_use]
+    pub const fn reason(&self) -> Reason {
+        self.reason
+    }
+}
+
 /// What the caller does next, as a run tells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -60,6 +94,9 @@ pub enum Effect {
     /// call [`Shots::tick`]. It is the last effect of every call while the
     /// run goes on, and names the same time as [`Shots::deadline`].
     Wait(Timestamp),
+    /// A step before the pages was not carried out, so no page is shot: each
+    /// fails after this as [`Reason::NotPrepared`].
+    Unprepared(Unprepared),
     /// A page was shot.
     Page(Page),
     /// A page was not shot.
@@ -86,6 +123,19 @@ enum Stage {
     Whole,
     /// The element of this number is captured.
     Element(usize),
+    /// The page is asked for its marked texts.
+    Finding,
+    /// The browser is asked for the page's closed shadow roots.
+    Sealing,
+    /// The box is drawn around the text of this number.
+    Drawing(usize),
+    /// The text of this number is captured.
+    Text(usize),
+    /// The step of this number is carried out.
+    Step(usize),
+    /// The step of this number is asked for again at this time, and fails
+    /// for this where the time is over first.
+    Pausing(usize, Timestamp, Reason),
     /// Over.
     Done,
 }
@@ -104,11 +154,18 @@ pub struct Shots {
     wire: Wire,
     /// The number of the page the run is at.
     at: usize,
+    /// Whether the steps before the pages are done.
+    prepared: bool,
     stage: Stage,
     /// When the page the run is at fails for its time.
     due: Option<Timestamp>,
     /// The page the run is at, measured and not yet all shot.
     held: Option<Page>,
+}
+
+/// A count as a function of the crate's is handed it.
+fn counted(count: usize) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
 }
 
 /// `ask` asked of `wire`, its frames onto `out` as effects.
@@ -124,6 +181,7 @@ impl Shots {
     #[must_use]
     pub fn new(plan: Plan, protocol: Protocol) -> Self {
         Self {
+            prepared: plan.steps.is_empty(),
             plan,
             wire: Wire::new(protocol),
             at: 0,
@@ -152,7 +210,9 @@ impl Shots {
     #[must_use]
     pub fn deadline(&self) -> Option<Timestamp> {
         match self.stage {
-            Stage::Settling(until) => self.due.map(|due| due.min(until)),
+            Stage::Settling(until) | Stage::Pausing(_, until, _) => {
+                self.due.map(|due| due.min(until))
+            }
             _ => self.due,
         }
     }
@@ -189,10 +249,11 @@ impl Shots {
                 out.extend(frames.into_iter().map(Effect::Send));
                 match heard {
                     Heard::Nothing => {}
-                    Heard::Refused(reason) => self.fail(now, reason, &mut out),
+                    Heard::Refused(reason) => self.refused(now, reason, &mut out),
                     Heard::Gone => self.fail(now, Reason::Crashed, &mut out),
                     Heard::Done => self.done(now, &mut out),
                     Heard::Answer(text) => self.answered(now, text, &mut out),
+                    Heard::Count(closed) => self.sealed(now, Some(closed), &mut out),
                 }
             }
         }
@@ -209,6 +270,10 @@ impl Shots {
             && until <= now
         {
             self.measure(&mut out);
+        } else if let Stage::Pausing(step, until, _) = self.stage
+            && until <= now
+        {
+            self.step(now, step, &mut out);
         }
         self.waiting(out)
     }
@@ -220,15 +285,21 @@ impl Shots {
         if self.stage == Stage::Done {
             return out;
         }
+        self.end(Reason::Closed, &mut out);
+        out
+    }
+
+    /// The page the run is at and every page after it failed for `reason`,
+    /// and the run over.
+    fn end(&mut self, reason: Reason, out: &mut Vec<Effect>) {
         for (index, url) in self.plan.urls.iter().enumerate().skip(self.at) {
             out.push(Effect::Failed(Failed {
                 index,
                 url: url.clone(),
-                reason: Reason::Closed,
+                reason,
             }));
         }
-        self.finish(&mut out);
-        out
+        self.finish(out);
     }
 
     /// Whether the time of the page the run is at is over at `now`.
@@ -268,8 +339,78 @@ impl Shots {
         asked(&mut self.wire, &open, out);
     }
 
-    /// The page the run is at failed for `reason`, and left.
+    /// What was asked last was refused for `reason`.
+    ///
+    /// A page that a step waits for may be between two documents, and has
+    /// nothing a function is called in then: it is asked again. A browser
+    /// that does not say how many shadow roots are closed is one that does
+    /// not say.
+    fn refused(&mut self, now: Timestamp, reason: Reason, out: &mut Vec<Effect>) {
+        match self.stage {
+            Stage::Step(step) if reason != Reason::Navigation => {
+                self.pause(now, step, Reason::TimedOut);
+            }
+            Stage::Sealing => self.sealed(now, None, out),
+            _ => self.fail(now, reason, out),
+        }
+    }
+
+    /// The step numbered `step` asked for again in a while, and failed for
+    /// `reason` where its time is over first.
+    fn pause(&mut self, now: Timestamp, step: usize, reason: Reason) {
+        self.stage = Stage::Pausing(step, later(now, POLL), reason);
+    }
+
+    /// The step numbered `at` carried out; or, where there is none, the tab
+    /// closed and the first page begun.
+    fn step(&mut self, now: Timestamp, at: usize, out: &mut Vec<Effect>) {
+        let Some(Step(step)) = self.plan.steps.get(at) else {
+            self.prepared = true;
+            asked(&mut self.wire, &Ask::Close, out);
+            self.begin(now, out);
+            return;
+        };
+        self.stage = Stage::Step(at);
+        let (action, selector, value) = match step {
+            Done::Go(url) => {
+                let load = Ask::Load {
+                    url: url.as_str(),
+                    wait: self.plan.wait,
+                };
+                asked(&mut self.wire, &load, out);
+                return;
+            }
+            Done::Fill(selector, value) => ("fill", selector.as_str(), value.expose().as_str()),
+            Done::Click(selector) => ("click", selector.as_str(), ""),
+            Done::Wait(selector) => ("wait", selector.as_str(), ""),
+            Done::Address(url) => ("address", "", url.shown()),
+        };
+        // What a value is for is where the steps say the tab is by now.
+        let before = self.plan.steps.get(..at).unwrap_or_default();
+        let origin = before.iter().rev().find_map(Step::leads);
+        let origin = origin.map(Address::origin).unwrap_or_default();
+        let arguments = [action, selector, value, &origin].map(Argument::Text);
+        let call = Ask::Call {
+            script: ACT,
+            arguments: &arguments,
+        };
+        asked(&mut self.wire, &call, out);
+    }
+
+    /// The page the run is at failed for `reason`, and left; or, before the
+    /// first, every page for a step that was not carried out.
     fn fail(&mut self, now: Timestamp, reason: Reason, out: &mut Vec<Effect>) {
+        if !self.prepared {
+            let (step, reason) = match self.stage {
+                Stage::Pausing(step, _, late) if reason == Reason::TimedOut => (step, late),
+                Stage::Step(step) | Stage::Pausing(step, ..) => (step, reason),
+                _ => (0, reason),
+            };
+            out.push(Effect::Unprepared(Unprepared { step, reason }));
+            asked(&mut self.wire, &Ask::Close, out);
+            self.end(Reason::NotPrepared, out);
+            return;
+        }
         if let Some(url) = self.plan.urls.get(self.at) {
             out.push(Effect::Failed(Failed {
                 index: self.at,
@@ -291,16 +432,26 @@ impl Shots {
     /// The measuring function called.
     fn measure(&mut self, out: &mut Vec<Effect>) {
         self.stage = Stage::Measuring;
-        let measure = Ask::Measure {
-            marker: &self.plan.marker,
-            most: self.plan.most_elements,
+        let arguments = [
+            Argument::Text(&self.plan.marker),
+            Argument::Number(counted(self.plan.most_elements)),
+        ];
+        let measure = Ask::Call {
+            script: SCRIPT,
+            arguments: &arguments,
         };
         asked(&mut self.wire, &measure, out);
     }
 
     /// What was asked last is done: the tab is open, or the page loaded.
     fn done(&mut self, now: Timestamp, out: &mut Vec<Effect>) {
-        if self.stage == Stage::Opening
+        if !self.prepared {
+            let next = match self.stage {
+                Stage::Step(step) => step.saturating_add(1),
+                _ => 0,
+            };
+            self.step(now, next, out);
+        } else if self.stage == Stage::Opening
             && let Some(url) = self.plan.urls.get(self.at)
         {
             self.stage = Stage::Loading;
@@ -319,19 +470,47 @@ impl Shots {
     /// What was asked last is done, and answers with `text`: a measure, or
     /// a capture.
     fn answered(&mut self, now: Timestamp, text: &str, out: &mut Vec<Effect>) {
-        if self.stage == Stage::Measuring
-            && let Some(url) = self.plan.urls.get(self.at)
-        {
-            let (most, limits) = (self.plan.most_elements, self.plan.limits);
-            let read = measured(self.at, url, text, most, limits);
-            self.capture(now, read, out);
-            return;
+        match self.stage {
+            Stage::Measuring => {
+                let (most, limits) = (self.plan.most_elements, self.plan.limits);
+                let url = self.plan.urls.get(self.at);
+                if let Some(read) = url.map(|url| measured(self.at, url, text, most, limits)) {
+                    self.capture(now, read, out);
+                }
+            }
+            Stage::Step(step) => match text {
+                "done" => self.step(now, step.saturating_add(1), out),
+                "absent" => self.pause(now, step, Reason::TimedOut),
+                "elsewhere" => self.pause(now, step, Reason::Elsewhere),
+                _ => self.fail(now, Reason::Unfit, out),
+            },
+            Stage::Finding => self.found(now, text, out),
+            Stage::Drawing(at) => {
+                let around = self.held.as_ref().and_then(|page| page.next_text(at));
+                if let Some((_, text)) = around {
+                    let capture = Ask::Capture(text.around());
+                    self.stage = Stage::Text(at);
+                    asked(&mut self.wire, &capture, out);
+                }
+            }
+            _ => self.shot(now, text, out),
         }
+    }
+
+    /// A capture, `text` in base64, kept, and the next thing captured.
+    fn shot(&mut self, now: Timestamp, text: &str, out: &mut Vec<Effect>) {
         let Some(shot) = png(text) else {
             self.fail(now, Reason::BadImage, out);
             return;
         };
         let at = match self.stage {
+            Stage::Text(at) => {
+                if let Some(page) = self.held.as_mut() {
+                    page.shoot_text(at, shot);
+                }
+                self.shoot_text(now, at.saturating_add(1), out);
+                return;
+            }
             Stage::Element(at) => Some(at),
             _ => None,
         };
@@ -360,10 +539,74 @@ impl Shots {
         if let Some((at, rect)) = self.held.as_ref().and_then(|page| page.next(from)) {
             self.stage = Stage::Element(at);
             asked(&mut self.wire, &Ask::Capture(rect), out);
+        } else if let Some(texts) = self.plan.texts {
+            self.stage = Stage::Finding;
+            let find = Ask::Call {
+                script: FIND,
+                arguments: &[Argument::Number(counted(texts.most))],
+            };
+            asked(&mut self.wire, &find, out);
         } else {
-            out.extend(self.held.take().map(Effect::Page));
-            self.leave(now, out);
+            self.handed(now, out);
         }
+    }
+
+    /// The page the run is at handed over, and left.
+    fn handed(&mut self, now: Timestamp, out: &mut Vec<Effect>) {
+        out.extend(self.held.take().map(Effect::Page));
+        self.leave(now, out);
+    }
+
+    /// The marked texts the page answered with kept, and the browser asked
+    /// for what they were not looked for in.
+    fn found(&mut self, now: Timestamp, text: &str, out: &mut Vec<Effect>) {
+        let limits = self.plan.limits;
+        let read = self
+            .plan
+            .texts
+            .zip(self.held.as_ref())
+            .map(|(texts, page)| {
+                let size = (page.width(), page.height());
+                found(text, size, texts.most, texts.margin, limits)
+            });
+        match read.transpose() {
+            Ok(found) => {
+                if let Some((page, found)) = self.held.as_mut().zip(found) {
+                    page.find(found);
+                }
+                self.stage = Stage::Sealing;
+                asked(&mut self.wire, &Ask::Closed, out);
+            }
+            Err(reason) => self.fail(now, reason, out),
+        }
+    }
+
+    /// How many shadow roots are closed kept, where the browser said, and
+    /// the first text shot.
+    fn sealed(&mut self, now: Timestamp, closed: Option<u64>, out: &mut Vec<Effect>) {
+        if let (Some(page), Some(closed)) = (self.held.as_mut(), closed) {
+            page.seal(closed);
+        }
+        self.shoot_text(now, 0, out);
+    }
+
+    /// The box drawn around the next text from `from` on, or the page handed
+    /// over where every one is shot.
+    fn shoot_text(&mut self, now: Timestamp, from: usize, out: &mut Vec<Effect>) {
+        let next = self.held.as_ref().and_then(|page| page.next_text(from));
+        let Some((at, text)) = next else {
+            self.handed(now, out);
+            return;
+        };
+        let rect = text.rect();
+        let side = |side: u64| i64::try_from(side).unwrap_or(i64::MAX);
+        let arguments = [rect.x, rect.y, side(rect.width), side(rect.height)];
+        self.stage = Stage::Drawing(at);
+        let draw = Ask::Call {
+            script: HIGHLIGHT,
+            arguments: &arguments.map(Argument::Number),
+        };
+        asked(&mut self.wire, &draw, out);
     }
 }
 

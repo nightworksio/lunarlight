@@ -59,11 +59,28 @@ pub enum Reason {
     BadImage,
     /// The connection to the browser ended.
     Closed,
+    /// A step's selector is nothing, or longer than a run takes.
+    BadSelector,
+    /// A plan's steps do not begin by going somewhere, end by filling or
+    /// clicking, or are more than a run takes.
+    BadSteps,
+    /// A step fills in a value on a host it is not bound to.
+    Misdirected,
+    /// The margin around a marked text is wider than a run takes.
+    BadMargin,
+    /// The page was not where the steps last went, or waited to be, when a
+    /// value was to be filled in, so it was told nothing.
+    Elsewhere,
+    /// The page has nothing a step can be done to: its selector is none, or
+    /// the element takes no text.
+    Unfit,
+    /// A step before the pages was not carried out.
+    NotPrepared,
 }
 
 impl Reason {
     /// Every reason, in the order of the variants.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 29] = [
         Self::Unreadable,
         Self::TooLarge,
         Self::TooDeep,
@@ -86,6 +103,13 @@ impl Reason {
         Self::BadRect,
         Self::BadImage,
         Self::Closed,
+        Self::BadSelector,
+        Self::BadSteps,
+        Self::Misdirected,
+        Self::BadMargin,
+        Self::Elsewhere,
+        Self::Unfit,
+        Self::NotPrepared,
     ];
 
     /// The reason's name, in `snake_case`: the word a vector expects, the
@@ -115,6 +139,13 @@ impl Reason {
             Self::BadRect => "bad_rect",
             Self::BadImage => "bad_image",
             Self::Closed => "closed",
+            Self::BadSelector => "bad_selector",
+            Self::BadSteps => "bad_steps",
+            Self::Misdirected => "misdirected",
+            Self::BadMargin => "bad_margin",
+            Self::Elsewhere => "elsewhere",
+            Self::Unfit => "unfit",
+            Self::NotPrepared => "not_prepared",
         }
     }
 
@@ -140,10 +171,17 @@ impl Reason {
             Self::BadMeasure => "the page did not answer the measuring script as it writes",
             Self::BadName => "a marked element's name is not one a run takes",
             Self::DuplicateName => "two marked elements have the same name",
-            Self::TooMany => "the page marks more elements than a run shoots",
+            Self::TooMany => "the page marks more elements or texts than a run shoots",
             Self::BadRect => "a rectangle is further out than any page reaches",
             Self::BadImage => "the browser's capture is not a PNG in base64",
             Self::Closed => "the connection to the browser ended",
+            Self::BadSelector => "a step's selector is not one a run takes",
+            Self::BadSteps => "the steps do not begin by going somewhere and end by waiting",
+            Self::Misdirected => "a step fills in a value on a host it is not bound to",
+            Self::BadMargin => "the margin around a text is wider than a run takes",
+            Self::Elsewhere => "the page is not of the origin a value was to be filled in at",
+            Self::Unfit => "the page has nothing the step can be done to",
+            Self::NotPrepared => "a step before the pages was not carried out",
         }
     }
 }
