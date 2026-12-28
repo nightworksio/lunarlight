@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.225: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.227: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -498,3 +498,18 @@ twins and its docs, as a pull request of its own or a stack of them.
       parser. A range out of order, past the end or within a character is
       refused by a kind of its own. In every language that has `Pseudo`, with
       vectors.
+- [x] **P9.226 `textmark`: a name around a text that nothing shows.** (agent:
+      `lunarlight-extractor`, M) An application marks each of its translated
+      texts with its key, and the key is read back from the page the text came
+      to be on. The markers take no room and change no line and no direction,
+      are left by HTML, and say so where a page cut or changed them. A text is
+      marked whole or in the parts a message is filled in around, which
+      `messageformat` tells of a message. Rust and TypeScript, with vectors.
+- [x] **P9.227 `browser` and `shots`: the picture of each marked text.** (agent:
+      `lunarlight-extractor`, L) A page is looked through for its marked texts,
+      in its open shadow roots, its frames of the same origin and the
+      attributes a person meets, and each that is seen is shot with a box
+      around it. What was not looked into is counted. Steps before the pages
+      sign in, each value a secret that `shots` reads from the environment by
+      its name. Both protocols, Rust and TypeScript, with vectors, and tried in
+      Chrome and Firefox in CI.
