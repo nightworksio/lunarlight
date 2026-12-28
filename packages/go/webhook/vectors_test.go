@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"math"
 	"os"
 	"path/filepath"
@@ -754,5 +757,58 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 	}
 	if most, ok := vectors.Int(tables["MOST_TOLERANCE"]); !ok || time.Duration(most)*time.Second != webhook.MostTolerance {
 		t.Fatalf("the most tolerance is %v, and the crate's %v seconds", webhook.MostTolerance, tables["MOST_TOLERANCE"])
+	}
+}
+
+// documented is each constant of the type named typed that webhook.go
+// declares, as its value and what its comment says after its name.
+func documented(t *testing.T, typed string) [][2]string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "webhook.go", nil, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found [][2]string
+	ast.Inspect(file, func(node ast.Node) bool {
+		constant, ok := node.(*ast.ValueSpec)
+		if !ok {
+			return true
+		}
+		if of, ok := constant.Type.(*ast.Ident); !ok || of.Name != typed {
+			return true
+		}
+		value, ok := constant.Values[0].(*ast.BasicLit)
+		if !ok {
+			t.Fatalf("%s is no literal", constant.Names[0])
+		}
+		name, err := strconv.Unquote(value.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		said := strings.Join(strings.Fields(constant.Doc.Text()), " ")
+		found = append(found, [2]string{name, strings.TrimPrefix(said, constant.Names[0].Name+": ")})
+		return true
+	})
+	return found
+}
+
+func TestWhatAReasonSaysIsWhatTheCratesCatalogDoes(t *testing.T) {
+	tables := vectors.Tables(t, "webhook")
+	for _, one := range []struct{ typed, key, before string }{
+		{"Reason", "REFUSALS", ""},
+		{"Timing", "TIMINGS", "it "},
+	} {
+		rows, _ := tables[one.key].([]any)
+		held := make([][2]string, 0, len(rows))
+		for _, row := range rows {
+			listed, ok := vectors.Texts(row)
+			if !ok || len(listed) != 2 {
+				t.Fatalf("%v is no name with what it says", row)
+			}
+			held = append(held, [2]string{listed[0], one.before + listed[1] + "."})
+		}
+		if said := documented(t, one.typed); !slices.Equal(said, held) {
+			t.Fatalf("the comments of %s say %q, and the crate %q", one.typed, said, held)
+		}
 	}
 }

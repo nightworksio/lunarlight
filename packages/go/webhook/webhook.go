@@ -63,7 +63,8 @@ const (
 	// Unidentified: nothing signed in the delivery says which delivery it
 	// is.
 	Unidentified Reason = "unidentified"
-	// Unkept: whether the delivery was accepted before could not be kept.
+	// Unkept: whether the delivery was accepted before could not be kept:
+	// {reason}.
 	Unkept Reason = "unkept"
 	// NoKey: there is no key to verify the delivery with.
 	NoKey Reason = "no_key"
