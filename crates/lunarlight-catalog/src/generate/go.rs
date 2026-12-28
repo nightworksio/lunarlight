@@ -143,7 +143,7 @@ fn writes_a_number(sentence: &Sentence) -> bool {
 fn function(writer: &mut Writer, one: &Told<'_>) {
     let Sentence { chosen, otherwise } = &one.sentence;
     let name = function_name(&camel(one.entry.id()));
-    let parameters: Vec<String> = one
+    let arguments: Vec<(String, &str)> = one
         .entry
         .arguments()
         .iter()
@@ -152,15 +152,16 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
                 ArgumentKind::Whole => "int64",
                 _ => "string",
             };
-            format!("{} {ty}", variable(argument.name()))
+            (variable(argument.name()), ty)
         })
         .collect();
     // On one line, as gofmt lays out the lists and the headings of a comment
     // of several.
     let note = doc(one).split_whitespace().collect::<Vec<_>>().join(" ");
-    writer
-        .comment(&format!("{name}: {note}"))
-        .open(&format!("func {name}({}) string {{", parameters.join(", ")));
+    writer.comment(&format!("{name}: {note}")).open(&format!(
+        "func {name}({}) string {{",
+        parameters(&arguments)
+    ));
     for (when, pieces) in chosen {
         writer
             .open(&format!("if {} {{", asked(when)))
@@ -170,6 +171,18 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
     writer
         .line(&format!("return {}", english(otherwise)))
         .close("}");
+}
+
+/// The names and the types of `arguments`, a type written once after the names
+/// of all those beside each other that have it, as Go's own code has it.
+fn parameters(arguments: &[(String, &str)]) -> String {
+    let runs = arguments.chunk_by(|(_, one), (_, next)| one == next);
+    let runs = runs.filter_map(|run| {
+        let (_, ty) = run.first()?;
+        let names: Vec<&str> = run.iter().map(|(name, _)| name.as_str()).collect();
+        Some(format!("{} {ty}", names.join(", ")))
+    });
+    runs.collect::<Vec<_>>().join(", ")
 }
 
 /// All of `when`, as gofmt writes it: a condition of two parts is in

@@ -511,7 +511,7 @@ func string_(str string) string {
 }
 
 // told: n
-func told(because string, strconv_ string) string {
+func told(because, strconv_ string) string {
     return "\U0000202e" + because + "\n\U000000a0" + strconv_
 }
 "#
