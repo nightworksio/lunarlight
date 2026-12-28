@@ -100,9 +100,11 @@ fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let path = settings
         .get(usize::from(which) % settings.len().max(1))
         .map_or_else(|| vec!["new".to_owned()], |(path, _)| path.clone());
+    // Every setting but the one at `but`, those within it, and an array it
+    // is within, whose value holds it.
     let others = |file: &Toml, but: &[String]| -> Vec<(Vec<String>, Option<Value>)> {
         file.settings()
-            .filter(|(other, _)| !other.starts_with(but))
+            .filter(|(other, _)| !other.starts_with(but) && !but.starts_with(other))
             .collect()
     };
     let kept = others(&file, &path);
@@ -147,13 +149,21 @@ fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let mut target = within.to_vec();
     target.push("spliced by the fuzzer".to_owned());
     if !within.is_empty() && spliced.splice(&target, &file, within).is_ok() {
+        // An item of an array of tables goes where nothing is as the one
+        // item of an array of its own. What holds it is no table then.
+        let around = within.split_last().map_or(within, |(_, around)| around);
+        let item = file.keys(around).is_none();
+        let was = file.get(within);
+        let was = was.map(|table| {
+            if item {
+                Value::List(vec![table])
+            } else {
+                table
+            }
+        });
         // One nested a step deeper may pass the bound it is read within.
         if let Some(taken) = spliced.get(&target) {
-            assert_eq!(
-                Some(taken),
-                file.get(within),
-                "a table spliced in reads as it did"
-            );
+            assert_eq!(Some(taken), was, "a table spliced in reads as it did");
         }
     } else {
         assert_eq!(spliced.text(), text, "a refused splice leaves the file");
