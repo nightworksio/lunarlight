@@ -54,13 +54,12 @@ impl Explain for WriteError {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, UNREAD};
-
     use super::*;
     use crate::{Entry, Error, Limits, Sitemap};
 
     const UNWRITTEN: &str = "No sitemap was written.";
-    const LARGER: &str = file::larger(Held::Read);
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
