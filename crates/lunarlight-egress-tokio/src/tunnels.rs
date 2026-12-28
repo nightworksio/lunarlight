@@ -135,6 +135,10 @@ impl Default for TunnelBounds {
 /// address. The listener has no TLS: a login is read by whoever reads the
 /// network between a client and the proxy.
 ///
+/// How many connections a client has at once is bounded, and how often it
+/// tries a login is not: give out passwords that are drawn, which nobody
+/// guesses.
+///
 /// Each client's head is read within a time and a size, and judged by
 /// [`Egress::tunnelling`]. The host's name is looked up once, and the tunnel
 /// is dialled to the addresses that were judged and to no other, through the
