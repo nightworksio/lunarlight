@@ -34,6 +34,7 @@ final class HttpClassesTest extends TestCase
             'ADDRESS_LAST_WORDS',
             'HEADERS',
             'NAMED',
+            'OPEN_ENDS',
             'OPEN_KEYS',
             'OPEN_WORDS',
             'PROTOCOL_NAMES',
