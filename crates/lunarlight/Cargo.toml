@@ -317,6 +317,7 @@ problem = [
   "lunarlight-problem/ip",
   "lunarlight-problem/lock",
   "lunarlight-problem/rand",
+  "lunarlight-problem/textmark",
   "lunarlight-problem/units",
   "lunarlight-activitypub?/problem",
   "lunarlight-aws?/problem",

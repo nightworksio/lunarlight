@@ -13,6 +13,7 @@ sentences = [
     "lock",
     "rand",
     "secret",
+    "textmark",
     "units",
 ]
 
@@ -26,6 +27,7 @@ index = ["index"]
 ip = ["ip"]
 lock = ["lock"]
 rand = ["rand"]
+textmark = ["textmark"]
 units = ["units"]
 
 [[written]]

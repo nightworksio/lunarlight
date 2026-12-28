@@ -43,6 +43,9 @@ clock = ["dep:lunarlight-clock"]
 # `lunarlight_lock::TooManyKeys` converts into a `Problem`, for the same
 # reason and off by default the same way.
 lock = ["dep:lunarlight-lock"]
+# `lunarlight_textmark::Error` converts into a `Problem`, for the same
+# reason and off by default the same way.
+textmark = ["dep:lunarlight-textmark"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -69,6 +72,7 @@ lunarlight-rand = { workspace = true, optional = true }
 # English, for whoever reads the document in another language.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
+lunarlight-textmark = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 serde.workspace = true
 # A problem's document, written as text by its own serialisation, so that

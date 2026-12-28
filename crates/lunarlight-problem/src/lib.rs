@@ -48,8 +48,9 @@
 //!   `lunarlight_cbor::Error` with the `cbor` feature,
 //!   `lunarlight_units::Error` and `lunarlight_units::time::Error` with the
 //!   `units` feature, `lunarlight_bytes::Error` with the `bytes` feature,
-//!   `lunarlight_clock::NoTimeout` with the `clock` feature and
-//!   `lunarlight_lock::TooManyKeys` with the `lock` feature, each off by
+//!   `lunarlight_clock::NoTimeout` with the `clock` feature,
+//!   `lunarlight_lock::TooManyKeys` with the `lock` feature and
+//!   `lunarlight_textmark::Error` with the `textmark` feature, each off by
 //!   default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
@@ -105,6 +106,8 @@ mod units;
 #[cfg(test)]
 #[cfg(feature = "index")]
 mod tables;
+#[cfg(feature = "textmark")]
+mod textmark;
 mod tried;
 mod wire;
 

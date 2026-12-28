@@ -404,6 +404,28 @@ message = "Nothing that has to be impossible to guess, such as a token, a key or
 note = "The host is the machine or the platform the program runs on."
 message = "Check that this host has a source of random bytes, then try again."
 
+# A name put around a text that nothing shows, to find the text by on a page.
+
+[textmark.what]
+note = "A name was to be put around a text of a page, so that the text can be found again."
+message = "A text could not be marked with its name."
+
+[textmark.means]
+note = "The text goes to the page without its name."
+message = "The text carries no name."
+
+[textmark.todo.name]
+note = "The name is any text, most often the key of a translation."
+message = "Give it a name of at least one character."
+
+[textmark.todo.shorter]
+note = "The name is any text, most often the key of a translation."
+message = "Give it a shorter name, such as a number that stands for the long one."
+
+[textmark.todo.parts]
+note = "The parts are the pieces of the text that are marked, each by its first byte and the one after its last."
+message = "Give the parts in their order, each within the text and between two characters."
+
 # A size, a length of time or a rate, written with its unit.
 
 [units.size.what]

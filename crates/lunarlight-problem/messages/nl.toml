@@ -442,6 +442,31 @@ message = "Controleer of deze host een bron van willekeurige bytes heeft, en pro
 state = "draft"
 source = "745abdd53d50a12c"
 
+[textmark.what]
+message = "Een tekst kon niet met zijn naam worden gemarkeerd."
+state = "draft"
+source = "2d6be2711d02c5f8"
+
+[textmark.means]
+message = "De tekst draagt geen naam."
+state = "draft"
+source = "7de51f66b66fd5e1"
+
+[textmark.todo.name]
+message = "Geef hem een naam van minstens één teken."
+state = "draft"
+source = "2c323147dfbb8491"
+
+[textmark.todo.shorter]
+message = "Geef hem een kortere naam, zoals een getal dat voor de lange staat."
+state = "draft"
+source = "af6c712df8fbac92"
+
+[textmark.todo.parts]
+message = "Geef de delen in hun volgorde, elk binnen de tekst en tussen twee tekens."
+state = "draft"
+source = "02ca8b11b486f021"
+
 [units.size.what]
 message = "Een grootte kon niet worden gelezen."
 state = "draft"

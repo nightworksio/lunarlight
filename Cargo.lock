@@ -3818,6 +3818,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-textmark",
  "lunarlight-units",
  "schemars",
  "serde",

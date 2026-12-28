@@ -527,6 +527,36 @@ pub(crate) const fn rand_todo() -> Sentence<'static> {
     Sentence::plain("problem.rand.todo", "Check that this host has a source of random bytes, then try again.")
 }
 
+/// A name was to be put around a text of a page, so that the text can be found again.
+#[cfg(feature = "textmark")]
+pub(crate) const fn textmark_what() -> Sentence<'static> {
+    Sentence::plain("problem.textmark.what", "A text could not be marked with its name.")
+}
+
+/// The text goes to the page without its name.
+#[cfg(feature = "textmark")]
+pub(crate) const fn textmark_means() -> Sentence<'static> {
+    Sentence::plain("problem.textmark.means", "The text carries no name.")
+}
+
+/// The name is any text, most often the key of a translation.
+#[cfg(feature = "textmark")]
+pub(crate) const fn textmark_todo_name() -> Sentence<'static> {
+    Sentence::plain("problem.textmark.todo.name", "Give it a name of at least one character.")
+}
+
+/// The name is any text, most often the key of a translation.
+#[cfg(feature = "textmark")]
+pub(crate) const fn textmark_todo_shorter() -> Sentence<'static> {
+    Sentence::plain("problem.textmark.todo.shorter", "Give it a shorter name, such as a number that stands for the long one.")
+}
+
+/// The parts are the pieces of the text that are marked, each by its first byte and the one after its last.
+#[cfg(feature = "textmark")]
+pub(crate) const fn textmark_todo_parts() -> Sentence<'static> {
+    Sentence::plain("problem.textmark.todo.parts", "Give the parts in their order, each within the text and between two characters.")
+}
+
 /// A text was given that is no size, such as 1.5 GB.
 #[cfg(feature = "units")]
 pub(crate) const fn units_size_what() -> Sentence<'static> {
