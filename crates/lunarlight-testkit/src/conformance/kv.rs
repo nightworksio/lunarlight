@@ -6,6 +6,7 @@ use super::{Failure, ensure, together};
 
 mod pages;
 
+pub use pages::reads_a_page_alone;
 use pages::{
     a_cursor_is_refused_under_another_prefix,
     a_cursor_read_back_from_its_text_goes_on_where_it_stood,

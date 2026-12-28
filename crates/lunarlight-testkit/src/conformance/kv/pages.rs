@@ -16,6 +16,14 @@ use super::{Failure, cleared, ensure, made, under};
 /// has no end: several times what its keys fill, asked for one at a time.
 const PAGES: usize = 48;
 
+/// How many keys lie under the prefix [`reads_a_page_alone`] reads by pages
+/// of [`ALONE`]: several pages of them, so that a store that reads them all
+/// for one is far past what a page may read.
+const MANY: usize = 14;
+
+/// How many keys each page of [`reads_a_page_alone`] is asked for.
+const ALONE: usize = 4;
+
 /// Each page of the listing under `prefix` from `after` on, `size` keys at
 /// a time, to the page with no cursor.
 async fn walked<K: Kv>(
@@ -274,4 +282,55 @@ pub(super) async fn a_page_tells_keys_apart_whatever_bytes_their_parts_hold<K: K
         )?;
     }
     Ok(())
+}
+
+/// Holds a store that reads a page alone to doing so: for each page of a
+/// listing it is handed no more keys than the page may hold and one past
+/// them, which says whether there are more, and the pages are together
+/// every key under the prefix, once.
+///
+/// `read` answers how many entries the store has been handed so far by
+/// what it runs over: a fake that counts them, as what a store reads does
+/// not show in what it answers. A store that cuts its pages from all its
+/// keys, as [`Page::cut`] does, is as right a store and fails this, so it
+/// is no case of [`kv_conformance`](super::kv_conformance).
+///
+/// # Errors
+///
+/// What the store read past a page, or left out of its pages, or that
+/// `read` counts something else; and the store's own error.
+pub async fn reads_a_page_alone<K: Kv>(kv: &K, read: impl Fn() -> usize) -> Result<(), Failure> {
+    let root = cleared(kv, "paged-alone").await?;
+    made(kv, &root, b"itself").await?;
+    let mut expected = Vec::new();
+    for at in 0..MANY {
+        let key = under(&root, &[&format!("{at:02}")]);
+        made(kv, &key, b"1").await?;
+        expected.push(key);
+    }
+    let size = PageSize::new(ALONE)?;
+    let begun = read();
+    let (mut paged, mut after) = (Vec::new(), None);
+    for _ in 0..PAGES {
+        let before = read();
+        let page = kv.page(&root, after, size).await?;
+        ensure(
+            read().saturating_sub(before) <= ALONE.saturating_add(1),
+            "a page read more keys than it may hold and one past them",
+        )?;
+        paged.extend(page.keys);
+        after = page.next;
+        if after.is_none() {
+            break;
+        }
+    }
+    ensure(
+        read().saturating_sub(begun) >= MANY,
+        "the count is not of what the store read",
+    )?;
+    paged.sort();
+    ensure(
+        paged == expected,
+        "the pages read alone are not every key under the prefix, once",
+    )
 }

@@ -87,7 +87,7 @@ pub use crypto::{
 #[cfg(feature = "files")]
 pub use files::files_conformance;
 #[cfg(feature = "store")]
-pub use kv::kv_conformance;
+pub use kv::{kv_conformance, reads_a_page_alone};
 #[cfg(feature = "lease")]
 pub use lease::lease_conformance;
 #[cfg(feature = "limit")]

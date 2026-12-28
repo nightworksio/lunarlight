@@ -557,3 +557,92 @@ fn each_flaw_of_a_page_fails_the_case_that_is_about_it_and_says_why() {
         }
     }
 }
+
+/// A store in memory that counts the keys it reads for a page: the page's
+/// and one past it, or every key under the prefix.
+struct Counted {
+    kv: FakeKv,
+    reads_all: bool,
+    leaves_out: bool,
+    read: Held<usize>,
+}
+
+impl Counted {
+    fn new(reads_all: bool, leaves_out: bool) -> Self {
+        Self {
+            kv: FakeKv::default(),
+            reads_all,
+            leaves_out,
+            read: Held::default(),
+        }
+    }
+}
+
+impl Kv for Counted {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.kv.list(prefix).await
+    }
+
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let under = self.kv.keys(prefix).await?.len();
+        let mut page = self.kv.page(prefix, after, size).await?;
+        let past = usize::from(page.next.is_some());
+        let handed = if self.reads_all {
+            under
+        } else {
+            page.keys.len().saturating_add(past)
+        };
+        let mut read = self.read.lock();
+        *read = read.saturating_add(handed);
+        drop(read);
+        if self.leaves_out {
+            page.keys.pop();
+        }
+        Ok(page)
+    }
+}
+
+#[test]
+fn a_store_that_reads_a_page_alone_is_told_from_one_that_reads_every_key() {
+    let alone = |kv: &Counted| finished(reads_a_page_alone(kv, || *kv.read.lock()));
+    let kv = Counted::new(false, false);
+    for _ in 0..2 {
+        assert_eq!(alone(&kv), Ok(()));
+    }
+    for (kv, why) in [
+        (
+            Counted::new(true, false),
+            "a page read more keys than it may hold and one past them",
+        ),
+        (
+            Counted::new(false, true),
+            "the pages read alone are not every key under the prefix, once",
+        ),
+    ] {
+        assert_eq!(alone(&kv).unwrap_err().to_string(), why);
+    }
+    let still = finished(reads_a_page_alone(&kv, || 7)).unwrap_err();
+    assert_eq!(still.to_string(), "the count is not of what the store read");
+}
