@@ -28,6 +28,7 @@ test('each kind has its name and says what is wrong', () => {
             undefined,
         ]);
         expect(error.message).toBe(says(kind));
+        expect(error.said.id).toBe(`webpush.kind.${kind}`);
         expect(error.message).toContain(said);
     }
 });
@@ -49,6 +50,7 @@ test('a refusal of a key or a port says its own reason', () => {
         key,
         `${says('keys')}: ${key.message}`,
     ]);
+    expect(keys.said.id).toBe('webpush.because');
     const refused = new CryptoError('refused');
     const signing = new WebPushError('signing', { crypto: refused });
     expect([signing.crypto, signing.cause, signing.message]).toEqual([
@@ -81,5 +83,6 @@ test('each refusal says what happened and what to do', () => {
         expect(problem.what).not.toBe('');
         expect(problem.todo).toContain(todo[kind]);
         expect(problem.detail).toBe(error.message);
+        expect(problem.said?.means.id).toBe('webpush.explained.unsent');
     }
 });

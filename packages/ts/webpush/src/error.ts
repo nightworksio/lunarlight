@@ -2,6 +2,13 @@
 
 import { type CryptoError, type KeyError, MOST_PUSH_BYTES } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import {
+    type Message,
+    type Said,
+    type Says,
+    type Sentence,
+    messageOf,
+} from '@nightworksio/lunarlight-said';
 
 import {
     MOST_ENDPOINT_BYTES,
@@ -9,6 +16,7 @@ import {
     MOST_TOPIC_CHARS,
     MOST_TTL,
 } from './bounds.ts';
+import * as messages from './messages.ts';
 
 /** What went wrong, by the name it has in every language. */
 export type Kind =
@@ -22,68 +30,41 @@ export type Kind =
     | 'sealing'
     | 'signing';
 
-/** What each kind means, word for word what the crate says. */
-const SAYS: Readonly<Record<Kind, string>> = {
-    endpoint: `the endpoint is not an https URL with a host, no login and no fragment, of at most ${MOST_ENDPOINT_BYTES} bytes`,
-    subscription: `the subscription is not a JSON object of at most ${MOST_SUBSCRIPTION_BYTES} bytes with an endpoint and the keys p256dh and auth as text`,
-    keys: "the browser's p256dh or auth cannot be read",
-    topic: `a topic is 1 to ${MOST_TOPIC_CHARS} letters, digits, - and _`,
-    ttl: `a push service keeps a message for at most ${MOST_TTL} seconds`,
-    too_long: `the payload and its padding are longer than the ${MOST_PUSH_BYTES} bytes a push message holds`,
-    lifetime: 'a VAPID token is good for at least a second and at most 24 hours',
-    sealing: 'the payload could not be sealed for the browser',
-    signing: 'the VAPID token could not be signed with the key',
+/** What each kind means, as the crate's catalog says it. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    endpoint: () => messages.kindEndpoint(MOST_ENDPOINT_BYTES),
+    subscription: () => messages.kindSubscription(MOST_SUBSCRIPTION_BYTES),
+    keys: messages.kindKeys,
+    topic: () => messages.kindTopic(MOST_TOPIC_CHARS),
+    ttl: () => messages.kindTtl(MOST_TTL),
+    too_long: () => messages.kindTooLong(MOST_PUSH_BYTES),
+    lifetime: messages.kindLifetime,
+    sealing: messages.kindSealing,
+    signing: messages.kindSigning,
 };
 
 /** Every kind, in the order Rust declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
-
-/** What every refusal means: nothing went to the push service. */
-const UNSENT = 'Nothing was sent to the push service.';
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
 /** What happened and what to do, for each kind. */
-const EXPLAINED: Readonly<Record<Kind, readonly [string, string]>> = {
-    endpoint: [
-        "The subscription's endpoint is not a push service's URL.",
-        "Drop the subscription, and ask the browser to subscribe again: a push service's endpoint is an https URL with a host and no login.",
+const EXPLAINED: Readonly<Record<Kind, () => readonly [Sentence, Sentence]>> = {
+    endpoint: () => [messages.explainedEndpointWhat(), messages.explainedEndpointTodo()],
+    subscription: () => [
+        messages.explainedSubscriptionWhat(),
+        messages.explainedSubscriptionTodo(),
     ],
-    subscription: [
-        'The subscription is not one a browser writes.',
-        "Store what the browser's PushSubscription.toJSON() wrote, whole: its endpoint and its keys p256dh and auth.",
-    ],
-    keys: [
-        "The subscription's keys cannot be read.",
-        'Drop the subscription, and ask the browser to subscribe again; store its keys p256dh and auth as it wrote them, in base64url.',
-    ],
-    topic: [
-        'The topic is not one a push service takes.',
-        'Name the topic with 1 to 32 letters, digits, - and _.',
-    ],
-    ttl: [
-        'The message is asked to be kept longer than a push service reads.',
-        'Ask for a TTL of at most 2147483648 seconds; a push service keeps a message for weeks at most whatever it is asked.',
-    ],
-    too_long: [
-        'The message is too long for one push.',
-        'Send less in the message, or less padding, and have the service worker fetch the rest when it arrives.',
-    ],
-    lifetime: [
-        'The VAPID token would not last as long as a push service allows.',
-        'Have each token last at least a second and at most 24 hours; 12 hours is usual.',
-    ],
-    sealing: [
-        'The message could not be sealed for the browser.',
-        'Drop the subscription if its key is refused, and ask the browser to subscribe again; otherwise send from a host that has a source of random bytes.',
-    ],
-    signing: [
-        "The VAPID token could not be signed with the application server's key.",
-        'Give the key with its own public half, as the Web Push library that made it wrote the pair.',
-    ],
+    keys: () => [messages.explainedKeysWhat(), messages.explainedKeysTodo()],
+    topic: () => [messages.explainedTopicWhat(), messages.explainedTopicTodo()],
+    ttl: () => [messages.explainedTtlWhat(), messages.explainedTtlTodo()],
+    too_long: () => [messages.explainedTooLongWhat(), messages.explainedTooLongTodo()],
+    lifetime: () => [messages.explainedLifetimeWhat(), messages.explainedLifetimeTodo()],
+    sealing: () => [messages.explainedSealingWhat(), messages.explainedSealingTodo()],
+    signing: () => [messages.explainedSigningWhat(), messages.explainedSigningTodo()],
 };
 
 /** What `kind` means, as the crate says it. */
 export function says(kind: Kind): string {
-    return SAYS[kind];
+    return SAID[kind]().english;
 }
 
 /**
@@ -93,8 +74,11 @@ export function says(kind: Kind): string {
  * It never holds what was refused: an endpoint and a subscription's keys are a capability to push
  * to one person's browser, so it names what kind of thing was wrong, as the Rust crate's does.
  */
-export class WebPushError extends Error implements Explain {
+export class WebPushError extends Error implements Explain, Says {
     override readonly name = 'WebPushError';
+    /** What it says, in no language. */
+    readonly said: Said;
+    readonly #message: Message;
     /** What went wrong, the same in every language. */
     readonly kind: Kind;
     /** The refusal of a browser's key, where that is why. */
@@ -108,14 +92,20 @@ export class WebPushError extends Error implements Explain {
         refusal: { readonly key?: KeyError; readonly crypto?: CryptoError } = {},
     ) {
         const cause = refusal.key ?? refusal.crypto;
-        super(cause === undefined ? SAYS[kind] : `${SAYS[kind]}: ${cause.message}`, { cause });
+        const what = SAID[kind]();
+        const message = cause === undefined ? what : messages.because(what, messageOf(cause));
+        super(message.english, { cause });
+        this.said = message.said;
+        this.#message = message;
         this.kind = kind;
         this.key = refusal.key;
         this.crypto = refusal.crypto;
     }
 
     explain(code: Code): Problem {
-        const [what, todo] = EXPLAINED[this.kind];
-        return new Problem(code, what, UNSENT, todo, this.message);
+        const [what, todo] = EXPLAINED[this.kind]();
+        return Problem.saying(code, what, messages.explainedUnsent(), todo).withDetail(
+            this.#message,
+        );
     }
 }

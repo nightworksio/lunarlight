@@ -558,8 +558,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     webauthn: 28_100,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
-    // and the JSON is read by `bytes`.
-    webpush: 3_300,
+    // and the JSON is read by `bytes`. Raised for the id and the arguments of what each refusal says
+    // and is explained by.
+    webpush: 3_800,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path, a literal block as a block, and a key added after a
