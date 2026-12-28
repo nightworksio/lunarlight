@@ -1,0 +1,66 @@
+# Why bytes are not read as CBOR, a way to write values as bytes that passkeys
+# use. An item is one value, and its head the bytes that say what kind of one it
+# is and how long. The form that is read is canonical: each value is written in
+# one way alone.
+
+[too_long]
+note = "CBOR is the name of a way to write values as bytes."
+message = "the CBOR is longer than is read"
+
+[truncated]
+note = "CBOR is the name of a way to write values as bytes, and an item one value in it."
+message = "the CBOR ends inside an item"
+
+[reserved]
+note = "A head is the bytes an item begins with, and RFC 8949 the standard that says how one is written."
+message = "a head's additional information is one RFC 8949 reserves"
+
+[indefinite]
+note = "An item is one value of CBOR, such as a text or a list."
+message = "an item's length is not given before it"
+
+[not_minimal]
+note = "A head is the bytes an item begins with."
+message = "a head's number is not written in its fewest bytes"
+
+[tag]
+note = "An item is one value of CBOR. A tag before it gives it another meaning, and none is read."
+message = "an item is tagged"
+
+[float]
+note = "An item is one value of CBOR."
+message = "an item is a floating-point number"
+
+[simple]
+note = "An item is one value of CBOR. A simple value is a kind of one, and `false`, `true` and `null` the ones that are read."
+message = "an item is a simple value other than false, true and null"
+
+[utf8]
+note = "UTF-8 is the name of an encoding of text and stays as it is."
+message = "a text is not UTF-8"
+
+[depth]
+note = "A map is a list of keys with a value each, and either may hold others."
+message = "a map or an array is nested deeper than is read"
+
+[items]
+note = "An item is one value of CBOR."
+message = "the CBOR holds more items than are read"
+
+[unsorted]
+note = "A map is a list of keys with a value each, written in order of the keys."
+message = "a map's key is written before the key it follows"
+
+[duplicate_key]
+note = "A map is a list of keys with a value each."
+message = "a map's key is written twice"
+
+[trailing]
+note = "An item is one value of CBOR, and the bytes hold one alone."
+message = "something follows the item"
+
+[at]
+note = "What is one of the messages above, and the byte where in what was read it is, counted from 0."
+message = "{$what}, at byte {$at :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }

@@ -1,6 +1,8 @@
 //! Why bytes are not one CBOR item in CTAP2's canonical form.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why bytes are not one CBOR item in CTAP2's canonical form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -85,25 +87,32 @@ impl Reason {
 
     /// What the reason means, as a sentence without its end.
     #[must_use]
-    pub const fn says(self) -> &'static str {
+    pub fn says(self) -> &'static str {
+        // None of them takes an argument, so each is fixed.
+        self.message().fixed().unwrap_or_default()
+    }
+
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong => "the CBOR is longer than is read",
-            Self::Truncated => "the CBOR ends inside an item",
-            Self::Reserved => "a head's additional information is one RFC 8949 reserves",
-            Self::Indefinite => "an item's length is not given before it",
-            Self::NotMinimal => "a head's number is not written in its fewest bytes",
-            Self::Tag => "an item is tagged",
-            Self::Float => "an item is a floating-point number",
-            Self::Simple => "an item is a simple value other than false, true and null",
-            Self::Utf8 => "a text is not UTF-8",
-            Self::Depth => "a map or an array is nested deeper than is read",
-            Self::Items => "the CBOR holds more items than are read",
-            Self::Unsorted => "a map's key is written before the key it follows",
-            Self::DuplicateKey => "a map's key is written twice",
-            Self::Trailing => "something follows the item",
+            Self::TooLong => messages::too_long(),
+            Self::Truncated => messages::truncated(),
+            Self::Reserved => messages::reserved(),
+            Self::Indefinite => messages::indefinite(),
+            Self::NotMinimal => messages::not_minimal(),
+            Self::Tag => messages::tag(),
+            Self::Float => messages::float(),
+            Self::Simple => messages::simple(),
+            Self::Utf8 => messages::utf8(),
+            Self::Depth => messages::depth(),
+            Self::Items => messages::items(),
+            Self::Unsorted => messages::unsorted(),
+            Self::DuplicateKey => messages::duplicate_key(),
+            Self::Trailing => messages::trailing(),
         }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 /// Why bytes are not one CBOR item in CTAP2's canonical form, and the
 /// byte, counted from 0, the fault is at.
@@ -156,15 +165,16 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let says = self.reason.says();
+impl Error {
+    fn message(&self) -> Message<'_> {
         match self.at {
-            Some(at) => write!(f, "{says}, at byte {at}"),
-            None => f.write_str(says),
+            Some(at) => messages::at(&self.reason, at),
+            None => self.reason.message(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

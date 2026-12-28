@@ -46,6 +46,9 @@ mod document;
 mod error;
 mod head;
 mod item;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod limits;
 
 pub use document::Document;
@@ -55,3 +58,12 @@ pub use limits::Limits;
 
 #[cfg(test)]
 mod tables;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why bytes
+/// are not read as CBOR into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
