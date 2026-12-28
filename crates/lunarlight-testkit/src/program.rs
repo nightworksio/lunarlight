@@ -4,6 +4,7 @@
 
 use std::ffi::OsString;
 use std::io::{self, Write as _};
+use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 
 /// The variables a program is handed though no test names them: where a run
@@ -46,6 +47,33 @@ impl Program {
             path: path.into(),
             arguments: Vec::new(),
             variables: Vec::new(),
+        }
+    }
+
+    /// The program that `script`, of 4 KiB at the most, is once it is written to
+    /// `file`, for its owner to run. Its first line names what reads it.
+    ///
+    /// A shell writes the file, so that this process never holds a handle on
+    /// it. Tests run on threads, and one that starts a process while another
+    /// writes a file hands that handle to its child, and until the child lets
+    /// go of it Linux refuses to run the file ("Text file busy").
+    ///
+    /// # Errors
+    ///
+    /// Where the file cannot be written, with what the shell says of it, and on
+    /// a host with no `/bin/sh`.
+    pub fn written(file: &Path, script: &str) -> io::Result<Self> {
+        let ran = Self::new("/bin/sh")
+            .arguments(["-c", r#"cat > "$1" && chmod 700 "$1""#, "sh"])
+            .arguments([file])
+            .variable("PATH", "/usr/bin:/bin")
+            .ran(script)?;
+        if ran.status.success() {
+            Ok(Self::new(file))
+        } else {
+            Err(io::Error::other(
+                String::from_utf8_lossy(&ran.stderr).into_owned(),
+            ))
         }
     }
 
@@ -172,6 +200,28 @@ mod tests {
         assert!(unread(io::ErrorKind::BrokenPipe.into()).is_ok());
         let full = unread(io::ErrorKind::StorageFull.into()).unwrap_err();
         assert_eq!(full.kind(), io::ErrorKind::StorageFull);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_script_is_written_as_a_program_its_owner_may_run() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let home = crate::Scratch::new("lunarlight-testkit-program").unwrap();
+        let file = home.join("a program");
+        let script = "#!/bin/sh\necho \"told $1\"\nexit 3\n";
+        let ran = Program::written(&file, script)
+            .unwrap()
+            .arguments(["so"])
+            .ran("")
+            .unwrap();
+        assert_eq!(ran.status.code(), Some(3));
+        assert_eq!(ran.stdout, b"told so\n");
+        assert_eq!(std::fs::read(&file).unwrap(), script.as_bytes());
+        let mode = file.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        let nowhere = Program::written(&home.join("missing/program"), script).unwrap_err();
+        assert!(nowhere.to_string().contains("missing/program"), "{nowhere}");
     }
 
     #[test]
