@@ -2365,6 +2365,7 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-problem",
  "lunarlight-re2",
+ "lunarlight-said",
  "lunarlight-testkit",
  "regex",
  "serde",

@@ -1,43 +1,46 @@
 //! A file that is not read, or a path whose owners are not looked for,
 //! explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Error;
+use crate::{Error, messages};
 
-/// What it means that a file passes a limit: it is refused whole, since part
-/// of one read under "the last match wins" names owners the forge does not.
-const LARGER: &str = file::larger(Held::Read);
-
-/// What it means that a path is refused: the file was read, and no rule was
-/// matched against the path.
-const UNASKED: &str = "No owners were looked for, so none were named.";
-
+/// A file that passes a limit is refused whole, since part of one read under
+/// "the last match wins" names owners the forge does not. Where a path is
+/// refused the file was read, and no rule was matched against the path.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
-            Self::TooLong { .. } | Self::TooManyLines { .. } => {
-                ("The CODEOWNERS file cannot be read.", LARGER, SPLIT)
-            }
+            Self::TooLong { .. } | Self::TooManyLines { .. } => (
+                messages::explained_what_unread(),
+                said::larger(Held::Read),
+                said::split(),
+            ),
             Self::Compiled { .. } => (
-                "The CODEOWNERS file's patterns cannot be read together.",
-                LARGER,
-                "Write fewer or simpler patterns, or raise the limit if the file is the one you meant.",
+                messages::explained_what_compiled(),
+                said::larger(Held::Read),
+                messages::explained_todo_simpler(),
             ),
             Self::PathTooLong { .. } => (
-                "The path is longer than its owners are looked for.",
-                UNASKED,
-                "Check that the path is one in the repository, or raise the limit if it is.",
+                messages::explained_what_path(),
+                messages::explained_means_unasked(),
+                messages::explained_todo_path(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const LARGER: &str = "The file is larger in one place than this application reads.";
+    const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
+    const UNASKED: &str = "No owners were looked for, so none were named.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -79,6 +82,11 @@ mod tests {
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

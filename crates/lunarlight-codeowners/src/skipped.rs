@@ -1,6 +1,8 @@
 //! A line that is not read, and why.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// A line of the file that gives no owner, and why.
 ///
@@ -31,11 +33,14 @@ impl Skipped {
     }
 }
 
-impl fmt::Display for Skipped {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {} is skipped: {}", self.line, self.reason)
+impl Skipped {
+    /// `line 4 is skipped: its pattern is longer than is read`.
+    fn message(&self) -> Message<'_> {
+        messages::skipped(self.line, &self.reason)
     }
 }
+
+lunarlight_said::says!(Skipped);
 
 /// Why a line is skipped.
 ///
@@ -132,51 +137,34 @@ impl Reason {
     }
 }
 
-impl fmt::Display for Reason {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Reason {
+    /// Why, with what a stranger wrote escaped, so that nothing in it hides.
+    fn message(&self) -> Message<'static> {
         match self {
-            Self::TooLong { bytes: 1 } => f.write_str("it is 1 byte long, more than is read"),
-            Self::TooLong { bytes } => write!(f, "it is {bytes} bytes long, more than is read"),
-            Self::TooManyOwners { owners: 1 } => {
-                f.write_str("it names 1 owner, more than are read")
+            Self::TooLong { bytes } => messages::reason_too_long(*bytes),
+            Self::TooManyOwners { owners } => messages::reason_too_many_owners(*owners),
+            Self::Negated => messages::reason_negated(),
+            Self::EscapedComment => messages::reason_escaped_comment(),
+            Self::Class => messages::reason_class(),
+            Self::Escape => messages::reason_escape(),
+            Self::NoPath => messages::reason_no_path(),
+            Self::NotAnOwner { word } => {
+                messages::reason_not_an_owner(&word.escape_debug().to_string()).into_owned()
             }
-            Self::TooManyOwners { owners } => {
-                write!(f, "it names {owners} owners, more than are read")
+            Self::NoOwner => messages::reason_no_owner(),
+            Self::UnclosedHeading => messages::reason_unclosed_heading(),
+            Self::Replaced { by } => messages::reason_replaced(*by),
+            Self::Regex { why } => {
+                messages::reason_regex(&why.escape_debug().to_string()).into_owned()
             }
-            Self::Negated => f.write_str("GitHub does not read a pattern starting with `!`"),
-            Self::EscapedComment => {
-                f.write_str("GitHub does not read a pattern starting with `\\#`")
-            }
-            Self::Class => f.write_str("GitHub does not read `[ ]` in a pattern"),
-            Self::Escape => f.write_str("GitHub does not read `\\` in a pattern"),
-            Self::NoPath => f.write_str("the pattern names no path, or holds `//`"),
-            Self::NotAnOwner { word } => write!(
-                f,
-                "`{}` is no owner GitHub reads: write @login, @org/team or an email address",
-                word.escape_debug()
-            ),
-            Self::NoOwner => f.write_str("it names no owner Forgejo reads"),
-            Self::UnclosedHeading => f.write_str("its section heading never closes with `]`"),
-            Self::Replaced { by } => write!(
-                f,
-                "line {by} writes the same pattern in the same section, and GitLab keeps only the last"
-            ),
-            Self::Regex { why } => write!(
-                f,
-                "its pattern is no regular expression that is read: {}",
-                why.escape_debug()
-            ),
-            Self::Compiled { most: 1 } => f.write_str("its pattern compiles to more than 1 byte"),
-            Self::Compiled { most } => {
-                write!(f, "its pattern compiles to more than {most} bytes")
-            }
-            Self::PatternTooLong => f.write_str("its pattern is longer than is read"),
-            Self::EndsReading => f.write_str(
-                "it is 64 KiB or longer, and Forgejo reads neither it nor any line after it",
-            ),
+            Self::Compiled { most } => messages::reason_compiled(*most),
+            Self::PatternTooLong => messages::reason_pattern_too_long(),
+            Self::EndsReading => messages::reason_ends_reading(),
         }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 #[cfg(test)]
 mod tests;

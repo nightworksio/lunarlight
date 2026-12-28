@@ -116,6 +116,9 @@ mod forgejo;
 mod github;
 mod gitlab;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod owner;
 #[cfg(feature = "problem")]
 mod problem;
@@ -128,3 +131,12 @@ pub use limits::Limits;
 pub use lunarlight_gitconfig::Forge;
 pub use owner::Owner;
 pub use skipped::{Reason, Skipped};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a file or a line of one is not read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

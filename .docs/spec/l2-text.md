@@ -420,7 +420,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   rules, sections and owners of every path, and skips nothing.
 - Whether an owner exists is the forge's to say. An `Error` holds numbers
   alone, and behind the `problem` feature it explains itself as a
-  `Problem`. Vectors under `vectors/codeowners/`.
+  `Problem`. What it says, and why a line is skipped, is a message of the
+  crate's catalog, in which what the file writes is private. Vectors under
+  `vectors/codeowners/`.
 
 ## L2 `lunarlight-prose` (Rust + TS, ext)
 

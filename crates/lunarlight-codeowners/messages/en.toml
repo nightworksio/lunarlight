@@ -1,0 +1,171 @@
+# Why a CODEOWNERS file is not read, why a line of one is skipped, and why the
+# owners of a path are not looked for. A CODEOWNERS file says who is asked to
+# look at a change of which files of a project.
+
+[too_long]
+note = "The file is a CODEOWNERS file, which says who owns which files of a project."
+message = """
+.input {$bytes :integer useGrouping=never}
+.input {$most :integer useGrouping=never}
+.match $bytes $most
+1 1 {{the file is 1 byte long, and at most 1 is read}}
+1 * {{the file is 1 byte long, and at most {$most} are read}}
+* 1 {{the file is {$bytes} bytes long, and at most 1 is read}}
+* * {{the file is {$bytes} bytes long, and at most {$most} are read}}
+"""
+arguments.bytes = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[too_many_lines]
+note = "The file is a CODEOWNERS file, which says who owns which files of a project."
+message = """
+.input {$lines :integer useGrouping=never}
+.input {$most :integer useGrouping=never}
+.match $lines $most
+1 1 {{the file has 1 line, and at most 1 is read}}
+1 * {{the file has 1 line, and at most {$most} are read}}
+* 1 {{the file has {$lines} lines, and at most 1 is read}}
+* * {{the file has {$lines} lines, and at most {$most} are read}}
+"""
+arguments.lines = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[compiled]
+note = "The expressions are the file's patterns for paths, each turned into a form a program matches by. The number is the size of that form."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file's expressions compile to more than 1 byte together}}
+* {{the file's expressions compile to more than {$most} bytes together}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[path_too_long]
+note = "The path is of a file whose owners were asked for."
+message = """
+.input {$bytes :integer useGrouping=never}
+.input {$most :integer useGrouping=never}
+.match $bytes $most
+1 1 {{the path is 1 byte long, and at most 1 is read}}
+1 * {{the path is 1 byte long, and at most {$most} are read}}
+* 1 {{the path is {$bytes} bytes long, and at most 1 is read}}
+* * {{the path is {$bytes} bytes long, and at most {$most} are read}}
+"""
+arguments.bytes = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# Why a line of the file is skipped. Each line is a pattern for paths, with the
+# owners of what it matches after it.
+
+[skipped]
+note = "The reason is one of the messages under `reason`, about the line of this number."
+message = "line {$line :integer useGrouping=never} is skipped: {$reason}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[reason.too_long]
+note = "It is a line of the file."
+message = """
+.input {$bytes :integer useGrouping=never}
+.match $bytes
+1 {{it is 1 byte long, more than is read}}
+* {{it is {$bytes} bytes long, more than is read}}
+"""
+arguments.bytes = { kind = "whole", shown = "public" }
+
+[reason.too_many_owners]
+note = "It is a line of the file, which names who owns the files its pattern matches."
+message = """
+.input {$owners :integer useGrouping=never}
+.match $owners
+1 {{it names 1 owner, more than are read}}
+* {{it names {$owners} owners, more than are read}}
+"""
+arguments.owners = { kind = "whole", shown = "public" }
+
+[reason.negated]
+note = "GitHub is the name of a service and stays as it is. A pattern says which paths a line is about."
+message = "GitHub does not read a pattern starting with `!`"
+
+[reason.escaped_comment]
+note = "GitHub is the name of a service and stays as it is. A pattern says which paths a line is about."
+message = "GitHub does not read a pattern starting with `\\\\#`"
+
+[reason.class]
+note = "GitHub is the name of a service and stays as it is. A pattern says which paths a line is about."
+message = "GitHub does not read `[ ]` in a pattern"
+
+[reason.escape]
+note = "GitHub is the name of a service and stays as it is. A pattern says which paths a line is about."
+message = "GitHub does not read `\\\\` in a pattern"
+
+[reason.no_path]
+note = "A pattern says which paths a line is about."
+message = "the pattern names no path, or holds `//`"
+
+[reason.not_an_owner]
+note = "The word is one the line writes where an owner stands. GitHub is the name of a service, and `@login` and `@org/team` are how it names a person and a team; each stays as it is."
+message = "`{$word}` is no owner GitHub reads: write @login, @org/team or an email address"
+arguments.word = { kind = "text", shown = "private", holds = "words" }
+
+[reason.no_owner]
+note = "It is a line of the file. Forgejo is the name of a program and stays as it is."
+message = "it names no owner Forgejo reads"
+
+[reason.unclosed_heading]
+note = "It is a line of the file that begins a section, whose name stands in brackets."
+message = "its section heading never closes with `]`"
+
+[reason.replaced]
+note = "The number is of a later line. GitLab is the name of a service and stays as it is."
+message = "line {$by :integer useGrouping=never} writes the same pattern in the same section, and GitLab keeps only the last"
+arguments.by = { kind = "whole", shown = "public" }
+
+[reason.regex]
+note = "A regular expression is a way to write a pattern. The why is the words of the program that reads one, in English."
+message = "its pattern is no regular expression that is read: {$why}"
+arguments.why = { kind = "text", shown = "private", holds = "words" }
+
+[reason.compiled]
+note = "The pattern is turned into a form a program matches by, and the number is the most that form may be."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{its pattern compiles to more than 1 byte}}
+* {{its pattern compiles to more than {$most} bytes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[reason.pattern_too_long]
+note = "It is a line of the file. A pattern says which paths a line is about."
+message = "its pattern is longer than is read"
+
+[reason.ends_reading]
+note = "It is a line of the file. Forgejo is the name of a program and stays as it is."
+message = "it is 64 KiB or longer, and Forgejo reads neither it nor any line after it"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.unread]
+note = "CODEOWNERS is the name of a file and stays as it is."
+message = "The CODEOWNERS file cannot be read."
+
+[explained.what.compiled]
+note = "CODEOWNERS is the name of a file and stays as it is. Its patterns say which paths each line is about."
+message = "The CODEOWNERS file's patterns cannot be read together."
+
+[explained.what.path]
+note = "The path is of a file whose owners were asked for."
+message = "The path is longer than its owners are looked for."
+
+[explained.means.unasked]
+note = "The owners of a file are who is asked to look at a change of it."
+message = "No owners were looked for, so none were named."
+
+[explained.todo.simpler]
+note = "The limit is one the program sets on how much of a file it reads."
+message = "Write fewer or simpler patterns, or raise the limit if the file is the one you meant."
+
+[explained.todo.path]
+note = "The repository is where the project's files are kept. The limit is one the program sets on how long a path is."
+message = "Check that the path is one in the repository, or raise the limit if it is."

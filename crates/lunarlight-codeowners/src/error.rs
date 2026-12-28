@@ -1,6 +1,8 @@
 //! Why a file is not read, or a path's owners not looked for.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a whole file is refused, or why a path's owners are not looked for.
 ///
@@ -57,39 +59,20 @@ impl Error {
     }
 }
 
-/// Each count with the words that agree with it: `1 byte`, `2 bytes`, and
-/// `at most 1 is read`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let are = |most: usize| if most == 1 { "is" } else { "are" };
-        let unit = |count: usize| if count == 1 { "byte" } else { "bytes" };
-        match *self {
-            Self::TooLong { bytes, most } => write!(
-                f,
-                "the file is {bytes} {} long, and at most {most} {} read",
-                unit(bytes),
-                are(most)
-            ),
-            Self::TooManyLines { lines, most } => write!(
-                f,
-                "the file has {lines} {}, and at most {most} {} read",
-                if lines == 1 { "line" } else { "lines" },
-                are(most)
-            ),
-            Self::Compiled { most } => write!(
-                f,
-                "the file's expressions compile to more than {most} {} together",
-                unit(most)
-            ),
-            Self::PathTooLong { bytes, most } => write!(
-                f,
-                "the path is {bytes} {} long, and at most {most} {} read",
-                unit(bytes),
-                are(most)
-            ),
+impl Error {
+    /// Each count with the words that agree with it: `1 byte`, `2 bytes`,
+    /// and `at most 1 is read`.
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLong { bytes, most } => messages::too_long(bytes, most),
+            Self::TooManyLines { lines, most } => messages::too_many_lines(lines, most),
+            Self::Compiled { most } => messages::compiled(most),
+            Self::PathTooLong { bytes, most } => messages::path_too_long(bytes, most),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

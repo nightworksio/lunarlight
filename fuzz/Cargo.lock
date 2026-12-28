@@ -981,6 +981,7 @@ dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-glob",
  "lunarlight-re2",
+ "lunarlight-said",
  "regex",
 ]
 

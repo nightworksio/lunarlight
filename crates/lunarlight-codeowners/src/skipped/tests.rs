@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 use crate::Limits;
 
@@ -68,6 +70,10 @@ fn every_reason_says_why_in_a_sentence_and_quotes_no_pattern() {
     ];
     for (reason, sentence) in said {
         assert_eq!(reason.to_string(), sentence, "{}", reason.kind());
+        assert_eq!(
+            reason.said().id(),
+            format!("codeowners.reason.{}", reason.kind())
+        );
     }
     let skipped = Skipped::new(2, Reason::PatternTooLong);
     assert_eq!(skipped.reason().kind(), "pattern_too_long");
@@ -75,6 +81,34 @@ fn every_reason_says_why_in_a_sentence_and_quotes_no_pattern() {
         skipped.to_string(),
         "line 2 is skipped: its pattern is longer than is read"
     );
+    assert_eq!(
+        skipped.said().json(),
+        r#"{"id":"codeowners.skipped","arguments":{"line":2,"reason":{"id":"codeowners.reason.pattern_too_long","arguments":{}}}}"#
+    );
+}
+
+/// A word may be an email address, and what a regular expression's reader
+/// says may quote the line.
+#[test]
+fn what_the_line_writes_is_no_argument_a_log_holds() {
+    let word = Reason::NotAnOwner {
+        word: "ada@example.com".to_owned(),
+    };
+    let regex = Reason::Regex {
+        why: "ada@example.com".to_owned(),
+    };
+    for (reason, json) in [
+        (
+            word,
+            r#"{"id":"codeowners.reason.not_an_owner","arguments":{"word":null}}"#,
+        ),
+        (
+            regex,
+            r#"{"id":"codeowners.reason.regex","arguments":{"why":null}}"#,
+        ),
+    ] {
+        assert_eq!(reason.said().json(), json);
+    }
 }
 
 #[test]
