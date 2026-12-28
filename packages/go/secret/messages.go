@@ -22,6 +22,6 @@ func misdirectedPlain(host string) string {
 }
 
 // misdirectedNamed: The refusal is one of the messages above, for a secret that has a name.
-func misdirectedNamed(refusal string, name string) string {
+func misdirectedNamed(refusal, name string) string {
 	return refusal + ", in the secret " + name
 }
