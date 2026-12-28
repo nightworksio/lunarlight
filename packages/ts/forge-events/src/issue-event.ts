@@ -1,10 +1,18 @@
 // An issue opened, edited, closed, reopened or deleted, as a webhook delivers it.
 
-import { type Forge, Issue, type RepositoryInfo, type State } from '@nightworksio/lunarlight-forge';
+import {
+    Account,
+    type Forge,
+    Issue,
+    type RepositoryInfo,
+    type State,
+} from '@nightworksio/lunarlight-forge';
 import {
     flag,
     listed,
     malformed,
+    maybe,
+    maybeNumber,
     maybeText,
     members,
     needed,
@@ -13,7 +21,7 @@ import {
 } from '@nightworksio/lunarlight-forge/family/read';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { hookAt, hookAtAny, hubRepository, labProject } from './delivered.ts';
+import { hookAt, hookAtAny, hubRepository, labProject, wrote } from './delivered.ts';
 
 /**
  * What an issue event did, as every forge's actions are read into one: opened it (`opened`:
@@ -102,6 +110,8 @@ export class IssueEvent {
             created: text(attributes, 'created_at'),
             updated: maybeText(attributes, 'updated_at'),
             closed: maybeText(attributes, 'closed_at'),
+            author: maybeNumber(attributes, 'author_id'),
+            acted: Account.maybe('gitlab', maybe(found, 'user')),
             confidential: flag(attributes, 'confidential'),
             action: maybeText(attributes, 'action'),
             labels: listed(found, 'labels').map((label) => text(members(label), 'title')),
@@ -116,12 +126,15 @@ export class IssueEvent {
             throw malformed();
         }
         const said = read.action ?? '';
+        const action = actionOf('gitlab', said);
+        const authored =
+            read.author === undefined ? action === 'opened' : wrote(read.acted, read.author);
         const issue = Issue.of({
             number: read.number,
             title: read.title,
             body: read.body,
             state,
-            author: undefined,
+            author: authored ? read.acted : undefined,
             labels: read.labels,
             url: read.url,
             created: hookAt(read.created),
@@ -131,7 +144,7 @@ export class IssueEvent {
             reason: undefined,
             project: read.source.path,
         });
-        return new IssueEvent(read.source, said, actionOf('gitlab', said), issue);
+        return new IssueEvent(read.source, said, action, issue);
     }
 
     /** The full path of the repository the issue is in. */
@@ -161,8 +174,9 @@ export class IssueEvent {
     }
 
     /**
-     * The issue, as it is after the event. A GitLab issue names no author, as its hook names its
-     * author by an id alone.
+     * The issue, as it is after the event. GitLab's hook names the account that acted, and the
+     * author by an id, so its author is named only where they acted. Who opened it is its author,
+     * but where GitLab says otherwise, as it does of an issue another moved to the project.
      */
     issue(): Issue {
         return this.#issue;

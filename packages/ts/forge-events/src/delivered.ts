@@ -1,7 +1,7 @@
 // What every webhook delivery's body is read with, past the core's readers: a time as GitLab writes
 // most of the times in its webhooks, and the repository a delivery names, each forge's way.
 
-import type { Forge, Moment, RepositoryInfo } from '@nightworksio/lunarlight-forge';
+import type { Account, Forge, Moment, RepositoryInfo } from '@nightworksio/lunarlight-forge';
 import {
     type Members,
     at,
@@ -30,6 +30,29 @@ export function hookAt(written: string): Moment {
 /** The moment `written` writes as {@link hookAt} reads one, where it writes one. */
 export function hookAtAny(written: string | undefined): Moment | undefined {
     return written === undefined ? undefined : hookAt(written);
+}
+
+/**
+ * The moment the first of `written` that names one writes: a forge written in Go writes a time it
+ * has none of as the first there is, or as the first of 1970, and neither is when anything of a
+ * forge happened.
+ */
+export function latest(...written: readonly (string | undefined)[]): Moment | undefined {
+    for (const text of written) {
+        const moment = hookAtAny(text);
+        if (moment !== undefined && moment.epochNanoseconds > 0n) {
+            return moment;
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Whether `acted`, the account GitLab's hook says acted, is its `author`, whom the hook names by an
+ * id alone.
+ */
+export function wrote(acted: Account | undefined, author: number | undefined): boolean {
+    return author !== undefined && acted?.id() === author;
 }
 
 /** The repository GitHub, Forgejo and Gitea describe as `repository`, as `forge` writes it. */

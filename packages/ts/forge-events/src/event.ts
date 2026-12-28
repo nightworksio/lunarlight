@@ -21,6 +21,7 @@ import {
     items,
     malformed,
     maybe,
+    maybeFlag,
     maybeNumber,
     maybeText,
     members,
@@ -32,7 +33,7 @@ import {
 } from '@nightworksio/lunarlight-forge/family/read';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { hookAt, hookAtAny, hubRepository, labProject } from './delivered.ts';
+import { hookAt, hookAtAny, hubRepository, labProject, wrote } from './delivered.ts';
 import { IssueEvent } from './issue-event.ts';
 import {
     CreateEvent,
@@ -715,9 +716,13 @@ export class ReleaseEvent {
  * commits to the branch it brings (`pushed`: GitHub's `synchronize`, Forgejo's and Gitea's
  * `synchronized`, GitLab's `update` that names the head it had before), closed it without merging
  * it (`closed`: `closed` of one not merged, GitLab's `close`), merged it (`merged`: `closed` of one
- * merged, GitLab's `merge`), or anything else (`other`).
+ * merged, GitLab's `merge`), said a draft is ready to review (`ready`: GitHub's `ready_for_review`,
+ * GitLab's `update` whose changes make it no draft) or made it a draft again (`drafted`: GitHub's
+ * `converted_to_draft`, GitLab's `update` whose changes make it one), or anything else (`other`).
+ * Forgejo and Gitea tell a draft by its title, and send an edit of it.
  */
-export type PullAction = 'opened' | 'reopened' | 'pushed' | 'closed' | 'merged' | 'other';
+export type PullAction =
+    'opened' | 'reopened' | 'pushed' | 'closed' | 'merged' | 'ready' | 'drafted' | 'other';
 
 /** Every pull request action, in the order Rust lists them. */
 export const PULL_ACTIONS: readonly PullAction[] = [
@@ -726,6 +731,8 @@ export const PULL_ACTIONS: readonly PullAction[] = [
     'pushed',
     'closed',
     'merged',
+    'ready',
+    'drafted',
     'other',
 ];
 
@@ -737,22 +744,37 @@ function hubAction(forge: Forge, said: string, pull: PullRequest): PullAction {
             return said;
         case 'closed':
             return pull.state() === 'merged' ? 'merged' : 'closed';
-        default: {
-            const pushed = forge === 'github' ? 'synchronize' : 'synchronized';
-            return said === pushed ? 'pushed' : 'other';
-        }
+        case 'synchronized':
+            return forge === 'forgejo' ? 'pushed' : 'other';
+        case 'synchronize':
+            return forge === 'github' ? 'pushed' : 'other';
+        case 'ready_for_review':
+            return forge === 'github' ? 'ready' : 'other';
+        case 'converted_to_draft':
+            return forge === 'github' ? 'drafted' : 'other';
+        default:
+            return 'other';
     }
 }
 
-/** The action GitLab names `said`, an update naming the head it had before where `pushed`. */
-function labAction(said: string, pushed: boolean): PullAction {
+/**
+ * The action GitLab names `said`, an update naming the head it had before where `pushed`, and what
+ * it became where it changed whether it is a `draft`.
+ */
+function labAction(said: string, pushed: boolean, draft: boolean | undefined): PullAction {
     switch (said) {
         case 'open':
             return 'opened';
         case 'reopen':
             return 'reopened';
         case 'update':
-            return pushed ? 'pushed' : 'other';
+            if (pushed) {
+                return 'pushed';
+            }
+            if (draft === undefined) {
+                return 'other';
+            }
+            return draft ? 'drafted' : 'ready';
         case 'close':
             return 'closed';
         case 'merge':
@@ -841,13 +863,18 @@ export class PullEvent {
             oldrev: maybeText(attributes, 'oldrev'),
             created: text(attributes, 'created_at'),
             updated: maybeText(attributes, 'updated_at'),
+            author: maybeNumber(attributes, 'author_id'),
         };
         const labelled = maybe(found, 'labels');
         const labels = (labelled === undefined ? [] : items(labelled)).map((label) =>
             text(members(label), 'title'),
         );
         const acted = Account.maybe('gitlab', user);
-        const action = labAction(read.said, read.oldrev !== undefined);
+        const changes = maybe(found, 'changes');
+        const changed = changes === undefined ? undefined : maybe(members(changes), 'draft');
+        const became = changed === undefined ? undefined : maybeFlag(members(changed), 'current');
+        const action = labAction(read.said, read.oldrev !== undefined, became);
+        const authored = action === 'opened' || wrote(acted, read.author);
         const pull = PullRequest.of({
             number: read.number,
             title: read.title,
@@ -855,7 +882,7 @@ export class PullEvent {
             state: labState(read.state),
             // `work_in_progress` is the name GitLab gave it before `draft`.
             draft: read.draft || read.wip,
-            author: action === 'opened' ? acted : undefined,
+            author: authored ? acted : undefined,
             base: read.base,
             head: read.head,
             headSha: read.sha,

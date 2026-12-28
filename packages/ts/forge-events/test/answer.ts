@@ -5,7 +5,7 @@ import { forgeNamed } from '@nightworksio/lunarlight-forge';
 
 import { type Answer, type Fields, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith, headersOf, written } from '../../forge/test/answer.ts';
-import { info } from '../../forge/test/item.ts';
+import { account, info } from '../../forge/test/item.ts';
 import {
     CreateEvent,
     Delivery,
@@ -158,6 +158,8 @@ function writtenEvent(found: Event): unknown {
         said: found.said(),
         url: found.url() ?? null,
         title: found.title() ?? null,
+        changed: found.changed()?.toString() ?? null,
+        actor: account(found.actor()),
     };
 }
 

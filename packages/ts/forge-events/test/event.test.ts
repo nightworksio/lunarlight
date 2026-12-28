@@ -93,7 +93,16 @@ describe('a webhook delivery', () => {
             'other',
         ]);
         expect(RELEASE_ACTIONS).toEqual(['published', 'edited', 'deleted', 'other']);
-        expect(PULL_ACTIONS).toEqual(['opened', 'reopened', 'pushed', 'closed', 'merged', 'other']);
+        expect(PULL_ACTIONS).toEqual([
+            'opened',
+            'reopened',
+            'pushed',
+            'closed',
+            'merged',
+            'ready',
+            'drafted',
+            'other',
+        ]);
     });
 
     test('reads its body as bytes or text, within the bytes it is let read', () => {

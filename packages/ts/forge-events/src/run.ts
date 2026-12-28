@@ -3,9 +3,11 @@
 // `event::run` module reads them.
 
 import {
+    Account,
     Check,
     type CheckState,
     type Forge,
+    type Moment,
     type RepositoryInfo,
 } from '@nightworksio/lunarlight-forge';
 import {
@@ -19,7 +21,7 @@ import {
 } from '@nightworksio/lunarlight-forge/family/read';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { hubRepository, labProject } from './delivered.ts';
+import { hubRepository, labProject, latest } from './delivered.ts';
 
 /** The event GitHub and Gitea name a workflow run's by, whose payload is GitHub's shape. */
 export const WORKFLOW_RUN = 'workflow_run';
@@ -38,6 +40,8 @@ interface RunFields {
     readonly said: string;
     readonly url: string | undefined;
     readonly title: string | undefined;
+    readonly changed: Moment | undefined;
+    readonly actor: Account | undefined;
 }
 
 /** A CI run, as any of the forges describes it: a GitHub Actions workflow run, a GitLab pipeline, a Forgejo Actions run. */
@@ -66,7 +70,9 @@ export class WorkflowRun {
                 sha: maybeText(pipeline, 'sha'),
                 event: maybeText(pipeline, 'source'),
                 url: maybeText(pipeline, 'url'),
+                actor: Account.maybe('gitlab', maybe(found, 'user')),
             };
+            const times = [maybeText(pipeline, 'finished_at'), maybeText(pipeline, 'created_at')];
             return new WorkflowRun({
                 ...fields,
                 source: labProject(found),
@@ -74,6 +80,7 @@ export class WorkflowRun {
                 state: Check.stateOfStatus('gitlab', status),
                 said: status,
                 title: undefined,
+                changed: latest(...times),
             });
         }
         // Forgejo names its own run's event by the run's status; GitHub's and Gitea's are named
@@ -90,12 +97,15 @@ export class WorkflowRun {
                 reference: maybeText(run, 'prettyref'),
                 sha: maybeText(run, 'commit_sha'),
                 url: maybeText(run, 'html_url'),
+                actor: Account.maybe('forgejo', maybe(run, 'trigger_user')),
             };
+            const updated = maybeText(run, 'updated');
             return new WorkflowRun({
                 ...fields,
                 source: hubRepository('forgejo', run),
                 attempt: undefined,
                 state: Check.stateOfRan('forgejo', fields.said),
+                changed: latest(updated),
             });
         }
         const found = members(node);
@@ -113,6 +123,13 @@ export class WorkflowRun {
             url: maybeText(run, 'html_url'),
             title: maybeText(run, 'display_title'),
         };
+        const times = ['updated_at', 'completed_at', 'started_at', 'created_at'].map((name) =>
+            maybeText(run, name),
+        );
+        // Who started the attempt, as GitHub names them, and Gitea; or who started the run.
+        const [attempt, trigger, actor] = ['triggering_actor', 'trigger_actor', 'actor'].map(
+            (name) => Account.maybe(forge, maybe(run, name)),
+        );
         const workflow = maybe(found, 'workflow');
         const named = workflow === undefined ? undefined : maybeText(members(workflow), 'name');
         const source = hubRepository(forge, found);
@@ -129,6 +146,8 @@ export class WorkflowRun {
             said: fields.conclusion ?? fields.status,
             url: fields.url,
             title: fields.title,
+            changed: latest(...times),
+            actor: attempt ?? trigger ?? actor,
         });
     }
 
@@ -201,5 +220,21 @@ export class WorkflowRun {
     /** Its title, where the forge gives one: GitHub's `display_title`, Forgejo's `title`. */
     title(): string | undefined {
         return this.#of.title;
+    }
+
+    /**
+     * When it came to stand where it does, where the forge says: when GitHub and Forgejo last
+     * changed it, and when GitLab's pipeline and Gitea's run ended, or before that began or was made.
+     */
+    changed(): Moment | undefined {
+        return this.#of.changed;
+    }
+
+    /**
+     * Who started it, where the forge names them: on GitHub who started this attempt, who may not be
+     * who started the first.
+     */
+    actor(): Account | undefined {
+        return this.#of.actor;
     }
 }
