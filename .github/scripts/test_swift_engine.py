@@ -181,12 +181,15 @@ class Bundle(unittest.TestCase):
         arm, intel = swift_engine.TRIPLES
         for given in (library(62), library(183, 62), library(), library(183, begins=b"\x7fELF\x01\x01"),
                       library(183, begins=b"\xcf\xfa\xed\xfe")):
+            libraries = {arm: given, intel: library(62)}
             with self.assertRaisesRegex(ValueError, f"not for {arm}"):
-                swift_engine.bundled({arm: given, intel: library(62)}, "0.1.0", NOTICES)
+                swift_engine.bundled(libraries, "0.1.0", NOTICES)
+        libraries = {arm: b"\x7fELF", intel: library(62)}
         with self.assertRaisesRegex(ValueError, "no static library"):
-            swift_engine.bundled({arm: b"\x7fELF", intel: library(62)}, "0.1.0", NOTICES)
+            swift_engine.bundled(libraries, "0.1.0", NOTICES)
+        libraries = {arm: library(183)}
         with self.assertRaisesRegex(ValueError, "were given"):
-            swift_engine.bundled({arm: library(183)}, "0.1.0", NOTICES)
+            swift_engine.bundled(libraries, "0.1.0", NOTICES)
 
     def test_each_library_is_built_and_noticed_for_the_system_it_is_named_for(self):
         for script, told in (("c.sh", r"for triple in (x86.*); do"), ("swift.sh", r"targets\+=,(.*linux.*)")):

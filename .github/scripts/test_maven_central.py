@@ -68,11 +68,11 @@ class Repository(unittest.TestCase):
                 opened.writestr(f"META-INF/{name}", text)
         self.put(path, written.getvalue())
 
+
+class Asked(Repository):
     def faults(self) -> list[str]:
         return maven.faults(self.top, AT, NAMES)
 
-
-class Asked(Repository):
     def test_a_whole_repository_has_no_fault(self):
         self.assertEqual(self.faults(), [])
 
@@ -134,8 +134,8 @@ class Asked(Repository):
 
     def test_a_dry_run_says_what_would_be_published_and_reads_no_secret(self):
         said = io.StringIO()
-        with (mock.patch.object(maven, "REPOSITORY", self.top), mock.patch.object(maven, "version", lambda: AT),
-              mock.patch.object(maven, "artifacts", lambda: NAMES), mock.patch.object(maven, "secret", None),
+        with (mock.patch.object(maven, "REPOSITORY", self.top), mock.patch.object(maven, "version", return_value=AT),
+              mock.patch.object(maven, "artifacts", return_value=NAMES), mock.patch.object(maven, "secret", None),
               contextlib.redirect_stdout(said), contextlib.redirect_stderr(said)):
             self.assertEqual(maven.main(["check"]), 0)
             for artifact in NAMES:
@@ -158,7 +158,7 @@ class Asked(Repository):
 
         bundle = self.top / "out/bundle.zip"
         with (mock.patch.object(maven, "REPOSITORY", self.top), mock.patch.object(maven, "BUNDLE", bundle),
-              mock.patch.object(maven, "version", lambda: AT), mock.patch.object(maven, "artifacts", lambda: NAMES),
+              mock.patch.object(maven, "version", return_value=AT), mock.patch.object(maven, "artifacts", return_value=NAMES),
               mock.patch.object(maven, "signed", signed), mock.patch.dict(os.environ, secrets),
               contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())):
             self.assertEqual(maven.main(["bundle"]), 0)
@@ -280,8 +280,9 @@ class Uploaded(unittest.TestCase):
                 portal.uploaded()
 
     def test_a_deployment_is_waited_for_so_long_and_no_longer(self):
+        portal = Portal("VALIDATING")
         with self.assertRaisesRegex(ValueError, "was VALIDATING after 45 minutes"):
-            Portal("VALIDATING").uploaded()
+            portal.uploaded()
         self.assertIn("on its way", Portal("PUBLISHING").uploaded())
 
     def test_a_version_that_is_there_is_not_handed_over_again(self):
@@ -292,8 +293,9 @@ class Uploaded(unittest.TestCase):
 
         self.assertTrue(maven.there(AT, NAMES, central(200)))
         self.assertFalse(maven.there(AT, NAMES, central(404)))
+        broken = central(500)
         with self.assertRaisesRegex(ValueError, "answered 500"):
-            maven.there(AT, NAMES, central(500))
+            maven.there(AT, NAMES, broken)
         self.assertEqual(asked[0], ("HEAD", "https://repo1.maven.org/maven2/io/nightworks/lunarlight/"
                                     "lunarlight-engine/0.1.0/lunarlight-engine-0.1.0.pom", {}))
 
@@ -308,8 +310,8 @@ class Uploaded(unittest.TestCase):
             uploads = []
             with (tempfile.TemporaryDirectory() as scratch, mock.patch.dict(os.environ, secrets),
                   mock.patch.object(maven, "BUNDLE", pathlib.Path(scratch) / "a.zip"),
-                  mock.patch.object(maven, "version", lambda: AT),
-                  mock.patch.object(maven, "there", lambda *_, held=held: held),
+                  mock.patch.object(maven, "version", return_value=AT),
+                  mock.patch.object(maven, "there", return_value=held),
                   mock.patch.object(maven, "upload", lambda *given, to=uploads: to.append(given)),
                   contextlib.redirect_stdout(io.StringIO()) as said):
                 maven.BUNDLE.write_bytes(b"the zip")

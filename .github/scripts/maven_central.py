@@ -187,6 +187,22 @@ def asked(method: str, address: str, headers: dict[str, str], body: bytes | None
         return refusal.code, refusal.read()
 
 
+def deployed(deployment: str, authorized: dict[str, str], ask: Callable) -> dict | None:
+    """What the Portal says of `deployment`, or None where it is to be asked
+    again; what it will not answer later either raises."""
+    query = urllib.parse.urlencode({"id": deployment})
+    try:
+        status, answer = ask("POST", f"{PORTAL}/status?{query}", authorized)
+    except OSError as broken:
+        print(f"maven: the Portal did not answer, and is asked again: {broken}", flush=True)
+        return None
+    if status >= 500 or status == 429:
+        return None
+    if status != 200:
+        raise ValueError(f"the Portal answered {status} about deployment {deployment}")
+    return json.loads(answer)
+
+
 def upload(bundle: bytes, at: str, token: str, ask: Callable = asked, clock: Callable = time.monotonic,
            sleep: Callable = time.sleep) -> str:
     """Hands `bundle` to the Portal and waits until it is published. The
@@ -202,19 +218,11 @@ def upload(bundle: bytes, at: str, token: str, ask: Callable = asked, clock: Cal
         raise ValueError(f"the Portal answered {status} to the bundle: {answer.decode(errors='replace')[:2000]}")
     deployment = answer.decode().strip()
     print(f"maven: the Portal holds the bundle as deployment {deployment}", flush=True)
-    query, until, state = urllib.parse.urlencode({"id": deployment}), clock() + PATIENCE, "PENDING"
+    until, state = clock() + PATIENCE, "PENDING"
     while clock() < until:
         sleep(PAUSE)
-        try:
-            status, answer = ask("POST", f"{PORTAL}/status?{query}", authorized)
-        except OSError as broken:
-            print(f"maven: the Portal did not answer, and is asked again: {broken}", flush=True)
+        if (said := deployed(deployment, authorized, ask)) is None:
             continue
-        if status >= 500 or status == 429:
-            continue
-        if status != 200:
-            raise ValueError(f"the Portal answered {status} about deployment {deployment}")
-        said = json.loads(answer)
         if said["deploymentState"] != state:
             state = said["deploymentState"]
             print(f"maven: {state}", flush=True)

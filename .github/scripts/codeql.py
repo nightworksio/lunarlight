@@ -192,6 +192,22 @@ def report(alerts: list[dict]) -> list[str]:
             f"({alert['html_url']})" for alert in alerts]
 
 
+def answers_for(found: list, ask_as: tuple[str, str], event: str, ref: str) -> list:
+    """Those of `found` a push or a pull request fails for: in a file it
+    touches or of a query its base was asked, and on a push opened by it."""
+    pushed, base = event == "push", os.environ.get("BASE")
+    held = opened(found, set()) if pushed else found
+    # The analyses are read only where they could answer for an alert.
+    if not base or not held:
+        return held
+    before, queries = set(), set()
+    for analysis in analyses(*ask_as, ref if pushed else os.environ.get("BASE_REF", ""), base):
+        sarif = ask(*ask_as, f"analyses/{analysis['id']}", SARIF)
+        before |= numbers(sarif)
+        queries |= asked(sarif)
+    return answered(opened(held, before) if pushed else held, touched(base), queries)
+
+
 def main() -> int:
     token, repository, ref = (os.environ.get(name) for name in ("GH_TOKEN", "GITHUB_REPOSITORY", "REF"))
     if not token or not repository or not ref:
@@ -202,20 +218,7 @@ def main() -> int:
     held = found
     event = os.environ.get("EVENT")
     if event in ("push", "pull_request"):
-        base = os.environ.get("BASE")
-        if event == "push":
-            held = opened(held, set())
-        # The analyses are read only where they could answer for an alert.
-        if base and held:
-            analysed = ref if event == "push" else os.environ.get("BASE_REF", "")
-            before, queries = set(), set()
-            for analysis in analyses(token, repository, analysed, base):
-                sarif = ask(token, repository, f"analyses/{analysis['id']}", SARIF)
-                before |= numbers(sarif)
-                queries |= asked(sarif)
-            if event == "push":
-                held = opened(held, before)
-            held = answered(held, touched(base), queries)
+        held = answers_for(found, (token, repository), event, ref)
         tell([alert for alert in found if alert not in held])
     for line in report(held):
         print(line)

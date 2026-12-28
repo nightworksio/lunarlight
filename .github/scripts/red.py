@@ -61,7 +61,7 @@ EVENTS = ["push", "schedule", "workflow_dispatch"]
 NIGHT = re.compile(r"\bday ([0-6])\b")
 ERROR = re.compile(r"^\S+Z ##\[error\](.*)$", re.M)
 # A workflow's file that starts on a schedule.
-SCHEDULED = re.compile(r"^  schedule:$", re.M)
+SCHEDULED = re.compile(r"^ {2}schedule:$", re.M)
 GENERIC = re.compile(r"^(Process completed|Failed) with exit code:? \d+\.?$")
 ERRORS_PER_JOB = 5
 JOBS_READ = 10
