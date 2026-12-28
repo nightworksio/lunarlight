@@ -42,6 +42,7 @@ use crate::outbox::Outbox;
 use crate::passkey::PasskeySignedIn;
 use crate::proven::Proven;
 use crate::refused::{SignInRefusal, stored};
+use crate::sealed::strong;
 use crate::session::{FRESH, Session, Sessions, Started};
 
 mod answers;
@@ -72,10 +73,6 @@ pub const MOST_WRONG: u32 = 100;
 
 /// The wrong codes in a row after which one more turns the app off.
 const LAST_WRONG: u32 = MOST_WRONG.saturating_sub(1);
-
-/// The fewest bytes of the key a secret is sealed under: 256 bits, as many
-/// as the cipher's.
-pub const FEWEST_SEALING_BYTES: usize = 32;
 
 /// What a secret is sealed for: a key the application seals other values
 /// under opens none of them as this, nor this as one of them.
@@ -171,7 +168,7 @@ impl SecondFactor {
     /// # Errors
     ///
     /// [`SignInRefusal::Setting`] where `issuer` is not 1 to 128 bytes with
-    /// no `:`, or `key` is shorter than [`FEWEST_SEALING_BYTES`].
+    /// no `:`, or `key` is shorter than [`FEWEST_SEALING_BYTES`](crate::FEWEST_SEALING_BYTES).
     pub fn new(issuer: &str, key: SharedKey, sessions: Sessions) -> Result<Self, SignInRefusal> {
         // An app lists the issuer in the address it reads, which is asked
         // of a secret that is nobody's.
@@ -182,7 +179,7 @@ impl SecondFactor {
         Ok(Self {
             issuer: issuer.to_owned(),
             sessions,
-            sealing: strong(key)?,
+            sealing: strong(key, SEALING)?,
             older: Vec::new(),
             fresh: FRESH,
             codes: Limit::new("second-factor-code", rate),
@@ -201,9 +198,9 @@ impl SecondFactor {
     /// # Errors
     ///
     /// [`SignInRefusal::Setting`] where `key` is shorter than
-    /// [`FEWEST_SEALING_BYTES`].
+    /// [`FEWEST_SEALING_BYTES`](crate::FEWEST_SEALING_BYTES).
     pub fn sealed_before(mut self, key: SharedKey) -> Result<Self, SignInRefusal> {
-        self.older.push(strong(key)?);
+        self.older.push(strong(key, SEALING)?);
         Ok(self)
     }
 
@@ -886,14 +883,6 @@ enum Given<'g> {
     Code(&'g Secret<String>),
     /// One of their recovery codes.
     Recovery(&'g Secret<String>),
-}
-
-/// `key`, where it is long enough to seal under.
-fn strong(key: SharedKey) -> Result<SharedKey, SignInRefusal> {
-    if key.secret().expose().len() < FEWEST_SEALING_BYTES {
-        return Err(SignInRefusal::Setting { what: SEALING });
-    }
-    Ok(key)
 }
 
 /// The step `code` holds at past `after`, typed as an app shows it: in one

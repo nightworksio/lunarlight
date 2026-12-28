@@ -145,3 +145,19 @@ fn a_cookie_is_set_in_a_header_of_its_own_marked_sensitive() {
     assert_eq!(set[0].to_str().unwrap(), written(&first));
     assert_eq!(set[1].to_str().unwrap(), written(&second));
 }
+
+#[test]
+fn a_cookie_is_set_beside_those_that_are_there_and_kept_out_of_a_log() {
+    let jar = Jar::fixed("__Host-one");
+    let mut response = Response::new(());
+    set_cookie(&mut response, &jar.cleared("test").unwrap()).unwrap();
+    set_cookie(
+        &mut response,
+        &Jar::fixed("__Host-two").cleared("test").unwrap(),
+    )
+    .unwrap();
+    let set: Vec<&HeaderValue> = response.headers().get_all(SET_COOKIE).iter().collect();
+    assert_eq!(set.len(), 2);
+    assert!(set[0].to_str().unwrap().starts_with("__Host-one=;"));
+    assert!(set.iter().all(|value| value.is_sensitive()));
+}

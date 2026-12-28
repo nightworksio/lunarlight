@@ -102,11 +102,12 @@ impl Sessions {
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
     {
+        let key = session.kept_at()?;
         let times = (session.created, now);
         let begun = self.begun(kv, random, &session.subject, epoch, times);
         let started = begun.await?;
         let mark = Mark::to(&started.session.key, now).written();
-        let marked = marked(kv, &session.key, &mark).await;
+        let marked = marked(kv, key, &mark).await;
         if marked == Ok(true) {
             return Ok(started);
         }

@@ -91,7 +91,7 @@ pub(crate) fn granted(id_token: Option<&str>) -> lunarlight_http::Response {
 }
 
 /// A provider's token endpoint that grants the ID token `id_token`, once.
-fn granting(id_token: &str) -> ScriptedHttp {
+pub(crate) fn granting(id_token: &str) -> ScriptedHttp {
     ScriptedHttp::default().answering(Method::Post, TOKEN, granted(Some(id_token)))
 }
 
@@ -119,7 +119,7 @@ pub(crate) fn provider() -> Provider {
 }
 
 /// The value of the parameter `name` in `url`'s query.
-fn parameter(url: &Secret<String>, name: &str) -> Option<String> {
+pub(crate) fn parameter(url: &Secret<String>, name: &str) -> Option<String> {
     let (_, query) = url.expose().split_once('?')?;
     query
         .split('&')

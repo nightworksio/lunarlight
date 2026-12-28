@@ -71,42 +71,18 @@ impl Provider {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let setting = || SignInRefusal::Setting {
-            what: "provider's device authorization endpoint",
-        };
-        let endpoint = self.device_endpoint.as_deref().ok_or_else(setting)?;
-        let mut asked = oauth::DeviceAuthorization::new();
-        if let Some(scope) = self.asked_scope() {
-            asked = asked.scope(&scope);
-        }
-        let request = asked
-            .request(endpoint, &self.client)
-            .map_err(|_| setting())?;
-        let response = http
-            .send(request)
-            .await
-            .map_err(|_| SignInRefusal::Unreachable)?;
-        let device = oauth::Device::read(response).map_err(|error| SignInRefusal::Exchange {
-            reason: error.reason(),
-        })?;
-        let now = whole_second(clock.now());
-        let interval = whole_seconds(device.interval());
-        let (every, next) = (
-            interval.to_string(),
-            now.saturating_add(interval).to_string(),
-        );
-        let members = record(device.device_code(), &every, &next);
+        let (device, asking) = self.asked_device(http, clock).await?;
         let cookie = self
             .device_flow
-            .begin(kv, random, clock, members, Some(device.expires_in()))
+            .begin(
+                kv,
+                random,
+                clock,
+                asking.kept().members(),
+                Some(device.expires_in()),
+            )
             .await?;
-        Ok(DeviceBegun {
-            user_code: device.user_code().clone(),
-            verification_uri: device.verification_uri().to_owned(),
-            verification_uri_complete: device.verification_uri_complete().cloned(),
-            interval: device.interval(),
-            cookie,
-        })
+        Ok(DeviceBegun::of(&device, cookie))
     }
 
     /// Whether the person has answered the device's sign-in the page's
@@ -145,7 +121,10 @@ impl Provider {
     {
         match self.turned(kv, http, clock, headers).await? {
             ControlFlow::Continue(interval) => Ok(Polled::Pending { interval }),
-            ControlFlow::Break(token) => self.on_device(verifier, clock, keys, token).await,
+            ControlFlow::Break(token) => {
+                let signed_in = self.on_device(verifier, clock, keys, token).await?;
+                Ok(Polled::SignedIn(Box::new(signed_in)))
+            }
         }
     }
 
@@ -176,28 +155,29 @@ impl Provider {
             ControlFlow::Continue(interval) => Ok(Polled::Pending { interval }),
             ControlFlow::Break(token) => {
                 let published = self.published(http, clock, &token, keys).await?;
-                self.on_device(verifier, clock, &published, token).await
+                let signed_in = self.on_device(verifier, clock, &published, token).await?;
+                Ok(Polled::SignedIn(Box::new(signed_in)))
             }
         }
     }
 
     /// A device's sign-in finished with `token`, its ID token checked
     /// against `keys`.
-    async fn on_device<V: Verifier, C: Clock>(
+    pub(crate) async fn on_device<V: Verifier, C: Clock>(
         &self,
         verifier: &V,
         clock: &C,
         keys: &JwkSet,
         token: oauth::Token,
-    ) -> Result<Polled, SignInRefusal> {
+    ) -> Result<SignedIn, SignInRefusal> {
         let id_token = self
             .identified(verifier, clock, keys, &token, (None, None))
             .await?;
-        Ok(Polled::SignedIn(Box::new(SignedIn {
+        Ok(SignedIn {
             token,
             id_token,
             cleared: self.device_flow.cleared()?,
-        })))
+        })
     }
 
     /// The page's turn to ask the token endpoint: the token it answered,
@@ -216,26 +196,12 @@ impl Provider {
         C: Clock,
     {
         let held = self.device_flow.hold(kv, clock, headers).await?;
-        let (code, interval, next) = {
-            let record = Record::read(held.record()).ok_or(SignInRefusal::NoFlow)?;
-            (
-                Secret::new(
-                    record
-                        .text("device_code")
-                        .ok_or(SignInRefusal::NoFlow)?
-                        .to_owned(),
-                ),
-                record.number("interval").ok_or(SignInRefusal::NoFlow)?,
-                record.number("next").ok_or(SignInRefusal::NoFlow)?,
-            )
-        };
-        let seconds =
-            |seconds: i64| Duration::from_secs(u64::try_from(seconds).unwrap_or_default());
+        let asking = Asking::read(held.record())?;
         let now = whole_second(clock.now());
         // A page that asks before the provider's interval has passed is
         // told how much of it is left, and the provider is not asked.
-        if now < next {
-            return Ok(ControlFlow::Continue(seconds(next.saturating_sub(now))));
+        if let Some(left) = asking.left(now) {
+            return Ok(ControlFlow::Continue(left));
         }
         // The turn is claimed before the provider is asked: the next time
         // it may be asked is written first, against the flow as it was
@@ -243,14 +209,95 @@ impl Provider {
         // the other is told to wait the interval out, so the provider is
         // asked no more often than it allows and the token it answers the
         // one with is not lost to the other's write.
-        let every = interval.to_string();
-        let claimed = now.saturating_add(interval).to_string();
-        let Some(held) = Flow::rewrite(kv, held, record(&code, &every, &claimed)).await? else {
-            return Ok(ControlFlow::Continue(seconds(interval)));
+        let claimed = asking.again(now, asking.interval);
+        let Some(held) = Flow::rewrite(kv, held, claimed.kept().members()).await? else {
+            return Ok(ControlFlow::Continue(seconds(asking.interval)));
         };
-        let mut polling = oauth::Polling::every(seconds(interval));
+        let asked = self.asked_whether(http, &asking, now).await;
+        match asked {
+            // Written against what the claim wrote, which no other page passes
+            // before the claim's interval is out. One that did, asking after
+            // it as this one waited on the provider, holds the turn, and what
+            // it wrote stands.
+            Ok(ControlFlow::Continue((wait, asking))) => {
+                Flow::rewrite(kv, held, asking.kept().members()).await?;
+                Ok(ControlFlow::Continue(wait))
+            }
+            Ok(ControlFlow::Break(token)) => {
+                Flow::end(kv, &held).await?;
+                Ok(ControlFlow::Break(token))
+            }
+            // Nobody was reached, so the device's codes stand.
+            Err(refused @ (SignInRefusal::Unreachable | SignInRefusal::Setting { .. })) => {
+                Err(refused)
+            }
+            Err(refused) => {
+                Flow::end(kv, &held).await?;
+                Err(refused)
+            }
+        }
+    }
+
+    /// The codes of a device's sign-in, asked of the provider's device
+    /// authorization endpoint through `http`, and what is kept of it.
+    ///
+    /// # Errors
+    ///
+    /// As [`begin_device`](Self::begin_device) says, but for the store's.
+    pub(crate) async fn asked_device<H, C>(
+        &self,
+        http: &H,
+        clock: &C,
+    ) -> Result<(oauth::Device, Asking), SignInRefusal>
+    where
+        H: Http + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let setting = || SignInRefusal::Setting {
+            what: "provider's device authorization endpoint",
+        };
+        let endpoint = self.device_endpoint.as_deref().ok_or_else(setting)?;
+        let mut asked = oauth::DeviceAuthorization::new();
+        if let Some(scope) = self.asked_scope() {
+            asked = asked.scope(&scope);
+        }
+        let request = asked
+            .request(endpoint, &self.client)
+            .map_err(|_| setting())?;
+        let response = http
+            .send(request)
+            .await
+            .map_err(|_| SignInRefusal::Unreachable)?;
+        let device = oauth::Device::read(response).map_err(|error| SignInRefusal::Exchange {
+            reason: error.reason(),
+        })?;
+        let interval = whole_seconds(device.interval());
+        let asking = Asking {
+            code: device.device_code().clone(),
+            interval,
+            next: whole_second(clock.now()).saturating_add(interval),
+        };
+        Ok((device, asking))
+    }
+
+    /// The token endpoint asked through `http`, at the second `now`, whether
+    /// the person has answered: the token it answered, or how long the page
+    /// waits before it asks again and what is kept meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Unreachable`] where nothing answered, and
+    /// [`SignInRefusal::Denied`] and [`SignInRefusal::Exchange`] where the
+    /// provider's answer ends the sign-in.
+    pub(crate) async fn asked_whether<H: Http + ?Sized>(
+        &self,
+        http: &H,
+        asking: &Asking,
+        now: i64,
+    ) -> Result<ControlFlow<oauth::Token, (Duration, Asking)>, SignInRefusal> {
+        let mut polling = oauth::Polling::every(seconds(asking.interval));
         let response = self
-            .sent(http, &oauth::Grant::device_code(code.clone()))
+            .sent(http, &oauth::Grant::device_code(asking.code.clone()))
             .await?;
         let wait = match polling.read(response) {
             Ok(None) => polling.interval(),
@@ -260,12 +307,8 @@ impl Provider {
                     .retry_after()
                     .map_or(waited, |asked| asked.max(waited))
             }
-            Ok(Some(token)) => {
-                Flow::end(kv, &held).await?;
-                return Ok(ControlFlow::Break(token));
-            }
+            Ok(Some(token)) => return Ok(ControlFlow::Break(token)),
             Err(error) => {
-                Flow::end(kv, &held).await?;
                 return Err(match error.reason() {
                     oauth::Reason::Refused => SignInRefusal::Denied {
                         code: error.code().map(str::to_owned),
@@ -274,34 +317,90 @@ impl Provider {
                 });
             }
         };
-        let (every, next) = (
-            whole_seconds(polling.interval()).to_string(),
-            now.saturating_add(whole_seconds(wait)).to_string(),
-        );
-        // Written against what the claim wrote, which no other page passes
-        // before the claim's interval is out. One that did, asking after it
-        // as this one waited on the provider, holds the turn, and what it
-        // wrote stands.
-        Flow::rewrite(kv, held, record(&code, &every, &next)).await?;
-        Ok(ControlFlow::Continue(wait))
+        let mut later = asking.again(now, whole_seconds(wait));
+        later.interval = whole_seconds(polling.interval());
+        Ok(ControlFlow::Continue((wait, later)))
     }
 }
 
-/// What a device's sign-in keeps: its device code, the provider's interval
-/// and the instant it may next be asked, each in whole seconds.
-fn record<'a>(code: &'a Secret<String>, every: &'a str, next: &'a str) -> Vec<(&'a str, New<'a>)> {
-    vec![
-        ("device_code", New::String(code.expose())),
-        ("interval", New::Number(every)),
-        ("next", New::Number(next)),
-    ]
+/// What is kept of a device's sign-in: its device code, the provider's
+/// interval and the instant it may next be asked, each in whole seconds.
+pub(crate) struct Asking {
+    code: Secret<String>,
+    interval: i64,
+    next: i64,
+}
+
+impl Asking {
+    /// What `record` keeps.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NoFlow`] where it keeps no device's sign-in.
+    pub(crate) fn read(record: &str) -> Result<Self, SignInRefusal> {
+        let record = Record::read(record).ok_or(SignInRefusal::NoFlow)?;
+        let code = record.text("device_code").ok_or(SignInRefusal::NoFlow)?;
+        Ok(Self {
+            code: Secret::new(code.to_owned()),
+            interval: record.number("interval").ok_or(SignInRefusal::NoFlow)?,
+            next: record.number("next").ok_or(SignInRefusal::NoFlow)?,
+        })
+    }
+
+    /// How long until the provider may be asked, at the second `now`; none
+    /// where it may be.
+    pub(crate) fn left(&self, now: i64) -> Option<Duration> {
+        (now < self.next).then(|| seconds(self.next.saturating_sub(now)))
+    }
+
+    /// It, asked no sooner than `wait` seconds after `now`.
+    fn again(&self, now: i64, wait: i64) -> Self {
+        Self {
+            code: self.code.clone(),
+            interval: self.interval,
+            next: now.saturating_add(wait),
+        }
+    }
+
+    /// It, as a record writes it.
+    pub(crate) fn kept(&self) -> KeptAsking<'_> {
+        KeptAsking {
+            code: &self.code,
+            interval: self.interval.to_string(),
+            next: self.next.to_string(),
+        }
+    }
+}
+
+/// An [`Asking`] with its numbers written.
+pub(crate) struct KeptAsking<'a> {
+    code: &'a Secret<String>,
+    interval: String,
+    next: String,
+}
+
+impl KeptAsking<'_> {
+    /// The members of its record, as [`Asking::read`] reads them.
+    pub(crate) fn members(&self) -> Vec<(&'static str, New<'_>)> {
+        vec![
+            ("device_code", New::String(self.code.expose())),
+            ("interval", New::Number(&self.interval)),
+            ("next", New::Number(&self.next)),
+        ]
+    }
+}
+
+/// `count` seconds; none where it is less than one.
+fn seconds(count: i64) -> Duration {
+    Duration::from_secs(u64::try_from(count).unwrap_or_default())
 }
 
 /// A device's sign-in begun: what its page shows the person, and the
 /// cookie that names the sign-in.
 ///
-/// The device code is not here: it is kept in the store, and nobody sees
-/// it. The user code is a secret, as whoever enters it first signs the
+/// The device code is not here: it is kept in the store, or sealed in the
+/// cookie by a [`ReplayableProvider`](crate::ReplayableProvider), and nobody
+/// sees it. The user code is a secret, as whoever enters it first signs the
 /// device in as themselves, and is shown to the person at the device
 /// alone.
 #[derive(Clone)]
@@ -326,6 +425,17 @@ impl fmt::Debug for DeviceBegun {
 }
 
 impl DeviceBegun {
+    /// What the page shows of `device`, whose sign-in `cookie` carries.
+    pub(crate) fn of(device: &oauth::Device, cookie: SetCookie) -> Self {
+        Self {
+            user_code: device.user_code().clone(),
+            verification_uri: device.verification_uri().to_owned(),
+            verification_uri_complete: device.verification_uri_complete().cloned(),
+            interval: device.interval(),
+            cookie,
+        }
+    }
+
     /// The code the person enters at the verification URI.
     #[must_use]
     pub const fn user_code(&self) -> &Secret<String> {
@@ -374,4 +484,4 @@ pub enum Polled {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

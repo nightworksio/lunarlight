@@ -177,6 +177,11 @@ message = "de host gaf geen willekeurige bytes"
 state = "draft"
 source = "c74664ab82ad7885"
 
+[refused.overfull]
+message = "wat een cookie moet bevatten is langer dan een browser bewaart"
+state = "draft"
+source = "ad99f4aa046329ee"
+
 [refused.access_key]
 message = "de toegangssleutel van het verzoek wordt door de applicatie niet geaccepteerd"
 state = "draft"
@@ -496,6 +501,11 @@ source = "e50c75fca9d12426"
 message = "De applicatie kon geen willekeurige waarde trekken."
 state = "draft"
 source = "1667a058041c3291"
+
+[explained.overfull.what]
+message = "De aanmelding is te lang om door de browser te worden bewaard."
+state = "draft"
+source = "6cad4a98867ec779"
 
 [explained.setting.what]
 message = "De applicatie is niet ingesteld om dit te beantwoorden."

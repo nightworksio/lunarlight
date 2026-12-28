@@ -143,6 +143,10 @@ message = "the store the application keeps sign-ins in did not answer"
 note = "The host is the machine or the platform the application runs on."
 message = "the host gave no random bytes"
 
+[refused.overfull]
+note = "A browser keeps no cookie longer than a few thousand characters."
+message = "what a cookie is to hold is longer than a browser keeps"
+
 [refused.access_key]
 note = "An access key is a secret text a person makes for a program that acts for them."
 message = "the request's access key is not one the application takes"
@@ -398,6 +402,10 @@ message = "The application could not reach the store it keeps sign-ins in."
 [explained.unrandom.what]
 note = "The host is the machine or the platform the application runs on."
 message = "The application could not draw a random value."
+
+[explained.overfull.what]
+note = "A browser keeps no cookie longer than a few thousand characters."
+message = "The sign-in is too long for the browser to keep."
 
 [explained.setting.what]
 note = "Whoever runs the application set it up wrongly."

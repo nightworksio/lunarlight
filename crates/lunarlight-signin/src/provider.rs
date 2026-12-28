@@ -56,15 +56,15 @@ pub(crate) type Issued = (Option<Secret<String>>, Option<Secret<String>>);
 #[derive(Clone)]
 pub struct Provider {
     pub(crate) client: oauth::Client,
-    authorization_endpoint: String,
+    pub(crate) authorization_endpoint: String,
     pub(crate) token_endpoint: String,
-    redirect_uri: String,
+    pub(crate) redirect_uri: String,
     pub(crate) scope: Option<String>,
     pub(crate) rules: Option<Rules>,
     issuer: Option<String>,
     revocation_endpoint: Option<String>,
     pub(crate) device_endpoint: Option<String>,
-    flow: Flow,
+    pub(crate) flow: Flow,
     pub(crate) device_flow: Flow,
 }
 
@@ -222,31 +222,13 @@ impl Provider {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let unrandom = |_| SignInRefusal::Unrandom;
-        let client_id = self.client.id().ok_or(SignInRefusal::Setting {
-            what: "provider's client",
-        })?;
-        let state = oauth::State::drawn(random).map_err(unrandom)?;
-        let verifier = oauth::Verifier::drawn(random).map_err(unrandom)?;
-        let nonce = Token::random(random).map_err(|_| SignInRefusal::Unrandom)?;
-        let mut asked = oauth::Authorization::new(client_id, &state, &verifier)
-            .redirect_uri(&self.redirect_uri);
-        if let Some(scope) = self.asked_scope() {
-            asked = asked.scope(&scope);
-        }
-        if self.rules.is_some() {
-            asked = asked.with("nonce", nonce.expose());
-        }
-        let url = asked
-            .url(&self.authorization_endpoint)
-            .map_err(|_| UNADDRESSED)?;
-        let members = vec![
-            ("state", New::String(state.secret().expose())),
-            ("verifier", New::String(verifier.secret().expose())),
-            ("nonce", New::String(nonce.expose())),
-        ];
-        let cookie = self.flow.begin(kv, random, clock, members, None).await?;
-        Ok(Redirect { url, cookie })
+        let asking = self.asking(random)?;
+        let cookie = self.flow.begin(kv, random, clock, asking.kept(), None);
+        let cookie = cookie.await?;
+        Ok(Redirect {
+            url: asking.url,
+            cookie,
+        })
     }
 
     /// The sign-in the browser came back to, finished: the flow its cookie
@@ -359,6 +341,55 @@ impl Provider {
         C: Clock,
     {
         let flow = self.flow.take(kv, clock, &callback.headers).await?;
+        self.answered(http, callback, &flow).await
+    }
+
+    /// What a sign-in asks the provider for and keeps until the browser comes
+    /// back, each drawn from `random`.
+    ///
+    /// # Errors
+    ///
+    /// As [`begin`](Self::begin) says, but for the store's.
+    pub(crate) fn asking<R: Random + ?Sized>(&self, random: &R) -> Result<Asking, SignInRefusal> {
+        let unrandom = |_| SignInRefusal::Unrandom;
+        let client_id = self.client.id().ok_or(SignInRefusal::Setting {
+            what: "provider's client",
+        })?;
+        let state = oauth::State::drawn(random).map_err(unrandom)?;
+        let verifier = oauth::Verifier::drawn(random).map_err(unrandom)?;
+        let nonce = Token::random(random).map_err(|_| SignInRefusal::Unrandom)?;
+        let mut asked = oauth::Authorization::new(client_id, &state, &verifier)
+            .redirect_uri(&self.redirect_uri);
+        if let Some(scope) = self.asked_scope() {
+            asked = asked.scope(&scope);
+        }
+        if self.rules.is_some() {
+            asked = asked.with("nonce", nonce.expose());
+        }
+        let url = asked
+            .url(&self.authorization_endpoint)
+            .map_err(|_| UNADDRESSED)?;
+        Ok(Asking {
+            url,
+            state,
+            verifier,
+            nonce,
+        })
+    }
+
+    /// The token the code `callback` came back with is redeemed for, its
+    /// state held to the one `flow`, the record of its sign-in, kept; and
+    /// what its ID token was issued with.
+    ///
+    /// # Errors
+    ///
+    /// As [`finish`](Self::finish) says, but for the store's.
+    pub(crate) async fn answered<H: Http + ?Sized>(
+        &self,
+        http: &H,
+        callback: &Callback,
+        flow: &Secret<String>,
+    ) -> Result<(oauth::Token, Issued), SignInRefusal> {
         let record = Record::read(flow.expose()).ok_or(SignInRefusal::NoFlow)?;
         let kept = |name: &str| {
             record
@@ -511,6 +542,26 @@ impl Provider {
     }
 }
 
+/// What a sign-in sends the browser on with, and what is kept of it until the
+/// browser comes back.
+pub(crate) struct Asking {
+    pub(crate) url: Secret<String>,
+    state: oauth::State,
+    verifier: oauth::Verifier,
+    nonce: Token,
+}
+
+impl Asking {
+    /// The members of its record, as [`Provider::answered`] reads them.
+    pub(crate) fn kept(&self) -> Vec<(&'static str, New<'_>)> {
+        vec![
+            ("state", New::String(self.state.secret().expose())),
+            ("verifier", New::String(self.verifier.secret().expose())),
+            ("nonce", New::String(self.nonce.expose())),
+        ]
+    }
+}
+
 /// The refusal of a sign-in whose ID token's key was not had: the token's
 /// own where the provider publishes no key it may be checked with, and the
 /// provider's where its keys could not be read.
@@ -545,8 +596,8 @@ fn called(error: &oauth::Error) -> SignInRefusal {
 /// the provider that sets the cookie. Its `Debug` shows neither the address, which holds the state,
 /// nor the cookie's value.
 pub struct Redirect {
-    url: Secret<String>,
-    cookie: SetCookie,
+    pub(crate) url: Secret<String>,
+    pub(crate) cookie: SetCookie,
 }
 
 impl Redirect {
@@ -598,7 +649,7 @@ impl fmt::Debug for Redirect {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Callback {
     target: Secret<String>,
-    headers: HeaderMap,
+    pub(crate) headers: HeaderMap,
 }
 
 impl Callback {

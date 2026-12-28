@@ -217,6 +217,13 @@ pub enum SignInRefusal {
     /// The host gave no random bytes, and nothing guessable is made in
     /// their place. `503`.
     Unrandom,
+    /// A cookie that holds its session or its sign-in itself would be longer
+    /// than a browser is bound to keep, so it is not set: a browser that lets
+    /// one go says nothing of it. `500`.
+    Overfull {
+        /// Which cookie.
+        what: &'static str,
+    },
     /// A setting of the application's is not one that can be used: a
     /// cookie's name, an endpoint, a key or a relying party; or an
     /// admission the application does not make, of the bearer tokens or
@@ -363,6 +370,7 @@ impl SignInRefusal {
             Self::NotFound { .. } => &said::NOT_FOUND,
             Self::Store { .. } => &said::STORE,
             Self::Unrandom => &said::UNRANDOM,
+            Self::Overfull { .. } => &said::OVERFULL,
             Self::Setting { .. } => &said::SETTING,
         }
     }
@@ -371,8 +379,8 @@ impl SignInRefusal {
     /// application's log and never for the person: the token's kind, the
     /// OAuth reason, the ID token's refusal, the passkey's kind, why a
     /// link can no longer be used, why an access key is not taken or not
-    /// made, the side the store failed on, the setting, or the ability a
-    /// policy denied.
+    /// made, the side the store failed on, the cookie that is too long, the
+    /// setting, or the ability a policy denied.
     /// None for a refusal of this crate's own, and for a thing a policy
     /// hid: an application may show a problem's detail, and that of a
     /// thing hidden is the one of a thing that is not there.
@@ -394,7 +402,7 @@ impl SignInRefusal {
             Self::Passkey { reason } => Some(reason.name()),
             Self::Link { reason } => Some(reason.name()),
             Self::Store { failed } => Some(failed.name()),
-            Self::Setting { what } => Some(*what),
+            Self::Overfull { what } | Self::Setting { what } => Some(*what),
             Self::Forbidden { ability } => Some(*ability),
             _ => None,
         }

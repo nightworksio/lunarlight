@@ -307,6 +307,7 @@ impl AccessKeys {
     {
         let kv = ports.kv;
         if let By::Session(session) = &maker.by {
+            session.kept_at()?;
             session.signed_in_within(ports.clock, self.fresh)?;
         }
         let created = whole_second(ports.clock.now());

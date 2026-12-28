@@ -30,6 +30,11 @@ pub(crate) fn key() -> SharedKey {
     SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
 }
 
+/// A key a cookie or a secret is sealed under, each byte `byte`.
+pub(crate) fn shared(byte: u8) -> SharedKey {
+    SharedKey::new(Secret::new(vec![byte; 32])).unwrap()
+}
+
 /// The second every test starts at.
 pub(crate) const NOW: i64 = 1_800_000_000;
 

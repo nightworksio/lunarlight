@@ -13,7 +13,7 @@ use crate::testing::{Ports, carrying, run, written};
 
 /// The device authorization endpoint's codes, which last fifteen
 /// minutes and are asked after every five seconds.
-fn codes() -> lunarlight_http::Response {
+pub(crate) fn codes() -> lunarlight_http::Response {
     let codes = New::Object(vec![
         ("device_code", New::String("device-1")),
         ("user_code", New::String("WDJB-MJHT")),
@@ -32,7 +32,7 @@ fn codes() -> lunarlight_http::Response {
 }
 
 /// The token endpoint's answer that the person has not answered yet.
-fn pending() -> lunarlight_http::Response {
+pub(crate) fn pending() -> lunarlight_http::Response {
     answer(400, r#"{"error":"authorization_pending"}"#)
 }
 

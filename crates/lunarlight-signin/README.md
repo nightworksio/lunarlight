@@ -105,6 +105,10 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
   ID token checked by `lunarlight-webhook`'s rules, with the provider's
   keys handed over or kept by `lunarlight-oauth`; a device's sign-in
   (RFC 8628); and a token revoked once the person signs out.
+- `IrrevocableSessions` and `ReplayableProvider`: a session and a
+  sign-in at a provider that the browser's own cookie holds, sealed under
+  the application's `CookieKeys`, for an application whose store promises
+  no current read. Each is named for what is lost.
 - `Passkeys`: registration and sign-in by passkey through
   `lunarlight-webauthn`, each ceremony kept in the store and answered
   once.
@@ -292,6 +296,44 @@ async fn admitted(headers: &HeaderMap) {
     drop(Sessions::new().load(&kv, &clock, headers).await);
 }
 ```
+
+## Without such a store
+
+An application that has no such store signs people in at a provider all the
+same, by a `ReplayableProvider`, and keeps them signed in by
+`IrrevocableSessions`. What each would keep is sealed in a cookie: the
+browser that carries it cannot read it or change it, and it opens for this
+application, this purpose and this provider alone.
+
+What holds as it does over a store: a session's time, counted from its
+sign-in; its form's token, so `Csrf` judges it alike; the state, the PKCE
+verifier and the nonce of a sign-in, so that one begun in another browser is
+not finished in this one; and the time a sign-in lasts.
+
+What does not, as nothing remembers it:
+
+| Over a store | In a cookie |
+|---|---|
+| a session is ended by a sign-out | the browser's cookie is taken away, and a copy of it signs in until its time is up |
+| all of a subject's are ended at once, as a reset does | none is, but everybody's by replacing the key |
+| a session ends where it is left unused | it ends at its time alone, an hour unless the application says and a day at most |
+| a session is begun again under a new id | the older cookie stays good beside the new one |
+| the browser's answer is taken once | it may be sent again, and the provider refuses the code it redeemed |
+| a device's page asks as often as the provider allows | a page that sends an older cookie again asks sooner |
+| a subject with a second factor is asked for it | nobody knows of one: whoever begins the session asks |
+
+So take the store where there is one. A password, a link, a passkey, a
+second factor and an access key are each kept in it, and none of them has a
+form without.
+
+A cookie holds 4,096 bytes with its name and its attributes, and a browser
+lets go of a longer one with no word of it. One that would be longer is
+refused as `SignInRefusal::Overfull`, and nobody is told that they are
+signed in.
+
+To replace the key, name the old one with `CookieKeys::sealed_before` for
+as long as a session lasts, and then no more. Where the old key leaked, do
+not name it: whoever has it writes a session of anybody.
 
 ## What is kept, and where
 

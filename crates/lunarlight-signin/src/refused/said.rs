@@ -471,6 +471,17 @@ pub(crate) const UNRANDOM: Said = Said {
     ],
 };
 
+pub(crate) const OVERFULL: Said = Said {
+    kind: "overfull",
+    status: StatusCode::INTERNAL_SERVER_ERROR,
+    sentence: Some(messages::refused_overfull),
+    explained: [
+        messages::explained_overfull_what,
+        messages::faulted,
+        messages::explained_setting_todo,
+    ],
+};
+
 pub(crate) const SETTING: Said = Said {
     kind: "setting",
     status: StatusCode::INTERNAL_SERVER_ERROR,

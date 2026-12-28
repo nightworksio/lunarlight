@@ -37,7 +37,7 @@ use std::fmt;
 use std::time::Duration;
 
 use http::{HeaderMap, Response};
-use lunarlight_clock::{Clock, whole_second, whole_seconds};
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
 use lunarlight_rand::Random;
@@ -52,7 +52,12 @@ use crate::kind;
 use crate::proven::{Proven, Proving};
 use crate::refused::{SignInRefusal, stored};
 
+mod held;
+mod irrevocable;
 mod renewed;
+
+pub use held::Session;
+pub use irrevocable::{IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_LASTS};
 
 /// The session cookie's name unless the application names another: with
 /// the `__Host-` prefix, which a browser takes only from this host, over
@@ -425,7 +430,7 @@ impl Sessions {
     where
         K: Kv + Current + ?Sized,
     {
-        let kept = kept::read(kv, &session.key).await?;
+        let kept = kept::read(kv, session.kept_at()?).await?;
         Ok(kept.is_some_and(|stamped| Kept::read(&stamped.value).is_some()))
     }
 
@@ -599,7 +604,8 @@ impl Sessions {
         kv: &K,
         session: &Session,
     ) -> Result<SetCookie, SignInRefusal> {
-        self.ended_from(kv, session.key.clone(), None).await?;
+        let key = session.kept_at()?.to_vec();
+        self.ended_from(kv, key, None).await?;
         self.cleared()
     }
 
@@ -761,93 +767,13 @@ impl Sessions {
             epoch,
             created,
             seen: now,
+            holds: None,
         };
         kept::put(kv, &session.key, Kept::of(&session, now).written()).await?;
         let value = Secret::new(id.expose().to_owned());
         let lasting = self.limits.left(created, now);
         let cookie = self.jar.issued(value, lasting, WHAT)?;
         Ok(Started { session, cookie })
-    }
-}
-
-/// A session a request carries, as the store keeps it: whose it is, its
-/// form's token, and when it was begun and last used.
-///
-/// Its `Debug` shows its subject and its times, which are the
-/// application's ids and no secret, and neither its key nor its token.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Session {
-    key: Vec<String>,
-    subject: String,
-    csrf: FormToken,
-    epoch: i64,
-    created: i64,
-    seen: i64,
-}
-
-impl Session {
-    /// Whose it is: the application's id of whoever signed in.
-    #[must_use]
-    pub fn subject(&self) -> &str {
-        &self.subject
-    }
-
-    /// The token its forms carry, which a request that says nothing of
-    /// where it was sent from has to carry back: written into a form's
-    /// hidden field, or a header a page's script sends.
-    #[must_use]
-    pub const fn csrf(&self) -> &FormToken {
-        &self.csrf
-    }
-
-    /// The number of its subject's sessions it was begun under, as
-    /// [`Sessions::under`] reads it: what an access key made in it keeps, to
-    /// end with it.
-    #[cfg(feature = "access-key")]
-    pub(crate) const fn under(&self) -> i64 {
-        self.epoch
-    }
-
-    /// When it was begun, at sign-in, in seconds since 1970.
-    #[must_use]
-    pub const fn created(&self) -> i64 {
-        self.created
-    }
-
-    /// That its holder signed in less than `within` ago, by the time `clock`
-    /// reads: for a change to what their account is proven by, or to where
-    /// they are reached, which a session somebody else took is not to make
-    /// (OWASP's ASVS 5.0, 7.5.1).
-    ///
-    /// # Errors
-    ///
-    /// [`SignInRefusal::NotFresh`] where they did not.
-    pub fn signed_in_within<C>(&self, clock: &C, within: Duration) -> Result<(), SignInRefusal>
-    where
-        C: Clock + ?Sized,
-    {
-        let since = whole_second(clock.now()).saturating_sub(self.created);
-        if since < whole_seconds(within) {
-            Ok(())
-        } else {
-            Err(SignInRefusal::NotFresh)
-        }
-    }
-
-    /// When it was last written as used, in seconds since 1970.
-    #[must_use]
-    pub const fn seen(&self) -> i64 {
-        self.seen
-    }
-}
-
-impl fmt::Debug for Session {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Session")
-            .field("subject", &self.subject)
-            .field("created", &self.created)
-            .field("seen", &self.seen)
-            .finish_non_exhaustive()
     }
 }
 
@@ -981,6 +907,7 @@ impl Kept {
             epoch: self.epoch,
             created: self.created,
             seen: self.seen,
+            holds: None,
         }
     }
 }

@@ -142,6 +142,23 @@ impl Jar {
     }
 }
 
+/// `response`, setting `cookie` beside those it sets already: for a cookie
+/// that is answered alone, such as the one that takes a sign-in's away
+/// (`SignedIn::cleared`), a session's after a
+/// sign-out ([`Sessions::sign_out`](crate::Sessions::sign_out)) or a device's
+/// page's.
+///
+/// Its header is marked sensitive, so that a host that logs headers leaves
+/// it out.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Setting`] where the cookie cannot be written as a header's
+/// value, which none this crate makes is.
+pub fn set_cookie<B>(response: &mut Response<B>, cookie: &SetCookie) -> Result<(), SignInRefusal> {
+    set(response, cookie, "cookie")
+}
+
 /// `response`, with `cookie` set in a `Set-Cookie` of its own, marked
 /// sensitive so that a host that logs headers leaves it out.
 ///

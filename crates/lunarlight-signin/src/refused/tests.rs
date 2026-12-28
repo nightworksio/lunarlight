@@ -85,6 +85,9 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
             failed: FailedKind::Unavailable,
         },
         SignInRefusal::Unrandom,
+        SignInRefusal::Overfull {
+            what: "session's cookie",
+        },
         SignInRefusal::Setting {
             what: "session's cookie",
         },
@@ -251,6 +254,11 @@ const EXPECTED: &[(&str, u16, &str)] = &[
     ),
     ("unrandom", 503, "the host gave no random bytes"),
     (
+        "overfull",
+        500,
+        "what a cookie is to hold is longer than a browser keeps",
+    ),
+    (
         "setting",
         500,
         "the application's setting of the session's cookie cannot be used",
@@ -292,6 +300,7 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
             ("link", "already_used"),
             ("forbidden", "note.edit"),
             ("store", "unavailable"),
+            ("overfull", "session's cookie"),
             ("setting", "session's cookie"),
         ]
     );
@@ -468,7 +477,8 @@ fn a_refusal_is_a_message_in_its_sentence_and_its_explanation() {
         let explained = refusal.explained();
         let texts = explained.each_ref().map(Sentence::english);
         assert_eq!(texts, refusal.explanation(), "{kind}");
-        assert_eq!(texts[1] == FAULTED, kind == "setting", "{kind}");
+        let faulted = ["overfull", "setting"].contains(&kind);
+        assert_eq!(texts[1] == FAULTED, faulted, "{kind}");
         assert!(texts.iter().all(|text| text.ends_with('.')), "{kind}");
         for sentence in &explained {
             assert!(sentence.said().id().starts_with("signin."), "{kind}");

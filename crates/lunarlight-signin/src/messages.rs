@@ -180,6 +180,11 @@ pub(crate) const fn refused_unrandom() -> Sentence<'static> {
     Sentence::plain("signin.refused.unrandom", "the host gave no random bytes")
 }
 
+/// A browser keeps no cookie longer than a few thousand characters.
+pub(crate) const fn refused_overfull() -> Sentence<'static> {
+    Sentence::plain("signin.refused.overfull", "what a cookie is to hold is longer than a browser keeps")
+}
+
 /// An access key is a secret text a person makes for a program that acts for them.
 #[cfg(feature = "access-key")]
 pub(crate) const fn refused_access_key() -> Sentence<'static> {
@@ -506,6 +511,11 @@ pub(crate) const fn explained_store_what() -> Sentence<'static> {
 /// The host is the machine or the platform the application runs on.
 pub(crate) const fn explained_unrandom_what() -> Sentence<'static> {
     Sentence::plain("signin.explained.unrandom.what", "The application could not draw a random value.")
+}
+
+/// A browser keeps no cookie longer than a few thousand characters.
+pub(crate) const fn explained_overfull_what() -> Sentence<'static> {
+    Sentence::plain("signin.explained.overfull.what", "The sign-in is too long for the browser to keep.")
 }
 
 /// Whoever runs the application set it up wrongly.

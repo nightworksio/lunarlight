@@ -23,6 +23,8 @@ use crate::cookie::{Jar, Presented};
 use crate::link::Link;
 use crate::refused::SignInRefusal;
 
+#[cfg(feature = "oauth")]
+mod carried;
 mod held;
 
 pub(crate) use held::Held;

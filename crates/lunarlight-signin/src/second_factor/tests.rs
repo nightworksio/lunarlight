@@ -9,7 +9,8 @@ use super::*;
 use crate::account::Unkept;
 use crate::contacts::Contact;
 use crate::testing::{
-    Crowded, NOW, Ports, Reached, Recorded, carrying, headers, keys, loaded, proven, run, written,
+    Crowded, NOW, Ports, Reached, Recorded, carrying, headers, keys, loaded, proven, run,
+    shared as key, written,
 };
 
 mod enrolling;
@@ -29,11 +30,6 @@ const STEP: u64 = 60_000_000;
 const DOWN: SignInRefusal = SignInRefusal::Store {
     failed: FailedKind::Unavailable,
 };
-
-/// A key of 32 bytes to seal under.
-fn key(byte: u8) -> SharedKey {
-    SharedKey::new(Secret::new(vec![byte; 32])).unwrap()
-}
 
 /// `text` as a person typed it.
 fn typed(text: &str) -> Secret<String> {

@@ -1,10 +1,13 @@
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::account::Unkept;
+use crate::sealed::CookieKeys;
+use crate::session::IrrevocableSessions;
 use crate::testing::{
-    Counting, Crowded, NOW, Ports, Reached, Recorded, begun, headers, keys, run, session,
+    Counting, Crowded, NOW, Ports, Reached, Recorded, begun, headers, keys, run, session, shared,
 };
 
 /// The account most tests make keys for.
@@ -436,6 +439,19 @@ fn a_key_is_made_within_its_bounds() {
     let refused = made(&short, &held, &ada(), &lasting(DAY + second));
     let reason = Unmade::Lasts;
     assert_eq!(refused.unwrap_err(), SignInRefusal::Unmade { reason });
+}
+
+#[test]
+fn a_key_is_made_in_no_session_its_cookie_alone_holds() {
+    let held = Ports::seeded(1);
+    let sealer = RustCrypto::new(FakeRandom::seeded(2));
+    let sessions = IrrevocableSessions::new(CookieKeys::new(shared(1)).unwrap());
+    let started = run(sessions.start(&sealer, &held.random, &held.clock, ADA, None)).unwrap();
+    let maker = Maker::signed_in(started.session(), ["notes:read"]);
+    // It would stand under a number the session was never begun under.
+    let refused = made(&access_keys(), &held, &maker, &reading()).unwrap_err();
+    assert_eq!(refused.kind(), "setting");
+    assert_eq!(keys(&held, &["auth"]), Vec::<Vec<String>>::new());
 }
 
 #[test]
