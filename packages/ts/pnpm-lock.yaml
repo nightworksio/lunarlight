@@ -842,6 +842,9 @@ importers:
       '@nightworksio/lunarlight-json':
         specifier: workspace:^
         version: link:../json
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-schema':
         specifier: workspace:^
         version: link:../schema

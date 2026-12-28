@@ -33,6 +33,7 @@
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^",
     "@nightworksio/lunarlight-schema": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^",
     "@nightworksio/lunarlight-sse": "workspace:^"

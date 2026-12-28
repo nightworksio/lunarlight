@@ -356,8 +356,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'mail/vendors': 12_500,
     // A session with its lists, its calls and what it writes of a tool's result, the lines of
     // stdio, and streamable HTTP's gate, ids and stream; JSON-RPC is `json`'s, a schema's check
-    // `schema`'s, a media type `http`'s and an event's frame `sse`'s.
-    mcp: 12_000,
+    // `schema`'s, a media type `http`'s and an event's frame `sse`'s. Raised for the id and the
+    // arguments of what each refusal says.
+    mcp: 12_700,
     // Two maps merged by their keys with the judge of values of JSON, and two texts by their
     // lines: the shortest difference of each side from the base, the two woven into parts, and a
     // conflict written between markers; the order of the keys and a limit's count are `bytes`'.

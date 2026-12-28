@@ -38,6 +38,7 @@ test('each reason has its own name and its own sentence', () => {
         const error = new McpError(reason);
         expect(error.kind).toBe(reason);
         expect(error.message).toBe(says);
+        expect(error.said.id).toBe(`mcp.reason.${reason}`);
         expect(saysOf(reason)).toBe(says);
         expect(error.detail).toBeUndefined();
         expect(error.status).toBe(statusOf(reason));
@@ -66,6 +67,7 @@ test('an error says its reason and the schema reader’s word', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('McpError');
     expect(error.detail).toBe('required');
+    expect(error.said.id).toBe('mcp.part.detail');
     expect(error.message).toBe('what the tool gave does not meet its output schema: required');
     expect(String(error)).toBe(
         'McpError: what the tool gave does not meet its output schema: required',
