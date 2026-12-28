@@ -3,8 +3,10 @@
 
 import { longerThan, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
 import { Glob, Options } from '@nightworksio/lunarlight-glob';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import { type Bump, MOST_TITLE_BYTES, bare } from './bump.ts';
+import * as messages from './messages.ts';
 
 /**
  * The most bytes of a pattern, in UTF-8: as many as the longest title that is read. A longer one
@@ -32,8 +34,10 @@ export type PatternKind = 'too_long' | 'unclosed' | 'unknown' | 'repeated' | 'no
  * Why a text is not a bump pattern. It holds no more of the pattern than the name of a placeholder
  * it does not know or names twice: a pattern is a configuration's, not a stranger's.
  */
-export class PatternError extends Error {
+export class PatternError extends Error implements Says {
     override readonly name = 'PatternError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What is wrong, the same in every language. */
     readonly kind: PatternKind;
     /** The placeholder an `unknown` or a `repeated` refusal names, as written. */
@@ -41,25 +45,27 @@ export class PatternError extends Error {
 
     /** @internal */
     constructor(kind: PatternKind, placeholder?: string) {
-        super(said(kind, placeholder));
+        const message = says(kind, placeholder);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.placeholder = placeholder;
     }
 }
 
 /** What a refusal says, in the crate's words. */
-function said(kind: PatternKind, placeholder: string | undefined): string {
+function says(kind: PatternKind, placeholder: string | undefined): Message {
     switch (kind) {
         case 'too_long':
-            return `a bump pattern is longer than ${String(MOST_PATTERN_BYTES)} bytes`;
+            return messages.patternTooLong(MOST_PATTERN_BYTES);
         case 'unclosed':
-            return 'a bump pattern closes each {placeholder}';
+            return messages.patternUnclosed();
         case 'unknown':
-            return `a bump pattern names {package}, {from} and {to}, not {${String(placeholder)}}`;
+            return messages.patternUnknown(String(placeholder));
         case 'repeated':
-            return `a bump pattern names {${String(placeholder)}} once`;
+            return messages.patternRepeated(String(placeholder));
         case 'no_package':
-            return 'a bump pattern names the package as {package}';
+            return messages.patternNoPackage();
     }
 }
 

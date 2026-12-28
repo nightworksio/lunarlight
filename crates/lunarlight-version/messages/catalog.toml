@@ -10,3 +10,8 @@ explained = ["problem"]
 language = "rust"
 file = "src/messages.rs"
 groups = ["explained", "form", "pattern", "version"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/version/src/messages.ts"
+groups = ["pattern"]

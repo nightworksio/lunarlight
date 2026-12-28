@@ -1241,6 +1241,9 @@ importers:
       '@nightworksio/lunarlight-glob':
         specifier: workspace:^
         version: link:../glob
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   webauthn:
     dependencies:
