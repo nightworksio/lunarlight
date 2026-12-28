@@ -16,6 +16,8 @@ problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # What each expression written is matched by. Go reads `(?i)` with

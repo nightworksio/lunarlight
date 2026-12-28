@@ -898,6 +898,9 @@ in [L1 names](l1-names.md), the readers of archives in
   Behind the `problem` feature it explains itself as a `Problem`.
 - No vectors: what it answers is Rust's own syntax, which no other language
   reads. Its tests match texts with what it wrote.
+- What a refusal says is a message of the crate's catalog, in Go's words in
+  English, and `said()` its id. The part of the expression it quotes is
+  private in it.
 
 ## L1 `lunarlight-exposition` (Rust only)
 

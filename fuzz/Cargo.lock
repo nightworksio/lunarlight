@@ -1565,6 +1565,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-re2"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-redact"

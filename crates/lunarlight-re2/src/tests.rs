@@ -255,6 +255,8 @@ fn groups_and_flags_are_read_as_go_reads_them() {
     }
     assert!(refused("a)").starts_with("unexpected )"));
     assert!(refused("(a").starts_with("missing closing )"));
+    assert_eq!(refused("(?P<a"), "invalid named capture: `(?P<a`");
+    assert_eq!(refused("(?P<a-b>c)"), "invalid named capture: `(?P<a-b>`");
 }
 
 #[test]

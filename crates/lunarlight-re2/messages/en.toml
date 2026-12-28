@@ -1,0 +1,75 @@
+# Why a text is no regular expression, a way to write a pattern texts are matched
+# by. In English the words are those of the program most people know the syntax
+# from, by which they look a fault up.
+
+[group]
+note = "What is written is the part of the pattern it is about, as somebody wrote it."
+message = "missing closing ): `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[opened]
+note = "A ) ends a part of the pattern, and none is open here."
+message = "unexpected ): `)`"
+
+[nested]
+note = "A repetition operator is a mark such as * that says how often what is before it is repeated."
+message = "invalid nested repetition operator: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[argument]
+note = "A repetition operator is a mark such as * that says how often what is before it is repeated, and nothing is before this one."
+message = "missing argument to repetition operator: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[count]
+note = "The count is how often a part of the pattern is repeated, as in a{3}."
+message = "invalid repeat count: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[capture]
+note = "A capture is a part of the pattern that has a name, by which what it matched is found."
+message = "invalid named capture: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[perl]
+note = "Perl is the name of the language the syntax came from."
+message = "invalid or unsupported Perl syntax: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[trailing]
+note = "A backslash gives the character after it another meaning, and none is after this one."
+message = "trailing backslash at end of expression: ``"
+
+[escape]
+note = "An escape is a backslash with what is after it."
+message = "invalid escape sequence: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[bracket]
+note = "Brackets hold a list of characters, of which one is matched."
+message = "missing closing ]: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[class]
+note = "A character class is a list of characters, of which one is matched, and a range two of them with a hyphen between, as in a-z."
+message = "invalid character class range: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+[unicode]
+note = "A Unicode class is a name for many characters, such as all letters."
+message = "Unicode classes are not read: `{$written}`"
+arguments.written = { kind = "text", shown = "private", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unread]
+note = "A regular expression is a way to write a pattern texts are matched by."
+message = "The regular expression cannot be read."
+
+[explained.unmatched]
+note = "RE2 is the name of the syntax a regular expression is read in."
+message = "It is not in the syntax of RE2, so nothing was matched by it."
+
+[explained.mend]
+note = "The expression is a pattern somebody wrote. The detail is a sentence beside this one."
+message = "Mend the part of the expression the detail names."

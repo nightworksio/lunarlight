@@ -54,11 +54,16 @@
 // would panic in a debug build: each sum saturates, which cannot.
 #![deny(clippy::arithmetic_side_effects)]
 
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 
 use std::fmt;
 use std::fmt::Write as _;
+
+use lunarlight_said::Message;
 
 /// The most times Go lets a counted repetition repeat, and those within one
 /// another together.
@@ -102,7 +107,7 @@ pub fn rust(expression: &str) -> Result<String, Error> {
         unnamed: false,
         held: String::new(),
     };
-    parser.parse().map_err(|why| Error { why })?;
+    parser.parse()?;
     Ok(parser.out)
 }
 
@@ -113,10 +118,34 @@ pub fn rust(expression: &str) -> Result<String, Error> {
 /// a caller that logs the sentence says so by asking for it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Error {
-    why: String,
+    why: Why,
+    /// The part of the expression it is about, which the words quote.
+    written: String,
+}
+
+/// What of Go's words an error says.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Why {
+    Group,
+    Opened,
+    Nested,
+    Argument,
+    Count,
+    Capture,
+    Perl,
+    Trailing,
+    Escape,
+    Bracket,
+    Class,
+    Unicode,
 }
 
 impl Error {
+    /// The refusal of the part `written` of an expression, for `why`.
+    const fn of(why: Why, written: String) -> Self {
+        Self { why, written }
+    }
+
     /// The one kind of refusal there is: `not_re2`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -124,12 +153,28 @@ impl Error {
     }
 }
 
-/// Go's sentence, such as ``missing closing ]: `[a` ``.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.why)
+/// Go's sentences, such as ``missing closing ]: `[a` ``.
+impl Error {
+    fn message(&self) -> Message<'_> {
+        let written = self.written.as_str();
+        match self.why {
+            Why::Group => messages::group(written),
+            Why::Opened => messages::opened(),
+            Why::Nested => messages::nested(written),
+            Why::Argument => messages::argument(written),
+            Why::Count => messages::count(written),
+            Why::Capture => messages::capture(written),
+            Why::Perl => messages::perl(written),
+            Why::Trailing => messages::trailing(),
+            Why::Escape => messages::escape(written),
+            Why::Bracket => messages::bracket(written),
+            Why::Class => messages::class(written),
+            Why::Unicode => messages::unicode(written),
+        }
     }
 }
+
+lunarlight_said::says!(Error);
 
 /// Its kind alone: the sentence quotes the expression.
 impl fmt::Debug for Error {
@@ -174,7 +219,7 @@ impl Parser<'_> {
             .collect()
     }
 
-    fn parse(&mut self) -> Result<(), String> {
+    fn parse(&mut self) -> Result<(), Error> {
         // Each step goes past a character at least.
         for _ in 0..self.characters.len() {
             let Some(character) = self.get(self.at) else {
@@ -195,7 +240,7 @@ impl Parser<'_> {
                     let before = self
                         .open
                         .pop()
-                        .ok_or_else(|| "unexpected ): `)`".to_owned())?;
+                        .ok_or_else(|| Error::of(Why::Opened, String::new()))?;
                     self.out.push(')');
                     self.times = self.times.max(self.most);
                     self.most = before;
@@ -232,10 +277,7 @@ impl Parser<'_> {
         }
         self.release();
         if !self.open.is_empty() {
-            return Err(format!(
-                "missing closing ): `{}`",
-                self.quoted(0, self.characters.len())
-            ));
+            return Err(Error::of(Why::Group, self.quoted(0, self.characters.len())));
         }
         Ok(())
     }
@@ -256,7 +298,7 @@ impl Parser<'_> {
     }
 
     /// Whether `character`, at `self.at`, starts a repetition.
-    fn repeats(&self, character: char) -> Result<bool, String> {
+    fn repeats(&self, character: char) -> Result<bool, Error> {
         match character {
             '*' | '+' | '?' => Ok(true),
             '{' => Ok(self.counted()?.is_some()),
@@ -271,7 +313,7 @@ impl Parser<'_> {
 
     /// A repetition operator, from `self.at` up to `after`, and the `?`
     /// after it that makes it lazy. With it the item repeats `times` times.
-    fn repeat(&mut self, mut after: usize, times: u32) -> Result<(), String> {
+    fn repeat(&mut self, mut after: usize, times: u32) -> Result<(), Error> {
         if self.get(after) == Some('?') {
             after = after.saturating_add(1);
         }
@@ -279,17 +321,15 @@ impl Parser<'_> {
         match self.last {
             Last::Repeat(first) => {
                 let both = self.quoted(first, after);
-                return Err(format!("invalid nested repetition operator: `{both}`"));
+                return Err(Error::of(Why::Nested, both));
             }
             Last::Nothing => {
-                return Err(format!(
-                    "missing argument to repetition operator: `{written}`"
-                ));
+                return Err(Error::of(Why::Argument, written));
             }
             Last::Item => {}
         }
         if times > MOST_REPEAT {
-            return Err(format!("invalid repeat count: `{written}`"));
+            return Err(Error::of(Why::Count, written));
         }
         self.times = times;
         self.out.push_str(&written);
@@ -306,16 +346,13 @@ impl Parser<'_> {
     ///
     /// Where it repeats more than a thousand times, or its most is below its
     /// least, which Go refuses.
-    fn counted(&self) -> Result<Option<(usize, u32)>, String> {
+    fn counted(&self) -> Result<Option<(usize, u32)>, Error> {
         let Some((least, most, after)) = self.count() else {
             return Ok(None);
         };
         let past = |count: u32| count > MOST_REPEAT;
         if past(least) || most.is_some_and(|most| past(most) || most < least) {
-            return Err(format!(
-                "invalid repeat count: `{}`",
-                self.quoted(self.at, after)
-            ));
+            return Err(Error::of(Why::Count, self.quoted(self.at, after)));
         }
         let times = match most {
             // What is repeated no times is not there, whatever it repeats.
@@ -366,7 +403,7 @@ impl Parser<'_> {
     }
 
     /// A `(`: a group, a named group, or flags.
-    fn group(&mut self) -> Result<(), String> {
+    fn group(&mut self) -> Result<(), Error> {
         let from = self.at;
         if self.get(from.saturating_add(1)) != Some('?') {
             self.out.push('(');
@@ -389,12 +426,12 @@ impl Parser<'_> {
     }
 
     /// A named group, its name starting at `begin`.
-    fn named(&mut self, begin: usize) -> Result<(), String> {
+    fn named(&mut self, begin: usize) -> Result<(), Error> {
         let rest = self.characters.get(begin..).unwrap_or_default();
         let Some(length) = rest.iter().position(|character| *character == '>') else {
-            return Err(format!(
-                "invalid named capture: `{}`",
-                self.quoted(self.at, self.characters.len())
+            return Err(Error::of(
+                Why::Capture,
+                self.quoted(self.at, self.characters.len()),
             ));
         };
         let name: String = rest.get(..length).unwrap_or_default().iter().collect();
@@ -404,10 +441,7 @@ impl Parser<'_> {
                 .chars()
                 .all(|character| character.is_ascii_alphanumeric() || character == '_')
         {
-            return Err(format!(
-                "invalid named capture: `{}`",
-                self.quoted(self.at, end)
-            ));
+            return Err(Error::of(Why::Capture, self.quoted(self.at, end)));
         }
         let _ = write!(self.out, "(?P<{name}>");
         self.enter();
@@ -418,17 +452,14 @@ impl Parser<'_> {
     /// Flags, `(?i)`, or a group that sets them, `(?i:…)`, as Go's
     /// `parsePerlFlags` reads them: `i`, `m`, `s` and `U`, and after one
     /// `-` the flags to clear, at least one.
-    fn flags(&mut self) -> Result<(), String> {
+    fn flags(&mut self) -> Result<(), Error> {
         let mut set: Vec<char> = Vec::new();
         let mut cleared: Vec<char> = Vec::new();
         let mut clearing = false;
         let mut flagged = false;
         let mut at = self.at.saturating_add(2);
         let refused = |at: usize, parser: &Self| {
-            format!(
-                "invalid or unsupported Perl syntax: `{}`",
-                parser.quoted(parser.at, at.saturating_add(1))
-            )
+            Error::of(Why::Perl, parser.quoted(parser.at, at.saturating_add(1)))
         };
         loop {
             let Some(character) = self.get(at) else {
@@ -474,7 +505,7 @@ impl Parser<'_> {
     }
 
     /// A `\` outside a class.
-    fn escape(&mut self) -> Result<(), String> {
+    fn escape(&mut self) -> Result<(), Error> {
         let from = self.at;
         let after = from.saturating_add(2);
         let written = match self.get(from.saturating_add(1)) {
@@ -495,7 +526,7 @@ impl Parser<'_> {
                 self.quote(after);
                 Ok(())
             }
-            Some('p' | 'P') => Err(unicode(&self.quoted(from, after))),
+            Some('p' | 'P') => Err(unicode(self.quoted(from, after))),
             Some(group) if perl(group, false).is_some() => {
                 self.out.push_str(&perl(group, false).unwrap_or_default());
                 self.item();
@@ -533,12 +564,12 @@ impl Parser<'_> {
 
     /// The character the escape at `from` stands for, as Go's `parseEscape`
     /// reads one, and where it ends.
-    fn escaped(&self, from: usize) -> Result<(char, usize), String> {
+    fn escaped(&self, from: usize) -> Result<(char, usize), Error> {
         let Some(written) = self.get(from.saturating_add(1)) else {
-            return Err("trailing backslash at end of expression: ``".to_owned());
+            return Err(Error::of(Why::Trailing, String::new()));
         };
         let mut at = from.saturating_add(2);
-        let invalid = |to: usize| format!("invalid escape sequence: `{}`", self.quoted(from, to));
+        let invalid = |to: usize| Error::of(Why::Escape, self.quoted(from, to));
         let octal = |at: usize| self.get(at).and_then(|digit| digit.to_digit(8));
         let value = match written {
             '1'..='7' if octal(at).is_none() => return Err(invalid(at)),
@@ -603,7 +634,7 @@ impl Parser<'_> {
 
     /// A class from `self.at`, as Go's `parseClass` reads one, written as a
     /// Rust class whose every member is an escape.
-    fn class(&mut self) -> Result<String, String> {
+    fn class(&mut self) -> Result<String, Error> {
         let from = self.at;
         let mut at = from.saturating_add(1);
         let mut class = String::from("[");
@@ -611,17 +642,12 @@ impl Parser<'_> {
             class.push('^');
             at = at.saturating_add(1);
         }
-        let missing = |parser: &Self| {
-            format!(
-                "missing closing ]: `{}`",
-                parser.quoted(from, parser.characters.len())
-            )
-        };
+        let missing =
+            |parser: &Self| Error::of(Why::Bracket, parser.quoted(from, parser.characters.len()));
         let mut first = true;
-        loop {
-            let Some(character) = self.get(at) else {
-                return Err(missing(self));
-            };
+        // Each step goes past a character at least.
+        for _ in 0..self.characters.len() {
+            let Some(character) = self.get(at) else { break };
             if character == ']' && !first {
                 class.push(']');
                 self.at = at.saturating_add(1);
@@ -637,7 +663,7 @@ impl Parser<'_> {
             let next = self.get(at.saturating_add(1));
             if character == '\\' {
                 if let Some('p' | 'P') = next {
-                    return Err(unicode(&self.quoted(at, at.saturating_add(2))));
+                    return Err(unicode(self.quoted(at, at.saturating_add(2))));
                 }
                 if let Some(within) = next.and_then(|group| perl(group, true)) {
                     class.push_str(&within);
@@ -654,9 +680,9 @@ impl Parser<'_> {
                     .member(at.saturating_add(1))
                     .ok_or_else(|| missing(self))??;
                 if end < low {
-                    return Err(format!(
-                        "invalid character class range: `{}`",
-                        self.quoted(at.saturating_sub(1), after)
+                    return Err(Error::of(
+                        Why::Class,
+                        self.quoted(at.saturating_sub(1), after),
                     ));
                 }
                 high = end;
@@ -668,11 +694,12 @@ impl Parser<'_> {
                 push(&mut class, high);
             }
         }
+        Err(missing(self))
     }
 
     /// The POSIX class `[:name:]` at `at`, where it ends; `None` where no
     /// `:]` closes it, and its `[` is a member.
-    fn named_class(&mut self, at: usize) -> Result<Option<usize>, String> {
+    fn named_class(&mut self, at: usize) -> Result<Option<usize>, Error> {
         if self.unnamed {
             return Ok(None);
         }
@@ -693,16 +720,13 @@ impl Parser<'_> {
         if NAMED.contains(&bare) {
             Ok(Some(end))
         } else {
-            Err(format!(
-                "invalid character class range: `{}`",
-                self.quoted(at, end)
-            ))
+            Err(Error::of(Why::Class, self.quoted(at, end)))
         }
     }
 
     /// The member of a class at `at`, a character or an escape, and where it
     /// ends; `None` where the class ends first.
-    fn member(&self, at: usize) -> Option<Result<(char, usize), String>> {
+    fn member(&self, at: usize) -> Option<Result<(char, usize), Error>> {
         let character = self.get(at)?;
         Some(if character == '\\' {
             self.escaped(at)
@@ -713,8 +737,8 @@ impl Parser<'_> {
 }
 
 /// Why a Unicode class is not read.
-fn unicode(written: &str) -> String {
-    format!("Unicode classes are not read: `{written}`")
+fn unicode(written: String) -> Error {
+    Error::of(Why::Unicode, written)
 }
 
 /// The ASCII class of Go's Perl class `\group`, written to stand alone or,
@@ -750,6 +774,15 @@ fn literal(out: &mut String, character: char) {
 fn push(out: &mut String, character: char) {
     let _ = write!(out, "\\x{{{:X}}}", u32::from(character));
 }
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why an
+/// expression is not read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 #[cfg(test)]
 mod tests;
