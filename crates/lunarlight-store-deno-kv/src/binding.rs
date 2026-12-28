@@ -4,7 +4,9 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Object, TypeError, Uint8Array};
-use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{
+    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+};
 use lunarlight_store_js::{member, message};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -50,6 +52,11 @@ extern "C" {
 /// Deno holds a value of up to 64 KiB and refuses a larger one. A key or a value
 /// that another program put there, of another type than text and bytes, is refused
 /// when it is read.
+///
+/// Keys are listed and paged in Deno's order: that of their parts, each compared
+/// byte by byte as UTF-8. Deno hands over the value of each key it lists, so a page
+/// has the values of its own keys read by the host, and none of them is copied out
+/// of it.
 pub struct DenoKv {
     store: SendWrapper<Store>,
 }
@@ -96,6 +103,35 @@ impl DenoKv {
                 Ok(committed) => Ok(stamp(&committed)),
                 Err(thrown) if unheld(&thrown) => Ok(None),
                 Err(thrown) => Err(failed(thrown)),
+            }
+        })
+    }
+}
+
+impl DenoKv {
+    /// What `each` makes of every entry Deno lists for `selector`, in Deno's
+    /// order, and of no more than `most` of them where that is given.
+    fn listed<T: 'static>(
+        &self,
+        selector: Object,
+        most: Option<u32>,
+        each: fn(&JsValue) -> Result<T, StoreError>,
+    ) -> impl Future<Output = Result<Vec<T>, StoreError>> + Send + use<T> {
+        let store = self.store.clone();
+        let options = strong();
+        if let Some(most) = most {
+            let limit = object(&[("limit", &most.into())]);
+            Object::assign(&options, &limit);
+        }
+        SendWrapper::new(async move {
+            let entries = store.list(&selector, &options).map_err(failed)?;
+            let mut listed = Vec::new();
+            loop {
+                let next = entries.next().await.map_err(failed)?;
+                if member(&next, "done").is_truthy() {
+                    return Ok(listed);
+                }
+                listed.push(each(&member(&next, "value"))?);
             }
         })
     }
@@ -149,29 +185,59 @@ impl Kv for DenoKv {
         &self,
         prefix: &[String],
     ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        let store = self.store.clone();
-        let prefix = SendWrapper::new(parts(prefix));
-        SendWrapper::new(async move {
-            let entries = store
-                .list(&object(&[("prefix", &prefix)]), &strong())
-                .map_err(failed)?;
-            let mut pairs = Vec::new();
-            loop {
-                let next = entries.next().await.map_err(failed)?;
-                if member(&next, "done").is_truthy() {
-                    return Ok(pairs);
-                }
-                let entry = member(&next, "value");
-                let key = Array::from(&member(&entry, "key")).into_iter();
-                let key = key.map(|part| part.as_string()).collect::<Option<_>>();
-                pairs.push(Pair {
-                    key: key
-                        .ok_or_else(|| StoreError::refused("a key has a part that is no text"))?,
-                    value: value(&entry)?,
-                });
-            }
+        self.listed(under(prefix, None), None, |entry| {
+            let (key, value) = (key(entry)?, value(entry)?);
+            Ok(Pair { key, value })
         })
     }
+
+    /// Deno has no list of keys alone, so it reads the values too, and none is
+    /// looked at or copied out of it.
+    fn keys(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Vec<String>>, StoreError>> + Send {
+        self.listed(under(prefix, None), None, key)
+    }
+
+    /// Deno lists from the first key there can be after the cursor's, whether that
+    /// is still there or not, and one entry more than the page holds, which says
+    /// whether another page comes. So a page costs what it holds however many keys
+    /// lie under the prefix.
+    ///
+    /// Deno's own cursor stands for a key as well, in a text of its own, so a page
+    /// needs none of it: its place is the key, as in every other store.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let left = {
+            let after = after.as_ref().map(|cursor| cursor.under(prefix));
+            let selector = under(prefix, after.transpose()?);
+            let most = u32::try_from(size.get()).map_or(u32::MAX, |most| most.saturating_add(1));
+            self.listed(selector, Some(most), key)
+        };
+        Page::taken(prefix, left.await?, size)
+    }
+}
+
+/// What Deno lists: every key under `prefix` and longer than it, or those after
+/// the key `after` alone.
+///
+/// Deno lists from its start on, that key included. The first key after `after` is
+/// `after` and one part more, the first part there is, which is no bytes: Deno
+/// sorts bytes before text, so no key between the two is passed over, though
+/// another program put it there.
+fn under(prefix: &[String], after: Option<&[String]>) -> Object {
+    let prefix = parts(prefix);
+    let Some(after) = after else {
+        return object(&[("prefix", &prefix)]);
+    };
+    let start = parts(after);
+    start.push(&Uint8Array::new_with_length(0));
+    object(&[("prefix", &prefix), ("start", &start)])
 }
 
 /// What a read is asked with, so that it is not one Deno may answer late. It is
@@ -187,6 +253,13 @@ fn parts(key: &[String]) -> Array {
 /// The versionstamp of an entry or a commit, where it has one.
 fn stamp(of: &JsValue) -> Option<Versionstamp> {
     member(of, "versionstamp").as_string().map(Versionstamp)
+}
+
+/// The key of an entry.
+fn key(entry: &JsValue) -> Result<Vec<String>, StoreError> {
+    let key = Array::from(&member(entry, "key")).into_iter();
+    let key = key.map(|part| part.as_string()).collect::<Option<_>>();
+    key.ok_or_else(|| StoreError::refused("a key has a part that is no text"))
 }
 
 /// The bytes of an entry.

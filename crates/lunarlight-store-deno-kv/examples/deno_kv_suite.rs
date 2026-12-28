@@ -3,9 +3,12 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod suite {
-    use lunarlight_store::{Kv as _, StoreError, Versionstamp};
+    use js_sys::Function;
+    use lunarlight_store::{Cursor, Kv as _, PageSize, StoreError, Versionstamp};
     use lunarlight_store_deno_kv::DenoKv;
-    use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+    use lunarlight_testkit::conformance::{
+        kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+    };
     use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
 
@@ -28,6 +31,36 @@ mod suite {
             }
         }
         said(ran)
+    }
+
+    /// Whether a page of `opened` reads no more than itself, by `handed`,
+    /// which answers as text how many entries the lists of `opened` have
+    /// handed over: `alone`, or why not.
+    #[wasm_bindgen]
+    pub async fn pages(opened: JsValue, handed: Function) -> String {
+        let kv = DenoKv::new(opened);
+        let read = || {
+            let handed = handed.call0(&JsValue::NULL).ok();
+            let handed = handed.and_then(|handed| handed.as_string());
+            handed.and_then(|handed| handed.parse().ok()).unwrap_or(0)
+        };
+        match reads_a_page_alone(&kv, read).await {
+            Ok(()) => "alone".to_owned(),
+            Err(failed) => failed.to_string(),
+        }
+    }
+
+    /// What a page of the keys under `["apart"]` says from after
+    /// `["apart", "a"]` on.
+    #[wasm_bindgen]
+    pub async fn paged_on(opened: JsValue) -> String {
+        let (kv, prefix) = (DenoKv::new(opened), ["apart".to_owned()]);
+        let cursor = Cursor::after(&prefix, &["apart".to_owned(), "a".to_owned()]);
+        let (Ok(cursor), Ok(size)) = (cursor, PageSize::new(1)) else {
+            return "no cursor".to_owned();
+        };
+        let page = kv.page(&prefix, Some(cursor), size).await;
+        format!("{:?}", page.map(|page| page.keys))
     }
 
     /// Whether the versionstamp of a key, in upper case, is held: answers
@@ -70,7 +103,8 @@ mod suite {
     }
 
     /// What is said of a value that is larger than Deno holds, and of one that is
-    /// no bytes, at `["other"]`.
+    /// no bytes, at `["other"]`, as it is read, listed, and passed over by its key
+    /// alone.
     #[wasm_bindgen]
     pub async fn refusals(opened: JsValue) -> Vec<String> {
         let kv = DenoKv::new(opened);
@@ -82,6 +116,7 @@ mod suite {
             told(large.await.err()),
             told(kv.get(&key).await.err()),
             told(kv.list(&[]).await.err()),
+            told(kv.keys(&[]).await.err()),
         ]
     }
 }
