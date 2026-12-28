@@ -279,6 +279,72 @@ if [[ "$3" == run ]]; then echo "Done 5 runs in 1 second(s)"; fi
         self.assertEqual(self.ran("--shard", "3/4", "--list"), (0, ""))
 
 
+class Finds(unittest.TestCase):
+    """fuzz.sh in a project of one target, whose cargo leaves the inputs a
+    test names on its first run, and ends as the test says on each."""
+
+    CARGO = """#!/usr/bin/env bash
+if [[ "$3" != run ]]; then exit 0; fi
+for argument in "$@"; do
+  if [[ "$argument" == fuzz/artifacts/* ]]; then echo "$argument" > again-ran; exit "$SECOND"; fi
+done
+mkdir -p fuzz/artifacts/a
+for name in $LEFT; do echo input > "fuzz/artifacts/a/$name"; done
+echo "panicked at x.rs:1:2:"
+exit "$FIRST"
+"""
+
+    def ran(self, *arguments: str, left: str = "crash-1", first: int = 77, second: int = 77) -> tuple[int, str, dict]:
+        """The exit status, what was said, and the files kept."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "fuzz").mkdir()
+            (root / "fuzz/Cargo.toml").write_text('[[bin]]\nname = "a"\n')
+            (root / "bin").mkdir()
+            for name, text in (("cargo", self.CARGO), ("rustc", "#!/usr/bin/env bash\necho 'host: here'\n")):
+                (root / "bin" / name).write_text(text)
+                (root / "bin" / name).chmod(0o755)
+            environment = {**os.environ, "FUZZ_ROOT": directory, "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
+                           "LEFT": left, "FIRST": str(first), "SECOND": str(second)}
+            environment.pop("GITHUB_STEP_SUMMARY", None)
+            run = subprocess.run(["bash", str(SCRIPT), "5", *arguments], capture_output=True, text=True, check=False,
+                                 env=environment)
+            kept = {str(file.relative_to(root / "finds")): file.read_text()
+                    for file in (root / "finds").rglob("*") if file.is_file()}
+            return run.returncode, run.stdout, kept
+
+    def test_a_find_is_kept_and_fails_nothing_where_an_issue_tells_of_it(self):
+        status, said, kept = self.ran("--finds", "finds", left="crash-1 slow-unit-0")
+        self.assertEqual(status, 0, said)
+        self.assertIn("::warning::fuzz: a found an input, which an issue tells of\n", said)
+        self.assertEqual(kept, {"a/crash-1": "input\n", "a/log": "panicked at x.rs:1:2:\n", "a/again": "yes\n"})
+
+    def test_a_find_fails_every_other_run(self):
+        status, said, kept = self.ran()
+        self.assertEqual((status, kept), (1, {}))
+        self.assertIn("::error::fuzz: a found an input, which is in fuzz/artifacts\n", said)
+
+    def test_a_crash_that_does_not_come_again_is_kept_and_a_run_too_long_is_not(self):
+        status, _, kept = self.ran("--finds", "finds", second=0)
+        self.assertEqual((status, kept["a/again"]), (0, "no\n"))
+        status, said, kept = self.ran("--finds", "finds", left="timeout-1", second=0)
+        self.assertEqual((status, kept), (0, {}))
+        self.assertIn("::warning::fuzz: a took too long over an input once, and not when it was run again\n", said)
+        self.assertEqual(self.ran("--finds", "finds", left="timeout-1")[2]["a/again"], "yes\n")
+
+    def test_a_target_that_broke_with_no_input_fails_the_run_all_the_same(self):
+        for left in ("", "slow-unit-0"):
+            with self.subTest(left=left):
+                status, said, kept = self.ran("--finds", "finds", left=left)
+                self.assertEqual((status, kept), (1, {}))
+                self.assertIn("::error::fuzz: a ", said)
+        # So does one that ran no input at all.
+        self.assertEqual(self.ran("--finds", "finds", left="", first=0)[0], 1)
+
+    def test_a_find_that_cannot_be_kept_fails_the_run(self):
+        self.assertEqual(self.ran("--finds", "bin/cargo")[0], 1)
+
+
 class Night(unittest.TestCase):
     # What building a shard's targets is given: the slowest shard of run
     # 52295255721 took under eight minutes.
@@ -286,10 +352,11 @@ class Night(unittest.TestCase):
 
     def setUp(self):
         workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
-        self.job = workflow.split("\n  fuzz:\n", 1)[1].split("\n  changed:\n", 1)[0]
+        self.job = workflow.split("\n  fuzz:\n", 1)[1].split("\n  finds:\n", 1)[0]
         self.shards = len(re.search(r"shard: \[([0-9, ]+)\]", self.job).group(1).split(","))
         self.seconds, self.within = map(int, re.search(
-            r'fuzz\.sh (\d+) --shard "\$\{SHARD\}/\$\{SHARDS\}" --within (\d+) --whole\n', self.job).groups())
+            r'fuzz\.sh (\d+) --shard "\$\{SHARD\}/\$\{SHARDS\}" --within (\d+) --whole '
+            r'\$\{FINDS:\+--finds "\$FINDS"\}\n', self.job).groups())
 
     def test_every_target_is_one_shard_s(self):
         dealt = [asked("--shard", f"{shard}/{self.shards}", "--list").stdout.split() for shard in range(self.shards)]

@@ -20,7 +20,7 @@
 # unset, which is the machine's own; CI names the day nightly.sh pins.
 #
 # usage: fuzz.sh [<seconds>] [--shard <index>/<count>] [--since <commit>] [--within <seconds>]
-#                [--whole] [--list]
+#                [--whole] [--finds <directory>] [--list]
 #   --within is a deadline that many seconds after the script starts, which
 #   building the targets counts against. What is left after the build is
 #   shared among the targets not yet run, each time one is to start: each
@@ -33,6 +33,12 @@
 #   --whole is that nightly run's: each target runs for all of <seconds> or
 #   is not started, and one the deadline did not reach fails the run, since
 #   no later run would take it.
+#   --finds is that run's too, whose finds no change brought: a target that
+#   found an input fails nothing, and what night_finds.py opens an issue from
+#   is kept in <directory>/<target>: the input, `log`, what the run said, and
+#   `again`, whether the input failed when it was run a second time, alone.
+#   An input that took too long the first time alone is a slow machine's, and
+#   is only named. Whatever else goes wrong fails the run as ever.
 #   --shard takes the targets whose place in the list, from 0, is index
 #   modulo count. --since takes the targets of what changed since a commit:
 #   a source of a target of its prefix (a module they share among them), a
@@ -211,6 +217,7 @@ fi
 chosen="$(targets)"
 within=""
 whole=""
+finds=""
 list=""
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
@@ -235,6 +242,10 @@ while [[ "$#" -gt 0 ]]; do
     --whole)
       whole=whole
       shift
+      ;;
+    --finds)
+      finds="${2:?fuzz: --finds takes a directory}"
+      shift 2
       ;;
     --list)
       list=list
@@ -294,6 +305,37 @@ found() {
   fi
 }
 
+# The inputs a target failed on that are left, one to a line. A slow unit is
+# one libFuzzer kept for being slow, and went on from.
+inputs() {
+  local target="$1"
+  if [[ -d "fuzz/artifacts/${target}" ]]; then
+    find "fuzz/artifacts/${target}" -type f ! -name 'slow-unit-*' | LC_ALL=C sort
+  fi
+}
+
+# Keeps the input a target failed on for night_finds.py, once it was run
+# again, and says what came of it. It fails, and says nothing, where there is
+# no such input or it cannot be kept.
+keep() {
+  local target="$1" before="$2" input again=0
+  input="$(LC_ALL=C comm -13 <(printf '%s\n' "$before") <(inputs "$target") | head -1)"
+  if [[ -z "$input" ]]; then
+    return 1
+  fi
+  limited "$fewest" cargo "+${toolchain}" fuzz run --fuzz-dir fuzz --target "$host" "$target" "$input" -- \
+    "-timeout=${slowest}" </dev/null >/dev/null 2>&1 || again="$?"
+  if [[ "$again" -eq 0 && "$(basename "$input")" == timeout-* ]]; then
+    echo "took too long over an input once, and not when it was run again"
+    return
+  fi
+  if [[ "$again" -eq 0 ]]; then again=no; else again=yes; fi
+  # Where it is called, a command that fails does not end the script.
+  mkdir -p "${finds}/${target}" && cp "$input" "${finds}/${target}/" && cp "$log" "${finds}/${target}/log" \
+    && echo "$again" > "${finds}/${target}/again" || return 1
+  echo "found an input, which an issue tells of"
+}
+
 # Each run under an outer limit of the most it can take, where the system
 # has `timeout`; it signals the run's whole process group, the target
 # cargo started included.
@@ -329,12 +371,18 @@ while IFS= read -r target; do
     options+=("-dict=${dictionary}")
   fi
   before="$(found "$target")"
+  had="$(inputs "$target")"
   echo "fuzz: ${target} for ${each} s"
   status=0
   limited "$each" cargo "+${toolchain}" fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
   after="$(found "$target")"
   answer="$(result "$status" "$((after - before))" < "$log")"
   runs="${answer%%$'\t'*}" said="${answer#*$'\t'}"
+  if [[ -n "$finds" ]] && told="$(keep "$target" "$had")"; then
+    summary+=("| \`${target}\` | ${each} | ${runs} | ${told} |")
+    echo "::warning::fuzz: ${target} ${told}"
+    continue
+  fi
   summary+=("| \`${target}\` | ${each} | ${runs} | ${said} |")
   if [[ "$said" != held ]]; then
     echo "::error::fuzz: ${target} ${said}"

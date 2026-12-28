@@ -9,6 +9,7 @@
 /packages/ts/*/test/rust/probe/target/
 /fuzz/corpus/
 /fuzz/artifacts/
+/fuzz/finds/
 /mutants.out*/
 /lcov.info
 /coverage.txt

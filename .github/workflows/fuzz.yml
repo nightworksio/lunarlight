@@ -1,7 +1,10 @@
 # Every fuzz target, for two minutes each, every night, dealt over six jobs.
 # A night starts from the inputs the nights before kept, so the nights add
 # up: each shard uploads its targets' corpus as an artifact, which corpus.sh
-# fetches.
+# fetches. An input a night finds is no fault of a commit, so it leaves the
+# night green and opens an issue labelled `night-find`, which holds the
+# release train (night_finds.py). Whatever else fails a target, or a target
+# the time did not reach, is red.
 # A pull request and a push to main run the targets of what they changed
 # for a minute each, from the newest inputs the nights kept, but a push that
 # lands the very commit a pull request's run passed on, whose targets that run
@@ -88,16 +91,28 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
+          # A run started by hand on another branch opens no issue, so what
+          # it finds fails it.
+          FINDS: ${{ github.ref == 'refs/heads/main' && 'fuzz/finds' || '' }}
         run: |
           FUZZ_TOOLCHAIN="$(.github/scripts/nightly.sh)"
           export FUZZ_TOOLCHAIN
-          .github/scripts/fuzz.sh 120 --shard "${SHARD}/${SHARDS}" --within 4500 --whole
-      - if: failure()
+          .github/scripts/fuzz.sh 120 --shard "${SHARD}/${SHARDS}" --within 4500 --whole ${FINDS:+--finds "$FINDS"}
+      - if: ${{ !cancelled() }}
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-artifacts-${{ matrix.shard }}
           path: fuzz/artifacts
+          if-no-files-found: ignore
+          retention-days: 30
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-finds-${{ matrix.shard }}
+          path: fuzz/finds
+          if-no-files-found: ignore
           retention-days: 30
       # Kept whether or not a target failed: what the others learned is the
       # next night's start all the same.
@@ -111,6 +126,31 @@ jobs:
           retention-days: 90
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         timeout-minutes: 5
+
+  # An issue for each crash the shards found, whatever else became of them.
+  # It alone may write an issue, and it builds and runs nothing that was
+  # found: night_finds.py says how what an input holds is kept from being
+  # read as markup or by a shell.
+  finds:
+    needs: fuzz
+    if: ${{ !cancelled() && github.event_name != 'push' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: fuzz-finds-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/finds
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/night_finds.py "${RUNNER_TEMP}/finds"
 
   # The targets a change reaches (fuzz.sh names the rule), against a pull
   # request's base or the commit main was at before a push, or the parent
