@@ -2211,6 +2211,7 @@ dependencies = [
 name = "lunarlight-cbor"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",
@@ -2992,6 +2993,7 @@ dependencies = [
 name = "lunarlight-ip"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",
@@ -4474,6 +4476,7 @@ dependencies = [
 name = "lunarlight-textmark"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde_json",
 ]
@@ -4608,6 +4611,7 @@ name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",

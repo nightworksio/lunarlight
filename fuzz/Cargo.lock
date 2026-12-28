@@ -910,6 +910,9 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-chat"
@@ -1353,6 +1356,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-json"
@@ -1743,6 +1749,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-textmark"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-token"
@@ -1819,6 +1828,7 @@ name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-said",
 ]
 
 [[package]]

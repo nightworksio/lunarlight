@@ -224,5 +224,5 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   `ucfirst` and `::first-letter` find the marker first and do nothing.
 - A name is 1 to 4096 bytes. A text is read in one pass, whatever it
   holds.
-- It names no crate and builds for both wasm32 targets. The TypeScript
+- It names `said` alone and builds for both wasm32 targets. The TypeScript
   package answers the same vectors with its own code.

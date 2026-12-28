@@ -549,6 +549,9 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-clock"
@@ -737,6 +740,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-json"
@@ -1152,6 +1158,7 @@ name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-said",
 ]
 
 [[package]]

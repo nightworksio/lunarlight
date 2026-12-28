@@ -12,6 +12,8 @@ publish.workspace = true
 [dependencies]
 # A unit is found by its symbol, as every closed set is.
 lunarlight-named.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # The vectors answered, and the tables the twins read written.

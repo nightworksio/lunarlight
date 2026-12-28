@@ -8,7 +8,8 @@ pub(super) const BASE: &[Component] = &[
     // it names. Its port is written by `port`, the hosts a secret is bound
     // to are read by `idna`'s grammar of a host's name and `ip`'s reading
     // of an address, and a word is read by `unicode`'s classes. `idna` is
-    // a rank above `unicode`, so `secret` stands a rank above `idna`.
+    // a rank above `unicode` and `ip` one above `said`, so `secret` stands
+    // a rank above both.
     Component {
         rank: 2,
         ..ambient(
@@ -49,14 +50,17 @@ pub(super) const BASE: &[Component] = &[
     // and written in a case. It names nothing.
     core("lunarlight-named", Layer::Base),
     // Addresses and the ranges they are listed in, read and written one
-    // way, and IANA's special-purpose blocks. It names nothing.
-    core("lunarlight-ip", Layer::Base),
+    // way, and IANA's special-purpose blocks. Why a text is none it says
+    // through `said`, a rank below it.
+    at(1, core("lunarlight-ip", Layer::Base)),
     // CBOR read within bounds in CTAP2's canonical form, for the keys and
-    // attestations of passkeys. It names nothing.
-    core("lunarlight-cbor", Layer::Base),
+    // attestations of passkeys. Why bytes are refused it says through
+    // `said`, a rank below it.
+    at(1, core("lunarlight-cbor", Layer::Base)),
     // Sizes in bytes, read and written in decimal and binary units, each
     // by its own symbol. Its units are found by their symbols through
-    // `named`, a rank below it.
+    // `named`, and why a text is refused is said through `said`, both a
+    // rank below it.
     at(1, core("lunarlight-units", Layer::Base)),
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
@@ -93,12 +97,13 @@ pub(super) const BASE: &[Component] = &[
     // The places each client of a process may hold at a time, which every
     // server that clients reach with no proxy in front bounds. It counts a
     // client by `ip`'s ranges, a rank below it.
-    at(1, core("lunarlight-places", Layer::Base)),
+    at(2, core("lunarlight-places", Layer::Base)),
     // What was said to a person: a message's id, its arguments and its
     // English, which the error of every layer says itself through. It
     // names nothing.
     core("lunarlight-said", Layer::Base),
     // A name put around a text so that nothing of it is seen, and the names
-    // a text holds read back. It names nothing.
-    core("lunarlight-textmark", Layer::Base),
+    // a text holds read back. Why one is not marked it says through `said`,
+    // a rank below it.
+    at(1, core("lunarlight-textmark", Layer::Base)),
 ];

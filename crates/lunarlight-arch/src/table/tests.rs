@@ -465,9 +465,12 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("lines", 1),
             ("glob", 1),
             ("shown", 2),
+            ("ip", 1),
+            ("cbor", 1),
             ("units", 1),
             ("idna", 1),
-            ("places", 1),
+            ("places", 2),
+            ("textmark", 1),
         ]
     );
     assert_eq!(
