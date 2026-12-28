@@ -256,7 +256,7 @@ func (p *parts) legible() error {
 	}
 	for _, one := range texts {
 		if one.text != nil && !utf8.ValidString(*one.text) {
-			return refused(KindCharacters, one.name, saidCharacters)
+			return refused(KindCharacters, one.name, kindCharacters())
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Extensions)) {
@@ -264,7 +264,7 @@ func (p *parts) legible() error {
 		case bool, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
 		case string:
 			if !utf8.ValidString(value) {
-				return refused(KindCharacters, name, saidCharacters)
+				return refused(KindCharacters, name, kindCharacters())
 			}
 		default:
 			p.Extensions[name] = nil
@@ -272,7 +272,7 @@ func (p *parts) legible() error {
 	}
 	for _, held := range p.Data {
 		if !utf8.ValidString(held) {
-			return refused(KindData, "data", saidData)
+			return refused(KindData, "data", kindData())
 		}
 	}
 	return nil

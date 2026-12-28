@@ -59,14 +59,6 @@ const (
 	KindCharset = "charset"
 )
 
-// What is said of a text Go holds that is no UTF-8, which the engine would
-// be handed with other characters in place of its own: the engine's words
-// for the kind.
-const (
-	saidCharacters = "the attribute holds a character none may hold"
-	saidData       = "the data is not of its media type"
-)
-
 // Error is why something is no event of CloudEvents 1.0. It holds no value.
 type Error struct {
 	said *lunarlight.Error
@@ -106,7 +98,8 @@ func raised(err error) error {
 }
 
 // refused is the refusal of kind about attribute that is made here, before
-// the engine is handed anything.
+// the engine is handed anything: a text Go holds that is no UTF-8, which the
+// engine would be handed with other characters in place of its own.
 func refused(kind, attribute, said string) *Error {
-	return &Error{said: lunarlight.NewError(kind, attribute+": "+said, nil), Attribute: attribute, Event: -1}
+	return &Error{said: lunarlight.NewError(kind, partAttribute(attribute, said), nil), Attribute: attribute, Event: -1}
 }

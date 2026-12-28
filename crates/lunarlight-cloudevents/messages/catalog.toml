@@ -14,3 +14,8 @@ file = "src/messages.rs"
 language = "typescript"
 file = "../../packages/ts/cloudevents/src/messages.ts"
 groups = ["kind", "part"]
+
+[[written]]
+language = "go"
+file = "../../packages/go/cloudevents/messages.go"
+groups = ["kind.characters", "kind.data", "part.attribute"]
