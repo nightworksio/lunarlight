@@ -11,7 +11,9 @@ use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_secret::SecretText;
-use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{
+    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+};
 use serde_json::{Map, Value, json};
 
 use crate::answer::answered;
@@ -90,6 +92,14 @@ impl Table {
 /// The first part of a key is its partition. DynamoDB serves each partition only so
 /// fast, so spread what is written often over several first parts. An empty prefix
 /// reads the whole table.
+///
+/// A [`page`](Kv::page) of keys is one request, which reads no more items than the
+/// page may hold. Under a prefix its order is that of the sort keys, byte by byte,
+/// which are the parts of a key after the first, each closed by a `/`. Of the whole
+/// table it is the order DynamoDB scans in: the partitions in one of its own, and
+/// the keys of each by their sort keys. One request reads at most 1 MB, values
+/// included, so where values are large a page holds fewer keys than it was asked for
+/// and has a cursor. The last page may hold none.
 ///
 /// A key and its value are up to 400 KB together.
 ///
@@ -315,62 +325,117 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
 
     /// The items are read with their keys alone, so no value is sent.
     async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        let keys_alone = json!({
-            "ProjectionExpression": "#pk, #sk",
-            "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
-        });
-        let items = self.under(prefix, keys_alone).await?;
+        let items = self.under(prefix, keys_alone()).await?;
         Ok(items.into_iter().map(|(key, _)| key).collect())
+    }
+
+    /// One query, or one scan where `prefix` is empty, of `size` items at most, so
+    /// a page costs what it holds however many keys lie under the prefix.
+    ///
+    /// DynamoDB says where a read stopped by the key of the last item it looked at,
+    /// and goes on after a key whether an item is still there. So a cursor's key is
+    /// all it is asked to go on from, and no token of its own is kept. It says so
+    /// too where a read stopped at its limit with nothing left to read, and the
+    /// page after that one holds no key and ends the listing.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let from = match &after {
+            Some(cursor) => cursor.under(prefix)?,
+            // The key that the prefix is comes first in its own query, and is no
+            // key under it: read, it would take a place on the page, and a page
+            // of one would stop at it, where no cursor stands.
+            None => prefix,
+        };
+        let (action, mut asked) = listing(prefix, keys_alone())?;
+        merge(&mut asked, json!({"Limit": size.get()}));
+        if !from.is_empty() {
+            merge(&mut asked, json!({"ExclusiveStartKey": item(from)?}));
+        }
+        let (items, last) = self.read(action, asked).await?;
+        let next = last.map(|last| Cursor::after(prefix, &keyed(&last)?));
+        Ok(Page {
+            keys: items.into_iter().map(|(key, _)| key).collect(),
+            next: next.transpose()?,
+        })
     }
 }
 
 impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     /// Every item under `prefix`, longer than it, with its key, in the order
-    /// DynamoDB answers them: a query of the partition of the prefix's first
-    /// part, or a scan of the whole table where it has none, page by page,
-    /// each asked with the members of `more` as well.
-    async fn under(
-        &self,
-        prefix: &[String],
-        more: Value,
-    ) -> Result<Vec<(Vec<String>, Value)>, StoreError> {
-        let (action, mut asked) = if prefix.is_empty() {
-            ("Scan", json!({}))
-        } else {
-            let (first, rest) = written(prefix)?;
-            let under = json!({
-                "KeyConditionExpression": "#pk = :pk AND begins_with(#sk, :sk)",
-                "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
-                "ExpressionAttributeValues": {":pk": {"S": first}, ":sk": {"S": rest}},
-            });
-            ("Query", under)
-        };
-        merge(&mut asked, json!({"ConsistentRead": true}));
-        merge(&mut asked, more);
+    /// DynamoDB answers them: the [`listing`] of it, read to its end, each
+    /// request asked with the members of `more` as well.
+    async fn under(&self, prefix: &[String], more: Value) -> Result<Vec<Keyed>, StoreError> {
+        let (action, mut asked) = listing(prefix, more)?;
         let mut items = Vec::new();
         loop {
-            let mut page = self.call(action, asked.clone()).await?.unwrap_or_default();
-            let found = match page.get_mut("Items").map(Value::take) {
-                Some(Value::Array(found)) => found,
-                _ => Vec::new(),
-            };
-            for item in found {
-                let key = text(&item, "pk", "S").zip(text(&item, "sk", "S"));
-                let key = key
-                    .and_then(|(first, rest)| read(first, rest))
-                    .ok_or_else(foreign)?;
-                // The key that the prefix is starts with itself.
-                if key != prefix {
-                    items.push((key, item));
-                }
-            }
-            match page.get("LastEvaluatedKey") {
+            let (found, last) = self.read(action, asked.clone()).await?;
+            // The key that the prefix is starts with itself.
+            items.extend(found.into_iter().filter(|(key, _)| key != prefix));
+            match last {
                 Some(last) => merge(&mut asked, json!({"ExclusiveStartKey": last})),
-                None => break,
+                None => return Ok(items),
             }
         }
-        Ok(items)
     }
+
+    /// What one request of a listing answers: each item with its key, and the key
+    /// of the last item it looked at, where it did not read to the end.
+    async fn read(
+        &self,
+        action: &str,
+        asked: Value,
+    ) -> Result<(Vec<Keyed>, Option<Value>), StoreError> {
+        let mut answer = self.call(action, asked).await?.unwrap_or_default();
+        let found = match answer.get_mut("Items").map(Value::take) {
+            Some(Value::Array(found)) => found,
+            _ => Vec::new(),
+        };
+        let items = found.into_iter().map(|item| Ok((keyed(&item)?, item)));
+        let items = items.collect::<Result<_, _>>()?;
+        Ok((items, answer.get_mut("LastEvaluatedKey").map(Value::take)))
+    }
+}
+
+/// An item, beside the key it holds.
+type Keyed = (Vec<String>, Value);
+
+/// The request that lists the items under `prefix`, with the members of `more`: a
+/// query of the partition of the prefix's first part, or a scan of the whole table
+/// where it has none.
+fn listing(prefix: &[String], more: Value) -> Result<(&'static str, Value), StoreError> {
+    let (action, mut asked) = if prefix.is_empty() {
+        ("Scan", json!({}))
+    } else {
+        let (first, rest) = written(prefix)?;
+        let under = json!({
+            "KeyConditionExpression": "#pk = :pk AND begins_with(#sk, :sk)",
+            "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+            "ExpressionAttributeValues": {":pk": {"S": first}, ":sk": {"S": rest}},
+        });
+        ("Query", under)
+    };
+    merge(&mut asked, json!({"ConsistentRead": true}));
+    merge(&mut asked, more);
+    Ok((action, asked))
+}
+
+/// What has a listing answer its items' keys and nothing else of them.
+fn keys_alone() -> Value {
+    json!({
+        "ProjectionExpression": "#pk, #sk",
+        "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+    })
+}
+
+/// The key that `item`, or the key of one, holds.
+fn keyed(item: &Value) -> Result<Vec<String>, StoreError> {
+    let key = text(item, "pk", "S").zip(text(item, "sk", "S"));
+    key.and_then(|(first, rest)| read(first, rest))
+        .ok_or_else(foreign)
 }
 
 /// The key of the item that holds `key`.

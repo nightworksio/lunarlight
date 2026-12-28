@@ -8,6 +8,10 @@ AWS Signature Version 4 from `lunarlight-aws`. So it needs no SDK, and runs
 wherever something can send a request. A table is reached in its region's
 partition, or at the endpoint the caller or the platform names.
 
+A page of the keys under a prefix is one request, which reads no more items than
+the page may hold, in DynamoDB's own order: that of the sort keys under a prefix,
+and that of a scan over the whole table, as `DynamoDb` says.
+
 Each write's versionstamp is drawn through `lunarlight-rand`'s port, or,
 for a store with a nonce, made from the process's nonce
 and a count of the writes made from it, so that nothing is drawn and no

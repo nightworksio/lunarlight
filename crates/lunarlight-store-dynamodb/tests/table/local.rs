@@ -4,7 +4,7 @@ use lunarlight_clock::SystemClock;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_store::Kv as _;
+use lunarlight_store::{Kv as _, PageSize};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -107,4 +107,16 @@ async fn a_table_passes_the_suite() {
     }
     let listed = kv.list(&["large".to_owned()]).await.unwrap();
     assert_eq!(listed.len(), 5);
+    // A page is one request, so one of all five may stop at that size.
+    let (prefix, five) = (["large".to_owned()], PageSize::new(5).unwrap());
+    let (mut paged, mut after) = (Vec::new(), None);
+    loop {
+        let page = kv.page(&prefix, after, five).await.unwrap();
+        paged.extend(page.keys);
+        after = page.next;
+        if after.is_none() {
+            break;
+        }
+    }
+    assert_eq!(paged, [0, 1, 2, 3, 4].map(large));
 }

@@ -2,9 +2,11 @@
 
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
-use lunarlight_store::{FailedKind, Kv as _, StoreError};
+use lunarlight_store::{Cursor, FailedKind, Kv as _, PageSize, StoreError};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+use lunarlight_testkit::conformance::{
+    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+};
 use lunarlight_testkit::{FakeClock, key};
 
 use crate::model::Model;
@@ -174,6 +176,70 @@ async fn a_list_is_read_page_by_page_whichever_way_it_is_read() {
     let all = kv.list(&[]).await.unwrap();
     assert_eq!(all.len(), 6);
     assert_eq!(model.items(), 6);
+}
+
+#[tokio::test]
+async fn a_page_reads_no_more_items_than_it_may_hold() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let kv = store(&model, "eu-west-1", None, "the secret");
+    reads_a_page_alone(&kv, || model.read()).await.unwrap();
+}
+
+/// A query stops at a megabyte whatever it was asked for, here at two items, so
+/// a page of three holds two and goes on.
+#[tokio::test]
+async fn a_page_is_one_request_though_it_holds_fewer_keys_than_were_asked_for() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1").paged(2);
+    let kv = store(&model, "eu-west-1", None, "the secret");
+    let notes = key(&["notes"]);
+    let note = |name: &str| key(&["notes", name]);
+    for key in [notes.clone(), note("a"), note("b"), note("c")] {
+        kv.set_if(&key, vec![], None).await.unwrap();
+    }
+    let before = model.asked().0;
+    let three = PageSize::new(3).unwrap();
+    let first = kv.page(&notes, None, three).await.unwrap();
+    assert_eq!(first.keys, [note("a"), note("b")]);
+    assert_eq!(first.next, Cursor::after(&notes, &note("b")).ok());
+    let last = kv.page(&notes, first.next, three).await.unwrap();
+    assert_eq!((last.keys, last.next), (vec![note("c")], None));
+    assert_eq!(model.asked().0 - before, 2);
+}
+
+/// The order of the partitions is DynamoDB's, and a listing of the whole table
+/// keeps to it from one page to the next: it goes on where it stood whatever
+/// partition that is in.
+#[tokio::test]
+async fn the_whole_table_is_paged_in_the_order_it_is_scanned_in() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let kv = store(&model, "eu-west-1", None, "the secret");
+    // As the model comes to them, by the partition read backwards.
+    let scanned = [
+        key(&["za"]),
+        key(&["za", "1"]),
+        key(&["za", "2"]),
+        key(&["yb"]),
+        key(&["ac", "1"]),
+    ];
+    for key in &scanned {
+        kv.set_if(key, vec![], None).await.unwrap();
+    }
+    for size in 1..=6 {
+        let size = PageSize::new(size).unwrap();
+        let (mut paged, mut after) = (Vec::new(), None);
+        loop {
+            let page = kv.page(&[], after, size).await.unwrap();
+            paged.extend(page.keys);
+            after = page.next;
+            if after.is_none() {
+                break;
+            }
+        }
+        assert_eq!(paged, scanned, "{size:?}");
+    }
 }
 
 #[tokio::test]

@@ -218,6 +218,82 @@ async fn the_keys_are_read_without_the_values() {
 }
 
 #[tokio::test]
+async fn a_page_is_one_request_that_goes_on_after_a_key() {
+    let at = |first: &str, rest: &str| json!({"pk": {"S": first}, "sk": {"S": rest}});
+    let kv = store(&[
+        (
+            200,
+            json!({"Items": [at("a/", "/b/c/")], "LastEvaluatedKey": at("a/", "/b/c/")}),
+        ),
+        (200, json!({"Items": []})),
+        (
+            200,
+            json!({"Items": [at("a/", "/")], "LastEvaluatedKey": at("a/", "/")}),
+        ),
+        (200, json!({"Items": [at("b/", "/")]})),
+    ]);
+    let (one, prefix) = (PageSize::new(1).unwrap(), key(&["a", "b"]));
+    let first = kv.page(&prefix, None, one).await.unwrap();
+    assert_eq!(first.keys, [key(&["a", "b", "c"])]);
+    let last = kv.page(&prefix, first.next, one).await.unwrap();
+    assert_eq!((last.keys, last.next), (Vec::new(), None));
+    let first = kv.page(&[], None, one).await.unwrap();
+    assert_eq!(first.keys, [key(&["a"])]);
+    let last = kv.page(&[], first.next, one).await.unwrap();
+    assert_eq!((last.keys, last.next), (vec![key(&["b"])], None));
+    let query = |from: Value| {
+        json!({
+            "KeyConditionExpression": "#pk = :pk AND begins_with(#sk, :sk)",
+            "ProjectionExpression": "#pk, #sk",
+            "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+            "ExpressionAttributeValues": {":pk": {"S": "a/"}, ":sk": {"S": "/b/"}},
+            "ConsistentRead": true,
+            "Limit": 1,
+            "ExclusiveStartKey": from,
+        })
+    };
+    let scan = json!({
+        "ProjectionExpression": "#pk, #sk",
+        "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+        "ConsistentRead": true,
+        "Limit": 1,
+    });
+    let mut on = scan.clone();
+    merge(&mut on, json!({"ExclusiveStartKey": at("a/", "/")}));
+    let asked = [
+        // The first page starts past the item of the prefix itself.
+        ("Query".to_owned(), query(at("a/", "/b/"))),
+        ("Query".to_owned(), query(at("a/", "/b/c/"))),
+        ("Scan".to_owned(), scan),
+        ("Scan".to_owned(), on),
+    ];
+    assert_eq!(sent(&kv), asked);
+}
+
+#[tokio::test]
+async fn a_page_goes_on_from_no_place_but_one_under_its_prefix() {
+    let at = |first: &str, rest: &str| json!({"pk": {"S": first}, "sk": {"S": rest}});
+    let (one, a) = (PageSize::new(1).unwrap(), key(&["a"]));
+    // A cursor of another prefix is asked of no table.
+    let kv = store(&[]);
+    let elsewhere = Cursor::after(&key(&["b"]), &key(&["b", "c"])).unwrap();
+    let refused = kv.page(&a, Some(elsewhere), one).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert_eq!(kv.http.sent().len(), 0);
+    assert_eq!(kv.http.finish(), Ok(()));
+    // Nor does a table that stops at an item of another give a cursor.
+    for stopped in [json!("last"), at("a", "/"), at("b/", "/c/")] {
+        let kv = store(&[(200, json!({"Items": [], "LastEvaluatedKey": stopped}))]);
+        let refused = kv.page(&a, None, one).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{stopped}");
+        assert_eq!(kv.http.finish(), Ok(()));
+    }
+    let kv = store(&[(200, json!({"Items": [at("a", "/")]}))]);
+    assert_eq!(kv.page(&a, None, one).await, Err(foreign()));
+    assert_eq!(kv.http.finish(), Ok(()));
+}
+
+#[tokio::test]
 async fn a_page_that_names_no_items_holds_none() {
     let kv = store(&[(200, json!({"Count": 0, "ScannedCount": 0}))]);
     assert_eq!(kv.list(&[]).await, Ok(Vec::new()));

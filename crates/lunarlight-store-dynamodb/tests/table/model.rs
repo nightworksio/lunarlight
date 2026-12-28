@@ -37,6 +37,8 @@ struct State {
     /// signed as they had to be.
     requests: usize,
     unsigned: usize,
+    /// How many items its queries and scans looked at.
+    read: usize,
 }
 
 /// One table in DynamoDB, in this process.
@@ -88,6 +90,12 @@ impl Model {
     pub fn asked(&self) -> (usize, usize) {
         let state = self.state();
         (state.requests, state.unsigned)
+    }
+
+    /// How many items its queries and scans looked at, which is what a table
+    /// is paid for.
+    pub fn read(&self) -> usize {
+        self.state().read
     }
 
     /// How many items it holds.
@@ -161,8 +169,8 @@ impl Model {
             "GetItem" => got(&state, &body),
             "PutItem" => put(&mut state, &body),
             "DeleteItem" => deleted(&mut state, &body),
-            "Query" => listed(&state, &body, self.page, true),
-            "Scan" => listed(&state, &body, self.page, false),
+            "Query" => listed(&mut state, &body, self.page, true),
+            "Scan" => listed(&mut state, &body, self.page, false),
             _ => Err(("UnknownOperationException", "the store asks for no other")),
         };
         match answered {
@@ -366,9 +374,28 @@ fn projection(body: &Value) -> Result<Option<Vec<&str>>, Refused> {
     Ok(Some(names.collect::<Result<_, _>>()?))
 }
 
+/// Where a scan comes to the item at `pk` and `sk`: the partitions in an order
+/// that is not that of their keys, as DynamoDB's is that of a hash of them, and
+/// the items of one by their sort keys.
+fn scanned(pk: &str, sk: &str) -> (Vec<u8>, String) {
+    (pk.bytes().rev().collect(), sk.to_owned())
+}
+
+/// The most items `body` asks to be looked at, at least one.
+fn limit(body: &Value) -> Result<Option<usize>, Refused> {
+    let Some(limit) = body.get("Limit") else {
+        return Ok(None);
+    };
+    let limit = limit.as_u64().and_then(|limit| usize::try_from(limit).ok());
+    let limit = limit.filter(|limit| *limit > 0);
+    limit.map(Some).ok_or((INVALID, "a limit is at least one"))
+}
+
 /// A page of a query, which reads one partition from where a sort key
-/// begins, or of a scan, which reads the whole table.
-fn listed(state: &State, body: &Value, page: usize, query: bool) -> Result<Value, Refused> {
+/// begins, or of a scan, which reads the whole table. As DynamoDB, it says
+/// where it stopped wherever it stopped at the limit it was asked for, though
+/// nothing may be left.
+fn listed(state: &mut State, body: &Value, page: usize, query: bool) -> Result<Value, Refused> {
     consistent(body)?;
     let under = if query {
         let condition = body.get("KeyConditionExpression").and_then(Value::as_str);
@@ -390,14 +417,27 @@ fn listed(state: &State, body: &Value, page: usize, query: bool) -> Result<Value
         Some(_) => Some(key(body, "ExclusiveStartKey")?),
         None => None,
     };
-    let found: Vec<(&(String, String), &Item)> = state
+    if let (Some((pk, sk)), Some((under_pk, under_sk))) = (&after, under)
+        && (pk != under_pk || !sk.starts_with(under_sk))
+    {
+        return Err((INVALID, "a query starts at a key it is of"));
+    }
+    let limit = limit(body)?;
+    let mut found: Vec<(&(String, String), &Item)> = state
         .items
         .iter()
         .filter(|((pk, sk), _)| {
             under.is_none_or(|(under_pk, under_sk)| pk == under_pk && sk.starts_with(under_sk))
         })
-        .filter(|(at, _)| after.as_ref().is_none_or(|after| *at > after))
+        .filter(|((pk, sk), _)| {
+            after
+                .as_ref()
+                .is_none_or(|(after_pk, after_sk)| scanned(pk, sk) > scanned(after_pk, after_sk))
+        })
         .collect();
+    found.sort_by_key(|((pk, sk), _)| scanned(pk, sk));
+    let stops = limit.filter(|limit| *limit <= page && *limit <= found.len());
+    let page = stops.unwrap_or(page);
     let projected = projection(body)?;
     let items: Vec<Item> = found
         .iter()
@@ -412,10 +452,12 @@ fn listed(state: &State, body: &Value, page: usize, query: bool) -> Result<Value
         })
         .collect();
     let mut answer = json!({ "Items": items, "Count": items.len() });
-    if found.len() > page
+    if (stops.is_some() || found.len() > page)
         && let Some(((pk, sk), _)) = found.get(page - 1)
     {
         answer["LastEvaluatedKey"] = json!({ "pk": { "S": pk }, "sk": { "S": sk } });
     }
+    let read = items.len();
+    state.read += read;
     Ok(answer)
 }
