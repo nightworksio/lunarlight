@@ -95,6 +95,22 @@ fn pseudo(groups: &Value, syntax: Option<&str>) -> Value {
         .collect()
 }
 
+/// Each text of each group as its options write it around the ranges under
+/// it, or the kind it is refused by.
+fn pseudo_keeping(groups: &Value) -> Value {
+    let groups = groups.as_array().unwrap().iter();
+    groups
+        .map(|group| {
+            let options = group["options"].to_string();
+            each(&group["messages"], |text, keep| {
+                let keep = keep.to_string();
+                crate::surface::messageformat::pseudo_keeping(text, &keep, &options)
+                    .map_or_else(|refused| json!([refused.kind]), Value::from)
+            })
+        })
+        .collect()
+}
+
 fn arguments(message: &Message) -> Value {
     let arguments = json(&message.arguments());
     each(&arguments, |_, argument| {
@@ -404,6 +420,7 @@ fn answer(input: &Value, expected: &Value) -> Value {
         "arguments" => texts(given, |text| arguments(&read(text))),
         "pseudo" => pseudo(given, Some(syntax)),
         "pseudo_laravel" => pseudo(given, None),
+        "pseudo_keeping" => pseudo_keeping(given),
         "check" => each(given, |locale, messages| {
             texts(messages, |text| {
                 findings(&read(text).check(locale).unwrap())
