@@ -1,6 +1,10 @@
 // Why bytes are not one CBOR item in CTAP2's canonical form, by the name each reason has in every
 // language, and the words the Rust crate says it in.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
+
 /** Why bytes are not one CBOR item in CTAP2's canonical form. */
 export type Reason =
     | 'too_long'
@@ -19,35 +23,36 @@ export type Reason =
     | 'trailing';
 
 /** What each reason says, in the order the Rust crate declares them. */
-const SAYS: Readonly<Record<Reason, string>> = {
-    too_long: 'the CBOR is longer than is read',
-    truncated: 'the CBOR ends inside an item',
-    reserved: "a head's additional information is one RFC 8949 reserves",
-    indefinite: "an item's length is not given before it",
-    not_minimal: "a head's number is not written in its fewest bytes",
-    tag: 'an item is tagged',
-    float: 'an item is a floating-point number',
-    simple: 'an item is a simple value other than false, true and null',
-    utf8: 'a text is not UTF-8',
-    depth: 'a map or an array is nested deeper than is read',
-    items: 'the CBOR holds more items than are read',
-    unsorted: "a map's key is written before the key it follows",
-    duplicate_key: "a map's key is written twice",
-    trailing: 'something follows the item',
+const SAID: Readonly<Record<Reason, () => Message>> = {
+    too_long: messages.tooLong,
+    truncated: messages.truncated,
+    reserved: messages.reserved,
+    indefinite: messages.indefinite,
+    not_minimal: messages.notMinimal,
+    tag: messages.tag,
+    float: messages.float,
+    simple: messages.simple,
+    utf8: messages.utf8,
+    depth: messages.depth,
+    items: messages.items,
+    unsorted: messages.unsorted,
+    duplicate_key: messages.duplicateKey,
+    trailing: messages.trailing,
 };
 
 /** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(SAYS) as [
-    Reason,
-    string,
-][];
+export const KINDS: readonly (readonly [Reason, string])[] = (Object.keys(SAID) as Reason[]).map(
+    (kind) => [kind, SAID[kind]().english],
+);
 
 /**
  * Why bytes are not one CBOR item in CTAP2's canonical form, and the byte, counted from 0, the
  * fault is at. It holds nothing of the bytes, so it may be printed wherever they may not.
  */
-export class CborError extends Error {
+export class CborError extends Error implements Says {
     override readonly name = 'CborError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The reason's name, the same in every language. */
     readonly kind: Reason;
     /**
@@ -59,7 +64,10 @@ export class CborError extends Error {
 
     /** @internal */
     constructor(kind: Reason, at?: number) {
-        super(at === undefined ? SAYS[kind] : `${SAYS[kind]}, at byte ${String(at)}`);
+        const what = SAID[kind]();
+        const message = at === undefined ? what : messages.at(what, at);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.at = at;
     }

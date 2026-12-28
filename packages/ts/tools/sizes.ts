@@ -53,8 +53,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // leap year, and the days of a month.
     calendar: 500,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
-    // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
-    cbor: 2_300,
+    // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'. Raised for
+    // the id and the arguments of what each refusal says.
+    cbor: 2_600,
     // Raised for the reader of a path template, which refuses one as `lunarlight-http` does and in
     // its words.
     cassette: 10_400,
