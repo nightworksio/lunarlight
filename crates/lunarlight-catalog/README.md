@@ -82,6 +82,11 @@ Rust module, and a module for the crate's TypeScript twin, each with a
 function for a message, over `lunarlight-said`. The files are kept beside
 the code that calls them, and a test holds them to the catalog.
 
+It writes a module for a Python package and a file for a Go one too.
+Neither language has a `lunarlight-said`, so a function there answers the
+English as a text, and a message with a list, a time, a size, a quoted
+text or a number with commas is refused.
+
 ## Another language
 
 `Catalogs` holds the messages of several catalogs, an application's and

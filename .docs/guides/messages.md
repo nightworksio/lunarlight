@@ -17,6 +17,9 @@ says a message by its id, so a page can say the same in another language.
 - `src/messages.rs`, and `src/messages.ts` in the crate's TypeScript
   package: a function for each message, written by
   `lunarlight-check messages --write` and never by hand.
+- `_messages.py` and `messages.go`, in a crate's Python and Go packages,
+  where one of them says a message without the engine. Its functions answer
+  the English as a text, as neither language has `lunarlight-said`.
 
 An architecture test fails where a catalog has a fault, or the code beside it
 is not what its messages are written as.

@@ -6,8 +6,11 @@
 //! date or a currency, is refused as [`FindingKind::Unwritable`] and not
 //! written some other way.
 
+mod go;
+mod python;
 mod rust;
 mod sentence;
+mod text;
 mod typescript;
 
 use std::collections::BTreeMap;
@@ -16,7 +19,7 @@ use lunarlight_codegen::Casing;
 use lunarlight_messageformat::{Message, Syntax};
 
 use crate::settings::within;
-use crate::{Catalog, Entry, Finding, FindingKind, SOURCE, Target, Written, check};
+use crate::{Catalog, Entry, Finding, FindingKind, SETTINGS, SOURCE, Target, Written, check};
 
 use sentence::Sentence;
 
@@ -75,12 +78,16 @@ impl Catalog {
     ///
     /// It is laid out one way, which no formatter's settings change, so a
     /// test can hold the files that are kept to it: the module is declared
-    /// under `#[rustfmt::skip]`, and Prettier told to pass it over.
+    /// under `#[rustfmt::skip]`, and Prettier told to pass it over. A module
+    /// of Python tells its formatter so itself, and one of Go is as gofmt
+    /// writes it.
     ///
     /// # Errors
     ///
     /// Every fault [`check`](crate::check) finds, and where it finds none,
-    /// every message of one of those files that cannot be written as code,
+    /// every message of one of those files that cannot be written as code, or
+    /// not in the language of the file, every file of Go whose directory has
+    /// no name a package can have,
     /// every two whose ids give one name, and every one two of whose
     /// arguments do. A message no file holds is
     /// rendered from the catalog alone, and may need a locale's data.
@@ -113,6 +120,7 @@ impl Catalog {
         }
         unwritable.extend(collided(&told));
         unwritable.extend(told.iter().filter_map(confused));
+        unwritable.extend(written.iter().flat_map(|output| untold(output, &told)));
         if !unwritable.is_empty() {
             return Err(unwritable);
         }
@@ -172,11 +180,34 @@ fn holds(output: &Written, entry: &Entry) -> bool {
     groups.is_empty() || groups.iter().any(|group| within(entry.id(), group))
 }
 
+/// Each message of `output` that its language cannot say, and the file itself
+/// where Go has no package for it.
+fn untold(output: &Written, told: &[Told<'_>]) -> Vec<Finding> {
+    if !matches!(output.target(), Target::Python | Target::Go) {
+        return Vec::new();
+    }
+    let kind = FindingKind::Unwritable;
+    let mut found = Vec::new();
+    if output.target() == Target::Go && go::package(output.file()).is_none() {
+        let what = "the file is in no directory whose name a Go package can have";
+        found.push(Finding::new(kind, SETTINGS, output.file().to_owned(), what));
+    }
+    for one in told.iter().filter(|one| holds(output, one.entry)) {
+        if let Some(why) = text::refused(one) {
+            found.push(Finding::new(kind, SOURCE, one.id.clone(), why));
+        }
+    }
+    found
+}
+
 fn code(output: &Written, told: &[Told<'_>]) -> Code {
     let chosen: Vec<&Told<'_>> = told.iter().filter(|one| holds(output, one.entry)).collect();
     let text = match output.target() {
         Target::Rust => rust::module(&chosen),
         Target::TypeScript => typescript::module(&chosen),
+        Target::Python => python::module(&chosen),
+        // A file of no package is refused before it is written.
+        Target::Go => go::module(go::package(output.file()).unwrap_or_default(), &chosen),
     };
     Code {
         file: output.file().to_owned(),
@@ -184,12 +215,13 @@ fn code(output: &Written, told: &[Told<'_>]) -> Code {
     }
 }
 
-/// The name of the function of the message `id` in Rust: `tag_too_long`.
+/// The name of the function of the message `id` in Rust and in Python:
+/// `tag_too_long`.
 fn snake(id: &str) -> String {
     id.replace('.', "_")
 }
 
-/// The name of the function of the message `id` in TypeScript:
+/// The name of the function of the message `id` in TypeScript and in Go:
 /// `tagTooLong`.
 fn camel(id: &str) -> String {
     Casing::Camel.of(&snake(id))

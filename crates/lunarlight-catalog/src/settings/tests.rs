@@ -19,6 +19,8 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
         "prefix = \"acme\"\n\
          [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n\
          [[written]]\nlanguage = \"typescript\"\nfile = \"a.ts\"\ngroups = [\"tag\"]\n\
+         [[written]]\nlanguage = \"python\"\nfile = \"a.py\"\n\
+         [[written]]\nlanguage = \"go\"\nfile = \"a/a.go\"\n\
          [retired.\"tag.gone\"]\nsince = \"0.2.0\"\n\
          [retired.\"tag.big\"]\nsince = \"0.1.0\"\nsuccessor = \"tag.long\"\n",
     )
@@ -33,6 +35,8 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
         [
             (Target::Rust, "a.rs", Vec::new()),
             (Target::TypeScript, "a.ts", vec!["tag".to_owned()]),
+            (Target::Python, "a.py", Vec::new()),
+            (Target::Go, "a/a.go", Vec::new()),
         ]
     );
     let retired: Vec<_> = settings
@@ -178,6 +182,9 @@ fn a_file_of_code_is_written_once() {
 
 #[test]
 fn a_target_is_found_by_its_word() {
-    assert_eq!(Target::ALL.map(Target::name), ["rust", "typescript"]);
+    assert_eq!(
+        Target::ALL.map(Target::name),
+        ["rust", "typescript", "python", "go"]
+    );
     assert_eq!(Target::named("typescript"), Some(Target::TypeScript));
 }

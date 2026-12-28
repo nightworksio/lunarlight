@@ -14,6 +14,13 @@ pub enum Target {
     /// A module of a TypeScript package, over
     /// `@nightworksio/lunarlight-said`.
     TypeScript,
+    /// A module of a Python package, whose functions answer the English as a
+    /// text: there is no `lunarlight-said` in Python.
+    Python,
+    /// A file of a Go package, the one its directory is named after, whose
+    /// functions answer the English as a text: there is no `lunarlight-said`
+    /// in Go.
+    Go,
 }
 
 // `Target::named`, by the word a catalog writes.
@@ -21,7 +28,7 @@ lunarlight_named::named!(Target);
 
 impl Target {
     /// Every target.
-    pub const ALL: [Self; 2] = [Self::Rust, Self::TypeScript];
+    pub const ALL: [Self; 4] = [Self::Rust, Self::TypeScript, Self::Python, Self::Go];
 
     /// The word a catalog writes.
     #[must_use]
@@ -29,6 +36,8 @@ impl Target {
         match self {
             Self::Rust => "rust",
             Self::TypeScript => "typescript",
+            Self::Python => "python",
+            Self::Go => "go",
         }
     }
 }

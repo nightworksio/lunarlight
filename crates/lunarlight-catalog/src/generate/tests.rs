@@ -343,3 +343,265 @@ fn what_only_a_feature_s_functions_name_is_imported_with_the_feature() {
         ["use lunarlight_said::{Message, Sentence};"]
     );
 }
+
+/// The settings of a catalog written as a module of `language` in `file`.
+fn written_in(language: &str, file: &str) -> String {
+    format!("[[written]]\nlanguage = \"{language}\"\nfile = \"{file}\"\n")
+}
+
+/// Every shape a message has where the language has no `lunarlight-said`.
+const PLAIN: &str = r#"
+[closed]
+note = "Said on the\n door."
+message = "it's \\{closed\\}: \"until\" \\\\"
+
+[count]
+note = "n"
+message = "{$count :integer useGrouping=never}"
+arguments.count = { kind = "whole", shown = "public" }
+
+[empty]
+note = "n"
+message = ""
+
+[files]
+note = "n"
+message = """
+.input {$count :integer useGrouping=never}
+.input {$type :string}
+.match $count $type
+0 * {{no files}}
+one new {{\\{{$count} new file\\}}}
+other old {{{$count} old files}}
+* * {{{$count}: {$type}}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+arguments.type = { kind = "name", shown = "public" }
+
+[lone.one]
+note = "n"
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+one {{a file}}
+* {{files}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[string]
+note = "n"
+message = "{$str}"
+arguments.str = { kind = "text", shown = "private", holds = "name" }
+
+[told]
+note = "n"
+message = "\u202e{$because}\n\u00a0{$strconv}"
+arguments.because = { kind = "message", shown = "public" }
+arguments.strconv = { kind = "text", shown = "public", holds = "name" }
+"#;
+
+#[test]
+fn a_module_of_python_answers_texts() {
+    let code = catalog(&written_in("python", "a.py"), PLAIN);
+    let code = code.code().unwrap();
+    let (head, functions) = code[0].text().split_once("\n\n\n").unwrap();
+    assert!(Code::is_written(head));
+    let passed_over = "\n\"\"\"\n\n# fmt: off\n# ruff: noqa: E501, RUF100";
+    assert!(head.ends_with(passed_over), "{head}");
+    assert_eq!(
+        functions,
+        r#"def closed() -> str:
+    """Said on the
+    door.
+    """
+    return 'it\'s {closed}: "until" \\'
+
+
+def count(count: int) -> str:
+    """n"""
+    return str(count)
+
+
+def empty() -> str:
+    """n"""
+    return ""
+
+
+def files(count: int, type: str) -> str:
+    """n"""
+    if count == 0:
+        return "no files"
+    if abs(count) == 1 and type == "new":
+        return f"{{{count} new file}}"
+    if abs(count) != 1 and type == "old":
+        return f"{count} old files"
+    return f"{count}: {type}"
+
+
+def lone_one(count: int) -> str:
+    """n"""
+    if abs(count) == 1:
+        return "a file"
+    return "files"
+
+
+def string(str_: str) -> str:
+    """n"""
+    return str_
+
+
+def told(because: str, strconv: str) -> str:
+    """n"""
+    return f"\u202e{because}\n\xa0{strconv}"
+"#
+    );
+}
+
+#[test]
+fn a_file_of_go_answers_texts() {
+    let code = catalog(&written_in("go", "../go/shop/a.go"), PLAIN);
+    let code = code.code().unwrap();
+    let head = "// Code generated from `messages/en.toml` by `lunarlight-check messages --write`. \
+                DO NOT EDIT.\n\npackage shop\n\nimport \"strconv\"\n\n// What this package says";
+    assert!(code[0].text().starts_with(head), "{}", code[0].text());
+    assert!(Code::is_written(code[0].text()));
+    let (_, functions) = code[0].text().split_once("another thing.\n\n").unwrap();
+    assert_eq!(
+        functions.replace('\t', "    "),
+        r#"// closed: Said on the door.
+func closed() string {
+    return "it's {closed}: \"until\" \\"
+}
+
+// count: n
+func count(count int64) string {
+    return strconv.FormatInt(count, 10)
+}
+
+// empty: n
+func empty() string {
+    return ""
+}
+
+// files: n
+func files(count int64, type_ string) string {
+    if count == 0 {
+        return "no files"
+    }
+    if (count == 1 || count == -1) && type_ == "new" {
+        return "{" + strconv.FormatInt(count, 10) + " new file}"
+    }
+    if count != 1 && count != -1 && type_ == "old" {
+        return strconv.FormatInt(count, 10) + " old files"
+    }
+    return strconv.FormatInt(count, 10) + ": " + type_
+}
+
+// loneOne: n
+func loneOne(count int64) string {
+    if count == 1 || count == -1 {
+        return "a file"
+    }
+    return "files"
+}
+
+// string_: n
+func string_(str string) string {
+    return str
+}
+
+// told: n
+func told(because string, strconv_ string) string {
+    return "\U0000202e" + because + "\n\U000000a0" + strconv_
+}
+"#
+    );
+    assert!(code[0].text().contains("{\n\treturn \"\"\n}"));
+}
+
+/// Go compiles no file that imports what it does not use.
+#[test]
+fn a_file_of_go_imports_what_it_calls() {
+    let english = "[a]\nnote = \"n\"\nmessage = \"\"\"\n.input {$x :integer useGrouping=never}\n\
+                   .match $x\none {{a}}\n* {{b}}\n\"\"\"\n\
+                   arguments.x = { kind = \"whole\", shown = \"public\" }\n";
+    let settings = written_in("go", "shop/a.go");
+    let code = catalog(&settings, english).code().unwrap();
+    assert!(!code[0].text().contains("import"), "{}", code[0].text());
+    let code = catalog(&settings, &english.replace("{{a}}", "{{{$x}}}"));
+    let code = code.code().unwrap();
+    assert!(code[0].text().contains("\nimport \"strconv\"\n"));
+}
+
+#[test]
+fn what_only_said_writes_is_refused_where_there_is_none() {
+    let one = |message: &str, kind: &str| {
+        let holds = if matches!(kind, "text" | "list") {
+            ", holds = \"name\""
+        } else {
+            ""
+        };
+        format!(
+            "[a]\nnote = \"n\"\nmessage = '''{message}'''\n\
+             arguments.x = {{ kind = \"{kind}\", shown = \"public\"{holds} }}\n"
+        )
+    };
+    let lacks = |kind: &str| {
+        format!("$x is a {kind}, which only lunarlight-said writes, and the language has none")
+    };
+    let writes = |how: &str| {
+        format!("it writes $x {how}, as only lunarlight-said does, and the language has none")
+    };
+    let past = "it chooses by 9223372036854775808, which 64 bits do not hold".to_owned();
+    for (english, why) in [
+        (one("{$x}", "list"), lacks("list")),
+        (one("{$x}", "lasting"), lacks("lasting")),
+        (one("{$x}", "bytes"), lacks("bytes")),
+        (one("{$x}", "decimal"), lacks("decimal")),
+        (one("{$x}", "instant"), lacks("instant")),
+        (one("{$x :lunarlight:quoted}", "text"), writes("in quotes")),
+        (one("{$x :integer}", "whole"), writes("with commas")),
+        (
+            one(
+                ".input {$x :integer} .match $x one {{{$x}}} * {{b}}",
+                "whole",
+            ),
+            writes("with commas"),
+        ),
+        (
+            one(
+                ".input {$x :integer} .match $x 9223372036854775808 {{a}} one {{b}} * {{c}}",
+                "whole",
+            ),
+            past,
+        ),
+    ] {
+        assert!(catalog(RUST, &english).code().is_ok(), "{english}");
+        for (language, file) in [("python", "a.py"), ("go", "shop/a.go")] {
+            let found = catalog(&written_in(language, file), &english).code();
+            let found = found.unwrap_err();
+            let said: Vec<_> = found.iter().map(ToString::to_string).collect();
+            assert_eq!(said, [format!("en.toml: acme.a: {why}")], "{language}");
+        }
+    }
+    // A file that does not hold the message is written.
+    let other = "[b]\nnote = \"n\"\nmessage = \"m\"\n";
+    let english = format!("{}{other}", one("{$x}", "list"));
+    let plain = format!("{}groups = [\"b\"]\n", written_in("python", "a.py"));
+    assert!(catalog(&plain, &english).code().is_ok());
+}
+
+#[test]
+fn a_file_of_go_is_in_a_directory_named_as_a_package_is() {
+    for file in ["a.go", "go/type/a.go", "go/web-hook/a.go", "../a.go"] {
+        let found = catalog(&written_in("go", file), "").code().unwrap_err();
+        let said: Vec<_> = found.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            said,
+            [format!(
+                "catalog.toml: {file}: the file is in no directory whose name a Go package can have"
+            )]
+        );
+    }
+    assert!(catalog(&written_in("python", "a.py"), "").code().is_ok());
+}
