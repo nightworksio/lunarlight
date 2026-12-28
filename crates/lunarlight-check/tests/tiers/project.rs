@@ -1,12 +1,12 @@
 //! The fixture project, copied for one test, made a repository of one
 //! commit, with fakes of the heavy tools first on its PATH.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use lunarlight_check::run;
 use lunarlight_ci::Variables;
+use lunarlight_testkit::Program;
 
 /// One test's copy of the fixture.
 pub struct Project {
@@ -92,29 +92,13 @@ impl Project {
 
     /// `name` first on the PATH as a script of `body`, which writes the
     /// words it was handed to `.tmp/<name>.args`, one run to a line.
-    ///
-    /// The script is written under a name nothing runs and copied into
-    /// place by `cp`, so no handle this process holds is ever open on the
-    /// file that runs: tests run on threads, and one that starts a process
-    /// while another's handle is open hands that handle to its child,
-    /// which Linux refuses to run a file under ("Text file busy").
     pub fn tool(&self, name: &str, body: &str) {
-        let bin = self.root.join(".bin");
-        let written = bin.join(format!(".{name}.sh"));
         let args = self.root.join(".tmp").join(format!("{name}.args"));
-        std::fs::write(
-            &written,
-            format!("#!/bin/sh\necho \"$*\" >> '{}'\n{body}\n", args.display()),
+        Program::written(
+            &self.root.join(".bin").join(name),
+            &format!("#!/bin/sh\necho \"$*\" >> '{}'\n{body}\n", args.display()),
         )
         .unwrap();
-        let file = bin.join(name);
-        let copied = Command::new("cp")
-            .arg(&written)
-            .arg(&file)
-            .status()
-            .unwrap();
-        assert!(copied.success(), "cp could not place {name}");
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
     /// The host's own `name` placed among the fakes, for a run whose PATH

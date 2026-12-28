@@ -29,5 +29,9 @@ lunarlight-named.workspace = true
 # The manifest of the tools' pins is JSON.
 serde_json.workspace = true
 
+[dev-dependencies]
+# The tools a test puts on a PATH, each a script.
+lunarlight-testkit = { workspace = true, features = ["program"] }
+
 [lints]
 workspace = true

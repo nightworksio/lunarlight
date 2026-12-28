@@ -11,6 +11,7 @@ mod smoke {
 
     use lunarlight_check::{UNREAD, USAGE, run};
     use lunarlight_ci::Variables;
+    use lunarlight_testkit::Program;
 
     const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -68,24 +69,9 @@ mod smoke {
         }
 
         /// `name` on the PATH as a script of `body`.
-        ///
-        /// The script is written under a name nothing runs and copied into
-        /// place by `cp`, so no handle this process holds is ever open on
-        /// the file that runs: tests run on threads, and one that starts a
-        /// process while another's handle is open hands that handle to its
-        /// child, which Linux refuses to run a file under ("Text file busy").
         fn tool(&self, name: &str, body: &str) {
-            let bin = self.root.join("bin");
-            let written = bin.join(format!(".{name}.sh"));
-            std::fs::write(&written, format!("#!/bin/sh\n{body}\n")).unwrap();
-            let file = bin.join(name);
-            let copied = std::process::Command::new("cp")
-                .arg(&written)
-                .arg(&file)
-                .status()
-                .unwrap();
-            assert!(copied.success(), "cp could not place {name}");
-            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let file = self.root.join("bin").join(name);
+            Program::written(&file, &format!("#!/bin/sh\n{body}\n")).unwrap();
         }
 
         /// `name` on the PATH no more. It is removed, never written, since

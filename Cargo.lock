@@ -2245,6 +2245,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-doctor",
  "lunarlight-named",
+ "lunarlight-testkit",
  "serde_json",
 ]
 
