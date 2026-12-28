@@ -624,3 +624,39 @@ fn the_options_of_a_plain_message_are_those_of_any_other() {
     let refused = pseudo("a", "laravel", r#"{"preset":"accented"}"#).unwrap_err();
     assert_eq!(refused.message, "laravel is no syntax; it is mf1 or mf2");
 }
+
+#[test]
+fn a_text_is_written_around_the_ranges_it_keeps() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    let written = pseudo_keeping("Hello {{name}}!", "[[6,14]]", expanded);
+    assert_eq!(written.as_deref(), Ok("[Ĥéļļö {{name}}!~~~]"));
+    assert_eq!(pseudo_keeping("a", "[]", expanded).as_deref(), Ok("[á~]"));
+    for keep in ["[[2,1]]", "[[0,2]]", "[[-1,1]]", "[[0,0.5]]", "[[0,1e30]]"] {
+        let refused = pseudo_keeping("a", keep, expanded).unwrap_err();
+        assert_eq!(
+            (refused.kind, refused.message.as_str()),
+            (
+                "keep_out_of_place",
+                "the ranges to keep are in order, within the text and between its characters"
+            ),
+            "{keep}"
+        );
+        assert_eq!(refused.detail["errors"], json!([]));
+    }
+    for keep in [
+        "no json",
+        "{}",
+        "[1]",
+        "[[1]]",
+        "[[0,1,1]]",
+        r#"[["0",1]]"#,
+        "[[null,1]]",
+    ] {
+        let refused = pseudo_keeping("a", keep, expanded).unwrap_err();
+        assert_eq!(refused.kind, "request", "{keep}");
+    }
+    // The options are looked at before the places of the ranges.
+    let over = r#"{"accents":true,"share":201,"open":"","close":""}"#;
+    let refused = pseudo_keeping("a", "[[-1,1]]", over).unwrap_err();
+    assert_eq!(refused.kind, "share_out_of_bounds");
+}

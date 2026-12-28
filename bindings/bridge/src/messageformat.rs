@@ -73,9 +73,10 @@
 //! nothing.
 //!
 //! A message is written as a pseudo-localised one by [`pseudo`], and a
-//! plain message of Laravel by [`pseudo_laravel`], with options that are a
-//! preset by its name, `{ "preset": "expanded" }`, or the caller's own, all
-//! four of them:
+//! plain message of Laravel by [`pseudo_laravel`], and a text around the
+//! ranges of its bytes to keep, `[[6, 14]]`, by [`pseudo_keeping`], with
+//! options that are a preset by its name, `{ "preset": "expanded" }`, or
+//! the caller's own, all four of them:
 //!
 //! ```text
 //! { "accents": true, "share": 40, "open": "[", "close": "]" }
@@ -225,6 +226,29 @@ pub fn pseudo_laravel(text: &str, options: &str) -> Result<String, Failure> {
     let options = read_object::<PseudoAsked>(options)?.options()?;
     options
         .laravel(text)
+        .map_err(|refused| pseudo_refused(&refused))
+}
+
+/// `text`, in a syntax of the caller's own, written as a pseudo-localised
+/// one, as the JSON `options` ask, around the ranges the JSON `keep`
+/// writes: each the first of its bytes and the one after its last.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` for ranges and options that cannot be
+/// read; of the kinds of [`pseudo_laravel`]; and of kind
+/// `keep_out_of_place` for a range out of order, past the end of the text
+/// or within a character, and for a place that is no whole number.
+pub fn pseudo_keeping(text: &str, keep: &str, options: &str) -> Result<String, Failure> {
+    let keep: Vec<(serde_json::Number, serde_json::Number)> = read(keep)?;
+    let options = read_object::<PseudoAsked>(options)?.options()?;
+    let place = |place: &serde_json::Number| usize::try_from(place.as_u64()?).ok();
+    let keep: Option<Vec<_>> = keep
+        .iter()
+        .map(|(start, end)| Some(place(start)?..place(end)?))
+        .collect();
+    keep.ok_or(PseudoError::KeepOutOfPlace)
+        .and_then(|keep| options.keeping(text, &keep))
         .map_err(|refused| pseudo_refused(&refused))
 }
 
