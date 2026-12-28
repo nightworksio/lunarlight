@@ -113,8 +113,13 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   brackets, as `5` in `[` and `]`, is written without them. A bracket
   that ends or begins with a letter, a digit or `_` is left out next to a
   placeholder it would make another of, and the closing one after a colon.
-- The other syntaxes `placeholder` reads have no writer, so `Pseudo`
-  writes none of them.
+- The other syntaxes `placeholder` reads have no writer. For one of them,
+  or of a caller's own, `Pseudo::keeping` writes a text around the ranges
+  of its bytes the caller says to keep: they stay, count for no length and
+  are read for nothing. The rest is one text, lengthened once, with its
+  tags as they are, and the brackets go around the whole. A range out of
+  order, past the end or within a character is refused as
+  `keep_out_of_place`; two may touch.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.

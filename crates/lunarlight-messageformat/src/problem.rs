@@ -118,6 +118,10 @@ impl Explain for PseudoError {
                 "Lengthen it by a smaller share, or make several messages of it.",
             ),
             Self::Unreadable(_) => ("Nothing is written of it.", "Correct the message."),
+            Self::KeepOutOfPlace => (
+                "Nothing is written of it.",
+                "Give the ranges in order, as bytes of the text, each around whole characters.",
+            ),
             _ => (
                 "No message is written with these options.",
                 "Give a share and brackets within their bounds, and brackets without a character \
@@ -222,12 +226,17 @@ mod tests {
             "Lengthen it by a smaller share, or make several messages of it.",
         );
         let unread = ("Nothing is written of it.", "Correct the message.");
+        let misplaced = (
+            "Nothing is written of it.",
+            "Give the ranges in order, as bytes of the text, each around whole characters.",
+        );
         let explained = [
             (PseudoError::ShareOutOfBounds, options),
             (PseudoError::BracketTooLong, options),
             (PseudoError::BracketCharacter, options),
             (PseudoError::PseudoTooLong, long),
             (PseudoError::Unreadable(Vec::new()), unread),
+            (PseudoError::KeepOutOfPlace, misplaced),
         ];
         for (error, (means, todo)) in explained {
             let problem = error.explain(BAD_MESSAGE);

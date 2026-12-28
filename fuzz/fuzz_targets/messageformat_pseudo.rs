@@ -17,6 +17,10 @@
 //! letter, it has the segments, the conditions and the placeholders of its
 //! source, in their order. With options that change nothing it is its
 //! source.
+//!
+//! The same text is written around the first three ranges of it that the
+//! bytes it begins with say. Ranges in their place are all in what is
+//! written, in their order, and any other is refused.
 
 #![no_main]
 
@@ -48,6 +52,7 @@ fuzz_target!(|data: &[u8]| {
     plain(text, &options, &same);
     let lettered = Pseudo::new(true, options.share(), "a⟦", "⟧b").expect("within the bounds");
     plain(text, &lettered, &same);
+    around(text, &options, &same);
 
     let source = match Message::parse(text, syntax) {
         Ok(source) => source,
@@ -109,6 +114,50 @@ fn plain(text: &str, options: &Pseudo, same: &Pseudo) {
     match options.laravel(&written) {
         Ok(twice) => segmented(text, &twice),
         Err(refused) => assert_eq!(refused, PseudoError::PseudoTooLong),
+    }
+}
+
+/// `text` written with `options`, and with `same`, which change nothing,
+/// around ranges its own first bytes say.
+fn around(text: &str, options: &Pseudo, same: &Pseudo) {
+    let mut places = text.bytes().map(usize::from);
+    let mut keep = Vec::new();
+    while let (true, Some(start), Some(end)) = (keep.len() < 3, places.next(), places.next()) {
+        keep.push(start..end);
+    }
+    let mut at = 0;
+    let placed = keep.iter().all(|range| {
+        let after = range.start >= at;
+        at = range.end;
+        after && text.get(range.clone()).is_some()
+    });
+    let refused = if text.len() > Message::MOST_BYTES {
+        Some(PseudoError::PseudoTooLong)
+    } else if placed {
+        None
+    } else {
+        Some(PseudoError::KeepOutOfPlace)
+    };
+    if let Some(refused) = refused {
+        for options in [options, same] {
+            assert_eq!(options.keeping(text, &keep), Err(refused.clone()));
+        }
+        return;
+    }
+    assert_eq!(same.keeping(text, &keep).as_deref(), Ok(text));
+    let written = match options.keeping(text, &keep) {
+        Ok(written) => written,
+        Err(refused) => {
+            assert_eq!(refused, PseudoError::PseudoTooLong);
+            return;
+        }
+    };
+    assert!(written.len() <= Message::MOST_BYTES);
+    let mut rest = written.as_str();
+    for range in keep {
+        let kept = text.get(range).expect("it is in its place");
+        let (_, after) = rest.split_once(kept).expect("what is kept is written");
+        rest = after;
     }
 }
 

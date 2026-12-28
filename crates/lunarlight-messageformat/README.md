@@ -24,6 +24,8 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   syntax: its text accented, lengthened and in brackets, and every
   argument, variant and markup as it was. A plain message of Laravel it
   writes segment by segment, with its conditions and names as they were.
+  A text in another syntax it writes around the ranges its caller says to
+  keep.
 - `placeholder` reads the placeholders of the other syntaxes catalogs
   write messages in (Laravel, Mustache, i18next, vue-i18n, `printf`,
   Android, Apple and Python's two), each with its bytes, and holds a

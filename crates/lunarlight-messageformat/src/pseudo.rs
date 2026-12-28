@@ -13,6 +13,9 @@
 //! A plain message of Laravel is written the same way, segment by segment:
 //! the condition a segment begins with, the `|` between two and each `:name`
 //! are the source's own bytes.
+//!
+//! A text whose placeholders none of these reads is written around the
+//! ranges its caller says to keep.
 
 use std::fmt;
 use std::iter::repeat_n;
@@ -94,6 +97,9 @@ pub enum PseudoError {
     /// What would be written is longer than [`Message::MOST_BYTES`], so it
     /// would not be read back.
     PseudoTooLong,
+    /// A range to keep starts before the one before it ends, ends before it
+    /// starts or past the text, or starts or ends within a character.
+    KeepOutOfPlace,
 }
 
 impl PseudoError {
@@ -107,6 +113,7 @@ impl PseudoError {
             Self::BracketCharacter => "bracket_character",
             Self::Unreadable(errors) => errors.first().map_or("syntax_error", MessageError::kind),
             Self::PseudoTooLong => "pseudo_too_long",
+            Self::KeepOutOfPlace => "keep_out_of_place",
         }
     }
 
@@ -147,6 +154,9 @@ impl fmt::Display for PseudoError {
                 f,
                 "the pseudo-localised message is longer than {} bytes",
                 Message::MOST_BYTES
+            ),
+            Self::KeepOutOfPlace => f.write_str(
+                "the ranges to keep are in order, within the text and between its characters",
             ),
         }
     }
@@ -280,10 +290,7 @@ impl Pseudo {
             at: 0,
         };
         writer.message(message.pattern());
-        if writer.written.len() > Message::MOST_BYTES {
-            return Err(PseudoError::PseudoTooLong);
-        }
-        Ok(writer.written)
+        bounded(writer.written)
     }
 
     /// `text`, a plain message of Laravel, written as a pseudo-localised
@@ -334,10 +341,69 @@ impl Pseudo {
             let said = text.get(segment.text.clone()).unwrap_or_default();
             written.push_str(&self.segment(said, segment.condition == Condition::Bare));
         }
-        if written.len() > Message::MOST_BYTES {
+        bounded(written)
+    }
+
+    /// `text`, in a syntax neither [`write`] nor [`laravel`] reads, written
+    /// as a pseudo-localised one around the ranges of its bytes to `keep`:
+    /// the placeholders its caller found, as i18next's `{{name}}` or
+    /// Android's `%1$s`.
+    ///
+    /// - What is kept is written as it is, is not lengthened for and is not
+    ///   read, so a `<` or `>` in it neither begins nor ends a tag.
+    /// - The rest is one text, accented and lengthened once however many
+    ///   ranges are in it, with its tags as they are. A tag may have ranges
+    ///   within it, as `<a href="{{url}}">` has.
+    /// - The brackets go around the whole of it.
+    ///
+    /// Two ranges may touch, and an empty one keeps nothing.
+    ///
+    /// ```
+    /// use lunarlight_messageformat::{Pseudo, PseudoPreset};
+    ///
+    /// let pseudo = Pseudo::preset(PseudoPreset::Expanded);
+    /// let text = "Hello {{name}}!";
+    /// let found = text.match_indices("{{name}}");
+    /// let keep: Vec<_> = found.map(|(at, name)| at..at + name.len()).collect();
+    /// let written = pseudo.keeping(text, &keep)?;
+    /// assert_eq!(written, "[Ĥéļļö {{name}}!~~~]");
+    /// # Ok::<(), lunarlight_messageformat::PseudoError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A text longer than [`Message::MOST_BYTES`]; then a range that is out
+    /// of order, past the end of the text or within one of its characters;
+    /// and then a text that would be written longer than that.
+    ///
+    /// [`write`]: Self::write
+    /// [`laravel`]: Self::laravel
+    pub fn keeping(&self, text: &str, keep: &[Range<usize>]) -> Result<String, PseudoError> {
+        if text.len() > Message::MOST_BYTES {
             return Err(PseudoError::PseudoTooLong);
         }
-        Ok(written)
+        // What is between two ranges, as the texts of a pattern are between
+        // its values.
+        let mut between = Vec::new();
+        let mut at = 0;
+        for range in keep {
+            // No text is where a range is out of order, past the end or
+            // within a character.
+            let (Some(before), Some(_)) = (text.get(at..range.start), text.get(range.clone()))
+            else {
+                return Err(PseudoError::KeepOutOfPlace);
+            };
+            between.push(said(before, at));
+            at = range.end;
+        }
+        between.push(said(text.get(at..).unwrap_or_default(), at));
+        let tags = tagged(&between).into_iter().map(|(part, tag)| {
+            let start = between.get(part).map_or(0, |part| span(part).start);
+            start.saturating_add(tag.start)..start.saturating_add(tag.end)
+        });
+        let kept: Vec<_> = keep.iter().cloned().chain(tags).collect();
+        let body = lengthened(self, text, kept);
+        bounded(format!("{}{body}{}", self.open, self.close))
     }
 
     /// What a segment of Laravel says, as it is written. `bare` is whether
@@ -350,10 +416,7 @@ impl Pseudo {
         let before = text.len().saturating_sub(rest.len());
         let lead = text.get(..before).unwrap_or_default();
         let tail = rest.get(said.len()..).unwrap_or_default();
-        let part = Part::Text(Text {
-            text: said.to_owned(),
-            span: 0..said.len(),
-        });
+        let part = self::said(said, 0);
         let tags = tagged(std::slice::from_ref(&part));
         let names: Vec<_> = laravel_names(said).collect();
         // A letter, a digit or `_` before a colon makes text of a
@@ -372,7 +435,7 @@ impl Pseudo {
             self.close.as_str()
         };
         let kept: Vec<_> = tags.into_iter().map(|(_, tag)| tag).chain(names).collect();
-        let body = lengthened(self, said, &kept);
+        let body = lengthened(self, said, kept);
         let within = format!("{lead}{open}{body}{close}{tail}");
         let conditional = |text: &str| {
             let read = Choice::parse(text);
@@ -386,20 +449,50 @@ impl Pseudo {
     }
 }
 
+/// What was written, where it is no longer than a message that is read.
+fn bounded(written: String) -> Result<String, PseudoError> {
+    if written.len() > Message::MOST_BYTES {
+        return Err(PseudoError::PseudoTooLong);
+    }
+    Ok(written)
+}
+
+/// `text`, which starts `at` a byte of its source, as a part of a pattern.
+fn said(text: &str, at: usize) -> Part {
+    Part::Text(Text {
+        text: text.to_owned(),
+        span: at..at.saturating_add(text.len()),
+    })
+}
+
 /// A text accented and lengthened, but for what of it is `kept`: the tags
-/// and names in it. The filler is after the last character it is written
-/// for, so before the white space, the tag and the name a text ends in.
-fn lengthened(options: &Pseudo, text: &str, kept: &[Range<usize>]) -> String {
-    let within = |at: &usize| kept.iter().any(|kept| kept.contains(at));
-    let said = |(at, next): &(usize, char)| !BLANK.contains(next) && !within(at);
-    let counted = text.char_indices().filter(said).count();
-    let last = text.char_indices().rfind(said).map(|(at, _)| at);
+/// and names in it, in any order. The filler is after the last character it
+/// is written for, so before the white space, the tag and the name a text
+/// ends in.
+fn lengthened(options: &Pseudo, text: &str, mut kept: Vec<Range<usize>>) -> String {
+    // The text and what is kept of it are read side by side, so that a text
+    // of nothing but names takes no more time than its length asks.
+    kept.sort_unstable_by_key(|kept| kept.start);
+    let mut kept = kept.into_iter().peekable();
+    let mut until = 0;
+    let characters: Vec<(char, bool)> = text
+        .char_indices()
+        .map(|(at, next)| {
+            while let Some(kept) = kept.next_if(|kept| kept.start <= at) {
+                until = until.max(kept.end);
+            }
+            (next, at < until)
+        })
+        .collect();
+    let said = |(next, kept): &(char, bool)| !kept && !BLANK.contains(next);
+    let counted = characters.iter().filter(|next| said(next)).count();
+    let last = characters.iter().rposition(said);
     let filler = counted
         .saturating_mul(usize::from(options.share))
         .div_ceil(100);
     let mut plain = String::new();
-    for (at, next) in text.char_indices() {
-        let kept = !options.accents || within(&at);
+    for (at, (next, kept)) in characters.into_iter().enumerate() {
+        let kept = kept || !options.accents;
         plain.push(if kept { next } else { accented(next) });
         if last == Some(at) {
             plain.extend(repeat_n(Pseudo::FILLER, filler));
@@ -525,7 +618,7 @@ impl Writer<'_> {
                 Part::Text(text) => {
                     let tags = tags.iter().filter(|(part, _)| *part == at);
                     let tags: Vec<_> = tags.map(|(_, tag)| tag.clone()).collect();
-                    let written = self.text(&text.text, hash, &tags);
+                    let written = self.text(&text.text, hash, tags);
                     self.keep(text.span.start);
                     self.written.push_str(&written);
                     self.at = text.span.end;
@@ -543,7 +636,7 @@ impl Writer<'_> {
 
     /// A text as it is written: accented and lengthened but for its `tags`,
     /// and with the escapes of the syntax.
-    fn text(&self, text: &str, hash: bool, tags: &[Range<usize>]) -> String {
+    fn text(&self, text: &str, hash: bool, tags: Vec<Range<usize>>) -> String {
         let plain = lengthened(self.options, text, tags);
         match self.syntax {
             Syntax::One => quoted(&plain, hash),

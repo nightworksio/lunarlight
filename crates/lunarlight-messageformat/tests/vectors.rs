@@ -269,6 +269,29 @@ mod runner {
             .collect()
     }
 
+    /// Each text of each group as its options write it around the ranges
+    /// under it, or the kind it is refused by. A place past what the
+    /// crate's type holds, or below 0, is out of place.
+    fn pseudo_keeping(groups: &Value) -> Value {
+        let groups = groups.as_array().unwrap().iter();
+        groups
+            .map(|group| {
+                let options = pseudo_options(&group["options"]);
+                each(&group["messages"], |text, keep| {
+                    let place = |place: &Value| usize::try_from(place.as_u64()?).ok();
+                    let ranges = keep.as_array().unwrap().iter();
+                    let ranges: Option<Vec<_>> = ranges
+                        .map(|range| Some(place(&range[0])?..place(&range[1])?))
+                        .collect();
+                    let written = options.clone().and_then(|pseudo| {
+                        pseudo.keeping(text, &ranges.ok_or(PseudoError::KeepOutOfPlace)?)
+                    });
+                    written.map_or_else(|refused| json!([refused.kind()]), Value::from)
+                })
+            })
+            .collect()
+    }
+
     fn arguments(message: &Message) -> Value {
         let arguments = message.arguments().into_iter();
         let answers: Map<_, _> = arguments
@@ -738,6 +761,7 @@ mod runner {
             "arguments" => texts(given, |text| arguments(&read(text))),
             "pseudo" => pseudo(given, Some(syntax)),
             "pseudo_laravel" => pseudo(given, None),
+            "pseudo_keeping" => pseudo_keeping(given),
             "check" => each(given, |locale, messages| {
                 let locale = locale.parse().unwrap();
                 texts(messages, |text| findings(&read(text).check(&locale)))
