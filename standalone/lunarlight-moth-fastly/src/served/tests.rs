@@ -7,10 +7,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use http::Method;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use lunarlight_moth::{After, AnswerStream, Body, Feature, Limits, RouteError, conformance};
+use lunarlight_port::Boxed;
 use lunarlight_rand::SystemRandom;
 
 use super::*;
-use crate::testing::{Broken, received};
+use crate::testing::{Broken, received, yielded};
 
 /// The body of a request that has none.
 const NONE: &[u8] = b"";
@@ -246,7 +247,7 @@ fn a_body_that_breaks_off_is_refused_by_the_application_with_a_line_of_the_host_
         line.text(),
         "lunarlight-moth-fastly: the request's body broke off before it was read"
     );
-    assert!(poll_once(answered.after().unwrap()).is_ready());
+    assert_eq!(answered.worked().map(|line| line.to_string()), None);
     assert!(done.load(Ordering::SeqCst));
 }
 
@@ -279,11 +280,73 @@ fn an_answer_comes_with_the_work_the_application_does_once_it_has_answered() {
     let url = "https://notes.example/started";
     let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     assert_eq!(answered.response.status(), 200);
-    assert!(poll_once(answered.after().unwrap()).is_ready());
+    assert_eq!(answered.worked().map(|line| line.to_string()), None);
     assert!(done.load(Ordering::SeqCst));
     let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
-    assert!(alone.after().is_none());
+    assert!(alone.worked().is_none());
     assert!(alone.line.is_none());
+}
+
+/// Work after an answer that yields and then, where it `waits`, waits for what
+/// never comes.
+struct Slow {
+    waits: bool,
+    done: Arc<AtomicBool>,
+}
+
+impl After for Slow {
+    fn after(&self, _: Then) -> Option<Boxed<'static, ()>> {
+        let (waits, done) = (self.waits, Arc::clone(&self.done));
+        Some(Box::pin(async move {
+            yielded().await;
+            if waits {
+                future::pending::<()>().await;
+            }
+            done.store(true, Ordering::SeqCst);
+        }))
+    }
+}
+
+#[test]
+fn a_start_an_answer_and_the_work_after_it_go_on_where_they_yield() {
+    let done = Arc::new(AtomicBool::new(false));
+    let slow = Slow {
+        waits: false,
+        done: Arc::clone(&done),
+    };
+    let start = async {
+        yielded().await;
+        Ok::<(), Infallible>(())
+    };
+    let yields = || async {
+        yielded().await;
+        yielded().await;
+        "yielded"
+    };
+    let built = App::new(()).starting("yields", start).after(slow);
+    let built = built.get("/yields", yields);
+    let url = "https://notes.example/yields";
+    let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
+    assert_eq!(answered.response.body(), b"yielded");
+    assert!(answered.worked().is_none());
+    assert!(done.load(Ordering::SeqCst));
+}
+
+#[test]
+fn work_after_an_answer_that_waits_is_cut_and_said() {
+    let done = Arc::new(AtomicBool::new(false));
+    let slow = Slow {
+        waits: true,
+        done: Arc::clone(&done),
+    };
+    let built = app().map(|app| app.after(slow));
+    let url = "https://notes.example/started";
+    let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
+    assert_eq!(
+        answered.worked().unwrap().to_string(),
+        "error lunarlight-moth-fastly: the work after the answer was cut: it waited for something that nothing here wakes"
+    );
+    assert!(!done.load(Ordering::SeqCst));
 }
 
 #[test]

@@ -5,7 +5,6 @@
 use fastly::http::FramingHeadersMode;
 use http::header::CONTENT_LENGTH;
 use lunarlight_moth::note_panics;
-use lunarlight_port::poll_once;
 use lunarlight_rand::SystemRandom;
 
 use crate::body::wrote;
@@ -85,14 +84,8 @@ where
         response.send_to_client();
     }
     // The answer is sent, and the run ends once this returns, so the work
-    // no request waits for is done now, polled once as the answer was.
-    // Work that waits for what never comes is cut as it is dropped, and
-    // what it was sending is counted by what sends it: a tracer counts the
-    // spans of a send it cut as failed.
-    if let Some(work) = answered.after() {
-        let _ = poll_once(work);
-    }
-    if let Some(line) = answered.polled() {
+    // no request waits for is done now.
+    for line in answered.worked().into_iter().chain(answered.polled()) {
         line.write_to(std::io::stderr());
     }
 }

@@ -1,8 +1,10 @@
+use std::task::Poll;
 use std::time::Duration;
 
 use http::Method;
 use lunarlight_clock::SystemClock;
 use lunarlight_json::{New, Node};
+use lunarlight_port::poll_once;
 use lunarlight_queue::{
     Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
 };
@@ -11,7 +13,7 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use super::*;
 use crate::served::{Answered, Unanswered, respond};
-use crate::testing::received;
+use crate::testing::{received, yielded};
 use crate::unserved::Unserved;
 
 /// How long a message is claimed for.
@@ -36,9 +38,11 @@ fn nudges() -> Queue<Nudge> {
     Queue::new(name, carried.unwrap())
 }
 
-/// An application that consumes the nudges, and waits at one that says so.
+/// An application that consumes the nudges, yielding at each, and waits at
+/// one that says so.
 fn app() -> App<()> {
     let handler = |received: Received<Nudge>| async move {
+        yielded().await;
         if received.message().0 {
             std::future::pending::<()>().await;
         }

@@ -6,8 +6,7 @@ use std::task::{Context, Poll};
 
 use http::HeaderMap;
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{BodySource, Pieces, PolledTimer, Taken, Unread};
-use lunarlight_port::poll_once;
+use lunarlight_moth::{BodySource, Pieces, PolledTimer, Taken, Unread, run};
 
 use crate::received::Waiting;
 
@@ -81,13 +80,13 @@ impl BodySource for Asked {
 /// whether they ended whole: where they did not, or the client went, the host
 /// is to break the answer off.
 ///
-/// The next piece is polled for once, as an answer is: what waits then waits
-/// for nothing that will come.
+/// The next piece is run for as an answer is: what waits unwoken waits for
+/// nothing that will come.
 pub(crate) fn wrote(pieces: Pieces, client: &mut dyn Write) -> bool {
     let mut writing = pieces.writing(PolledTimer(SystemClock));
     loop {
-        match poll_once(writing.piece()) {
-            Poll::Ready(Some(Ok(piece))) => {
+        match run(writing.piece()) {
+            Ok(Some(Ok(piece))) => {
                 if client
                     .write_all(&piece)
                     .and_then(|()| client.flush())
@@ -96,8 +95,8 @@ pub(crate) fn wrote(pieces: Pieces, client: &mut dyn Write) -> bool {
                     return false;
                 }
             }
-            Poll::Ready(None) => return true,
-            Poll::Ready(Some(Err(_))) | Poll::Pending => return false,
+            Ok(None) => return true,
+            Ok(Some(Err(_))) | Err(_) => return false,
         }
     }
 }

@@ -3,11 +3,9 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::task::Poll;
 
-use lunarlight_moth::{App, Level, Line};
+use lunarlight_moth::{App, Level, Line, run};
 use lunarlight_moth_queue::AppQueues as _;
-use lunarlight_port::poll_once;
 use lunarlight_queue::{Backlog, DynBacklog, Polled, Queues};
 
 /// An application as a Compute service serves it: the application, and the
@@ -69,21 +67,21 @@ impl<C: Send + Sync + 'static> Service<C> {
 /// consumer, and answers the line the host writes of it, through the redactor
 /// of `app`: none where nothing was due.
 ///
-/// It is polled once, as the answer is. A consumer that waits for what never
+/// It is run as the answer is. A consumer that waits for what never
 /// comes is cut, and its message is due again once its claim is over.
 pub(crate) fn polled<C>(app: &App<C>, queue: &Kept, queues: &Queues) -> Option<Line>
 where
     C: Send + Sync + 'static,
 {
     let mut polled = Polled::default();
-    let (level, said) = match poll_once(polled.rounds(queue, queues, 1)) {
-        Poll::Ready(Ok(())) if polled == Polled::default() => return None,
-        Poll::Ready(Ok(())) => (Level::Info, polled.to_string()),
-        Poll::Ready(Err(fault)) => (
+    let (level, said) = match run(polled.rounds(queue, queues, 1)) {
+        Ok(Ok(())) if polled == Polled::default() => return None,
+        Ok(Ok(())) => (Level::Info, polled.to_string()),
+        Ok(Err(fault)) => (
             Level::Error,
             format!("the queues could not be polled: {fault}"),
         ),
-        Poll::Pending => (
+        Err(_) => (
             Level::Error,
             "a consumer of the queues waited for what nothing here wakes".to_owned(),
         ),

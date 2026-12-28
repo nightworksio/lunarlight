@@ -2,15 +2,13 @@
 //! for that request alone, as a Compute service is.
 
 use std::fmt;
-use std::task::Poll;
 
 use http::{HeaderName, HeaderValue, Request};
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{
-    App, Connection, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line,
+    App, Connection, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line, run,
 };
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
-use lunarlight_port::{Boxed, poll_once};
 use lunarlight_queue::Queues;
 use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
@@ -69,11 +67,17 @@ pub(crate) struct Answered<C> {
 }
 
 impl<C: Send + Sync + 'static> Answered<C> {
-    /// The work the application does once it has answered, all that is held: a
-    /// run of a Compute service ends with its request, so nothing is kept for
-    /// the next.
-    pub(crate) fn after(&self) -> Option<Boxed<'static, ()>> {
-        self.app.afterwards(Then::Stops)
+    /// Does the work the application does once it has answered, all that is
+    /// held: a run of a Compute service ends with its request, so nothing is
+    /// kept for the next.
+    ///
+    /// Work that waits for what never comes is cut as it is dropped, and the
+    /// line to write of it is answered. What it was sending is counted by what
+    /// sends it: a tracer counts the spans of a send it cut as failed.
+    pub(crate) fn worked(&self) -> Option<Line> {
+        let stalled = run(self.app.afterwards(Then::Stops)?).err()?;
+        let line = said(format_args!("the work after the answer was cut: {stalled}"));
+        Some(self.app.host_line(Level::Error, &line))
     }
 
     /// Hands over a batch of the queue the service keeps, once the answer is
@@ -120,10 +124,12 @@ fn runs(queue: Option<&Kept>) -> Runs {
 /// read for an application that will not answer it; then the request is
 /// read as far as the application reads one, or handed over unread where its
 /// handler takes it piece by piece, and answered; one whose body broke off is
-/// the application's to refuse, with a line of the host's beside the answer. The start and the answer are each polled once: a
-/// Compute service has no executor, and whatever its host is asked has
-/// answered by the time the call returns, so what is not done then waits
-/// for nothing that will come.
+/// the application's to refuse, with a line of the host's beside the answer.
+///
+/// The start and the answer are each run as `lunarlight_moth::run` runs a
+/// future: a Compute service has no executor, and whatever its host is asked
+/// has answered by the time the call returns. So one that wakes itself goes
+/// on, and one that waits unwoken waits for nothing that will come.
 ///
 /// # Errors
 ///
@@ -133,9 +139,9 @@ fn runs(queue: Option<&Kept>) -> Runs {
 /// [`Unserved::Unstarted`] where a start step failed, or the application
 /// keeps work of its own, as nothing here runs a job, nor a queue's consumer
 /// where the service keeps no queue;
-/// [`Unserved::StartWaiting`] where the start was not done when polled;
+/// [`Unserved::StartWaiting`] where the start waits so;
 /// [`Unserved::Target`] where the request could not be read; and
-/// [`Unserved::AnswerWaiting`] where the answer was not done when polled.
+/// [`Unserved::AnswerWaiting`] where the answer does.
 pub(crate) fn respond<'h, S, C, E, H>(
     built: Result<S, E>,
     random: impl Random + Send + 'static,
@@ -149,10 +155,10 @@ where
     let built = built.map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?;
     let Service { app, queue } = built.into();
     let app = app.random(random).clock(SystemClock);
-    let mut app = match poll_once(app.start(runs(queue.as_ref()))) {
-        Poll::Ready(Ok(app)) => app,
-        Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
-        Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),
+    let mut app = match run(app.start(runs(queue.as_ref()))) {
+        Ok(Ok(app)) => app,
+        Ok(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
+        Err(_) => return Err(Unanswered::shipped(Unserved::StartWaiting)),
     };
     app.note_panics(|line| line.write_to(std::io::stderr()));
     let (head, mut body) = match received.request() {
@@ -162,16 +168,16 @@ where
     let mut line = None;
     let answering = if app.reads_pieces(&head) {
         let request = Request::from_parts(head, body::Asked(body));
-        poll_once(app.answer_pieces(request, PolledTimer(SystemClock), None))
+        run(app.answer_pieces(request, PolledTimer(SystemClock), None))
     } else if let Ok(body) = body::read(body.as_mut(), &head.headers, app.most_body()) {
-        poll_once(app.answer(Request::from_parts(head, body)))
+        run(app.answer(Request::from_parts(head, body)))
     } else {
         let broke = said("the request's body broke off before it was read");
         line = Some(app.host_line(Level::Error, &broke));
-        poll_once(app.answer_unread(Request::from_parts(head, ()), Unread::Broken))
+        run(app.answer_unread(Request::from_parts(head, ()), Unread::Broken))
     };
     match answering {
-        Poll::Ready(mut response) => {
+        Ok(mut response) => {
             let pieces = match Connection::taken(&mut response) {
                 Some(Connection::Body(pieces)) => Some(pieces),
                 _ => None,
@@ -185,7 +191,7 @@ where
                 line,
             })
         }
-        Poll::Pending => Err(Unanswered::of(&app, Unserved::AnswerWaiting)),
+        Err(_) => Err(Unanswered::of(&app, Unserved::AnswerWaiting)),
     }
 }
 

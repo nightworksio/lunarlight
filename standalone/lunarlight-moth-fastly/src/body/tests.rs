@@ -1,9 +1,10 @@
 use http::HeaderValue;
 use http::header::CONTENT_LENGTH;
 use lunarlight_moth::{AnswerStream, App, Connection};
+use lunarlight_port::poll_once;
 
 use super::*;
-use crate::testing::Broken;
+use crate::testing::{Broken, yielded};
 
 /// Headers that announce a body of `length`, as it is written.
 fn announcing(length: &'static str) -> HeaderMap {
@@ -199,6 +200,7 @@ fn written(ends: bool) -> Pieces {
     let handler = move |answer: AnswerStream| async move {
         answer.produced(1, move |mut writer| async move {
             for piece in ["ab", "cd"] {
+                yielded().await;
                 writer.send(piece).await?;
             }
             if ends { writer.end() } else { Ok(()) }

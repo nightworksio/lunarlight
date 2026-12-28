@@ -60,8 +60,6 @@ lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly" }
 lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"] }
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv" }
-# A future polled once, by a host with no executor.
-lunarlight-port = { path = "../../crates/lunarlight-port" }
 # The queue a service keeps in its KV store, and the consumers of the
 # application that its messages are handed to.
 lunarlight-moth-queue = { path = "../../crates/lunarlight-moth-queue" }
@@ -80,6 +78,8 @@ fastly = { version = "=0.13.3", default-features = false }
 # the limiter and the keys of requests that the application every host is
 # held to keeps there.
 [dev-dependencies]
+# A setting read and a request answered at once, in the example and the tests.
+lunarlight-port = { path = "../../crates/lunarlight-port" }
 # The settings of the example and the tests, read through one reader.
 lunarlight-settings = { path = "../../crates/lunarlight-settings" }
 # The messages the tests send.
