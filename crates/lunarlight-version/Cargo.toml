@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # A bump pattern is matched as a glob over a name, each placeholder a slot.
 lunarlight-glob.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the

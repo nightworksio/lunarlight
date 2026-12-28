@@ -9,7 +9,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
+
 use crate::MOST_TAG_BYTES;
+use crate::messages;
 use crate::number::whole;
 
 /// Where a form's number stands.
@@ -138,26 +141,18 @@ impl BuildFormError {
     }
 }
 
-impl fmt::Display for BuildFormError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl BuildFormError {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => {
-                write!(
-                    f,
-                    "the form of a build's suffix is longer than {limit} bytes"
-                )
-            }
-            Self::NoBuild => f.write_str("the form of a build's suffix names no {build}"),
-            Self::Repeated => {
-                f.write_str("the form of a build's suffix names {build} more than once")
-            }
-            Self::Syntax { at } => write!(
-                f,
-                "the form of a build's suffix holds a character no tag has at byte {at}"
-            ),
+            Self::TooLong { limit } => messages::form_too_long(limit),
+            Self::NoBuild => messages::form_no_build(),
+            Self::Repeated => messages::form_repeated(),
+            Self::Syntax { at } => messages::form_syntax(at),
         }
     }
 }
+
+lunarlight_said::says!(BuildFormError);
 
 impl std::error::Error for BuildFormError {}
 

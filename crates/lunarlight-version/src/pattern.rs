@@ -32,11 +32,11 @@
 //! [`MOST_PATTERN_BYTES`] and a title, as [`Bump::read`] holds it, to
 //! [`MOST_TITLE_BYTES`](crate::MOST_TITLE_BYTES).
 
-use std::fmt;
-
 use lunarlight_glob::{Glob, Options};
+use lunarlight_said::Message;
 
 use crate::Bump;
+use crate::messages;
 use crate::title::{MOST_TITLE_BYTES, bare};
 
 /// The most bytes of a pattern: as many as the longest title that is read.
@@ -133,22 +133,19 @@ impl PatternError {
     }
 }
 
-impl fmt::Display for PatternError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl PatternError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLong { limit } => write!(f, "a bump pattern is longer than {limit} bytes"),
-            Self::Unclosed => f.write_str("a bump pattern closes each {placeholder}"),
-            Self::Unknown { placeholder } => write!(
-                f,
-                "a bump pattern names {{package}}, {{from}} and {{to}}, not {{{placeholder}}}"
-            ),
-            Self::Repeated { placeholder } => {
-                write!(f, "a bump pattern names {{{placeholder}}} once")
-            }
-            Self::NoPackage => f.write_str("a bump pattern names the package as {package}"),
+            Self::TooLong { limit } => messages::pattern_too_long(*limit),
+            Self::Unclosed => messages::pattern_unclosed(),
+            Self::Unknown { placeholder } => messages::pattern_unknown(placeholder),
+            Self::Repeated { placeholder } => messages::pattern_repeated(placeholder),
+            Self::NoPackage => messages::pattern_no_package(),
         }
     }
 }
+
+lunarlight_said::says!(PatternError);
 
 impl std::error::Error for PatternError {}
 

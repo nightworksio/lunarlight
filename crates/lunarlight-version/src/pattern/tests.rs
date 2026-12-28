@@ -1,6 +1,8 @@
+use lunarlight_said::Says as _;
+use lunarlight_testkit::every_text;
+
 use super::*;
 use crate::Step;
-use lunarlight_testkit::every_text;
 
 fn pattern(text: &str) -> BumpPattern {
     BumpPattern::new(text).unwrap()
@@ -290,6 +292,24 @@ fn each_refusal_has_a_kind_and_says_what_is_wrong() {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), message);
     }
+}
+
+#[test]
+fn a_placeholder_nobody_knows_stays_with_the_one_who_wrote_it() {
+    let unknown = PatternError::Unknown {
+        placeholder: "name".to_owned(),
+    };
+    assert_eq!(
+        unknown.said().json(),
+        r#"{"id":"version.pattern.unknown","arguments":{"placeholder":null}}"#
+    );
+    let repeated = PatternError::Repeated {
+        placeholder: "from",
+    };
+    assert_eq!(
+        repeated.said().json(),
+        r#"{"id":"version.pattern.repeated","arguments":{"placeholder":"from"}}"#
+    );
 }
 
 #[test]

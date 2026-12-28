@@ -1,6 +1,8 @@
 //! Why a text is not a version of the scheme it was read in.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is not a version of the scheme it was read in.
 ///
@@ -50,18 +52,19 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Empty => f.write_str("the version is empty"),
-            Self::TooLong { limit: 1 } => f.write_str("the version is longer than 1 byte"),
-            Self::TooLong { limit } => write!(f, "the version is longer than {limit} bytes"),
-            Self::Syntax { at } => write!(f, "the text is not a version from byte {at}"),
-            Self::LeadingZero { at } => write!(f, "the number at byte {at} starts with a zero"),
-            Self::TooLarge { at } => write!(f, "the number at byte {at} is too large"),
+            Self::Empty => messages::version_empty(),
+            Self::TooLong { limit } => messages::version_too_long(limit),
+            Self::Syntax { at } => messages::version_syntax(at),
+            Self::LeadingZero { at } => messages::version_leading_zero(at),
+            Self::TooLarge { at } => messages::version_too_large(at),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

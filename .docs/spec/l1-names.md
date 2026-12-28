@@ -97,6 +97,9 @@ The other written forms are in [L1 formats](l1-formats.md).
   and `bumpSize` and answers
   `vectors/version/bump/`, `message/` and `pattern/`; the rest of the
   crate is Rust's.
+- What each refusal says is a message of the crate's catalog, and `said()`
+  its id with its arguments. The name of a placeholder nobody knows is
+  private in it.
 
 ## L1 `lunarlight-ident`
 

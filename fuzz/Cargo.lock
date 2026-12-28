@@ -1848,6 +1848,7 @@ name = "lunarlight-version"
 version = "0.0.0"
 dependencies = [
  "lunarlight-glob",
+ "lunarlight-said",
 ]
 
 [[package]]

@@ -3,69 +3,72 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::messages;
 use crate::{BuildFormError, Error, PatternError};
-
-/// What it means that a version was not read: nothing was ordered by it.
-const UNORDERED: &str = "Nothing was compared with it.";
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Empty => "Give a version, such as 1.2.3.",
-            Self::TooLong { .. } => "Check that it is the version you meant.",
-            Self::LeadingZero { .. } => "Write the number without its leading zeros.",
-            Self::TooLarge { .. } => "Check that the number is the one you meant.",
-            Self::Syntax { .. } => {
-                "Write the version as its scheme writes one, or read it in the scheme it is written in."
-            }
+            Self::Empty => messages::explained_version_empty(),
+            Self::TooLong { .. } => messages::explained_version_too_long(),
+            Self::LeadingZero { .. } => messages::explained_version_leading_zero(),
+            Self::TooLarge { .. } => messages::explained_version_too_large(),
+            Self::Syntax { .. } => messages::explained_version_syntax(),
         };
-        Problem::new(code, "The version cannot be read.", UNORDERED, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(
+            code,
+            &messages::explained_version_what(),
+            &messages::explained_version_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
 impl Explain for PatternError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLong { .. } => "Write a pattern no longer than a title.",
-            Self::Unclosed => "Close the placeholder with }.",
-            Self::Unknown { .. } => "Name {package}, {from} or {to} between the braces.",
-            Self::Repeated { .. } => "Name each placeholder once, and match the other runs with *.",
-            Self::NoPackage => "Name the package in the pattern as {package}.",
+            Self::TooLong { .. } => messages::explained_pattern_too_long(),
+            Self::Unclosed => messages::explained_pattern_unclosed(),
+            Self::Unknown { .. } => messages::explained_pattern_unknown(),
+            Self::Repeated { .. } => messages::explained_pattern_repeated(),
+            Self::NoPackage => messages::explained_pattern_no_package(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "The bump pattern cannot be read.",
-            "No title was read by it.",
-            todo,
+            &messages::explained_pattern_what(),
+            &messages::explained_pattern_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 impl Explain for BuildFormError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLong { .. } => "Write the suffix alone, which is shorter than its tag.",
-            Self::NoBuild => "Write {build} where the number of the build stands, as in ls{build}.",
-            Self::Repeated => "Write {build} once, where the number that counts the builds stands.",
-            Self::Syntax { .. } => {
-                "Write the suffix as the tag has it, in letters, digits, dots, hyphens and underscores."
-            }
+            Self::TooLong { .. } => messages::explained_form_too_long(),
+            Self::NoBuild => messages::explained_form_no_build(),
+            Self::Repeated => messages::explained_form_repeated(),
+            Self::Syntax { .. } => messages::explained_form_syntax(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "The form of a build's suffix cannot be read.",
-            "No two builds were ordered by it.",
-            todo,
+            &messages::explained_form_what(),
+            &messages::explained_form_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const UNORDERED: &str = "Nothing was compared with it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -88,6 +91,11 @@ mod tests {
             assert_eq!(problem.means(), UNORDERED);
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 
@@ -115,6 +123,11 @@ mod tests {
             assert_eq!(problem.means(), "No title was read by it.");
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 
@@ -139,6 +152,11 @@ mod tests {
             assert_eq!(problem.means(), "No two builds were ordered by it.");
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }
