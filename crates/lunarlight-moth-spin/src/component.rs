@@ -8,8 +8,8 @@ use std::task::{Context, Poll};
 use http::Request;
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{
-    App, BodySource, Connection, Level, Limits, Line, Pieces, PolledTimer, Taken, Then, Unread,
-    Unserved, note_panics,
+    App, BodySource, Connection, Level, Limits, Line, Pieces, PolledTimer, Stalled, Taken, Then,
+    Unread, Unserved, note_panics, run,
 };
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
@@ -22,7 +22,6 @@ use crate::head::Head;
 use crate::host::Host;
 use crate::notes::{self, shipped};
 use crate::reading::{PART, any, asked, went};
-use crate::run::{Stalled, run};
 use crate::sent::Sent;
 use crate::start::{configured, runs};
 use crate::until::Until;
@@ -118,11 +117,8 @@ pub fn serve<C, E, F, D>(
     }
     // The answer is sent, and the component ends once this returns, so
     // the work no request waits for is done now, all that is held of it.
-    // Work that waits for what never comes is cut as it is dropped, and
-    // what it was sending is counted by what sends it: a tracer counts the
-    // spans of a send it cut as failed.
-    if let Some(work) = app.afterwards(Then::Stops) {
-        run(work).ok();
+    if let Some(line) = worked(&app) {
+        notes::write(std::io::stderr(), &[line]);
     }
 }
 
@@ -454,8 +450,15 @@ where
     // The component ends once the tick returns, whether it ended or
     // stalled, so the work the jobs that ran left to do is done now, all
     // that is held of it.
-    if let Some(work) = app.afterwards(Then::Stops) {
-        run(work).ok();
-    }
+    notes.extend(worked(&app));
     said
+}
+
+/// Does the work `app` does once it has answered, and answers the line that
+/// says it was cut: work that waits for what never comes is dropped where it
+/// waits, and only what it was sending is counted by what sends it.
+fn worked<C: Send + Sync + 'static>(app: &App<C>) -> Option<Line> {
+    let stalled = run(app.afterwards(Then::Stops)?).err()?;
+    let line = format!("the work after an answer was cut: {stalled}");
+    Some(app.host_line(Level::Error, &line))
 }

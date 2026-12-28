@@ -189,7 +189,6 @@ mod notes;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod reading;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
-mod run;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod sent;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]

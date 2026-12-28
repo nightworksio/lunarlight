@@ -7,13 +7,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Runs};
+use lunarlight_moth::{App, Runs, run};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::{DynBacklog, SqlQueue};
 use lunarlight_store::Sql;
 
 use crate::config::Config;
-use crate::run::run;
 
 /// The configuration `configure` answers, or why there is none.
 ///
