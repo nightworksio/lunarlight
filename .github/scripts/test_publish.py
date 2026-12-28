@@ -1,0 +1,253 @@
+"""What a release publishes a package by: publishes.sh, mirror.sh and
+attach.sh: python3 -m unittest discover .github/scripts
+
+mirror.sh writes to a repository made here, and attach.sh asks a gh made here,
+which keeps what it is handed."""
+import hashlib
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / ".github/scripts"
+RELEASE = (ROOT / ".github/workflows/release.yml").read_text()
+SAID = {"go": ("packages/go/version.go", 'const Version = "{}"\n'),
+        "swift": ("packages/swift/Lunarlight/Version.swift", 'public let version = "{}"\n'),
+        "maven": ("Cargo.toml", '[workspace]\nversion = "9.9.9"\n[workspace.package]\nversion = "{}"\n[a]\nversion = "8.8.8"\n')}
+# A gh whose release is the directory HELD: an upload copies a file there, and
+# SPOILED is a byte an upload adds to it.
+GH = """#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >> "$HELD.called"
+if [[ "$2" == upload ]]; then
+  cp "$4" "$HELD/"
+  printf '%s' "${SPOILED:-}" >> "$HELD/$(basename "$4")"
+  exit 0
+fi
+{ for each in "$HELD"/*; do
+  [[ -f "$each" ]] || continue
+  printf '{"name": "%s", "digest": "sha256:%s"}\\n' "$(basename "$each")" "$(shasum -a 256 "$each" | cut -d ' ' -f 1)"
+done; } | jq -s '{assets: .}'
+"""
+
+
+# Each secret a job of release.yml is given, by the step that uses it.
+SECRETS = {
+    ("go-publish", "mirror.sh"): {"GO_MODULE_DEPLOY_KEY"},
+    ("swift-publish", "mirror.sh"): {"SWIFT_PACKAGE_DEPLOY_KEY"},
+    ("maven-publish", "maven_central.py bundle"): {"MAVEN_SIGNING_KEY", "MAVEN_SIGNING_PASSPHRASE"},
+    ("maven-publish", "maven_central.py upload"): {"MAVEN_CENTRAL_USERNAME", "MAVEN_CENTRAL_PASSWORD"},
+}
+
+
+class Workflow(unittest.TestCase):
+    def test_a_secret_reaches_the_step_that_uses_it_alone(self):
+        found = {}
+        for name, body in re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]):
+            for part in re.split(r"(?m)^      - ", body):
+                if given := set(re.findall(r"secrets\.(\w+)", part)):
+                    step = re.search(r"run: \.github/scripts/(\S+(?: [a-z]+$)?)", part, re.M).group(1)
+                    found[name, step] = given
+                    self.assertIn("if: steps.gate.outputs.publish == 'yes'\n", part)
+                    self.assertIn(f"    environment: {name.removesuffix('-publish')}\n", body)
+        self.assertEqual(found, SECRETS)
+        self.assertNotIn("secrets[", RELEASE)
+        self.assertNotIn("toJSON(secrets", RELEASE)
+
+    def test_no_run_of_a_pull_request_is_given_one(self):
+        self.assertNotRegex(RELEASE, r"(?m)^  (pull_request|pull_request_target|workflow_call|push):")
+        names = {name for given in SECRETS.values() for name in given}
+        for path in (ROOT / ".github").rglob("*.yml"):
+            if path.name != "release.yml":
+                with self.subTest(path=path.name):
+                    self.assertEqual({name for name in names if name in path.read_text()}, set())
+
+    def test_the_train_names_registries_there_is_a_job_for(self):
+        named = re.search(r"(?m)^      registries: (.+)$", (ROOT / ".github/workflows/train.yml").read_text()).group(1)
+        jobs = set(re.findall(r"inputs\.registries\), ' (\w+) '\)", RELEASE))
+        self.assertEqual(jobs, {"pypi", "go", "swift", "maven"})
+        self.assertEqual(named.split(), ["swift", "maven"])
+
+
+class Scratch(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.top = pathlib.Path(temporary.name).resolve()
+
+    def ran(self, script, *arguments, **variables) -> subprocess.CompletedProcess:
+        kept = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        kept |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, **variables}
+        return subprocess.run([str(script), *map(str, arguments)], env=kept, capture_output=True, text=True,
+                              check=False)
+
+
+class Publishes(Scratch):
+    def asked(self, registry: str, version: str, tag: str, module: str = "example.com/a"):
+        (self.top / ".github/scripts").mkdir(parents=True, exist_ok=True)
+        script = shutil.copy(SCRIPTS / "publishes.sh", self.top / ".github/scripts")
+        for path, text in SAID.values():
+            (self.top / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.top / path).write_text(text.format(version))
+        (self.top / "packages/go/go.mod").write_text(f"module {module}\n\ngo 1.26\n")
+        output = self.top / "output"
+        output.write_text("")
+        return self.ran(script, registry, TAG=tag, GITHUB_OUTPUT=str(output)), output.read_text()
+
+    def test_a_release_publishes_the_version_its_packages_say(self):
+        for registry in SAID:
+            with self.subTest(registry=registry):
+                ran, output = self.asked(registry, "0.1.0", "v0.1.0")
+                self.assertEqual((ran.returncode, output), (0, "publish=yes\nversion=0.1.0\n"), ran.stderr)
+
+    def test_nothing_is_published_before_0_1_0(self):
+        for registry in SAID:
+            with self.subTest(registry=registry):
+                ran, output = self.asked(registry, "0.0.0", "v0.0.7")
+                self.assertEqual((ran.returncode, output), (0, "publish=\n"), ran.stderr)
+
+    def test_a_tag_of_another_version_and_a_version_that_is_none_are_refused(self):
+        for registry, (path, _) in SAID.items():
+            for version, tag in (("0.1.0", "v0.1.1"), ("0.1.0", "0.1.0"), ("0.1", "v0.1"), ("", "v")):
+                with self.subTest(registry=registry, version=version, tag=tag):
+                    ran, output = self.asked(registry, version, tag)
+                    self.assertEqual((ran.returncode, output), (1, ""))
+                    self.assertIn(path, ran.stderr)
+        self.assertEqual(self.asked("npm", "0.1.0", "v0.1.0")[0].returncode, 2)
+
+    def test_a_go_module_of_a_second_major_version_says_so_in_its_path(self):
+        self.assertEqual(self.asked("go", "2.0.0", "v2.0.0")[0].returncode, 1)
+        self.assertEqual(self.asked("go", "2.0.0", "v2.0.0", "example.com/a/v2")[0].returncode, 0)
+        self.assertEqual(self.asked("swift", "2.0.0", "v2.0.0")[0].returncode, 0)
+
+    def test_the_files_the_versions_are_read_from_say_one(self):
+        for registry, (path, text) in SAID.items():
+            with self.subTest(registry=registry):
+                line = re.escape(text.splitlines()[-3 if registry == "maven" else 0]).replace(r"\{\}", r"\d+\.\d+\.\d+")
+                self.assertRegex((ROOT / path).read_text(), f"(?m)^{line}$")
+
+
+class Mirror(Scratch):
+    def setUp(self):
+        super().setUp()
+        self.remote = self.top / "lunarlight-swift.git"
+        self.git("init", "--quiet", "--bare", "--initial-branch=main", self.remote)
+        self.package = self.top / "package"
+        self.package.mkdir()
+        self.write({"Package.swift": "one", ".gitignore": "ignored\n", "ignored": "kept"})
+
+    def git(self, *arguments) -> str:
+        return subprocess.run(["git", *map(str, arguments)], check=True, capture_output=True, text=True).stdout
+
+    def write(self, files: dict[str, str]):
+        for name, text in files.items():
+            (self.package / name).write_text(text)
+
+    def mirrored(self, tag: str, repository: str = "lunarlight-swift", **variables):
+        return self.ran(SCRIPTS / "mirror.sh", self.package, repository, tag,
+                        **{"KEY": "a key", "MIRRORS": str(self.top), **variables})
+
+    def held(self, at: str) -> list[str]:
+        return self.git("-C", self.remote, "ls-tree", "-r", "--name-only", at).split()
+
+    def test_the_repository_holds_the_package_and_nothing_of_the_one_before(self):
+        self.write({"Old.swift": "old"})
+        self.assertEqual(self.mirrored("0.1.0").returncode, 0)
+        (self.package / "Old.swift").unlink()
+        self.write({"Package.swift": "two"})
+        ran = self.mirrored("0.2.0")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(self.held("0.1.0"), [".gitignore", "Old.swift", "Package.swift", "ignored"])
+        self.assertEqual(self.held("0.2.0"), [".gitignore", "Package.swift", "ignored"])
+        self.assertEqual(self.git("-C", self.remote, "log", "--format=%s", "main").splitlines(),
+                         ["lunarlight-swift 0.2.0", "lunarlight-swift 0.1.0"])
+
+    def test_a_tag_is_written_once(self):
+        self.assertEqual(self.mirrored("0.1.0").returncode, 0)
+        again = self.mirrored("0.1.0")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("already", again.stdout)
+        before = self.git("-C", self.remote, "rev-parse", "main", "0.1.0")
+        self.write({"Package.swift": "another"})
+        refused = self.mirrored("0.1.0")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("written once", refused.stderr)
+        self.assertEqual(self.git("-C", self.remote, "rev-parse", "main", "0.1.0"), before)
+
+    def test_main_and_the_tag_are_pushed_together_or_not_at_all(self):
+        self.assertEqual(self.mirrored("0.1.0").returncode, 0)
+        before = self.git("-C", self.remote, "rev-parse", "main")
+        hook = self.remote / "hooks/update"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text('#!/bin/sh\ncase "$1" in refs/tags/*) exit 1 ;; esac\n')
+        hook.chmod(0o755)
+        self.write({"Package.swift": "two"})
+        self.assertNotEqual(self.mirrored("0.2.0").returncode, 0)
+        self.assertEqual(self.git("-C", self.remote, "rev-parse", "main"), before)
+
+    def test_a_dry_run_says_each_file_and_needs_no_key(self):
+        ran = self.mirrored("0.1.0", DRY_RUN="1", KEY="", MIRRORS="/nowhere")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertIn("nightworksio/lunarlight-swift at 0.1.0", ran.stdout)
+        self.assertEqual([line.split()[1] for line in ran.stdout.splitlines()[1:]],
+                         [".gitignore", "Package.swift", "ignored"])
+        self.assertEqual(self.git("-C", self.remote, "for-each-ref"), "")
+
+    def test_a_key_is_needed_and_never_printed_or_kept(self):
+        self.assertNotEqual(self.mirrored("0.1.0", KEY="").returncode, 0)
+        scratch = self.top / "scratch"
+        scratch.mkdir()
+        for tag, spoiled in (("0.1.0", False), ("0.2.0", True)):
+            if spoiled:
+                shutil.rmtree(self.remote)
+            ran = self.mirrored(tag, KEY="a-key-of-its-own", TMPDIR=str(scratch))
+            self.assertEqual(ran.returncode != 0, spoiled)
+            self.assertNotIn("a-key-of-its-own", ran.stdout + ran.stderr)
+            self.assertEqual(list(scratch.iterdir()), [])
+
+    def test_only_a_repository_of_a_package_is_written(self):
+        self.assertEqual(self.mirrored("0.1.0", "lunarlight").returncode, 2)
+
+
+class Attach(Scratch):
+    def setUp(self):
+        super().setUp()
+        (self.top / "bin").mkdir()
+        (self.top / "bin/gh").write_text(GH)
+        (self.top / "bin/gh").chmod(0o755)
+        self.held = self.top / "held"
+        self.held.mkdir()
+        self.file = self.top / "a.zip"
+        self.file.write_bytes(b"one")
+
+    def attached(self, *files, **variables):
+        return self.ran(SCRIPTS / "attach.sh", *files, TAG="v0.1.0", HELD=str(self.held),
+                        PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables)
+
+    def test_a_file_is_attached_once_and_held_to_what_is_served(self):
+        for _ in range(2):
+            ran = self.attached(self.file)
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+            self.assertIn(hashlib.sha256(b"one").hexdigest(), ran.stdout)
+        called = (self.top / "held.called").read_text()
+        self.assertEqual(called.count("release upload v0.1.0"), 1)
+        self.assertNotIn("--clobber", called)
+
+    def test_another_file_of_the_name_is_never_replaced(self):
+        (self.held / "a.zip").write_bytes(b"another")
+        ran = self.attached(self.file)
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("serves a.zip as sha256:", ran.stderr)
+        self.assertEqual((self.held / "a.zip").read_bytes(), b"another")
+
+    def test_a_file_that_is_served_otherwise_than_it_was_sent_is_refused(self):
+        self.assertEqual(self.attached(self.file, SPOILED="x").returncode, 1)
+        self.assertEqual(self.attached().returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

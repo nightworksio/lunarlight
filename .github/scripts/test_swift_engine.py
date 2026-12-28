@@ -248,7 +248,7 @@ class Manifest(unittest.TestCase):
 
     def test_the_package_asks_for_the_swift_it_is_proven_on(self):
         self.assertTrue(MANIFEST.startswith("// swift-tools-version: 6.2\n"))
-        for name in ("swift.yml",):
+        for name in ("release.yml", "swift.yml"):
             with self.subTest(workflow=name):
                 images = re.findall(r"SWIFT_IMAGE: (\S+)@sha256:([0-9a-f]{64})\n",
                                     (ROOT / ".github/workflows" / name).read_text())

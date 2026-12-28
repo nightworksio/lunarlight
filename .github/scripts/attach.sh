@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Attaches files to the release of TAG that a published manifest names by
+# their checksums, and holds what GitHub serves to those files.
+#
+# usage: attach.sh <file>...
+#
+# A file that is attached already is never replaced, as a package that was
+# published names its checksum: it is these very bytes, or the script fails.
+# It needs TAG and GH_TOKEN, a token that may write to the release.
+set -euo pipefail
+
+tag="${TAG:?TAG names the release to attach to}"
+[[ "$#" -gt 0 ]] || {
+  echo "usage: attach.sh <file>..." >&2
+  exit 2
+}
+
+# The SHA-256 GitHub gives the asset of this name, or nothing.
+served() {
+  local asset="$1"
+  gh release view "$tag" --json assets | jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // ""'
+}
+
+for file in "$@"; do
+  name="$(basename "$file")"
+  own="sha256:$(shasum -a 256 "$file" | cut -d ' ' -f 1)"
+  found="$(served "$name")"
+  if [[ -z "$found" ]]; then
+    gh release upload "$tag" "$file"
+    found="$(served "$name")"
+  fi
+  if [[ "$found" != "$own" ]]; then
+    echo "attach: ${tag} serves ${name} as ${found:-nothing}, and the package names ${own}" >&2
+    exit 1
+  fi
+  echo "attach: ${name} is attached to ${tag}, ${own}"
+done

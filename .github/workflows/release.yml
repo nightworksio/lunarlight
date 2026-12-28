@@ -10,7 +10,9 @@
 # It builds the Python extension's wheels and source distribution and each
 # Python package, which PyPI takes by trusted publishing once they may be
 # uploaded, from 0.1.0 (the job pypi), and the Go module, which its own
-# repository takes from 0.1.0 (the job go-publish).
+# repository takes from 0.1.0 (the job go-publish). So does the Swift package's
+# (swift-publish), whose engine is attached here, and Maven Central takes the
+# JVM packages (maven-publish).
 #
 # A check-v<version> tag is lunarlight-check's, which check-release.yml
 # releases: every job here passes over its release, should one be made by
@@ -21,12 +23,16 @@
 # starts this workflow by dispatch, naming the tag: a release the train's
 # own token publishes starts no workflow. A run so started builds and
 # attaches as a published release's does, and publishes to the registries
-# the train names alone, by trusted publishing; a release published by hand
-# publishes to none.
+# the train names alone; a release published by hand publishes to none. PyPI
+# takes trusted publishing. A key or a token of another registry is a secret
+# of that registry's environment, and is given to the one step that uses it,
+# never to one that builds.
 #
 # Every night, and when started by hand with no tag, the same is built from
 # main and packed, and nothing is attached (release.sh's DRY_RUN), so a
-# build a release needs is known to work before a release is cut.
+# build a release needs is known to work before a release is cut. What Go,
+# SwiftPM and Maven Central would be given is said file by file, by a job that
+# holds no secret.
 name: release
 
 on:
@@ -41,7 +47,7 @@ on:
         required: false
         default: ""
       registries:
-        description: The registries published to, of pypi and go, space separated; empty for none
+        description: The registries published to, of pypi, go, swift and maven, space separated; empty for none
         required: false
         default: ""
       credentials:
@@ -323,6 +329,9 @@ jobs:
           cache: false
       - run: .github/scripts/install-tool.sh cargo-about
       - run: .github/scripts/go.sh wasm vectors module "${RUNNER_TEMP}/lunarlight-go"
+      - run: .github/scripts/mirror.sh "${RUNNER_TEMP}/lunarlight-go" lunarlight-go "$TAG"
+        env:
+          DRY_RUN: "1"
       - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -339,7 +348,7 @@ jobs:
   # major version, as Go asks. A deploy key of that repository alone, which
   # the environment go holds, writes it. Nothing is pushed before 0.1.0, as
   # no crate is published before it: version.go says 0.0, and this job
-  # pushes only where it says another.
+  # pushes only where it says another (publishes.sh).
   go-publish:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' go ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
     needs: go-module
@@ -354,51 +363,196 @@ jobs:
           ref: ${{ inputs.tag }}
           persist-credentials: false
       - id: gate
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^const Version = "\(.*\)"$/\1/p' packages/go/version.go)"
-          module="$(awk '$1 == "module" { print $2 }' packages/go/go.mod)"
-          major="${version%%.*}"
-          # Before 0.1.0 nothing is pushed, and a release's tag, a consumer's
-          # pre-release among them, is no version of the module to hold
-          # version.go to.
-          if [[ "$version" == 0.0.* ]]; then
-            echo "push=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$TAG" != "v${version}" ]]; then
-            echo "go: the release is ${TAG}, and version.go says ${version}" >&2
-            exit 1
-          fi
-          if [[ "$major" -ge 2 && "$module" != */v"${major}" ]]; then
-            echo "go: v${version} is published as ${module}/v${major}, which go.mod does not say" >&2
-            exit 1
-          fi
-          echo "push=yes" >> "$GITHUB_OUTPUT"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-      - if: steps.gate.outputs.push == 'yes'
+        run: .github/scripts/publishes.sh go
+      - if: steps.gate.outputs.publish == 'yes'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: go-module
           path: ${{ runner.temp }}/lunarlight-go
-      - if: steps.gate.outputs.push == 'yes'
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/mirror.sh "${RUNNER_TEMP}/lunarlight-go" lunarlight-go "v${VERSION}"
         env:
           KEY: ${{ secrets.GO_MODULE_DEPLOY_KEY }}
           VERSION: ${{ steps.gate.outputs.version }}
-        run: |
-          set -euo pipefail
-          key="${RUNNER_TEMP}/go-module-key"
-          (umask 077 && printf '%s\n' "$KEY" > "$key")
-          export GIT_SSH_COMMAND="ssh -i ${key} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
-          mirror="${RUNNER_TEMP}/mirror"
-          git clone --quiet --depth 1 git@github.com:nightworksio/lunarlight-go.git "$mirror"
-          cd "$mirror"
-          git checkout --quiet -B main
-          git rm -r --quiet --ignore-unmatch -- .
-          cp -R "${RUNNER_TEMP}/lunarlight-go/." .
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "lunarlight-go v${VERSION}"
-          git tag "v${VERSION}"
-          git push --quiet origin main "v${VERSION}"
-          rm -f "$key"
+
+  # The engine as the static libraries the Swift package links on Linux, on
+  # x86_64 and aarch64. Nothing is linked here, so one runner builds both.
+  swift-linux:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/swift.sh linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: swift-linux
+          path: target/linux
+          if-no-files-found: error
+
+  # The Swift package as it is published (swift.sh package), beside the two
+  # zips of its engine, on a Mac, which alone builds for Apple's systems.
+  swift-package:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: [ref, swift-linux]
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/install-tool.sh cargo-about
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swift-linux
+          path: target/linux
+      - run: .github/scripts/swift.sh engine package target/swift-package
+      - run: .github/scripts/mirror.sh target/swift-package/package lunarlight-swift "${TAG#v}"
+        env:
+          DRY_RUN: "1"
+      - if: env.DRY_RUN != '1'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: target/swift-package/*.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: swift-package
+          path: target/swift-package
+          if-no-files-found: error
+
+  # That package on Linux as an application gets it, over the static library
+  # of each processor: its tests answer the vectors with the oldest Swift and
+  # the oldest glibc it is for, which are Amazon Linux 2's.
+  swift-proof:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: [ref, swift-package]
+    name: swift-proof on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swift-package
+          path: target/swift-package
+      - run: .github/scripts/swift.sh rehearse target/swift-package container published
+        env:
+          SWIFT_IMAGE: swift:6.2.4-amazonlinux2@sha256:c1df1a895f60e8f2933528cea7f56b990eab0bb4b66ff9e48e80dc3e260fff93
+
+  # The package's own repository, github.com/nightworksio/lunarlight-swift,
+  # takes it as one commit on main and its tag, <version>, by a deploy key of
+  # that repository alone, which the environment swift holds. Such a key
+  # pushes and attaches nothing, so the zips of the engine are attached to
+  # this repository's release, by the run's own token, and are there before
+  # the tag that names them is. Nothing is published before 0.1.0.
+  swift-publish:
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' swift ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
+    needs: [ref, swift-package, swift-proof]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: swift
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - id: gate
+        run: .github/scripts/publishes.sh swift
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: swift-package
+          path: ${{ runner.temp }}/swift-package
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/attach.sh "${RUNNER_TEMP}"/swift-package/*.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/mirror.sh "${RUNNER_TEMP}/swift-package/package" lunarlight-swift "$VERSION"
+        env:
+          KEY: ${{ secrets.SWIFT_PACKAGE_DEPLOY_KEY }}
+          VERSION: ${{ steps.gate.outputs.version }}
+
+  # The JVM packages as Maven Central holds them, each with its sources, its
+  # documentation and its POM, built from the tag, answering the vectors on
+  # Java 11 and 25, and held to what Central asks (maven_central.py check).
+  maven-package:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/install-tool.sh cargo-about
+      - run: echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - run: .github/scripts/jvm.sh wasm notices check package
+      - run: .github/scripts/maven_central.py check
+      - if: env.DRY_RUN != '1'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: packages/jvm/build/repository/**/*.jar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-repository
+          path: packages/jvm/build/repository
+          if-no-files-found: error
+
+  # Maven Central, through its Portal, which takes them signed, in one bundle,
+  # and publishes them together or not at all. The environment maven holds the
+  # signing key and the Portal's token, each given to the one step that uses
+  # it. A version there is never replaced. Nothing is published before 0.1.0.
+  maven-publish:
+    if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' maven ') && !startsWith(inputs.tag, 'check-v') && !startsWith(github.event.release.tag_name, 'check-v') }}
+    needs: [ref, maven-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: maven
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - id: gate
+        run: .github/scripts/publishes.sh maven
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-repository
+          path: packages/jvm/build/repository
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/maven_central.py bundle
+        env:
+          MAVEN_SIGNING_KEY: ${{ secrets.MAVEN_SIGNING_KEY }}
+          MAVEN_SIGNING_PASSPHRASE: ${{ secrets.MAVEN_SIGNING_PASSPHRASE }}
+      - if: steps.gate.outputs.publish == 'yes'
+        run: .github/scripts/maven_central.py upload
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

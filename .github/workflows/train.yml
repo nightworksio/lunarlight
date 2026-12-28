@@ -78,6 +78,9 @@ jobs:
         !crates/lunarlight-arch
         !crates/lunarlight-check
       set-version: python3 .github/scripts/set_version.py "$VERSION"
+      # What the owner chose to publish by the train; release.yml has a job for
+      # each, and one for pypi and one for go.
+      registries: swift maven
       app-id: ${{ vars.TRAIN_APP_ID }}
     secrets:
       app-key: ${{ secrets.TRAIN_APP_KEY }}
