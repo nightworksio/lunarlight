@@ -299,7 +299,7 @@ What an unsupported route would meet.
 - The supported way to reach native code on a phone is a NativePHP plugin
   whose Swift and Kotlin bridge functions call the Rust engine. It is a
   surface of its own, apart from `ext-lunarlight`, with its own vectors
-  runner. TODO P4.6 plans it; none of it is built.
+  runner. The owner chose not to build one.
 - The engine it calls is `lunarlight-c`, the C ABI of `bindings/c`, whose
   header `lunarlight.h` Swift imports through a module map and Kotlin
   reaches through JNI or the NDK. It carries the engines the bridge
@@ -330,4 +330,4 @@ What an unsupported route would meet.
 - SPEC 1.4, and 2.3, "PHP: `bindings/php`"
 - [ADR-0003](adr/0003-one-answer-in-three-languages.md): why PHP has no
   pure-PHP twin for a host that cannot load the extension
-- TODO P4.3 and P4.6
+- TODO P4.3
