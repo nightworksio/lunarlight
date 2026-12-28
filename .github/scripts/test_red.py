@@ -1,5 +1,6 @@
 """red.py's reading of the runs and what it does to the issue, against an
 API answered from JSON: python3 -m unittest discover .github/scripts"""
+import base64
 import datetime
 import pathlib
 import re
@@ -17,6 +18,9 @@ LOG = """2026-12-09T03:00:00.0000000Z ##[group]Run cargo fmt
 """
 
 
+SCHEDULE = 'on:\n  schedule:\n    - cron: "0 4 * * 1"\n'
+
+
 def run(number: int, event: str, conclusion: str, created: str, **more) -> dict:
     return {"id": number * 10, "run_number": number, "event": event, "conclusion": conclusion,
             "created_at": created, "head_sha": f"{number:040d}", "display_title": more.get("title", "x"),
@@ -29,9 +33,11 @@ class Fake:
     """The API, answered from `runs` (workflow to its runs, newest first),
     `jobs` (run id to its jobs) and `issues`; what is written is kept."""
 
-    def __init__(self, runs=None, jobs=None, issues=None, label=True):
+    def __init__(self, runs=None, jobs=None, issues=None, label=True, commits=None):
         self.repository = REPOSITORY
         self.runs, self.jobs, self.issues, self.label = runs or {}, jobs or {}, issues or [], label
+        # The commits of pins.yml, newest first, each its time and its file, None where the commit took it out.
+        self.commits = commits or [("2026-11-01T00:00:00Z", SCHEDULE)]
         self.written: list[tuple[str, str, dict]] = []
 
     def get(self, path: str):
@@ -46,6 +52,17 @@ class Fake:
             return {"total_count": len(held), "jobs": held[first:first + 30]}
         if path == "issues?labels=ci-red&state=open&per_page=10":
             return self.issues
+        if found := re.fullmatch(r"commits\?sha=main&path=\.github/workflows/pins\.yml"
+                                 r"&(until|since)=([^&]+)&per_page=(1|100)", path):
+            side, moment, count = found.groups()
+            asked = [{"sha": str(at)} for at, (time, _) in enumerate(self.commits)
+                     if (time <= moment if side == "until" else time >= moment)]
+            return asked[:int(count)]
+        if found := re.fullmatch(r"contents/\.github/workflows/pins\.yml\?ref=(\d+)", path):
+            text = self.commits[int(found.group(1))][1]
+            if text is None:
+                raise urllib.error.HTTPError(path, 404, "Not Found", None, None)
+            return {"content": base64.encodebytes(text.encode()).decode()}
         raise AssertionError(f"red.py asked for {path}")
 
     def log(self, job: int) -> str:
@@ -141,6 +158,24 @@ class Reading(unittest.TestCase):
         runs["fuzz"] = [run(5, "schedule", "success", "2026-12-08T09:59:00Z")]
         runs["pins"] = []
         self.assertEqual(reds(Fake(runs)), ["fuzz on time", "pins on time"])
+
+    def test_a_schedule_no_run_has_answered_is_late_once_its_window_has_passed_since_it_was_given(self):
+        """pins, whose window is eight days, so from 2026-12-01T12:00:00Z."""
+        without = "on:\n  push:\n  # schedule: none\n"
+        old, new = "2026-11-01T00:00:00Z", "2026-12-03T00:00:00Z"
+        runs = green()
+        runs["pins"] = []
+        for commits, late in [([(new, SCHEDULE)], False),
+                              ([(new, SCHEDULE), (old, without)], False),
+                              ([(new, SCHEDULE), ("2026-12-02T00:00:00Z", without), (old, SCHEDULE)], False),
+                              ([(new, SCHEDULE), ("2026-12-02T00:00:00Z", None), (old, SCHEDULE)], False),
+                              ([(new, SCHEDULE), (old, SCHEDULE)], True),
+                              ([(old, SCHEDULE), ("2026-10-01T00:00:00Z", without)], True)]:
+            with self.subTest(commits=commits):
+                self.assertEqual(reds(Fake(runs, commits=commits)), ["pins on time"] if late else [])
+        # One that ran before and stopped is late whatever its file's age.
+        runs["pins"] = [run(8, "schedule", "success", "2026-11-20T04:00:00Z")]
+        self.assertEqual(reds(Fake(runs, commits=[(new, SCHEDULE)])), ["pins on time"])
 
     def test_a_failed_job_is_named_with_its_link_and_first_errors(self):
         runs = green()
@@ -258,6 +293,7 @@ class Workflow(unittest.TestCase):
             text = (ROOT / f".github/workflows/{workflow}.yml").read_text()
             crons = re.findall(r'cron: "([^"]+)"', text)
             with self.subTest(workflow=workflow):
+                self.assertEqual(bool(crons), bool(red.SCHEDULED.search(text)))
                 if not crons:
                     self.assertNotIn(workflow, red.WINDOWS)
                     continue

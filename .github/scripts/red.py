@@ -8,7 +8,8 @@ its latest completed run on main failed, timed out or never started, since
 every batch is pushed to main and every schedule runs there; a scheduled
 one is red too where it had no scheduled run within its window, which is
 how a schedule GitHub turned off, or one that stopped starting, is
-noticed. The issue lists every one, red or ticked off, with each failed
+noticed. One whose schedule is younger than its window, and that no
+scheduled run has answered yet, is not late. The issue lists every one, red or ticked off, with each failed
 job, its link and the first errors its log holds, and it is closed when
 all are green.
 
@@ -19,6 +20,7 @@ the same night of a later week, since each night takes a different share.
 
 It needs GH_TOKEN with `issues: write` and `actions: read`, and
 GITHUB_REPOSITORY."""
+import base64
 import datetime
 import json
 import os
@@ -58,6 +60,8 @@ EVENTS = ["push", "schedule", "workflow_dispatch"]
 # run-name); one started without a day takes the day it starts on.
 NIGHT = re.compile(r"\bday ([0-6])\b")
 ERROR = re.compile(r"^\S+Z ##\[error\](.*)$", re.M)
+# A workflow's file that starts on a schedule.
+SCHEDULED = re.compile(r"^  schedule:$", re.M)
 GENERIC = re.compile(r"^(Process completed|Failed) with exit code:? \d+\.?$")
 ERRORS_PER_JOB = 5
 JOBS_READ = 10
@@ -187,7 +191,7 @@ def entries(api, now: datetime.datetime) -> list[Entry]:
         every = runs(api, workflow)
         found += latest(api, workflow, every)
         if workflow in WINDOWS:
-            found.append(on_time(workflow, every, now))
+            found.append(on_time(api, workflow, every, now))
     return found
 
 
@@ -209,7 +213,31 @@ def latest(api, workflow: str, every: list[dict]) -> list[Entry]:
     return found
 
 
-def on_time(workflow: str, every: list[dict], now: datetime.datetime) -> Entry:
+def is_scheduled(api, path: str, commit: str) -> bool:
+    """Whether the workflow's file at `path` has a schedule at `commit`."""
+    try:
+        held = api.get(f"contents/{path}?ref={commit}")
+    except urllib.error.HTTPError as refused:
+        if refused.code == 404:
+            return False
+        raise
+    return bool(SCHEDULED.search(base64.b64decode(held["content"]).decode("utf-8", "replace")))
+
+
+def is_new(api, workflow: str, since: datetime.datetime) -> bool:
+    """Whether `workflow` was given its schedule after `since`: its file as
+    it was then, or after a commit since, has none."""
+    path = f".github/workflows/{workflow}.yml"
+    asked = f"commits?sha={BRANCH}&path={path}"
+    moment = since.strftime("%Y-%m-%dT%H:%M:%SZ")
+    before = api.get(f"{asked}&until={moment}&per_page=1")
+    if not before:
+        return True
+    after = api.get(f"{asked}&since={moment}&per_page=100")
+    return not all(is_scheduled(api, path, commit["sha"]) for commit in [*before, *after])
+
+
+def on_time(api, workflow: str, every: list[dict], now: datetime.datetime) -> Entry:
     """Whether `workflow`, whose runs newest first are `every`, ran on its
     schedule within its window (WINDOWS) before `now`."""
     window = WINDOWS[workflow]
@@ -218,6 +246,9 @@ def on_time(workflow: str, every: list[dict], now: datetime.datetime) -> Entry:
     hours = int(window.total_seconds() // 3600)
     if scheduled and now - when(scheduled[0]["created_at"]) <= window:
         return Entry(key, False, f"- [x] **{key}**: a scheduled run within {hours} h")
+    if not scheduled and is_new(api, workflow, now - window):
+        return Entry(key, False, f"- [x] **{key}**: its schedule is younger than its window of {hours} h, "
+                                 "and has not come round yet")
     last = f"since {scheduled[0]['created_at']}" if scheduled else "at all"
     return Entry(key, True, f"- [ ] **{key}**: no scheduled run {last}, and its window is {hours} h")
 

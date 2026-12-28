@@ -49,6 +49,10 @@ says what holds.
       the base was asked, by the rules its analysis lists, and the weekly run
       for all (`codeql.py`). Ticked once a pull request's and a push's
       `alerts` job have passed on it.
+- [ ] **Q14.28 A schedule that is new is not late.** (S) A workflow no
+      scheduled run has answered is late once its window has passed since the
+      commit that gave it the schedule (`red.py`). Ticked once the hourly
+      `red` run has passed on it.
 
 ## For the owner to choose
 
@@ -74,12 +78,6 @@ says what holds.
   the input, so a slow runner opens nothing, and an input of a target that
   reads untrusted bytes in a published version goes to a private security
   advisory and not to an issue.
-- [ ] **Q14.28 A schedule that is new is late at once.** (S) `red.py` calls a
-      workflow late that has had no scheduled run in its window, so one given
-      its first schedule is red in the `ci-red` issue until that comes round,
-      up to a week for a weekly one, with nothing wrong. Recommended: a
-      workflow with no scheduled run at all is late only once its window has
-      passed since the commit that gave it the schedule.
 - [ ] **Q14.30 Python's tests run on the oldest version it supports.** (S)
       The `python` job runs 3.13 alone, and 3.11 runs in the wheels' jobs
       only, so a fault that shows there is found late and beside a build.
