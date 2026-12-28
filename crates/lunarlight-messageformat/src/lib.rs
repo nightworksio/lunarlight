@@ -24,6 +24,7 @@
 //!   writes segment by segment, with its conditions and names as they were.
 //!   A text in another syntax it writes around the ranges its caller says to
 //!   keep.
+//!   [`Message::said_in`] is where in a message what it says at once is.
 //! - [`placeholder`] reads the placeholders of the other syntaxes catalogs
 //!   write messages in (Laravel, Mustache, i18next, vue-i18n, `printf`,
 //!   Android, Apple and Python's two), each with its bytes, and holds a

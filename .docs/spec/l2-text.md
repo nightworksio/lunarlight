@@ -104,6 +104,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   of its source, and one over the 65536 bytes a message is read within is
   refused as `pseudo_too_long`. Written again it keeps its accents and is
   lengthened and bracketed once more.
+- `Message::said_in` is where in a text those patterns are, one for each
+  variant of a `.match`: what a caller may put something of its own around,
+  as `textmark` does a name. It is Rust alone.
 - `Pseudo::laravel` writes a plain message of Laravel, read as `laravel`
   reads it. Each segment is written by itself, in the brackets, within
   the space around it; its condition, each `|` and each placeholder

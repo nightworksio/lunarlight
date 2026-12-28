@@ -562,6 +562,61 @@ fn escaped(text: &str) -> String {
     written
 }
 
+/// The patterns of a message that are each all it says at once, and where
+/// they are in `source`. A `.match` of MF2 says one of its variants, so each
+/// is one; an MF1 message says its own pattern with one variant of each
+/// choice in it, so that is the one there is.
+fn spoken<'a>(pattern: &'a [Part], source: &str, syntax: Syntax) -> Vec<(&'a [Part], Span)> {
+    // `empty` is where a pattern is that has no part to tell it by.
+    let placed = |pattern: &'a [Part], empty: usize| {
+        let start = pattern.first().map_or(empty, |part| span(part).start);
+        let end = pattern.last().map_or(empty, |part| span(part).end);
+        (pattern, start..end)
+    };
+    if let (Syntax::Two, [Part::Select(select)]) = (syntax, pattern) {
+        let variants = select.variants.iter();
+        // A variant ends with the `}}` of its pattern.
+        return variants
+            .map(|variant| placed(&variant.pattern, variant.span.end.saturating_sub(2)))
+            .collect();
+    }
+    // A pattern in `{{` and `}}` ends the message, with at most white space
+    // after it; any other is the whole of the text.
+    let blank = |next| is_space(next) || is_bidi(next);
+    let end = source.trim_end_matches(blank).len();
+    vec![placed(pattern, end.saturating_sub(2))]
+}
+
+impl Message {
+    /// Where in `text`, a message in `syntax`, each pattern is that is all
+    /// it says at once: what somebody may put something around, before a
+    /// range and after it, and have a message that says that too.
+    ///
+    /// A message of MF1 is one, choices and all, and so is one of MF2 but
+    /// for its declarations and its `{{` and `}}`. A `.match` of MF2 says one
+    /// of its variants, and has a range for the pattern of each. The segments
+    /// of a plain message of Laravel are [`Choice`]'s.
+    ///
+    /// ```
+    /// use lunarlight_messageformat::{Message, Syntax};
+    ///
+    /// let text = ".input {$n :number} .match $n one {{One}} * {{Many}}";
+    /// let said = Message::said_in(text, Syntax::Two).unwrap();
+    /// let said: Vec<_> = said.into_iter().map(|said| &text[said]).collect();
+    /// assert_eq!(said, ["One", "Many"]);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Every error [`parse`](Self::parse) gives of a message that cannot be
+    /// read.
+    pub fn said_in(text: &str, syntax: Syntax) -> Result<Vec<Span>, Vec<MessageError>> {
+        let message = Self::parse(text, syntax)?;
+        let spoken = spoken(message.pattern(), text, syntax);
+        Ok(spoken.into_iter().map(|(_, span)| span).collect())
+    }
+}
+
 /// The source, and what is written of it so far: all of it before `at`.
 struct Writer<'a> {
     options: &'a Pseudo,
@@ -579,34 +634,18 @@ impl Writer<'_> {
         self.at = to;
     }
 
-    /// The whole message. A `.match` of MF2 says one of its variants, so
-    /// each has the brackets; an MF1 message says its own pattern with one
-    /// variant of each choice in it, so the brackets are its own alone.
+    /// The whole message, the brackets around each pattern that is all that
+    /// is said at once.
     fn message(&mut self, pattern: &[Part]) {
-        if let (Syntax::Two, [Part::Select(select)]) = (self.syntax, pattern) {
-            for variant in &select.variants {
-                // A variant ends with the `}}` of its pattern.
-                self.said(&variant.pattern, variant.span.end.saturating_sub(2));
-            }
-        } else {
-            // A pattern in `{{` and `}}` ends the message, with at most
-            // white space after it; any other is the whole of the text.
-            let blank = |next| is_space(next) || is_bidi(next);
-            let end = self.source.trim_end_matches(blank).len();
-            self.said(pattern, end.saturating_sub(2));
+        let options = self.options;
+        for (pattern, span) in spoken(pattern, self.source, self.syntax) {
+            self.keep(span.start);
+            self.written.push_str(&options.open);
+            self.pattern(pattern, false);
+            self.keep(span.end);
+            self.written.push_str(&options.close);
         }
         self.keep(self.source.len());
-    }
-
-    /// A pattern that is all that is said, within the brackets. `empty` is
-    /// where it is when it has no part to tell that by.
-    fn said(&mut self, pattern: &[Part], empty: usize) {
-        let options = self.options;
-        self.keep(pattern.first().map_or(empty, |part| span(part).start));
-        self.written.push_str(&options.open);
-        self.pattern(pattern, false);
-        self.keep(pattern.last().map_or(empty, |part| span(part).end));
-        self.written.push_str(&options.close);
     }
 
     /// The texts of a pattern, and of the variants in it. `hash` is whether
