@@ -12,6 +12,7 @@ import io.nightworks.lunarlight.messageformat.PluralForms;
 import io.nightworks.lunarlight.messageformat.PluralRules;
 import io.nightworks.lunarlight.messageformat.Problem;
 import io.nightworks.lunarlight.messageformat.Pseudo;
+import io.nightworks.lunarlight.messageformat.Range;
 import io.nightworks.lunarlight.messageformat.Syntax;
 import io.nightworks.lunarlight.vectors.Vectors.Case;
 import java.util.ArrayList;
@@ -58,6 +59,8 @@ final class Messages {
                 return pseudo(held, (made, text) -> made.write(text, syntax));
             case "pseudo_laravel":
                 return pseudo(held, Pseudo::laravel);
+            case "pseudo_keeping":
+                return keeping(held);
             default:
                 return plural(asked.get(0), held);
         }
@@ -187,6 +190,27 @@ final class Messages {
                     return texts(
                             group.get("messages"), text -> pseudo(options, text, writes));
                 });
+    }
+
+    private static Object keeping(@Nullable Object groups) {
+        return Json.each(
+                groups,
+                item -> {
+                    Map<String, @Nullable Object> group = Json.object(item);
+                    Map<String, @Nullable Object> options = Json.object(group.get("options"));
+                    return named(
+                            group.get("messages"),
+                            (text, ranges) -> {
+                                List<Range> keep = Json.each(ranges, Messages::range);
+                                return pseudo(
+                                        options, text, (made, given) -> made.keeping(given, keep));
+                            });
+                });
+    }
+
+    private static Range range(@Nullable Object places) {
+        List<@Nullable Object> both = Json.list(places);
+        return Range.of(Json.whole(both.get(0)), Json.whole(both.get(1)));
     }
 
     private static Object pseudo(

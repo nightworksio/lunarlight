@@ -3,9 +3,12 @@ package io.nightworks.lunarlight.messageformat;
 import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Word;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Writes a message as one of a language nobody speaks, so what is not translated, and what does not
@@ -82,6 +85,30 @@ public final class Pseudo {
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo_laravel")
                                 .text(text)
+                                .json(options)
+                                .answered());
+    }
+
+    /**
+     * The text {@code text}, in a syntax of the caller's own, written so around the ranges of it to
+     * {@code keep}, in their order: the placeholders the caller found.
+     *
+     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code keep_out_of_place} where
+     *     a range is out of order, past the end or within a character, and of kind {@code
+     *     pseudo_too_long}
+     */
+    public String keeping(String text, List<Range> keep) {
+        Given.here(text, "text");
+        Given.here(keep, "keep");
+        List<List<Long>> ranges =
+                keep.stream()
+                        .map(range -> Arrays.asList(range.start(), range.end()))
+                        .collect(Collectors.toList());
+        return FullEngine.run(
+                frame ->
+                        frame.call("lunarlight_messageformat_pseudo_keeping")
+                                .text(text)
+                                .json(ranges)
                                 .json(options)
                                 .answered());
     }
