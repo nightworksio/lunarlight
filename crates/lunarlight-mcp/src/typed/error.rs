@@ -1,7 +1,10 @@
 //! Why a tool is not listed.
 
 use std::error::Error;
-use std::fmt;
+
+use lunarlight_said::{Message, Says};
+
+use crate::messages;
 
 /// What is wrong with a tool that is not listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,13 +35,18 @@ impl McpErrorKind {
     }
 }
 
+/// What an error is of a library of ours: an error that says a message.
+trait Because: Error + Says + Send + Sync {}
+
+impl<E: Error + Says + Send + Sync> Because for E {}
+
 /// A tool that is not listed: its name, as the application gave it, and
 /// why. It says nothing of a request, as none was made.
 #[derive(Debug)]
 pub struct McpError {
     kind: McpErrorKind,
     tool: String,
-    source: Option<Box<dyn Error + Send + Sync>>,
+    source: Option<Box<dyn Because>>,
 }
 
 impl McpError {
@@ -55,7 +63,7 @@ impl McpError {
     pub(super) fn of(
         kind: McpErrorKind,
         tool: &str,
-        source: impl Error + Send + Sync + 'static,
+        source: impl Error + Says + Send + Sync + 'static,
     ) -> Self {
         Self {
             kind,
@@ -83,20 +91,21 @@ impl McpError {
     }
 }
 
-impl fmt::Display for McpError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let why = match self.kind {
-            McpErrorKind::Name => "its name is not one a tool has",
-            McpErrorKind::Schema => "a type of it has no schema of an object",
-            McpErrorKind::Unlisted => "the server does not take it",
+impl McpError {
+    fn message(&self) -> Message<'_> {
+        let what = match self.kind {
+            McpErrorKind::Name => messages::typed_name(&self.tool),
+            McpErrorKind::Schema => messages::typed_schema(&self.tool),
+            McpErrorKind::Unlisted => messages::typed_unlisted(&self.tool),
         };
-        write!(f, "the tool `{}` is not listed: {why}", self.tool)?;
-        match &self.source {
-            Some(source) => write!(f, ": {source}"),
-            None => Ok(()),
+        match self.source.as_deref() {
+            Some(source) => messages::typed_because(&what, source).into_owned(),
+            None => what,
         }
     }
 }
+
+lunarlight_said::says!(McpError);
 
 impl Error for McpError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
@@ -126,14 +135,22 @@ mod tests {
             ),
             (McpErrorKind::Unlisted, "the server does not take it"),
         ] {
-            let error = McpError::of(kind, "t", fmt::Error);
+            let because = crate::Error::new(crate::Reason::Duplicate);
+            let source = because.to_string();
+            let error = McpError::of(kind, "t", because);
             assert_eq!(error.kind(), kind.name());
-            let source = fmt::Error.to_string();
             assert_eq!(
                 error.to_string(),
                 format!("the tool `t` is not listed: {why}: {source}")
             );
             assert_eq!(error.source().map(ToString::to_string), Some(source));
+            assert_eq!(
+                error.said().json(),
+                format!(
+                    r#"{{"id":"mcp.typed.because","arguments":{{"what":{{"id":"mcp.typed.{}","arguments":{{"tool":"t"}}}},"reason":{{"id":"mcp.reason.duplicate","arguments":{{}}}}}}}}"#,
+                    kind.name()
+                )
+            );
         }
     }
 

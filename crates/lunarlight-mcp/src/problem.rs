@@ -4,93 +4,87 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{Error, Reason};
-
-/// What it means that a server was not built.
-const UNBUILT: &str = "The server is not built, so it answers nothing.";
-
-/// What it means that an answer or a progress was not taken.
-const UNTAKEN: &str = "The session is as it was, and the request is still to be answered.";
-
-/// What it means that a line was not read or not written.
-const UNREAD: &str = "Nothing of the line was handed on, and the lines after it are read.";
-
-/// What it means that a request over HTTP was not let in.
-const REFUSED: &str = "The request reached no session, and is answered with the status alone.";
-
-/// What it means that a stream did not do what it was asked.
-const UNSTREAMED: &str = "The stream is as it was, and nothing was written for it.";
+use crate::messages;
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             Reason::Name | Reason::Duplicate | Reason::TooMany => (
-                "A tool, a resource or a prompt cannot be listed as it is named.",
-                UNBUILT,
-                "Give each a name of its own within the server's limits.",
+                messages::explained_entry_what(),
+                messages::explained_unbuilt(),
+                messages::explained_entry_todo(),
             ),
             Reason::Schema => (
-                "A tool's schema is not one the server reads.",
-                UNBUILT,
-                "Give a JSON Schema object of draft 2020-12 with the keywords `schema` takes.",
+                messages::explained_schema_what(),
+                messages::explained_unbuilt(),
+                messages::explained_schema_todo(),
             ),
             Reason::Unasked | Reason::Mismatched | Reason::Unsupported => (
-                "An answer does not fit what the session asked.",
-                UNTAKEN,
-                "Answer each question once, with the kind of outcome it asks for.",
+                messages::explained_answer_what(),
+                messages::explained_untaken(),
+                messages::explained_answer_todo(),
             ),
             Reason::Structured | Reason::OffSchema => (
-                "What a tool gave is not what its output schema promises.",
-                UNTAKEN,
-                "Give a JSON object that meets the schema, or say that the tool failed.",
+                messages::explained_given_what(),
+                messages::explained_untaken(),
+                messages::explained_given_todo(),
             ),
             Reason::Progress => (
-                "A progress is not above the one before it.",
-                UNTAKEN,
-                "Report a finite number that grows with each report.",
+                messages::explained_progress_what(),
+                messages::explained_untaken(),
+                messages::explained_progress_todo(),
             ),
             Reason::TooLarge | Reason::Encoding => (
-                "A line a client wrote could not be read.",
-                UNREAD,
-                "Raise the limit where the client's messages are this long.",
+                messages::explained_line_what(),
+                messages::explained_unread(),
+                messages::explained_line_todo(),
             ),
             Reason::Newline => (
-                "A message to write holds a line end.",
-                UNREAD,
-                "Write each message as one line of compact JSON.",
+                messages::explained_newline_what(),
+                messages::explained_unread(),
+                messages::explained_newline_todo(),
             ),
             Reason::Origin => (
-                "A request came from a page the endpoint does not serve.",
-                REFUSED,
-                "Add the page's origin to the gate where it is the application's own.",
+                messages::explained_origin_what(),
+                messages::explained_refused(),
+                messages::explained_origin_todo(),
             ),
             Reason::Method | Reason::Accept | Reason::Version => (
-                "A request is not one the endpoint takes.",
-                REFUSED,
-                "Send a POST, a GET or a DELETE as the protocol's transport writes it.",
+                messages::explained_request_what(),
+                messages::explained_refused(),
+                messages::explained_request_todo(),
             ),
             Reason::SessionId | Reason::NoSession | Reason::UnknownSession => (
-                "A request names no session the application holds.",
-                REFUSED,
-                "Begin a session with an initialize request that carries no session id.",
+                messages::explained_session_what(),
+                messages::explained_refused(),
+                messages::explained_session_todo(),
             ),
             Reason::EventId | Reason::Forgotten | Reason::State | Reason::Retry => (
-                "A stream cannot be taken up as asked.",
-                UNSTREAMED,
-                "Resume from an event id the stream gave and still keeps.",
+                messages::explained_stream_what(),
+                messages::explained_unstreamed(),
+                messages::explained_stream_todo(),
             ),
             Reason::Unrandom => (
-                "The host had no random bytes for a session's id.",
-                "No session was begun, and no guessable id was made in its place.",
-                "Check the host's source of randomness.",
+                messages::explained_unrandom_what(),
+                messages::explained_unrandom_means(),
+                messages::explained_unrandom_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const UNBUILT: &str = "The server is not built, so it answers nothing.";
+    const UNTAKEN: &str = "The session is as it was, and the request is still to be answered.";
+    const UNREAD: &str = "Nothing of the line was handed on, and the lines after it are read.";
+    const REFUSED: &str = "The request reached no session, and is answered with the status alone.";
+    const UNSTREAMED: &str = "The stream is as it was, and nothing was written for it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -138,6 +132,11 @@ mod tests {
             assert_eq!(problem.means(), means, "{reason:?}");
             assert!(problem.todo().starts_with(todo), "{reason:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{reason:?}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
         assert_eq!(
             Error::new(Reason::Schema).explain(NO_ANSWER).what(),

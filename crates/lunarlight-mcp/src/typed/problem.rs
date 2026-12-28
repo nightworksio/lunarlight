@@ -6,6 +6,8 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::messages;
+
 use super::error::{McpError, McpErrorKind};
 use super::gives::ToolError;
 
@@ -13,18 +15,17 @@ use super::gives::ToolError;
 impl Explain for McpError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            McpErrorKind::Name => {
-                "Name it with ASCII letters, digits, `_`, `-` and `.`, 128 of them at most."
-            }
-            McpErrorKind::Schema => "Mend the schema the detail names.",
-            McpErrorKind::Unlisted => "Name each tool once, or raise the server's limits.",
+            McpErrorKind::Name => messages::explained_typed_unlisted_name(),
+            McpErrorKind::Schema => messages::explained_typed_unlisted_schema(),
+            McpErrorKind::Unlisted => messages::explained_typed_unlisted_once(),
         };
-        let said = [
-            "A tool of the application is not listed.",
-            "The application does not start.",
-            todo,
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_typed_unlisted_what(),
+            &messages::explained_typed_unlisted_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
@@ -33,14 +34,19 @@ impl Explain for McpError {
 impl Explain for ToolError {
     fn explain(&self, code: Code) -> Problem {
         let (todo, detail) = match (self.text(), self.error()) {
-            (Some(text), _) => ("Call it again as the detail says.", text.to_owned()),
+            (Some(text), _) => (messages::explained_typed_failed_shown(), text.to_owned()),
             (None, error) => (
-                "Mend what the detail names; the caller was told only that it failed.",
+                messages::explained_typed_failed_hidden(),
                 error.map(ToString::to_string).unwrap_or_default(),
             ),
         };
-        let what = "A tool of the application failed.";
-        Problem::new(code, what, "What it was called for was not done.", todo).with_detail(&detail)
+        Problem::saying(
+            code,
+            &messages::explained_typed_failed_what(),
+            &messages::explained_typed_failed_means(),
+            &todo,
+        )
+        .with_detail(&detail)
     }
 }
 
@@ -58,11 +64,12 @@ mod tests {
         let todos: Vec<String> = McpErrorKind::ALL
             .into_iter()
             .map(|kind| {
-                let error = McpError::of(kind, "t", std::fmt::Error);
+                let error = McpError::of(kind, "t", crate::Error::new(crate::Reason::Name));
                 let problem = error.explain(FAILED);
                 assert_eq!(problem.code(), FAILED);
                 let detail = error.to_string();
                 assert_eq!(problem.detail(), Some(detail.as_str()));
+                assert!(problem.said().is_some() && problem.detail_said().is_some());
                 problem.todo().to_owned()
             })
             .collect();
@@ -93,6 +100,7 @@ mod tests {
             let problem = error.explain(FAILED);
             assert!(problem.todo().contains(todo), "{problem:?}");
             assert_eq!(problem.detail(), Some(detail));
+            assert!(problem.said().is_some() && problem.detail_said().is_none());
         }
     }
 }

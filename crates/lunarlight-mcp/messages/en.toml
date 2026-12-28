@@ -1,0 +1,293 @@
+# Why a server of the Model Context Protocol is not built, an answer not taken, a
+# line not read or a request not let in. A server offers an assistant tools it
+# calls, resources it reads and prompts it is asked by, and a client is what
+# speaks for the assistant.
+
+[reason.bad_name]
+note = "The name is of a tool, a resource or a prompt the server offers."
+message = "a name or a URI is empty, too long, or holds a control character"
+
+[reason.duplicate]
+note = "The name is of a tool, a resource or a prompt the server offers."
+message = "a name or a URI is given twice"
+
+[reason.too_many]
+note = "The entries are the tools, the resources and the prompts a server offers."
+message = "there are more entries than the limits take"
+
+[reason.bad_schema]
+note = "A schema says what a tool takes or gives, and JSON Schema is the name of the way it is written."
+message = "the schema is not a JSON Schema object this server reads"
+
+[reason.unasked]
+note = "A ticket is what the program names a request by that it still has to answer."
+message = "the ticket names no request the session holds"
+
+[reason.mismatched]
+note = "The outcome is what the program answers a request with."
+message = "the outcome is of another kind than what was asked"
+
+[reason.bad_structured]
+note = "A tool is something the program does when an assistant asks."
+message = "what the tool gave is not a JSON object within the limits"
+
+[reason.off_schema]
+note = "A tool is something the program does when an assistant asks, and its output schema says what it promises to give."
+message = "what the tool gave does not meet its output schema"
+
+[reason.unsupported]
+note = "The outcome is what the program answers a request with. The revision is the version of the protocol the two sides speak."
+message = "the outcome holds what the session's revision has no form for"
+
+[reason.bad_progress]
+note = "The progress is a number that says how far a request is."
+message = "the progress is no finite number above the one before it"
+
+[reason.too_large]
+note = "The message is one between a client and the server."
+message = "the message is longer than the limits take"
+
+[reason.not_utf8]
+note = "The line is one a client wrote. UTF-8 is the name of an encoding of text and stays as it is."
+message = "the line is not UTF-8"
+
+[reason.embedded_newline]
+note = "The message is one the server writes, on a line of its own."
+message = "the message holds a line end"
+
+[reason.origin]
+note = "Origin is the name of a header, which says what page a request came from, and stays as it is. The gate is the list of those that may."
+message = "the request's Origin is not one the gate allows"
+
+[reason.method]
+note = "The endpoint is the address of the server, and the method what a request asks to do, such as GET or POST."
+message = "the endpoint does not take the request's method"
+
+[reason.not_acceptable]
+note = "The endpoint is the address of the server. A request says which kinds of answer it takes."
+message = "the request does not accept what the endpoint answers with"
+
+[reason.bad_version]
+note = "A revision is a version of the protocol the two sides speak."
+message = "the request names a revision of the protocol that is not spoken"
+
+[reason.bad_session]
+note = "A session is what a client begins with the server, and names in each request."
+message = "the request's session id is not written as one"
+
+[reason.no_session]
+note = "A session is what a client begins with the server, and names in each request."
+message = "the request names no session"
+
+[reason.unknown_session]
+note = "A session is what a client begins with the server, and names in each request."
+message = "the request names a session that is not held"
+
+[reason.bad_event_id]
+note = "A stream is what a client is sent events in, each with an id of its own."
+message = "the event id is none of the stream's"
+
+[reason.forgotten]
+note = "A stream is what a client is sent events in, each with an id of its own."
+message = "the events after the event id are kept no more"
+
+[reason.bad_state]
+note = "A stream is what a client is sent events in. Its state is what the program keeps of it, as a text."
+message = "the state is not what a stream writes"
+
+[reason.bad_retry]
+note = "A stream is what a client is sent events in. The wait is how long the client is asked to wait before it comes back."
+message = "the wait is longer than a stream can say"
+
+[reason.unrandom]
+note = "The host is the machine or the platform the program runs on."
+message = "the host gave no random bytes"
+
+# What the reader of a schema called it, after the reason.
+
+[part.detail]
+note = "What is one of the messages under `reason`. The detail is one word, as a schema is written with: the name of a rule that is not met, such as required."
+message = "{$what}: {$detail}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.detail = { kind = "name", shown = "public" }
+
+# Why a tool the application gives is not listed.
+
+[typed.name]
+note = "A tool is something the program does when an assistant asks, and its name the program's own."
+message = "the tool `{$tool}` is not listed: its name is not one a tool has"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+
+[typed.schema]
+note = "A tool is something the program does when an assistant asks. A schema says what values something may be."
+message = "the tool `{$tool}` is not listed: a type of it has no schema of an object"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+
+[typed.unlisted]
+note = "A tool is something the program does when an assistant asks, and the server what lists it."
+message = "the tool `{$tool}` is not listed: the server does not take it"
+arguments.tool = { kind = "text", shown = "public", holds = "name" }
+
+[typed.because]
+note = "What is one of the messages above under `typed`. The reason is a message of its own."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unbuilt]
+note = "The server is the program that offers tools to an assistant."
+message = "The server is not built, so it answers nothing."
+
+[explained.untaken]
+note = "A session is what a client begins with the server."
+message = "The session is as it was, and the request is still to be answered."
+
+[explained.unread]
+note = "The line is one a client wrote or one to write to it."
+message = "Nothing of the line was handed on, and the lines after it are read."
+
+[explained.refused]
+note = "A session is what a client begins with the server. The status is the number a request is answered with."
+message = "The request reached no session, and is answered with the status alone."
+
+[explained.unstreamed]
+note = "A stream is what a client is sent events in."
+message = "The stream is as it was, and nothing was written for it."
+
+[explained.entry.what]
+note = "A server offers an assistant tools it calls, resources it reads and prompts it is asked by."
+message = "A tool, a resource or a prompt cannot be listed as it is named."
+
+[explained.entry.todo]
+note = "It is said of the tools, the resources and the prompts a server offers."
+message = "Give each a name of its own within the server's limits."
+
+[explained.schema.what]
+note = "A schema says what a tool takes or gives."
+message = "A tool's schema is not one the server reads."
+
+[explained.schema.todo]
+note = "JSON Schema is the name of the way a schema is written, 2020-12 a version of it, and a keyword the name of a rule in one. `schema` is a program library."
+message = "Give a JSON Schema object of draft 2020-12 with the keywords `schema` takes."
+
+[explained.answer.what]
+note = "The answer is the program's own, to a request of a client."
+message = "An answer does not fit what the session asked."
+
+[explained.answer.todo]
+note = "The outcome is what the program answers a request with."
+message = "Answer each question once, with the kind of outcome it asks for."
+
+[explained.given.what]
+note = "A tool is something the program does when an assistant asks, and its output schema says what it promises to give."
+message = "What a tool gave is not what its output schema promises."
+
+[explained.given.todo]
+note = "The schema says what the tool promises to give."
+message = "Give a JSON object that meets the schema, or say that the tool failed."
+
+[explained.progress.what]
+note = "The progress is a number that says how far a request is."
+message = "A progress is not above the one before it."
+
+[explained.progress.todo]
+note = "It is said of the number that says how far a request is."
+message = "Report a finite number that grows with each report."
+
+[explained.line.what]
+note = "A client is what speaks to the server for an assistant."
+message = "A line a client wrote could not be read."
+
+[explained.line.todo]
+note = "A client is what speaks to the server for an assistant."
+message = "Raise the limit where the client's messages are this long."
+
+[explained.newline.what]
+note = "The message is one the server writes, on a line of its own."
+message = "A message to write holds a line end."
+
+[explained.newline.todo]
+note = "Compact JSON has no space or line end between its parts."
+message = "Write each message as one line of compact JSON."
+
+[explained.origin.what]
+note = "The endpoint is the address of the server."
+message = "A request came from a page the endpoint does not serve."
+
+[explained.origin.todo]
+note = "The origin is the address of the site a page is of, and the gate the list of those a request may come from."
+message = "Add the page's origin to the gate where it is the application's own."
+
+[explained.request.what]
+note = "The endpoint is the address of the server."
+message = "A request is not one the endpoint takes."
+
+[explained.request.todo]
+note = "POST, GET and DELETE are the names of methods and stay as they are. The transport is the part of the protocol that says how a request is sent."
+message = "Send a POST, a GET or a DELETE as the protocol's transport writes it."
+
+[explained.session.what]
+note = "The application is what keeps the sessions clients begin."
+message = "A request names no session the application holds."
+
+[explained.session.todo]
+note = "`initialize` is the name of the first request of a session."
+message = "Begin a session with an initialize request that carries no session id."
+
+[explained.stream.what]
+note = "A stream is what a client is sent events in, and can take up where it left off."
+message = "A stream cannot be taken up as asked."
+
+[explained.stream.todo]
+note = "A stream is what a client is sent events in, each with an id of its own."
+message = "Resume from an event id the stream gave and still keeps."
+
+[explained.unrandom.what]
+note = "The host is the machine or the platform the program runs on, and an id what names a session."
+message = "The host had no random bytes for a session's id."
+
+[explained.unrandom.means]
+note = "An id is what names a session, and whoever has it speaks for it."
+message = "No session was begun, and no guessable id was made in its place."
+
+[explained.unrandom.todo]
+note = "The host is the machine or the platform the program runs on."
+message = "Check the host's source of randomness."
+
+[explained.typed.unlisted.what]
+note = "A tool is something the application does when an assistant asks."
+message = "A tool of the application is not listed."
+
+[explained.typed.unlisted.means]
+note = "It is said where a tool of the application could not be listed."
+message = "The application does not start."
+
+[explained.typed.unlisted.name]
+note = "ASCII is the set of plain characters."
+message = "Name it with ASCII letters, digits, `_`, `-` and `.`, 128 of them at most."
+
+[explained.typed.unlisted.schema]
+note = "A schema says what values something may be. The detail is a sentence beside this one."
+message = "Mend the schema the detail names."
+
+[explained.typed.unlisted.once]
+note = "The server is the part of the application that lists its tools."
+message = "Name each tool once, or raise the server's limits."
+
+[explained.typed.failed.what]
+note = "A tool is something the application does when an assistant asks."
+message = "A tool of the application failed."
+
+[explained.typed.failed.means]
+note = "It is said of a tool, something the application does when an assistant asks."
+message = "What it was called for was not done."
+
+[explained.typed.failed.shown]
+note = "It is a tool, and the detail a sentence beside this one."
+message = "Call it again as the detail says."
+
+[explained.typed.failed.hidden]
+note = "The caller is the assistant a tool failed for, and the detail a sentence beside this one."
+message = "Mend what the detail names; the caller was told only that it failed."

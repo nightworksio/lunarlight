@@ -1,7 +1,9 @@
 //! Why a server was not built, an answer not taken, a line not read or a
 //! request over HTTP not let in.
 
-use std::fmt;
+use lunarlight_said::{Message, Name};
+
+use crate::messages;
 
 /// Why a server was not built, an answer not taken, a line not read or a
 /// request over HTTP not let in.
@@ -130,33 +132,33 @@ impl Reason {
     }
 
     /// What the reason means, as a sentence without its full stop.
-    pub(crate) const fn says(self) -> &'static str {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Name => "a name or a URI is empty, too long, or holds a control character",
-            Self::Duplicate => "a name or a URI is given twice",
-            Self::TooMany => "there are more entries than the limits take",
-            Self::Schema => "the schema is not a JSON Schema object this server reads",
-            Self::Unasked => "the ticket names no request the session holds",
-            Self::Mismatched => "the outcome is of another kind than what was asked",
-            Self::Structured => "what the tool gave is not a JSON object within the limits",
-            Self::OffSchema => "what the tool gave does not meet its output schema",
-            Self::Unsupported => "the outcome holds what the session's revision has no form for",
-            Self::Progress => "the progress is no finite number above the one before it",
-            Self::TooLarge => "the message is longer than the limits take",
-            Self::Encoding => "the line is not UTF-8",
-            Self::Newline => "the message holds a line end",
-            Self::Origin => "the request's Origin is not one the gate allows",
-            Self::Method => "the endpoint does not take the request's method",
-            Self::Accept => "the request does not accept what the endpoint answers with",
-            Self::Version => "the request names a revision of the protocol that is not spoken",
-            Self::SessionId => "the request's session id is not written as one",
-            Self::NoSession => "the request names no session",
-            Self::UnknownSession => "the request names a session that is not held",
-            Self::EventId => "the event id is none of the stream's",
-            Self::Forgotten => "the events after the event id are kept no more",
-            Self::State => "the state is not what a stream writes",
-            Self::Retry => "the wait is longer than a stream can say",
-            Self::Unrandom => "the host gave no random bytes",
+            Self::Name => messages::reason_bad_name(),
+            Self::Duplicate => messages::reason_duplicate(),
+            Self::TooMany => messages::reason_too_many(),
+            Self::Schema => messages::reason_bad_schema(),
+            Self::Unasked => messages::reason_unasked(),
+            Self::Mismatched => messages::reason_mismatched(),
+            Self::Structured => messages::reason_bad_structured(),
+            Self::OffSchema => messages::reason_off_schema(),
+            Self::Unsupported => messages::reason_unsupported(),
+            Self::Progress => messages::reason_bad_progress(),
+            Self::TooLarge => messages::reason_too_large(),
+            Self::Encoding => messages::reason_not_utf8(),
+            Self::Newline => messages::reason_embedded_newline(),
+            Self::Origin => messages::reason_origin(),
+            Self::Method => messages::reason_method(),
+            Self::Accept => messages::reason_not_acceptable(),
+            Self::Version => messages::reason_bad_version(),
+            Self::SessionId => messages::reason_bad_session(),
+            Self::NoSession => messages::reason_no_session(),
+            Self::UnknownSession => messages::reason_unknown_session(),
+            Self::EventId => messages::reason_bad_event_id(),
+            Self::Forgotten => messages::reason_forgotten(),
+            Self::State => messages::reason_bad_state(),
+            Self::Retry => messages::reason_bad_retry(),
+            Self::Unrandom => messages::reason_unrandom(),
         }
     }
 
@@ -176,6 +178,8 @@ impl Reason {
         }
     }
 }
+
+lunarlight_said::says!(Reason);
 
 /// Why a server was not built, an answer not taken, a line not read or a
 /// request over HTTP not let in.
@@ -234,15 +238,16 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.reason.says())?;
-        if let Some(detail) = self.detail {
-            write!(f, ": {detail}")?;
+impl Error {
+    fn message(&self) -> Message<'_> {
+        match self.detail {
+            Some(detail) => messages::part_detail(&self.reason, Name::of(detail)),
+            None => self.reason.message(),
         }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -250,19 +255,22 @@ impl std::error::Error for Error {}
 mod tests {
     use std::collections::BTreeSet;
 
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
     fn each_reason_has_its_own_name_and_its_own_sentence() {
         let names: BTreeSet<&str> = Reason::ALL.iter().map(|reason| reason.name()).collect();
         assert_eq!(names.len(), Reason::ALL.len());
-        let sayings: BTreeSet<&str> = Reason::ALL.iter().map(|reason| reason.says()).collect();
+        let sayings: BTreeSet<String> = Reason::ALL.iter().map(ToString::to_string).collect();
         assert_eq!(sayings.len(), Reason::ALL.len());
         for reason in Reason::ALL {
             let error = Error::new(reason);
             assert_eq!(error.reason(), reason);
             assert_eq!(error.kind(), reason.name());
-            assert_eq!(error.to_string(), reason.says());
+            assert_eq!(error.to_string(), reason.to_string());
+            assert_eq!(error.said().id(), format!("mcp.reason.{}", reason.name()));
             assert_eq!(error.detail(), None);
             assert_eq!(error.status(), reason.status());
         }
@@ -299,6 +307,10 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "what the tool gave does not meet its output schema: required"
+        );
+        assert_eq!(
+            error.said().json(),
+            r#"{"id":"mcp.part.detail","arguments":{"what":{"id":"mcp.reason.off_schema","arguments":{}},"detail":"required"}}"#
         );
         let boxed: Box<dyn std::error::Error> = Box::new(error);
         assert!(boxed.source().is_none());

@@ -33,6 +33,8 @@ lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The source a session's id is drawn from.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A tool's arguments held to its input schema, and what it gives to its
 # output schema.
 lunarlight-schema.workspace = true

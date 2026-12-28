@@ -1,0 +1,13 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "mcp"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+explained = ["problem"]
+"explained.typed" = ["typed"]
+typed = ["typed"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

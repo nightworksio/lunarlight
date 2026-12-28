@@ -273,7 +273,8 @@ impl Gate {
             };
             headers.add("Allow", SecretText::plain(allowed));
         }
-        let failure = Failure::new(rpc::INVALID_REQUEST, error.reason().says());
+        let reason = error.reason().to_string();
+        let failure = Failure::new(rpc::INVALID_REQUEST, &reason);
         let body = Reply::error(Version::Two, Id::Null, failure).compact();
         Response::new(error.status().unwrap_or(400), headers, body.into_bytes())
     }

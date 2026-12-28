@@ -123,6 +123,9 @@ mod content;
 mod error;
 pub mod http;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 pub mod method;
 #[cfg(feature = "problem")]
 mod problem;
@@ -142,3 +145,13 @@ pub use limits::Limits;
 pub use revision::Revision;
 pub use server::{Argument, Hints, Info, Prompt, Resource, Server, Template, Tool};
 pub use session::{Ask, Asked, Exchange, List, MOST_PLACES, Opened, Phase, Session, Step, Ticket};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// server is not built, an answer not taken or a request not let in into
+/// its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
