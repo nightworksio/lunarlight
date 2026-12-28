@@ -15,9 +15,10 @@ const (
 	PseudoMostBracketBytes = 16
 )
 
-// PseudoRefusedError is options of a [Pseudo] past their bounds, or a
-// message it would write too long: `share_out_of_bounds`,
-// `bracket_too_long`, `bracket_character` or `pseudo_too_long`.
+// PseudoRefusedError is options of a [Pseudo] past their bounds, a message
+// it would write too long, or a range to keep out of its place:
+// `share_out_of_bounds`, `bracket_too_long`, `bracket_character`,
+// `pseudo_too_long` or `keep_out_of_place`.
 type PseudoRefusedError struct {
 	said *lunarlight.Error
 }
@@ -86,6 +87,21 @@ func (p *Pseudo) Laravel(text string) (string, error) {
 	})
 }
 
+// Keeping is text, in a syntax of the caller's own, written as a
+// pseudo-localised one around the ranges of its bytes to keep: each the
+// first byte and the one after the last, as [regexp.Regexp.FindAllStringIndex]
+// tells where a placeholder is. It refuses a range out of order, past the
+// end or within a character, and a text that is, or would be written, longer
+// than a message that is read, with a [*PseudoRefusedError].
+func (p *Pseudo) Keeping(text string, keep [][2]int) (string, error) {
+	if keep == nil {
+		keep = [][2]int{}
+	}
+	return pseudoWritten(func(f *native.Frame) (native.Status, error) {
+		return f.Call("lunarlight_messageformat_pseudo_keeping", f.Text(text), f.JSON(keep), f.JSON(p.options), f.OutBuffer())
+	})
+}
+
 // pseudoWritten is the text a call of the engine writes, or its refusal as
 // a [Pseudo] tells it.
 func pseudoWritten(call func(f *native.Frame) (native.Status, error)) (string, error) {
@@ -110,7 +126,7 @@ func pseudoRefused(err error) error {
 		return err
 	}
 	switch said.Kind() {
-	case "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long":
+	case "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long", "keep_out_of_place":
 		return &PseudoRefusedError{said: said}
 	default:
 		return unreadable(err)

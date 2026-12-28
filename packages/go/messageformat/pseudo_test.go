@@ -76,6 +76,36 @@ func pseudo(asked any, syntax messageformat.Syntax) (any, error) {
 	return answers, nil
 }
 
+// pseudoKeeping is each text of each group as its options write it around
+// the ranges under it.
+func pseudoKeeping(asked any) (any, error) {
+	groups, _ := asked.([]any)
+	answers := make([]any, 0, len(groups))
+	for _, one := range groups {
+		group := vectors.Object(one)
+		made, refused := pseudoOptions(vectors.Object(group["options"]))
+		answered, err := each(group["messages"], func(text string, listed any) (any, error) {
+			if refused != nil {
+				return pseudoAnswer("", refused)
+			}
+			ranges, _ := listed.([]any)
+			keep := make([][2]int, 0, len(ranges))
+			for _, one := range ranges {
+				places, _ := one.([]any)
+				start, _ := vectors.Int(places[0])
+				end, _ := vectors.Int(places[1])
+				keep = append(keep, [2]int{int(start), int(end)})
+			}
+			return pseudoAnswer(made.Keeping(text, keep))
+		})
+		if err != nil {
+			return nil, err
+		}
+		answers = append(answers, answered)
+	}
+	return answers, nil
+}
+
 // preset is the Pseudo of a preset there is.
 func preset(t *testing.T, name string) *messageformat.Pseudo {
 	t.Helper()
@@ -184,6 +214,27 @@ func TestAPlainMessageOfLaravelIsWrittenByItsSegments(t *testing.T) {
 		if err != nil || written != one.wanted {
 			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
 		}
+	}
+}
+
+func TestATextIsWrittenAroundWhatItKeeps(t *testing.T) {
+	expanded := preset(t, "expanded")
+	for _, one := range []struct {
+		text   string
+		keep   [][2]int
+		wanted string
+	}{
+		{"Hello {{name}}!", [][2]int{{6, 14}}, "[Ĥéļļö {{name}}!~~~]"},
+		{"a", nil, "[á~]"},
+	} {
+		written, err := expanded.Keeping(one.text, one.keep)
+		if err != nil || written != one.wanted {
+			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
+		}
+	}
+	for _, keep := range [][][2]int{{{2, 1}}, {{0, 3}}, {{-1, 1}}, {{0, 1}, {0, 1}}} {
+		_, err := expanded.Keeping("ab", keep)
+		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
 	}
 }
 

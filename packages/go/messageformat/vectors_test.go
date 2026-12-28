@@ -656,6 +656,8 @@ func answer(given map[string]any, expected any) (any, error) {
 		return pseudo(held, syntax)
 	case "pseudo_laravel":
 		return pseudo(held, laravel)
+	case "pseudo_keeping":
+		return pseudoKeeping(held)
 	case "check":
 		return each(held, func(locale string, messages any) (any, error) {
 			return underTexts(messages, func(text string) (any, error) {
