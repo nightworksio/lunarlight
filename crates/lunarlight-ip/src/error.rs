@@ -1,6 +1,8 @@
 //! Why a text is not an address or a range.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is not an address or a range.
 ///
@@ -48,25 +50,27 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Empty => "the text is empty",
-            Self::TooLong => "the text is longer than any address or range is written in",
-            Self::Zone => "the address names a zone, which means nothing off this machine",
-            Self::Address => "the text is not an IPv4 or IPv6 address as one is written",
-            Self::Prefix => {
-                "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one"
-            }
-            Self::HostBits => "the range has a bit set past its prefix",
-        })
+impl Error {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::empty(),
+            Self::TooLong => messages::too_long(),
+            Self::Zone => messages::zone(),
+            Self::Address => messages::address(),
+            Self::Prefix => messages::prefix(),
+            Self::HostBits => messages::host_bits(),
+        }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -101,6 +105,7 @@ mod tests {
         ] {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), message);
+            assert_eq!(error.said().id(), format!("ip.{kind}"));
         }
     }
 }

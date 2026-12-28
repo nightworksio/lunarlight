@@ -1,0 +1,25 @@
+# Why a text is not an address of a machine on a network, or a range of them.
+
+[empty]
+note = "The text is one that should be an IP address or a range of them."
+message = "the text is empty"
+
+[too_long]
+note = "The text is one that should be an IP address or a range of them."
+message = "the text is longer than any address or range is written in"
+
+[zone]
+note = "A zone is a name after an IPv6 address, as in `fe80::1%eth0`, for one network card of one machine."
+message = "the address names a zone, which means nothing off this machine"
+
+[address]
+note = "IPv4 and IPv6 are the two kinds of address a machine has on a network."
+message = "the text is not an IPv4 or IPv6 address as one is written"
+
+[prefix]
+note = "A range is an address and a prefix after a slash, as in 192.0.2.0/24: how many of its first bits every address of the range shares. An IPv4-mapped address is an IPv4 one written as IPv6."
+message = "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one"
+
+[host_bits]
+note = "A range is an address and a prefix after a slash, as in 192.0.2.0/24, and 192.0.2.1/24 is no range."
+message = "the range has a bit set past its prefix"
