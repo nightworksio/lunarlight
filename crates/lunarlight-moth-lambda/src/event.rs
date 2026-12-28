@@ -1,11 +1,12 @@
 //! The events that are no HTTP request, as Lambda hands them over: a batch
-//! of SQS's messages, and the event an `EventBridge` rule sends on its
-//! schedule.
+//! of SQS's messages, and the event an `EventBridge` rule, or a schedule
+//! of `EventBridge` Scheduler, sends when it is due.
 //!
 //! Each is read into values that borrow nothing from the event, so a
 //! handler that waits holds no document. The shapes are the ones Lambda's
 //! documentation writes: <https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html>
 //! and <https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-run-lambda-schedule.html>.
+//! Scheduler sends the same shape, of a source and with an ARN of its own.
 
 use std::time::SystemTime;
 
@@ -18,7 +19,8 @@ use lunarlight_json::{Kind, Node, Options, Step, Value, parse_unique};
 pub(crate) enum Event {
     /// A batch of SQS's messages, from one queue.
     Sqs(Vec<Record>),
-    /// An `EventBridge` rule's scheduled event.
+    /// The scheduled event of an `EventBridge` rule or of a schedule of
+    /// Scheduler's.
     Scheduled(Scheduled),
     /// Anything else: another service's event, or an application's own.
     Other,
@@ -110,22 +112,22 @@ impl Source {
 /// What SQS names a FIFO queue with at the end.
 pub(crate) const FIFO: &str = ".fifo";
 
-/// An `EventBridge` rule's scheduled event: the rule that sent it and the
-/// instant it fired at.
+/// A scheduled event: the rule or the schedule that sent it and the instant
+/// it fired at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Scheduled {
-    /// The rule's name, the last part of its ARN.
+    /// The name of the rule or the schedule, the last part of its ARN.
     pub(crate) rule: String,
-    /// The instant the rule fired at, the event's `time`.
+    /// The instant it fired at, the event's `time`.
     pub(crate) due: SystemTime,
 }
 
 /// What `event` is, where it is no HTTP request.
 ///
 /// A batch of SQS's messages is an object whose `Records` are each of the
-/// `eventSource` `aws:sqs`; a rule's scheduled event one whose `source` is
-/// `aws.events` and whose `detail-type` is `Scheduled Event`. Anything else
-/// is [`Event::Other`]. An event that is no JSON, nests too deep or names a
+/// `eventSource` `aws:sqs`; a scheduled event one whose `detail-type` is
+/// `Scheduled Event` and whose `source` is `aws.events`, a rule's, or
+/// `aws.scheduler`, a schedule's of Scheduler. Anything else is [`Event::Other`]. An event that is no JSON, nests too deep or names a
 /// member twice is unreadable, as `lunarlight-aws` reads a request: a
 /// member named twice is read as the first by some readers and the last by
 /// others.
@@ -150,9 +152,18 @@ pub(crate) fn read(event: &[u8]) -> Event {
         );
     }
     let said = |name: &str| root.get(Step::Key(name)).and_then(|node| node.as_str());
-    if said("source") == Some("aws.events") && said("detail-type") == Some("Scheduled Event") {
-        return scheduled(&root).map_or(
-            Event::Unreadable("the scheduled event names no rule, or no time it fired at"),
+    let sender = match said("source") {
+        Some("aws.events") => Some(":rule/"),
+        Some("aws.scheduler") => Some(":schedule/"),
+        _ => None,
+    };
+    if let Some(sender) = sender
+        && said("detail-type") == Some("Scheduled Event")
+    {
+        return scheduled(&root, sender).map_or(
+            Event::Unreadable(
+                "the scheduled event names no rule or schedule, or no time it fired at",
+            ),
             Event::Scheduled,
         );
     }
@@ -195,16 +206,17 @@ fn record(node: &Node<'_>) -> Option<Record> {
     })
 }
 
-/// The scheduled event `root` holds: the name of the rule its first
-/// resource is, after the last `/` of the ARN, as a rule on another bus
-/// than the default names its bus before it; and its `time`, as RFC 3339
+/// The scheduled event `root` holds: the name of its first resource, whose
+/// ARN holds `sender`, the kind of it, after the last `/`, as a rule on
+/// another bus than the default names its bus before it, and a schedule its
+/// group; and its `time`, as RFC 3339
 /// writes an instant, where the system's clock holds it.
-fn scheduled(root: &Node<'_>) -> Option<Scheduled> {
+fn scheduled(root: &Node<'_>, sender: &str) -> Option<Scheduled> {
     let arn = root
         .get(Step::Key("resources"))?
         .get(Step::Index(0))?
         .as_str()?;
-    let rule = arn.strip_prefix("arn:")?.rsplit_once(":rule/")?.1;
+    let rule = arn.strip_prefix("arn:")?.rsplit_once(sender)?.1;
     let rule = rule.rsplit('/').next().filter(|rule| !rule.is_empty())?;
     let time = root.get(Step::Key("time"))?.as_str()?;
     let due: Timestamp = time.parse().ok()?;

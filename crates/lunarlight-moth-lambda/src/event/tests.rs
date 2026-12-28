@@ -156,7 +156,8 @@ fn a_rules_scheduled_event_is_read_with_its_rule_and_its_time() {
 
 #[test]
 fn a_scheduled_event_without_a_rule_or_a_time_is_unreadable_and_another_is_none() {
-    let unreadable = Event::Unreadable("the scheduled event names no rule, or no time it fired at");
+    let unreadable =
+        Event::Unreadable("the scheduled event names no rule or schedule, or no time it fired at");
     let rule = r#""resources":["arn:aws:events:eu-west-1:123456789012:rule/app-tidy"]"#;
     let time = r#""time":"2026-12-14T03:00:00Z""#;
     for (resources, time) in [
@@ -185,11 +186,43 @@ fn a_scheduled_event_without_a_rule_or_a_time_is_unreadable_and_another_is_none(
     }
     for event in [
         r#"{"detail-type":"Object Created","source":"aws.events"}"#,
-        r#"{"detail-type":"Scheduled Event","source":"aws.scheduler"}"#,
+        r#"{"detail-type":"Elsewhere","source":"aws.scheduler"}"#,
+        r#"{"detail-type":"Scheduled Event","source":"aws.pipes"}"#,
         r#"{"detail-type":"Scheduled Event"}"#,
         r#"{"anything":"else"}"#,
     ] {
         assert_eq!(read(event.as_bytes()), Event::Other, "{event}");
+    }
+}
+
+#[test]
+fn a_schedule_s_event_is_read_with_its_name_whichever_group_it_is_in() {
+    let sent = |source: &str, arn: &str| {
+        let event = format!(
+            r#"{{"version":"0","id":"e-1","detail-type":"Scheduled Event","source":"{source}","account":"123456789012","time":"2026-12-14T03:00:00Z","region":"eu-west-1","resources":["{arn}"],"detail":"{{}}"}}"#
+        );
+        read(event.as_bytes())
+    };
+    let three = std::time::Duration::from_hours(499_227);
+    let due = std::time::UNIX_EPOCH.checked_add(three).unwrap();
+    for group in ["default", "nightly"] {
+        let arn = format!("arn:aws:scheduler:eu-west-1:123456789012:schedule/{group}/app-tidy");
+        let rule = "app-tidy".to_owned();
+        assert_eq!(
+            sent("aws.scheduler", &arn),
+            Event::Scheduled(Scheduled { rule, due })
+        );
+    }
+    // Neither sender names what the other sends for.
+    let rule = "arn:aws:events:eu-west-1:123456789012:rule/app-tidy";
+    let schedule = "arn:aws:scheduler:eu-west-1:123456789012:schedule/default/app-tidy";
+    let empty = "arn:aws:scheduler:eu-west-1:123456789012:schedule/default/";
+    for (source, arn) in [
+        ("aws.scheduler", rule),
+        ("aws.events", schedule),
+        ("aws.scheduler", empty),
+    ] {
+        assert!(matches!(sent(source, arn), Event::Unreadable(_)), "{arn}");
     }
 }
 

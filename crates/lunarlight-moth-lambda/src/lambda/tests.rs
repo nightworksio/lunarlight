@@ -397,7 +397,7 @@ fn a_rule_fires_the_job_of_its_name_for_the_instant_it_fired_at() {
         assert_eq!(unknown.kind(), UNKNOWN_JOB);
         assert_eq!(
             unknown.message(),
-            format!("no job of the function is started by the rule {rule}")
+            format!("no job of the function is started by the rule or the schedule {rule}")
         );
     }
     let failed = invoked(&function, &fired("notes-stuck")).unwrap_err();

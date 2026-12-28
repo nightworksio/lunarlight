@@ -1,6 +1,6 @@
 //! An application as a Lambda function: its routes for each HTTP request,
 //! its queues for each batch of SQS's messages, and its jobs for each
-//! rule's scheduled event.
+//! scheduled event of a rule or of a schedule of `EventBridge` Scheduler.
 
 use std::fmt;
 use std::sync::Arc;
@@ -34,15 +34,16 @@ pub const UNKNOWN_JOB: &str = "Moth.UnknownJob";
 /// An HTTP request a function URL or an API Gateway HTTP API hands over in
 /// payload 2.0 is answered by the application's routes, through
 /// [`Answering`]. A batch of SQS's messages goes to its
-/// [`Deliveries`], and an `EventBridge` rule's scheduled event fires the
-/// application's job of the rule's name, through [`Events`]. Any other
+/// [`Deliveries`], and the scheduled event of an `EventBridge` rule, or of a
+/// schedule of `EventBridge` Scheduler, fires the application's job of its
+/// name, through [`Events`]. Any other
 /// event fails as `Runtime.UnhandledEvent`.
 ///
 /// A job is started by the rule of its name, after a prefix where the
 /// function is given one: the rule is what fires it, and the schedule the
 /// application gives the job is what the rule's own is written from when
 /// it is deployed. So every job's name, after the prefix, is one a rule
-/// may have.
+/// may have, and a schedule too, whose names are held to the same.
 pub struct Lambda<C> {
     app: App<C>,
     deliveries: Option<Box<dyn Delivering>>,
@@ -326,7 +327,7 @@ impl<C: Send + Sync + 'static> Events<C> {
     async fn fire(&self, scheduled: Scheduled) -> Result<SecretText, Failure> {
         let unknown = || {
             let said = format!(
-                "no job of the function is started by the rule {}",
+                "no job of the function is started by the rule or the schedule {}",
                 scheduled.rule
             );
             Failure::new(UNKNOWN_JOB, said)

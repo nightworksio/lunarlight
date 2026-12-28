@@ -98,7 +98,11 @@ that must not do one twice after that hands its deliveries through
 
 An application declares its jobs with `App::schedule`, and the core
 keeps no clock: on Lambda, a job is started by the `EventBridge` rule of
-its name, after a prefix where `Lambda::rules` gives one.
+its name, after a prefix where `Lambda::rules` gives one, or by the
+schedule of that name in `EventBridge` Scheduler, in any of its groups.
+
+A schedule sends the event that fires a job where its target names no
+input. One that names an input sends that in its place.
 
 The rule's schedule is written from the job's when it is deployed, its
 target is the function, and its event is the one `EventBridge` sends for
@@ -154,9 +158,9 @@ let function = Lambda::new(app);
 An HTTP API's stage other than `$default`
 is not taken off the path, as payload 2.0 does not say it apart from
 the path, so an application served under a named stage routes its
-name. A schedule of `EventBridge` Scheduler, whose event is whatever its
-target is told to send, is no rule's event, and fails as an event the
-function does not take.
+name. A schedule of `EventBridge` Scheduler whose target is told what to
+send sends no scheduled event, and fails as an event the function does not
+take unless what it sends is written as one.
 
 ## Moth
 
