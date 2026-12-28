@@ -68,6 +68,21 @@ class Pick(Train):
         self.assertEqual(outputs(self.root), {"sha": self.c})
         self.assertEqual(api_calls(self.log), [])
 
+    def test_an_open_issue_of_the_label_that_holds_the_train_lets_no_commit_leave(self):
+        asked = f"GET repos/{REPOSITORY}/issues?labels=night-find&state=open&per_page=100"
+        issue, pull = {"html_url": "https://i/1"}, {"html_url": "https://i/2", "pull_request": {}}
+        for dry in ["false", "true"]:
+            with self.subTest(dry=dry):
+                run = self.train("pick", {asked: [pull, issue]}, SWEEPS="none", PUSH_RUNS="none",
+                                 HOLD_LABEL="night-find", DRY_RUN=dry)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("an open issue labelled night-find holds the train, so none leaves until it is closed: "
+                              "https://i/1\n", run.stdout)
+                self.assertEqual(outputs(self.root), {})
+        run = self.train("pick", {asked: [pull]}, SWEEPS="none", PUSH_RUNS="none", HOLD_LABEL="night-find")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertEqual(outputs(self.root), {"sha": self.c})
+
     def test_the_sweeps_by_default_are_the_workflows_with_a_schedule(self):
         workflows = self.repo / ".github/workflows"
         workflows.mkdir(parents=True)

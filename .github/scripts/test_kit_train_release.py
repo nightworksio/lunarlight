@@ -326,6 +326,15 @@ class Tag(Train):
                 self.assertIn(f"the gated commit {self.GATED} did not pass every gate: {said}", run.stdout)
                 self.assertFalse([call for call in api_calls(self.log) if call["method"] == "POST"])
 
+    def test_an_issue_opened_since_the_train_left_holds_the_tag(self):
+        asked = f"GET repos/{REPOSITORY}/issues?labels=night-find&state=open&per_page=100"
+        run = self.tag(self.answers(**{asked: [{"html_url": "https://i/1"}]}), HOLD_LABEL="night-find")
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("holds the train", run.stdout)
+        self.assertFalse([call for call in api_calls(self.log) if call["method"] == "POST"])
+        run = self.tag(self.answers(**{asked: []}), HOLD_LABEL="night-find")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
     def test_the_sweeps_by_default_are_the_gated_commit_s_scheduled_workflows(self):
         listing = f"GET repos/{REPOSITORY}/contents/.github/workflows?ref={self.GATED}"
         content = {name: base64.b64encode(text.encode()).decode() for name, text in [

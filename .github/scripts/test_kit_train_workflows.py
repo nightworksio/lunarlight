@@ -5,6 +5,7 @@ import json
 import re
 import unittest
 
+import night_finds
 from kit_train_case import job, ROOT, workflow
 
 
@@ -16,10 +17,10 @@ class Workflows(unittest.TestCase):
 
     def test_each_job_holds_only_the_permissions_it_uses(self):
         text = workflow("kit-train.yml")
-        wanted = {"kit": {"actions": "read"}, "plan": {"contents": "read", "actions": "read"},
+        wanted = {"kit": {"actions": "read"}, "plan": {"contents": "read", "actions": "read", "issues": "read"},
                   "fill": {"contents": "read", "actions": "write"},
                   "propose": {"contents": "write", "pull-requests": "write"},
-                  "tag": {"contents": "write", "actions": "write", "pull-requests": "read"}}
+                  "tag": {"contents": "write", "actions": "write", "pull-requests": "read", "issues": "read"}}
         for name, permissions in wanted.items():
             with self.subTest(job=name):
                 block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", job(text, name)).group(1)
@@ -32,6 +33,14 @@ class Workflows(unittest.TestCase):
                 with self.subTest(env=name, job=held):
                     self.assertIn(f"          {name}\n", job(text, held))
         self.assertIn("          APP_SLUG: ${{ steps.app.outputs.app-slug }}\n", job(text, "tag"))
+
+    def test_an_issue_that_holds_the_train_is_asked_for_before_a_commit_is_taken_and_before_one_is_tagged(self):
+        text = workflow("kit-train.yml")
+        for name in ["plan", "tag"]:
+            with self.subTest(job=name):
+                self.assertIn("          HOLD_LABEL: ${{ inputs.hold-label }}\n", job(text, name))
+        # The label a night's find is given (night_finds.py).
+        self.assertIn(f"      hold-label: {night_finds.LABEL}\n", workflow("train.yml"))
 
     def test_only_the_plan_runs_the_project_s_commands(self):
         text = workflow("kit-train.yml")
@@ -59,7 +68,7 @@ class Workflows(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/kit-train.yml", text)
         block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", text).group(1)
         self.assertEqual(dict(re.findall(r"^      ([a-z-]+): (\w+)$", block, re.M)),
-                         {"contents": "write", "pull-requests": "write", "actions": "write"})
+                         {"contents": "write", "pull-requests": "write", "actions": "write", "issues": "read"})
         self.assertRegex(text, r"(?m)^    types: \[closed\]$")
 
     def test_lunarlight_s_train_fills_only_when_someone_starts_it(self):

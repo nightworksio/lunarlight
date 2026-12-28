@@ -53,6 +53,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      issues: read
     uses: nightworksio/lunarlight/.github/workflows/kit-train.yml@<commit>
     with:
       set-version: ./scripts/set-version "$VERSION"
@@ -88,6 +89,7 @@ the project's.
 | `version` | none | the version released, in place of git-cliff's |
 | `push-runs` | `all` | the push runs a commit must have passed: `all`, workflow files, or `none` |
 | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow with a `schedule`, workflow files, or `none`; `file[input=0..6]` is a sweep in shards |
+| `hold-label` | none | the label of an issue that holds the train: no commit leaves, and none is tagged, while one is open |
 | `version-rule` | `breaking-minor` | below 1.0 a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
 | `first-version` | `0.1.0` | the first release's version, and the least the train releases |
 | `tag-prefix` | `v` | what a tag starts with before `X.Y.Z` |

@@ -18,6 +18,13 @@ says what holds.
       has landed one and refused one.
 - [x] **Q14.21 A landed push asks neither fuzzing nor links again.** (S)
       Ticked once one has passed them over.
+- [ ] **Q14.22 A night's find is an issue.** (M) Run 51775282983: fuzzing
+      found an input `markdown_chat` fails on, a real bug that no push had
+      brought. The night opens one issue for each target and crash, labelled
+      `night-find`, with the input and the command that runs it again
+      (`night_finds.py`), and stays green. The train takes no commit while
+      one is open (`hold-label`). Ticked once a night has opened one and a
+      train started by hand has refused for it.
 - [x] **Q14.23 A link that dies fails who adds it.** (S) `links.sh --since`
       asks the links to a host a change adds, and every link to a file. The
       nightly `ci` run asks every link. Ticked once a pull request's `links`
@@ -38,48 +45,18 @@ says what holds.
 - [x] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
       `kit.yml`, whose weekly run asks all of it. Ticked once a push that
       changes the kit's paths has passed its calls over.
+- [ ] **Q14.28 A schedule that is new is not late.** (S) A workflow no
+      scheduled run has answered is late once its window has passed since the
+      commit that gave it the schedule (`red.py`). Ticked once the hourly
+      `red` run has passed on it.
+- [ ] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
+      and a push fail for an alert in a file the change touches or of a query
+      the base was asked, by the rules its analysis lists, and the weekly run
+      for all (`codeql.py`). Ticked once a pull request's and a push's
+      `alerts` job have passed on it.
 - [ ] **Q14.31 A night of fuzzing ends within its time.** (S) Runs 52096686350
       and 52295255721 were cancelled at the job's limit, which lost the
       night's corpus and hid a find in `toml_edit`. Six shards run their
       targets within a deadline, a night that misses one is red, and each
       step has a time of its own. `test_fuzz.py` fails once a shard has more
       targets than fit. Ticked once a night has passed on it.
-- [ ] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
-      and a push fail for an alert in a file the change touches or of a query
-      the base was asked, by the rules its analysis lists, and the weekly run
-      for all (`codeql.py`). Ticked once a pull request's and a push's
-      `alerts` job have passed on it.
-- [ ] **Q14.28 A schedule that is new is not late.** (S) A workflow no
-      scheduled run has answered is late once its window has passed since the
-      commit that gave it the schedule (`red.py`). Ticked once the hourly
-      `red` run has passed on it.
-
-## For the owner to choose
-
-- [ ] **Q14.22 Who is told of a night's find, and how.** (M) Run 51775282983:
-      fuzzing found an input `markdown_chat` fails on, a real bug that no
-      push had brought.
-  - **A. As it is.** The night's `fuzz` run is red, the `ci-red` issue names
-    it, the train waits. Nobody owns the bug, and the input is in an artifact
-    that is gone after 30 days.
-  - **B. An issue for each find.** The night opens one issue for each target
-    and crash, with the input, its command and the run, labelled
-    `night-find`, and the night's run stays green. The train refuses while
-    one is open. A find is owned, and nothing holds it to a test.
-  - **C. B, and a pull request with it.** The night also pushes a branch that
-    adds the input to the target's regression inputs and opens a pull
-    request, red until the fix is pushed to that branch, so the fix cannot
-    land without its test.
-
-  Recommended: **C**, in two steps, B first. B alone takes the find off the
-  run's colour and gives it an owner. The pull request needs a token that
-  starts workflows (the train's App) and a job, apart from the one that
-  fuzzed, that may write. The find must be the same after a second run of
-  the input, so a slow runner opens nothing, and an input of a target that
-  reads untrusted bytes in a published version goes to a private security
-  advisory and not to an issue.
-- [ ] **Q14.30 Python's tests run on the oldest version it supports.** (S)
-      The `python` job runs 3.13 alone, and 3.11 runs in the wheels' jobs
-      only, so a fault that shows there is found late and beside a build.
-      Recommended: the `python` job runs both, the gate on the newest and the
-      packages' tests on each.

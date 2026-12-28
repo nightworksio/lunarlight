@@ -64,6 +64,10 @@ on:
         description: The scheduled runs on the default branch a commit must have passed, `scheduled` for each workflow with a schedule, workflow files space separated, or `none`; `file[input=0..6]` or `file[input=a,b]` is a sweep run in shards, each of which a run names in its run-name as `<input> <value>`
         type: string
         default: scheduled
+      hold-label:
+        description: The label of an issue that holds the train, which leaves no commit while one is open; empty for none
+        type: string
+        default: ""
       version-rule:
         description: How the version is bumped, `breaking-minor` (below 1.0 a breaking change bumps the minor and anything else the patch), `semver`, or `cliff` (the project's own [bump])
         type: string
@@ -206,6 +210,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+      # The open issues that hold the train.
+      issues: read
     outputs:
       sha: ${{ steps.pick.outputs.sha }}
       version: ${{ steps.version.outputs.version }}
@@ -238,6 +244,7 @@ jobs:
           SHA: ${{ inputs.sha }}
           PUSH_RUNS: ${{ inputs.push-runs }}
           SWEEPS: ${{ inputs.sweeps }}
+          HOLD_LABEL: ${{ inputs.hold-label }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           REF_NAME: ${{ github.ref_name }}
           DRY_RUN: ${{ inputs.dry-run }}
@@ -377,6 +384,8 @@ jobs:
       actions: write
       # The release pull request's commits, which it reads alone.
       pull-requests: read
+      # The open issues that hold the train.
+      issues: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
@@ -396,6 +405,7 @@ jobs:
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           SWEEPS: ${{ inputs.sweeps }}
           PUSH_RUNS: ${{ inputs.push-runs }}
+          HOLD_LABEL: ${{ inputs.hold-label }}
           BRANCH: ${{ inputs.branch }}
           MERGE: ${{ inputs.merge }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

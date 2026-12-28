@@ -60,6 +60,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      issues: read
     uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       sha: ${{ inputs.sha }}
@@ -69,6 +70,8 @@ jobs:
       # it once each day's share passed on it: one share a night, and the
       # rest started by hand on it with their `day`.
       sweeps: ci.yml whole.yml[day=0..6] fuzz.yml
+      # What a night's fuzzing found and no one has mended (night_finds.py).
+      hold-label: night-find
       tools: uv
       changelogs: |
         crates/*

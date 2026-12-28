@@ -62,8 +62,11 @@ nights look for both. A pull request fuzzes what it changed for a minute a
 target and asks the links it adds, and the push that lands it does neither
 again.
 
-A find of the nightly run is told by the `ci-red` issue and holds the
-release train. It holds no landing, since no landing brought it.
+A dead link the nightly run finds is told by the `ci-red` issue. A crash
+its fuzzing finds is an issue of its own, labelled `night-find`, with the
+input and the command that runs it again (`night_finds.py`), and the night
+stays green. Either holds the release train. Neither holds a landing, since
+no landing brought it.
 
 ## What a scheduled run is asked instead
 

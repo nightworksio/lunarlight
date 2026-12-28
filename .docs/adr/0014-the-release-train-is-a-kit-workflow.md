@@ -58,6 +58,7 @@ that calls it grants, whichever of them runs.
    | `push-runs` | `all` | the push runs a commit must have passed: `all` that ran for it, a list of workflow files, or `none` |
    | `sweeps` | `scheduled` | the scheduled runs it must have passed: each workflow that has a `schedule`, a list, or `none`; `file[input=0..6]` is a sweep in shards |
    | `fill` | `true` | whether the sweeps the head of the default branch lacks are started on it |
+   | `hold-label` | none | the label of an issue that holds the train while one is open |
    | `version-rule` | `breaking-minor` | during 0.x a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
    | `first-version` | `0.1.0` | the first release's version, and the least one after tags made by hand |
    | `tag-prefix` | `v` | a tag is `<prefix>X.Y.Z` |

@@ -32,6 +32,7 @@ import re
 import shlex
 import subprocess
 import sys
+import urllib.parse
 from typing import Any
 
 # How far back from the head of the default branch a train looks for a
@@ -324,6 +325,22 @@ def problems(sha: str, held: tuple[dict[str, dict[str, dict]], list[str] | None]
     return found
 
 
+def unheld() -> None:
+    """Stops where an issue that holds the train is open: one labelled
+    HOLD_LABEL, of which none holds it where that is empty. Who labels an
+    issue may write to the repository, so its title is not repeated."""
+    label = env("HOLD_LABEL")
+    if not label:
+        return
+    asked = urllib.parse.urlencode({"labels": label, "state": "open", "per_page": 100})
+    # The API lists a pull request as an issue too.
+    found = [issue["html_url"] for issue in api("GET", f"repos/{repository()}/issues?{asked}")
+             if "pull_request" not in issue]
+    if found:
+        raise Stop(f"an open issue labelled {label} holds the train, so none leaves until it is closed: "
+                   f"{', '.join(found)}")
+
+
 def start(sweep: tuple[str, str, list[str]], value: str, branch: str, head: str) -> None:
     """A part of a sweep started by dispatch on the head of `branch`."""
     file, given, _ = sweep
@@ -411,6 +428,7 @@ def pick() -> None:
     ref = env("REF_NAME")
     if env("DRY_RUN") != "true" and ref and ref != branch:
         raise Stop(f"a train leaves from {branch}, and this run is on {ref}; start it there, or ask for a dry run")
+    unheld()
     candidates = candidates_on(branch)
     held = gate(branch, scheduled(root) if sweeps(env("SWEEPS")) is None else [])
     for sha in candidates:
@@ -893,6 +911,7 @@ def tag() -> None:
     pull = merged_pull(name, env("BRANCH", "release"))
     made = made_by_train(name, pull)
     tag_name = tag_of(made)
+    unheld()
     check_writes(name, gated_of(made), made)
     landed_sha = landed_as(name, pull, merge, made)
     publish(name, tag_name, landed_sha, pull)

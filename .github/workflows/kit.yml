@@ -404,6 +404,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      issues: read
     uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       working-directory: examples/ci/rust
@@ -423,6 +424,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      issues: read
     uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       working-directory: examples/ci/rust
@@ -442,6 +444,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      issues: read
     uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       working-directory: examples/ci/rust
@@ -461,6 +464,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      issues: read
     uses: ./.github/workflows/kit-train.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       working-directory: examples/ci/rust
