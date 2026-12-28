@@ -54,13 +54,13 @@ impl Explain for Kind {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, REPAIR, UNREAD};
-
     use super::*;
     use crate::{Error, Limits, Options, read};
 
     const UNWRITTEN: &str = "The playlist was not rewritten, and nothing of it was served.";
-    const LARGER: &str = file::larger(Held::ReadAndWritten);
+    const REPAIR: &str = "Check the file at that line, or ask for a copy that is whole.";
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads or writes.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
