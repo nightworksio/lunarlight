@@ -12,15 +12,18 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
+use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::messageformat as bridge;
-use serde_json::json;
+use serde_json::{Value as Json, json};
 
 use super::{MF2, unreadable};
 use crate::entries::invalid_argument_exception;
+use crate::failure::type_error;
 use crate::thrown::{Made, made_by_factories};
 
-/// Options past their bounds, or a message that would be written too long.
+/// Options past their bounds, a message that would be written too long, or
+/// a range to keep out of its place.
 /// Its message says why. Only the extension makes one.
 #[php_class]
 #[php(name = "Lunarlight\\MessageFormat\\PseudoRefused")]
@@ -35,7 +38,8 @@ pub struct PseudoRefused {
 #[php_impl]
 impl PseudoRefused {
     /// The name the refusal has in every language: `share_out_of_bounds`,
-    /// `bracket_too_long`, `bracket_character` or `pseudo_too_long`.
+    /// `bracket_too_long`, `bracket_character`, `pseudo_too_long` or
+    /// `keep_out_of_place`.
     #[php(getter)]
     pub fn get_kind(&self) -> &'static str {
         self.kind
@@ -50,7 +54,11 @@ fn thrown(failure: &Failure) -> PhpException {
     let kind = failure.kind;
     if matches!(
         kind,
-        "share_out_of_bounds" | "bracket_too_long" | "bracket_character" | "pseudo_too_long"
+        "share_out_of_bounds"
+            | "bracket_too_long"
+            | "bracket_character"
+            | "pseudo_too_long"
+            | "keep_out_of_place"
     ) {
         return Made::new(PseudoRefused { kind }, failure.message.clone()).thrown();
     }
@@ -128,6 +136,38 @@ impl Pseudo {
     pub fn laravel(&self, text: &str) -> Result<String, PhpException> {
         bridge::pseudo_laravel(text, &self.options).map_err(|failure| thrown(&failure))
     }
+
+    /// `text`, in a syntax of the caller's own, written as a
+    /// pseudo-localised one around the ranges of its bytes to `keep`: each
+    /// the first byte and the one after the last, as `preg_match_all` tells
+    /// where a placeholder is.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `keep` is no list of pairs of `int`; and a
+    /// `PseudoRefused` where a range is out of order, past the end or within
+    /// a character, or the text is, or would be written, longer than a
+    /// message that is read.
+    #[php(sensitive(text))]
+    pub fn keeping(&self, text: &str, keep: &ZendHashTable) -> Result<String, PhpException> {
+        let keep = ranges(keep)?.to_string();
+        bridge::pseudo_keeping(text, &keep, &self.options).map_err(|failure| thrown(&failure))
+    }
+}
+
+/// The ranges `list` holds, as the bridge reads them.
+fn ranges(list: &ZendHashTable) -> Result<Json, PhpException> {
+    let range = |range: &Zval| {
+        let range = range.array().filter(|range| range.len() == 2)?;
+        let place = |at| range.get_index(at).and_then(Zval::long);
+        Some(json!([place(0)?, place(1)?]))
+    };
+    let ranges = list
+        .has_numerical_keys()
+        .then(|| list.values().map(range).collect::<Option<_>>());
+    ranges
+        .flatten()
+        .ok_or_else(|| type_error("a list of pairs of whole numbers was expected"))
 }
 
 impl Pseudo {

@@ -97,6 +97,9 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 $input->objects('pseudo_laravel'),
             )];
         }
+        if ($input->has('pseudo_keeping')) {
+            return ['ok' => array_map(self::keeping(...), $input->objects('pseudo_keeping'))];
+        }
         if ($input->has('check')) {
             return ['ok' => self::each(
                 $input->any('check'),
@@ -219,6 +222,19 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         return ['ok' => $answers];
     }
 
+    /** The options of a group: a preset by its name, or all four. */
+    private static function made(Input $options): Pseudo
+    {
+        return $options->has('preset')
+            ? Pseudo::preset($options->text('preset'))
+            : new Pseudo(
+                $options->any('accents') === true,
+                $options->number('share'),
+                $options->text('open'),
+                $options->text('close'),
+            );
+    }
+
     /**
      * Each message of a group as its options write it, or why it is not written: the kind, and for a
      * message that cannot be read its first error.
@@ -228,14 +244,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         $options = $group->object('options');
         $texts = $group->texts('messages');
         try {
-            $pseudo = $options->has('preset')
-                ? Pseudo::preset($options->text('preset'))
-                : new Pseudo(
-                    $options->any('accents') === true,
-                    $options->number('share'),
-                    $options->text('open'),
-                    $options->text('close'),
-                );
+            $pseudo = self::made($options);
         } catch (PseudoRefused $refused) {
             return self::texts($texts, static fn(): array => [$refused->kind]);
         }
@@ -247,6 +256,29 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 return [$refused->kind];
             } catch (Unreadable $unread) {
                 return self::errors($unread->errors)[0] ?? [];
+            }
+        });
+    }
+
+    /** Each text of a group as its options write it around the ranges under it, or why it is not written. */
+    private static function keeping(Input $group): object
+    {
+        $options = $group->object('options');
+
+        return self::each($group->any('messages'), static function (string $text, array $keep) use ($options): mixed {
+            $ranges = [];
+            foreach ($keep as $range) {
+                self::assertIsArray($range);
+                $start = $range[0] ?? null;
+                $end = $range[1] ?? null;
+                self::assertIsInt($start);
+                self::assertIsInt($end);
+                $ranges[] = [$start, $end];
+            }
+            try {
+                return self::made($options)->keeping($text, $ranges);
+            } catch (PseudoRefused $refused) {
+                return [$refused->kind];
             }
         });
     }

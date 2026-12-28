@@ -152,6 +152,9 @@ final class NoTraceShowsTest extends TestCase
             'a message of Laravel that is too long to write' => [
                 static fn(): mixed => Pseudo::preset('expanded')->laravel(str_repeat(self::SECRET, 9000)),
             ],
+            'a text with a range to keep out of its place' => [
+                static fn(): mixed => Pseudo::preset('expanded')->keeping(self::SECRET, [[1, 0]]),
+            ],
             'a count that has no form' => [
                 static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
             ],

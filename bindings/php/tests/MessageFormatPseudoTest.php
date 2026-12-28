@@ -12,6 +12,7 @@ use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
+use TypeError;
 use ValueError;
 
 /**
@@ -80,6 +81,47 @@ final class MessageFormatPseudoTest extends TestCase
         self::assertSame('[{á~]', $expanded->laravel('{a'));
         self::assertSame('5', Pseudo::preset('bracketed')->laravel('5'));
         self::assertSame('[5 a]', Pseudo::preset('bracketed')->laravel('5 a'));
+    }
+
+    public function testATextIsWrittenAroundWhatItKeeps(): void
+    {
+        $expanded = Pseudo::preset('expanded');
+        $text = 'Hé {{name}}, {{day}}!';
+        preg_match_all('/\{\{\w+\}\}/', $text, $found, \PREG_OFFSET_CAPTURE);
+        $keep = array_map(static fn(array $one): array => [$one[1], $one[1] + \strlen($one[0])], $found[0]);
+
+        self::assertSame('[Ĥé {{name}}, {{day}}!~~]', $expanded->keeping($text, $keep));
+        self::assertSame('[á~]', $expanded->keeping('a', []));
+        // What `array_filter` leaves is a list too.
+        self::assertSame('[á~%s]', $expanded->keeping('a%s', [2 => [1, 3]]));
+        foreach ([[[2, 1]], [[0, 5]], [[-1, 1]], [[0, 1], [0, 1]]] as $misplaced) {
+            try {
+                $expanded->keeping('ab', $misplaced);
+                self::fail('the text was written');
+            } catch (PseudoRefused $refused) {
+                self::assertSame(
+                    [
+                        'keep_out_of_place',
+                        'the ranges to keep are in order, within the text and between its characters',
+                    ],
+                    [$refused->kind, $refused->getMessage()],
+                );
+            }
+        }
+    }
+
+    public function testWhatIsNoListOfPairsIsATypeError(): void
+    {
+        $lists = [[1], [[0]], [[0, 1, 2]], [['0', 1]], [[0, 1.0]], [['start' => 0, 'end' => 1]], ['a' => [0, 1]]];
+        foreach ($lists as $keep) {
+            try {
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                Pseudo::preset('expanded')->keeping('ab', $keep);
+                self::fail('the list was taken');
+            } catch (TypeError $refused) {
+                self::assertSame('a list of pairs of whole numbers was expected', $refused->getMessage());
+            }
+        }
     }
 
     /** @return iterable<string, array{int, string, string, string, string}> */

@@ -376,17 +376,29 @@ namespace Lunarlight\MessageFormat {
         public function laravel(#[SensitiveParameter] string $text): string
         {
         }
+
+        /**
+         * A text in a syntax of the caller's own, around the ranges of its bytes to keep: each the
+         * first byte and the one after the last, in their order.
+         *
+         * @param array<int, array{int, int}> $keep
+         *
+         * @throws PseudoRefused|TypeError
+         */
+        public function keeping(#[SensitiveParameter] string $text, array $keep): string
+        {
+        }
     }
 
     /**
-     * Options past their bounds, or a message that would be written too long. Only the extension
-     * makes one.
+     * Options past their bounds, a message that would be written too long, or a range to keep out
+     * of its place. Only the extension makes one.
      */
     final class PseudoRefused extends InvalidArgumentException
     {
         /**
-         * `share_out_of_bounds`, `bracket_too_long`, `bracket_character` or `pseudo_too_long`, the
-         * name it has in every language.
+         * `share_out_of_bounds`, `bracket_too_long`, `bracket_character`, `pseudo_too_long` or
+         * `keep_out_of_place`, the name it has in every language.
          */
         public readonly string $kind;
 
