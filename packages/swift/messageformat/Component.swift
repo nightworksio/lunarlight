@@ -46,15 +46,15 @@ public struct UnevaluableForms: Refusal, Equatable {
     public let message: String
 }
 
-/// Options of a ``Pseudo`` past their bounds, or a message it would write too
-/// long.
+/// Options of a ``Pseudo`` past their bounds, a message it would write too
+/// long, or a range to keep out of its place.
 public struct PseudoRefusal: Refusal, Equatable {
     static let kinds: Set<String> = [
-        "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long",
+        "share_out_of_bounds", "bracket_too_long", "bracket_character", "pseudo_too_long", "keep_out_of_place",
     ]
 
-    /// `share_out_of_bounds`, `bracket_too_long`, `bracket_character` or
-    /// `pseudo_too_long`.
+    /// `share_out_of_bounds`, `bracket_too_long`, `bracket_character`,
+    /// `pseudo_too_long` or `keep_out_of_place`.
     public let kind: String
     public let message: String
 }

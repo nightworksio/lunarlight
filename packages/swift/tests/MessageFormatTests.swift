@@ -36,6 +36,7 @@ final class MessageFormatTests: XCTestCase {
             }
         case "pseudo": return try pseudo(held) { try $0.written($1, syntax) }
         case "pseudo_laravel": return try pseudo(held) { try $0.written(laravel: $1) }
+        case "pseudo_keeping": return try keeping(held)
         case "format":
             let asked = held.items ?? []
             let wanted = vector.expect["ok"]?.items ?? []
@@ -84,6 +85,29 @@ final class MessageFormatTests: XCTestCase {
                     } catch let refused as UnreadableMessage {
                         guard let first = refused.problems.first else { throw refused }
                         return problem(first)
+                    }
+                }
+            })
+    }
+
+    private static func keeping(_ groups: JSON) throws -> JSON {
+        .list(
+            try (groups.items ?? []).map { group in
+                let options = group.at("options")
+                return try group.at("messages").eachMember { text, ranges in
+                    do {
+                        let made = try pseudo(options)
+                        let places = try (ranges.items ?? []).map { range in
+                            guard let start = range.items?.first?.asInt, let end = range.items?.last?.asInt else {
+                                throw Unanswerable("no range")
+                            }
+                            return (start, end)
+                        }
+                        // Swift has no range that ends before it starts.
+                        guard places.allSatisfy({ $0.0 <= $0.1 }) else { return [.text("keep_out_of_place")] }
+                        return .text(try made.written(text, keeping: places.map { $0.0..<$0.1 }))
+                    } catch let refused as PseudoRefusal {
+                        return [.text(refused.kind)]
                     }
                 }
             })

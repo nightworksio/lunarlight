@@ -171,4 +171,23 @@ public struct Pseudo: Sendable, Hashable {
             }
         }
     }
+
+    /// `text`, in a syntax of the caller's own, written as a pseudo-localised
+    /// one around the ranges to keep, in their order: the bytes in UTF-8 of
+    /// the placeholders the caller found.
+    ///
+    /// - Throws: ``PseudoRefusal`` for a range out of order, past the end or
+    ///   within a character, and for a text that is, or would be written,
+    ///   longer than a message that is read.
+    public func written(_ text: String, keeping utf8Ranges: [Range<Int>]) throws -> String {
+        let given = Array(text.utf8)
+        let kept = JSON.list(utf8Ranges.map { [.whole($0.lowerBound), .whole($0.upperBound)] }).bytes
+        return try reading {
+            try engine.text { frame in
+                lunarlight_messageformat_pseudo_keeping(
+                    given, given.count, kept, kept.count, options, options.count, &frame.buffer,
+                    &frame.failure)
+            }
+        }
+    }
 }
