@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "flow/github-found-branch-in-an-empty-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "a",
+            "content": "one\n"
+          },
+          {
+            "path": "b",
+            "base64": "/wA="
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 409,
+        "headers": [],
+        "body": "{\"message\": \"Git Repository is empty.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Git Repository is empty."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/github-found-branch-of-no-branch-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "found_branch": {
+        "branch": "a..b",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

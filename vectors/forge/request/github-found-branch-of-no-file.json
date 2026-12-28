@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/github-found-branch-of-no-file",
+  "input": {
+    "forge": "github",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "a"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

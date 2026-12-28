@@ -1,0 +1,102 @@
+{
+  "component": "forge",
+  "case": "flow/github-found-branch-from-files",
+  "input": {
+    "forge": "github",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "a",
+            "content": "one\n"
+          },
+          {
+            "path": "b",
+            "base64": "/wA="
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"ref\": \"refs/heads/pages\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c1"
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "/wA=",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "content": "one\n"
+              },
+              {
+                "path": "b",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b1"
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Publish",
+            "tree": "t1",
+            "parents": []
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/refs",
+          "body": {
+            "ref": "refs/heads/pages",
+            "sha": "c1"
+          }
+        }
+      ]
+    }
+  }
+}

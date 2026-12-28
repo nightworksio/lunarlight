@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-found-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "found_branch": {
+        "branch": "pages",
+        "message": "Publish",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
