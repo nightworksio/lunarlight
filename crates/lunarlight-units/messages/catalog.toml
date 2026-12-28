@@ -4,3 +4,7 @@ prefix = "units"
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/units/src/messages.ts"

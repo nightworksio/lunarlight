@@ -3,9 +3,10 @@
 
 import { longerThan, lower, trimmedAscii } from '@nightworksio/lunarlight-bytes';
 import { nearest } from '@nightworksio/lunarlight-named';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
-import { meantSays } from './error.ts';
 import { MOST_TEXT_BYTES } from './read.ts';
+import * as messages from './messages.ts';
 
 /** A unit of time, by its one symbol: a millisecond, a second, a minute, an hour, a day, a week. */
 export type TimeUnit = 'ms' | 's' | 'm' | 'h' | 'd' | 'w';
@@ -53,31 +54,31 @@ export type TimeReason =
     | 'too_many';
 
 /** What each reason says, in the order the Rust crate declares them. */
-const SAYS: Readonly<Record<TimeReason, string>> = {
-    empty: 'the text holds no length of time or rate',
-    too_long: 'the text is longer than any length of time or rate is written in',
-    number: 'the number is not decimal digits alone, with no sign and no point',
-    unit: 'the unit is none of ms, s, m, h, d and w',
-    ambiguous:
-        'the unit is written in another case and could mean another length: write ms, s, m, h, d or w',
-    too_large: 'the length of time is more than 9007199254740991 milliseconds',
-    rate: 'a rate is a count, a slash and a unit, as 5/m',
-    zero: 'a rate counts at least one',
-    too_many: 'a rate counts at most 4294967295',
+const SAID: Readonly<Record<TimeReason, () => Message>> = {
+    empty: messages.timeEmpty,
+    too_long: messages.timeTooLong,
+    number: messages.timeNumber,
+    unit: messages.timeUnit,
+    ambiguous: messages.timeAmbiguous,
+    too_large: messages.timeTooLarge,
+    rate: messages.timeRate,
+    zero: messages.timeZero,
+    too_many: messages.timeTooMany,
 };
 
 /** Every reason, in the order the Rust crate declares them, with what it says. */
-export const TIME_KINDS: readonly (readonly [TimeReason, string])[] = Object.entries(SAYS) as [
-    TimeReason,
-    string,
-][];
+export const TIME_KINDS: readonly (readonly [TimeReason, string])[] = (
+    Object.keys(SAID) as TimeReason[]
+).map((kind) => [kind, SAID[kind]().english]);
 
 /**
  * Why a text is not a length of time or a rate: the kind of fault and nothing else, so it may be
  * printed wherever the text may not.
  */
-export class TimeError extends Error {
+export class TimeError extends Error implements Says {
     override readonly name = 'TimeError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The reason's name, the same in every language. */
     readonly kind: TimeReason;
     /**
@@ -88,7 +89,10 @@ export class TimeError extends Error {
 
     /** @internal */
     constructor(kind: TimeReason, meant?: TimeUnit) {
-        super(meant === undefined ? SAYS[kind] : `${SAYS[kind]}${meantSays(meant)}`);
+        const what = SAID[kind]();
+        const message = meant === undefined ? what : messages.meant(what, meant);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.meant = meant;
     }

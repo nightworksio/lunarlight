@@ -1232,6 +1232,9 @@ importers:
       '@nightworksio/lunarlight-named':
         specifier: workspace:^
         version: link:../named
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   url:
     dependencies:
