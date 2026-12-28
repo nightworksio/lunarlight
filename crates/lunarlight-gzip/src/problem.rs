@@ -36,12 +36,14 @@ impl Explain for Error {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, SPLIT, UNREAD};
     use lunarlight_said::Says as _;
 
     use super::*;
 
     const WHOLE: &str = "Ask for a copy of the file that is whole.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
+    const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
+    const UNREAD: &str = "Nothing in the file was read.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -50,7 +52,6 @@ mod tests {
 
     #[test]
     fn each_refusal_says_what_it_means_and_what_to_do() {
-        let larger = file::larger(Held::Read);
         let bounds = [
             Kind::TooLarge { most: 1 },
             Kind::Ratio { most: 1 },
@@ -78,7 +79,7 @@ mod tests {
         ];
         let cases = bounds
             .into_iter()
-            .map(|kind| (kind, larger, SPLIT))
+            .map(|kind| (kind, LARGER, SPLIT))
             .chain(others.into_iter().map(|kind| (kind, UNREAD, WHOLE)));
         for (kind, means, todo) in cases {
             let error = Error::at(kind, 3);
