@@ -77,7 +77,9 @@ What is here:
   the caller what is `Wanted` of it, and commits those that change,
   each only where it is still as it was read, `MOST_CHANGED` a commit;
   many files read in one GraphQL query by `ReadingTexts`, each
-  `FileAt` a reference; and the `Entry`s of a tree, however deep, as
+  `FileAt` a reference; many read at one commit by `ReadingFiles`,
+  each with the revision a write names, what is no file or too long
+  to read told of its own path as a `FileRead`; and the `Entry`s of a tree, however deep, as
   a `List`, or by `Confirming`, which finds nothing only where
   nothing is there, for a caller that acts on an empty tree.
 - What CI said: `Checking` lists a commit's `Check`s, GitHub's check

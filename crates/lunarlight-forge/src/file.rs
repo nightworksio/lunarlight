@@ -30,6 +30,7 @@ use crate::repository::{MOST_NAME, Repository, queried, segment};
 mod graphed;
 mod known;
 mod ladder;
+mod many;
 mod moving;
 mod orphan;
 mod set;
@@ -40,6 +41,7 @@ use ladder::{Head, Ladder};
 
 pub use graphed::CommittingGraphed;
 pub use known::{CommittingAt, Files, Replacing};
+pub use many::{FileRead, ReadingFiles};
 pub use orphan::{Ensured, Ensuring, Orphaning};
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};

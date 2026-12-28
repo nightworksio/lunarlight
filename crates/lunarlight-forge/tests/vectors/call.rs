@@ -22,10 +22,17 @@ use serde_json::{Value as Json, json};
 
 use crate::app::{Installing, Minting, app_flow};
 use crate::item::{
-    branch, check, comment, commit, committed, ensured, entry, file, issue, kept, pull, release,
-    required, texts,
+    branch, check, comment, commit, committed, ensured, entry, file, issue, kept, pull, read,
+    release, required, texts,
 };
 use crate::rest::{Alerted, Deployed, Holding, Owned, Queued, Valued, rest_flow};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Several {
+    reference: String,
+    paths: Vec<String>,
+}
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -327,6 +334,7 @@ pub(crate) enum Call {
     CommentOnPull(Commented),
     File(Placed),
     Texts(Vec<At>),
+    ReadFiles(Several),
     CommitFiles(Changing),
     CommitFilesFrom(Pinned),
     CommitFilesGraphed(Changing),
@@ -682,6 +690,13 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
                 .map(|at| FileAt::new(&at.reference, &at.path))
                 .collect();
             made(repository.texts(&files)?, |found: &Vec<_>| texts(found))
+        }
+        Call::ReadFiles(several) => {
+            let paths: Vec<&str> = several.paths.iter().map(String::as_str).collect();
+            made(
+                repository.read_files(&several.reference, &paths)?,
+                |found: &Vec<_>| found.iter().map(read).collect(),
+            )
         }
         Call::CommitFiles(changing) => made(
             repository.commit_files(&changing.branch, &changing.change())?,

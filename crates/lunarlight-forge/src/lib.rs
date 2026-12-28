@@ -76,7 +76,9 @@
 //!   the caller what is [`Wanted`] of it, and commits those that change,
 //!   each only where it is still as it was read, [`MOST_CHANGED`] a commit;
 //!   many files read in one GraphQL query by [`ReadingTexts`], each
-//!   [`FileAt`] a reference; and the [`Entry`]s of a tree, however deep, as
+//!   [`FileAt`] a reference; many read at one commit by [`ReadingFiles`],
+//!   each with the revision a write names, what is no file or too long
+//!   to read told of its own path as a [`FileRead`]; and the [`Entry`]s of a tree, however deep, as
 //!   a [`List`], or by [`Confirming`], which finds nothing only where
 //!   nothing is there, for a caller that acts on an empty tree.
 //! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
@@ -396,8 +398,8 @@ pub use event::{
 };
 pub use file::{
     Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring, File,
-    FileAt, Files, MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN, Orphaning, ReadFile,
-    ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
+    FileAt, FileRead, Files, MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN, Orphaning,
+    ReadFile, ReadingFiles, ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};

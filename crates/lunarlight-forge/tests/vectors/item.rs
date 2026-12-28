@@ -3,8 +3,8 @@
 use jiff::Timestamp;
 use lunarlight_encoding::encode_base64;
 use lunarlight_forge::{
-    Account, Branch, Check, Comment, Commit, Committed, Ensured, Entry, File, Issue, Kept, Person,
-    PullRequest, Release, RepositoryInfo, Required, Visibility,
+    Account, Branch, Check, Comment, Commit, Committed, Ensured, Entry, File, FileRead, Issue,
+    Kept, Person, PullRequest, Release, RepositoryInfo, Required, Visibility,
 };
 use serde_json::{Value as Json, json};
 
@@ -13,6 +13,16 @@ pub(crate) fn file(file: &File) -> Json {
         "path": file.path(), "sha": file.sha(), "revision": file.revision().as_str(),
         "base64": encode_base64(file.content()),
     })
+}
+
+/// What was found at a path: its name, and of a file what it is.
+pub(crate) fn read(read: &FileRead) -> Json {
+    let mut written = match read {
+        FileRead::File(found) => file(found),
+        _ => json!({}),
+    };
+    written["read"] = read.name().into();
+    written
 }
 
 pub(crate) fn committed(committed: &Committed) -> Json {

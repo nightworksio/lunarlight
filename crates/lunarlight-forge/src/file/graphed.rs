@@ -27,7 +27,7 @@ const STALE: &str = "STALE_DATA";
 
 /// The mode git gives a symbolic link: a blob, but no plain file, as
 /// GitHub's contents API tells one apart.
-const LINK: u64 = 0o120_000;
+pub(super) const LINK: u64 = 0o120_000;
 
 /// The mutation that writes a commit on a branch from the head it expects.
 const MUTATION: &str = "mutation($input: CreateCommitOnBranchInput!) { \

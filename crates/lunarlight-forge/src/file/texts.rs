@@ -207,7 +207,7 @@ fn read(forge: Forge, data: &Value, files: &[FileAt]) -> Vec<Option<Vec<u8>>> {
 /// The bytes of `content`, a blob's text, where it holds as many as `size`
 /// says the blob does: a number, or the decimal text of one, as GitLab
 /// writes a large number.
-fn text(content: &Value, size: &Value) -> Option<Vec<u8>> {
+pub(super) fn text(content: &Value, size: &Value) -> Option<Vec<u8>> {
     let content = content.as_str()?;
     let size = match size {
         Value::String(size) => size.parse().ok()?,
