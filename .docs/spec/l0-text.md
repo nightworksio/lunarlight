@@ -226,3 +226,5 @@ the tables of Unicode. The rest of the layer is in [L0 base](l0.md).
   holds.
 - It names `said` alone and builds for both wasm32 targets. The TypeScript
   package answers the same vectors with its own code.
+- What each refusal says is a message of the crate's catalog, and `said()`
+  its id with its arguments.

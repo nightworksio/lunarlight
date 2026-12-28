@@ -1,0 +1,15 @@
+# Why a text was not marked. A mark is a name put around a text so that nothing
+# of it is seen, by which a program finds where a page shows the text.
+
+[no_name]
+note = "The name is the one a text is found by."
+message = "a text is marked with a name, and this one is empty"
+
+[name_too_long]
+note = "The name is the one a text is found by."
+message = "a name is {$most :integer useGrouping=never} bytes at most"
+arguments.most = { kind = "whole", shown = "public" }
+
+[part_out_of_place]
+note = "The parts are pieces of one text, each marked with a name by itself."
+message = "the parts to mark are in order, within the text and between its characters"

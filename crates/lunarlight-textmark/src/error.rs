@@ -1,8 +1,9 @@
 //! Why a text was not marked.
 
-use std::fmt;
+use lunarlight_said::Message;
 
 use crate::MOST_NAME;
+use crate::messages;
 
 /// Why a text was not marked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -29,16 +30,16 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::NoName => f.write_str("a text is marked with a name, and this one is empty"),
-            Self::NameTooLong => write!(f, "a name is {MOST_NAME} bytes at most"),
-            Self::PartOutOfPlace => f.write_str(
-                "the parts to mark are in order, within the text and between its characters",
-            ),
+            Self::NoName => messages::no_name(),
+            Self::NameTooLong => messages::name_too_long(MOST_NAME),
+            Self::PartOutOfPlace => messages::part_out_of_place(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
