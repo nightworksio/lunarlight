@@ -4,3 +4,7 @@ prefix = "textmark"
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/textmark/src/messages.ts"

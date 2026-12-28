@@ -6,8 +6,10 @@ import {
     utf8,
     wellFormed,
 } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import { end, start } from './marker.ts';
+import * as messages from './messages.ts';
 
 /** The longest name, in bytes of UTF-8. A gettext catalog names a text by its source, which may be a paragraph. */
 export const MOST_NAME = 4096;
@@ -16,21 +18,25 @@ export const MOST_NAME = 4096;
 export type NotMarkedKind = 'no_name' | 'name_too_long' | 'part_out_of_place';
 
 /** What each kind says. */
-const WORDS: Readonly<Record<NotMarkedKind, string>> = {
-    no_name: 'a text is marked with a name, and this one is empty',
-    name_too_long: `a name is ${MOST_NAME} bytes at most`,
-    part_out_of_place: 'the parts to mark are in order, within the text and between its characters',
+const SAID: Readonly<Record<NotMarkedKind, () => Message>> = {
+    no_name: messages.noName,
+    name_too_long: () => messages.nameTooLong(MOST_NAME),
+    part_out_of_place: messages.partOutOfPlace,
 };
 
 /** A name that is none, or a part to mark out of its place. */
-export class NotMarked extends Error {
+export class NotMarked extends Error implements Says {
     override readonly name = 'NotMarked';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Why, by the name it has in every language. */
     readonly kind: NotMarkedKind;
 
     /** @internal */
     constructor(kind: NotMarkedKind) {
-        super(WORDS[kind]);
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }
