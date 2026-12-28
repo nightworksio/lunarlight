@@ -28,6 +28,8 @@ lunarlight-json.workspace = true
 # The port samples are read through.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A label's matcher is one of Go's regular expressions, each written as the
 # Rust one that matches the same texts.
 lunarlight-re2.workspace = true

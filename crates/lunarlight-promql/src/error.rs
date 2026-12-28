@@ -2,6 +2,9 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
+
+use crate::messages;
 use crate::samples::SamplesError;
 
 /// What is wrong with a query, or with answering it.
@@ -174,88 +177,44 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let sentence = match self {
-            Self::TooLong { most } => {
-                return write!(f, "the query is longer than the {most} bytes that are read");
-            }
-            Self::TooDeep { most } => {
-                return write!(
-                    f,
-                    "the query nests deeper than the {most} levels that are read"
-                );
-            }
-            Self::Experimental { name } => {
-                return write!(f, "{name} is experimental in Prometheus and is not read");
-            }
-            Self::RegexTooLarge { most } => {
-                return write!(
-                    f,
-                    "a regular expression compiles to more than the {most} bytes it may take"
-                );
-            }
-            Self::TooManyRegexes { most } => {
-                return write!(
-                    f,
-                    "the query has more regular expressions than the {most} that are read"
-                );
-            }
-            Self::TooManySteps { most } => {
-                return write!(
-                    f,
-                    "the query has more steps than the {most} that are answered"
-                );
-            }
-            Self::TooManySeries { most } => {
-                return write!(f, "the query has more series than the {most} it may");
-            }
-            Self::TooManySamples { most } => {
-                return write!(f, "the query needs more samples than the {most} it may");
-            }
-            Self::TooManyReads { most } => {
-                return write!(
-                    f,
-                    "the query looks at more samples in its windows than the {most} it may"
-                );
-            }
-            Self::TooMuchWork { most } => {
-                return write!(
-                    f,
-                    "the query's regular expressions read more bytes of labels than the {most} \
-                     they may"
-                );
-            }
-            Self::Samples(error) => return fmt::Display::fmt(error, f),
-            Self::Syntax => "the query is not PromQL here",
-            Self::Number => "the number is not one",
-            Self::Duration => "the length of time is not one that is read here",
-            Self::Text => "the text between quotes is not one",
-            Self::UnknownFunction => "no function has this name",
-            Self::Type => "the expression is of another type than is wanted here",
-            Self::Arguments => "the number of arguments is another than is wanted",
-            Self::Selector => {
-                "the selector names its metric twice, or would select every series there is"
-            }
-            Self::Modifier => "the modifier means nothing here, or is given twice",
-            Self::Matching => "the operator is not used between such operands in this way",
-            Self::Label => "the label has no name",
-            Self::Regex => "the regular expression is not one of RE2's",
-            Self::Range => "the end is before the start, or the steps have no length",
-            Self::TimedOut => "the query took longer than it may",
-            Self::SameLabels => "two series of the answer have the same labels",
-            Self::ManyToMany => "several series on the one side have the labels that are matched",
-            Self::MultipleMatches => {
-                "several series match one, which group_left or group_right has to allow"
-            }
-            Self::Parameter => "the number of series to keep is not a whole one",
-            Self::Extended => {
-                "anchored and smoothed are for the functions that measure growth alone"
-            }
-        };
-        f.write_str(sentence)
+impl Kind {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLong { most } => messages::kind_too_long(most),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
+            Self::Syntax => messages::kind_syntax(),
+            Self::Number => messages::kind_number(),
+            Self::Duration => messages::kind_duration(),
+            Self::Text => messages::kind_text(),
+            Self::UnknownFunction => messages::kind_unknown_function(),
+            Self::Experimental { name } => messages::kind_experimental(name),
+            Self::Type => messages::kind_type(),
+            Self::Arguments => messages::kind_argument_count(),
+            Self::Selector => messages::kind_selector(),
+            Self::Modifier => messages::kind_modifier(),
+            Self::Matching => messages::kind_matching(),
+            Self::Label => messages::kind_label(),
+            Self::Regex => messages::kind_regex(),
+            Self::RegexTooLarge { most } => messages::kind_regex_too_large(most),
+            Self::TooManyRegexes { most } => messages::kind_too_many_regexes(most),
+            Self::Range => messages::kind_range(),
+            Self::TooManySteps { most } => messages::kind_too_many_steps(most),
+            Self::TooManySeries { most } => messages::kind_too_many_series(most),
+            Self::TooManySamples { most } => messages::kind_too_many_samples(most),
+            Self::TooManyReads { most } => messages::kind_too_many_reads(most),
+            Self::TooMuchWork { most } => messages::kind_too_much_work(most),
+            Self::TimedOut => messages::kind_timed_out(),
+            Self::SameLabels => messages::kind_same_labels(),
+            Self::ManyToMany => messages::kind_many_to_many(),
+            Self::MultipleMatches => messages::kind_multiple_matches(),
+            Self::Parameter => messages::kind_parameter(),
+            Self::Extended => messages::kind_extended(),
+            Self::Samples(error) => error.message(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Where in a query something is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -331,14 +290,16 @@ pub(crate) fn place(query: &str, at: usize) -> (usize, usize) {
 
 /// The place, where there is one, and the kind's sentence: `1:5: no
 /// function has this name`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(spot) = self.spot {
-            write!(f, "{}:{}: ", spot.line, spot.column)?;
+impl Error {
+    fn message(&self) -> Message<'_> {
+        match self.spot {
+            Some(spot) => messages::at(spot.line, spot.column, &self.kind),
+            None => self.kind.message(),
         }
-        fmt::Display::fmt(&self.kind, f)
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

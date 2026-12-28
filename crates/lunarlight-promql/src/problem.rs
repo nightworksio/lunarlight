@@ -4,81 +4,61 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{Error, Kind};
 use crate::memory::MemoryError;
+use crate::messages;
 use crate::samples::SamplesError;
-
-/// What came of it, where a query was refused or failed.
-const UNANSWERED: &str = "The query has no answer.";
-
-/// What came of it, where a sample was not kept.
-const UNKEPT: &str = "The samples were not kept.";
-
-/// What to do where expressions read more than they may.
-const LIGHTER: &str = "Say which metric is meant, or write a shorter regular expression.";
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let kind = self.reason();
         let todo = match kind {
             Kind::Samples(error) => return error.explain(code),
-            Kind::Experimental { .. } => {
-                "Write the query without it: only the stable language is read."
-            }
+            Kind::Experimental { .. } => messages::explained_experimental(),
             Kind::TooLong { .. }
             | Kind::TooDeep { .. }
             | Kind::TooManyRegexes { .. }
-            | Kind::RegexTooLarge { .. } => "Split the query, or raise the limit.",
-            Kind::TooManySteps { .. } => "Ask for a shorter range or a longer step.",
+            | Kind::RegexTooLarge { .. } => messages::explained_split(),
+            Kind::TooManySteps { .. } => messages::explained_steps(),
             Kind::TooManySeries { .. }
             | Kind::TooManySamples { .. }
             | Kind::TooManyReads { .. }
-            | Kind::TimedOut => "Match fewer series, or ask for a shorter range or a longer step.",
-            Kind::TooMuchWork { .. } => LIGHTER,
-            Kind::SameLabels => "Keep a label that tells the series apart.",
-            Kind::ManyToMany | Kind::MultipleMatches => {
-                "Match on more labels, or bring the series together with sum or max first."
-            }
-            _ => "Mend the query at the place it names.",
+            | Kind::TimedOut => messages::explained_fewer(),
+            Kind::TooMuchWork { .. } => messages::explained_lighter(),
+            Kind::SameLabels => messages::explained_label(),
+            Kind::ManyToMany | Kind::MultipleMatches => messages::explained_matching(),
+            _ => messages::explained_mend(),
         };
         let what = if kind.is_of_query() {
-            "The query cannot be read."
+            messages::explained_unread()
         } else {
-            "The query could not be worked out."
+            messages::explained_unworked()
         };
-        Problem::of(code, [what, UNANSWERED, todo], self)
+        Problem::saying(code, &what, &messages::explained_unanswered(), &todo).detailed(self)
     }
 }
 
 impl Explain for SamplesError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooManySeries | Self::TooManySamples => {
-                "Match fewer series, or ask for a shorter range."
-            }
-            Self::TooMuchWork => LIGHTER,
-            Self::Unavailable => "Ask again in a while.",
-            Self::Failed => "Look at what the store says of itself.",
+            Self::TooManySeries | Self::TooManySamples => messages::explained_samples_fewer(),
+            Self::TooMuchWork => messages::explained_lighter(),
+            Self::Unavailable => messages::explained_samples_later(),
+            Self::Failed => messages::explained_samples_store(),
         };
-        let what = "The samples could not be read.";
-        Problem::of(code, [what, UNANSWERED, todo], self)
+        let what = messages::explained_samples_what();
+        Problem::saying(code, &what, &messages::explained_unanswered(), &todo).detailed(self)
     }
 }
 
 impl Explain for MemoryError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Full { .. } => {
-                "Look for a label whose values never repeat, let go of old samples, or raise the \
-                 limit."
-            }
-            Self::TargetFull { .. } => {
-                "Look at what the target calls its series and drop the label that never repeats, \
-                 or raise the limit of a target."
-            }
-            Self::TooLong { .. } => "Look for a label that holds a text, or raise the limit.",
-            Self::TooLate => "Hand the samples of a series over in the order of their moments.",
+            Self::Full { .. } => messages::explained_memory_full(),
+            Self::TargetFull { .. } => messages::explained_memory_target_full(),
+            Self::TooLong { .. } => messages::explained_memory_too_long(),
+            Self::TooLate => messages::explained_memory_too_late(),
         };
-        let what = "The store did not take a sample.";
-        Problem::of(code, [what, UNKEPT, todo], self)
+        let what = messages::explained_memory_what();
+        Problem::saying(code, &what, &messages::explained_memory_means(), &todo).detailed(self)
     }
 }
 
@@ -86,6 +66,8 @@ impl Explain for MemoryError {
 mod tests {
     use super::*;
     use crate::{Limits, Query};
+
+    const UNANSWERED: &str = "The query has no answer.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -111,6 +93,16 @@ mod tests {
             ]
         );
         assert_eq!(problem.detail(), Some("1:5: the query is not PromQL here"));
+        assert_eq!(
+            problem
+                .detail_said()
+                .map(lunarlight_said::Said::json)
+                .as_deref(),
+            Some(
+                r#"{"id":"promql.at","arguments":{"line":1,"column":5,"what":{"id":"promql.kind.syntax","arguments":{}}}}"#
+            )
+        );
+        assert!(problem.said().is_some());
     }
 
     #[test]

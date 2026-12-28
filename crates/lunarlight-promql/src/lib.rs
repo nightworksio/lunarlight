@@ -93,6 +93,9 @@ mod limits;
 mod line;
 mod matcher;
 mod memory;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod meter;
 mod notes;
 mod parse;
@@ -116,3 +119,13 @@ pub use samples::{
     DynSamples, Metadata, STALE, Sample, Samples, SamplesError, Selection, Series, is_stale,
 };
 pub use word::duration;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// query is not answered or a sample is not kept into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

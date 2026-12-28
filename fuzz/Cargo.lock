@@ -1541,6 +1541,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-port",
  "lunarlight-re2",
+ "lunarlight-said",
  "lunarlight-unicode",
  "regex",
 ]

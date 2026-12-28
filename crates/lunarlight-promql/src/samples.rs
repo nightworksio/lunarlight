@@ -1,11 +1,11 @@
 //! The port samples are read through.
 
-use std::fmt;
-
 use lunarlight_exposition::MetricType;
+use lunarlight_said::Message;
 
 use crate::labels::Labels;
 use crate::matcher::Matcher;
+use crate::messages;
 use crate::meter::Work;
 
 /// The value that says a series has ended: Prometheus' stale marker, a NaN
@@ -175,17 +175,19 @@ impl SamplesError {
     }
 }
 
-impl fmt::Display for SamplesError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooManySeries => "more series match than the query may read",
-            Self::TooManySamples => "more samples match than the query may read",
-            Self::TooMuchWork => "the query's regular expressions read more than they may",
-            Self::Unavailable => "the samples cannot be reached",
-            Self::Failed => "the samples could not be read",
-        })
+impl SamplesError {
+    pub(crate) const fn message(self) -> Message<'static> {
+        match self {
+            Self::TooManySeries => messages::samples_too_many_series(),
+            Self::TooManySamples => messages::samples_too_many_samples(),
+            Self::TooMuchWork => messages::samples_too_much_work(),
+            Self::Unavailable => messages::samples_unavailable(),
+            Self::Failed => messages::samples_failed(),
+        }
     }
 }
+
+lunarlight_said::says!(SamplesError);
 
 impl std::error::Error for SamplesError {}
 

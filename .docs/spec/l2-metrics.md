@@ -80,3 +80,6 @@ The others are in [L2 engines](l2.md) and the pages it names.
   behind the `problem` feature. Vectors under `vectors/promql/`.
 - Rust only (ADR-0007): who answers PromQL is a server that keeps metrics,
   and an application in another language asks one over HTTP.
+- What each refusal says is a message of the crate's catalog, and `said()`
+  its id with its arguments, a query's with the line and the column around
+  it. The answers of the HTTP API stay in Prometheus's own words.

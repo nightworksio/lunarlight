@@ -1,0 +1,266 @@
+# Why a query is not answered. It is one of PromQL, the language of Prometheus: a
+# series is the numbers of one measurement over time, called by a metric's name and
+# labels, each a name with a value, and a sample one of them. A selector picks
+# series by their labels.
+
+[kind.too_long]
+note = "The query is one of `PromQL`, the language of Prometheus."
+message = "the query is longer than the {$most :integer useGrouping=never} bytes that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "The query is one of `PromQL`, whose expressions stand within each other."
+message = "the query nests deeper than the {$most :integer useGrouping=never} levels that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.syntax]
+note = "`PromQL` is the language of Prometheus, of which not all is read."
+message = "the query is not PromQL here"
+
+[kind.number]
+note = "It is said of a place in the query where a number stands."
+message = "the number is not one"
+
+[kind.duration]
+note = "It is said of a place in the query where a length of time stands, such as 5m."
+message = "the length of time is not one that is read here"
+
+[kind.text]
+note = "It is said of a place in the query where a text stands."
+message = "the text between quotes is not one"
+
+[kind.unknown_function]
+note = "It is said of a place in the query where a function is called."
+message = "no function has this name"
+
+[kind.experimental]
+note = "The name is of a function or another part of the language that Prometheus may still change."
+message = "{$name} is experimental in Prometheus and is not read"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[kind.type]
+note = "It is said of a place in the query, where a number is wanted and series stand, or the other way round."
+message = "the expression is of another type than is wanted here"
+
+[kind.argument_count]
+note = "It is said of a place in the query where a function is called."
+message = "the number of arguments is another than is wanted"
+
+[kind.selector]
+note = "A selector picks series by the metric they are of and by their labels."
+message = "the selector names its metric twice, or would select every series there is"
+
+[kind.modifier]
+note = "A modifier is a word such as `offset`, after what it changes."
+message = "the modifier means nothing here, or is given twice"
+
+[kind.matching]
+note = "An operator is a mark such as +, and its operands what stands on both sides of it."
+message = "the operator is not used between such operands in this way"
+
+[kind.label]
+note = "A label is a name with a value that a series is known by."
+message = "the label has no name"
+
+[kind.regex]
+note = "A regular expression is a way to write a pattern, and RE2 the name of the syntax it is read in."
+message = "the regular expression is not one of RE2's"
+
+[kind.regex_too_large]
+note = "A regular expression is a way to write a pattern, and is turned into a form a program matches by."
+message = "a regular expression compiles to more than the {$most :integer useGrouping=never} bytes it may take"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_regexes]
+note = "A regular expression is a way to write a pattern."
+message = "the query has more regular expressions than the {$most :integer useGrouping=never} that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.range]
+note = "A query is answered from a start to an end, at steps of one length."
+message = "the end is before the start, or the steps have no length"
+
+[kind.too_many_steps]
+note = "A query is answered from a start to an end, at steps of one length."
+message = "the query has more steps than the {$most :integer useGrouping=never} that are answered"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_series]
+note = "A series is the numbers of one measurement over time."
+message = "the query has more series than the {$most :integer useGrouping=never} it may"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_samples]
+note = "A sample is one number of a series, with its time."
+message = "the query needs more samples than the {$most :integer useGrouping=never} it may"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_reads]
+note = "A sample is one number of a series, with its time, and a window the stretch of time a function looks at."
+message = "the query looks at more samples in its windows than the {$most :integer useGrouping=never} it may"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_much_work]
+note = "A regular expression is a way to write a pattern, and a label a name with a value that a series is known by."
+message = "the query's regular expressions read more bytes of labels than the {$most :integer useGrouping=never} they may"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.timed_out]
+note = "The time is what the application gives a query."
+message = "the query took longer than it may"
+
+[kind.same_labels]
+note = "A label is a name with a value that a series is known by."
+message = "two series of the answer have the same labels"
+
+[kind.many_to_many]
+note = "It is said of an operator between two sets of series, whose labels say which belong together."
+message = "several series on the one side have the labels that are matched"
+
+[kind.multiple_matches]
+note = "`group_left` and `group_right` are words of the language and stay as they are."
+message = "several series match one, which group_left or group_right has to allow"
+
+[kind.parameter]
+note = "It is said of a function such as `topk`, that keeps the largest of some series."
+message = "the number of series to keep is not a whole one"
+
+[kind.extended]
+note = "`anchored` and `smoothed` are words of the language and stay as they are."
+message = "anchored and smoothed are for the functions that measure growth alone"
+
+[at]
+note = "What is one of the messages under `kind` or `samples`. The line and the column are where in the query it is."
+message = "{$line :integer useGrouping=never}:{$column :integer useGrouping=never}: {$what}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+arguments.what = { kind = "message", shown = "public" }
+
+# Why the store that holds the samples did not give them.
+
+[samples.too_many_series]
+note = "A series is the numbers of one measurement over time."
+message = "more series match than the query may read"
+
+[samples.too_many_samples]
+note = "A sample is one number of a series, with its time."
+message = "more samples match than the query may read"
+
+[samples.too_much_work]
+note = "A regular expression is a way to write a pattern."
+message = "the query's regular expressions read more than they may"
+
+[samples.unavailable]
+note = "A sample is one number of a series, with its time, and a store holds them."
+message = "the samples cannot be reached"
+
+[samples.failed]
+note = "A sample is one number of a series, with its time, and a store holds them."
+message = "the samples could not be read"
+
+# Why a sample is not kept in memory.
+
+[memory.full]
+note = "A series is the numbers of one measurement over time."
+message = "there is room for {$most :integer useGrouping=never} series and no more"
+arguments.most = { kind = "whole", shown = "public" }
+
+[memory.target_full]
+note = "A series is the numbers of one measurement over time, and a target what they are measured of, such as a server."
+message = "there is room for {$most :integer useGrouping=never} series of one target and no more"
+arguments.most = { kind = "whole", shown = "public" }
+
+[memory.too_long]
+note = "A label is a name with a value that a series is known by."
+message = "the labels of a series are longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[memory.too_late]
+note = "A sample is one number of a series, with its time, and they are kept in order."
+message = "the series has a sample as late as this one"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unread]
+note = "The query is one of `PromQL`, the language of Prometheus."
+message = "The query cannot be read."
+
+[explained.unworked]
+note = "The query is one of `PromQL`, the language of Prometheus."
+message = "The query could not be worked out."
+
+[explained.unanswered]
+note = "The query is one of `PromQL`, the language of Prometheus."
+message = "The query has no answer."
+
+[explained.experimental]
+note = "It is a function or another part of the language that Prometheus may still change."
+message = "Write the query without it: only the stable language is read."
+
+[explained.split]
+note = "It is said of a query that was too large to read."
+message = "Split the query, or raise the limit."
+
+[explained.steps]
+note = "The range is from when to when a query is answered, and a step the time between two answers."
+message = "Ask for a shorter range or a longer step."
+
+[explained.fewer]
+note = "A series is the numbers of one measurement over time. The range is from when to when a query is answered, and a step the time between two answers."
+message = "Match fewer series, or ask for a shorter range or a longer step."
+
+[explained.lighter]
+note = "A metric is what is measured, by its name. A regular expression is a way to write a pattern."
+message = "Say which metric is meant, or write a shorter regular expression."
+
+[explained.label]
+note = "A label is a name with a value that a series is known by."
+message = "Keep a label that tells the series apart."
+
+[explained.matching]
+note = "A label is a name with a value that a series is known by, and `sum` and `max` are words of the language."
+message = "Match on more labels, or bring the series together with sum or max first."
+
+[explained.mend]
+note = "It is the detail that names the place, a sentence beside this one."
+message = "Mend the query at the place it names."
+
+[explained.samples.what]
+note = "A sample is one number of a series, with its time."
+message = "The samples could not be read."
+
+[explained.samples.fewer]
+note = "A series is the numbers of one measurement over time. The range is from when to when a query is answered."
+message = "Match fewer series, or ask for a shorter range."
+
+[explained.samples.later]
+note = "It is said where the store of the samples could not be reached."
+message = "Ask again in a while."
+
+[explained.samples.store]
+note = "The store holds the samples, and says what is wrong in a log of its own."
+message = "Look at what the store says of itself."
+
+[explained.memory.what]
+note = "A sample is one number of a series, with its time, and the store holds them."
+message = "The store did not take a sample."
+
+[explained.memory.means]
+note = "A sample is one number of a series, with its time."
+message = "The samples were not kept."
+
+[explained.memory.full]
+note = "A label is a name with a value that a series is known by. One whose values never repeat makes a new series each time."
+message = "Look for a label whose values never repeat, let go of old samples, or raise the limit."
+
+[explained.memory.target_full]
+note = "A target is what is measured, such as a server, and a label a name with a value that a series is known by."
+message = "Look at what the target calls its series and drop the label that never repeats, or raise the limit of a target."
+
+[explained.memory.too_long]
+note = "A label is a name with a value that a series is known by."
+message = "Look for a label that holds a text, or raise the limit."
+
+[explained.memory.too_late]
+note = "A sample is one number of a series, with its time."
+message = "Hand the samples of a series over in the order of their moments."

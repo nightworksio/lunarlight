@@ -3847,6 +3847,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-re2",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-unicode",
  "regex",

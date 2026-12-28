@@ -7,8 +7,10 @@ use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use lunarlight_exposition::Family;
+use lunarlight_said::Message;
 
 use crate::labels::{Labels, NAME};
+use crate::messages;
 use crate::samples::{Metadata, STALE, Sample, Samples, SamplesError, Selection, Series, is_stale};
 
 /// How long after a scrape a sample of it may say it was measured, in
@@ -152,23 +154,18 @@ impl MemoryError {
     }
 }
 
-impl fmt::Display for MemoryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl MemoryError {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Full { most } => write!(f, "there is room for {most} series and no more"),
-            Self::TargetFull { most } => {
-                write!(
-                    f,
-                    "there is room for {most} series of one target and no more"
-                )
-            }
-            Self::TooLong { most } => {
-                write!(f, "the labels of a series are longer than {most} bytes")
-            }
-            Self::TooLate => f.write_str("the series has a sample as late as this one"),
+            Self::Full { most } => messages::memory_full(most),
+            Self::TargetFull { most } => messages::memory_target_full(most),
+            Self::TooLong { most } => messages::memory_too_long(most),
+            Self::TooLate => messages::memory_too_late(),
         }
     }
 }
+
+lunarlight_said::says!(MemoryError);
 
 impl std::error::Error for MemoryError {}
 
