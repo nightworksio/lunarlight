@@ -1,6 +1,8 @@
 // Why a stream was not read on, or an event not written.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * Why a stream was not read on, or an event not written, by the name it has in every language:
@@ -19,26 +21,25 @@ export type Reason =
     | 'retry_too_long';
 
 /** What each reason means, with the limit it went past where it has one. */
-const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
-    line_too_long: (limit) =>
-        `the stream has a line longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
-    event_too_large: (limit) =>
-        `the stream has an event larger than ${numbered(Number(limit), 'byte', 'bytes')}`,
-    held_too_much: (limit) =>
-        `the stream asks to hold more than ${numbered(Number(limit), 'byte', 'bytes')}`,
-    id_breaks_line: () => 'the id holds a line break',
-    id_holds_null: () => 'the id holds NUL',
-    id_unsendable: () => 'the id cannot be sent back in a header',
-    name_breaks_line: () => 'the event name holds a line break',
-    retry_too_long: () => 'the retry is longer than a reader takes',
+const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
+    line_too_long: messages.streamLineTooLong,
+    event_too_large: messages.streamEventTooLarge,
+    held_too_much: messages.streamHeldTooMuch,
+    id_breaks_line: messages.frameIdBreaksLine,
+    id_holds_null: messages.frameIdHoldsNull,
+    id_unsendable: messages.frameIdUnsendable,
+    name_breaks_line: messages.frameNameBreaksLine,
+    retry_too_long: messages.frameRetryTooLong,
 };
 
 /**
  * Why a stream was not read on, or an event not written. It holds numbers and nothing of the
  * stream, so it may be printed.
  */
-export class SseError extends Error {
+export class SseError extends Error implements Says {
     override readonly name = 'SseError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Its reason's name, the word a vector expects, the same in every language. */
     readonly kind: Reason;
     /** The limit the stream passed, in bytes, where the refusal is of a stream. */
@@ -46,7 +47,9 @@ export class SseError extends Error {
 
     /** @internal */
     constructor(kind: Reason, limit?: number) {
-        super(SAYS[kind](limit));
+        const message = SAID[kind](Number(limit));
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.limit = limit;
     }

@@ -77,12 +77,14 @@ function parsed(input: Fields): unknown {
         }
     }
     if ('error' in whole) {
-        throw new SseError(whole.error);
+        throw new SseError(whole.error, whole.limit);
     }
     return whole.ok;
 }
 
-type Fed = { readonly ok: unknown } | { readonly error: SseError['kind'] };
+type Fed =
+    | { readonly ok: unknown }
+    | { readonly error: SseError['kind']; readonly limit: SseError['limit'] };
 
 /** The answer to a stream fed in `chunks`, in the vectors' shape. */
 function fed(limits: Limits, resumed: Reconnect, chunks: readonly Uint8Array[]): Fed {
@@ -93,7 +95,8 @@ function fed(limits: Limits, resumed: Reconnect, chunks: readonly Uint8Array[]):
             parser.feed(chunk, events);
         }
     } catch (error) {
-        return { error: (error as SseError).kind };
+        const refused = error as SseError;
+        return { error: refused.kind, limit: refused.limit };
     }
     const reconnect = parser.finish();
     return {

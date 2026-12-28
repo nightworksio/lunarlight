@@ -484,8 +484,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // judged by `http`'s request, and addresses are `ip`'s. Raised for a handshake and a dial held
     // to the hosts a secret is bound to, near 130 of it; the judgement is `http`'s and `secret`'s.
     socket: 4_400,
-    // The parser fed in any chunks, the frame writer and the reconnect state.
-    sse: 2_200,
+    // The parser fed in any chunks, the frame writer and the reconnect state. Raised for the id and
+    // the arguments of what each refusal says.
+    sse: 2_400,
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
     statement: 17_400,
