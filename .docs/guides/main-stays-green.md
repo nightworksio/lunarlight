@@ -78,7 +78,8 @@ names it within the hour.
 | a nightly compiler that is broken (`nightly.sh`) | the change moves the pin: Miri runs, every fuzz target builds | none: no run takes another nightly | |
 | a pinned nightly that is old (`pins.py`) | never | `pins`, weekly, from six weeks on | seven weeks |
 | a CodeQL alert only `main` can raise (`codeql.py`) | never: a push names it in its summary | `codeql`, weekly | a week |
-| a CodeQL alert `main` had already | never: the same | `codeql`, weekly | a week |
+| a CodeQL alert `main` had already | a pull request's merge still has it; never a push, which names it | `codeql`, weekly | a week |
+| a CodeQL alert of a query the base was not asked | it is in a file the change touches | `codeql`, weekly | a week |
 | a kit that breaks with no change to it (`landed.py`) | the change touches the kit | `kit`, weekly | a week |
 
 A push that no pull request's run answered for is held against the last

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import pathlib
+import subprocess
 import tempfile
 import unittest
 import unittest.mock
@@ -66,7 +67,7 @@ class Ignored(unittest.TestCase):
             codeql.ignored("name: x\n")
 
 
-REF = "refs/heads/main"
+REF, MERGE = "refs/heads/main", "refs/pull/4/merge"
 BASE, HEAD = "a" * 40, "b" * 40
 ALONE = "actions/cache-poisoning/poisonable-step"
 
@@ -76,9 +77,11 @@ class Run(unittest.TestCase):
 
     def ends(self, alerts: list[dict], *, event: str = "push", base: str = BASE,
              analyses: tuple[dict, ...] = ({"id": 1, "commit_sha": BASE, "error": ""},),
-             held: tuple[int, ...] = ()) -> tuple[int, str, str]:
+             held: tuple[int, ...] = (), queries: tuple[str, ...] = ("js/polynomial-redos", ALONE),
+             files: tuple[str, ...] = ()) -> tuple[int, str, str]:
         """The exit code, the log and the summary, where the analysis of the
-        base holds the alerts `held`."""
+        base asked `queries` and holds the alerts `held`, and the change
+        touches `files`."""
         self.asked = []
 
         def ask(_token: str, _repository: str, path: str, accept: str = codeql.JSON) -> object:
@@ -88,14 +91,17 @@ class Run(unittest.TestCase):
             if path.startswith("analyses?"):
                 return list(analyses)
             self.assertEqual((path, accept), ("analyses/1", codeql.SARIF))
-            return {"runs": [{"results": [{"properties": {"github/alertNumber": number}} for number in held] + [{}]}]}
+            return {"runs": [{"tool": {"extensions": [{"rules": [{"id": query} for query in queries]}]},
+                              "results": [{"properties": {"github/alertNumber": number}} for number in held] + [{}]}]}
         with tempfile.TemporaryDirectory() as directory:
             summary = pathlib.Path(directory) / "summary"
             summary.touch()
-            env = {"GH_TOKEN": "t", "GITHUB_REPOSITORY": "acme/app", "REF": REF, "EVENT": event, "BASE": base,
-                   "GITHUB_STEP_SUMMARY": str(summary)}
+            pull = event == "pull_request"
+            env = {"GH_TOKEN": "t", "GITHUB_REPOSITORY": "acme/app", "REF": MERGE if pull else REF, "EVENT": event,
+                   "BASE": base, "BASE_REF": REF if pull else "", "GITHUB_STEP_SUMMARY": str(summary)}
             said = io.StringIO()
             with unittest.mock.patch.object(codeql, "ask", ask), unittest.mock.patch.dict(os.environ, env), \
+                    unittest.mock.patch.object(codeql, "touched", return_value=set(files)), \
                     contextlib.redirect_stdout(said):
                 return codeql.main(), said.getvalue(), summary.read_text()
 
@@ -131,7 +137,33 @@ class Run(unittest.TestCase):
                 self.assertIn(f"::{rule}: ", said)
         # One beside it that the push opened fails it all the same, and so does another query of its kind.
         self.assertEqual(self.ends([self.alert(119, ALONE), self.alert(8)])[0], 1)
-        self.assertEqual(self.ends([self.alert(9, "actions/cache-poisoning/new")])[0], 1)
+        self.assertEqual(self.ends([self.alert(9, "actions/cache-poisoning/new")],
+                                   files=("packages/ts/http/src/link.ts",))[0], 1)
+
+    def test_an_alert_of_a_query_the_base_was_not_asked_fails_the_weekly_run_and_no_change_elsewhere(self):
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                status, said, summary = self.ends([self.alert(7, "js/new")], event=event)
+                self.assertEqual(status, 0)
+                self.assertNotIn("::error ", said)
+                self.assertIn("js/new in `packages/ts/http/src/link.ts`", summary)
+                # In a file the change touches it is the change's, and so is one of a query the base was asked.
+                self.assertEqual(self.ends([self.alert(7, "js/new")], event=event,
+                                           files=("packages/ts/http/src/link.ts",))[0], 1)
+                self.assertEqual(self.ends([self.alert(7, "js/new"), self.alert(8)], event=event)[0], 1)
+        for event in ("schedule", "workflow_dispatch"):
+            self.assertEqual(self.ends([self.alert(7, "js/new")], event=event)[0], 1)
+
+    def test_a_query_of_a_language_the_base_was_not_read_in_is_not_called_new(self):
+        for given in [{"queries": ("rust/a",)}, {"analyses": ()}, {"base": ""}]:
+            for event in ("push", "pull_request"):
+                with self.subTest(given=given, event=event):
+                    self.assertEqual(self.ends([self.alert(7, "js/new")], event=event, **given)[0], 1)
+
+    def test_a_pull_request_is_held_against_the_analyses_of_its_base_s_branch(self):
+        self.ends([self.alert(7)], event="pull_request")
+        self.assertTrue(self.asked[0].startswith("alerts?ref=refs%2Fpull%2F4%2Fmerge&"))
+        self.assertTrue(self.asked[1].startswith("analyses?ref=refs%2Fheads%2Fmain&"))
 
     def test_an_alert_no_analysis_can_place_counts_as_opened(self):
         for given in [{"base": ""}, {"analyses": ()}, {"analyses": ({"id": 1, "commit_sha": HEAD, "error": ""},)},
@@ -163,6 +195,29 @@ class Analyses(unittest.TestCase):
         self.assertEqual(codeql.numbers(sarif), {97})
         self.assertEqual(codeql.numbers({}), set())
 
+    def test_the_queries_an_analysis_asked_are_the_rules_of_the_tool_and_of_its_packs(self):
+        sarif = {"runs": [{"tool": {"driver": {"rules": [{"id": "js/a"}]},
+                                    "extensions": [{"rules": [{"id": "js/b"}]}, {"name": "no rules"}]}}, {}]}
+        self.assertEqual(codeql.asked(sarif), {"js/a", "js/b"})
+        self.assertEqual(codeql.asked({}), set())
+
+    def test_a_change_touches_a_file_by_each_name_it_had(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*arguments: str) -> None:
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *arguments], cwd=directory,
+                               check=True, capture_output=True,
+                               env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+            root = pathlib.Path(directory)
+            git("init", "-q")
+            for name in ("old", "left"):
+                (root / name).write_text(f"{name}\n" * 9)
+            git("add", "--all")
+            git("commit", "-qm", "a")
+            git("mv", "old", "n\u00e9w")
+            git("commit", "-qm", "b")
+            with unittest.mock.patch.object(codeql, "ROOT", root):
+                self.assertEqual(codeql.touched("HEAD^"), {"old", "n\u00e9w"})
+
 
 class Report(unittest.TestCase):
     def test_an_alert_is_named_with_its_place_rule_and_link(self):
@@ -184,7 +239,13 @@ class Workflow(unittest.TestCase):
         # No commit to fall back on: where no push passed, a push fails for every alert.
         self.assertIn('base="$(.github/scripts/green-base.sh alerts "")"', job)
         self.assertIn("          WORKFLOW: codeql.yml\n", job)
-        self.assertIn("          EVENT: ${{ github.event_name }}\n          BASE: ${{ steps.base.outputs.base }}\n", job)
+        self.assertIn("          EVENT: ${{ github.event_name }}\n          BASE: ${{ "
+                      "steps.base.outputs.base || steps.parent.outputs.base }}\n", job)
+        self.assertIn("      - id: parent\n        if: ${{ github.event_name == 'pull_request' }}\n", job)
+        self.assertIn('base="$(git rev-parse HEAD^1)"', job)
+        self.assertIn("          BASE_REF: ${{ github.event_name == 'pull_request' "
+                      "&& format('refs/heads/{0}', github.base_ref) || '' }}\n", job)
+        self.assertIn("          fetch-depth: 0\n", job)
         self.assertRegex(text, r'(?m)^  schedule:\n    - cron: "0 6 \* \* 2"$')
         self.assertRegex(text, r"(?m)^  workflow_dispatch:$")
 

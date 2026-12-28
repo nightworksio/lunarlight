@@ -1,10 +1,11 @@
 # CodeQL over the workflows, the Rust code, and the JavaScript and TypeScript
 # packages, by .github/codeql/codeql-config.yml, which says what it leaves
 # out and why. The alerts job fails while an alert is open in what it reads,
-# on a pull request, on the weekly run and on one started by hand. A push
-# fails for the alerts it opened, until they are gone, and names any other
-# (codeql.py): an alert only the default branch can raise is the weekly
-# run's, which the ci-red issue then names.
+# on the weekly run and on one started by hand. A pull request and a push
+# fail for one in a file the change touches or of a query the base was asked,
+# a push for those it opened alone, until they are gone, and name any other
+# (codeql.py): an alert only the default branch can raise, and one of a query
+# GitHub added since, is the weekly run's, which the ci-red issue then names.
 name: codeql
 
 on:
@@ -75,7 +76,9 @@ jobs:
   # Every analysis is uploaded and processed before this job asks GitHub for
   # the alerts open on the run's ref. An alert dismissed in the repository's
   # Security tab is not open. A push is held against the last one where this
-  # job passed (green-base.sh), and against nothing where none did.
+  # job passed (green-base.sh), and against nothing where none did. A pull
+  # request is held against the first parent of its merge, the commit of its
+  # base branch the merge was made on.
   # Its name is its own: main requires the check `report`, which is ci.yml's.
   alerts:
     needs: [reach, analyze]
@@ -101,9 +104,16 @@ jobs:
           set -euo pipefail
           base="$(.github/scripts/green-base.sh alerts "")"
           echo "base=${base}" >> "$GITHUB_OUTPUT"
+      - id: parent
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          base="$(git rev-parse HEAD^1)"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
       - env:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
-          BASE: ${{ steps.base.outputs.base }}
+          BASE: ${{ steps.base.outputs.base || steps.parent.outputs.base }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.base_ref) || '' }}
         run: python3 .github/scripts/codeql.py

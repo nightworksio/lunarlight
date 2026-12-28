@@ -5,7 +5,15 @@ Shipped code is what .github/codeql/codeql-config.yml does not leave out.
 CodeQL reads none of what it leaves out, and an alert found there before it
 was left out is passed over here too, by the same paths.
 
-A push fails for the alerts it opened, and any other run for every one:
+A pull request and a push fail for an alert in a file the change touches, or
+of a query its base was asked, and any other run for every one. A query
+GitHub adds on a day of its own finds what it finds in code the change leaves
+alone, so that is named in the log and the summary, and the weekly run fails
+for it. The queries an analysis asked are the rules its SARIF lists. Where
+the base has no analysis that asked a query of the alert's language, which
+queries are new cannot be told, and the change fails for the alert.
+
+A push fails for the alerts it opened alone:
 
 - an alert of a query that can be raised on the default branch alone
   (DEFAULT_BRANCH_ALONE) is on no pull request, so no push could have known
@@ -20,11 +28,14 @@ A push fails for the alerts it opened, and any other run for every one:
 
 It needs GH_TOKEN with `security-events: read`, GITHUB_REPOSITORY, REF, the
 ref the alerts were found on (refs/heads/main, or refs/pull/<n>/merge),
-EVENT, the event's name, and on a push BASE."""
+EVENT, the event's name, on a push and a pull request BASE, the commit the
+change is read against, and on a pull request BASE_REF, the ref BASE was
+analysed on. It is run in a checkout whose history holds BASE."""
 import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -128,6 +139,32 @@ def numbers(sarif: dict) -> set[int]:
     return {number for number in held if number is not None}
 
 
+def asked(sarif: dict) -> set[str]:
+    """The queries an analysis asked, by id. CodeQL lists the rules of each
+    pack of queries it ran as an extension of the tool."""
+    return {rule["id"] for run in sarif.get("runs", [])
+            for part in [run.get("tool", {}).get("driver", {}), *run.get("tool", {}).get("extensions", [])]
+            for rule in part.get("rules") or []}
+
+
+def touched(base: str) -> set[str]:
+    """The files that differ between `base` and the commit checked out, a
+    file renamed by both its names."""
+    listed = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"], cwd=ROOT,
+                            capture_output=True, text=True, check=True).stdout
+    return {path for path in listed.split("\0") if path}
+
+
+def answered(alerts: list[dict], files: set[str], queries: set[str]) -> list[dict]:
+    """The alerts a change answers for: those in one of the `files` it
+    touches, and those of a query that is not known to be new, the base
+    having been asked `queries`."""
+    languages = {query.split("/")[0] for query in queries}
+    return [alert for alert in alerts
+            if alert["most_recent_instance"]["location"]["path"] in files
+            or alert["rule"]["id"] in queries or alert["rule"]["id"].split("/")[0] not in languages]
+
+
 def opened(alerts: list[dict], before: set[int]) -> list[dict]:
     """The alerts a push fails for: those it could have known of, and that
     were not open `before` it."""
@@ -136,12 +173,12 @@ def opened(alerts: list[dict], before: set[int]) -> list[dict]:
 
 
 def tell(alerts: list[dict]) -> None:
-    """Names the alerts a push did not open, in the log and the summary."""
+    """Names the alerts a change does not answer for, in the log and the summary."""
     if not alerts:
         return
     lines = [f"- {alert['rule']['id']} in `{alert['most_recent_instance']['location']['path']}`: {alert['html_url']}"
              for alert in alerts]
-    text = "\n".join(["Open on this branch, and not opened by this push. The weekly run fails for them:", "", *lines, ""])
+    text = "\n".join(["Open here, and not brought by this change. The weekly run fails for them:", "", *lines, ""])
     print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
@@ -163,13 +200,22 @@ def main() -> int:
     every = fetch(token, repository, ref)
     found = shipped(every, ignored(CONFIG.read_text()))
     held = found
-    if os.environ.get("EVENT") == "push":
-        base, before = os.environ.get("BASE"), set()
+    event = os.environ.get("EVENT")
+    if event in ("push", "pull_request"):
+        base = os.environ.get("BASE")
+        if event == "push":
+            held = opened(held, set())
         # The analyses are read only where they could answer for an alert.
-        if base and opened(found, before):
-            for analysis in analyses(token, repository, ref, base):
-                before |= numbers(ask(token, repository, f"analyses/{analysis['id']}", SARIF))
-        held = opened(found, before)
+        if base and held:
+            analysed = ref if event == "push" else os.environ.get("BASE_REF", "")
+            before, queries = set(), set()
+            for analysis in analyses(token, repository, analysed, base):
+                sarif = ask(token, repository, f"analyses/{analysis['id']}", SARIF)
+                before |= numbers(sarif)
+                queries |= asked(sarif)
+            if event == "push":
+                held = opened(held, before)
+            held = answered(held, touched(base), queries)
         tell([alert for alert in found if alert not in held])
     for line in report(held):
         print(line)

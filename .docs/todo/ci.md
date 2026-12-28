@@ -44,6 +44,11 @@ says what holds.
       targets within a deadline, a night that misses one is red, and each
       step has a time of its own. `test_fuzz.py` fails once a shard has more
       targets than fit. Ticked once a night has passed on it.
+- [ ] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
+      and a push fail for an alert in a file the change touches or of a query
+      the base was asked, by the rules its analysis lists, and the weekly run
+      for all (`codeql.py`). Ticked once a pull request's and a push's
+      `alerts` job have passed on it.
 
 ## For the owner to choose
 
@@ -75,12 +80,6 @@ says what holds.
       up to a week for a weekly one, with nothing wrong. Recommended: a
       workflow with no scheduled run at all is late only once its window has
       passed since the commit that gave it the schedule.
-- [ ] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
-      fails for every alert open on its merge, and a push for each its base's
-      analysis lacks, so one of a query GitHub adds fails both in code the
-      change leaves alone. Recommended: both fail for an alert in a file the
-      change touches or of a query the base was asked, and the weekly run
-      for all.
 - [ ] **Q14.30 Python's tests run on the oldest version it supports.** (S)
       The `python` job runs 3.13 alone, and 3.11 runs in the wheels' jobs
       only, so a fault that shows there is found late and beside a build.
