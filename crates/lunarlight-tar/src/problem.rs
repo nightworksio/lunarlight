@@ -27,7 +27,6 @@ impl Explain for Error {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, SPLIT, UNREAD};
     use lunarlight_said::Says as _;
 
     use super::*;
@@ -36,6 +35,9 @@ mod tests {
     const DISTRUST: &str = "Do not unpack it by other means: it names a file outside the directory it is unpacked into.";
     const REPACK: &str =
         "Pack it again without sparse files and without a format of the writer's own.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
+    const SPLIT: &str = "Check that it is the file you meant, and split it if it is.";
+    const UNREAD: &str = "Nothing in the file was read.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -44,13 +46,12 @@ mod tests {
 
     #[test]
     fn each_refusal_says_what_it_means_and_what_to_do() {
-        let larger = file::larger(Held::Read);
         let cases = [
-            (Kind::TooManyEntries { most: 1 }, larger, SPLIT),
-            (Kind::EntryTooLarge { most: 1 }, larger, SPLIT),
-            (Kind::TooLarge { most: 1 }, larger, SPLIT),
-            (Kind::PathTooLong { most: 1 }, larger, SPLIT),
-            (Kind::TooDeep { most: 1 }, larger, SPLIT),
+            (Kind::TooManyEntries { most: 1 }, LARGER, SPLIT),
+            (Kind::EntryTooLarge { most: 1 }, LARGER, SPLIT),
+            (Kind::TooLarge { most: 1 }, LARGER, SPLIT),
+            (Kind::PathTooLong { most: 1 }, LARGER, SPLIT),
+            (Kind::TooDeep { most: 1 }, LARGER, SPLIT),
             (Kind::Absolute, UNREAD, DISTRUST),
             (Kind::Parent, UNREAD, DISTRUST),
             (Kind::Backslash, UNREAD, DISTRUST),
