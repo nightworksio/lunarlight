@@ -90,7 +90,7 @@ fn invalid(failure: Failure) -> PhpException {
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Keys")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Keys(Vec<Value>);
+pub struct Keys(pub(crate) Vec<Value>);
 
 impl Keys {
     /// These keys, and the piece `piece`.
@@ -159,7 +159,7 @@ impl Keys {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Shape {
     /// The shape as the bridge's rules write it.
-    rule: Value,
+    pub(crate) rule: Value,
     name: String,
 }
 

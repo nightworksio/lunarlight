@@ -743,6 +743,7 @@ final class NothingPrintsTest extends TestCase
             ...IdentPrintsNothingTest::made(),
             ...SocketPrintsNothingTest::made(),
             ...EgressPrintsNothingTest::made(),
+            ...CassettePrintsNothingTest::made(),
             ...CloudEventsPrintsNothingTest::made(),
         ]);
         sort($made);

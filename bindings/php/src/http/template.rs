@@ -21,7 +21,7 @@ use super::{FillError, TemplateError, held, text_from, text_of};
 #[php(name = "Lunarlight\\Http\\PathTemplate")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Default)]
-pub struct PathTemplate(Option<lunarlight_http::PathTemplate>);
+pub struct PathTemplate(pub(crate) Option<lunarlight_http::PathTemplate>);
 
 #[php_impl]
 impl PathTemplate {

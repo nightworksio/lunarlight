@@ -8,7 +8,7 @@ runtime and no real clock.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`testkit`](#testkit) | fakes, scripted clients, conformance suites, golden files | yes | | |
-| [`cassette`](#cassette) | HTTP exchanges recorded with secrets scrubbed, and replayed | yes | | yes |
+| [`cassette`](#cassette) | HTTP exchanges recorded with secrets scrubbed, and replayed | yes | yes | yes |
 | [the vectors](#the-vectors) | the cases every language answers alike | all | all | all |
 
 ## `testkit`
@@ -108,6 +108,17 @@ let file = r#"{ "version": 1, "exchanges": [{
 }] }"#;
 let replay = Replay::new(Cassette::from_json(file, Limits::new())?);
 // What is tested is handed `&replay`, which is an `Http`.
+```
+
+In PHP a `Recorder` sends each `Http\Request` through a callable of the
+application's, and a `Replay` answers one:
+
+<!-- from: bindings/php/tests/CassetteClassesTest.php -->
+
+```php
+$replay = new Replay(new Cassette($written), new Matching(headers: ['authorization']));
+self::assertSame('ok', $replay->send(self::signed())->body()?->expose());
+$replay->finish();
 ```
 
 The file format is version 1, and fields are only ever added to it as

@@ -13,6 +13,8 @@ use crate::module::{FAILURE, SUCCESS};
 const COMPONENTS: &[&str] = &[
     #[cfg(feature = "backoff")]
     "BACKOFF",
+    #[cfg(feature = "cassette")]
+    "CASSETTE",
     #[cfg(feature = "cbor")]
     "CBOR",
     #[cfg(feature = "clock")]

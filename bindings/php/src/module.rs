@@ -17,6 +17,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .request_startup_function(crate::fault::request_started);
     #[cfg(feature = "backoff")]
     let module = crate::backoff::register(module);
+    #[cfg(feature = "cassette")]
+    let module = crate::cassette::register(module);
     #[cfg(feature = "cbor")]
     let module = crate::cbor::register(module);
     #[cfg(feature = "clock")]

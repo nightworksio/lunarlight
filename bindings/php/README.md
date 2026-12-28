@@ -17,8 +17,9 @@ glue over its crate instead.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
-written, or the store a delivery is accepted once by. The extension puts
-each question to the callable or the object it was handed.
+written, the client a recorder sends a request through, or the store a
+delivery is accepted once by. The extension puts each question to the
+callable or the object it was handed.
 
 ## What it carries
 
@@ -33,7 +34,7 @@ Each layer is one that turns on the components of that layer it carries:
 - `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`,
   `jsonld` and `prose`;
 - `edges` is `egress`;
-- `proof` is `doctor`.
+- `proof` is `cassette` and `doctor`.
 
 `crypto-rustcrypto`, an adapter and in no layer's feature, is `crypto` and
 its PKCS#12 bundles. `egress-tokio`, an adapter too, is `egress`, `socket`
@@ -70,6 +71,7 @@ is behind a method.
 | `csv` | `Limits`, `Reading`, `Table` (`$delimiter`, `$encoding`, `$marked`), `Row` (`$line`), `Writer`, `Guard`, `CsvError` (`$reason`, `$fileLine`, `$at`, `$most`), which implements `Problem\Explain` where the build carries `problem`, the enums `Delimiter` and `Reason` | |
 | `merge` | `Keyed`, of static members alone, `Merged` (`$clean`), `Conflict` (`$kind`, `$deleted`), `TextMerge` (`$clean`), `Hunk` (`$clean`), each of which keeps a map's keys and values or a text's lines behind methods, `Limits`, `MergeError` (`$reason`, `$version`, `$most`), which holds nothing of a text and implements `Problem\Explain` where the build carries `problem`, the enums `Kind`, `Side`, `Version` and `Reason` | |
 | `cloudevents` | `Event` (`$id`, `$type`), whose source, subject and extensions are behind methods, `Data` (`$kind`, `$length`), `Limits`, `Message`, whose headers are `Http\Headers`, `Received` (`$mode`), `CloudEventError` (`$reason`, `$attribute`, `$event`), which implements `Problem\Explain` where the build carries `problem`, the enums `Reason`, `Mode` and `DataKind` | |
+| `cassette` | `Cassette` (`$recordedAt`), `Exchange` (`$request`, `$response`, `$failure`, `$latency`), `Asked` (`$method`, `$body`), `Answered` (`$status`, `$body`) and `Body` (`$length`, `$scrubbed`, `$omitted`), whose URL, headers and bytes are behind methods, `Scrub`, which shows how many secrets it is told of, `Matching` (`$paths`, `$query`, `$headers`), `Replay` and `Recorder`, which take an `Http\Request` and answer an `Http\Response`, `ReadError` (`$kind`, `$meant`), `Refused` (`$kind`, `$places`), `Strayed` (`$unmatched`, `$unused`), `Unused` (`$place`, `$request`) | |
 | `doctor` | `Check` (`$id`, `$title`, `$status`, `$what`, `$means`, `$todo`, `$location`), `Location` (`$file`, `$line`, `$column`), `Evidence` (`$name`), whose value is behind a method and shown redacted, `ExitCodes` (`$warn`, `$fail`), `Report` (`$status`), the enum `Status` | |
 | `problem` | the interface `Explain`, `Code` (`$code`, `$status`, `$severity`, `$exit`, `$title`, `$docs`, `$means`, `$index`, `$retired`), `Problem` (`$code`, `$what`, `$means`, `$todo`, `$retryAfter`, `$cause`, `$status`, `$severity`, `$state`, `$exit`), `Remedy` (`$action`, `$place`), `Step` (`$name`, `$came`, `$because`, `$lasting`), `Repeated` (`$problem`, `$times`, `$said`), `Retry` (`$attempts`, `$backoff`), the enums `Severity`, `State` and `Came` | |
 | `sse` | `Limits`, `Event` (`$name`, `$id`), `Parser`, `Reconnect` (`$lastEventId`, `$retry`), `Frame`, `SseError` (`$reason`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enum `Reason` | |
@@ -147,6 +149,13 @@ plain message of Laravel, whose segments it writes one by one.
 
 `PluralRules::samples()` answers each category's `Samples`, each number or
 range of them a `Sample` as CLDR writes it.
+
+The classes of `cassette` take `http`'s. A `Recorder` hands each
+`Http\Request` to the application's client, a callable, and records the
+`Http\Response` it answers. An `Http\HttpError` the client throws is
+recorded as the way the request went and thrown on as it is; whatever else
+it throws leaves the request out. A request no client sends is refused
+before the client is asked.
 
 A `Formatter` takes an application's functions by their names, each a
 `MessageFunction` or a callable that only formats:

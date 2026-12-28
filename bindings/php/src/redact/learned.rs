@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use super::rules::not_text;
 use super::{Gate, Redactor, Rules, invalid};
 use crate::failure::refused;
-use crate::number::held;
+use crate::number::{self, held};
 use crate::secret::{Secret, SecretText};
 use crate::time;
 
@@ -210,7 +210,7 @@ impl Learned {
     /// and what the clock throws.
     #[php(sensitive(secret))]
     pub fn keep_until(&self, secret: &Secret, expires: &Zval) -> Result<(), PhpException> {
-        let expires = millis(time::given(expires)?);
+        let expires = number::millis(time::given(expires)?);
         self.tell()?;
         self.engine
             .keep_until(&handed(secret), expires)
@@ -307,21 +307,16 @@ impl Learned {
     /// no date.
     fn tell(&self) -> Result<(), PhpException> {
         if let Some(clock) = &self.clock {
-            self.told.set(millis(time::told(Some(clock))?));
+            self.told.set(number::millis(time::told(Some(clock))?));
         }
         Ok(())
     }
 }
 
-/// `instant` in milliseconds since the Unix epoch, as the bridge reads one.
-fn millis(instant: Timestamp) -> f64 {
-    instant.as_duration().as_secs_f64() * 1000.0
-}
-
 /// A secret of `value`, with its `name` and when it `expires`, as the
 /// bridge's secret, copied only into it.
 fn lent(value: &[u8], name: Option<&str>, expires: Option<Timestamp>) -> Lent {
-    Lent::new(value, name).with_expires_if(expires.map(millis))
+    Lent::new(value, name).with_expires_if(expires.map(number::millis))
 }
 
 /// `secret` as the bridge's secret.

@@ -4,6 +4,9 @@
 //!
 //! - `backoff`: how long to wait before trying again, a circuit breaker,
 //!   and a token bucket, each a value a store keeps;
+//! - `cassette`: recorded HTTP exchanges, read, scrubbed of every credential,
+//!   played back to a test, and recorded through the application's own
+//!   client;
 //! - `cbor`: CBOR read within bounds, in the one canonical form CTAP2 writes;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
@@ -78,11 +81,11 @@
 //!   text through a redactor, written as the request that sends them.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
-//! `messageformat`, `doctor` and `trace` are glue over
+//! `messageformat`, `cassette`, `doctor` and `trace` are glue over
 //! `lunarlight-bridge`, the surface of JSON and bytes every binding is a
 //! layer over: each turns PHP's values into what the bridge reads and what
 //! the bridge answers into PHP's, and names no engine. A port only PHP can
-//! answer, an application's functions or the store a delivery is
+//! answer, an application's functions or client or the store a delivery is
 //! accepted once by, is asked through the bridge's question loop, and
 //! answered by the callable or the object PHP handed over. Every other
 //! component is glue over its crate, which calls what PHP handed over as it
@@ -137,6 +140,8 @@ mod bridged;
     feature = "yaml"
 ))]
 mod cases;
+#[cfg(feature = "cassette")]
+mod cassette;
 #[cfg(feature = "cbor")]
 mod cbor;
 #[cfg(feature = "clock")]
@@ -228,7 +233,12 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
-#[cfg(any(feature = "doctor", feature = "trace", feature = "webhook"))]
+#[cfg(any(
+    feature = "cassette",
+    feature = "doctor",
+    feature = "trace",
+    feature = "webhook"
+))]
 mod lent;
 #[cfg(feature = "locale")]
 mod locale;

@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
+use Lunarlight\Cassette;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\CloudEvents;
 use Lunarlight\Codegen;
@@ -90,6 +91,7 @@ final class NoTraceShowsTest extends TestCase
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => new Doctor\Evidence('token', [self::SECRET]),
             ],
+            'a cassette that is none' => [static fn(): mixed => new Cassette\Cassette(self::SECRET)],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],
             'a text that is no KvK number' => [static fn(): mixed => Ident\Kvk::read(self::SECRET)],

@@ -146,9 +146,9 @@ Not now, with what would change that:
 
       In the tree: all of that, the suite as a cargo test, and its coverage
       and mutants held on every change. Left: the classes of `activitypub`,
-      `cassette`, `ci`, `codeowners`, `config`, `forge`, `gateway`, `ical`,
-      `mail`, `oauth`, `token` and `webpush`, each a part of its own, in the
-      order PHP applications ask for them.
+      `ci`, `codeowners`, `config`, `forge`, `gateway`, `ical`, `mail`,
+      `oauth`, `token` and `webpush`, each a part of its own, in the order
+      PHP applications ask for them.
 
 - [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
@@ -291,8 +291,7 @@ language at once.
       HTTP as a question), `problem`, and `egress`'s address check, in the
       bridge and so in every language at once. Size: M. In the tree: the
       bridge, the C ABI, Go, Python, the JVM, Swift and the WIT component,
-      and PHP's `problem`, `egress` and `doctor`. Left: PHP's `cassette`
-      (P4.0).
+      and PHP's `problem`, `egress`, `doctor` and `cassette`.
 - [x] **P6.11 WIT component** (agent: `lunarlight-bindings`).
       `bindings/wit`: the bridge's surface as a WIT world, built for
       `wasm32-wasip2`, with its vectors run under wasmtime, for Spin and

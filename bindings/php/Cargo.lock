@@ -1343,10 +1343,12 @@ name = "lunarlight-bridge"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-cassette",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-doctor",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",
@@ -1369,6 +1371,21 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-calendar"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-cassette"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-redact",
+ "lunarlight-secret",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-cbor"
@@ -1749,6 +1766,7 @@ dependencies = [
  "lunarlight-csv",
  "lunarlight-egress",
  "lunarlight-egress-tokio",
+ "lunarlight-encoding",
  "lunarlight-glob",
  "lunarlight-http",
  "lunarlight-ident",

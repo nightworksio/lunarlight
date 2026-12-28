@@ -55,7 +55,7 @@ pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_InvalidArgumentException) }
 }
 
-#[cfg(any(feature = "backoff", feature = "statement"))]
+#[cfg(any(feature = "backoff", feature = "cassette", feature = "statement"))]
 /// SPL's `UnexpectedValueException`, for a value read from elsewhere that
 /// is not what it was taken for.
 pub(crate) fn unexpected_value_exception() -> &'static ClassEntry {
@@ -139,7 +139,7 @@ unsafe extern "C" {
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
     #[cfg(feature = "redact")]
     static spl_ce_OverflowException: *mut ClassEntry;
-    #[cfg(any(feature = "backoff", feature = "statement"))]
+    #[cfg(any(feature = "backoff", feature = "cassette", feature = "statement"))]
     static spl_ce_UnexpectedValueException: *mut ClassEntry;
     // ext/json's, which is part of every PHP this extension builds against:
     // json cannot be left out of PHP 8.

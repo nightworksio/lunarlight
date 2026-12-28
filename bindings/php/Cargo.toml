@@ -33,6 +33,7 @@ lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcryp
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
+lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-ident = { path = "../../crates/lunarlight-ident" }
@@ -104,10 +105,14 @@ base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "u
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
-proof = ["doctor"]
+proof = ["cassette", "doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
 backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
+# Recorded exchanges over the bridge, their requests and answers `http`'s,
+# their shapes and keys `redact`'s, and each secret lent beside them. A body
+# that is no text crosses in base64.
+cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "http", "redact"]
 cbor = ["dep:lunarlight-cbor"]
 # A clock's instants, read and written as PHP's dates.
 clock = ["dep:lunarlight-clock", "dep:jiff"]
@@ -296,6 +301,7 @@ lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = [
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
+lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-ident = { workspace = true, optional = true }

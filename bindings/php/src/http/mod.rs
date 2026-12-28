@@ -104,6 +104,8 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
+#[cfg(feature = "cassette")]
+pub(crate) use refusal::Kind;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
 pub(crate) use response::Response;
@@ -114,6 +116,8 @@ pub(crate) use structured::{Bare, InnerList, Item, Structured};
 pub(crate) use target::Target;
 pub(crate) use template::PathTemplate;
 pub(crate) use unanswered::HttpError;
+#[cfg(feature = "cassette")]
+pub(crate) use unanswered::UnansweredKind;
 
 use crate::cases;
 use crate::failure;
