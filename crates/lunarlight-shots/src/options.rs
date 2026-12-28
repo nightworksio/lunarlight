@@ -206,10 +206,8 @@ mod tests {
             .map(lunarlight_browser::Address::as_str)
             .collect();
         assert_eq!(urls, [URL, "https://app.example/"]);
-        assert_eq!(
-            options.plan,
-            Plan::new([URL, "https://app.example/"]).unwrap()
-        );
+        let plain = Plan::new([URL, "https://app.example/"]).unwrap();
+        assert_eq!(format!("{:?}", options.plan), format!("{plain:?}"));
     }
 
     #[test]
@@ -247,12 +245,13 @@ mod tests {
             .wait(Wait::Parsed)
             .settle(Duration::from_millis(150))
             .within(Duration::from_millis(9000));
-        assert_eq!(options.plan, set);
+        assert_eq!(format!("{:?}", options.plan), format!("{set:?}"));
         assert_eq!(options.browser, Kind::Firefox);
         assert_eq!(options.protocol, Protocol::Bidi);
         assert_eq!(options.binary, Some(PathBuf::from("/opt/firefox/firefox")));
         let loaded = read(&["--out", "o", "--wait", "loaded", URL]).unwrap();
-        assert_eq!(loaded.plan, Plan::new([URL]).unwrap());
+        let plain = Plan::new([URL]).unwrap();
+        assert_eq!(format!("{:?}", loaded.plan), format!("{plain:?}"));
     }
 
     #[test]
