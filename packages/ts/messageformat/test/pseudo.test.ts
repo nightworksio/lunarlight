@@ -26,6 +26,8 @@ const SAID: Readonly<Record<PseudoRefusedKind, string>> = {
     bracket_too_long: 'a bracket is 16 bytes at most',
     bracket_character: "a bracket holds no control character and none of {}#'\\|.<>:",
     pseudo_too_long: 'the pseudo-localised message is longer than 65536 bytes',
+    keep_out_of_place:
+        'the ranges to keep are in order, within the text and between its characters',
 };
 
 const CODES = codes('https://acme.example/errors', {
@@ -451,6 +453,13 @@ test('a refusal explains itself as a problem', () => {
                 'Lengthen it by a smaller share, or make several messages of it.',
             ],
         ],
+        [
+            refusal(() => BRACKETED.keeping('a', [[2, 1]])),
+            [
+                'Nothing is written of it.',
+                'Give the ranges in order, as bytes of the text, each around whole characters.',
+            ],
+        ],
     ];
     expect(refusals.map(([refused]) => refused.kind)).toEqual(Object.keys(SAID));
     for (const [refused, said] of refusals) {
@@ -622,4 +631,46 @@ test('a plain message of Laravel is written within the longest that is read', ()
     // Half a character is U+FFFD, which is three bytes.
     expect(longer(0).laravel('a\uD800|\uDC00')).toBe('a\uFFFD|\uFFFD');
     refusedAs(() => longer(0).laravel('\uD800'.repeat(Math.ceil(most / 3))), 'pseudo_too_long');
+});
+
+test('a text is written around what it keeps, by its bytes', () => {
+    expect(EXPANDED.keeping('Hello {{name}}!', [[6, 14]])).toBe('[Ĥéļļö {{name}}!~~~]');
+    expect(EXPANDED.keeping('é%s', [[2, 4]])).toBe('[é~%s]');
+    expect(EXPANDED.keeping('a', [])).toBe('[á~]');
+    // A tag after a range is where it is in the whole text.
+    expect(ACCENTED.keeping('😀{{a}}<b>c', [[4, 9]])).toBe('😀{{a}}<b>ç');
+    // Half a character is U+FFFD, which is three bytes.
+    expect(BRACKETED.keeping('a\uD800b', [[1, 4]])).toBe('[a\uFFFDb]');
+});
+
+test('a range out of its place is refused', () => {
+    const misplaced: readonly (readonly [number, number])[][] = [
+        [[2, 1]],
+        [[0, 3]],
+        [[3, 3]],
+        [[-1, 1]],
+        [[0, 0.5]],
+        [[Number.NaN, 1]],
+        [
+            [0, 1],
+            [0, 1],
+        ],
+        [
+            [2, 2],
+            [1, 2],
+        ],
+    ];
+    for (const keep of misplaced) {
+        refusedAs(() => EXPANDED.keeping('ab', keep), 'keep_out_of_place');
+    }
+    refusedAs(() => EXPANDED.keeping('é', [[1, 2]]), 'keep_out_of_place');
+});
+
+test('a text with what it keeps is within the longest that is read', () => {
+    const most = Message.MOST_BYTES;
+    const whole = 'a'.repeat(most);
+    expect(ACCENTED.keeping(whole, [[0, most]])).toBe(whole);
+    refusedAs(() => ACCENTED.keeping(whole, [[1, most]]), 'pseudo_too_long');
+    // Its length is looked at before the ranges.
+    refusedAs(() => longer(0).keeping(`${whole}a`, [[2, 1]]), 'pseudo_too_long');
 });

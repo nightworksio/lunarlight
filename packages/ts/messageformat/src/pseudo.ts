@@ -10,20 +10,27 @@
 //
 // A plain message of Laravel is written the same way, segment by segment: the condition a segment
 // begins with, the `|` between two and each `:name` are the source's own.
+//
+// A text whose placeholders none of these reads is written around the ranges its caller says to
+// keep.
 import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 import { isBlank, item, whole } from './chars.ts';
 import { type Tag, tagged } from './marks.ts';
 import { type Syntax, Message, treeOf } from './message.ts';
-import { type Pattern, type Select, MOST_BYTES } from './tree.ts';
+import { type Pattern, type Select, type Text, MOST_BYTES } from './tree.ts';
 
 /** Options that go together, by the name they have in every language. */
 export type PseudoPreset = 'accented' | 'bracketed' | 'expanded';
 
 /** Why a message that can be read is not written as a pseudo-localised one, by the name it has in every language. */
 export type PseudoRefusedKind =
-    'share_out_of_bounds' | 'bracket_too_long' | 'bracket_character' | 'pseudo_too_long';
+    | 'share_out_of_bounds'
+    | 'bracket_too_long'
+    | 'bracket_character'
+    | 'pseudo_too_long'
+    | 'keep_out_of_place';
 
 /** The most a text is lengthened by, in 100: three times as long. */
 const MOST_SHARE = 200;
@@ -93,6 +100,29 @@ const WORDS: Readonly<Record<PseudoRefusedKind, string>> = {
     bracket_too_long: `a bracket is ${MOST_BRACKET_BYTES} bytes at most`,
     bracket_character: `a bracket holds no control character and none of ${BRACKET_REFUSED}`,
     pseudo_too_long: `the pseudo-localised message is longer than ${MOST_BYTES} bytes`,
+    keep_out_of_place:
+        'the ranges to keep are in order, within the text and between its characters',
+};
+
+/** What options past a bound mean, and what to do about them. */
+const PAST_BOUNDS: readonly [string, string] = [
+    'No message is written with these options.',
+    'Give a share and brackets within their bounds, and brackets without a character a message gives a meaning.',
+];
+
+/** What each kind means, and what to do about it. */
+const EXPLAINED: Readonly<Record<PseudoRefusedKind, readonly [string, string]>> = {
+    share_out_of_bounds: PAST_BOUNDS,
+    bracket_too_long: PAST_BOUNDS,
+    bracket_character: PAST_BOUNDS,
+    pseudo_too_long: [
+        'What would be written is longer than a message that is read.',
+        'Lengthen it by a smaller share, or make several messages of it.',
+    ],
+    keep_out_of_place: [
+        'Nothing is written of it.',
+        'Give the ranges in order, as bytes of the text, each around whole characters.',
+    ],
 };
 
 /** The options of each preset: whether letters are accented, the share, and the brackets. */
@@ -103,8 +133,8 @@ const PRESETS: Readonly<Record<PseudoPreset, readonly [boolean, number, string, 
 };
 
 /**
- * Options of a {@link Pseudo} past their bounds, or a message it would write longer than one that
- * is read.
+ * Options of a {@link Pseudo} past their bounds, a message it would write longer than one that is
+ * read, or a range to keep out of its place.
  */
 export class PseudoRefused extends Error implements Explain {
     override readonly name = 'PseudoRefused';
@@ -119,16 +149,7 @@ export class PseudoRefused extends Error implements Explain {
 
     /** The options are the application's own, and a message too long to be written is one to lengthen by less. */
     explain(code: Code): Problem {
-        const [means, todo]: readonly [string, string] =
-            this.kind === 'pseudo_too_long'
-                ? [
-                      'What would be written is longer than a message that is read.',
-                      'Lengthen it by a smaller share, or make several messages of it.',
-                  ]
-                : [
-                      'No message is written with these options.',
-                      'Give a share and brackets within their bounds, and brackets without a character a message gives a meaning.',
-                  ];
+        const [means, todo] = EXPLAINED[this.kind];
         return new Problem(
             code,
             'A message could not be written as a pseudo-localised one.',
@@ -286,6 +307,48 @@ export class Pseudo {
     }
 
     /**
+     * `text`, in a syntax neither {@link Pseudo.write} nor {@link Pseudo.laravel} reads, written as
+     * a pseudo-localised one around the ranges to `keep`: the placeholders its caller found, as
+     * i18next's `{{name}}` or Android's `%1$s`. A range is the first of its bytes in UTF-8 and the
+     * one after its last, as every place in a message is.
+     *
+     * - What is kept is written as it is, is not lengthened for and is not read, so a `<` or `>` in
+     *   it neither begins nor ends a tag.
+     * - The rest is one text, accented and lengthened once however many ranges are in it, with its
+     *   tags as they are. A tag may have ranges within it, as `<a href="{{url}}">` has.
+     * - The brackets go around the whole of it.
+     *
+     * Two ranges may touch, and an empty one keeps nothing.
+     *
+     * ```ts
+     * Pseudo.preset('expanded').keeping('Hello {{name}}!', [[6, 14]]);
+     * // '[Ĥéļļö {{name}}!~~~]'
+     * ```
+     *
+     * @throws {@link PseudoRefused} for a text longer than {@link Message.MOST_BYTES}; then for a
+     * range that is out of order, past the end of the text or within one of its characters; and
+     * then for a text that would be written longer than that
+     */
+    keeping(text: string, keep: readonly (readonly [start: number, end: number])[]): string {
+        const source = bounded(whole(text));
+        const kept = placed(source, keep);
+        // What is between two ranges, as the texts of a pattern are between its values.
+        const starts = [0, ...kept.map(([, end]) => end)];
+        const between = starts.map((start, at): Text => ({
+            type: 'text',
+            text: source.slice(start, kept[at]?.[0]),
+            start: 0,
+            end: 0,
+        }));
+        const found = tagged(between);
+        const tags = starts.flatMap((start, at) =>
+            (found.get(at) ?? []).map((tag): Tag => [start + tag[0], start + tag[1]]),
+        );
+        const body = lengthened(this, source, [...kept, ...tags]).join('');
+        return bounded(this.open + body + this.close);
+    }
+
+    /**
      * What a segment of Laravel says, as it is written. `bare` is whether it begins with no
      * condition, so that what it is written as may not begin with one either.
      */
@@ -325,6 +388,31 @@ function bounded(written: string): string {
     return written;
 }
 
+/**
+ * The ranges of bytes to `keep`, as places in `text`. One that is out of order, past the end or
+ * within a character is refused.
+ */
+function placed(text: string, keep: readonly Tag[]): Tag[] {
+    // Where in the text each character starts, by the bytes before it, and where the text ends.
+    const places = new Map<number, number>([[0, 0]]);
+    let bytes = 0;
+    let at = 0;
+    for (const next of text) {
+        bytes += utf8(next).length;
+        at += next.length;
+        places.set(bytes, at);
+    }
+    let until = 0;
+    return keep.map((range): Tag => {
+        const [start, end] = [places.get(range[0]), places.get(range[1])];
+        if (start === undefined || end === undefined || start < until || end < start) {
+            throw new PseudoRefused('keep_out_of_place');
+        }
+        until = end;
+        return [start, end];
+    });
+}
+
 /** Whether a bracket may not hold it. */
 function refused(character: string): boolean {
     return holdsControl(character) || BRACKET_REFUSED.includes(character);
@@ -343,10 +431,13 @@ function accented(character: string): string {
     return ACCENTS.get(character) ?? character;
 }
 
+/** What is kept after the last range: nothing, as no text goes on that far. */
+const NO_MORE: Tag = [Number.POSITIVE_INFINITY, 0];
+
 /**
- * A text accented and lengthened, but for what of it is `kept`: the tags and names in it. The
- * filler is after the last character it is written for, so before the white space, the tag and the
- * name a text ends in.
+ * A text accented and lengthened, but for what of it is `kept`: the tags and names in it, in any
+ * order. The filler is after the last character it is written for, so before the white space, the
+ * tag and the name a text ends in.
  */
 function lengthened(options: Pseudo, text: string, kept: readonly Tag[]): string[] {
     const { accents, share } = options;
@@ -356,8 +447,16 @@ function lengthened(options: Pseudo, text: string, kept: readonly Tag[]): string
     let at = 0;
     let counted = 0;
     let last = 0;
+    // The text and what is kept of it are read side by side, so that a text of nothing but names
+    // takes no more time than its length asks.
+    const ranges = kept.toSorted(([one], [other]) => one - other);
+    let ahead = 0;
+    let until = 0;
     for (const next of text) {
-        const within = kept.some(([start, end]) => start <= at && at < end);
+        for (; item(ranges, ahead, NO_MORE)[0] <= at; ahead++) {
+            until = Math.max(until, item(ranges, ahead, NO_MORE)[1]);
+        }
+        const within = at < until;
         const said = !within && !BLANK.includes(next);
         plain.push(accents && !within ? accented(next) : next);
         if (said) {

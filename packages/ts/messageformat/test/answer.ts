@@ -29,6 +29,7 @@ const ASKED = [
     'arguments',
     'pseudo',
     'pseudo_laravel',
+    'pseudo_keeping',
     'check',
     'compare',
     'format',
@@ -62,6 +63,8 @@ export function answer(input: Fields): unknown {
             return list(given).map((group) => pseudo(fields(group), written));
         case 'pseudo_laravel':
             return list(given).map((group) => pseudo(fields(group), 'laravel'));
+        case 'pseudo_keeping':
+            return list(given).map((group) => keeping(fields(group)));
         case 'check':
             return each(given, (locale, all) =>
                 texts(all, (one) => findings(read(one).check(locale))),
@@ -404,16 +407,7 @@ function texts(given: unknown, answered: (text: string) => unknown): unknown {
 
 /** Each message of a group as its options write it, or why nothing is written: the kind, and for a message that cannot be read its first error. */
 function pseudo(group: Fields, syntax: Syntax | 'laravel'): unknown {
-    const options = fields(group['options']);
-    const made = (): Pseudo =>
-        options['preset'] === undefined
-            ? new Pseudo(
-                  options['accents'] === true,
-                  Number(options['share']),
-                  text(options['open']),
-                  text(options['close']),
-              )
-            : Pseudo.preset(text(options['preset']) as PseudoPreset);
+    const made = (): Pseudo => pseudoOf(fields(group['options']));
     return texts(group['messages'], (one) => {
         try {
             return syntax === 'laravel' ? made().laravel(one) : made().write(one, syntax);
@@ -428,6 +422,36 @@ function pseudo(group: Fields, syntax: Syntax | 'laravel'): unknown {
             throw error;
         }
     });
+}
+
+/** Each text of a group as its options write it around the ranges under it, or the kind it is refused by. */
+function keeping(group: Fields): unknown {
+    return each(group['messages'], (one, ranges) => {
+        const keep = list(ranges).map((range): [number, number] => {
+            const [start, end] = list(range);
+            return [Number(start), Number(end)];
+        });
+        try {
+            return pseudoOf(fields(group['options'])).keeping(one, keep);
+        } catch (error) {
+            if (error instanceof PseudoRefused) {
+                return [error.kind];
+            }
+            throw error;
+        }
+    });
+}
+
+/** The options of a group: a preset by its name, or all four. */
+function pseudoOf(options: Fields): Pseudo {
+    return options['preset'] === undefined
+        ? new Pseudo(
+              options['accents'] === true,
+              Number(options['share']),
+              text(options['open']),
+              text(options['close']),
+          )
+        : Pseudo.preset(text(options['preset']) as PseudoPreset);
 }
 
 /** What `answer` gives for each entry of an object, under its name. */

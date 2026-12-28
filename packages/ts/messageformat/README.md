@@ -66,6 +66,10 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   `Pseudo.preset('expanded').laravel('{0} None|[1,*] Some :n')` is
   `{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]`, with each condition, `|` and `:name` as
   the source writes it.
+- Its `keeping` writes a text in any other syntax around the ranges to keep,
+  each by its bytes in UTF-8:
+  `Pseudo.preset('expanded').keeping('Hello {{name}}!', [[6, 14]])` is
+  `[Ĥéļļö {{name}}!~~~]`.
 
 A number, a list and a date are written as no locale's data says:
 `Formatter.localizes()` is `false`. A number has plain digits, a list has
