@@ -14,7 +14,8 @@ import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
 import { type Dictionary, dictionary } from '@nightworksio/lunarlight-http';
 
-import { type Reason } from './error.ts';
+import type { Unnamed } from './error.ts';
+import * as messages from './signature.ts';
 
 /** An algorithm a digest an attacker may choose the body of is checked by: its key, and WebCrypto's name. */
 const HASHES: Readonly<Record<'sha-256' | 'sha-512', DigestHash>> = {
@@ -25,8 +26,20 @@ const HASHES: Readonly<Record<'sha-256' | 'sha-512', DigestHash>> = {
 /** A digest's algorithm, by its key in `Content-Digest`. */
 export type Hash = keyof typeof HASHES;
 
-/** Why a digest does not name a body. */
-export type Unnamed = Extract<Reason, `digest_${string}`>;
+/** A digest that is not in its form. */
+const malformed = (): Unnamed => ({
+    reason: 'digest_malformed',
+    message: messages.digestMalformed(),
+});
+
+/** Digests none of which is by an algorithm that is checked. */
+const unknown = (): Unnamed => ({ reason: 'digest_unknown', message: messages.digestUnknown() });
+
+/** A field of digests longer than the `most` bytes read. */
+const tooLong = (most: number): Unnamed => ({
+    reason: 'digest_too_long',
+    message: messages.digestTooLong(most),
+});
 
 /** The digest of `body` by `hash`. */
 export function digest(hash: Hash, body: Bytes): Promise<Bytes> {
@@ -49,14 +62,14 @@ export async function checkDigest(
     most: number,
 ): Promise<Unnamed | undefined> {
     if (longerThan(field, most)) {
-        return 'digest_too_long';
+        return tooLong(most);
     }
     let checked = false;
     for (const written of field.split(',')) {
         const entry = trimmed(written, ' \t');
         const at = entry.indexOf('=');
         if (at < 0) {
-            return 'digest_malformed';
+            return malformed();
         }
         const hash = lower(entry.slice(0, at));
         if (Object.hasOwn(HASHES, hash)) {
@@ -67,7 +80,7 @@ export async function checkDigest(
             checked = true;
         }
     }
-    return checked ? undefined : 'digest_unknown';
+    return checked ? undefined : unknown();
 }
 
 /**
@@ -81,14 +94,14 @@ export async function checkContentDigest(
     most: number,
 ): Promise<Unnamed | undefined> {
     if (longerThan(field, most)) {
-        return 'digest_too_long';
+        return tooLong(most);
     }
     let members: Dictionary;
     try {
         members = dictionary(field);
     } catch {
         // A dictionary is read whole or refused with a `StructuredError`, and nothing else.
-        return 'digest_malformed';
+        return malformed();
     }
     let checked = false;
     for (const [key, member] of members) {
@@ -104,7 +117,7 @@ export async function checkContentDigest(
             checked = true;
         }
     }
-    return checked ? undefined : 'digest_unknown';
+    return checked ? undefined : unknown();
 }
 
 /** Why `written`, a digest by `hash` or nothing where it cannot be read, is not `body`'s. */
@@ -114,7 +127,9 @@ async function differs(
     body: Bytes,
 ): Promise<Unnamed | undefined> {
     if (written === undefined) {
-        return 'digest_malformed';
+        return malformed();
     }
-    return same(written, await digest(hash, body)) ? undefined : 'digest_mismatch';
+    return same(written, await digest(hash, body))
+        ? undefined
+        : { reason: 'digest_mismatch', message: messages.digestMismatch(hash) };
 }

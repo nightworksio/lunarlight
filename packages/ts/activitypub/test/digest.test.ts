@@ -12,7 +12,8 @@ const WRONG = base64(new Uint8Array(32));
 test('every digest of the Digest header is checked, each trimmed of its space', async () => {
     const right = await digestField('sha-256', BODY);
     const wide = await digestField('sha-512', BODY);
-    const check = (field: string): Promise<unknown> => checkDigest(field, BODY, 4096);
+    const check = async (field: string): Promise<unknown> =>
+        (await checkDigest(field, BODY, 4096))?.reason;
     expect(await check(`x=1,  ${right}`)).toBeUndefined();
     expect(await check(`=abc, ${right}`)).toBeUndefined();
     expect(await check(`x=1, SHA-256=${WRONG}`)).toBe('digest_mismatch');
@@ -23,7 +24,8 @@ test('every digest of the Digest header is checked, each trimmed of its space', 
 
 test('every digest of the Content-Digest header is checked', async () => {
     const right = base64(await digest('sha-256', BODY));
-    const check = (field: string): Promise<unknown> => checkContentDigest(field, BODY, 4096);
+    const check = async (field: string): Promise<unknown> =>
+        (await checkContentDigest(field, BODY, 4096))?.reason;
     expect(await check(`sha-256=:${right}:`)).toBeUndefined();
     expect(await check(`sha-256=:${right}:, sha-512=:${WRONG}:`)).toBe('digest_mismatch');
 });

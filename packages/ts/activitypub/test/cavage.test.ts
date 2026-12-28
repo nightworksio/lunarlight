@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { kindOf } from '../../tools/thrown.ts';
+import { kindOf, thrown } from '../../tools/thrown.ts';
 import { BOUNDS, Presented, type Target, header, signingString } from '../src/cavage.ts';
 
 // Held to how the signature's reader reads a `Signature` header; the shared vectors hold the rest.
@@ -33,6 +33,35 @@ test('a header is read with space around its parameters, and nothing else betwee
         ).toBe('malformed');
     }
     expect(kindOf(() => found('keyId="k",signature="AQ==",headers=""'))).toBe('nothing');
+});
+
+test('a refusal says which header is missing or malformed', () => {
+    const signed = 'keyId="k",signature="AQ=="';
+    const said = (call: () => unknown): string => (thrown(call) as Error).message;
+    const malformed = said(() => found('keyId'));
+    expect(malformed).toContain('the signature header');
+    for (const wrong of [
+        () => found('keyId="k"'),
+        () => found(`${signed},created=x`),
+        () => found(`${signed},created=99999999999999`),
+        () => found(`${signed},headers="a/b"`),
+        () =>
+            Presented.find(
+                [
+                    ['Signature', signed],
+                    ['Signature', signed],
+                ],
+                BOUNDS,
+            ),
+    ]) {
+        expect(said(wrong)).toBe(malformed);
+    }
+    const dated = (headers: Target['headers']): string =>
+        said(() => {
+            found(signed).meets([], 0, 0, target('https://a.example/', headers), 0);
+        });
+    expect(dated([])).toContain('no date,');
+    expect(dated([['Date', 'x']])).toBe(malformed.replace('signature header', 'date header'));
 });
 
 test('a signature covers as many names as are read, and a time with a fraction', () => {

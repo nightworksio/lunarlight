@@ -26,6 +26,7 @@ import {
     rules,
     signingJwk,
 } from '../src/index.ts';
+import { digestMismatch } from '../src/signature.ts';
 
 // The Ed25519 key of RFC 8037, as a JWK and as an actor publishes it.
 const JWK = JSON.stringify({
@@ -116,6 +117,7 @@ test('an inbox demands what it is told, within the window it is told', async () 
     const hostless = { ...delivery, headers: delivery.headers.filter(([name]) => name !== 'Host') };
     await expect(inbox.covering(['date']).check(hostless, clock)).rejects.toMatchObject({
         kind: 'missing',
+        message: expect.stringContaining('no host,') as string,
     });
     const hmac = {
         ...delivery,
@@ -564,6 +566,20 @@ test('each refusal says its reason, and the signature’s own where it has one',
     const shape = 'the document has a member that is not of the type it must be';
     expect(new ActivityPubError('shape').message).toBe(shape);
     expect(new ActivityPubError('shape', 404).message).toBe(`${shape} (404)`);
+    expect(new ActivityPubError('shape').said.id).toBe('activitypub.kind.shape');
+    const digest = ActivityPubError.digest({
+        reason: 'digest_mismatch',
+        message: digestMismatch('sha-256'),
+    });
+    expect([digest.reason, digest.kind, digest.message]).toEqual([
+        'digest_mismatch',
+        'digest_mismatch',
+        "the delivery's digest does not name its body: the sha-256 digest is not the body's",
+    ]);
+    expect(JSON.parse(JSON.stringify(digest.said))).toEqual({
+        id: 'activitypub.kind.digest',
+        arguments: { reason: { id: 'signature.digest.mismatch', arguments: { hash: 'sha-256' } } },
+    });
     const key = { ...(await signingJwk(Secret.of(JWK))), kind: 'ml_dsa_65' } as const;
     const post = asked('POST', 'https://social.example/inbox', FOLLOW);
     await expect(outbox.sign(post, KEY, key, clock)).rejects.toMatchObject({

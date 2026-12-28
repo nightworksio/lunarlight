@@ -40,6 +40,8 @@ import { BOUNDS, type Bounds, Presented, type Target, refusal } from './cavage.t
 import { checkContentDigest, checkDigest } from './digest.ts';
 import { ActivityPubError, refused } from './error.ts';
 import { fetch } from './fetch.ts';
+import * as messages from './messages.ts';
+import * as signature from './signature.ts';
 import { type Body, type Rules, bytesOf } from './read.ts';
 
 /** The names every delivery's signature covers, beside a digest where it has a body. */
@@ -132,7 +134,7 @@ export class Inbox {
         presented.meets(covered, this.#window, 0, request, clock.now().getTime());
         const [host] = headerValues(delivery.headers, 'host');
         if (host === undefined) {
-            throw refusal('missing');
+            throw refusal('missing', signature.draftMissing('host'));
         }
         if (lower(trimmedWhite(host)) !== lower(this.#host)) {
             throw refused('misdirected');
@@ -162,7 +164,7 @@ async function digested(headers: Headers, body: Bytes): Promise<void> {
         if (lines.length > 0) {
             const wrong = await check(lines.join(', '), body, MOST_DIGEST);
             if (wrong !== undefined) {
-                throw refused(wrong);
+                throw ActivityPubError.digest(wrong);
             }
         }
     }
@@ -215,10 +217,7 @@ export class Signed {
             (named === 'rsa-sha256' && kind === 'rsa') ||
             (named === 'ecdsa-sha256' && kind === 'ec_p256');
         if (!agrees) {
-            throw ActivityPubError.signature(
-                'algorithm',
-                "the signature's algorithm does not name the algorithm its key is used with",
-            );
+            throw ActivityPubError.signature('algorithm', messages.signatureAlgorithm());
         }
         const string = this.presented.signingString(this.#request);
         if (!(await owned.key.verifies(utf8(string), this.presented.signature))) {

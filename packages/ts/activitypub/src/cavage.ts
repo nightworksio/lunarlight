@@ -14,37 +14,36 @@ import {
 } from '@nightworksio/lunarlight-bytes';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Headers, headerValues, split } from '@nightworksio/lunarlight-http';
+import type { Message } from '@nightworksio/lunarlight-said';
 import { Url } from '@nightworksio/lunarlight-url';
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
-
-const SENTENCES = {
-    unsigned: 'the request carries no Signature header',
-    too_long: 'the Signature header holds more than the bytes read',
-    malformed: 'a header is not in its form',
-    algorithm: 'the signature names an algorithm that is not read',
-    too_many: 'the signature covers more than the names read',
-    component: 'the signature covers a name in parentheses that is not known',
-    nothing: 'the signature covers nothing',
-    key_id: "the key's id cannot be written in a header",
-    missing: 'the request has no value that the signature covers',
-    broken: 'a value the signature covers holds a line break, so it cannot be signed',
-    target: "the request's target is not an absolute URI with a host and no user information",
-    legacy: 'the signature covers its own times under an algorithm name older than them',
-    uncovered: 'the signature does not cover a name the receiver demands',
-    undated: 'the signature covers no time it was made at',
-    early: 'the signature was made later than now',
-    expired: 'the signature has expired',
-    stale: "the signature was made too long ago, so it is taken for a replay; check that the sender's clock and the receiver's are set right",
-} as const;
+import * as messages from './signature.ts';
 
 /** Why a signature shown with a request is refused before, or instead of, its bytes being checked. */
-export type Refusal = keyof typeof SENTENCES;
+export type Refusal =
+    | 'unsigned'
+    | 'too_long'
+    | 'malformed'
+    | 'algorithm'
+    | 'too_many'
+    | 'component'
+    | 'nothing'
+    | 'key_id'
+    | 'missing'
+    | 'broken'
+    | 'target'
+    | 'legacy'
+    | 'uncovered'
+    | 'undated'
+    | 'early'
+    | 'expired'
+    | 'stale';
 
-/** The error of a signature refused for `kind`. */
-export function refusal(kind: Refusal): ActivityPubError {
-    return ActivityPubError.signature(kind, SENTENCES[kind]);
+/** The error of a signature refused for `kind`, as `lunarlight-signature` says it in `message`. */
+export function refusal(kind: Refusal, message: Message): ActivityPubError {
+    return ActivityPubError.signature(kind, message);
 }
 
 /** A name the draft's registry gives an algorithm, and whether it says which algorithm it is. */
@@ -106,10 +105,10 @@ export class Presented {
         const lines = headerValues(headers, 'signature');
         const [line] = lines;
         if (line === undefined) {
-            throw refusal('unsigned');
+            throw refusal('unsigned', messages.draftUnsigned());
         }
         if (lines.length > 1) {
-            throw refusal('malformed');
+            throw refusal('malformed', messages.draftMalformed('signature'));
         }
         return read(line, bounds);
     }
@@ -138,15 +137,15 @@ export class Presented {
     ): void {
         const left = covered.find((name) => !this.covers(name));
         if (left !== undefined) {
-            throw refusal('uncovered');
+            throw refusal('uncovered', messages.refusedUncovered(left));
         }
         const created = this.#created?.at;
         const expires = this.#expires?.at;
         if (created !== undefined && created > now + skew) {
-            throw refusal('early');
+            throw refusal('early', messages.refusedEarly());
         }
         if (expires !== undefined && expires < now - skew) {
-            throw refusal('expired');
+            throw refusal('expired', messages.refusedExpired());
         }
         let signed: number | undefined;
         if (this.covers('(created)')) {
@@ -155,13 +154,13 @@ export class Presented {
             signed = dated(request.headers);
         }
         if (signed === undefined) {
-            throw refusal('undated');
+            throw refusal('undated', messages.draftUndated());
         }
         if (signed > now + skew) {
-            throw refusal('early');
+            throw refusal('early', messages.refusedEarly());
         }
         if (Math.max(now - signed - skew, 0) > longest) {
-            throw refusal('stale');
+            throw refusal('stale', messages.draftStale());
         }
     }
 }
@@ -170,11 +169,11 @@ export class Presented {
 function dated(headers: Headers): number {
     const [written] = headerValues(headers, 'date');
     if (written === undefined) {
-        throw refusal('missing');
+        throw refusal('missing', messages.draftMissing('date'));
     }
     const at = rfc2822(trimmedWhite(written));
     if (at === undefined) {
-        throw refusal('malformed');
+        throw refusal('malformed', messages.draftMalformed('date'));
     }
     return at;
 }
@@ -185,32 +184,32 @@ const SPACE = ' \t';
 /** The signature `value` writes, read within `bounds`. */
 function read(value: string, bounds: Bounds): Presented {
     if (longerThan(value, bounds.most)) {
-        throw refusal('too_long');
+        throw refusal('too_long', messages.draftTooLong(bounds.most));
     }
     const parameters = parametersOf(value);
     if (parameters === undefined) {
-        throw refusal('malformed');
+        throw refusal('malformed', messages.draftMalformed('signature'));
     }
     const keyId = parameters.get('keyId');
     const written = parameters.get('signature');
     const signature = written === undefined ? undefined : fromBase64(written);
     if (keyId === undefined || keyId === '' || signature === undefined || signature.length === 0) {
-        throw refusal('malformed');
+        throw refusal('malformed', messages.draftMalformed('signature'));
     }
     const name = parameters.get('algorithm');
     if (name !== undefined && !Object.hasOwn(NAMED, name)) {
-        throw refusal('algorithm');
+        throw refusal('algorithm', messages.draftAlgorithm());
     }
     const created = stamp(parameters.get('created'));
     const expires = stamp(parameters.get('expires'));
     const unnamed = created === undefined ? 'date' : '(created)';
     const names = (parameters.get('headers') ?? unnamed).split(' ').filter((one) => one !== '');
     if (names.length > bounds.covered) {
-        throw refusal('too_many');
+        throw refusal('too_many', messages.draftTooMany(bounds.covered));
     }
     const covered = names.map((one) => lower(one));
     if (covered.length === 0) {
-        throw refusal('nothing');
+        throw refusal('nothing', messages.draftNothing());
     }
     covered.forEach(coveredOf);
     return new Presented(keyId, name as Named | undefined, covered, signature, created, expires);
@@ -222,12 +221,12 @@ function stamp(written: string | undefined): Stamp | undefined {
         return undefined;
     }
     if (!/^\d+(?:\.\d+)?$/.test(written)) {
-        throw refusal('malformed');
+        throw refusal('malformed', messages.draftMalformed('signature'));
     }
     const seconds = Number.parseInt(written, 10);
     // The range of a moment, as the Rust crate holds one.
     if (seconds > LATEST_TIMESTAMP) {
-        throw refusal('malformed');
+        throw refusal('malformed', messages.draftMalformed('signature'));
     }
     return { written, at: seconds * 1000 };
 }
@@ -281,10 +280,10 @@ function coveredOf(name: string): void {
         return;
     }
     if (name.startsWith('(')) {
-        throw refusal('component');
+        throw refusal('component', messages.draftComponent());
     }
     if (!/^[a-z0-9!#$%&'*+\-.^_`|~]+$/.test(name)) {
-        throw refusal('malformed');
+        throw refusal('malformed', messages.draftMalformed('signature'));
     }
 }
 
@@ -297,16 +296,16 @@ export function signingString(
     expires?: Stamp,
 ): string {
     if (covered.length === 0) {
-        throw refusal('nothing');
+        throw refusal('nothing', messages.draftNothing());
     }
     const legacy = algorithm !== undefined && NAMED[algorithm];
     const lines = covered.map((name) => {
         const stamped = (given: Stamp | undefined): string => {
             if (legacy) {
-                throw refusal('legacy');
+                throw refusal('legacy', messages.draftLegacy());
             }
             if (given === undefined) {
-                throw refusal('missing');
+                throw refusal('missing', messages.draftMissing(name));
             }
             return given.written;
         };
@@ -326,7 +325,7 @@ export function signingString(
                 value = joined(request.headers, name);
         }
         if (/[\r\n]/.test(value)) {
-            throw refusal('broken');
+            throw refusal('broken', messages.draftBroken(name));
         }
         return `${name}: ${value}`;
     });
@@ -346,7 +345,7 @@ function requestTarget(request: Target): string {
         authority === '' ||
         !isAuthority(scheme, authority)
     ) {
-        throw refusal('target');
+        throw refusal('target', messages.target());
     }
     const path = parts.path === '' ? '/' : parts.path;
     const query = parts.query === undefined ? '' : `?${parts.query}`;
@@ -377,7 +376,7 @@ function isAuthority(scheme: string, authority: string): boolean {
 function joined(headers: Headers, name: string): string {
     const values = headerValues(headers, name).map((value) => unfolded(trimmed(value, SPACE)));
     if (values.length === 0) {
-        throw refusal('missing');
+        throw refusal('missing', messages.draftMissing(name));
     }
     return values.join(', ');
 }
@@ -408,7 +407,7 @@ function unfolded(value: string): string {
  */
 export function header(keyId: string, algorithm: Named, covered: readonly string[]): string {
     if (!/^[ -!#-~]+$/.test(keyId)) {
-        throw refusal('key_id');
+        throw refusal('key_id', messages.draftKeyId());
     }
     return [`keyId="${keyId}"`, `algorithm="${algorithm}"`, `headers="${covered.join(' ')}"`].join(
         ',',

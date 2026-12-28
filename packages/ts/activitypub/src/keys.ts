@@ -22,13 +22,14 @@ import { publicOf, sign as signed, verify } from '@nightworksio/lunarlight-crypt
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { ActivityPubError, refused } from './error.ts';
+import * as messages from './messages.ts';
 
 /** The kind of a key a delivery is signed and checked with, as `lunarlight-crypto` names it. */
 export type KeyKind = Exclude<Kind, 'shared'>;
 
 /** The refusal of a key the implementation would not sign or check with. */
 function unsupported(): ActivityPubError {
-    return ActivityPubError.signature('crypto', 'the implementation refused the key');
+    return ActivityPubError.signature('crypto', messages.signatureCrypto());
 }
 
 /** A public key an actor publishes: what checks a delivery's signature. */
@@ -99,10 +100,7 @@ const ALGORITHMS: Readonly<Partial<Record<KeyKind, Algorithm>>> = {
 export function algorithmOf(kind: KeyKind): Algorithm {
     const algorithm = ALGORITHMS[kind];
     if (algorithm === undefined) {
-        throw ActivityPubError.signature(
-            'algorithm',
-            'the key is of a kind no delivery is signed with',
-        );
+        throw ActivityPubError.signature('algorithm', messages.signatureKind());
     }
     return algorithm;
 }

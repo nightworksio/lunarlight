@@ -1,45 +1,81 @@
 // Why a document, a delivery or an answer was refused.
 
-import { tooLongClause } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
-const SENTENCES = {
-    too_large: 'the document is longer than is read',
-    too_deep: 'the document nests deeper than is read',
-    not_json: 'the document is not JSON',
-    repeated: 'the document has an object with a key more than once',
-    not_object: 'the document is not a JSON object',
-    context: 'the document does not name the Activity Streams context',
-    missing: 'the document lacks a member that is read',
-    shape: 'the document has a member that is not of the type it must be',
-    bad_id: 'the id is not an HTTPS URL naming a host, written as a URL parser writes it',
-    misnamed:
-        "the document is not the one it was fetched as, or names another actor as the key's owner",
-    not_actor: "the document is not an actor's",
-    no_key: 'the document holds no key under the id asked for',
-    bad_key: "the key's PEM is not a public key that is read",
-    unconfirmed: 'the actor the key names as its owner does not list the key',
-    no_inbox: 'the actor names no inbox on its own origin',
-    not_activity_json: 'the server did not answer the document as ActivityPub JSON',
-    status: 'the server did not answer with a success',
-    misdirected: 'the delivery was signed for another host',
-    algorithm:
-        "the signature names an algorithm no actor's key is used with, or the key is of a kind no delivery is signed with",
-    digest_mismatch: "the delivery's digest does not name its body: a digest is not the body's",
-    digest_unknown:
-        "the delivery's digest does not name its body: it names no algorithm that is checked",
-    digest_too_long: "the delivery's digest does not name its body: it is longer than is read",
-    digest_malformed: "the delivery's digest does not name its body: it is not in its form",
-    forged: "the delivery's signature is not the key's",
-    impersonated:
-        'the activity names an actor other than the owner of the key that signed it, or has its id on another origin',
-    signature: "the delivery's signature is refused",
-    bad_resource: 'the resource is neither an account nor a URL that is read',
-    no_actor: 'the WebFinger answer names no ActivityPub actor',
-    no_schema: 'the NodeInfo discovery lists no schema that is read',
-} as const;
+import * as messages from './messages.ts';
+
+/** A reason that says nothing beside itself. */
+type Plain =
+    | 'too_large'
+    | 'too_deep'
+    | 'not_json'
+    | 'repeated'
+    | 'not_object'
+    | 'context'
+    | 'missing'
+    | 'shape'
+    | 'bad_id'
+    | 'misnamed'
+    | 'not_actor'
+    | 'no_key'
+    | 'bad_key'
+    | 'unconfirmed'
+    | 'no_inbox'
+    | 'not_activity_json'
+    | 'status'
+    | 'misdirected'
+    | 'algorithm'
+    | 'forged'
+    | 'impersonated'
+    | 'signature'
+    | 'bad_resource'
+    | 'no_actor'
+    | 'no_schema';
+
+/** What each of them says. */
+const SAID: Readonly<Record<Plain, () => Message>> = {
+    too_large: messages.kindTooLarge,
+    too_deep: messages.kindTooDeep,
+    not_json: messages.kindNotJson,
+    repeated: messages.kindRepeated,
+    not_object: messages.kindNotObject,
+    context: messages.kindContext,
+    missing: messages.kindMissing,
+    shape: messages.kindShape,
+    bad_id: messages.kindBadId,
+    misnamed: messages.kindMisnamed,
+    not_actor: messages.kindNotActor,
+    no_key: messages.kindNoKey,
+    bad_key: messages.kindBadKey,
+    unconfirmed: messages.kindUnconfirmed,
+    no_inbox: messages.kindNoInbox,
+    not_activity_json: messages.kindNotActivityJson,
+    status: messages.kindStatus,
+    misdirected: messages.kindMisdirected,
+    algorithm: messages.kindAlgorithm,
+    forged: messages.kindForged,
+    impersonated: messages.kindImpersonated,
+    signature: messages.kindSignature,
+    bad_resource: messages.kindBadResource,
+    no_actor: messages.kindNoActor,
+    no_schema: messages.kindNoSchema,
+};
+
+/** Why a digest does not name a body: the reason, and what `lunarlight-signature` says of it. */
+export interface Unnamed {
+    readonly reason: 'digest_mismatch' | 'digest_unknown' | 'digest_too_long' | 'digest_malformed';
+    readonly message: Message;
+}
 
 /** What went wrong: the name the reason has in every language. */
-export type Reason = keyof typeof SENTENCES;
+export type Reason = Plain | Unnamed['reason'];
+
+/** What was refused by a signature's or a digest's own refusal, which is part of what it says. */
+interface Refusal {
+    readonly reason: Reason;
+    readonly kind: string;
+    readonly message: Message;
+}
 
 /**
  * Why something was refused: its {@link Reason}, with the status a server answered or the kind the
@@ -48,8 +84,10 @@ export type Reason = keyof typeof SENTENCES;
  * None of them holds what was refused. A document holds whatever its server wrote, and a
  * delivery's headers may carry a credential, so an error says what kind of thing was wrong.
  */
-export class ActivityPubError extends Error {
+export class ActivityPubError extends Error implements Says {
     override readonly name = 'ActivityPubError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What went wrong. */
     readonly reason: Reason;
     /**
@@ -65,40 +103,41 @@ export class ActivityPubError extends Error {
      */
     readonly mostBytes: number | undefined;
 
-    constructor(reason: Reason, status?: number, refused?: Refusal, mostBytes?: number) {
-        super(said(SENTENCES[reason], status, refused, mostBytes));
-        this.reason = reason;
-        this.kind = refused?.kind ?? reason;
+    constructor(why: Plain | Refusal, status?: number, mostBytes?: number) {
+        const refused =
+            typeof why === 'string' ? { reason: why, kind: why, message: SAID[why]() } : why;
+        const message = saying(refused.message, status, mostBytes);
+        super(message.english);
+        this.said = message.said;
+        this.reason = refused.reason;
+        this.kind = refused.kind;
         this.status = status;
         this.mostBytes = mostBytes;
     }
 
-    /** Why the signature was refused, or could not be made or checked. */
-    static signature(kind: string, sentence: string): ActivityPubError {
-        return new ActivityPubError('signature', undefined, { kind, sentence });
+    /** Why the signature was refused, or could not be made or checked: its kind, and what it says. */
+    static signature(kind: string, reason: Message): ActivityPubError {
+        const message = messages.partSignature(messages.kindSignature(), reason);
+        return new ActivityPubError({ reason: 'signature', kind, message });
+    }
+
+    /** Why a delivery's digest does not name its body. */
+    static digest({ reason, message }: Unnamed): ActivityPubError {
+        return new ActivityPubError({
+            reason,
+            kind: reason,
+            message: messages.kindDigest(message),
+        });
     }
 }
 
-/** A signature's own refusal: its kind, and what it says. */
-interface Refusal {
-    readonly kind: string;
-    readonly sentence: string;
-}
-
-/**
- * The message of an error whose reason says `sentence`: with the signature's own refusal where
- * there is one, or else with the most bytes read of an answer too long and the status the server
- * answered, where there are any.
- */
-function said(sentence: string, status?: number, refused?: Refusal, mostBytes?: number): string {
-    if (refused !== undefined) {
-        return `${sentence}: ${refused.sentence}`;
-    }
-    const read = `${sentence}${tooLongClause(mostBytes)}`;
-    return status === undefined ? read : `${read} (${status})`;
+/** `said`, with the most bytes read of an answer too long and the status the server answered, where there are any. */
+function saying(said: Message, status?: number, mostBytes?: number): Message {
+    const read = mostBytes === undefined ? said : messages.partLimit(said, mostBytes);
+    return status === undefined ? read : messages.partStatus(read, status);
 }
 
 /** An error of `reason`, to be thrown. */
-export function refused(reason: Reason): ActivityPubError {
+export function refused(reason: Plain): ActivityPubError {
     return new ActivityPubError(reason);
 }

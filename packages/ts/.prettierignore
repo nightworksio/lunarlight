@@ -6,6 +6,7 @@ reports/
 
 # The modules `lunarlight-catalog` writes, laid out one way whatever the settings here.
 */src/messages.ts
+activitypub/src/signature.ts
 secret/src/host-name.ts
 webauthn/src/explained.ts
 said/test/messages.ts

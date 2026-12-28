@@ -14,7 +14,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A request's date and signature header, since it reads every document and delivery as the
     // Rust crate does; its keys are read by `crypto`, and sign and check through
     // `crypto-rustcrypto`.
-    activitypub: 11_100,
+    // Raised for what `lunarlight-signature` says of each refusal of a signature and of a digest.
+    activitypub: 12_100,
     // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
     // none, which quotes a kept text by its first characters; UTF-8 and the cut are `bytes`'.
     // Raised for the token bucket and its rate, worked out in whole numbers past 2^53 as Rust's
