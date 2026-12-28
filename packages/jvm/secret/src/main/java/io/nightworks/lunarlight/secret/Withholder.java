@@ -389,11 +389,29 @@ public final class Withholder {
     private static boolean isKeyed(String standing, Announced announced) {
         boolean keyed =
                 announced.credential && !SettingNames.isAKeyName(standing)
-                        || Drawn.isKey(standing, announced.commit)
+                        || Drawn.isKey(
+                                announced.owned ? beforeACommit(standing) : standing,
+                                announced.commit)
                         || Jwt.in(standing, 0) != null;
         announced.credential = !keyed && SettingNames.namesAKey(standing);
         announced.commit = !keyed && SettingNames.namesACommit(standing);
+        announced.owned = !keyed;
         return keyed;
+    }
+
+    /**
+     * What stands in front of the {@code @} where a commit's hash follows it, as in {@code
+     * /actions/checkout@<hash>}, and otherwise all of it. After the name of a credential, forty
+     * hexadecimal digits are that credential, and what is in front may be one itself. It is asked
+     * of a segment behind another alone, as what none is in front of is a login as likely.
+     */
+    private static String beforeACommit(String standing) {
+        int at = standing.lastIndexOf('@');
+        if (at < 1 || !Drawn.isACommit(standing.substring(at + 1))) {
+            return standing;
+        }
+        String name = standing.substring(0, at);
+        return SettingNames.namesAKey(name) ? standing : name;
     }
 
     /**
@@ -411,6 +429,9 @@ public final class Withholder {
 
         /** That forty hexadecimal digits in it are a commit's hash. */
         private boolean commit;
+
+        /** That it stands behind another that is shown, as a name behind its owner's does. */
+        private boolean owned;
     }
 
     /**

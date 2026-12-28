@@ -85,6 +85,11 @@ final class Drawn {
         return pieces.areMixed();
     }
 
+    /** Whether {@code text} is, whole, written as a commit's hash is. */
+    static boolean isACommit(String text) {
+        return text.length() == COMMIT && Pieces.isHexadecimal(text);
+    }
+
     /** What the pieces of a run say of it, read one by one. */
     private static final class Pieces {
         private final boolean afterACommitWord;

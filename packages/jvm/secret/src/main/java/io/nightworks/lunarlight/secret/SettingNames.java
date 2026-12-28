@@ -60,8 +60,9 @@ public final class SettingNames {
      */
     static final List<String> COMMIT_WORDS =
             listed(
-                    "archive", "blame", "blob", "blobs", "commit", "commits", "compare", "diff",
-                    "patch", "raw", "rev", "revision", "revisions", "statuses", "tree", "trees");
+                    "archive", "blame", "blob", "blobs", "check-runs", "commit", "commits",
+                    "compare", "diff", "patch", "raw", "rev", "revision", "revisions", "statuses",
+                    "tree", "trees");
 
     /** What the name of a credential ends with, whatever it is for, without what parts it. */
     private static final List<String> CREDENTIAL_ENDINGS =
