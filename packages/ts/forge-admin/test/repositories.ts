@@ -39,12 +39,18 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         subgroups,
         order,
         validators: pages,
-    } = fields(value, ['organization', 'user', 'subgroups', 'order', 'validators']);
+        rest,
+    } = fields(value, ['organization', 'user', 'subgroups', 'order', 'validators', 'rest']);
     const owner = named(asked, { organization, user });
     switch (name) {
-        case 'ordered_repositories': {
-            const all = owner.repositories();
+        case 'ordered_repositories':
+        case 'repositories_by_rest': {
+            const byRest = name === 'repositories_by_rest';
+            const all = byRest ? owner.repositoriesByRest() : owner.repositories();
             const which = subgroups === true ? all.withSubgroups() : all;
+            if (order === undefined) {
+                return listed(which, restWritten);
+            }
             const chosen = REPOSITORY_ORDERS.find((one) => one === text(order));
             if (chosen === undefined) {
                 throw new TypeError('no such order');
@@ -53,16 +59,21 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         }
         case 'custom_properties':
             return listed(customProperties(owner), properties);
-        default:
-            return relisted(owner.repositories().relisted(list(pages).map(validators)), (one) =>
-                one.path(),
-            );
+        default: {
+            const all = rest === true ? owner.repositoriesByRest() : owner.repositories();
+            return relisted(all.relisted(list(pages).map(validators)), (one) => one.path());
+        }
     }
 }
 
 /** The calls of an owner's repositories in an order, relisted, and their custom properties. */
 export const repositories: Calls = {
-    calls: ['ordered_repositories', 'custom_properties', 'relisted_repositories'],
+    calls: [
+        'ordered_repositories',
+        'repositories_by_rest',
+        'custom_properties',
+        'relisted_repositories',
+    ],
     flow,
     written,
 };

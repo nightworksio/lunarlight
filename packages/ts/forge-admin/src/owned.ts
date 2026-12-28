@@ -2,8 +2,9 @@
 // organization's repositories.
 //
 // The core's `Owner.repositories` lists GitHub's by name and GitLab's in GitLab's own order;
-// `ordered` asks either in another, where the forge lists in it. Forgejo lists an owner's
-// repositories the oldest first, the one order it has.
+// `ordered` asks either in another, where the forge lists in it, and the same of
+// `Owner.repositoriesByRest`. Forgejo lists an owner's repositories the oldest first, the one order
+// it has.
 
 import {
     type Forge,
@@ -48,18 +49,62 @@ function github(order: RepositoryOrder): { readonly field: string; readonly dire
 }
 
 /**
+ * How GitHub's and GitLab's REST APIs are asked for each order: by what, and which way. Forgejo is
+ * asked for none.
+ */
+const BY_REST: Readonly<
+    Record<
+        'github' | 'gitlab',
+        Record<RepositoryOrder, readonly [[string, string], [string, string]]>
+    >
+> = {
+    github: {
+        by_name: [
+            ['sort', 'full_name'],
+            ['direction', 'asc'],
+        ],
+        by_creation: [
+            ['sort', 'created'],
+            ['direction', 'asc'],
+        ],
+        pushed: [
+            ['sort', 'pushed'],
+            ['direction', 'desc'],
+        ],
+    },
+    gitlab: {
+        by_name: [
+            ['order_by', 'path'],
+            ['sort', 'asc'],
+        ],
+        by_creation: [
+            ['order_by', 'id'],
+            ['sort', 'asc'],
+        ],
+        pushed: [
+            ['order_by', 'last_activity_at'],
+            ['sort', 'desc'],
+        ],
+    },
+};
+
+/**
  * `listing`, an owner's repositories, in the order `order` says: GitHub's by name unless asked
  * otherwise, GitLab's in its own order, and Forgejo's the oldest first, which is the one order it
- * lists them in.
+ * lists them in. By name, GitLab's REST API lists by the last of each path.
  *
- * @throws {ForgeError} `unsupported` where the forge lists in no such order: GitLab by creation,
- *   and Forgejo by name or by push
+ * @throws {ForgeError} `unsupported` where the forge lists in no such order: GitLab's GraphQL API by
+ *   creation, and Forgejo by name or by push
  */
 export function ordered(
     listing: Listing<OwnedRepository>,
     order: RepositoryOrder,
 ): Listing<OwnedRepository> {
     const forge = listing.forge();
+    if (forge !== 'forgejo' && !listing.ofGraph()) {
+        const [by, way] = BY_REST[forge][order];
+        return listing.askingAnew(...by).askingAnew(...way);
+    }
     if (forge === 'github') {
         return listing.varied('order', github(order));
     }

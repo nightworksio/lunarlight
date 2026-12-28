@@ -48,6 +48,7 @@ export const admin: Family = {
         'teams',
         'team_members',
         'ordered_repositories',
+        'repositories_by_rest',
         'custom_properties',
         'relisted_repositories',
         'hooks',
