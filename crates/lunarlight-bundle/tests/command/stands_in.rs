@@ -3,13 +3,12 @@
 //! from its first step to its last, and to each step it can fail at, with
 //! nothing compiled and nothing downloaded.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
 use lunarlight_crypto::Digest;
 use lunarlight_spa::{List, Spa};
-use lunarlight_testkit::Scratch;
+use lunarlight_testkit::{Program, Scratch};
 
 /// wasm-bindgen, whose glue names its module and a snippet.
 const BINDGEN: &str = r#"#!/bin/sh
@@ -68,10 +67,9 @@ impl Stage {
 
     /// Puts `script` on the PATH as `name`.
     fn program(&self, name: &str, script: &str) {
-        let file = format!("bin/{name}");
-        self.0.write(&file, script).unwrap();
-        let mode = std::fs::Permissions::from_mode(0o700);
-        std::fs::set_permissions(self.0.path().join(file), mode).unwrap();
+        let bin = self.0.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        Program::written(&bin.join(name), script).unwrap();
     }
 
     /// The command run with `more` beside what a build needs.

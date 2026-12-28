@@ -27,7 +27,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 # A directory of a test's own.
-lunarlight-testkit.workspace = true
+lunarlight-testkit = { workspace = true, features = ["program"] }
 
 [lints]
 workspace = true
