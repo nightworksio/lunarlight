@@ -385,10 +385,16 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   project named by its number, or where the query is refused. `keys` reads
   the tree alone, for a caller that wants no value, and `parts` the parts
   that come next after a prefix, by the listing of one directory. What
-  stands at a key's path and is no file with a stamp is `foreign`: `get`
+  stands at a key's path and is no file with a stamp, or is longer than an
+  answer is read within, is `foreign`: `get`
   and a write refuse it, a list, which has nowhere to name it, is refused
   whole, and `listing` answers every value beside it and names its key.
   `message_for` makes each write's commit message of its key.
+- `store-forge` refuses a value it could not read back before it asks
+  anything: one whose file, in base64 with its path and its members beside
+  it, is past `Limits::most_answer`. So the store's own value is never taken
+  for another's by its length. A write on no branch is `refused`, and came
+  from `NoBranch`, which a caller that makes the branch tells it by.
 - GitLab and Forgejo list a tree page by page, so `store-forge` lists one
   there at the commit the branch is at, and no write between two pages
   hides a key. It lists by `forge`'s `confirmed_tree`, so a store Forgejo
@@ -405,13 +411,17 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   another, neither is touched and the answer is `Moved::Other`. GitLab
   compares an old file's revision apart from its commit, so there a write
   over one that lands between the two is in the history alone.
-  `creating` adds one value's files to a caller's own change.
+  `creating` adds one value's files to a caller's own change. Both read the
+  tree below the parts all their keys begin with, and no more of the store.
 - On GitHub such a commit is made through the GraphQL API, in two requests
   whatever its files, and through the REST API where the token may not use
   that. One refused is made once more from the store's own last commit, as
   the branch may still be answered without it, and every path made so is
   remembered, past 1024 of them too, so none reads as absent right after.
   A store of another process knows of no such write.
+- `forge`'s commit of several files through GitHub's Git data API makes the
+  blob of the first file before it compares any, so a token that may not
+  write is refused at the second request, whatever the files.
 - `lunarlight-store-js` is what every SQLite behind a JavaScript binding
   has in common: each statement held to being one, what the database said
   worded without a value it said it about, integers carried exactly or not

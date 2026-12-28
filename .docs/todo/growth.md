@@ -513,3 +513,11 @@ twins and its docs, as a pull request of its own or a stack of them.
       sign in, each value a secret that `shots` reads from the environment by
       its name. Both protocols, Rust and TypeScript, with vectors, and tried in
       Chrome and Firefox in CI.
+- [ ] **P9.228 `store-forge`: a file planted in the branch stops nothing.**
+      (agent: `lunarlight-extractor`, S) A file longer than an answer is read
+      within, at a key's path, is `foreign`, so a listing names it and answers
+      the rest, and a value that could not be read back is refused before it
+      is written. `moving` and `import` read the tree below what their keys
+      share. A token that may not write is refused after a few requests, as
+      `forge` makes a blob before it compares the files, in Rust and
+      TypeScript, with vectors. `NoBranch` tells a branch that is not there.
