@@ -1,6 +1,8 @@
 //! Why a text is not a length of time or a rate.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is not a length of time or a rate.
 ///
@@ -61,35 +63,32 @@ impl Error {
         }
     }
 
-    /// What [`Error::Unit`] says.
-    const UNIT: &str = "the unit is none of ms, s, m, h, d and w";
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Self::Unit { meant: Some(meant) } = self {
-            return write!(f, "{}{}", Self::UNIT, crate::Error::meant_says(meant));
-        }
-        f.write_str(match self {
-            Self::Empty => "the text holds no length of time or rate",
-            Self::TooLong => "the text is longer than any length of time or rate is written in",
-            Self::Number => "the number is not decimal digits alone, with no sign and no point",
-            Self::Unit { .. } => Self::UNIT,
-            Self::Ambiguous => {
-                "the unit is written in another case and could mean another length: write ms, s, m, h, d or w"
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::time_empty(),
+            Self::TooLong => messages::time_too_long(),
+            Self::Number => messages::time_number(),
+            Self::Unit { meant: None } => messages::time_unit(),
+            Self::Unit { meant: Some(meant) } => {
+                messages::meant(&messages::time_unit(), meant).into_owned()
             }
-            Self::TooLarge => "the length of time is more than 9007199254740991 milliseconds",
-            Self::Rate => "a rate is a count, a slash and a unit, as 5/m",
-            Self::Zero => "a rate counts at least one",
-            Self::TooMany => "a rate counts at most 4294967295",
-        })
+            Self::Ambiguous => messages::time_ambiguous(),
+            Self::TooLarge => messages::time_too_large(),
+            Self::Rate => messages::time_rate(),
+            Self::Zero => messages::time_zero(),
+            Self::TooMany => messages::time_too_many(),
+        }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -139,6 +138,7 @@ mod tests {
         ] {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), message);
+            assert_eq!(error.said().id(), format!("units.time.{kind}"));
         }
     }
 

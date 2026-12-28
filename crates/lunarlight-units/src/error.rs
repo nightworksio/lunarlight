@@ -1,6 +1,8 @@
 //! Why a text is not a size.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is not a size.
 ///
@@ -57,36 +59,35 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Self::Unit { meant: Some(meant) } = self {
-            return write!(f, "{}{}", Self::UNIT, Self::meant_says(meant));
-        }
-        f.write_str(match self {
-            Self::Empty => "the text holds no size",
-            Self::TooLong => "the text is longer than any size is written in",
-            Self::Number => "the number is not digits with at most one point between them",
-            Self::Places => "the number has more than 18 digits after its point",
-            Self::PartialByte => "a count of bytes has no fraction",
-            Self::Unit { .. } => Self::UNIT,
-            Self::Ambiguous => {
-                "the unit could mean thousands, 1024s or bits: write kB or KiB, MB or MiB, and so on"
+impl Error {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::size_empty(),
+            Self::TooLong => messages::size_too_long(),
+            Self::Number => messages::size_number(),
+            Self::Places => messages::size_places(),
+            Self::PartialByte => messages::size_partial_byte(),
+            Self::Unit { meant: None } => messages::size_unit(),
+            Self::Unit { meant: Some(meant) } => {
+                messages::meant(&messages::size_unit(), meant).into_owned()
             }
-            Self::TooLarge => "the size is more than 9223372036854775807 bytes",
-        })
+            Self::Ambiguous => messages::size_ambiguous(),
+            Self::TooLarge => messages::size_too_large(),
+        }
     }
 }
 
-impl Error {
-    /// What [`Error::Unit`] says.
-    const UNIT: &str =
-        "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB";
+lunarlight_said::says!(Error);
 
+impl Error {
     /// What follows the words of [`Error::Unit`] where it names the symbol
     /// the unit most likely meant.
     #[must_use]
     pub fn meant_says(meant: &str) -> String {
-        format!("; did you mean `{meant}`?")
+        let unit = messages::size_unit();
+        let named = messages::meant(&unit, meant);
+        let after = named.english().strip_prefix(unit.english());
+        after.unwrap_or_default().to_owned()
     }
 }
 
@@ -94,6 +95,8 @@ impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -138,6 +141,7 @@ mod tests {
         ] {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), message);
+            assert_eq!(error.said().id(), format!("units.size.{kind}"));
         }
     }
 

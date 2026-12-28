@@ -1,0 +1,77 @@
+# Why a text is not a size, a number of bytes such as 5 MB.
+
+[size.empty]
+note = "The text is one that should be a size, such as 5 MB."
+message = "the text holds no size"
+
+[size.too_long]
+note = "The text is one that should be a size, such as 5 MB."
+message = "the text is longer than any size is written in"
+
+[size.number]
+note = "The number is that of a size, such as the 1.5 of 1.5 MB. A point stands before the decimals, and no comma."
+message = "the number is not digits with at most one point between them"
+
+[size.places]
+note = "The number is that of a size, such as the 1.5 of 1.5 MB. A point stands before the decimals."
+message = "the number has more than 18 digits after its point"
+
+[size.partial_byte]
+note = "It is said of a size such as 1.5 B."
+message = "a count of bytes has no fraction"
+
+[size.unit]
+note = "The symbols are those of units of bytes, and stay as they are."
+message = "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB"
+
+[size.ambiguous]
+note = "The unit is one such as KB. The symbols are those of units of bytes, and stay as they are."
+message = "the unit could mean thousands, 1024s or bits: write kB or KiB, MB or MiB, and so on"
+
+[size.too_large]
+note = "The number is the most a program counts to."
+message = "the size is more than 9223372036854775807 bytes"
+
+# Why a text is not a length of time such as 30m, or a rate such as 5/m.
+
+[time.empty]
+note = "The text is one that should be a length of time, such as 30m, or a rate, such as 5/m."
+message = "the text holds no length of time or rate"
+
+[time.too_long]
+note = "The text is one that should be a length of time, such as 30m, or a rate, such as 5/m."
+message = "the text is longer than any length of time or rate is written in"
+
+[time.number]
+note = "The number is that of a length of time or a rate, such as the 30 of 30m."
+message = "the number is not decimal digits alone, with no sign and no point"
+
+[time.unit]
+note = "The symbols are those of units of time, and stay as they are."
+message = "the unit is none of ms, s, m, h, d and w"
+
+[time.ambiguous]
+note = "The unit is one such as M, which could be a minute or a month. The symbols stay as they are."
+message = "the unit is written in another case and could mean another length: write ms, s, m, h, d or w"
+
+[time.too_large]
+note = "The number is the most every language holds as a whole one."
+message = "the length of time is more than 9007199254740991 milliseconds"
+
+[time.rate]
+note = "A rate says how often something may be done, and 5/m is one, five in each minute."
+message = "a rate is a count, a slash and a unit, as 5/m"
+
+[time.zero]
+note = "A rate says how often something may be done, as 5/m does."
+message = "a rate counts at least one"
+
+[time.too_many]
+note = "A rate says how often something may be done, as 5/m does."
+message = "a rate counts at most 4294967295"
+
+[meant]
+note = "What is `size.unit` or `time.unit`. The symbol is the one of a unit that the text most likely meant, such as MB."
+message = "{$what}; did you mean `{$symbol}`?"
+arguments.what = { kind = "message", shown = "public" }
+arguments.symbol = { kind = "text", shown = "public", holds = "name" }

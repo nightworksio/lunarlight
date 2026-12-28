@@ -55,6 +55,9 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod read;
 pub mod time;
 mod unit;
@@ -67,3 +70,12 @@ pub use write::{MOST_PLACES, Places, Written, write};
 
 #[cfg(test)]
 mod tables;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// text is no size, length of time or rate into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
