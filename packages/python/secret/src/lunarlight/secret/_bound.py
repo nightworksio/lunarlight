@@ -24,6 +24,8 @@ import lunarlight_native
 from lunarlight_native import Failed, Failure, shown, whole
 from lunarlight_native import _native as native
 
+from . import _messages as messages
+
 
 class HostFault(StrEnum):
     """What is wrong with a text that is no host on a list, by the name it
@@ -110,15 +112,15 @@ class Misdirected:
         return self.reason.value
 
     def __str__(self) -> str:
+        """The refusal in the words of the crate's catalog, with the name of
+        the secret where it has one."""
         if self.reason is MisdirectedKind.HOSTLESS:
-            said = (
-                "a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds"
-            )
+            said = messages.misdirected_hostless()
         elif self.reason is MisdirectedKind.UNLISTED:
-            said = f"a secret bound to hosts goes to no other, and {self.host} is not one of them"
+            said = messages.misdirected_unlisted(str(self.host))
         else:
-            said = f"a secret bound to hosts goes over https alone, and the request to {self.host} is plain http"
-        return said if self.secret is None else f"{said}, in the secret {self.secret}"
+            said = messages.misdirected_plain(str(self.host))
+        return said if self.secret is None else messages.misdirected_named(said, self.secret)
 
 
 def _unchanged(kind: str) -> NoReturn:

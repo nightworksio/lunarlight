@@ -9,3 +9,8 @@ file = "src/messages.rs"
 language = "typescript"
 file = "../../packages/ts/secret/src/messages.ts"
 groups = ["bound", "host", "misdirected"]
+
+[[written]]
+language = "python"
+file = "../../packages/python/secret/src/lunarlight/secret/_messages.py"
+groups = ["misdirected"]
