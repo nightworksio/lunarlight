@@ -208,6 +208,16 @@ func isMixed(text string) bool {
 	return digit && (capital || small) || capital && small
 }
 
+// isACommit answers whether text is, whole, written as a commit's hash is.
+func isACommit(text string) bool {
+	return len(text) == commitLength && holdsOnly(text, isSmallHex)
+}
+
+// isSmallHex answers whether b is a hexadecimal digit as a digest is written in.
+func isSmallHex(b byte) bool {
+	return isHex(b) && !isCapital(b)
+}
+
 // opensAsAKey answers whether a word of text opens with one of keyPrefixes,
 // and goes on for as long as its keys do.
 func opensAsAKey(text string) bool {
@@ -257,7 +267,7 @@ func isDrawn(run string, afterACommitWord bool) bool {
 	before := ""
 	for _, piece := range pieces(run) {
 		commit := afterACommitWord && len(piece) == commitLength
-		hash := (commit || namesAHash(before)) && holdsOnly(piece, func(b byte) bool { return isHex(b) && !isCapital(b) })
+		hash := (commit || namesAHash(before)) && holdsOnly(piece, isSmallHex)
 		before = piece
 		long := len(piece) > shortPiece
 		switch {

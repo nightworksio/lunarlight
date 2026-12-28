@@ -33,7 +33,7 @@ var keyNames = []string{
 // commit's hash. Anywhere else they are as likely a token, which several code
 // hosts write so.
 var commitWords = []string{
-	"archive", "blame", "blob", "blobs", "commit", "commits", "compare", "diff", "patch", "raw", "rev",
+	"archive", "blame", "blob", "blobs", "check-runs", "commit", "commits", "compare", "diff", "patch", "raw", "rev",
 	"revision", "revisions", "statuses", "tree", "trees",
 }
 

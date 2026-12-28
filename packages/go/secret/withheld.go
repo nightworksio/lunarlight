@@ -690,9 +690,10 @@ func (w *Withholder) withoutKeys(path string) string {
 }
 
 // announced is what a segment of a path says of the next one: that it is a
-// credential, or that forty hexadecimal digits in it are a commit's hash.
+// credential, that forty hexadecimal digits in it are a commit's hash, or that
+// it stands behind another that is shown, as a name behind its owner's does.
 type announced struct {
-	credential, commit bool
+	credential, commit, owned bool
 }
 
 // isPassedOver answers whether segment is none: an empty one, or one that a
@@ -730,9 +731,26 @@ func (w *Withholder) withoutPieces(name string, said *announced) string {
 // next.
 func (w *Withholder) isKeyed(standing string, said *announced) bool {
 	keyed := said.credential && !isAKeyName(standing) ||
-		readsAsKey(standing, said.commit) || w.withoutTokens(standing) != standing
-	*said = announced{credential: !keyed && namesAKey(standing), commit: !keyed && namesACommit(standing)}
+		readsAsKey(beforeACommit(standing, said.owned), said.commit) || w.withoutTokens(standing) != standing
+	*said = announced{
+		credential: !keyed && namesAKey(standing),
+		commit:     !keyed && namesACommit(standing),
+		owned:      !keyed,
+	}
 	return keyed
+}
+
+// beforeACommit is what stands in front of the `@` in standing where a commit's
+// hash follows it, as in `/actions/checkout@<hash>`, and otherwise all of it.
+// What no other segment is in front of, and is not owned, is a login as likely,
+// and after the name of a credential, forty hexadecimal digits are that
+// credential. What is in front of the `@` may be one itself.
+func beforeACommit(standing string, owned bool) string {
+	at := strings.LastIndexByte(standing, '@')
+	if !owned || at < 1 || !isACommit(standing[at+1:]) || namesAKey(standing[:at]) {
+		return standing
+	}
+	return standing[:at]
 }
 
 // escapedSlash is where in text the first `/` that is percent-encoded is, or
