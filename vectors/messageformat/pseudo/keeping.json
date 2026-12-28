@@ -1,0 +1,133 @@
+{
+  "component": "messageformat",
+  "case": "pseudo/keeping",
+  "input": {
+    "pseudo_keeping": [
+      {
+        "options": {"preset": "expanded"},
+        "messages": {
+          "": [],
+          "Hello {{name}}!": [[6, 14]],
+          "%1$s of %2$s": [[0, 4], [8, 12]],
+          "@:menu.open now": [[0, 11]],
+          "{{a}}": [[0, 5]],
+          "{{a}}{{b}} c": [[0, 5], [5, 10], [10, 10]],
+          " a ": [],
+          "{a} | :b": [],
+          "é {{я}} é😀 x": [[3, 9]],
+          "Привет, {{имя}}!": [[14, 24]],
+          "a b c d e": [[2, 3], [6, 7]]
+        }
+      },
+      {
+        "options": {"preset": "accented"},
+        "messages": {
+          "Go <a href=\"{{u}}\" id=b>on</a>": [[12, 17]],
+          "<a {{>}} b> c": [[3, 8]],
+          "{{<}}a> c": [[0, 5]],
+          "<%s> a <b": [[1, 3]],
+          "<b id=x>c": [[1, 5]],
+          "a<b>c": [[1, 4]],
+          "<b>d": [[1, 1]],
+          "<b>e": [[2, 2]]
+        }
+      },
+      {
+        "options": {"preset": "bracketed"},
+        "messages": {
+          "abc": [[0, 1], [1, 1], [1, 2]],
+          "{{n}} left": [[0, 5]]
+        }
+      },
+      {
+        "options": {"accents": true, "share": 100, "open": "a", "close": "b"},
+        "messages": {
+          ":n": [[0, 2]],
+          "x :n ": [[2, 4]],
+          "~{{a}}": [[1, 6]]
+        }
+      },
+      {
+        "options": {"preset": "bracketed"},
+        "messages": {
+          "a": [[1, 2]],
+          "b": [[2, 2]],
+          "ab": [[0, 4294967296]],
+          "abc": [[2, 1]],
+          "abcd": [[0, 2], [1, 3]],
+          "abcde": [[2, 2], [1, 3]],
+          "abcdef": [[1, 2], [0, 1]],
+          "abcdefg": [[-1, 1]],
+          "éa": [[0, 1]],
+          "éb": [[1, 2]],
+          "éc": [[1, 1]],
+          "😀": [[0, 2]]
+        }
+      },
+      {
+        "options": {"accents": false, "share": 201, "open": "", "close": ""},
+        "messages": {"a": [[2, 1]]}
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "{", "close": ""},
+        "messages": {"a": [[2, 1]]}
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "": "[]",
+        "Hello {{name}}!": "[Ĥéļļö {{name}}!~~~]",
+        "%1$s of %2$s": "[%1$s öƒ~ %2$s]",
+        "@:menu.open now": "[@:menu.open ñöŵ~~]",
+        "{{a}}": "[{{a}}]",
+        "{{a}}{{b}} c": "[{{a}}{{b}} ç~]",
+        " a ": "[ á~ ]",
+        "{a} | :b": "[{á} | :ƀ~~~]",
+        "é {{я}} é😀 x": "[é {{я}} é😀 ẋ~~]",
+        "Привет, {{имя}}!": "[Привет, {{имя}}!~~~~]",
+        "a b c d e": "[á b ç d é~~]"
+      },
+      {
+        "Go <a href=\"{{u}}\" id=b>on</a>": "Ĝö <a href=\"{{u}}\" id=b>öñ</a>",
+        "<a {{>}} b> c": "<a {{>}} b> ç",
+        "{{<}}a> c": "{{<}}á> ç",
+        "<%s> a <b": "<%s> á <ƀ",
+        "<b id=x>c": "<b id=ẋ>ç",
+        "a<b>c": "á<b>ç",
+        "<b>d": "<ƀ>ð",
+        "<b>e": "<b>é"
+      },
+      {
+        "abc": "[abc]",
+        "{{n}} left": "[{{n}} left]"
+      },
+      {
+        ":n": "a:nb",
+        "x :n ": "aẋ~ :n b",
+        "~{{a}}": "a~~{{a}}b"
+      },
+      {
+        "a": ["keep_out_of_place"],
+        "b": ["keep_out_of_place"],
+        "ab": ["keep_out_of_place"],
+        "abc": ["keep_out_of_place"],
+        "abcd": ["keep_out_of_place"],
+        "abcde": ["keep_out_of_place"],
+        "abcdef": ["keep_out_of_place"],
+        "abcdefg": ["keep_out_of_place"],
+        "éa": ["keep_out_of_place"],
+        "éb": ["keep_out_of_place"],
+        "éc": ["keep_out_of_place"],
+        "😀": ["keep_out_of_place"]
+      },
+      {
+        "a": ["share_out_of_bounds"]
+      },
+      {
+        "a": ["bracket_character"]
+      }
+    ]
+  }
+}

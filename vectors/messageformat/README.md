@@ -33,6 +33,7 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `laravel_coverage` | Plain messages, under each locale. | Under each message, `categories`, what it covers of each, and `findings`. |
 | `pseudo` | Groups, each `options` and the `messages` they are for. | Under each group, in the same order: each message as it is written, or why it is not, under it. |
 | `pseudo_laravel` | The same groups, of plain messages of Laravel. | The same. |
+| `pseudo_keeping` | Groups, each `options` and the `messages` they are for: each text, and the ranges of its bytes to keep, `[start, end]`. | Under each group, in the same order: each text as it is written, or why it is not, under it. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -233,6 +234,20 @@ but for its options or its length.
 - `open` that ends with a letter, a digit or `_` is left out of a segment
   that begins with a placeholder. `close` that begins with one is left out
   of a segment that ends with a placeholder or a colon.
+
+`pseudo/keeping.json` holds texts in a syntax neither of the two reads, as
+`Pseudo::keeping` writes them, and has no `syntax`.
+
+- What is in a range is written as it is, is not lengthened for and is
+  read for nothing. Every other character is text, or of a tag.
+- The text is lengthened once, however many ranges are in it, and the
+  brackets are around the whole of it, with the space it begins and ends
+  with.
+- Two ranges may touch, and one may be empty.
+- `keep_out_of_place` is a range that starts before the one before it
+  ends, ends before it starts or past the text, or starts or ends within a
+  character, and one with a place below 0. The length of the text is looked
+  at first, then the ranges, then the length of what would be written.
 
 ## Placeholders
 
