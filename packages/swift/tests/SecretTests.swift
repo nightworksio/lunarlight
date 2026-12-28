@@ -502,6 +502,25 @@ final class SecretTests: XCTestCase {
         XCTAssertNotEqual(Secret("caf\u{E9}"), Secret("cafe\u{301}"))
     }
 
+    func testARequestHeldBackIsSaidInTheWordsOfTheCratesCatalog() throws {
+        let hostless =
+            "a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds"
+        let unlisted = "a secret bound to hosts goes to no other, and evil.example is not one of them"
+        let plain = "a secret bound to hosts goes over https alone, and the request to api.example is plain http"
+        for (host, isSecure, said) in [
+            (nil, true, hostless), ("evil.example", true, unlisted), ("api.example", false, plain),
+        ] as [(String?, Bool, String)] {
+            for (held, named) in [
+                (Secret(SecretTests.value), said), (secret, "\(said), in the secret API_KEY"),
+            ] {
+                let bound = try held.only(to: "api.example")
+                XCTAssertThrowsError(try bound.check(host: host, secure: isSecure)) {
+                    XCTAssertEqual(($0 as? Misdirected)?.message, named)
+                }
+            }
+        }
+    }
+
     func testATextIsHeldToWhatEverySecretInItLetsThrough() throws {
         let bound = try secret.only(to: "api.example")
         XCTAssertNoThrow(try bound.check(host: "api.example", secure: true))

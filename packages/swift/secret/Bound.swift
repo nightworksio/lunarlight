@@ -156,18 +156,16 @@ public struct Misdirected: Refusal, Equatable {
 
     public var kind: String { reason.rawValue }
 
+    /// The refusal in the words of the crate's catalog, with the name of the
+    /// secret where it has one.
     public var message: String {
-        let said: String
-        switch reason {
-        case .hostless:
-            said =
-                "a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds"
-        case .unlisted:
-            said = "a secret bound to hosts goes to no other, and \(host ?? "") is not one of them"
-        case .plain:
-            said = "a secret bound to hosts goes over https alone, and the request to \(host ?? "") is plain http"
-        }
-        return secret.map { "\(said), in the secret \($0)" } ?? said
+        let said =
+            switch reason {
+            case .hostless: Messages.misdirectedHostless()
+            case .unlisted: Messages.misdirectedUnlisted(host ?? "")
+            case .plain: Messages.misdirectedPlain(host ?? "")
+            }
+        return secret.map { Messages.misdirectedNamed(said, $0) } ?? said
     }
 }
 

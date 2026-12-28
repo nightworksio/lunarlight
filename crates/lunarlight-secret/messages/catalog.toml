@@ -19,3 +19,8 @@ groups = ["misdirected"]
 language = "go"
 file = "../../packages/go/secret/messages.go"
 groups = ["misdirected"]
+
+[[written]]
+language = "swift"
+file = "../../packages/swift/secret/Messages.swift"
+groups = ["misdirected"]
