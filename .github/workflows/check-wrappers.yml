@@ -45,6 +45,7 @@ on:
       - crates/lunarlight-schema/**
       - crates/lunarlight-secret/**
       - crates/lunarlight-shown/**
+      - crates/lunarlight-textmark/**
       - crates/lunarlight-toml/**
       - crates/lunarlight-unicode/**
       - crates/lunarlight-units/**
