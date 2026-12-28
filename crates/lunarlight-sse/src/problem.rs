@@ -4,50 +4,49 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::Error;
-
-/// What it means that a stream passed a limit: what it carried up to that
-/// place was read, and nothing after it.
-const STOPPED: &str = "The events before that place were read, and nothing after it.";
-
-/// What it means that an event was refused: nothing of it is in the stream.
-const UNSENT: &str = "Nothing of the event was written.";
+use crate::messages;
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::LineTooLong { .. } | Self::EventTooLarge { .. } | Self::HeldTooMuch { .. } => (
-                "The event stream is larger in one place than this application reads.",
-                STOPPED,
-                "Check that the address serves the stream you meant, or raise the limit.",
+                messages::explained_larger_what(),
+                messages::explained_stopped(),
+                messages::explained_larger_todo(),
             ),
             Self::IdBreaksLine | Self::IdHoldsNull => (
-                "The event cannot be written.",
-                UNSENT,
-                "Give the event an id without a line break or NUL.",
+                messages::explained_unwritten_what(),
+                messages::explained_unsent(),
+                messages::explained_id_todo(),
             ),
             Self::IdUnsendable => (
-                "The stream cannot be resumed from the id kept.",
-                "Nothing was asked of the server.",
-                "Resume from an id of printable ASCII, with no space at either end.",
+                messages::explained_resume_what(),
+                messages::explained_resume_means(),
+                messages::explained_resume_todo(),
             ),
             Self::NameBreaksLine => (
-                "The event cannot be written.",
-                UNSENT,
-                "Give the event a name without a line break.",
+                messages::explained_unwritten_what(),
+                messages::explained_unsent(),
+                messages::explained_name_todo(),
             ),
             Self::RetryTooLong => (
-                "The event cannot be written.",
-                UNSENT,
-                "Ask for a shorter wait before the client reconnects.",
+                messages::explained_unwritten_what(),
+                messages::explained_unsent(),
+                messages::explained_retry_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const STOPPED: &str = "The events before that place were read, and nothing after it.";
+    const UNSENT: &str = "Nothing of the event was written.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -76,6 +75,11 @@ mod tests {
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
         assert_eq!(
             Error::LineTooLong { limit: 1 }.explain(NO_STREAM).what(),

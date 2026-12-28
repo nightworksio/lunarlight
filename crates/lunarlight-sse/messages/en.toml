@@ -1,0 +1,100 @@
+# Why an event stream is not read on. A server sends a page events in it, one
+# after another, for as long as it is open.
+
+[stream.line_too_long]
+note = "The stream is one of events a server sends, in lines."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the stream has a line longer than 1 byte}}
+* {{the stream has a line longer than {$limit} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[stream.event_too_large]
+note = "The stream is one of events a server sends."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the stream has an event larger than 1 byte}}
+* {{the stream has an event larger than {$limit} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[stream.held_too_much]
+note = "The stream is one of events a server sends, and what is held of it is what waits for the end of an event."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the stream asks to hold more than 1 byte}}
+* {{the stream asks to hold more than {$limit} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+# Why an event is not written into a stream, or a stream not taken up again.
+
+[frame.id_breaks_line]
+note = "The id is that of an event, by which a page says where in the stream it was."
+message = "the id holds a line break"
+
+[frame.id_holds_null]
+note = "The id is that of an event. NUL is the name of a character that shows as nothing."
+message = "the id holds NUL"
+
+[frame.id_unsendable]
+note = "The id is that of the last event a program read, which it sends in a header, a line at the head of a request, to be sent those after it."
+message = "the id cannot be sent back in a header"
+
+[frame.name_breaks_line]
+note = "The name is that of an event, which says what kind of one it is."
+message = "the event name holds a line break"
+
+[frame.retry_too_long]
+note = "The retry is how long a page is asked to wait before it comes back."
+message = "the retry is longer than a reader takes"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.larger.what]
+note = "The stream is one of events a server sends."
+message = "The event stream is larger in one place than this application reads."
+
+[explained.stopped]
+note = "The stream is one of events a server sends."
+message = "The events before that place were read, and nothing after it."
+
+[explained.larger.todo]
+note = "The stream is one of events a server sends."
+message = "Check that the address serves the stream you meant, or raise the limit."
+
+[explained.unwritten.what]
+note = "The event is one to be sent in a stream."
+message = "The event cannot be written."
+
+[explained.unsent]
+note = "The event is one to be sent in a stream."
+message = "Nothing of the event was written."
+
+[explained.id.todo]
+note = "The id is that of an event. NUL is the name of a character that shows as nothing."
+message = "Give the event an id without a line break or NUL."
+
+[explained.resume.what]
+note = "The id is that of the last event a program read."
+message = "The stream cannot be resumed from the id kept."
+
+[explained.resume.means]
+note = "The server is the one that sends the stream."
+message = "Nothing was asked of the server."
+
+[explained.resume.todo]
+note = "ASCII is the set of plain characters."
+message = "Resume from an id of printable ASCII, with no space at either end."
+
+[explained.name.todo]
+note = "The name says what kind of event it is."
+message = "Give the event a name without a line break."
+
+[explained.retry.todo]
+note = "The client is the page or the program the stream is sent to."
+message = "Ask for a shorter wait before the client reconnects."

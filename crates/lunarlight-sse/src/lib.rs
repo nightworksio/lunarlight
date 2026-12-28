@@ -65,6 +65,9 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod parse;
 #[cfg(feature = "problem")]
 mod problem;
@@ -77,3 +80,13 @@ pub use error::Error;
 pub use parse::{Event, Limits, Parser};
 pub use reconnect::{MOST_RETRY, Reconnect};
 pub use write::Frame;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// stream is not read on, or an event not written into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

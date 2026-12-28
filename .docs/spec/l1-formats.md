@@ -339,6 +339,8 @@ in [L1 names](l1-names.md), the readers of archives in
   `Reconnect`, a wait in milliseconds; `Frame`; and `SseError`, whose
   `Reason` is the crate's kind and whose `limit` is the one a stream
   passed.
+- What each refusal says is a message of the crate's catalog, and `said()`
+  its id with its arguments.
 
 ## L1 `lunarlight-codegen` (Rust + TS, ext)
 

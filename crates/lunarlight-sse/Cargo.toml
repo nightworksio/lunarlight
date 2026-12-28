@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # The rule of a header's value, which the last event id is sent back under.
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # A vector's stream that is not UTF-8, written as base64.

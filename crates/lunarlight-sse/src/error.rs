@@ -1,6 +1,8 @@
 //! Why a stream was not read on, or an event not written.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a stream was not read on, or an event not written.
 ///
@@ -64,35 +66,22 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::LineTooLong { limit: 1 } => {
-                f.write_str("the stream has a line longer than 1 byte")
-            }
-            Self::LineTooLong { limit } => {
-                write!(f, "the stream has a line longer than {limit} bytes")
-            }
-            Self::EventTooLarge { limit: 1 } => {
-                f.write_str("the stream has an event larger than 1 byte")
-            }
-            Self::EventTooLarge { limit } => {
-                write!(f, "the stream has an event larger than {limit} bytes")
-            }
-            Self::HeldTooMuch { limit: 1 } => {
-                f.write_str("the stream asks to hold more than 1 byte")
-            }
-            Self::HeldTooMuch { limit } => {
-                write!(f, "the stream asks to hold more than {limit} bytes")
-            }
-            Self::IdBreaksLine => f.write_str("the id holds a line break"),
-            Self::IdHoldsNull => f.write_str("the id holds NUL"),
-            Self::IdUnsendable => f.write_str("the id cannot be sent back in a header"),
-            Self::NameBreaksLine => f.write_str("the event name holds a line break"),
-            Self::RetryTooLong => f.write_str("the retry is longer than a reader takes"),
+            Self::LineTooLong { limit } => messages::stream_line_too_long(limit),
+            Self::EventTooLarge { limit } => messages::stream_event_too_large(limit),
+            Self::HeldTooMuch { limit } => messages::stream_held_too_much(limit),
+            Self::IdBreaksLine => messages::frame_id_breaks_line(),
+            Self::IdHoldsNull => messages::frame_id_holds_null(),
+            Self::IdUnsendable => messages::frame_id_unsendable(),
+            Self::NameBreaksLine => messages::frame_name_breaks_line(),
+            Self::RetryTooLong => messages::frame_retry_too_long(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

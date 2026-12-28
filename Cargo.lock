@@ -4223,6 +4223,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",
