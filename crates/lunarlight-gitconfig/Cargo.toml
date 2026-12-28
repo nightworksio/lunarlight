@@ -15,9 +15,13 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The line an error is on, as every reader of a text says it.
+lunarlight-lines.workspace = true
 # A forge found by the name it is written as.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the tables

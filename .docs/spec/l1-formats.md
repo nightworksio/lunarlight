@@ -869,7 +869,8 @@ in [L1 names](l1-names.md), the readers of archives in
   its key and the lengths of its subsection and its value, never a
   subsection or a value: a remote's URL may carry a token, and a
   subsection is often a URL.
-  The error explains itself behind `problem`. Vectors under
+  The error explains itself behind `problem`, and what it says is a message
+  of the crate's catalog. Vectors under
   `vectors/gitconfig/`, those named `git-…` answered by git itself.
 
 ## L1 `lunarlight-re2` (Rust only)

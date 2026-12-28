@@ -1,6 +1,9 @@
 //! Why a text is not a git config file.
 
-use std::fmt;
+use lunarlight_lines::on_line;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a text read as a git config file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -40,20 +43,19 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { most: 1 } => f.write_str("the file is larger than 1 byte"),
-            Self::TooLarge { most } => write!(f, "the file is larger than {most} bytes"),
-            Self::Header => f.write_str("a section's header is not written as git writes one"),
-            Self::Key => f.write_str("a line is not a section's header, a setting or a comment"),
-            Self::Escape => {
-                f.write_str("a value holds a backslash before a character git does not escape")
-            }
-            Self::Unclosed => f.write_str("a value opens a quote its line does not close"),
+            Self::TooLarge { most } => messages::kind_too_large(most),
+            Self::Header => messages::kind_header(),
+            Self::Key => messages::kind_key(),
+            Self::Escape => messages::kind_escape(),
+            Self::Unclosed => messages::kind_unclosed(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a text is not a git config file, and on which line, as git counts
 /// them from 1.
@@ -101,19 +103,24 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(line) = self.line {
-            write!(f, "line {line}: ")?;
+impl Error {
+    /// `line 2: a value opens a quote its line does not close`.
+    fn message(&self) -> Message<'_> {
+        match self.line {
+            Some(line) => on_line(line, &self.kind),
+            None => self.kind.message(),
         }
-        write!(f, "{}", self.kind)
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -161,6 +168,15 @@ mod tests {
             assert_eq!(error.reason().name(), kind);
             assert_eq!(error.line(), line);
             assert_eq!(error.to_string(), message);
+            assert_eq!(error.reason().said().id(), format!("gitconfig.kind.{kind}"));
         }
+        assert_eq!(
+            Error::on(Kind::Key, 3).said().json(),
+            r#"{"id":"lines.on_line","arguments":{"line":3,"fault":{"id":"gitconfig.kind.key","arguments":{}}}}"#
+        );
+        assert_eq!(
+            Error::whole(Kind::TooLarge { most: 9 }).said().json(),
+            r#"{"id":"gitconfig.kind.too_large","arguments":{"most":9}}"#
+        );
     }
 }

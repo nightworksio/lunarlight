@@ -1,0 +1,34 @@
+# Why a text is not a git config file, which holds the settings of git, a
+# program that keeps every version of a project's files.
+
+[kind.too_large]
+note = "The file holds settings of git, a program that keeps every version of a project's files."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file is larger than 1 byte}}
+* {{the file is larger than {$most} bytes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.header]
+note = "The settings are in sections, each of which begins with its name in brackets, its header. Git is the name of a program and stays as it is."
+message = "a section's header is not written as git writes one"
+
+[kind.key]
+note = "Each line of the file is one of the three."
+message = "a line is not a section's header, a setting or a comment"
+
+[kind.escape]
+note = "A backslash and the character after it stand for another character. Git is the name of a program and stays as it is."
+message = "a value holds a backslash before a character git does not escape"
+
+[kind.unclosed]
+note = "The value is that of a setting, which may stand between quotes."
+message = "a value opens a quote its line does not close"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "Git is the name of a program and stays as it is."
+message = "The git config file cannot be read."
