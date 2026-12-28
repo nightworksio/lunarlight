@@ -1346,6 +1346,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-doctor",
  "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",
@@ -1374,6 +1375,22 @@ name = "lunarlight-cbor"
 version = "0.0.0"
 dependencies = [
  "lunarlight-said",
+]
+
+[[package]]
+name = "lunarlight-ci"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-crypto",
+ "lunarlight-gitconfig",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-yaml",
+ "serde_json",
 ]
 
 [[package]]
@@ -1498,6 +1515,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-doctor"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-ci",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
@@ -1549,6 +1582,15 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-said",
+]
+
+[[package]]
+name = "lunarlight-gitconfig"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-named",
  "lunarlight-said",
 ]
 

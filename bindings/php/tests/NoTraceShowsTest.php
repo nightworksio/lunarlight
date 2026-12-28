@@ -13,6 +13,7 @@ use Lunarlight\CloudEvents;
 use Lunarlight\Codegen;
 use Lunarlight\Crypto;
 use Lunarlight\Csv;
+use Lunarlight\Doctor;
 use Lunarlight\Http;
 use Lunarlight\Ident;
 use Lunarlight\Ip\Address;
@@ -82,6 +83,13 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => Breaker::fromArray(['failures' => self::SECRET, 'trips' => 0]),
             ],
             'a kept bucket of another member' => [static fn(): mixed => Bucket::fromArray([self::SECRET => 1])],
+            'an application\'s own object that is none' => [
+                static fn(): mixed => new Doctor\Report('doctor', [], '["' . self::SECRET . '"]'),
+            ],
+            'what a check saw that is neither a text nor a secret' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Doctor\Evidence('token', [self::SECRET]),
+            ],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],
             'a text that is no KvK number' => [static fn(): mixed => Ident\Kvk::read(self::SECRET)],

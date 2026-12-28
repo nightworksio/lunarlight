@@ -52,7 +52,7 @@ use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
-use crate::bridged::Lent;
+use crate::lent::Lent;
 use crate::{bridged, failure, php, time};
 
 pub(crate) use bot_framework::BotFramework;

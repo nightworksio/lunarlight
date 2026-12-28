@@ -15,7 +15,7 @@ use serde_json::{Map, Value, json};
 
 use super::scheme::{Made, scheme_of};
 use super::{Key, Sent, Unsigned, UnsignedReason, dumped, keyed};
-use crate::bridged::Lent;
+use crate::lent::Lent;
 use crate::{bridged, failure, time};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature

@@ -92,7 +92,7 @@ discovered, so requiring the package changes no log on its own.
 `messageformat`, `json`, `yaml`, `csv`, `cbor`, `problem`, `sse`,
 `schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`,
 `trace`, `ip`, `glob`, `units`, `named`, `shown`, `backoff`, `socket`,
-`merge`, `prose`, `cloudevents` and `egress`. Each
+`merge`, `prose`, `cloudevents`, `doctor` and `egress`. Each
 [component page](../components/README.md) shows its PHP beside its Rust.
 
 - [packages/php/lunarlight](../../packages/php/lunarlight/README.md): the

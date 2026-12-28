@@ -6,7 +6,7 @@ sound, and where its time went, each with no secret in it.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`problem`](#problem) | errors that say what happened, what it means, and what to do | yes | yes | yes |
-| [`doctor`](#doctor) | a report of checks, written as text, JSON, SARIF or CI annotations | yes | | yes |
+| [`doctor`](#doctor) | a report of checks, written as text, JSON, SARIF or CI annotations | yes | yes | yes |
 | [`trace`](#trace) | OpenTelemetry traces, metrics and logs, scrubbed and sent over OTLP/HTTP | yes | yes | yes |
 | [`trace-grpc`](#trace) | the same, over OTLP/gRPC, for native hosts | yes | | |
 | [`exposition`](#exposition) | metrics in the texts Prometheus scrapes, read and written | yes | | |
@@ -117,6 +117,20 @@ report.push(
         "render.fuel is set above its default, so a template may run longer; set it back where nothing needs it.",
     ),
 );
+```
+
+In PHP a check is a `Check`, and what it saw an `Evidence`, whose secrets
+no rendering shows:
+
+<!-- from: bindings/php/tests/DoctorClassesTest.php -->
+
+```php
+$password = new Secret(self::PASSWORD, 'CACHE_PASSWORD');
+$url = new SecretText(['redis://cache:', $password, '@cache.example:6379']);
+$check = new Check('cache.url', 'The cache', Status::Warn, 'It is reached without TLS.')
+    ->with(new Evidence('cache.url', $url))
+    ->with(new Evidence('password', $password));
+$report = new Report('acme doctor', [$check]);
 ```
 
 A report is written as text, JSON, Markdown, SARIF, GitLab Code Quality

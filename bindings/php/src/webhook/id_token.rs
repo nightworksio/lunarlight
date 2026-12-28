@@ -12,7 +12,7 @@ use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
 use super::{Jwks, Verified, dumped, refusal};
-use crate::bridged::Lent;
+use crate::lent::Lent;
 use crate::{bridged, failure, time};
 
 /// What a token is called where it is refused as malformed.

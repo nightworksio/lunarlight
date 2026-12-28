@@ -99,11 +99,12 @@ doctest = false
 # every component, and the suite and clippy read every line. A variant is
 # `just ext redact,webhook` or `just ext engines`.
 [features]
-default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "values", "webhook-sign"]
+default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
+proof = ["doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
 backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
@@ -155,6 +156,9 @@ crypto-rustcrypto = [
 # A file a person uploads or downloads, read and written as the crate
 # reads and writes it, within its bounds.
 csv = ["dep:lunarlight-csv"]
+# A doctor's report over the bridge, what a check saw held as `secret`'s
+# texts and lent beside it.
+doctor = ["lunarlight-bridge/doctor", "dep:serde_json", "secret"]
 egress = ["dep:lunarlight-egress", "http", "ip"]
 # A WebSocket opened through the egress policy, which blocks each call on a
 # runtime of the thread PHP runs on (ADR-0013).

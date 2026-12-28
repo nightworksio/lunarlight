@@ -29,6 +29,8 @@ const COMPONENTS: &[&str] = &[
     "CRYPTO_RUSTCRYPTO",
     #[cfg(feature = "csv")]
     "CSV",
+    #[cfg(feature = "doctor")]
+    "DOCTOR",
     #[cfg(feature = "egress")]
     "EGRESS",
     #[cfg(feature = "egress-tokio")]

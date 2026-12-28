@@ -32,7 +32,8 @@ Each layer is one that turns on the components of that layer it carries:
   `trace` and `yaml`;
 - `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`,
   `jsonld` and `prose`;
-- `edges` is `egress`.
+- `edges` is `egress`;
+- `proof` is `doctor`.
 
 `crypto-rustcrypto`, an adapter and in no layer's feature, is `crypto` and
 its PKCS#12 bundles. `egress-tokio`, an adapter too, is `egress`, `socket`
@@ -69,6 +70,7 @@ is behind a method.
 | `csv` | `Limits`, `Reading`, `Table` (`$delimiter`, `$encoding`, `$marked`), `Row` (`$line`), `Writer`, `Guard`, `CsvError` (`$reason`, `$fileLine`, `$at`, `$most`), which implements `Problem\Explain` where the build carries `problem`, the enums `Delimiter` and `Reason` | |
 | `merge` | `Keyed`, of static members alone, `Merged` (`$clean`), `Conflict` (`$kind`, `$deleted`), `TextMerge` (`$clean`), `Hunk` (`$clean`), each of which keeps a map's keys and values or a text's lines behind methods, `Limits`, `MergeError` (`$reason`, `$version`, `$most`), which holds nothing of a text and implements `Problem\Explain` where the build carries `problem`, the enums `Kind`, `Side`, `Version` and `Reason` | |
 | `cloudevents` | `Event` (`$id`, `$type`), whose source, subject and extensions are behind methods, `Data` (`$kind`, `$length`), `Limits`, `Message`, whose headers are `Http\Headers`, `Received` (`$mode`), `CloudEventError` (`$reason`, `$attribute`, `$event`), which implements `Problem\Explain` where the build carries `problem`, the enums `Reason`, `Mode` and `DataKind` | |
+| `doctor` | `Check` (`$id`, `$title`, `$status`, `$what`, `$means`, `$todo`, `$location`), `Location` (`$file`, `$line`, `$column`), `Evidence` (`$name`), whose value is behind a method and shown redacted, `ExitCodes` (`$warn`, `$fail`), `Report` (`$status`), the enum `Status` | |
 | `problem` | the interface `Explain`, `Code` (`$code`, `$status`, `$severity`, `$exit`, `$title`, `$docs`, `$means`, `$index`, `$retired`), `Problem` (`$code`, `$what`, `$means`, `$todo`, `$retryAfter`, `$cause`, `$status`, `$severity`, `$state`, `$exit`), `Remedy` (`$action`, `$place`), `Step` (`$name`, `$came`, `$because`, `$lasting`), `Repeated` (`$problem`, `$times`, `$said`), `Retry` (`$attempts`, `$backoff`), the enums `Severity`, `State` and `Came` | |
 | `sse` | `Limits`, `Event` (`$name`, `$id`), `Parser`, `Reconnect` (`$lastEventId`, `$retry`), `Frame`, `SseError` (`$reason`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enum `Reason` | |
 | `socket` | `Frames` (`$over`), which reads a server's frames or, made by `fromClient()`, a client's, `Arrived` (`$kind`, `$length`, `$code`), `Frame` and `Close`, of static members alone, `Handshake` (`$protocols`, `$most`, `$cleartext`), which hands its URL over as a `SecretText` and shows it withheld, `Place` (`$secured`, `$host`, `$port`, `$authority`), `Dial` (`$host`, `$address`, `$port`, `$opensSecured`, `$allowsCleartext`), `Received` (`$kind`, `$length`, `$code`), which shows its length alone, `FrameError` (`$reason`, `$closeCode`, `$why`), `NotASocket` and `NotADial` (`$reason`), each of which implements `Problem\Explain` where the build carries `problem`, the enums `Opcode`, `ReceivedKind`, `FrameFault`, `NotASocketKind` and `NotADialKind` | |

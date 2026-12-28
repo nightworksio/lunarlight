@@ -38,6 +38,7 @@ use Lunarlight\Crawl\SitemapError;
 use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
 use Lunarlight\Csv;
+use Lunarlight\Doctor;
 use Lunarlight\Glob\Candidate;
 use Lunarlight\Glob\Capture;
 use Lunarlight\Glob\Captures;
@@ -292,6 +293,20 @@ final class NothingPrintsTest extends TestCase
             ],
             Csv\Writer::class => [static fn(): object => new Csv\Writer(), self::SHOWN],
             Csv\Guard::class => [null, self::SHOWN],
+            // doctor: what a check saw is behind a method, and shown with each secret in it redacted; the
+            // application's own object is no property. A sentence of a check is plain, and shown.
+            Doctor\Location::class => [static fn(): object => new Doctor\Location('app.toml', 9), self::SHOWN],
+            Doctor\Evidence::class => [static fn(): object => self::seen(), self::SHOWN],
+            Doctor\Check::class => [static fn(): object => self::checked(), self::SHOWN],
+            Doctor\ExitCodes::class => [static fn(): object => Doctor\ExitCodes::graded(), self::SHOWN],
+            Doctor\Report::class => [
+                static fn(): object => new Doctor\Report(
+                    'doctor',
+                    [self::checked()],
+                    '{"token":"' . self::SECRET . '"}',
+                ),
+                self::SHOWN,
+            ],
             // glob: a glob may be written with any text, which it shows by `__toString()` alone; what
             // it took of a path names a file, never a secret
             GlobLimits::class => [static fn(): object => new GlobLimits(), self::SHOWN],
@@ -744,6 +759,18 @@ final class NothingPrintsTest extends TestCase
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, $held);
+    }
+
+    /** What a check saw: {@see self::SECRET} in a text. */
+    private static function seen(): Doctor\Evidence
+    {
+        return new Doctor\Evidence('url', new SecretText(['https://h/?token=', new Secret(self::SECRET)]));
+    }
+
+    /** A check that saw it. */
+    private static function checked(): Doctor\Check
+    {
+        return new Doctor\Check('token', 'The token', Doctor\Status::Warn, 'It is old.')->with(self::seen());
     }
 
     /** A document whose one key and its value are the credential. */

@@ -1,13 +1,7 @@
 //! JSON values as PHP writes them when it decodes JSON into arrays: an
 //! object is a map, in the order of its fields, and a list is a list. What
 //! the bridge answers as JSON reaches PHP through here, as do the claims a
-//! token makes of itself, and every secret a request names is lent to the
-//! bridge through here, beside the request.
-
-#[cfg(any(feature = "trace", feature = "webhook"))]
-use std::borrow::Cow;
-#[cfg(any(feature = "trace", feature = "webhook"))]
-use std::ops::Deref;
+//! token makes of itself.
 
 use ext_php_rs::exception::PhpException;
 #[cfg(any(
@@ -21,8 +15,6 @@ use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
-#[cfg(any(feature = "trace", feature = "webhook"))]
-use lunarlight_bridge::secret::Secret;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
@@ -142,39 +134,4 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
         }
     }
     Ok(answer)
-}
-
-#[cfg(any(feature = "trace", feature = "webhook"))]
-/// The secrets a request names by their places, the first being 0, in the
-/// order it names them: each a handle the extension holds, lent, or one
-/// made for the call from what PHP handed it. The bridge is handed them
-/// beside the request, so no credential is written into its JSON, and a
-/// held one is lent and never copied.
-#[derive(Default)]
-pub(crate) struct Lent<'a>(Vec<Cow<'a, Secret>>);
-
-#[cfg(any(feature = "trace", feature = "webhook"))]
-impl<'a> Lent<'a> {
-    /// The place of `secret`, a handle the extension holds. Only webhook's
-    /// classes hold one.
-    #[cfg(feature = "webhook")]
-    pub(crate) fn lend(&mut self, secret: &'a Secret) -> usize {
-        self.add(Cow::Borrowed(secret))
-    }
-
-    /// The place of `secret`, made for this call.
-    pub(crate) fn hand(&mut self, secret: Secret) -> usize {
-        self.add(Cow::Owned(secret))
-    }
-
-    /// Every secret, in its place, as the bridge is handed them.
-    pub(crate) fn all(&self) -> Vec<&Secret> {
-        self.0.iter().map(Deref::deref).collect()
-    }
-
-    fn add(&mut self, secret: Cow<'a, Secret>) -> usize {
-        let place = self.0.len();
-        self.0.push(secret);
-        place
-    }
 }

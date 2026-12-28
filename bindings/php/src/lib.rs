@@ -23,6 +23,8 @@
 //!   as a push message and as a coded body, and secrets agreed on P-256;
 //! - `crypto-rustcrypto`: `crypto`, and a certificate and its private key
 //!   written in a PKCS#12 bundle, as the adapter writes it in pure Rust;
+//! - `doctor`: what the checks of a project's own setup found, as one
+//!   report for a person, for a program and for a CI;
 //! - `egress`: the policy every connection is held to;
 //! - `egress-tokio`: `egress`, `socket`, and a blocking WebSocket under it;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
@@ -76,14 +78,15 @@
 //!   text through a redactor, written as the request that sends them.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
-//! `messageformat` and `trace` are glue over `lunarlight-bridge`, the
-//! surface of JSON and bytes every binding is a layer over: each turns PHP's
-//! values into what the bridge reads and what the bridge answers into PHP's,
-//! and names no engine. A port only PHP can answer, an application's
-//! functions or the store a delivery is accepted once by, is asked through
-//! the bridge's question loop, and answered by the callable or the object
-//! PHP handed over. Every other component is glue over its crate, which
-//! calls what PHP handed over as it calls its own port.
+//! `messageformat`, `doctor` and `trace` are glue over
+//! `lunarlight-bridge`, the surface of JSON and bytes every binding is a
+//! layer over: each turns PHP's values into what the bridge reads and what
+//! the bridge answers into PHP's, and names no engine. A port only PHP can
+//! answer, an application's functions or the store a delivery is
+//! accepted once by, is asked through the bridge's question loop, and
+//! answered by the callable or the object PHP handed over. Every other
+//! component is glue over its crate, which calls what PHP handed over as it
+//! calls its own port.
 //!
 //! Every class of `trace` is under `Lunarlight\Native\<Component>\`; every
 //! other class is under `Lunarlight\<Component>\`, as an application names,
@@ -148,6 +151,8 @@ mod crawl;
 mod crypto;
 #[cfg(feature = "csv")]
 mod csv;
+#[cfg(feature = "doctor")]
+mod doctor;
 #[cfg(feature = "egress")]
 mod egress;
 #[cfg(any(
@@ -223,6 +228,8 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
+#[cfg(any(feature = "doctor", feature = "trace", feature = "webhook"))]
+mod lent;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "merge")]

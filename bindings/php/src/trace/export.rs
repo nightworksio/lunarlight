@@ -10,8 +10,9 @@ use lunarlight_bridge::trace as bridge;
 use serde_json::{Value, json};
 
 use super::{called, shown};
-use crate::bridged::{self, Lent};
+use crate::bridged;
 use crate::failure;
+use crate::lent::Lent;
 use crate::secret::Secret;
 
 /// A collector's address for one signal, how what is sent to it is

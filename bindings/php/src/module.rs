@@ -27,6 +27,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::crypto::register(module);
     #[cfg(feature = "csv")]
     let module = crate::csv::register(module);
+    #[cfg(feature = "doctor")]
+    let module = crate::doctor::register(module);
     #[cfg(feature = "egress")]
     let module = crate::egress::register(module);
     #[cfg(feature = "glob")]

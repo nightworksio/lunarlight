@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::endorsement::Named;
 use super::{Endorsement, IdToken, Jwks, received, refusal};
-use crate::bridged::Lent;
+use crate::lent::Lent;
 use crate::{bridged, failure, time};
 
 /// A bot of the Bot Framework, by its app id, registered in one of its
