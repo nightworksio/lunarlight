@@ -47,9 +47,9 @@ A box is ticked once its batch passes.
   - `said()` on the extension's exceptions, whose sentences are the
     crate's.
 
-  Every reader takes the sentences of `problem::file` as messages, and the
-  Python and Go packages of `secret` and `webhook` say what the crates'
-  catalogs do.
+  Every reader takes the sentences of `problem::file` as messages, each
+  refusal of `json` is a message, and the Python, Go, Swift and JVM packages
+  of `secret` and `webhook` say what the crates' catalogs do.
 - [ ] **P9.218 The crates that speak English alone.** (agent:
       `lunarlight-extractor`, XL) Some seventy crates explain an error in
       sentences written in Rust. They get a catalog in the order of who
