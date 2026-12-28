@@ -55,13 +55,12 @@ impl Explain for PollError {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, UNREAD};
-
     use super::*;
     use crate::{Error, Limits, Options, read};
 
     const UNPOLLED: &str = "Nothing of the feed was taken, and its cursor is as it was.";
-    const LARGER: &str = file::larger(Held::Read);
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
