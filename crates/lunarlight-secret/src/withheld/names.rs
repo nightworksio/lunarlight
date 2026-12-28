@@ -110,6 +110,7 @@ pub(crate) const COMMIT_WORDS: &[&str] = &[
     "blame",
     "blob",
     "blobs",
+    "check-runs",
     "commit",
     "commits",
     "compare",

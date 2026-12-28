@@ -773,6 +773,7 @@
     "blame",
     "blob",
     "blobs",
+    "check-runs",
     "commit",
     "commits",
     "compare",

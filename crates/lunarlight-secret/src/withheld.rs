@@ -673,19 +673,35 @@ struct Announced {
     credential: bool,
     /// That forty hexadecimal digits in it are a commit's hash.
     commit: bool,
+    /// That it stands behind another that is shown, as a name behind its owner's does.
+    owned: bool,
 }
 
 /// Whether `standing`, a part of a path, is a credential, by itself or by what is
 /// `announced` in front of it, which is then what it says of the next.
 fn is_keyed(standing: &str, announced: &mut Announced) -> bool {
     let keyed = announced.credential && !names::is_a_key_name(standing)
-        || key::reads_as_key(standing, announced.commit)
+        || key::reads_as_key(before_a_commit(standing, announced.owned), announced.commit)
         || jwt_in(standing, 0).is_some();
     *announced = Announced {
         credential: !keyed && names::names_a_key(standing),
         commit: !keyed && names::names_a_commit(standing),
+        owned: !keyed,
     };
     keyed
+}
+
+/// What stands in front of the `@` in `standing` where a commit's hash follows it, as
+/// in `/actions/checkout@<hash>`, and otherwise all of it. What no other segment is in
+/// front of is a login as likely, and after the name of a credential, forty hexadecimal
+/// digits are that credential. What is in front of the `@` may be one itself.
+fn before_a_commit(standing: &str, owned: bool) -> &str {
+    standing
+        .rsplit_once('@')
+        .filter(|(name, hash)| {
+            owned && !name.is_empty() && key::is_a_commit(hash) && !names::names_a_key(name)
+        })
+        .map_or(standing, |(name, _)| name)
 }
 
 /// Whether `segment` is none: an empty one, or one that a client takes out of a path.

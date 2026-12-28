@@ -311,6 +311,11 @@ fn names_a_hash(piece: &str) -> bool {
             })
 }
 
+/// Whether `text` is, whole, written as a commit's hash is.
+pub(super) fn is_a_commit(text: &str) -> bool {
+    text.len() == COMMIT && is_hexadecimal(text)
+}
+
 /// Whether `piece` is written as a digest is, in small hexadecimal digits.
 fn is_hexadecimal(piece: &str) -> bool {
     piece
