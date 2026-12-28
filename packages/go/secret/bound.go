@@ -275,20 +275,20 @@ func (m *Misdirected) Secret() (string, bool) { return m.secret, m.named }
 // stands in a host's place where it has none is not shown.
 func (m *Misdirected) Host() (string, bool) { return m.host, m.hosted }
 
-// Error is the refusal in words, with the name of the secret where it has
-// one.
+// Error is the refusal in the words of the crate's catalog, with the name of
+// the secret where it has one.
 func (m *Misdirected) Error() string {
 	var said string
 	switch m.reason {
 	case Hostless:
-		said = "a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds"
+		said = misdirectedHostless()
 	case Unlisted:
-		said = "a secret bound to hosts goes to no other, and " + m.host + " is not one of them"
+		said = misdirectedUnlisted(m.host)
 	default:
-		said = "a secret bound to hosts goes over https alone, and the request to " + m.host + " is plain http"
+		said = misdirectedPlain(m.host)
 	}
 	if m.named {
-		said += ", in the secret " + m.secret
+		return misdirectedNamed(said, m.secret)
 	}
 	return said
 }
