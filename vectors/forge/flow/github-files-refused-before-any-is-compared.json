@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-refused-before-any-is-compared",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}}}}"
+      },
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"message\": \"Resource not accessible by personal access token\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "Resource not accessible by personal access token"
+  }
+}

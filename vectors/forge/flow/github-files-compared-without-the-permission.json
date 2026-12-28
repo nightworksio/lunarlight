@@ -31,6 +31,11 @@
         "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}}}}"
       },
       {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
         "status": 403,
         "headers": [],
         "body": "{\"message\": \"Resource not accessible by integration\"}"

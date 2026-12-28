@@ -45,6 +45,11 @@
         "body": "{\"name\": \"state\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}}}}"
       },
       {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
         "status": 404,
         "headers": [],
         "body": "{\"message\": \"Not Found\"}"
@@ -58,11 +63,6 @@
         "status": 200,
         "headers": [],
         "body": "{\"type\": \"file\", \"sha\": \"r2\"}"
-      },
-      {
-        "status": 201,
-        "headers": [],
-        "body": "{\"sha\": \"b1\"}"
       },
       {
         "status": 201,
@@ -120,6 +120,14 @@
           "body": null
         },
         {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "MQ==",
+            "encoding": "base64"
+          }
+        },
+        {
           "method": "GET",
           "url": "https://api.github.com/repos/acme/app/contents/a?ref=h1",
           "body": null
@@ -133,14 +141,6 @@
           "method": "GET",
           "url": "https://api.github.com/repos/acme/app/contents/c?ref=h1",
           "body": null
-        },
-        {
-          "method": "POST",
-          "url": "https://api.github.com/repos/acme/app/git/blobs",
-          "body": {
-            "content": "MQ==",
-            "encoding": "base64"
-          }
         },
         {
           "method": "POST",

@@ -31,6 +31,11 @@
         "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}, \"tree\": {\"sha\": \"t1\"}}}}"
       },
       {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
         "status": 404,
         "headers": [],
         "body": "{\"message\": \"Not Found\"}"
@@ -44,11 +49,6 @@
         "status": 200,
         "headers": [],
         "body": "{\"type\": \"file\", \"sha\": \"r2\"}"
-      },
-      {
-        "status": 201,
-        "headers": [],
-        "body": "{\"sha\": \"b1\"}"
       },
       {
         "status": 201,

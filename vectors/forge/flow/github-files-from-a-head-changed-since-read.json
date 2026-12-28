@@ -34,6 +34,11 @@
         "body": "{\"sha\": \"h1\", \"tree\": {\"sha\": \"t1\"}}"
       },
       {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
         "status": 404,
         "headers": [],
         "body": "{\"message\": \"Not Found\"}"
