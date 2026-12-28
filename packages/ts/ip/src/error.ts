@@ -1,42 +1,49 @@
 // Why a text is not an address or a range, by the name each reason has in every language, and the
 // words the Rust crate says it in.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
+
 /** Why a text is not an address or a range. */
 export type Reason = 'empty' | 'too_long' | 'zone' | 'address' | 'prefix' | 'host_bits';
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = [
-    ['empty', 'the text is empty'],
-    ['too_long', 'the text is longer than any address or range is written in'],
-    ['zone', 'the address names a zone, which means nothing off this machine'],
-    ['address', 'the text is not an IPv4 or IPv6 address as one is written'],
-    [
-        'prefix',
-        "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one",
-    ],
-    ['host_bits', 'the range has a bit set past its prefix'],
-];
+/** What each reason says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Reason, () => Message>> = {
+    empty: messages.empty,
+    too_long: messages.tooLong,
+    zone: messages.zone,
+    address: messages.address,
+    prefix: messages.prefix,
+    host_bits: messages.hostBits,
+};
 
-/** What each reason says, by its name: every reason is one of {@link KINDS}. */
-const WORDS = Object.fromEntries(KINDS) as Readonly<Record<Reason, string>>;
+/** Every reason, in the order the Rust crate declares them, with what it says. */
+export const KINDS: readonly (readonly [Reason, string])[] = (Object.keys(SAID) as Reason[]).map(
+    (kind) => [kind, SAID[kind]().english],
+);
 
 /** What `reason` says. */
 export function says(reason: Reason): string {
-    return WORDS[reason];
+    return SAID[reason]().english;
 }
 
 /**
  * Why a text is not an address or a range: the kind of fault and nothing else, so it may be
  * printed wherever the text may not.
  */
-export class IpError extends Error {
+export class IpError extends Error implements Says {
     override readonly name = 'IpError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The reason's name, the same in every language. */
     readonly kind: Reason;
 
     /** @internal */
     constructor(kind: Reason) {
-        super(says(kind));
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }
