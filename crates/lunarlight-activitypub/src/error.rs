@@ -1,10 +1,11 @@
 //! Why a document, a delivery or an answer was refused.
 
-use std::fmt;
-
 use lunarlight_http::TooLong;
+use lunarlight_said::Message;
 use lunarlight_signature::cavage::{Refused, SignatureError};
 use lunarlight_signature::digest::Unnamed;
+
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -117,52 +118,40 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLarge => f.write_str("the document is longer than is read"),
-            Self::TooDeep => f.write_str("the document nests deeper than is read"),
-            Self::NotJson => f.write_str("the document is not JSON"),
-            Self::Repeated => f.write_str("the document has an object with a key more than once"),
-            Self::NotObject => f.write_str("the document is not a JSON object"),
-            Self::Context => f.write_str("the document does not name the Activity Streams context"),
-            Self::Missing => f.write_str("the document lacks a member that is read"),
-            Self::Shape => f.write_str("the document has a member that is not of the type it must be"),
-            Self::BadId => f.write_str(
-                "the id is not an HTTPS URL naming a host, written as a URL parser writes it",
-            ),
-            Self::Misnamed => f.write_str(
-                "the document is not the one it was fetched as, or names another actor as the key's owner",
-            ),
-            Self::NotActor => f.write_str("the document is not an actor's"),
-            Self::NoKey => f.write_str("the document holds no key under the id asked for"),
-            Self::BadKey => f.write_str("the key's PEM is not a public key that is read"),
-            Self::Unconfirmed => {
-                f.write_str("the actor the key names as its owner does not list the key")
-            }
-            Self::NoInbox => f.write_str("the actor names no inbox on its own origin"),
-            Self::NotActivityJson => {
-                f.write_str("the server did not answer the document as ActivityPub JSON")
-            }
-            Self::Status => f.write_str("the server did not answer with a success"),
-            Self::Misdirected => f.write_str("the delivery was signed for another host"),
-            Self::Algorithm => f.write_str(
-                "the signature names an algorithm no actor's key is used with, or the key is of a kind no delivery is signed with",
-            ),
-            Self::Digest(unnamed) => write!(f, "the delivery's digest does not name its body: {unnamed}"),
-            Self::Forged => f.write_str("the delivery's signature is not the key's"),
-            Self::Impersonated => f.write_str(
-                "the activity names an actor other than the owner of the key that signed it, or has its id on another origin",
-            ),
-            Self::Signature => f.write_str("the delivery's signature is refused"),
-            Self::BadResource => {
-                f.write_str("the resource is neither an account nor a URL that is read")
-            }
-            Self::NoActor => f.write_str("the WebFinger answer names no ActivityPub actor"),
-            Self::NoSchema => f.write_str("the NodeInfo discovery lists no schema that is read"),
+            Self::TooLarge => messages::kind_too_large(),
+            Self::TooDeep => messages::kind_too_deep(),
+            Self::NotJson => messages::kind_not_json(),
+            Self::Repeated => messages::kind_repeated(),
+            Self::NotObject => messages::kind_not_object(),
+            Self::Context => messages::kind_context(),
+            Self::Missing => messages::kind_missing(),
+            Self::Shape => messages::kind_shape(),
+            Self::BadId => messages::kind_bad_id(),
+            Self::Misnamed => messages::kind_misnamed(),
+            Self::NotActor => messages::kind_not_actor(),
+            Self::NoKey => messages::kind_no_key(),
+            Self::BadKey => messages::kind_bad_key(),
+            Self::Unconfirmed => messages::kind_unconfirmed(),
+            Self::NoInbox => messages::kind_no_inbox(),
+            Self::NotActivityJson => messages::kind_not_activity_json(),
+            Self::Status => messages::kind_status(),
+            Self::Misdirected => messages::kind_misdirected(),
+            Self::Algorithm => messages::kind_algorithm(),
+            Self::Digest(unnamed) => messages::kind_digest(unnamed),
+            Self::Forged => messages::kind_forged(),
+            Self::Impersonated => messages::kind_impersonated(),
+            Self::Signature => messages::kind_signature(),
+            Self::BadResource => messages::kind_bad_resource(),
+            Self::NoActor => messages::kind_no_actor(),
+            Self::NoSchema => messages::kind_no_schema(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why something was refused: its [`Kind`], with the status a server
 /// answered, or the signature's own refusal, where either is the reason.
@@ -266,21 +255,23 @@ impl From<TooLong> for Error {
 
 /// The reason, then the most bytes read of an answer too long, the status
 /// or the signature's refusal where there is one.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'_> {
         if let Some(signature) = &self.signature {
-            return write!(f, "{}: {signature}", self.kind);
+            return messages::part_signature(&self.kind, signature);
         }
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.long {
-            write!(f, "{}", long.clause())?;
+        let said = match self.most() {
+            Some(most) => messages::part_limit(&self.kind, most),
+            None => self.kind.message(),
+        };
+        match self.status {
+            Some(status) => messages::part_status(&said, status).into_owned(),
+            None => said,
         }
-        if let Some(status) = self.status {
-            write!(f, " ({status})")?;
-        }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -294,6 +285,7 @@ impl std::error::Error for Error {
 mod tests {
     use std::error::Error as _;
 
+    use lunarlight_said::Says as _;
     use lunarlight_signature::digest::Hash;
 
     use super::*;
@@ -349,6 +341,11 @@ mod tests {
             let sentence = error.to_string();
             assert!(sentence.starts_with("the "), "{sentence}");
             assert!(!sentences.contains(&sentence), "{sentence}");
+            let id = match kind {
+                Kind::Digest(_) => "digest",
+                _ => name,
+            };
+            assert_eq!(error.said().id(), format!("activitypub.kind.{id}"));
             sentences.push(sentence);
         }
     }
@@ -362,6 +359,10 @@ mod tests {
             answered.to_string(),
             "the server did not answer with a success (410)"
         );
+        assert_eq!(
+            answered.said().json(),
+            r#"{"id":"activitypub.part.status","arguments":{"what":{"id":"activitypub.kind.status","arguments":{}},"status":410}}"#
+        );
         let refused = Error::from(Refused::Stale);
         assert_eq!(refused.reason(), Kind::Signature);
         assert_eq!(refused.kind(), "stale");
@@ -373,5 +374,22 @@ mod tests {
         assert!(refused.to_string().starts_with(
             "the delivery's signature is refused: the signature was made too long ago"
         ));
+        assert_eq!(
+            refused.said().json(),
+            r#"{"id":"activitypub.part.signature","arguments":{"what":{"id":"activitypub.kind.signature","arguments":{}},"reason":{"id":"signature.draft.stale","arguments":{}}}}"#
+        );
+    }
+
+    #[test]
+    fn an_answer_too_long_says_the_limit_that_held_where_one_did() {
+        let long = "the document is longer than is read";
+        for (most, sentence) in [
+            (1, format!("{long}, which is 1 byte")),
+            (9, format!("{long}, which is 9 bytes")),
+            (usize::MAX, long.to_owned()),
+        ] {
+            let error = Error::from(TooLong::new(most));
+            assert_eq!(error.to_string(), sentence);
+        }
     }
 }

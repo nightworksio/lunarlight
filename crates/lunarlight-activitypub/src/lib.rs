@@ -86,6 +86,9 @@ mod fetch;
 mod id;
 mod inbox;
 pub mod media;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 pub mod nodeinfo;
 pub mod outbox;
 #[cfg(feature = "problem")]
@@ -105,3 +108,12 @@ pub use fetch::{answered, fetch};
 pub use id::{Ids, document_of};
 pub use inbox::{COVERED, Delivery, Inbox, MOST_DIGEST, Signed, Verified};
 pub use read::{Context, Limits, MOST_COUNT, Rules};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// document, a delivery or an answer is refused into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

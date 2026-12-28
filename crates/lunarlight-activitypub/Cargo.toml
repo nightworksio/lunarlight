@@ -30,6 +30,8 @@ lunarlight-json.workspace = true
 # The bounds a document is read within.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The `Signature` and `Digest` headers of the draft every server signs by.
 lunarlight-signature.workspace = true

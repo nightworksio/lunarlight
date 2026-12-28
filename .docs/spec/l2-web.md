@@ -366,3 +366,5 @@ The others are in [L2 engines](l2.md),
 - The TypeScript package is pure, and reads JSON, URLs and keys with the
   `json`, `http` and `crypto` packages. Vectors under
   `vectors/activitypub/`.
+- What each refusal says is a message of the crate's catalog, with the
+  signature's own as an argument, and `said()` its id with its arguments.

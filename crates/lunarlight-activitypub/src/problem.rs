@@ -2,13 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that a delivery was refused.
-const UNDELIVERED: &str = "The activity was not taken, and nothing in it was read.";
-
-/// What it means that a document was refused.
-const UNREAD: &str = "Nothing the document says was used.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -19,32 +13,33 @@ impl Explain for Error {
             | Kind::Digest(_)
             | Kind::Forged
             | Kind::Impersonated => (
-                "The delivery is not signed as its sender's.",
-                UNDELIVERED,
-                "Ask the sending server to sign its deliveries over their target, host, date and digest with the key its actor publishes, and to keep its clock set by NTP.",
+                messages::explained_unsigned_what(),
+                messages::explained_undelivered(),
+                messages::explained_unsigned_todo(),
             ),
             Kind::BadResource | Kind::BadId => (
-                "An address is not one that is read.",
-                "Nothing was asked of any server.",
-                "Write an account as `user@host` and an id as an HTTPS URL that names a host.",
+                messages::explained_unaddressed_what(),
+                messages::explained_unaddressed_means(),
+                messages::explained_unaddressed_todo(),
             ),
             Kind::Status | Kind::NotActivityJson => (
-                "The server did not answer with the document.",
-                UNREAD,
-                "Check that the address names a document the server serves, then try again.",
+                messages::explained_unanswered_what(),
+                messages::explained_unread(),
+                messages::explained_unanswered_todo(),
             ),
             _ => (
-                "The document cannot be read as ActivityPub.",
-                UNREAD,
-                "Report it to whoever runs the server that wrote it.",
+                messages::explained_unreadable_what(),
+                messages::explained_unread(),
+                messages::explained_unreadable_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
     use lunarlight_signature::cavage::Refused;
 
     use super::*;
@@ -65,6 +60,11 @@ mod tests {
             let problem = error.explain(FEDERATION);
             assert!(problem.what().starts_with(starts), "{}", problem.what());
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

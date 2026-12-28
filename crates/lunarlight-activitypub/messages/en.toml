@@ -1,0 +1,194 @@
+# Why a document, a delivery or an answer of another server is refused.
+# ActivityPub is how servers of a social network send each other what their
+# people do: an actor is somebody or something with an account, an activity what
+# it did, and an inbox where a server delivers one.
+
+[kind.too_large]
+note = "The document is JSON another server wrote."
+message = "the document is longer than is read"
+
+[kind.too_deep]
+note = "The document is JSON another server wrote, whose lists and objects stand within each other."
+message = "the document nests deeper than is read"
+
+[kind.not_json]
+note = "The document is what another server wrote."
+message = "the document is not JSON"
+
+[kind.repeated]
+note = "The document is JSON another server wrote. A key is the name of a value in it."
+message = "the document has an object with a key more than once"
+
+[kind.not_object]
+note = "The document is JSON another server wrote."
+message = "the document is not a JSON object"
+
+[kind.context]
+note = "The document is JSON another server wrote. Activity Streams is the name of the vocabulary it has to name, and its context the address of that."
+message = "the document does not name the Activity Streams context"
+
+[kind.missing]
+note = "The document is JSON another server wrote, and a member a value in it with its name."
+message = "the document lacks a member that is read"
+
+[kind.shape]
+note = "The document is JSON another server wrote, and a member a value in it with its name."
+message = "the document has a member that is not of the type it must be"
+
+[kind.bad_id]
+note = "An id is the address by which servers name an actor or an activity."
+message = "the id is not an HTTPS URL naming a host, written as a URL parser writes it"
+
+[kind.misnamed]
+note = "The document is JSON another server wrote. An actor is somebody with an account, and the key what it signs with."
+message = "the document is not the one it was fetched as, or names another actor as the key's owner"
+
+[kind.not_actor]
+note = "The document is JSON another server wrote. An actor is somebody with an account."
+message = "the document is not an actor's"
+
+[kind.no_key]
+note = "The document is JSON another server wrote. The key is what an actor signs with, and the id its address."
+message = "the document holds no key under the id asked for"
+
+[kind.bad_key]
+note = "PEM is a way to write a key as text."
+message = "the key's PEM is not a public key that is read"
+
+[kind.unconfirmed]
+note = "An actor is somebody with an account, and the key what it signs with."
+message = "the actor the key names as its owner does not list the key"
+
+[kind.no_inbox]
+note = "An inbox is the address an actor takes activities at, and an origin the scheme, host and port of an address."
+message = "the actor names no inbox on its own origin"
+
+[kind.not_activity_json]
+note = "`ActivityPub` JSON is the kind of answer that was asked for."
+message = "the server did not answer the document as ActivityPub JSON"
+
+[kind.status]
+note = "The status of the answer, a number, follows it."
+message = "the server did not answer with a success"
+
+[kind.misdirected]
+note = "A delivery is a request that brings an activity to an inbox, signed by its sender."
+message = "the delivery was signed for another host"
+
+[kind.algorithm]
+note = "An algorithm is a way to sign. A delivery is a request that brings an activity to an inbox."
+message = "the signature names an algorithm no actor's key is used with, or the key is of a kind no delivery is signed with"
+
+[kind.digest]
+note = "A delivery is a request that brings an activity to an inbox. Its digest is a short value worked out from its body, by which a change is seen. The reason is a message of its own."
+message = "the delivery's digest does not name its body: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[kind.forged]
+note = "A delivery is a request that brings an activity to an inbox, signed by its sender."
+message = "the delivery's signature is not the key's"
+
+[kind.impersonated]
+note = "An activity is what an actor, somebody with an account, did. An origin is the scheme, host and port of an address."
+message = "the activity names an actor other than the owner of the key that signed it, or has its id on another origin"
+
+[kind.signature]
+note = "A delivery is a request that brings an activity to an inbox, signed by its sender."
+message = "the delivery's signature is refused"
+
+[kind.bad_resource]
+note = "The resource is what somebody looks for, an account such as `acct:user@host` or an address."
+message = "the resource is neither an account nor a URL that is read"
+
+[kind.no_actor]
+note = "`WebFinger` is the name of the standard a server is asked by for the address of an account."
+message = "the WebFinger answer names no ActivityPub actor"
+
+[kind.no_schema]
+note = "`NodeInfo` is the name of the standard a server says by what it is, and a schema a version of the form it says it in."
+message = "the NodeInfo discovery lists no schema that is read"
+
+# What more is known of a refusal, around what it says.
+
+[part.limit]
+note = "What is one of the messages under `kind`, and says that a document is longer than is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is 1 byte}}
+* {{{$what}, which is {$most} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.status]
+note = "What is one of the messages under `kind`. The status is the number a server answers with."
+message = "{$what} ({$status :integer useGrouping=never})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+[part.signature]
+note = "What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# What the TypeScript package says of a signature in words of its own.
+
+[signature.crypto]
+note = "The implementation is the library that signs and checks. It ends a message that says a signature is refused."
+message = "the implementation refused the key"
+
+[signature.kind]
+note = "A delivery is a request that brings an activity to an inbox. It ends a message that says a signature is refused."
+message = "the key is of a kind no delivery is signed with"
+
+[signature.algorithm]
+note = "An algorithm is a way to sign, and a signature names the one it was made by. It ends a message that says a signature is refused."
+message = "the signature's algorithm does not name the algorithm its key is used with"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.undelivered]
+note = "The activity is what somebody on another server did, brought by a request."
+message = "The activity was not taken, and nothing in it was read."
+
+[explained.unread]
+note = "The document is JSON another server wrote."
+message = "Nothing the document says was used."
+
+[explained.unsigned.what]
+note = "A delivery is a request that brings an activity from another server."
+message = "The delivery is not signed as its sender's."
+
+[explained.unsigned.todo]
+note = "A delivery is a request that brings an activity from another server. NTP is how a machine sets its clock."
+message = "Ask the sending server to sign its deliveries over their target, host, date and digest with the key its actor publishes, and to keep its clock set by NTP."
+
+[explained.unaddressed.what]
+note = "The address is of an account or of a document of another server."
+message = "An address is not one that is read."
+
+[explained.unaddressed.means]
+note = "The server is another one, whose document was asked for."
+message = "Nothing was asked of any server."
+
+[explained.unaddressed.todo]
+note = "An id is the address by which servers name an actor or an activity."
+message = "Write an account as `user@host` and an id as an HTTPS URL that names a host."
+
+[explained.unanswered.what]
+note = "The document is JSON another server was asked for."
+message = "The server did not answer with the document."
+
+[explained.unanswered.todo]
+note = "The document is JSON another server was asked for."
+message = "Check that the address names a document the server serves, then try again."
+
+[explained.unreadable.what]
+note = "`ActivityPub` is how servers of a social network send each other what their people do."
+message = "The document cannot be read as ActivityPub."
+
+[explained.unreadable.todo]
+note = "The document is JSON another server wrote."
+message = "Report it to whoever runs the server that wrote it."
