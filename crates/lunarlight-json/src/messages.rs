@@ -109,3 +109,207 @@ pub(crate) const fn kind_inexact() -> Sentence<'static> {
 pub(crate) const fn kind_not_an_object() -> Sentence<'static> {
     Sentence::plain("json.kind.not_an_object", "the value is no object")
 }
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unread_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.unread.what", "The JSON cannot be read.")
+}
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_larger_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.larger.what", "The JSON is larger than this application takes.")
+}
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.what", "The JSON cannot be changed.")
+}
+
+/// A key names a value in an object, and an index is the place of a value in a list.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_todo_path() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.todo.path", "Name a value the file has, by every key and index that leads to it.")
+}
+
+/// A key names a value in an object of the JSON.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_todo_key_exists() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.todo.key_exists", "Choose a key the object does not have, or change the value it has.")
+}
+
+/// An object of the JSON has the same key more than once.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_todo_duplicate_key() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.todo.duplicate_key", "Take out the other members with that key first.")
+}
+
+/// JSON is the name of a format and stays as it is. So do the three numbers.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_todo_spelling() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.todo.spelling", "Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give a raw value as one JSON value with nothing around it.")
+}
+
+/// The edits are changes of a text, each at a place in it.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_todo_range() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.todo.range", "Apply the edits to the text they were planned on.")
+}
+
+/// An object of JSON is values, each under a key. JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_repeated_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.repeated.what", "An object in the JSON has a key more than once.")
+}
+
+/// To hash or to sign the JSON is to make a short text of it that no other JSON has.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_repeated_means() -> Sentence<'static> {
+    Sentence::plain("json.explained.repeated.means", "Nothing was read, hashed or signed from it.")
+}
+
+/// An object of JSON is values, each under a key.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_repeated_todo() -> Sentence<'static> {
+    Sentence::plain("json.explained.repeated.todo", "Give each member of an object a key of its own.")
+}
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_not_an_object_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.not_an_object.what", "The JSON is not an object.")
+}
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_not_an_object_todo() -> Sentence<'static> {
+    Sentence::plain("json.explained.not_an_object.todo", "Send one JSON object, whose members are named.")
+}
+
+/// The canonical form is the one way to write the JSON that everybody writes it in. JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncanonical_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.uncanonical.what", "The JSON has no canonical form.")
+}
+
+/// To hash or to sign the JSON is to make a short text of it that no other JSON has.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncanonical_means() -> Sentence<'static> {
+    Sentence::plain("json.explained.uncanonical.means", "Nothing was hashed or signed.")
+}
+
+/// A string is a text between quotes.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncanonical_todo() -> Sentence<'static> {
+    Sentence::plain("json.explained.uncanonical.todo", "Write the number as a string, which is kept as it is written.")
+}
+
+/// JSON Pointer is the name of a way to write the path to a value in JSON and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_pointer_larger_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.pointer.larger.what", "The JSON Pointer is larger than this application takes.")
+}
+
+/// The root is the outermost value of the document, and the limits are what the program sets on how much it reads.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_pointer_larger_todo() -> Sentence<'static> {
+    Sentence::plain("json.explained.pointer.larger.todo", "Name a value nearer the document's root, or raise the limits.")
+}
+
+/// JSON Pointer is the name of a way to write the path to a value in JSON and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_pointer_unread_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.pointer.unread.what", "The JSON Pointer could not be read.")
+}
+
+/// The signs between accents stay as they are. A key names a value in an object.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_pointer_unread_todo() -> Sentence<'static> {
+    Sentence::plain("json.explained.pointer.unread.todo", "Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`.")
+}
+
+/// It is a path to a value in a document.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_pointer_means() -> Sentence<'static> {
+    Sentence::plain("json.explained.pointer.means", "Nothing is found, read or changed by it.")
+}
+
+/// JSON-RPC is the name of a way to call a program with messages in JSON and stays as it is. The envelope is the outer part of one.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.what", "The JSON-RPC envelope cannot be read.")
+}
+
+/// It is a message that calls a program, or answers a call.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_means() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.means", "Nothing was called or answered by it.")
+}
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_not_an_object() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.not_an_object", "Send each request or answer as one JSON object.")
+}
+
+/// JSON-RPC is the name of a way to call a program with messages in JSON and stays as it is. The envelope is the outer part of one.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_repeated() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.repeated", "Give each member of the envelope a key of its own.")
+}
+
+/// JSON-RPC is the name of a way to call a program with messages in JSON and stays as it is. The envelope is the outer part of one. So does what stands in quotes.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_version() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.version", "Write the version as \"jsonrpc\": \"2.0\", or leave it out for an envelope of 1.0.")
+}
+
+/// The method is the name of what is called. A string is a text between quotes.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_method() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.method", "Name the method as a string.")
+}
+
+/// The parameters are what a call is given. An array is a list, and 1.0 and 2.0 are versions.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_params() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.params", "Give the parameters as an array, or in 2.0 as an object; a request of 1.0 gives them always.")
+}
+
+/// The id tells which request an answer is of. A string is a text between quotes, and null stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_id() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.id", "Give the id as a string, a number or null.")
+}
+
+/// An answer says what a call came to, or why it failed.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_outcome() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.outcome", "Answer with a result or an error, and never both.")
+}
+
+/// The error is the part of an answer that says why a call failed.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_error() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.error", "Give the error as an object with an integer code and a string message.")
+}
+
+/// A batch is several envelopes sent as one.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_envelope_todo_empty() -> Sentence<'static> {
+    Sentence::plain("json.explained.envelope.todo.empty", "Send a batch of one envelope or more.")
+}
+
+/// JSON is the name of a format and stays as it is.
+#[cfg(all(feature = "problem", feature = "serde"))]
+pub(crate) const fn explained_unfit_what() -> Sentence<'static> {
+    Sentence::plain("json.explained.unfit.what", "The JSON is not what this application reads.")
+}
+
+/// The members are the values of an object, each under its name.
+#[cfg(all(feature = "problem", feature = "serde"))]
+pub(crate) const fn explained_unfit_todo() -> Sentence<'static> {
+    Sentence::plain("json.explained.unfit.todo", "Send the members the application asks for, each of the kind it reads.")
+}

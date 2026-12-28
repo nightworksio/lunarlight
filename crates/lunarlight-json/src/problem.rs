@@ -1,34 +1,31 @@
 //! A document that cannot be read, an edit that cannot be made, or a value
 //! that has no canonical form, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::rpc::{Flaw, Invalid};
-use crate::{Kind, PointerError, PointerKind};
-
-/// What it means that a document, or an edit, passes a limit: an edit is
-/// held to the limits too.
-const LARGER: &str = file::larger(Held::ReadAndWritten);
-
-/// What a value that has no canonical form is.
-const UNCANONICAL: &str = "The JSON has no canonical form.";
-
-/// What it means that a value has no canonical form: whatever was to hash
-/// or sign it did not, rather than over other bytes than another party
-/// would.
-const UNSIGNED: &str = "Nothing was hashed or signed.";
-
-/// What it means that an object has a key twice where each is asked for
-/// once: readers differ on which of the two values they take, so nothing
-/// was taken from it, to read or to hash or sign over.
-const TWICE: &str = "Nothing was read, hashed or signed from it.";
+use crate::{Kind, PointerError, PointerKind, messages};
 
 /// A text refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
 /// detail.
+///
+/// An edit is held to the limits a document is, so what passes one is larger
+/// than is read or written. Where an object has a key twice and each is asked
+/// for once, nothing was taken from it, as readers differ on which of the two
+/// values they take; and where a value has no canonical form, whatever was to
+/// hash or sign it did not, rather than over other bytes than another party
+/// would.
 impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
+        let unchanged = |todo| {
+            (
+                messages::explained_unchanged_what(),
+                said::unchanged(),
+                todo,
+            )
+        };
         let (what, means, todo) = match self {
             Kind::End
             | Kind::Unexpected
@@ -36,61 +33,40 @@ impl Explain for Kind {
             | Kind::Escape
             | Kind::Surrogate
             | Kind::Control
-            | Kind::Trailing => ("The JSON cannot be read.", UNREAD, REPAIR),
+            | Kind::Trailing => (
+                messages::explained_unread_what(),
+                said::unread(),
+                said::repair(),
+            ),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
-                "The JSON is larger than this application takes.",
-                LARGER,
-                SPLIT,
+                messages::explained_larger_what(),
+                said::larger(Held::ReadAndWritten),
+                said::split(),
             ),
-            Kind::NoPath | Kind::Mismatch => (
-                "The JSON cannot be changed.",
-                UNCHANGED,
-                "Name a value the file has, by every key and index that leads to it.",
-            ),
-            Kind::KeyExists => (
-                "The JSON cannot be changed.",
-                UNCHANGED,
-                "Choose a key the object does not have, or change the value it has.",
-            ),
-            Kind::DuplicateKey => (
-                "The JSON cannot be changed.",
-                UNCHANGED,
-                "Take out the other members with that key first.",
-            ),
-            Kind::Spelling => (
-                "The JSON cannot be changed.",
-                UNCHANGED,
-                "Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give a raw \
-                 value as one JSON value with nothing around it.",
-            ),
-            Kind::Range => (
-                "The JSON cannot be changed.",
-                UNCHANGED,
-                "Apply the edits to the text they were planned on.",
-            ),
+            Kind::NoPath | Kind::Mismatch => unchanged(messages::explained_unchanged_todo_path()),
+            Kind::KeyExists => unchanged(messages::explained_unchanged_todo_key_exists()),
+            Kind::DuplicateKey => unchanged(messages::explained_unchanged_todo_duplicate_key()),
+            Kind::Spelling => unchanged(messages::explained_unchanged_todo_spelling()),
+            Kind::Range => unchanged(messages::explained_unchanged_todo_range()),
             Kind::Repeated => (
-                "An object in the JSON has a key more than once.",
-                TWICE,
-                "Give each member of an object a key of its own.",
+                messages::explained_repeated_what(),
+                messages::explained_repeated_means(),
+                messages::explained_repeated_todo(),
             ),
             Kind::NotAnObject => (
-                "The JSON is not an object.",
-                UNREAD,
-                "Send one JSON object, whose members are named.",
+                messages::explained_not_an_object_what(),
+                said::unread(),
+                messages::explained_not_an_object_todo(),
             ),
             Kind::Overflow | Kind::Inexact => (
-                UNCANONICAL,
-                UNSIGNED,
-                "Write the number as a string, which is kept as it is written.",
+                messages::explained_uncanonical_what(),
+                messages::explained_uncanonical_means(),
+                messages::explained_uncanonical_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
-
-/// What it means that a pointer is not read: nothing is found by it, so
-/// nothing is read or changed at it.
-const UNPOINTED: &str = "Nothing is found, read or changed by it.";
 
 /// A pointer past the limits is held to the document's own, since it
 /// cannot name a value deeper or longer than one that is read; one that is
@@ -99,48 +75,40 @@ impl Explain for PointerError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self.reason() {
             PointerKind::TooLong | PointerKind::TooDeep => (
-                "The JSON Pointer is larger than this application takes.",
-                "Name a value nearer the document's root, or raise the limits.",
+                messages::explained_pointer_larger_what(),
+                messages::explained_pointer_larger_todo(),
             ),
             PointerKind::Rooted | PointerKind::Escape => (
-                "The JSON Pointer could not be read.",
-                "Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`.",
+                messages::explained_pointer_unread_what(),
+                messages::explained_pointer_unread_todo(),
             ),
         };
-        Problem::new(code, what, UNPOINTED, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_pointer_means(), &todo)
+            .with_detail(&self.to_string())
     }
 }
 
-/// What it means that an envelope is no JSON-RPC one: it is refused
-/// whole, so no call it asks for is made and no answer is taken from it.
-const UNCALLED: &str = "Nothing was called or answered by it.";
-
 /// An envelope refused for its flaw, with what is wrong and where as the
-/// detail, as the error words it: never what the envelope says.
+/// detail, as the error words it: never what the envelope says. It is refused
+/// whole, so no call it asks for is made and no answer is taken from it.
 impl Explain for Invalid<'_> {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            Flaw::NotAnObject => "Send each request or answer as one JSON object.",
-            Flaw::Repeated => "Give each member of the envelope a key of its own.",
-            Flaw::Version => {
-                "Write the version as \"jsonrpc\": \"2.0\", or leave it out for an envelope of 1.0."
-            }
-            Flaw::Method => "Name the method as a string.",
-            Flaw::Params => {
-                "Give the parameters as an array, or in 2.0 as an object; a request of 1.0 gives them always."
-            }
-            Flaw::Id => "Give the id as a string, a number or null.",
-            Flaw::Outcome => "Answer with a result or an error, and never both.",
-            Flaw::Error => "Give the error as an object with an integer code and a string message.",
-            Flaw::Empty => "Send a batch of one envelope or more.",
+            Flaw::NotAnObject => messages::explained_envelope_todo_not_an_object(),
+            Flaw::Repeated => messages::explained_envelope_todo_repeated(),
+            Flaw::Version => messages::explained_envelope_todo_version(),
+            Flaw::Method => messages::explained_envelope_todo_method(),
+            Flaw::Params => messages::explained_envelope_todo_params(),
+            Flaw::Id => messages::explained_envelope_todo_id(),
+            Flaw::Outcome => messages::explained_envelope_todo_outcome(),
+            Flaw::Error => messages::explained_envelope_todo_error(),
+            Flaw::Empty => messages::explained_envelope_todo_empty(),
         };
-        Problem::new(
-            code,
-            "The JSON-RPC envelope cannot be read.",
-            UNCALLED,
-            todo,
-        )
-        .with_detail(&self.to_string())
+        let (what, means) = (
+            messages::explained_envelope_what(),
+            messages::explained_envelope_means(),
+        );
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 
@@ -153,11 +121,11 @@ impl Explain for crate::strict::Unread {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::Json(error) => error.explain(code),
-            Self::Unfit { .. } => Problem::new(
+            Self::Unfit { .. } => Problem::saying(
                 code,
-                "The JSON is not what this application reads.",
-                UNREAD,
-                "Send the members the application asks for, each of the kind it reads.",
+                &messages::explained_unfit_what(),
+                &said::unread(),
+                &messages::explained_unfit_todo(),
             )
             .with_detail(&self.to_string()),
         }
@@ -169,6 +137,13 @@ mod tests {
     use super::*;
     use crate::rpc::Version;
     use crate::{Edits, Error, Integers, Limits, New, Options, Pointer, Step, parse};
+
+    const LARGER: &str = "The file is larger in one place than this application reads or writes.";
+    const UNCHANGED: &str = "The file was left as it was.";
+    const UNREAD: &str = "Nothing in the file was read.";
+    const UNCANONICAL: &str = "The JSON has no canonical form.";
+    const UNSIGNED: &str = "Nothing was hashed or signed.";
+    const TWICE: &str = "Nothing was read, hashed or signed from it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -332,6 +307,7 @@ mod tests {
             assert_eq!(problem.what(), what, "{error}");
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
+            assert!(problem.said().is_some() && problem.detail_said().is_some());
         }
     }
 
@@ -403,6 +379,7 @@ mod tests {
             problem.todo(),
             "Send the members the application asks for, each of the kind it reads."
         );
+        assert!(problem.said().is_some());
         let detail = problem.detail().expect("where serde stopped");
         assert_eq!(detail, unfit.to_string());
         assert!(detail.starts_with("line 2, column "), "{detail}");
@@ -455,9 +432,14 @@ mod tests {
             let problem = refused.explain(NO_FILE);
             assert_eq!(problem.code(), NO_FILE, "{text}");
             assert_eq!(problem.what(), what, "{text}");
-            assert_eq!(problem.means(), UNPOINTED, "{text}");
+            assert_eq!(
+                problem.means(),
+                "Nothing is found, read or changed by it.",
+                "{text}"
+            );
             assert_eq!(problem.todo(), todo, "{text}");
             assert_eq!(problem.detail(), Some(detail), "{text}");
+            assert!(problem.said().is_some(), "{text}");
         }
     }
 
@@ -500,6 +482,7 @@ mod tests {
             assert_eq!(problem.todo(), todo, "{flaw:?}");
             let detail = format!("the envelope is no JSON-RPC one: {flaw}, at byte 7");
             assert_eq!(problem.detail(), Some(detail.as_str()));
+            assert!(problem.said().is_some(), "{flaw:?}");
         }
     }
 }

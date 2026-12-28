@@ -1,7 +1,11 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "json"
-# What a refusal says to whoever sent the text, in English.
-sentences = ["kind"]
+# What a refusal and a problem say to whoever sent the text, in English.
+sentences = ["explained", "kind"]
+
+[features]
+explained = ["problem"]
+"explained.unfit" = ["serde"]
 
 [[written]]
 language = "rust"
@@ -10,3 +14,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/json/src/messages.ts"
+groups = ["kind"]

@@ -82,3 +82,141 @@ message = "an integer reads as a double written otherwise"
 [kind.not_an_object]
 note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
 message = "the value is no object"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unread.what]
+note = "JSON is the name of a format and stays as it is."
+message = "The JSON cannot be read."
+
+[explained.larger.what]
+note = "JSON is the name of a format and stays as it is."
+message = "The JSON is larger than this application takes."
+
+[explained.unchanged.what]
+note = "JSON is the name of a format and stays as it is."
+message = "The JSON cannot be changed."
+
+[explained.unchanged.todo.path]
+note = "A key names a value in an object, and an index is the place of a value in a list."
+message = "Name a value the file has, by every key and index that leads to it."
+
+[explained.unchanged.todo.key_exists]
+note = "A key names a value in an object of the JSON."
+message = "Choose a key the object does not have, or change the value it has."
+
+[explained.unchanged.todo.duplicate_key]
+note = "An object of the JSON has the same key more than once."
+message = "Take out the other members with that key first."
+
+[explained.unchanged.todo.spelling]
+note = "JSON is the name of a format and stays as it is. So do the three numbers."
+message = "Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give a raw value as one JSON value with nothing around it."
+
+[explained.unchanged.todo.range]
+note = "The edits are changes of a text, each at a place in it."
+message = "Apply the edits to the text they were planned on."
+
+[explained.repeated.what]
+note = "An object of JSON is values, each under a key. JSON is the name of a format and stays as it is."
+message = "An object in the JSON has a key more than once."
+
+[explained.repeated.means]
+note = "To hash or to sign the JSON is to make a short text of it that no other JSON has."
+message = "Nothing was read, hashed or signed from it."
+
+[explained.repeated.todo]
+note = "An object of JSON is values, each under a key."
+message = "Give each member of an object a key of its own."
+
+[explained.not_an_object.what]
+note = "JSON is the name of a format and stays as it is."
+message = "The JSON is not an object."
+
+[explained.not_an_object.todo]
+note = "JSON is the name of a format and stays as it is."
+message = "Send one JSON object, whose members are named."
+
+[explained.uncanonical.what]
+note = "The canonical form is the one way to write the JSON that everybody writes it in. JSON is the name of a format and stays as it is."
+message = "The JSON has no canonical form."
+
+[explained.uncanonical.means]
+note = "To hash or to sign the JSON is to make a short text of it that no other JSON has."
+message = "Nothing was hashed or signed."
+
+[explained.uncanonical.todo]
+note = "A string is a text between quotes."
+message = "Write the number as a string, which is kept as it is written."
+
+[explained.pointer.larger.what]
+note = "JSON Pointer is the name of a way to write the path to a value in JSON and stays as it is."
+message = "The JSON Pointer is larger than this application takes."
+
+[explained.pointer.larger.todo]
+note = "The root is the outermost value of the document, and the limits are what the program sets on how much it reads."
+message = "Name a value nearer the document's root, or raise the limits."
+
+[explained.pointer.unread.what]
+note = "JSON Pointer is the name of a way to write the path to a value in JSON and stays as it is."
+message = "The JSON Pointer could not be read."
+
+[explained.pointer.unread.todo]
+note = "The signs between accents stay as they are. A key names a value in an object."
+message = "Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`."
+
+[explained.pointer.means]
+note = "It is a path to a value in a document."
+message = "Nothing is found, read or changed by it."
+
+[explained.envelope.what]
+note = "JSON-RPC is the name of a way to call a program with messages in JSON and stays as it is. The envelope is the outer part of one."
+message = "The JSON-RPC envelope cannot be read."
+
+[explained.envelope.means]
+note = "It is a message that calls a program, or answers a call."
+message = "Nothing was called or answered by it."
+
+[explained.envelope.todo.not_an_object]
+note = "JSON is the name of a format and stays as it is."
+message = "Send each request or answer as one JSON object."
+
+[explained.envelope.todo.repeated]
+note = "JSON-RPC is the name of a way to call a program with messages in JSON and stays as it is. The envelope is the outer part of one."
+message = "Give each member of the envelope a key of its own."
+
+[explained.envelope.todo.version]
+note = "JSON-RPC is the name of a way to call a program with messages in JSON and stays as it is. The envelope is the outer part of one. So does what stands in quotes."
+message = "Write the version as \"jsonrpc\": \"2.0\", or leave it out for an envelope of 1.0."
+
+[explained.envelope.todo.method]
+note = "The method is the name of what is called. A string is a text between quotes."
+message = "Name the method as a string."
+
+[explained.envelope.todo.params]
+note = "The parameters are what a call is given. An array is a list, and 1.0 and 2.0 are versions."
+message = "Give the parameters as an array, or in 2.0 as an object; a request of 1.0 gives them always."
+
+[explained.envelope.todo.id]
+note = "The id tells which request an answer is of. A string is a text between quotes, and null stays as it is."
+message = "Give the id as a string, a number or null."
+
+[explained.envelope.todo.outcome]
+note = "An answer says what a call came to, or why it failed."
+message = "Answer with a result or an error, and never both."
+
+[explained.envelope.todo.error]
+note = "The error is the part of an answer that says why a call failed."
+message = "Give the error as an object with an integer code and a string message."
+
+[explained.envelope.todo.empty]
+note = "A batch is several envelopes sent as one."
+message = "Send a batch of one envelope or more."
+
+[explained.unfit.what]
+note = "JSON is the name of a format and stays as it is."
+message = "The JSON is not what this application reads."
+
+[explained.unfit.todo]
+note = "The members are the values of an object, each under its name."
+message = "Send the members the application asks for, each of the kind it reads."
