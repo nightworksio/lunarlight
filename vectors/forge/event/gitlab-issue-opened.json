@@ -42,7 +42,10 @@
           "title": "It breaks",
           "body": "Steps",
           "state": "open",
-          "author": null,
+          "author": {
+            "login": "root",
+            "bot": false
+          },
           "labels": [
             "bug"
           ],

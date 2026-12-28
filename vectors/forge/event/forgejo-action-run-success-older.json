@@ -45,7 +45,12 @@
         "state": "passed",
         "said": "success",
         "url": "https://codeberg.org/forgejo/forgejo/actions/runs/562",
-        "title": "Update README.md"
+        "title": "Update README.md",
+        "changed": "2026-11-17T10:02:47Z",
+        "actor": {
+          "login": "earl-warren",
+          "bot": false
+        }
       }
     }
   }
