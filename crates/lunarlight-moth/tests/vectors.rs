@@ -61,7 +61,9 @@
 //!   answers itself, `streaming`, one asked only of a host that reads a body
 //!   and sends an answer piece by piece, `files`, one asked only of a
 //!   host whose application serves a directory below `/files`, which
-//!   `lunarlight-moth-files` adds and whose own runner answers, and
+//!   `lunarlight-moth-files` adds and whose own runner answers,
+//!   `client`, one asked only of a host that is told the address a request
+//!   came from, `no-client`, one asked only of a host that is not, and
 //!   `leaving`, one asked only of a host that lets go of a client which
 //!   takes nothing of its answer. A request of such a client is `"untaken":
 //!   true`, and its answer is `"left": true` where the host let go of it at
@@ -77,7 +79,9 @@
 //!   packed; and `"waits": true` where it says how many whole seconds to
 //!   wait in a `Retry-After`, which is left out where it says none. The
 //!   client of each request is loopback's, and every request of one case
-//!   comes from it.
+//!   comes from it. The test host answers every case but those of `client` a
+//!   second time with no client beside its requests, as a host that is told
+//!   none does.
 //!
 //! - `audit/…`: `input` is `{ "actor", "action", "target", "at", "drawn"
 //!   }`: what `Audit::record` is handed, the instant the clock reads, in
@@ -110,12 +114,15 @@
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
+    use std::net::{IpAddr, Ipv4Addr};
     use std::sync::Arc;
     use std::task::Poll;
     use std::time::Duration;
 
     use http::{HeaderName, Method, Request, Response};
-    use lunarlight_moth::{App, Audit, Cors, CorsError, Hold, TestHost, Upgrade, conformance};
+    use lunarlight_moth::{
+        App, Audit, Cors, CorsError, Hold, Peer, TestHost, Upgrade, conformance,
+    };
     use lunarlight_store::{Kv as _, Limiter, Once};
     use lunarlight_testkit::vectors::{Vector, unhex};
     use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
@@ -348,19 +355,40 @@ mod runner {
         (nonce.len() == 24).then_some(nonce)
     }
 
+    /// What the test host answers a case of the shared suite, told where its
+    /// requests come from or, where the case is of a host that is not, told
+    /// nothing. A case that needs neither is answered alike by both.
     fn hosted(input: Json) -> Json {
         let exchanges: Exchanges = serde_json::from_value(input).unwrap();
+        let here = Some(Peer::new(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+        match exchanges.needs.as_deref() {
+            Some("client") => {
+                let told = asked(&exchanges, here);
+                assert_ne!(asked(&exchanges, None), told, "it needs no client");
+                told
+            }
+            Some("no-client") => asked(&exchanges, None),
+            needs => {
+                // The test host unwinds and packs, so it is asked these too.
+                let known = ["unwinding", "packing", "streaming"];
+                assert!(
+                    needs.is_none_or(|needs| known.contains(&needs)),
+                    "{needs:?}"
+                );
+                let told = asked(&exchanges, here);
+                assert_eq!(asked(&exchanges, None), told, "with no client's address");
+                told
+            }
+        }
+    }
+
+    /// What the test host answers the requests of `exchanges`, each from
+    /// `peer`.
+    fn asked(exchanges: &Exchanges, peer: Option<Peer>) -> Json {
         let limiter = Limiter::new(
             FakeKv::default(),
             FakeClock::default(),
             vec!["limits".to_owned()],
-        );
-        // The test host unwinds and packs, so it is asked every case.
-        let needs = exchanges.needs.as_deref();
-        let known = ["unwinding", "packing", "streaming"];
-        assert!(
-            needs.is_none_or(|needs| known.contains(&needs)),
-            "{needs:?}"
         );
         let once = Once::new(
             FakeKv::default(),
@@ -371,14 +399,14 @@ mod runner {
         let app = conformance::application(limiter, once).unwrap();
         let app = conformance::streaming(app).unwrap();
         let app = app.random(FakeRandom::seeded(1));
-        let host = polled(TestHost::start(app)).unwrap().unwrap();
+        let host = polled(TestHost::start(app)).unwrap().unwrap().peer(peer);
         let answers: Vec<Json> = exchanges
             .exchanges
-            .into_iter()
+            .iter()
             .map(|exchange| {
                 let mut request = Request::builder()
                     .method(Method::from_bytes(exchange.method.as_bytes()).unwrap())
-                    .uri(exchange.path);
+                    .uri(&exchange.path);
                 if !exchange
                     .headers
                     .iter()
@@ -389,7 +417,7 @@ mod runner {
                 for (name, value) in &exchange.headers {
                     request = request.header(name, value);
                 }
-                let request = request.body(exchange.body.into_bytes()).unwrap();
+                let request = request.body(exchange.body.clone().into_bytes()).unwrap();
                 read(&polled(host.answer(request)).unwrap(), &exchange.reads)
             })
             .collect();

@@ -9,6 +9,25 @@
 //! application is written once, here, so that no host serves a copy of its
 //! own that drifts from the others'.
 //!
+//! A host outside this repository is held to it alike. Its test serves this
+//! application and hands its script [`SUITE`], the suite's own script, which
+//! imports what asks each case, says each answer that was another, and starts
+//! a host on a free port:
+//!
+//! ```js
+//! // tests/conformance.mjs, run as `node conformance.mjs "$SUITE"`
+//! const suite = await import(pathToFileURL(process.argv[2]));
+//! const send = suite.overHttp(port);
+//! await suite.listening(send);
+//! suite.said(await suite.conform(send, { clients: false, leave: false }));
+//! ```
+//!
+//! The options of `conform` say what a host has not: `unwinds`, `packs`,
+//! `streams`, `files`, `clients`, for one that is told no address of a
+//! request's client, and `leave`. A case that needs what a host has not is
+//! not asked of it. It is asked instead what a host without it answers, where
+//! the suite says.
+//!
 //! What it answers:
 //!
 //! - `GET /hello`, `hello`; a `HEAD` of it answered by its `GET`, and
@@ -92,6 +111,14 @@ use crate::{
     Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds, TrustedProxies, Wiring,
     before_fn,
 };
+
+/// The path of the script that asks a host the shared suite, in the checkout
+/// this crate was built from, for a host's own test to hand its script.
+///
+/// It is there where the crate is taken from the repository, by a path or by
+/// `git`, as the suite's cases are the repository's: a crate taken from a
+/// registry holds neither.
+pub const SUITE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/hosts.mjs");
 
 /// The most bytes of a body it reads.
 pub const MOST_BODY: usize = 16;

@@ -14,6 +14,11 @@
 // the kind of its problem document or else its body, and whether a `Retry-After` says
 // how many whole seconds to wait. The nonce a page's policy names is written `drawn`,
 // there and in its body.
+//
+// A host of another repository is held to it too: its own script imports this file from
+// the checkout of this repository its build has, at the path
+// `lunarlight_moth::conformance::SUITE` names. What it finds here is every export of
+// this file; the cases are read from the same checkout.
 import { readdirSync, readFileSync } from "node:fs";
 import { request as asked } from "node:http";
 import { join } from "node:path";
@@ -101,12 +106,23 @@ export const bounded = (outgoing, failed) =>
 // - `streaming`: one that hands a request over whole, or sends an answer whole, starts
 //   no application that reads or writes either piece by piece;
 // - `files`: one whose application is given no files serves no directory of them;
+// - `client`: one that is told no client's address puts none beside a request, and
+//   passes `clients` as `false`; it alone is asked the cases that need `no-client`,
+//   which say what such a host answers in their place;
 // - `leaving`: one whose write waits for its client in the platform, or that sends an
 //   answer whole, leaves no client by itself, and passes `leave` as `false`.
 // What such a host does is in its own documentation. Every other host passes in `leave`
 // a way to ask it as a client that takes nothing, which `leaving` makes.
-export const conform = async (send, { unwinds = true, packs = true, streams = true, files = true, leave } = {}) => {
-  const has = { unwinding: unwinds, packing: packs, streaming: streams, files, leaving: leave !== false };
+export const conform = async (send, { unwinds = true, packs = true, streams = true, files = true, clients = true, leave } = {}) => {
+  const has = {
+    unwinding: unwinds,
+    packing: packs,
+    streaming: streams,
+    files,
+    client: clients,
+    "no-client": !clients,
+    leaving: leave !== false,
+  };
   const failures = [];
   for (const { case: name, input, expect } of cases()) {
     const { needs } = input;
