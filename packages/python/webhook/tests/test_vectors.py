@@ -15,12 +15,16 @@ with Ed25519 with the key of the first example of RFC 8032."""
 
 from __future__ import annotations
 
+import ast
 import base64
 import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
+from pathlib import Path
 from typing import Any
 
+import lunarlight.webhook
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
     MOST_SIGNATURES,
@@ -357,3 +361,21 @@ def test_the_constants_are_the_crates() -> None:
     assert [timing.value for timing in Timing] == [row[0] for row in held["TIMINGS"]]
     assert held["MOST_SIGNATURES"] == MOST_SIGNATURES
     assert held["MOST_TOLERANCE"] == MOST_TOLERANCE
+
+
+def documented(name: str) -> list[list[str]]:
+    """The value of each member of the enumeration ``name``, with what the
+    package's source says of it."""
+    source = Path(str(lunarlight.webhook.__file__)).read_text("utf-8")
+    body = next(one.body for one in ast.parse(source).body if isinstance(one, ast.ClassDef) and one.name == name)
+    return [
+        [ast.literal_eval(member.value), ast.literal_eval(said.value)]
+        for member, said in pairwise(body)
+        if isinstance(member, ast.Assign) and isinstance(said, ast.Expr)
+    ]
+
+
+def test_what_a_reason_says_is_what_the_crate_s_catalog_does() -> None:
+    held = tables("webhook")
+    assert documented("Reason") == held["REFUSALS"]
+    assert documented("Timing") == [[name, f"It {said}."] for name, said in held["TIMINGS"]]
