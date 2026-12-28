@@ -26,6 +26,8 @@ lunarlight-http.workspace = true
 # An urgency found again by the name its header writes.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # A subscription as a browser writes it, which is JSON. The text is bounded
 # before it is read, and the parser bounds how deep it goes.

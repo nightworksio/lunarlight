@@ -1,11 +1,11 @@
 //! Why a request to a push service was not written.
 
-use std::fmt;
-
-use lunarlight_crypto::{CryptoError, KeyError};
+use lunarlight_crypto::{CryptoError, KeyError, MOST_PUSH_BYTES};
+use lunarlight_said::Message;
 
 use crate::endpoint::MOST_ENDPOINT_BYTES;
 use crate::message::{MOST_TOPIC_CHARS, MOST_TTL};
+use crate::messages;
 use crate::subscription::MOST_SUBSCRIPTION_BYTES;
 
 /// What was wrong.
@@ -29,7 +29,7 @@ pub enum Kind {
     /// The time to keep the message is longer than [`MOST_TTL`].
     Ttl,
     /// The payload and its padding are longer than a push message holds,
-    /// [`MOST_PUSH_BYTES`](lunarlight_crypto::MOST_PUSH_BYTES).
+    /// [`MOST_PUSH_BYTES`].
     TooLong,
     /// The VAPID token is asked to last less than a second or longer than a
     /// day.
@@ -62,39 +62,23 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Endpoint => write!(
-                f,
-                "the endpoint is not an https URL with a host, no login and no fragment, of at most {MOST_ENDPOINT_BYTES} bytes"
-            ),
-            Self::Subscription => write!(
-                f,
-                "the subscription is not a JSON object of at most {MOST_SUBSCRIPTION_BYTES} bytes with an endpoint and the keys p256dh and auth as text"
-            ),
-            Self::Keys => f.write_str("the browser's p256dh or auth cannot be read"),
-            Self::Topic => write!(
-                f,
-                "a topic is 1 to {MOST_TOPIC_CHARS} letters, digits, - and _"
-            ),
-            Self::Ttl => write!(
-                f,
-                "a push service keeps a message for at most {MOST_TTL} seconds"
-            ),
-            Self::TooLong => write!(
-                f,
-                "the payload and its padding are longer than the {} bytes a push message holds",
-                lunarlight_crypto::MOST_PUSH_BYTES
-            ),
-            Self::Lifetime => {
-                f.write_str("a VAPID token is good for at least a second and at most 24 hours")
-            }
-            Self::Sealing => f.write_str("the payload could not be sealed for the browser"),
-            Self::Signing => f.write_str("the VAPID token could not be signed with the key"),
+            Self::Endpoint => messages::kind_endpoint(MOST_ENDPOINT_BYTES),
+            Self::Subscription => messages::kind_subscription(MOST_SUBSCRIPTION_BYTES),
+            Self::Keys => messages::kind_keys(),
+            Self::Topic => messages::kind_topic(MOST_TOPIC_CHARS),
+            Self::Ttl => messages::kind_ttl(MOST_TTL),
+            Self::TooLong => messages::kind_too_long(MOST_PUSH_BYTES),
+            Self::Lifetime => messages::kind_lifetime(),
+            Self::Sealing => messages::kind_sealing(),
+            Self::Signing => messages::kind_signing(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a request was not written: its [`Kind`], with the key's or the
 /// port's own reason where one of them refused.
@@ -162,18 +146,17 @@ impl Error {
 }
 
 /// The reason, then the key's or the port's own account of it.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(key) = &self.key {
-            write!(f, ": {key}")?;
+impl Error {
+    fn message(&self) -> Message<'_> {
+        match (&self.key, &self.crypto) {
+            (Some(key), _) => messages::because(&self.kind, key),
+            (None, Some(crypto)) => messages::because(&self.kind, crypto),
+            (None, None) => self.kind.message(),
         }
-        if let Some(crypto) = &self.crypto {
-            write!(f, ": {crypto}")?;
-        }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

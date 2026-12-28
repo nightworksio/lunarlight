@@ -448,6 +448,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   and the payload sealed with its push sealer, unless the caller hands in
   its own. It answers the `http` package's request, the sealed body as
   bytes, as the crate answers `Request`.
+- What each refusal says is a message of the crate's catalog, with the key's
+  or the port's own as an argument, and `said()` its id with its arguments.
 
 ## L2 `lunarlight-translate` (Rust only)
 

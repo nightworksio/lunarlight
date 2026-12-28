@@ -63,6 +63,9 @@
 mod answer;
 mod endpoint;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod message;
 #[cfg(feature = "problem")]
 mod problem;
@@ -77,3 +80,12 @@ pub use error::{Error, Kind};
 pub use message::{MOST_TOPIC_CHARS, MOST_TTL, Message, Topic, Urgency};
 pub use send::{MOST_ANSWER_BYTES, Sender};
 pub use subscription::{MOST_SUBSCRIPTION_BYTES, Subscription};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// push was not written into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

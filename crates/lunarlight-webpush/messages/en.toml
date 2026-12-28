@@ -1,0 +1,129 @@
+# Why a push was not written. A push is a message a site sends to a browser that
+# subscribed to it, through the push service of whoever makes the browser. A
+# subscription is what the browser gave the site for it: the endpoint, an
+# address at the push service, and two keys, p256dh and auth, to seal with.
+
+[kind.endpoint]
+note = "The endpoint is the address at a push service a message for one browser is sent to."
+message = "the endpoint is not an https URL with a host, no login and no fragment, of at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.subscription]
+note = "A subscription is what a browser gave a site to push to it. `p256dh` and `auth` are names in it and stay as they are."
+message = "the subscription is not a JSON object of at most {$most :integer useGrouping=never} bytes with an endpoint and the keys p256dh and auth as text"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.keys]
+note = "`p256dh` and `auth` are the names of two keys a browser gave a site to push to it, and stay as they are."
+message = "the browser's p256dh or auth cannot be read"
+
+[kind.topic]
+note = "A topic is a name for a message, so that a newer one of the same name takes its place."
+message = "a topic is 1 to {$most :integer useGrouping=never} letters, digits, - and _"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.ttl]
+note = "A push service keeps a message for a browser that is not there."
+message = "a push service keeps a message for at most {$most :integer useGrouping=never} seconds"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_long]
+note = "The payload is what a message says, and its padding what is added to hide how long that is."
+message = "the payload and its padding are longer than the {$most :integer useGrouping=never} bytes a push message holds"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.lifetime]
+note = "VAPID is the way a site says to a push service who it is, by a token it signs."
+message = "a VAPID token is good for at least a second and at most 24 hours"
+
+[kind.sealing]
+note = "The payload is what a message says. To seal it is to encrypt it, so that the browser alone reads it."
+message = "the payload could not be sealed for the browser"
+
+[kind.signing]
+note = "VAPID is the way a site says to a push service who it is, by a token it signs."
+message = "the VAPID token could not be signed with the key"
+
+[because]
+note = "What is one of the messages under `kind`. The reason is a message of its own, which says why a key was refused."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unsent]
+note = "A push service sends a site's messages on to a browser."
+message = "Nothing was sent to the push service."
+
+[explained.endpoint.what]
+note = "The endpoint is the address at a push service a message for one browser is sent to."
+message = "The subscription's endpoint is not a push service's URL."
+
+[explained.endpoint.todo]
+note = "A subscription is what a browser gave a site to push to it, and the endpoint the address in it."
+message = "Drop the subscription, and ask the browser to subscribe again: a push service's endpoint is an https URL with a host and no login."
+
+[explained.subscription.what]
+note = "A subscription is what a browser gave a site to push to it."
+message = "The subscription is not one a browser writes."
+
+[explained.subscription.todo]
+note = "`PushSubscription.toJSON()` is what a page calls for the subscription of a browser. That and `p256dh` and `auth` stay as they are."
+message = "Store what the browser's PushSubscription.toJSON() wrote, whole: its endpoint and its keys p256dh and auth."
+
+[explained.keys.what]
+note = "A subscription is what a browser gave a site to push to it."
+message = "The subscription's keys cannot be read."
+
+[explained.keys.todo]
+note = "A subscription is what a browser gave a site to push to it. `p256dh` and `auth` are names in it, and base64url a way to write bytes as text."
+message = "Drop the subscription, and ask the browser to subscribe again; store its keys p256dh and auth as it wrote them, in base64url."
+
+[explained.topic.what]
+note = "A topic is a name for a message, so that a newer one of the same name takes its place."
+message = "The topic is not one a push service takes."
+
+[explained.topic.todo]
+note = "A topic is a name for a message, so that a newer one of the same name takes its place."
+message = "Name the topic with 1 to 32 letters, digits, - and _."
+
+[explained.ttl.what]
+note = "A push service keeps a message for a browser that is not there."
+message = "The message is asked to be kept longer than a push service reads."
+
+[explained.ttl.todo]
+note = "TTL is the name of the header that says how long a message is kept, and stays as it is."
+message = "Ask for a TTL of at most 2147483648 seconds; a push service keeps a message for weeks at most whatever it is asked."
+
+[explained.too_long.what]
+note = "A push is a message sent to a browser."
+message = "The message is too long for one push."
+
+[explained.too_long.todo]
+note = "Padding is what is added to a message to hide how long it is. A service worker is the part of a site a browser runs when a message arrives."
+message = "Send less in the message, or less padding, and have the service worker fetch the rest when it arrives."
+
+[explained.lifetime.what]
+note = "VAPID is the way a site says to a push service who it is, by a token it signs."
+message = "The VAPID token would not last as long as a push service allows."
+
+[explained.lifetime.todo]
+note = "It is said of the tokens a site says to a push service by who it is."
+message = "Have each token last at least a second and at most 24 hours; 12 hours is usual."
+
+[explained.sealing.what]
+note = "To seal a message is to encrypt it, so that the browser alone reads it."
+message = "The message could not be sealed for the browser."
+
+[explained.sealing.todo]
+note = "A subscription is what a browser gave a site to push to it, and a host the machine or the platform the program runs on."
+message = "Drop the subscription if its key is refused, and ask the browser to subscribe again; otherwise send from a host that has a source of random bytes."
+
+[explained.signing.what]
+note = "VAPID is the way a site says to a push service who it is, by a token it signs. The application server is the site's."
+message = "The VAPID token could not be signed with the application server's key."
+
+[explained.signing.todo]
+note = "A key is a pair of a private and a public half, and Web Push the name of the standard."
+message = "Give the key with its own public half, as the Web Push library that made it wrote the pair."

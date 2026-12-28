@@ -1,6 +1,7 @@
 use std::error::Error as _;
 
 use lunarlight_crypto::{AgreementPublicKey, Reason};
+use lunarlight_said::Says as _;
 
 use super::*;
 
@@ -23,6 +24,7 @@ fn each_kind_has_its_name_and_says_what_is_wrong() {
         assert_eq!(error.kind(), name);
         assert!(error.to_string().contains(says), "{error}");
         assert_eq!(error.to_string(), kind.to_string());
+        assert_eq!(error.said().id(), format!("webpush.kind.{name}"));
         assert!(error.source().is_none());
         assert_eq!((error.key(), error.crypto()), (None, None));
     }
@@ -39,6 +41,7 @@ fn a_refusal_of_a_key_or_a_port_says_its_own_reason() {
     let refused = CryptoError::Refused { name: None };
     let error = Error::refused(Kind::Signing, refused.clone());
     assert_eq!(error.crypto(), Some(&refused));
+    assert_eq!(error.said().id(), "webpush.because");
     assert_eq!(error.to_string(), format!("{}: {refused}", Kind::Signing));
     assert_eq!(error.source().unwrap().to_string(), refused.to_string());
 }

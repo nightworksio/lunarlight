@@ -2,58 +2,56 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What every refusal means: nothing went to the push service.
-const UNSENT: &str = "Nothing was sent to the push service.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self.reason() {
             Kind::Endpoint => (
-                "The subscription's endpoint is not a push service's URL.",
-                "Drop the subscription, and ask the browser to subscribe again: a push service's endpoint is an https URL with a host and no login.",
+                messages::explained_endpoint_what(),
+                messages::explained_endpoint_todo(),
             ),
             Kind::Subscription => (
-                "The subscription is not one a browser writes.",
-                "Store what the browser's PushSubscription.toJSON() wrote, whole: its endpoint and its keys p256dh and auth.",
+                messages::explained_subscription_what(),
+                messages::explained_subscription_todo(),
             ),
             Kind::Keys => (
-                "The subscription's keys cannot be read.",
-                "Drop the subscription, and ask the browser to subscribe again; store its keys p256dh and auth as it wrote them, in base64url.",
+                messages::explained_keys_what(),
+                messages::explained_keys_todo(),
             ),
             Kind::Topic => (
-                "The topic is not one a push service takes.",
-                "Name the topic with 1 to 32 letters, digits, - and _.",
+                messages::explained_topic_what(),
+                messages::explained_topic_todo(),
             ),
             Kind::Ttl => (
-                "The message is asked to be kept longer than a push service reads.",
-                "Ask for a TTL of at most 2147483648 seconds; a push service keeps a message for weeks at most whatever it is asked.",
+                messages::explained_ttl_what(),
+                messages::explained_ttl_todo(),
             ),
             Kind::TooLong => (
-                "The message is too long for one push.",
-                "Send less in the message, or less padding, and have the service worker fetch the rest when it arrives.",
+                messages::explained_too_long_what(),
+                messages::explained_too_long_todo(),
             ),
             Kind::Lifetime => (
-                "The VAPID token would not last as long as a push service allows.",
-                "Have each token last at least a second and at most 24 hours; 12 hours is usual.",
+                messages::explained_lifetime_what(),
+                messages::explained_lifetime_todo(),
             ),
             Kind::Sealing => (
-                "The message could not be sealed for the browser.",
-                "Drop the subscription if its key is refused, and ask the browser to subscribe again; otherwise send from a host that has a source of random bytes.",
+                messages::explained_sealing_what(),
+                messages::explained_sealing_todo(),
             ),
             Kind::Signing => (
-                "The VAPID token could not be signed with the application server's key.",
-                "Give the key with its own public half, as the Web Push library that made it wrote the pair.",
+                messages::explained_signing_what(),
+                messages::explained_signing_todo(),
             ),
         };
-        Problem::new(code, what, UNSENT, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_unsent(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_crypto::CryptoError;
+    use lunarlight_said::Says as _;
 
     use super::*;
 
@@ -84,10 +82,15 @@ mod tests {
         for (error, todo) in cases {
             let problem = error.explain(UNPUSHED);
             assert_eq!(problem.code(), UNPUSHED);
-            assert_eq!(problem.means(), UNSENT);
+            assert_eq!(problem.means(), "Nothing was sent to the push service.");
             assert_ne!(problem.what(), "");
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(lunarlight_said::Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

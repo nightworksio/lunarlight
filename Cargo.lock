@@ -4732,6 +4732,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde_json",
