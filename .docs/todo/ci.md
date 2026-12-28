@@ -38,6 +38,12 @@ says what holds.
 - [x] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
       `kit.yml`, whose weekly run asks all of it. Ticked once a push that
       changes the kit's paths has passed its calls over.
+- [ ] **Q14.31 A night of fuzzing ends within its time.** (S) Runs 52096686350
+      and 52295255721 were cancelled at the job's limit, which lost the
+      night's corpus and hid a find in `toml_edit`. Six shards run their
+      targets within a deadline, a night that misses one is red, and each
+      step has a time of its own. `test_fuzz.py` fails once a shard has more
+      targets than fit. Ticked once a night has passed on it.
 
 ## For the owner to choose
 

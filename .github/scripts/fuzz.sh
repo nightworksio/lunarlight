@@ -20,6 +20,7 @@
 # unset, which is the machine's own; CI names the day nightly.sh pins.
 #
 # usage: fuzz.sh [<seconds>] [--shard <index>/<count>] [--since <commit>] [--within <seconds>]
+#                [--whole] [--list]
 #   --within is a deadline that many seconds after the script starts, which
 #   building the targets counts against. What is left after the build is
 #   shared among the targets not yet run, each time one is to start: each
@@ -29,6 +30,9 @@
 #   most by `timeout` where the system has it (GNU coreutils; Linux does). A
 #   target the time did not reach is named, and fails nothing: the nightly
 #   run takes every target.
+#   --whole is that nightly run's: each target runs for all of <seconds> or
+#   is not started, and one the deadline did not reach fails the run, since
+#   no later run would take it.
 #   --shard takes the targets whose place in the list, from 0, is index
 #   modulo count. --since takes the targets of what changed since a commit:
 #   a source of a target of its prefix (a module they share among them), a
@@ -37,13 +41,15 @@
 #   (lunarlight-<component>), or, where no crate has that name, of each crate
 #   its source names; fuzz/Cargo.toml and fuzz/Cargo.lock reach every
 #   target. A run that takes no target says so and passes.
+#   --list names the targets the other options choose, one to a line, and
+#   runs none.
 #
 #   fuzz.sh --targets              every target, one to a line
 #   fuzz.sh --changed < paths      the targets the changed paths reach
 #   fuzz.sh --result <status> <kept> < log   what one run came to
-#   fuzz.sh --plan <left> <targets> <seconds>   the seconds the next of
-#     <targets> targets runs for with <left> seconds to the deadline, or 0
-#     where it cannot start
+#   fuzz.sh --plan <left> <targets> <seconds> [whole]   the seconds the next
+#     of <targets> targets runs for with <left> seconds to the deadline, or 0
+#     where it cannot start; `whole` plans it as --whole does
 #   fuzz.sh --most <seconds>        the most a run of <seconds> can take
 #
 # It reads the repository it is in, or the project FUZZ_ROOT names, as
@@ -128,13 +134,17 @@ most() {
 # longer than `seconds`, and no shorter than `fewest` unless `seconds` is;
 # and 0 where a run of that, at the most it can take, would end past the
 # deadline. Each target is planned as it starts, so what the ones before it
-# took is counted.
+# took is counted. A `whole` run shares nothing: `seconds`, or 0.
 plan() {
-  local left="$1" count="$2" seconds="$3" each
-  each=$(((left - slowest) / (count > 0 ? count : 1) - startup))
-  each=$((each < left - startup - slowest ? each : left - startup - slowest))
-  each=$((each < fewest ? fewest : each))
-  each=$((each < seconds ? each : seconds))
+  local left="$1" count="$2" seconds="$3" whole="${4:-}" each
+  if [[ -n "$whole" ]]; then
+    each="$seconds"
+  else
+    each=$(((left - slowest) / (count > 0 ? count : 1) - startup))
+    each=$((each < left - startup - slowest ? each : left - startup - slowest))
+    each=$((each < fewest ? fewest : each))
+    each=$((each < seconds ? each : seconds))
+  fi
   if [[ "$(most "$each")" -gt "$left" ]]; then
     echo 0
   else
@@ -183,7 +193,7 @@ case "${1:-}" in
     exit
     ;;
   --plan)
-    plan "$2" "$3" "$4"
+    plan "$2" "$3" "$4" "${5:-}"
     exit
     ;;
   --most)
@@ -200,6 +210,8 @@ if whole "${1:-}"; then
 fi
 chosen="$(targets)"
 within=""
+whole=""
+list=""
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --shard)
@@ -220,12 +232,25 @@ while [[ "$#" -gt 0 ]]; do
       within="$2"
       shift 2
       ;;
+    --whole)
+      whole=whole
+      shift
+      ;;
+    --list)
+      list=list
+      shift
+      ;;
     *)
       echo "fuzz: there is no option $1" >&2
       exit 2
       ;;
   esac
 done
+
+if [[ -n "$list" ]]; then
+  grep . <<<"$chosen" || true
+  exit 0
+fi
 
 if [[ -z "$(tr -d '[:space:]' <<<"$chosen")" ]]; then
   echo "fuzz: no target was chosen, so nothing was run"
@@ -290,7 +315,7 @@ count="$(grep -c . <<<"$chosen")"
 while IFS= read -r target; do
   each="$seconds"
   if [[ -n "$within" ]]; then
-    each="$(plan "$((within - SECONDS))" "$count" "$seconds")"
+    each="$(plan "$((within - SECONDS))" "$count" "$seconds" "$whole")"
   fi
   count=$((count - 1))
   if [[ "$each" -eq 0 ]]; then
@@ -319,10 +344,17 @@ done <<<"$chosen"
 write_summary
 
 if [[ "${#unreached[@]}" -gt 0 ]]; then
-  echo "::warning::fuzz: the time ran out before ${#unreached[@]} target(s): ${unreached[*]}"
+  level=warning
+  if [[ -n "$whole" ]]; then
+    level=error
+  fi
+  echo "::${level}::fuzz: the time ran out before ${#unreached[@]} target(s): ${unreached[*]}"
 fi
 if [[ "${#failed[@]}" -gt 0 ]]; then
   echo "fuzz: these targets failed:" >&2
   printf '  %s\n' "${failed[@]}" >&2
+  exit 1
+fi
+if [[ -n "$whole" && "${#unreached[@]}" -gt 0 ]]; then
   exit 1
 fi

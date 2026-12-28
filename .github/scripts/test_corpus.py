@@ -1,5 +1,6 @@
-"""corpus.sh fetches each shard's newest corpus a run on main kept, merges
-them, and fails nothing where one cannot be had:
+"""corpus.sh fetches the inputs of the targets it is asked for from each
+shard's newest corpora a run on main kept, merges them, and fails nothing
+where one cannot be had:
 python3 -m unittest discover .github/scripts
 
 `gh` is a stand-in here that answers from files, and the script runs in a
@@ -58,26 +59,52 @@ class Corpus(unittest.TestCase):
             for name, text in files.items():
                 archive.writestr(name, text)
 
-    def run_it(self, shards: str = "2") -> subprocess.CompletedProcess:
+    def run_it(self, shards: str = "2", targets: str = "xml_parse\nyaml_edit\n") -> subprocess.CompletedProcess:
         environment = {**os.environ, "PATH": f"{self.place / 'bin'}:{os.environ['PATH']}",
                        "ANSWERS": str(self.answers), "GITHUB_REPOSITORY": "owner/name", "GH_TOKEN": "none"}
         return subprocess.run(["bash", str(self.place / "repo/.github/scripts/corpus.sh"), shards],
-                              capture_output=True, text=True, env=environment, check=False)
+                              input=targets, capture_output=True, text=True, env=environment, check=False)
 
     def corpus(self) -> dict[str, str]:
         root = self.place / "repo/fuzz/corpus"
         return {str(file.relative_to(root)): file.read_text() for file in sorted(root.rglob("*")) if file.is_file()}
 
     def test_the_shards_newest_corpora_are_merged(self):
-        self.listed(0, artifact(7), artifact(3))
+        self.listed(0, artifact(7), artifact(3), artifact(2))
         self.listed(1, artifact(8))
+        self.listed(2)
         self.kept(7, {"xml_parse/aa": "one", "yaml_edit/bb": "two"})
-        self.kept(3, {"xml_parse/old": "older"})
+        self.kept(3, {"xml_parse/moved": "the night before"})
+        self.kept(2, {"xml_parse/old": "older"})
         self.kept(8, {"yaml_edit/bb": "two", "yaml_edit/cc": "three"})
         run = self.run_it()
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.corpus(), {"xml_parse/aa": "one", "yaml_edit/bb": "two", "yaml_edit/cc": "three"})
-        self.assertIn("corpus: 3 inputs to start from", run.stdout)
+        self.assertEqual(self.corpus(), {"xml_parse/aa": "one", "yaml_edit/bb": "two", "yaml_edit/cc": "three",
+                                         "xml_parse/moved": "the night before"})
+        self.assertNotIn("::warning::", run.stdout)
+        self.assertIn("corpus: 4 inputs to start from", run.stdout)
+
+    def test_only_the_targets_asked_for_are_unpacked(self):
+        self.listed(0, artifact(7))
+        self.listed(1, artifact(8))
+        self.listed(2)
+        self.kept(7, {"xml_parse/aa": "one", "xml_parse_more/bb": "another's"})
+        self.kept(8, {"yaml_edit/cc": "three"})
+        run = self.run_it(targets="xml_parse\n")
+        self.assertEqual(self.corpus(), {"xml_parse/aa": "one"})
+        # An artifact with none of them is no failure.
+        self.assertNotIn("::warning::", run.stdout)
+        run = self.run_it(targets="\n")
+        self.assertEqual((run.returncode, run.stdout), (0, "corpus: no target was named, so nothing is fetched\n"))
+
+    def test_fewer_shards_than_the_nights_before_lose_no_input(self):
+        for shard, name in enumerate(["aa", "bb", "cc", "dd"]):
+            self.listed(shard, artifact(shard + 4))
+            self.kept(shard + 4, {f"xml_parse/{name}": name})
+        self.listed(4)
+        run = self.run_it("2")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(sorted(self.corpus()), [f"xml_parse/{name}" for name in ("aa", "bb", "cc", "dd")])
 
     def test_only_what_a_run_of_this_repository_on_main_kept_is_taken(self):
         self.listed(0, artifact(9, branch="feature"), artifact(8, fork=True), artifact(7, expired=True), artifact(6))
@@ -113,9 +140,10 @@ class Workflow(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
         shards = len(re.search(r"shard: \[([0-9, ]+)\]", workflow).group(1).split(","))
         self.assertIn("          name: fuzz-corpus-${{ matrix.shard }}\n          path: fuzz/corpus\n", workflow)
-        self.assertIn("          SHARDS: ${{ strategy.job-total }}\n        run: .github/scripts/corpus.sh \"$SHARDS\"\n",
-                      workflow)
-        self.assertIn(f"        run: .github/scripts/corpus.sh {shards}\n", workflow)
+        self.assertIn('          .github/scripts/fuzz.sh --shard "${SHARD}/${SHARDS}" --list '
+                      '| .github/scripts/corpus.sh "$SHARDS"\n', workflow)
+        self.assertIn('          .github/scripts/fuzz.sh ${since[@]+"${since[@]}"} --list '
+                      f"| .github/scripts/corpus.sh {shards}\n", workflow)
         self.assertEqual(workflow.count("actions: read"), 2)
         self.assertNotIn("actions/cache", workflow.replace("actions/rust-cache", ""))
 

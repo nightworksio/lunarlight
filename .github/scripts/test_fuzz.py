@@ -3,9 +3,11 @@ python3 -m unittest discover .github/scripts
 
 Running them is fuzz.sh's own run, nightly in fuzz.yml and on a pull
 request and a push for the targets of what it changed."""
+import os
 import pathlib
 import re
 import subprocess
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -228,6 +230,100 @@ class Deadline(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertNotIn("octal", run.stderr)
         self.assertNotIn("value too great", run.stderr)
+
+
+class Whole(unittest.TestCase):
+    """A run where every target runs for all its seconds, or the run fails:
+    fuzz.sh in a project of three targets, whose cargo runs nothing."""
+
+    CARGO = """#!/usr/bin/env bash
+if [[ "$3" == run ]]; then echo "Done 5 runs in 1 second(s)"; fi
+"""
+
+    def ran(self, *arguments: str) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "fuzz").mkdir()
+            (root / "fuzz/Cargo.toml").write_text("".join(f'[[bin]]\nname = "{name}"\n' for name in "abc"))
+            (root / "bin").mkdir()
+            for name, text in (("cargo", self.CARGO), ("rustc", "#!/usr/bin/env bash\necho 'host: here'\n")):
+                (root / "bin" / name).write_text(text)
+                (root / "bin" / name).chmod(0o755)
+            environment = {**os.environ, "FUZZ_ROOT": directory, "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+            environment.pop("GITHUB_STEP_SUMMARY", None)
+            run = subprocess.run(["bash", str(SCRIPT), *arguments], capture_output=True, text=True, check=False,
+                                 env=environment)
+            return run.returncode, run.stdout
+
+    def test_a_target_the_time_did_not_reach_fails_a_whole_run_alone(self):
+        status, said = self.ran("120", "--within", "20", "--whole")
+        self.assertEqual(status, 1)
+        self.assertIn("::error::fuzz: the time ran out before 3 target(s): a b c\n", said)
+        status, said = self.ran("120", "--within", "20")
+        self.assertEqual(status, 0)
+        self.assertIn("::warning::fuzz: the time ran out before 3 target(s): a b c\n", said)
+
+    def test_a_whole_run_that_reaches_every_target_passes(self):
+        status, said = self.ran("120", "--within", "1000", "--whole")
+        self.assertEqual(status, 0, said)
+        self.assertEqual(said.count(" for 120 s\n"), 3)
+
+    def test_a_whole_run_shortens_no_target(self):
+        self.assertLess(plan(most(120), 5, 120), 120)
+        self.assertEqual(asked("--plan", str(most(120)), "5", "120", "whole").stdout, "120\n")
+        self.assertEqual(asked("--plan", str(most(120) - 1), "5", "120", "whole").stdout, "0\n")
+
+    def test_a_list_names_what_the_options_choose_and_runs_none(self):
+        self.assertEqual(self.ran("--shard", "0/2", "--list"), (0, "a\nc\n"))
+        self.assertEqual(self.ran("--shard", "1/2", "--list"), (0, "b\n"))
+        self.assertEqual(self.ran("--shard", "3/4", "--list"), (0, ""))
+
+
+class Night(unittest.TestCase):
+    # What building a shard's targets is given: the slowest shard of run
+    # 52295255721 took under eight minutes.
+    BUILD = 10 * 60
+
+    def setUp(self):
+        workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
+        self.job = workflow.split("\n  fuzz:\n", 1)[1].split("\n  changed:\n", 1)[0]
+        self.shards = len(re.search(r"shard: \[([0-9, ]+)\]", self.job).group(1).split(","))
+        self.seconds, self.within = map(int, re.search(
+            r'fuzz\.sh (\d+) --shard "\$\{SHARD\}/\$\{SHARDS\}" --within (\d+) --whole\n', self.job).groups())
+
+    def test_every_target_is_one_shard_s(self):
+        dealt = [asked("--shard", f"{shard}/{self.shards}", "--list").stdout.split() for shard in range(self.shards)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(fuzz("--targets")))
+
+    def test_every_target_fits_its_shard_for_two_minutes(self):
+        """Fails when a new target no longer fits, before a night does:
+        add a shard to fuzz.yml."""
+        self.assertEqual(self.seconds, 120)
+        start = 10  # fuzz.sh's `startup`, what it plans a start to take
+        for shard in range(self.shards):
+            left = self.within - self.BUILD
+            targets = asked("--shard", f"{shard}/{self.shards}", "--list").stdout.split()
+            for at, target in enumerate(targets):
+                each = asked("--plan", str(left), str(len(targets) - at), str(self.seconds), "whole").stdout
+                self.assertEqual(int(each), self.seconds,
+                                 f"shard {shard} has no time left for {target}: add a shard to fuzz.yml")
+                left -= self.seconds + start
+
+    def test_a_step_that_takes_too_long_fails_before_the_job_is_cancelled(self):
+        """GitHub cancels a job that passes its time, which is no failure
+        and uploads no corpus; a step that passes its own fails."""
+        head, steps = self.job.split("\n    steps:\n", 1)
+        whole = int(re.search(r"(?m)^    timeout-minutes: (\d+)$", head).group(1))
+        limits = []
+        for step in re.split(r"(?m)^      - ", steps)[1:]:
+            with self.subTest(step=step.splitlines()[0]):
+                limit = re.search(r"(?m)^(?:        )?timeout-minutes: (\d+)$", step)
+                self.assertIsNotNone(limit, "the step has no timeout-minutes")
+                limits.append(int(limit.group(1)))
+                if "--within" in step:
+                    self.assertGreater(limits[-1] * 60, self.within)
+        self.assertLess(sum(limits), whole)
+
 
 if __name__ == "__main__":
     unittest.main()

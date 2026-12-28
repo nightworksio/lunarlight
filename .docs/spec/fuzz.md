@@ -1,8 +1,14 @@
 # Lunarlight — specification, the fuzz targets
 
 Part of [SPEC.md](../../SPEC.md), whose section 4 says how the targets
-are run and what counts as a finding. They are the workspace `fuzz/`, and
-this is what each of them holds:
+are run and what counts as a finding. They are the workspace `fuzz/`.
+
+Every night runs each of them for two minutes, dealt over the shards of
+`fuzz.yml`, and is red where one was not reached. `test_fuzz.py` fails once a
+new target no longer fits its shard. Each shard keeps the inputs of its own
+targets for the next night.
+
+This is what each target holds:
 
 - `redact::Stream` against `Redactor::text` wherever the input is cut,
   writing one marker and drawing each from its value, and a scan's places
