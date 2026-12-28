@@ -56,12 +56,13 @@
 //!   "github_owned", "verified", "patterns" }`.
 //! - `ordered_repositories` `{ "organization", "user", "subgroups", "order"
 //!   }`, `order` the name of `RepositoryOrder`, each repository written as
-//!   `repositories` writes one; `custom_properties` `{ "organization",
+//!   `repositories` writes one, and `repositories_by_rest`, the same of the
+//!   forge's REST API, where `order` may be left out; `custom_properties` `{ "organization",
 //!   "user" }`, each written `{ "id", "name", "path", "properties" }`,
 //!   `properties` a list of `{ "name", "values" }`; `relisted_repositories`
 //!   `{ "organization", "user", "validators" }`, the owner's repositories
 //!   asked again by `validators` as `relisted` asks a listing, each written
-//!   by its path.
+//!   by its path, and of its REST API where `rest` is `true`.
 
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
@@ -164,6 +165,8 @@ struct Relist {
     #[serde(flatten)]
     whose: Whose,
     validators: Vec<Given>,
+    #[serde(default)]
+    rest: bool,
 }
 
 #[derive(Deserialize)]
@@ -173,7 +176,7 @@ struct Ordered {
     whose: Whose,
     #[serde(default)]
     subgroups: bool,
-    order: String,
+    order: Option<String>,
 }
 
 /// `value` as the input of the call `name`.
@@ -306,15 +309,24 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
                 let kind = repository.api().namespace(&input::<String>(name, value))?;
                 got(kind, |kind| json!(NamespaceKind::name(*kind)))
             }
-            "ordered_repositories" => {
+            "ordered_repositories" | "repositories_by_rest" => {
                 let ordered: Ordered = input(name, value);
-                let held = ordered.whose.named(repository)?.repositories();
+                let owner = ordered.whose.named(repository)?;
+                let held = if name == "repositories_by_rest" {
+                    owner.repositories_by_rest()
+                } else {
+                    owner.repositories()
+                };
                 let held = if ordered.subgroups {
                     held.with_subgroups()
                 } else {
                     held
                 };
-                listed(held.ordered(order(&ordered.order))?, owned_repository)
+                let held = match &ordered.order {
+                    Some(named) => held.ordered(order(named))?,
+                    None => held,
+                };
+                listed(held, owned_repository)
             }
             "custom_properties" => {
                 let whose: Whose = input(name, value);
@@ -329,7 +341,12 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
                         Validators::given(given.etag.as_deref(), given.last_modified.as_deref())
                     })
                     .collect();
-                let held = relist.whose.named(repository)?.repositories();
+                let owner = relist.whose.named(repository)?;
+                let held = if relist.rest {
+                    owner.repositories_by_rest()
+                } else {
+                    owner.repositories()
+                };
                 relisted(held.relisted(validators)?, |found: &OwnedRepository| {
                     json!(found.path())
                 })

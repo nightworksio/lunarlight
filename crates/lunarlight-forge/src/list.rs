@@ -413,6 +413,18 @@ impl<T> List<T> {
         self
     }
 
+    /// The same listing, its first page asking for `name=value` in place of
+    /// what it asked `name` for.
+    pub(crate) fn asking_anew(mut self, name: &str, value: &str) -> Self {
+        let (path, query) = self.first.split_once('?').unwrap_or((&self.first, ""));
+        let kept: Vec<&str> = query
+            .split('&')
+            .filter(|pair| pair.split_once('=').is_some_and(|(asked, _)| asked != name))
+            .collect();
+        self.first = format!("{path}?{}", kept.join("&"));
+        self.asking(name, value)
+    }
+
     /// The same listing, its GraphQL query asked with `value` as its
     /// variable `name`, where the query names that variable: a listing
     /// whose query does not, or that is no GraphQL connection, is the same

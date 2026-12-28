@@ -1,8 +1,9 @@
 //! The repositories an owner holds: an organization's, a GitLab group's or
 //! a user's, each page of them asked in one query of GitHub's and GitLab's
 //! GraphQL APIs, in the order a caller asks where the forge lists in it,
-//! and listed by Forgejo's REST API, which has no GraphQL; and the custom
-//! properties of a GitHub organization's repositories.
+//! and listed by Forgejo's REST API, which has no GraphQL; the same by every
+//! forge's REST API, for a caller that asks again only what changed; and the
+//! custom properties of a GitHub organization's repositories.
 
 use jiff::Timestamp;
 use lunarlight_http::{Response, Stamped};
@@ -220,6 +221,20 @@ impl RepositoryOrder {
         }
     }
 
+    /// How GitHub's and GitLab's REST APIs are asked for it: by what, and
+    /// which way. None on Forgejo, which is asked for no order.
+    const fn by_rest(self, forge: Forge) -> Option<[(&'static str, &'static str); 2]> {
+        Some(match (forge, self) {
+            (Forge::GitHub, Self::ByName) => [("sort", "full_name"), ("direction", "asc")],
+            (Forge::GitHub, Self::ByCreation) => [("sort", "created"), ("direction", "asc")],
+            (Forge::GitHub, Self::Pushed) => [("sort", "pushed"), ("direction", "desc")],
+            (Forge::GitLab, Self::ByName) => [("order_by", "path"), ("sort", "asc")],
+            (Forge::GitLab, Self::ByCreation) => [("order_by", "id"), ("sort", "asc")],
+            (Forge::GitLab, Self::Pushed) => [("order_by", "last_activity_at"), ("sort", "desc")],
+            (Forge::Forgejo, _) => return None,
+        })
+    }
+
     /// GitHub's `orderBy` of it.
     fn github(self) -> Value {
         let (field, direction) = match self {
@@ -332,9 +347,10 @@ struct LabNode {
     last_activity_at: Option<String>,
 }
 
-/// A repository, as Forgejo's REST API lists an owner's.
+/// A repository, as GitHub's and Forgejo's REST APIs list an owner's: what
+/// GitHub alone names is none on Forgejo.
 #[derive(Deserialize)]
-struct JoRepository {
+struct RestRepository {
     #[serde(deserialize_with = "number")]
     id: u64,
     name: String,
@@ -342,6 +358,7 @@ struct JoRepository {
     #[serde(default, deserialize_with = "filled")]
     description: Option<String>,
     html_url: String,
+    visibility: Option<String>,
     private: Option<bool>,
     #[serde(default)]
     internal: bool,
@@ -352,11 +369,36 @@ struct JoRepository {
     #[serde(default, deserialize_with = "filled")]
     default_branch: Option<String>,
     topics: Option<Vec<String>>,
+    // GitHub names the first and Forgejo the second.
+    is_template: Option<bool>,
     template: Option<bool>,
     #[serde(default, deserialize_with = "filled")]
     language: Option<String>,
     created_at: Option<String>,
     updated_at: Option<String>,
+    pushed_at: Option<String>,
+}
+
+/// A project, as GitLab's REST API lists an owner's.
+#[derive(Deserialize)]
+struct RestProject {
+    #[serde(deserialize_with = "number")]
+    id: u64,
+    path: String,
+    path_with_namespace: String,
+    #[serde(default, deserialize_with = "filled")]
+    description: Option<String>,
+    web_url: String,
+    visibility: Option<String>,
+    #[serde(default)]
+    archived: bool,
+    forked_from_project: Option<IgnoredAny>,
+    #[serde(default, deserialize_with = "filled")]
+    default_branch: Option<String>,
+    topics: Option<Vec<String>>,
+    created_at: Option<String>,
+    updated_at: Option<String>,
+    last_activity_at: Option<String>,
 }
 
 /// A repository as a listing weighs it: by its id alone, as no poll reads
@@ -420,7 +462,7 @@ impl LabNode {
     }
 }
 
-impl JoRepository {
+impl RestRepository {
     fn read(self) -> Result<OwnedRepository, Error> {
         Ok(OwnedRepository {
             id: self.id,
@@ -428,16 +470,44 @@ impl JoRepository {
             path: self.full_name,
             description: self.description,
             url: self.html_url,
-            visibility: Visibility::flagged(self.private, self.internal),
+            visibility: match self.visibility.as_deref() {
+                Some(said) => Visibility::named(said),
+                None => Visibility::flagged(self.private, self.internal),
+            },
             archived: self.archived,
             fork: self.fork,
             default_branch: self.default_branch,
             topics: self.topics.unwrap_or_default(),
-            template: self.template.unwrap_or(false),
+            template: self.is_template.or(self.template).unwrap_or(false),
             language: self.language,
             created: at_any(self.created_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
-            pushed: None,
+            pushed: at_any(self.pushed_at.as_deref())?,
+        })
+    }
+}
+
+impl RestProject {
+    fn read(self) -> Result<OwnedRepository, Error> {
+        Ok(OwnedRepository {
+            id: self.id,
+            name: self.path,
+            path: self.path_with_namespace,
+            description: self.description,
+            url: self.web_url,
+            visibility: self
+                .visibility
+                .as_deref()
+                .map_or(Visibility::Private, Visibility::named),
+            archived: self.archived,
+            fork: self.forked_from_project.is_some(),
+            default_branch: self.default_branch,
+            topics: self.topics.unwrap_or_default(),
+            template: false,
+            language: None,
+            created: at_any(self.created_at.as_deref())?,
+            updated: at_any(self.updated_at.as_deref())?,
+            pushed: at_any(self.last_activity_at.as_deref())?,
         })
     }
 }
@@ -474,12 +544,18 @@ fn connection<N: DeserializeOwned>(
         .and_then(|owner| owner.repositories))
 }
 
-/// The repositories one page of Forgejo's lists, and how many.
-fn listed(_forge: Forge, body: &[u8]) -> Result<(Vec<OwnedRepository>, usize), Error> {
-    let read = json::<Vec<JoRepository>>(body)?
-        .into_iter()
-        .map(JoRepository::read)
-        .collect::<Result<Vec<_>, _>>()?;
+/// The repositories one page of `forge`'s REST API lists, and how many.
+fn listed(forge: Forge, body: &[u8]) -> Result<(Vec<OwnedRepository>, usize), Error> {
+    let read: Vec<OwnedRepository> = match forge {
+        Forge::GitLab => json::<Vec<RestProject>>(body)?
+            .into_iter()
+            .map(RestProject::read)
+            .collect::<Result<_, _>>()?,
+        Forge::GitHub | Forge::Forgejo => json::<Vec<RestRepository>>(body)?
+            .into_iter()
+            .map(RestRepository::read)
+            .collect::<Result<_, _>>()?,
+    };
     let count = read.len();
     Ok((read, count))
 }
@@ -584,7 +660,9 @@ impl Owner {
     /// asked [`with_subgroups`](List::with_subgroups); and Forgejo's
     /// through its REST API, which offers no GraphQL, page by numbered
     /// page, so a caller that kept each page's validators asks it again
-    /// [`relisted`](List::relisted), which GraphQL's listings are not.
+    /// [`relisted`](List::relisted), which GraphQL's listings are not:
+    /// [`repositories_by_rest`](Self::repositories_by_rest) is, on each
+    /// forge.
     #[must_use]
     pub fn repositories(&self) -> List<OwnedRepository> {
         let api = self.api();
@@ -612,12 +690,42 @@ impl Owner {
                 }),
                 page,
             ),
-            Forge::Forgejo => List::of(
-                api,
-                format!("{}/repos?limit={}", self.url(), self.page_size()),
-                listed,
-            ),
+            Forge::Forgejo => self.repositories_by_rest(),
         }
+    }
+
+    /// The flow that lists the repositories it owns through the forge's REST
+    /// API, page by numbered page, each of which a caller asks again by the
+    /// validators it was answered with, [`relisted`](List::relisted): GitHub
+    /// answers `304` to a page that did not change and counts it against no
+    /// rate limit, where each GraphQL query costs points.
+    ///
+    /// It lists what [`repositories`](Self::repositories) lists, GitHub's of
+    /// a user those the user owns and not those shared with them, and
+    /// GitLab's of a group its own projects and not those shared with it.
+    /// GitHub's are by name, GitLab's and Forgejo's the oldest first, orders
+    /// a push does not change, unless it is [`ordered`](List::ordered)
+    /// otherwise.
+    #[must_use]
+    pub fn repositories_by_rest(&self) -> List<OwnedRepository> {
+        let below = match (self.forge(), self.kind()) {
+            (Forge::GitHub, OwnerKind::User) => "repos?type=owner&sort=full_name&direction=asc&",
+            (Forge::GitHub, OwnerKind::Organization) => {
+                "repos?type=all&sort=full_name&direction=asc&"
+            }
+            (Forge::GitLab, OwnerKind::User) => "projects?order_by=id&sort=asc&",
+            (Forge::GitLab, OwnerKind::Organization) => {
+                "projects?with_shared=false&order_by=id&sort=asc&"
+            }
+            (Forge::Forgejo, _) => "repos?",
+        };
+        let first = format!(
+            "{}/{below}{}={}",
+            self.url(),
+            sized(self.forge()),
+            self.page_size()
+        );
+        List::of(self.api(), first, listed)
     }
 
     /// The flow that lists the custom properties of each of its
@@ -649,18 +757,28 @@ impl List<OwnedRepository> {
     /// holds no other owner, so there is nothing below it to list.
     #[must_use]
     pub fn with_subgroups(self) -> Self {
+        if self.forge() == Forge::GitLab && !self.of_graph() {
+            return self.asking_anew("include_subgroups", "true");
+        }
         self.varied("subgroups", Value::Bool(true))
     }
 
     /// The same listing, in the order `order` says: GitHub's by name
     /// unless asked otherwise, GitLab's in its own order, and Forgejo's
-    /// the oldest first, which is the one order it lists them in.
+    /// the oldest first, which is the one order it lists them in. By name,
+    /// GitLab's REST API lists by the last of each path.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the forge lists in no such order:
-    /// GitLab by creation, and Forgejo by name or by push.
+    /// GitLab's GraphQL API by creation, and Forgejo by name or by push.
     pub fn ordered(self, order: RepositoryOrder) -> Result<Self, Error> {
+        if !self.of_graph()
+            && let Some([sort, direction]) = order.by_rest(self.forge())
+        {
+            let held = self.asking_anew(sort.0, sort.1);
+            return Ok(held.asking_anew(direction.0, direction.1));
+        }
         Ok(match (self.forge(), order) {
             (Forge::GitHub, _) => self.varied("order", order.github()),
             (Forge::GitLab, RepositoryOrder::ByName) => self.varied("sort", json!("FULL_PATH_ASC")),
