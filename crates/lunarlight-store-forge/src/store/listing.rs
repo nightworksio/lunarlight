@@ -11,7 +11,8 @@ use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Pair, Stamped, StoreError};
 
-use super::{BranchKv, failed};
+use super::BranchKv;
+use crate::error::store_error;
 use crate::key::{VALUE, directory, goes_on, key_of, part, within};
 use crate::stored::read;
 
@@ -140,7 +141,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         };
         match run(flow, &self.http).await {
             Ok(read) => Ok(read),
-            Err(error) if error.transient() => Err(failed(error)),
+            Err(error) if error.transient() => Err(store_error(error)),
             Err(_) => Ok(none()),
         }
     }
@@ -157,8 +158,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         if self.repository.forge() == Forge::GitHub {
             return Ok(Some(self.branch.clone()));
         }
-        let flow = self.repository.branch(&self.branch).map_err(failed)?;
-        let branch = run(flow, &self.http).await.map_err(failed)?;
+        let flow = self.repository.branch(&self.branch).map_err(store_error)?;
+        let branch = run(flow, &self.http).await.map_err(store_error)?;
         Ok(branch.map(|branch| branch.sha().to_owned()))
     }
 
@@ -174,8 +175,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// Where they are more than are read, or the forge does not answer, or
     /// does not read a tree that is there.
     async fn entries(&self, listing: Result<Confirming, Error>) -> Result<Vec<Entry>, StoreError> {
-        let flow = listing.map_err(failed)?;
-        match run(flow, &self.http).await.map_err(failed)? {
+        let flow = listing.map_err(store_error)?;
+        match run(flow, &self.http).await.map_err(store_error)? {
             Some(listed) if !listed.whole() => Err(StoreError::refused(
                 "the tree below the prefix is longer than is read: raise the API's limits",
             )),

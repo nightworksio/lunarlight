@@ -73,6 +73,10 @@
 //! A write on a branch that is not there is refused, and [`NoBranch`] tells
 //! it from every other refusal.
 //!
+//! What a forge refuses is a [`StoreError`](lunarlight_store::StoreError) by
+//! [`store_error`], which an application that asks the same forge beside its
+//! store words its own refusals by, and the forge's error is its source.
+//!
 //! A caller that kept values in files of its own form moves them in with
 //! [`BranchKv::moving`]: each value is made in the commit that removes its
 //! old files, at most `lunarlight-forge`'s
@@ -116,11 +120,13 @@
 
 #![forbid(unsafe_code)]
 
+mod error;
 mod key;
 mod no_branch;
 mod remembered;
 mod store;
 mod stored;
 
+pub use error::store_error;
 pub use no_branch::NoBranch;
 pub use store::{BranchKv, Listing, Moved, Moving};

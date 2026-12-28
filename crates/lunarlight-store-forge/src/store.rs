@@ -8,6 +8,7 @@ use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
+use crate::error::store_error;
 use crate::key::{mark, path, taken};
 use crate::no_branch::NoBranch;
 use crate::remembered::Remembered;
@@ -128,7 +129,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         http: H,
         random: R,
     ) -> Result<Self, StoreError> {
-        repository.branch(branch).map_err(failed)?;
+        repository.branch(branch).map_err(store_error)?;
         Ok(Self {
             repository,
             branch: branch.to_owned(),
@@ -173,7 +174,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     pub fn making_branch(mut self, change: Change) -> Result<Self, StoreError> {
         self.repository
             .create_orphan_branch(&self.branch, &change)
-            .map_err(failed)?;
+            .map_err(store_error)?;
         apart(&self.root, &change)?;
         self.making = Some(change);
         Ok(self)
@@ -192,7 +193,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     pub fn below(mut self, directory: &str) -> Result<Self, StoreError> {
         self.repository
             .tree(&self.branch, Some(directory))
-            .map_err(failed)?;
+            .map_err(store_error)?;
         if let Some(change) = &self.making {
             apart(directory, change)?;
         }
@@ -269,7 +270,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         reference: &str,
         path: &str,
     ) -> Result<Option<(Stamped, Revision)>, StoreError> {
-        let flow = self.repository.file(reference, path).map_err(failed)?;
+        let flow = self.repository.file(reference, path).map_err(store_error)?;
         let file = match run(flow, &self.http).await {
             Ok(Some(file)) => file,
             Ok(None) => return Ok(None),
@@ -277,7 +278,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 return Err(match error.reason() {
                     Kind::NotAFile => foreign(),
                     Kind::TooLong => too_long(),
-                    _ => failed(error),
+                    _ => store_error(error),
                 });
             }
         };
@@ -299,8 +300,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         if let Some(change) = &self.making {
             self.made(change).await?;
         } else {
-            let flow = self.repository.branch(&self.branch).map_err(failed)?;
-            if run(flow, &self.http).await.map_err(failed)?.is_none() {
+            let flow = self.repository.branch(&self.branch).map_err(store_error)?;
+            if run(flow, &self.http).await.map_err(store_error)?.is_none() {
                 return Err(NoBranch::refused());
             }
         }
@@ -323,7 +324,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let flow = self
             .repository
             .ensure_orphan_branch(&self.branch, change)
-            .map_err(failed)?;
+            .map_err(store_error)?;
         match run(flow, &self.http).await {
             Ok(_) => Ok(()),
             Err(error) if matches!(error.reason(), Kind::Conflict) => {
@@ -331,7 +332,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                     "another made the store's branch, which is not read there yet: {error}"
                 )))
             }
-            Err(error) => Err(failed(error)),
+            Err(error) => Err(store_error(error)),
         }
     }
 
@@ -399,7 +400,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let flow: Committing = self
             .repository
             .commit_files(&self.branch, change)
-            .map_err(failed)?;
+            .map_err(store_error)?;
         self.answered(run(flow, &self.http).await)
     }
 
@@ -412,7 +413,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 self.found.store(false, Ordering::Release);
                 Ok(None)
             }
-            Err(error) => Err(failed(error)),
+            Err(error) => Err(store_error(error)),
         }
     }
 
@@ -599,18 +600,3 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         Ok(written.chain(standing.others).collect())
     }
 }
-
-/// What the store says of what the forge answered: unavailable where it may
-/// answer otherwise later, as where nothing answered, its rate limit was
-/// reached or it failed itself, and refused where it would refuse again, as
-/// where a request was refused or no client sends it.
-fn failed(error: Error) -> StoreError {
-    if error.transient() {
-        StoreError::unavailable(error)
-    } else {
-        StoreError::refused(error)
-    }
-}
-
-#[cfg(test)]
-mod tests;

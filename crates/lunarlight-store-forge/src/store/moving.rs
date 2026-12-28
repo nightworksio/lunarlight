@@ -11,7 +11,8 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Pair, Stamped, StoreError, Versionstamp};
 
 use super::listing::{self, Found, Listed};
-use super::{BranchKv, conflicting, failed};
+use super::{BranchKv, conflicting};
+use crate::error::store_error;
 use crate::key::{path, taken};
 use crate::stored::{drawn, written};
 
@@ -283,7 +284,9 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 return Err(StoreError::refused("a key is moved to twice"));
             }
             for (path, _) in old {
-                self.repository.file(&self.branch, path).map_err(failed)?;
+                self.repository
+                    .file(&self.branch, path)
+                    .map_err(store_error)?;
                 if taken(&self.root, path) {
                     return Err(StoreError::refused(
                         "an old file is at a path the store keeps for its own",
@@ -343,13 +346,13 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             let file = self
                 .repository
                 .file(at.unwrap_or(&self.branch), &path)
-                .map_err(failed)?;
+                .map_err(store_error)?;
             // What is there and is not read as a file was written since: it
             // stands, and the commit that removes it is refused.
             let stands = match run(file, &self.http).await {
                 Ok(file) => file.is_some(),
                 Err(error) if matches!(error.reason(), Kind::NotAFile | Kind::TooLong) => true,
-                Err(error) => return Err(failed(error)),
+                Err(error) => return Err(store_error(error)),
             };
             if stands {
                 left.push((path, revision));
@@ -462,7 +465,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let flow = self
             .repository
             .commit_files_from(&self.branch, change, &last)
-            .map_err(failed)?;
+            .map_err(store_error)?;
         self.answered(run(flow, &self.http).await)
     }
 }
