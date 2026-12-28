@@ -12,7 +12,7 @@ what the platform has. The application names none of it.
 | Cloudflare Workers, `moth-workers` | D1, a Durable Object | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | Spin, `moth-spin` | Spin's key-value store | Spin's SQLite, or Postgres | a table, polled at each cron tick | Spin's cron trigger | no |
 | Fastly Compute, `moth-fastly` | a Fastly KV store, not for sign-in | none | [one it keeps itself](queues.md#a-queue-without-a-database) | none | no |
-| AWS Lambda, `moth-lambda` | DynamoDB | none | SQS | an EventBridge rule | no |
+| AWS Lambda, `moth-lambda` | DynamoDB | none | SQS | an EventBridge rule or schedule | no |
 
 What a host does not have fails the build, not the first request. An
 application that asks for a SQL database on Fastly does not compile there,
@@ -350,6 +350,10 @@ fn main() {
 Fastly KV store may answer a read with what was there before the last write,
 so a person who signed out could still be let in. Keep pages and settings in
 it, and no session.
+
+[Sign-in with no store](sign-in.md#with-no-store) keeps the session in its
+cookie. Nothing can end such a session before its time is up, so read what that
+costs first.
 
 Sessions fit in a DynamoDB table that every host reaches in one region, through
 [`lunarlight-store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md)

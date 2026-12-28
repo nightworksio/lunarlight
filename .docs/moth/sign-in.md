@@ -558,6 +558,74 @@ Whose account it is, is yours to find by the ID token's issuer and subject.
 Call `Sessions::proving` for it, and begin the session, or the second factor,
 for what its `held()` answers.
 
+### With no store
+
+`Provider` keeps a sign-in in a store that is `Current`. Where you have none,
+wrap it in a `ReplayableProvider`, which seals the state, the PKCE verifier and
+the nonce in the browser's cookie under your key:
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/irrevocable.rs -->
+
+```rust
+/// The browser sent to the provider.
+async fn begin(door: Arc<Door>) -> Result<Redirect, AuthRefusal> {
+    let begun = door
+        .provider
+        .begin(&door.sealer, &door.random, &door.clock)
+        .await?;
+    Ok(Redirect::from(begun))
+}
+```
+
+The browser comes back, and its session is begun in a cookie of its own:
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/irrevocable.rs -->
+
+```rust
+/// The browser back from it, and signed in.
+async fn signed_in(door: Arc<Door>, callback: Callback) -> Result<Response, AuthRefusal> {
+    let (sealer, clock, keys) = (&door.sealer, &door.clock, JwkSet::default());
+    let finished = door
+        .provider
+        .finish(sealer, &door.http, sealer, clock, &callback, &keys)
+        .await?;
+    // Whose the token is, and what they may see, is asked of the provider's
+    // API here, once: the cookie holds the answer for as long as it lasts.
+    let may_see = Secret::new("notes,tasks".to_owned());
+    let started = door
+        .sessions
+        .start(sealer, &door.random, clock, "ada", Some(&may_see))
+        .await?;
+    let mut response = Response::new(b"signed in".to_vec());
+    started.set(&mut response)?;
+    set_cookie(&mut response, finished.cleared())?;
+    Ok(response)
+}
+```
+
+| | Over a store | Without one |
+|---|---|---|
+| another browser finishes it | refused | refused |
+| the state, the verifier and the nonce | held to | held to |
+| it lasts | ten minutes, or what you say | the same |
+| the answer sent twice | refused at once | the provider is asked, and refuses the code |
+| a device's page that asks too soon | told to wait | told by its cookie; an older cookie asks again |
+| one session ended | yes | no: only its time or a new key |
+| a second factor | asked for | not known of: ask before you `start` a session |
+
+What the person may see is as it was at their sign-in, until the session's time
+is up. So keep that short where rights change. What you add counts for the
+cookie, which holds some 2,700 bytes of yours. One too long for a browser is
+refused `overfull`, as a browser drops it in silence.
+
+`begin_device` and `poll_device` are there too. While the person has not
+answered, `poll_device` hands you a cookie: set it with `set_cookie`, as it says
+when the provider may be asked next.
+
+To replace the key, name the old one with `CookieKeys::sealed_before` for as
+long as a session lasts, and then take it out. If the old key leaked, do not
+name it: whoever has it writes a session of anybody.
+
 ## A second factor
 
 `SecondFactor` asks for a code of an authenticator app (TOTP, RFC 6238),

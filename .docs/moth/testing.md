@@ -198,8 +198,37 @@ features, is the one application every host is held to. The suite in `vectors/mo
 runs it in `TestHost` and inside each real host: hyper, workerd, Spin,
 Viceroy and the Lambda runtime emulator.
 
-A host of your own passes the same suite: run the application of
-`conformance` in it, and answer the cases.
+A host of your own passes the same suite, from a repository of its own too. Its
+test builds the application of `conformance`, and hands its script
+`conformance::SUITE`, the path of the script that asks the cases:
+
+<!-- from: crates/lunarlight-moth/src/conformance.rs -->
+
+```js
+// tests/conformance.mjs, run as `node conformance.mjs "$SUITE"`
+const suite = await import(pathToFileURL(process.argv[2]));
+const send = suite.overHttp(port);
+await suite.listening(send);
+suite.said(await suite.conform(send, { clients: false, leave: false }));
+```
+
+`conforms_in_node!` of `lunarlight-testkit` runs such a script within a limit
+of time and reads what it said. Take the crates from the repository, by `git` or
+by a path, as the cases are the repository's.
+
+| Pass | Where your host |
+|---|---|
+| `unwinds: false` | ends with a panic |
+| `packs: false` | has a platform that packs its answers |
+| `streams: false` | hands over a request or an answer whole |
+| `files: false` | gives its application no files |
+| `clients: false` | is told no client's address, as `wasmtime serve` is not |
+| `leave: false` | cannot let go of a client that takes nothing; otherwise what `leaving` makes |
+
+A host told no address is asked what it answers without one. No `Peer` is
+there, a `Forwarded` is not believed, a rate limit by the client holds nobody,
+and an `Idempotency-Key` kept by the client is refused. Hold both by another
+subject there, such as an account.
 
 The specification is [moth.md](../spec/moth.md#testing), and
 [moth-requests.md](../spec/moth-requests.md#a-tests-requests) for a

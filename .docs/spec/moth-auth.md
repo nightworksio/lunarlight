@@ -23,6 +23,10 @@ of a handler.
   whether a token's subject was signed out since it was issued.
   `AppAuth::bearers_outliving_resets` admits tokens without the store,
   each until it expires, for tokens of no account with a password.
+- **Sessions with no store.** `AppAuth::irrevocable_sessions` admits the
+  sessions of `signin`'s `IrrevocableSessions`, opened through a `Sealer`, for
+  the same `Session`, `MaybeSession` and `SameOrigin`. It is the same admission
+  as `AppAuth::sessions`: of the two the later call holds.
 - **Whom a bearer token is for.** `Bearers::issuer` and
   `Bearers::audience` hold a token's `iss` and `aud` to what the
   application names (RFC 8725, sections 3.8 and 3.9). With no audience

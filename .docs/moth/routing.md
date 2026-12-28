@@ -615,6 +615,18 @@ the work by the job's name and `fired.due()` where it is to be done once.
 [What each host does](../spec/moth-hosts.md#when-a-job-is-missed) with a run
 that lasts too long, or an instant it slept through, is in the specification.
 
+On Workers a deployment may choose a job's hour itself. `Worker::cron` names the
+job that a trigger under `triggers.crons` fires, by the text it is written with:
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
+```
+
+That trigger fires that job alone, and the one of every minute passes it over.
+On Lambda, a rule or a schedule of the job's name in EventBridge fires it.
+
 ## Health
 
 `App::liveness` says the process answers. `App::readiness` asks the

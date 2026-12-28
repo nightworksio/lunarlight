@@ -854,6 +854,15 @@ own tests, and one script asks them of each real host over HTTP, of Lambda
 as an HTTP API's events through its runtime interface emulator, with its
 store in `DynamoDB` Local.
 
+A case names what it `needs` of a host, and a host that lacks it is not asked:
+to unwind, to pack, to stream, to serve files, to leave a client, or to be told
+a client's address. `conformance::SUITE` is where the script is, for a host of
+another repository.
+
+The cases of `hosts/unaddressed/` are for a host that is told no address. No
+`Peer` is beside a request, a `Forwarded` is believed of nobody, a rate limit
+by the client holds nobody, and a key kept by the client is refused.
+
 ## Quality
 
 Moth is held to the kit's whole bar (SPEC 4): every line covered, no

@@ -17,6 +17,7 @@ defaults off.
 | Part | What it is | Built on |
 |---|---|---|
 | `Sessions` | a session in a `__Host-session` cookie, kept in the store under the SHA-256 of its id | `session`, `store`, `http` |
+| `IrrevocableSessions` | a session its own cookie holds, sealed, for an application with no store that is `Current`; it cannot be ended | `crypto`'s sealing, `session` |
 | `Csrf` | a request that changes something comes from your own pages | `session`, `http` |
 | `Bearers` | bearer tokens made for a purpose under your keys, each held to its subject's sessions | `token`, `store` |
 | `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
@@ -25,6 +26,7 @@ defaults off.
 | `AccessKeys` | keys people make, with scopes and an expiry, listed and revoked | `store`, `oauth`'s challenge |
 | `Policy`, `Allowed` | who may do what to which thing, asked in a handler | |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
+| `ReplayableProvider` | the same with nothing in a store, a sign-in sealed in the browser's cookie | `oauth`, `crypto`'s sealing |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
 
 ## Mounted in an application
@@ -196,6 +198,43 @@ async fn whoami(bearer: Bearer) -> String {
     bearer.subject().unwrap_or_default().to_owned()
 }
 ```
+
+## With no store
+
+A store has to answer what was last written, or whoever signed out is let in
+for a while. A Fastly KV store and a branch of a repository do not promise it,
+so `sessions` does not compile over them.
+
+`irrevocable_sessions` asks no store anything. The session is sealed in its
+cookie under your key, and a handler takes the same `Session`, `MaybeSession`
+and `SameOrigin`:
+
+<!-- from: crates/lunarlight-moth-auth/src/app.rs -->
+
+```rust
+let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
+let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
+let app = App::new(())
+    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), FakeClock::default())
+    .get("/me", |session: Session| async move {
+        session.subject().to_owned()
+    })?;
+```
+
+**Nobody can end one of these sessions.** It is what the name says, and it is
+the price of having no store:
+
+- A sign-out takes the cookie out of the browser. A copy of it signs in until
+  its time is up.
+- An account that is closed keeps the sessions it has.
+- Replacing the key ends every session of everybody at once, and there is no
+  smaller step.
+
+So a session of these lasts an hour unless you say, and a day at most. Take
+`sessions` where your host has a store it takes.
+
+What you have to know of a person at each request goes into the cookie too, as
+[sign-in with no store](sign-in.md#with-no-store) shows.
 
 ## Signing a person in
 
@@ -405,6 +444,9 @@ of your own that a handler makes with `Allowed::of`.
   new tokens refused for that long after a reset. One that is ahead has
   a token minted that long before a reset taken. A token minted in the
   second of the reset is refused: mint one a second later.
+- **A session without a store is asked for by name.**
+  `AppAuth::irrevocable_sessions` reads none, and nothing ends one of its
+  sessions but its time or a new key.
 - **A half sign-in opens nothing.** It has a cookie of its own, ends in
   minutes, and is never the session that follows it. A password reset ends
   both, even one that comes while a code is judged.
@@ -415,7 +457,9 @@ of your own that a handler makes with `Allowed::of`.
 - **What a flow needs is kept server-side.** A provider's state, PKCE
   verifier and nonce, and a passkey's challenge, are kept in the store
   under a random token, and answered once: a replayed answer finds
-  nothing.
+  nothing. A `ReplayableProvider` seals the first three in the browser's
+  cookie instead, bound to the browser all the same, and leaves it to the
+  provider to refuse a code that was redeemed.
 - **A password's answer says no more than its asker may know.** Signing
   in, asking for an account and asking for a reset each answer alike
   whether the address has an account or not.

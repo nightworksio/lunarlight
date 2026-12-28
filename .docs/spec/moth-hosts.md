@@ -9,7 +9,7 @@ is made of; this part says each host it runs on, and what each gives it.
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | no |
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | one it keeps in its store, polled after each answer | none | no |
-| AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
+| AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule or schedule | no |
 
 A host answers a request itself only where the application cannot, and
 answers each such case alike, with its status alone, as the core's
@@ -358,6 +358,11 @@ runtime and the kit's Workers adapters.
   firing before it and no later than its own instant, each for the
   instant it was due at. A firing whose jobs did not all run throws, the
   jobs named by their names alone.
+- **A trigger of a job's own.** `Worker::cron` names the job a trigger fires
+  by the text the deployment writes the trigger with. That trigger runs that
+  job for its own instant, and the trigger of the rest passes the job over,
+  so no job is run by two. A name that is no job's, or that has a trigger
+  already, is refused as the Worker is built.
 - **Queues.** Each message of a batch is handed to the consumer of its
   queue. One done is acknowledged; one tried again is retried with its
   wait as its delay, in whole seconds, rounded up; one set aside is sent
@@ -635,6 +640,10 @@ Lambda's runtime API as values over any client.
   after a prefix, for the instant the rule's event says it fired at. A
   job that fails fails its invocation as `Moth.JobFailed`, which Lambda
   tries again; a rule that names no job fails as `Moth.UnknownJob`.
+- **Scheduler's schedules.** A job is fired alike by the schedule of its name
+  in EventBridge Scheduler, whichever group it is in, by the event Scheduler
+  sends where its target names no input: one from `aws.scheduler`. One that
+  names an input sends that instead, which is no scheduled event.
 - **What it gives.** `store-dynamodb`'s store in a table, SQS as
   `queue`'s sender, the files port in an S3 bucket through
   `files-s3`, each directory a marker, `egress-reqwest`'s client, the

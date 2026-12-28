@@ -298,6 +298,35 @@ nothing prints one.
   slow down or is busy; its answer, a token or a refusal, takes the flow.
   A page claims its turn in the store before it asks, so that of two
   that ask at once only one asks the provider.
+- **A sign-in with no store.** `ReplayableProvider` wraps a `Provider` and
+  asks a `Sealer` where that asks a store. What the store would keep, with the
+  second it ends at, is sealed in the flow's cookie, for a purpose of its own
+  and bound to the cookie's name, the client, both endpoints and the redirect
+  URI, so a sign-in begun at one provider is `no_flow` at another.
+- **Read and not taken.** Such a sign-in is judged as one in a store is, but
+  stays: an answer sent again is sent to the provider again, which refuses a
+  code it redeemed.
+- **A device's sign-in with no store.** Its cookie holds the device code, the
+  interval and when the provider may next be asked, and is written again each
+  time it was, its end as it was. A page that asks too soon is told to wait and
+  handed no cookie. One that sends an older cookie asks sooner: the provider's
+  `slow_down` is what holds it.
+- **Sessions with no store.** `IrrevocableSessions` seals a session, its
+  subject, its form's token, its times and what the application adds, in the
+  cookie `__Host-session`, bound to that name. It lasts an hour unless the
+  application says, a day at most, from its sign-in, and has no idle time. It
+  ends at the sooner of the time it was begun for and the one that is set as it
+  is read; one that says it was begun more than a minute ahead is `no_session`.
+- **What such a session is not.** Nothing ends one: `cleared` takes the cookie
+  from the browser alone. `Sessions::end`, `rotate`, `end_others` and `stands`
+  refuse one as a `setting`, and so does an access key made in it, since an
+  answer that it was ended would be believed.
+- **The keys of cookies.** `CookieKeys` holds a key of 32 bytes or more and
+  those before it, which open and never seal. Replacing the key with none named
+  before it ends every session and sign-in at once.
+- **A cookie too long.** One past 4,096 bytes, its name and its attributes
+  counted, is `overfull`, `500`, and not set. A value longer than that is
+  `no_session` or `no_flow` and is not decoded.
 - **Revocation.** A token the application keeps, such as a refresh token,
   is revoked at the provider as the person signs out (RFC 7009).
 - **Passkeys.** Each ceremony of `webauthn`'s, a registration or a
