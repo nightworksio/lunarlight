@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/github-organization-repositories-by-rest",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories_by_rest": {
+        "organization": "acme",
+        "subgroups": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/orgs/acme/repos?type=all&sort=full_name&direction=asc&per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

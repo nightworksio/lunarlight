@@ -1,0 +1,82 @@
+{
+  "component": "forge",
+  "case": "pages/github-repositories-by-rest",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories_by_rest": {
+        "organization": "octocat"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1296269, \"name\": \"Hello-World\", \"full_name\": \"octocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/octocat/Hello-World\", \"description\": \"This your first repo!\", \"fork\": false, \"language\": null, \"topics\": [\"octocat\", \"api\"], \"archived\": false, \"visibility\": \"public\", \"default_branch\": \"master\", \"is_template\": true, \"pushed_at\": \"2011-01-26T19:06:43Z\", \"created_at\": \"2011-01-26T19:01:12Z\", \"updated_at\": \"2011-01-26T19:14:43Z\"}, {\"id\": 2, \"name\": \"inner\", \"full_name\": \"octocat/inner\", \"private\": true, \"html_url\": \"https://github.com/octocat/inner\", \"description\": \"\", \"fork\": true, \"language\": \"Rust\", \"archived\": true, \"visibility\": \"internal\", \"default_branch\": \"main\", \"pushed_at\": null}, {\"id\": 3, \"name\": \"old\", \"full_name\": \"octocat/old\", \"private\": true, \"html_url\": \"https://github.com/octocat/old\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1296269,
+          "name": "Hello-World",
+          "path": "octocat/Hello-World",
+          "description": "This your first repo!",
+          "url": "https://github.com/octocat/Hello-World",
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "default_branch": "master",
+          "topics": [
+            "octocat",
+            "api"
+          ],
+          "template": true,
+          "language": null,
+          "created": "2011-01-26T19:01:12Z",
+          "updated": "2011-01-26T19:14:43Z",
+          "pushed": "2011-01-26T19:06:43Z"
+        },
+        {
+          "id": 2,
+          "name": "inner",
+          "path": "octocat/inner",
+          "description": null,
+          "url": "https://github.com/octocat/inner",
+          "visibility": "internal",
+          "archived": true,
+          "fork": true,
+          "default_branch": "main",
+          "topics": [],
+          "template": false,
+          "language": "Rust",
+          "created": null,
+          "updated": null,
+          "pushed": null
+        },
+        {
+          "id": 3,
+          "name": "old",
+          "path": "octocat/old",
+          "description": null,
+          "url": "https://github.com/octocat/old",
+          "visibility": "private",
+          "archived": false,
+          "fork": false,
+          "default_branch": null,
+          "topics": [],
+          "template": false,
+          "language": null,
+          "created": null,
+          "updated": null,
+          "pushed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/octocat/repos?type=all&sort=full_name&direction=asc&per_page=100"
+      ]
+    }
+  }
+}

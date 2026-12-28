@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-repositories-by-rest-pushed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "repositories_by_rest": {
+        "user": "ana",
+        "order": "pushed"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

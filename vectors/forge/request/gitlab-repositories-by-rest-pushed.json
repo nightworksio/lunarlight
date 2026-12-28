@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-repositories-by-rest-pushed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories_by_rest": {
+        "organization": "acme",
+        "subgroups": true,
+        "order": "pushed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme/projects?with_shared=false&per_page=100&include_subgroups=true&order_by=last_activity_at&sort=desc",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

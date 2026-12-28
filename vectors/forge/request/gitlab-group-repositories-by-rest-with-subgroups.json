@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-repositories-by-rest-with-subgroups",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories_by_rest": {
+        "organization": "group/sub",
+        "subgroups": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/group%2Fsub/projects?with_shared=false&order_by=id&sort=asc&per_page=100&include_subgroups=true",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-repository-by-rest-without-web-page",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories_by_rest": {
+        "organization": "diaspora"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 4, \"path\": \"a\", \"path_with_namespace\": \"a/a\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

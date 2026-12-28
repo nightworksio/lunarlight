@@ -1,0 +1,85 @@
+{
+  "component": "forge",
+  "case": "flow/github-repositories-by-rest-relisted-unchanged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "relisted_repositories": {
+        "organization": "acme",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ],
+        "rest": true
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": "unchanged",
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/orgs/acme/repos?type=all&sort=full_name&direction=asc&per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/orgs/acme/repos?type=all&sort=full_name&direction=asc&per_page=100&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

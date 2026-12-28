@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-repositories-by-rest",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories_by_rest": {
+        "user": "ana"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/users/ana/projects?order_by=id&sort=asc&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}
