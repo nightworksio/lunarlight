@@ -51,12 +51,12 @@ impl Explain for Unwritable {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_problem::file::{self, REPAIR, UNREAD};
-
     use super::*;
 
     const REFUSED: &str = "The file asks for something that is never done for a file from elsewhere, so nothing in it was read.";
-    const LARGER: &str = file::larger(Held::Read);
+    const REPAIR: &str = "Check the file at that line, or ask for a copy that is whole.";
+    const UNREAD: &str = "Nothing in the file was read.";
+    const LARGER: &str = "The file is larger in one place than this application reads.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
