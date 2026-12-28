@@ -1,0 +1,33 @@
+{
+  "component": "textmark",
+  "case": "read/an-end-of-another",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7ca\u200c\udb40\udc29\udb40\udc6c\udb40\udc70\udb40\udc69\udb40\udc6a\udb40\udc7cb"
+  },
+  "expect": {
+    "ok": {
+      "plain": "ab",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            60
+          ],
+          "plain": [
+            0,
+            2
+          ],
+          "whole": false
+        }
+      ],
+      "faults": [
+        [
+          "unstarted",
+          32,
+          59
+        ]
+      ]
+    }
+  }
+}

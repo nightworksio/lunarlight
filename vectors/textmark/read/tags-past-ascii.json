@@ -1,0 +1,14 @@
+{
+  "component": "textmark",
+  "case": "read/tags-past-ascii",
+  "input": {
+    "text": "a\udb40\udc01\udb40\udc80b"
+  },
+  "expect": {
+    "ok": {
+      "plain": "a\udb40\udc01\udb40\udc80b",
+      "marks": [],
+      "faults": []
+    }
+  }
+}

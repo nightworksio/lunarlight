@@ -1,0 +1,27 @@
+{
+  "component": "textmark",
+  "case": "read/capitals",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc75\udb40\udc74\udb40\udc68\udb40\udc2e\udb40\udc66\udb40\udc61\udb40\udc69\udb40\udc6c\udb40\udc65\udb40\udc64\udb40\udc64\udb40\udc48\udb40\udc6a\udb40\udc49\udb40\udc7cSIGN IN FAILED\u200c\udb40\udc29\udb40\udc64\udb40\udc48\udb40\udc6a\udb40\udc49\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "SIGN IN FAILED",
+      "marks": [
+        {
+          "name": "auth.failed",
+          "range": [
+            71,
+            85
+          ],
+          "plain": [
+            0,
+            14
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

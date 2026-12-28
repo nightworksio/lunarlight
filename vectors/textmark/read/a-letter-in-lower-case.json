@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/a-letter-in-lower-case",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc5f\udb40\udc6f\udb40\udc62\udb40\udc36\udb40\udc7cb"
+  },
+  "expect": {
+    "ok": {
+      "plain": "b",
+      "marks": [],
+      "faults": [
+        [
+          "changed",
+          0,
+          31
+        ]
+      ]
+    }
+  }
+}

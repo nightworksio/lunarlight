@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/cut-before-a-cancel",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc75\udb40\udc74\udb40\udc7fb"
+  },
+  "expect": {
+    "ok": {
+      "plain": "b",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          0,
+          23
+        ]
+      ]
+    }
+  }
+}

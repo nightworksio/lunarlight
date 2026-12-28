@@ -1,0 +1,21 @@
+{
+  "component": "textmark",
+  "case": "mark/a-part-past-an-empty-one",
+  "input": {
+    "text": "abc",
+    "name": "a",
+    "parts": [
+      [
+        2,
+        2
+      ],
+      [
+        1,
+        3
+      ]
+    ]
+  },
+  "expect": {
+    "error": "part_out_of_place"
+  }
+}

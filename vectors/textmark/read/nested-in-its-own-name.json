@@ -1,0 +1,39 @@
+{
+  "component": "textmark",
+  "case": "read/nested-in-its-own-name",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c1 \u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c2\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c 3\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "1 2 3",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            94
+          ],
+          "plain": [
+            0,
+            5
+          ],
+          "whole": true
+        },
+        {
+          "name": "x",
+          "range": [
+            64,
+            65
+          ],
+          "plain": [
+            2,
+            3
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

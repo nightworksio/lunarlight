@@ -1,0 +1,39 @@
+{
+  "component": "textmark",
+  "case": "read/crossed",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7ca\u200c\udb40\udc28\udb40\udc79\udb40\udc6c\udb40\udc70\udb40\udc69\udb40\udc6a\udb40\udc7cb\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7cc\u200c\udb40\udc29\udb40\udc6c\udb40\udc70\udb40\udc69\udb40\udc6a\udb40\udc7cd"
+  },
+  "expect": {
+    "ok": {
+      "plain": "abcd",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            64
+          ],
+          "plain": [
+            0,
+            2
+          ],
+          "whole": true
+        },
+        {
+          "name": "y",
+          "range": [
+            63,
+            92
+          ],
+          "plain": [
+            1,
+            3
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

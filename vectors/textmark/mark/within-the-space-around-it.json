@@ -1,0 +1,13 @@
+{
+  "component": "textmark",
+  "case": "mark/within-the-space-around-it",
+  "input": {
+    "text": " \n Hello \u00a0",
+    "name": "a.b"
+  },
+  "expect": {
+    "ok": {
+      "marked": " \n \u200c\udb40\udc28\udb40\udc61\udb40\udc2e\udb40\udc62\udb40\udc57\udb40\udc5a\udb40\udc4f\udb40\udc6d\udb40\udc7cHello\u200c\udb40\udc29\udb40\udc57\udb40\udc5a\udb40\udc4f\udb40\udc6d\udb40\udc7c \u00a0"
+    }
+  }
+}

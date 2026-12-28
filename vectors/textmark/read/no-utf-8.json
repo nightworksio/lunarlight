@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/no-utf-8",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc25\udb40\udc46\udb40\udc46\udb40\udc76\udb40\udc4f\udb40\udc7a\udb40\udc72\udb40\udc7cx"
+  },
+  "expect": {
+    "ok": {
+      "plain": "x",
+      "marks": [],
+      "faults": [
+        [
+          "changed",
+          0,
+          39
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "textmark",
+  "case": "read/a-flag-before-one-without-the-joiner",
+  "input": {
+    "text": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7ca\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7fa",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            56,
+            57
+          ],
+          "plain": [
+            28,
+            29
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

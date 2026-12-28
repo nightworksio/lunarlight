@@ -1,0 +1,27 @@
+{
+  "component": "textmark",
+  "case": "read/a-flag-that-is-marked",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc66\udb40\udc6c\udb40\udc61\udb40\udc67\udb40\udc68\udb40\udc64\udb40\udc2d\udb40\udc76\udb40\udc7c\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f\u200c\udb40\udc29\udb40\udc68\udb40\udc64\udb40\udc2d\udb40\udc76\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f",
+      "marks": [
+        {
+          "name": "flag",
+          "range": [
+            43,
+            71
+          ],
+          "plain": [
+            0,
+            28
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

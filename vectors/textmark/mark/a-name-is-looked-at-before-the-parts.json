@@ -1,0 +1,17 @@
+{
+  "component": "textmark",
+  "case": "mark/a-name-is-looked-at-before-the-parts",
+  "input": {
+    "text": "ab",
+    "name": "",
+    "parts": [
+      [
+        2,
+        1
+      ]
+    ]
+  },
+  "expect": {
+    "error": "no_name"
+  }
+}

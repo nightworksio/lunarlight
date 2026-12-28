@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/an-end-alone",
+  "input": {
+    "text": "a\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7cb"
+  },
+  "expect": {
+    "ok": {
+      "plain": "ab",
+      "marks": [],
+      "faults": [
+        [
+          "unstarted",
+          1,
+          28
+        ]
+      ]
+    }
+  }
+}

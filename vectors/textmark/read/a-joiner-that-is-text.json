@@ -1,0 +1,27 @@
+{
+  "component": "textmark",
+  "case": "read/a-joiner-that-is-text",
+  "input": {
+    "text": "a\u200c\u200c\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7cb\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c\u200c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "a\u200c\u200cb\u200c",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            38,
+            39
+          ],
+          "plain": [
+            7,
+            8
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

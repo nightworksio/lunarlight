@@ -1,0 +1,11 @@
+{
+  "component": "textmark",
+  "case": "mark/no-name",
+  "input": {
+    "text": "x",
+    "name": ""
+  },
+  "expect": {
+    "error": "no_name"
+  }
+}

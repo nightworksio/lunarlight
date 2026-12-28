@@ -1,0 +1,25 @@
+{
+  "component": "textmark",
+  "case": "read/cut-at-its-start",
+  "input": {
+    "text": "\udb40\udc68\udb40\udc2e\udb40\udc66\udb40\udc61\udb40\udc69\udb40\udc6c\udb40\udc65\udb40\udc64\udb40\udc64\udb40\udc48\udb40\udc6a\udb40\udc49\udb40\udc7cb\u200c\udb40\udc29\udb40\udc64\udb40\udc48\udb40\udc6a\udb40\udc49\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "b",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          0,
+          52
+        ],
+        [
+          "unstarted",
+          53,
+          80
+        ]
+      ]
+    }
+  }
+}

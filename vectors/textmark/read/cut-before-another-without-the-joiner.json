@@ -1,0 +1,33 @@
+{
+  "component": "textmark",
+  "case": "read/cut-before-another-without-the-joiner",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc75\udb40\udc74\udb40\udc68\udb40\udc2e\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7cb\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "b",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            55,
+            56
+          ],
+          "plain": [
+            0,
+            1
+          ],
+          "whole": true
+        }
+      ],
+      "faults": [
+        [
+          "cut",
+          0,
+          27
+        ]
+      ]
+    }
+  }
+}

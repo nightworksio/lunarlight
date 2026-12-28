@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/cut-before-its-end",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc75\udb40\udc74\udb40\udc68\udb40\udc2e\udb40\udc66\udb40\udc61"
+  },
+  "expect": {
+    "ok": {
+      "plain": "",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          0,
+          35
+        ]
+      ]
+    }
+  }
+}

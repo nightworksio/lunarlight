@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/a-cancel-alone",
+  "input": {
+    "text": "a\udb40\udc7fb\udb40\udc7f\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "a\udb40\udc7fb\udb40\udc7f",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          10,
+          14
+        ]
+      ]
+    }
+  }
+}

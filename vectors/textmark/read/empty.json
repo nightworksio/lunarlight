@@ -1,0 +1,27 @@
+{
+  "component": "textmark",
+  "case": "read/empty",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            31
+          ],
+          "plain": [
+            0,
+            0
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

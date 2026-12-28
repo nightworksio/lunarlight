@@ -1,0 +1,23 @@
+{
+  "component": "textmark",
+  "case": "mark/parts-that-touch",
+  "input": {
+    "text": "ab",
+    "name": "a",
+    "parts": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "marked": "\u200c\udb40\udc28\udb40\udc61\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7ca\u200c\udb40\udc29\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7c\u200c\udb40\udc28\udb40\udc61\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7cb\u200c\udb40\udc29\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7c"
+    }
+  }
+}

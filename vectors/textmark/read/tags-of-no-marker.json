@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/tags-of-no-marker",
+  "input": {
+    "text": "a\udb40\udc61\udb40\udc62\udb40\udc63b"
+  },
+  "expect": {
+    "ok": {
+      "plain": "ab",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          1,
+          13
+        ]
+      ]
+    }
+  }
+}

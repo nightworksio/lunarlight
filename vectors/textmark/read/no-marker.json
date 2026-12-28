@@ -1,0 +1,14 @@
+{
+  "component": "textmark",
+  "case": "read/no-marker",
+  "input": {
+    "text": "Plain \ud83c\udf89 text\u200c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "Plain \ud83c\udf89 text\u200c",
+      "marks": [],
+      "faults": []
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "textmark",
+  "case": "mark/a-part-within-a-character",
+  "input": {
+    "text": "\u00e9",
+    "name": "a",
+    "parts": [
+      [
+        1,
+        2
+      ]
+    ]
+  },
+  "expect": {
+    "error": "part_out_of_place"
+  }
+}

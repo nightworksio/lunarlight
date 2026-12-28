@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/a-letter-changed",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc75\udb40\udc74\udb40\udc68\udb40\udc2e\udb40\udc46\udb40\udc61\udb40\udc69\udb40\udc6c\udb40\udc65\udb40\udc64\udb40\udc64\udb40\udc48\udb40\udc6a\udb40\udc49\udb40\udc7cb"
+  },
+  "expect": {
+    "ok": {
+      "plain": "b",
+      "marks": [],
+      "faults": [
+        [
+          "changed",
+          0,
+          71
+        ]
+      ]
+    }
+  }
+}

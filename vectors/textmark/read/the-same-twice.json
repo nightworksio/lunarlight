@@ -1,0 +1,39 @@
+{
+  "component": "textmark",
+  "case": "read/the-same-twice",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7ca\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c \u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7cb\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "a b",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            32
+          ],
+          "plain": [
+            0,
+            1
+          ],
+          "whole": true
+        },
+        {
+          "name": "x",
+          "range": [
+            91,
+            92
+          ],
+          "plain": [
+            2,
+            3
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

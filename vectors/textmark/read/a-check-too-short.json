@@ -1,0 +1,25 @@
+{
+  "component": "textmark",
+  "case": "read/a-check-too-short",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc61\udb40\udc62\udb40\udc63\udb40\udc7cx\u200c\udb40\udc29\udb40\udc61\udb40\udc62\udb40\udc63\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "x",
+      "marks": [],
+      "faults": [
+        [
+          "changed",
+          0,
+          23
+        ],
+        [
+          "changed",
+          24,
+          47
+        ]
+      ]
+    }
+  }
+}

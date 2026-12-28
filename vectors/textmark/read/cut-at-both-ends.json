@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/cut-at-both-ends",
+  "input": {
+    "text": "a\udb40\udc68\udb40\udc2e\udb40\udc66b"
+  },
+  "expect": {
+    "ok": {
+      "plain": "ab",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          1,
+          13
+        ]
+      ]
+    }
+  }
+}

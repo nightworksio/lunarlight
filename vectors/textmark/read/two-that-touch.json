@@ -1,0 +1,39 @@
+{
+  "component": "textmark",
+  "case": "read/two-that-touch",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7ca\u200c\udb40\udc29\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7c\u200c\udb40\udc28\udb40\udc79\udb40\udc6c\udb40\udc70\udb40\udc69\udb40\udc6a\udb40\udc7cb\u200c\udb40\udc29\udb40\udc6c\udb40\udc70\udb40\udc69\udb40\udc6a\udb40\udc7c"
+  },
+  "expect": {
+    "ok": {
+      "plain": "ab",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            32
+          ],
+          "plain": [
+            0,
+            1
+          ],
+          "whole": true
+        },
+        {
+          "name": "y",
+          "range": [
+            90,
+            91
+          ],
+          "plain": [
+            1,
+            2
+          ],
+          "whole": true
+        }
+      ],
+      "faults": []
+    }
+  }
+}

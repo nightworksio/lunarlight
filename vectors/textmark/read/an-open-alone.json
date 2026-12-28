@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/an-open-alone",
+  "input": {
+    "text": "a\udb40\udc28b"
+  },
+  "expect": {
+    "ok": {
+      "plain": "ab",
+      "marks": [],
+      "faults": [
+        [
+          "cut",
+          1,
+          5
+        ]
+      ]
+    }
+  }
+}

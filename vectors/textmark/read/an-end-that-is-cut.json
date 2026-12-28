@@ -1,0 +1,33 @@
+{
+  "component": "textmark",
+  "case": "read/an-end-that-is-cut",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc78\udb40\udc45\udb40\udc4e\udb40\udc52\udb40\udc59\udb40\udc7ca\u200c\udb40\udc29\udb40\udc45\udb40\udc4e"
+  },
+  "expect": {
+    "ok": {
+      "plain": "a",
+      "marks": [
+        {
+          "name": "x",
+          "range": [
+            31,
+            47
+          ],
+          "plain": [
+            0,
+            1
+          ],
+          "whole": false
+        }
+      ],
+      "faults": [
+        [
+          "cut",
+          32,
+          47
+        ]
+      ]
+    }
+  }
+}

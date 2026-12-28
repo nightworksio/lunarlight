@@ -1,0 +1,14 @@
+{
+  "component": "textmark",
+  "case": "mark/no-parts",
+  "input": {
+    "text": "abc",
+    "name": "a",
+    "parts": []
+  },
+  "expect": {
+    "ok": {
+      "marked": "abc"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/an-escape-of-no-digits",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc25\udb40\udc47\udb40\udc47\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7cx"
+  },
+  "expect": {
+    "ok": {
+      "plain": "x",
+      "marks": [],
+      "faults": [
+        [
+          "changed",
+          0,
+          39
+        ]
+      ]
+    }
+  }
+}

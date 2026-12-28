@@ -1,0 +1,21 @@
+{
+  "component": "textmark",
+  "case": "mark/parts-out-of-order",
+  "input": {
+    "text": "abc",
+    "name": "a",
+    "parts": [
+      [
+        1,
+        2
+      ],
+      [
+        0,
+        1
+      ]
+    ]
+  },
+  "expect": {
+    "error": "part_out_of_place"
+  }
+}

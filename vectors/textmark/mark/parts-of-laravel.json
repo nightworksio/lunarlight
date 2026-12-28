@@ -1,0 +1,27 @@
+{
+  "component": "textmark",
+  "case": "mark/parts-of-laravel",
+  "input": {
+    "text": "{0} None|{1} One|[2,*] Many :n",
+    "name": "n",
+    "parts": [
+      [
+        4,
+        8
+      ],
+      [
+        13,
+        16
+      ],
+      [
+        23,
+        30
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "marked": "{0} \u200c\udb40\udc28\udb40\udc6e\udb40\udc7a\udb40\udc4b\udb40\udc6b\udb40\udc39\udb40\udc7cNone\u200c\udb40\udc29\udb40\udc7a\udb40\udc4b\udb40\udc6b\udb40\udc39\udb40\udc7c|{1} \u200c\udb40\udc28\udb40\udc6e\udb40\udc7a\udb40\udc4b\udb40\udc6b\udb40\udc39\udb40\udc7cOne\u200c\udb40\udc29\udb40\udc7a\udb40\udc4b\udb40\udc6b\udb40\udc39\udb40\udc7c|[2,*] \u200c\udb40\udc28\udb40\udc6e\udb40\udc7a\udb40\udc4b\udb40\udc6b\udb40\udc39\udb40\udc7cMany :n\u200c\udb40\udc29\udb40\udc7a\udb40\udc4b\udb40\udc6b\udb40\udc39\udb40\udc7c"
+    }
+  }
+}

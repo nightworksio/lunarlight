@@ -1,0 +1,19 @@
+{
+  "component": "textmark",
+  "case": "mark/an-empty-part",
+  "input": {
+    "text": "ab",
+    "name": "a",
+    "parts": [
+      [
+        1,
+        1
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "marked": "a\u200c\udb40\udc28\udb40\udc61\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7c\u200c\udb40\udc29\udb40\udc38\udb40\udc6c\udb40\udc63\udb40\udc54\udb40\udc7cb"
+    }
+  }
+}

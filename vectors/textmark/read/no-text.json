@@ -1,0 +1,14 @@
+{
+  "component": "textmark",
+  "case": "read/no-text",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "plain": "",
+      "marks": [],
+      "faults": []
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "textmark",
+  "case": "read/an-escape-in-lower-case",
+  "input": {
+    "text": "\u200c\udb40\udc28\udb40\udc25\udb40\udc63\udb40\udc33\udb40\udc25\udb40\udc61\udb40\udc39\udb40\udc69\udb40\udc74\udb40\udc52\udb40\udc4b\udb40\udc7cx"
+  },
+  "expect": {
+    "ok": {
+      "plain": "x",
+      "marks": [],
+      "faults": [
+        [
+          "changed",
+          0,
+          51
+        ]
+      ]
+    }
+  }
+}
