@@ -61,23 +61,21 @@ A box is ticked once its batch passes.
   - whoever hands over a text or a file: `ident`, `csv`, `statement`,
     `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar` and
     `gzip` have theirs, and so have `crawl`, `hls`, `jsonld` and
-    `exposition`, so every reader's `Refusal` is a message. Left are
-    `version`, `re2`, `promql`, `merge`, `messageformat`, `cassette`,
-    `facts`, `ci` and `sse`, and `ip`, `units`, `textmark` and `cbor`, whose
-    errors explain themselves as no `Problem`;
+    `exposition`, so every reader's `Refusal` is a message. So have
+    `version`, `re2`, `promql`, `merge` and `sse`, and `ip`, `units`,
+    `textmark` and `cbor`, whose errors `problem` explains. Left are
+    `messageformat`, `cassette`, `facts` and `ci`;
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
     `files`, `queue`, `workflow`, `schedule`, `mailer` and `cache` have
     theirs, and so have `egress`, `glob` and `mail`, whose words some of
-    them end an error in, and `tuf` and `typed`;
+    them end an error in, and `tuf` and `typed`. Left are `ask`, `aws`,
+    `browser`, `chat`, `claim`, `daemon`, `doctor`, `forge`, `gateway`,
+    `llm`, `moth-cli`, `native`, `oci`, `pace`, `registry`, `socket`,
+    `trace`, `translate` and `webhook-sender`;
   - whoever builds it stays in English: `codegen`, `arch`, `check`,
     `bundle`, `shots`, `testkit`, `shortcuts`, `parts`, `spa`, `moth-spa`,
     `moth-queue`, `redact`, `clock`, `lock`, `bytes` and
     `crypto-rustcrypto`, whose errors a builder alone reads.
 
-  Left: those of the second, and these, which explain an error in English
-  and are in none of the four: `ask`, `aws`, `browser`, `chat`, `claim`,
-  `daemon`, `doctor`, `forge`, `gateway`, `llm`, `moth-cli`, `native`, `oci`,
-  `pace`, `registry`, `socket`, `trace`, `translate` and `webhook-sender`.
-
-  And the Dutch, which is a draft in every crate
-  until somebody who reads it approves it.
+  Left too is the Dutch, which is a draft in every crate until somebody who
+  reads it approves it.
