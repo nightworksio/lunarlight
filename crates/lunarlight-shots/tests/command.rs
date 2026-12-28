@@ -5,11 +5,10 @@
 
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use lunarlight_testkit::Scratch;
+use lunarlight_testkit::{Program, Scratch};
 
 /// The command run with `arguments`, with `bin` as its PATH and its
 /// temporary files under `temp`, and the rest of this process's
@@ -29,8 +28,7 @@ fn the_command_reads_its_arguments_and_its_path_and_exits_with_its_code() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&temp).unwrap();
     let chrome = bin.join("google-chrome");
-    std::fs::write(&chrome, "#!/bin/sh\nexit 3\n").unwrap();
-    std::fs::set_permissions(&chrome, std::fs::Permissions::from_mode(0o700)).unwrap();
+    Program::written(&chrome, "#!/bin/sh\nexit 3\n").unwrap();
 
     let unasked = ran(&[], &bin, &temp).unwrap();
     assert_eq!(unasked.status.code(), Some(2));

@@ -187,7 +187,7 @@ fn settled(last: &mut Option<Endpoint>, found: Option<Endpoint>) -> Option<Endpo
 pub(crate) mod tests {
     use std::os::unix::fs::PermissionsExt;
 
-    use lunarlight_testkit::Scratch;
+    use lunarlight_testkit::{Program, Scratch};
 
     use super::*;
 
@@ -196,8 +196,7 @@ pub(crate) mod tests {
     pub(crate) fn fake(name: &str, script: &str) -> (Scratch, PathBuf) {
         let home = Scratch::new(name).unwrap();
         let program = home.path().join("google-chrome");
-        std::fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        Program::written(&program, &format!("#!/bin/sh\n{script}\n")).unwrap();
         (home, program)
     }
 

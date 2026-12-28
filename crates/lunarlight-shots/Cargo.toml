@@ -34,8 +34,9 @@ lunarlight-socket.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# A directory of a test's own, and sockets that answer as a test scripted.
-lunarlight-testkit = { workspace = true, features = ["socket"] }
+# A directory of a test's own, a browser that is a script, and sockets that
+# answer as a test scripted.
+lunarlight-testkit = { workspace = true, features = ["program", "socket"] }
 
 [lints]
 workspace = true
