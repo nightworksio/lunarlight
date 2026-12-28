@@ -8,28 +8,28 @@ other package.
 
 A box is ticked once its batch passes.
 
-- [ ] **P9.200 `said`: a message is an id and its arguments.** (agent:
+- [x] **P9.200 `said`: a message is an id and its arguments.** (agent:
       `lunarlight-extractor`, M) A closed set of arguments, each public or
       private, one message within another, the JSON that leaves, and the
       English beside it. No type that holds a credential is an argument.
       The Rust crate, its vectors and the TypeScript twin carry it.
-- [ ] **P9.201 `catalog`: a crate's messages in a file for each
+- [x] **P9.201 `catalog`: a crate's messages in a file for each
       language.** (agent: `lunarlight-extractor`, L) Read within bounds,
       and checked: `MessageFormat` 2, arguments, plurals, ids that are
       retired, and what is stale, missing or a draft.
-- [ ] **P9.202 `catalog`: the code that says the messages in English.**
+- [x] **P9.202 `catalog`: the code that says the messages in English.**
       (agent: `lunarlight-extractor`, M) A Rust module and a TypeScript one,
       which an architecture test holds to the catalog.
-- [ ] **P9.203 `check`: the `messages` tier.** (agent:
+- [x] **P9.203 `check`: the `messages` tier.** (agent:
       `lunarlight-architect`, S) A project's catalogs and the code beside
       them, held by its CI.
-- [ ] **P9.204 The first crates.** (agent: `lunarlight-extractor`, L)
+- [x] **P9.204 The first crates.** (agent: `lunarlight-extractor`, L)
       `locale`, `problem`, `secret`, `webhook` and `moth-auth`'s access
       tokens, with a problem's document holding what its sentences say.
-- [ ] **P9.205 The first crates in Dutch.** (agent:
+- [x] **P9.205 The first crates in Dutch.** (agent:
       `lunarlight-extractor`, S) Written by a machine. Every message is a
       draft until somebody who reads Dutch approves it.
-- [ ] **P9.206 What a language costs a wasm module.** (agent:
+- [x] **P9.206 What a language costs a wasm module.** (agent:
       `lunarlight-architect`, S) `locale-sizes` measures one module for a
       growing list of languages, and what `said` adds to a module that takes
       `secret` alone. One that writes numbers and lists is 130 kB gzipped for
@@ -66,3 +66,6 @@ A box is ticked once its batch passes.
     theirs, and so have `egress`, `glob` and `mail`, whose words some of
     them end an error in, and `tuf` and `typed`;
   - whoever builds it, last: the rest, where English may be enough.
+
+  Left: the last of the four. And the Dutch, which is a draft in every crate
+  until somebody who reads it approves it.

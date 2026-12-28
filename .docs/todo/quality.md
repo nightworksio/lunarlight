@@ -969,9 +969,8 @@ the items they decide.
       M) Batches and Dependabot's updates go to `main`, where `ci`, `php`,
       `python`, `security` and `kit` run on each push, each job held
       against the last commit of `main` it passed, and `red` keeps the
-      `ci-red` issue open while a watched workflow is red there. Until P4.0
-      the PHP packages' mutants and coverage hold no push (nightly in
-      `whole.yml`); `main`'s one ruleset blocks force pushes and deletion.
+      `ci-red` issue open while a watched workflow is red there. `main`'s
+      rulesets ask for `report` and block force pushes and deletion.
       Left: one full pass on `main` before the first version is tagged.
 - [x] **Q14.16 Data lives in one place each tool reads.** (agent:
       `lunarlight-architect`, S) Key material and published vectors live

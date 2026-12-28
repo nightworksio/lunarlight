@@ -6,33 +6,35 @@ says what holds.
 
 ## Built
 
-- [ ] **Q14.17 A pull request's mutants count on the push that lands it.**
+- [x] **Q14.17 A pull request's mutants count on the push that lands it.**
       (M) Run 51991295045 carried 2,154 mutants that pull requests' runs had
       proven. Ticked once a push over a red `main` has taken a proof off.
-- [ ] **Q14.18 One red job on `main` is asked again alone.** (S) Ticked once
+- [x] **Q14.18 One red job on `main` is asked again alone.** (S) Ticked once
       a push after a red one asked that job's suites and no other.
 - [ ] **Q14.19 An advisory is judged by the change.** (M) Run 51979504522.
-      Ticked once a pull request's run has read its base's tree.
-- [ ] **Q14.20 `land.py` lands on a steady `main` alone.** (S) Ticked once it
+      Ticked once a pull request's run has read its base's tree. Left: that
+      run, which takes an advisory in what a pull request leaves alone.
+- [x] **Q14.20 `land.py` lands on a steady `main` alone.** (S) Ticked once it
       has landed one and refused one.
 - [x] **Q14.21 A landed push asks neither fuzzing nor links again.** (S)
       Ticked once one has passed them over.
-- [ ] **Q14.23 A link that dies fails who adds it.** (S) `links.sh --since`
+- [x] **Q14.23 A link that dies fails who adds it.** (S) `links.sh --since`
       asks the links to a host a change adds, and every link to a file. The
       nightly `ci` run asks every link. Ticked once a pull request's `links`
       job has named the links it asked and the night after has asked all.
-- [ ] **Q14.24 An advisory of an action is the night's.** (S)
+- [x] **Q14.24 An advisory of an action is the night's.** (S)
       `kit-zizmor.sh` asks GitHub where a change touches what zizmor reads,
       and on the nightly `ci` run. Ticked once `rust / smoke` has read a
       push offline and the night after has asked GitHub.
 - [ ] **Q14.25 One nightly compiler, pinned.** (S) Miri and the fuzz targets
       build on the day `.github/tools.json` pins (`nightly.sh`), and
       `pins.py` fails once it is six weeks old. Ticked once the nightly `ci`
-      and `fuzz` runs have passed on it.
+      and `fuzz` runs have passed on it. Left: `fuzz`.
 - [ ] **Q14.26 CodeQL's alerts of `main` alone.** (S) Runs 51196090837 and
       51375989101. A push fails for the alerts it opened, and the weekly
       `codeql` run for every one (`codeql.py`). Ticked once a push has been
-      held against the last that passed and the weekly run has passed.
+      held against the last that passed and the weekly run has passed. Left:
+      the weekly run.
 - [x] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
       `kit.yml`, whose weekly run asks all of it. Ticked once a push that
       changes the kit's paths has passed its calls over.

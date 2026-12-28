@@ -293,7 +293,7 @@ reader it matches does (P9.52).
       counts a refusal's line only in the start of the bytes that is text;
       TS's `RefusedOnLine` counts over all the bytes. Change: one way, held
       by a vector each reader's twins run.
-- [ ] **Q23.13 The rest of TS's case folding.** (S) A protocol's ASCII
+- [x] **Q23.13 The rest of TS's case folding.** (S) A protocol's ASCII
       text is folded with bytes' `lower` and `upper`, as Rust folds it,
       and a fold of a language's text says why it is Unicode's. An
       expression with `/iu` names no `s` and no `k`, as it takes `ſ` for
@@ -345,7 +345,7 @@ reader it matches does (P9.52).
       and answer "it conforms" or the failures, written three times.
       Change (the owner, 2026-12-14): one helper in testkit, and every
       example and host test takes it.
-- [ ] **Q23.22 One home for the byte codecs.** (M) `lunarlight-encoding`,
+- [x] **Q23.22 One home for the byte codecs.** (M) `lunarlight-encoding`,
       in the base layer, holds each spelling of base64, hexadecimal and
       percent-encoding as a function of its own name; `crypto` and `http`
       export from it, and every other caller takes it, bcrypt's own

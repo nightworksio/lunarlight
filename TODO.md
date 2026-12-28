@@ -17,12 +17,13 @@ After them, the feature boxes are taken by who can adopt them:
 
 - what a project that adopts from git today asks for first, smaller before
   larger;
-- the release's own work (P4.0 and P4.6) beside them;
+- the release's own work (P4.0) beside them;
 - what a project waiting for the release asks for beside that, so it is
   built by then.
 
 A box no project asks for is ranked among them by its size and worth.
-Later, after all of these: the languages of P6.5 to P6.11.
+Later, after all of these: .NET, Ruby and Elixir (P6.5, P6.6 and P6.8), which
+wait for the owner's word.
 
 Moth (P10) is ranked with the feature boxes by who can adopt it, and the
 boxes of the kit it builds on, P9.74, P9.93, P9.94, P9.96 and P9.97, are
@@ -33,12 +34,7 @@ repository (AGENTS.md).
 
 ---
 
-## Handoff — 2026-12-21
-
-The sweeps by hand on `7266ef51a` found single mutants, each killed by a
-commit of its own on main. Start `ci.yml`, `fuzz.yml` and `whole.yml` day
-0 to 6 again on the last sha. Green means all of them green on that one
-sha.
+## Before a push
 
 Pre-push checks: review the batch and fix every finding, then
 `just ci`, vectors-touched and `commits.sh` against origin/main, gitleaks
@@ -51,38 +47,6 @@ gate fails, on a pull request and on main. A finding that is right as
 written is marked Accepted in SonarCloud by the owner, with its reason;
 the repository holds no list of them. CodeQL alerts 114–118 are false positives (owner,
 2026-12-19).
-
-Consumer owes waiting (P8 ranks them):
-
-- Owes 47–54 are built. Once the sweeps are green on one sha, send the
-  consumer that sha with the API names:
-  - 47: `NodeInfo::to_json_sorted_with`, TS `toJsonSorted`.
-  - 48: `lunarlight_idna::host::is_host_name`, re-exported by mail; it
-    refuses a bare dotted IPv4.
-  - 49: Resend `Api::message_id_request` and `Api::read_message_id`.
-  - 50: `Target::cut_with` with `Kind::BadProfile`, and
-    `Profile::held_to`; `[x]` and `[ ]` as task marks are refused.
-  - 51: `Update::semver_step()`, TS `semverStep`.
-  - 52: the field `Bumps::left_out` and `Bumps::complete()`, TS `leftOut` and
-    `bumpsComplete`.
-  - 53: `Bumps::read` reads a subject of one package (`Bump x`), and
-    `Bumps::declared` counts a group's line of the body.
-  - 54: a Slack section is sent `verbatim`, and `Vendor::Slack.profile()`
-    breaks no sigil.
-- Owes 69–71 and 73–75 (Matrix) are built; 72 is the cut's own cap on
-  mentions, owe 58:
-  - 69: `Target::read_pins` refuses a list that is not read whole, and
-    reads none only for `404` with `M_NOT_FOUND`.
-  - 70: `Target::read_history` names a Matrix room's next page for as
-    long as the homeserver names an end.
-  - 71: `Target::delete_keyed`.
-  - 73: `Target::note_written` takes a `Written`, a text with its HTML
-    beside it, for a Matrix room as for a Discord bot.
-  - 74: `Target::answer_written` and `answer_written_with`,
-    `Reply::kept`; `Target::sync_joined`, `Inbox::read_joined`,
-    `Inbox::matrix_local`, `Inbox::owned_by`, `MOST_JOINED_BYTES`;
-    `Target::pressed_answer`, `Inbox::read_press`.
-  - 75: `PAGE_EVENTS`, the 15 events a page of a Matrix room asks for.
 
 The owner's setup for the release train is under Release 0.1.0 below.
 It needs the rulesets, a GitHub App with `TRAIN_APP_ID` and
@@ -169,51 +133,22 @@ Not now, with what would change that:
 ## P4 — Bindings (agent: `lunarlight-bindings`)
 
 - [ ] **P4.0 PHP is the extension alone.** (agent: `lunarlight-bindings`
-      and `lunarlight-architect`, XL; its setup and its native components
-      beside the P9 boxes) The owner's
-      decision (2026-12-10): shared hosting and other hosts an application
-      cannot add an extension to are out of scope, so the pure-PHP
-      packages under `packages/php/` are retired and PHP applications use
-      `ext-lunarlight`. Confirmed choices: the extension registers every
-      `Lunarlight\…` class natively in Rust, so `use` lines do not change;
-      a plain value stays a read-only property, served by a getter, and
-      only what holds a credential is a method; only what two carriers carry
-      goes through `bindings/bridge`, the rest is wrapped over its crate;
-      enums with methods get them through ext-php-rs, time-boxed, else a
-      companion class; no pure-PHP fallback for anything, `Secret`
-      included; one Composer package, `nightworksio/lunarlight`, with the
-      stubs and the framework adapters, requiring `ext-lunarlight` at the
-      same version; thread-safe Linux builds beside the others, Windows
-      unbuilt; NativePHP desktop is unsupported on every system; NativePHP
-      mobile reaches Rust through a plugin (P4.6). Its setup (B1 to B5)
-      runs beside the P9 boxes: the packages stop handing work to the
-      extension, the extension carries their enums, exceptions and `Seen`,
-      and then all the packages are deleted at once, not each as its
-      component goes native; `Learned` (P8.5) is declared once `Secret`
-      and `Clock` are native, and `Difference` with `Alike`, so each API
-      is built once in its final shape; the extension's suite runs as a
-      cargo test, and its runners write a `HeaderError`'s places through
-      one helper, as the TS runners share `headerPlaces`,
-      and its coverage and mutants hold it as every engine's do, blocking
-      promotion from the first run. Its native components (B6 on) run beside the P9
-      boxes: a component built earlier gets its native class in its own
-      batch, and a new component's class lands with it. No pure-PHP code is
-      written; a part lands in Rust, its vectors, its TypeScript twin and,
-      once its component has one, its native class, and a PHP package
-      whose crate gains a vector kind it does not answer passes over that
-      kind; and the PHP packages' mutation and coverage gates do not block
-      promotion, so a PHP package need only pass its tests, its
-      vectors and the packages' rule tests. The plan, with its order of
-      work, is
-      `.planning/internal/scratch/orch/p4.0-plan.md`.
-- [ ] **P4.6 A NativePHP plugin for phones.** (agent:
-      `lunarlight-bindings`, L, after P4.0) Swift and Kotlin bridge
-      functions over a C ABI to the Rust engines, built for iOS and
-      Android, with the same `Lunarlight\…` classes in PHP and its own
-      vectors runners. It carries `redact`, with a handler that redacts a
-      batch of log lines in one call, and `secret` as a handle first.
-      Its first spikes: the cost of one call on a device, and how a plugin
-      links a prebuilt framework into NativePHP's generated project.
+      and `lunarlight-architect`, XL) Shared hosting and other hosts an
+      application cannot add an extension to are out of scope (the owner), so
+      PHP applications use `ext-lunarlight`, with no pure-PHP fallback for
+      anything, `Secret` included. The extension registers every
+      `Lunarlight\…` class in Rust: a plain value is a read-only property,
+      and what holds a credential is a method. What two carriers carry goes
+      through `bindings/bridge`, and the rest is wrapped over its crate. One
+      Composer package, `nightworksio/lunarlight`, holds the stubs and
+      requires the extension at its own version. Linux has thread-safe builds
+      beside the others, and Windows has none. NativePHP is not served.
+
+      In the tree: all of that, the suite as a cargo test, and its coverage
+      and mutants held on every change. Left: the classes of `activitypub`,
+      `cassette`, `ci`, `codeowners`, `config`, `doctor`, `forge`, `gateway`,
+      `ical`, `mail`, `oauth`, `token` and `webpush`, each a part of its own,
+      in the order PHP applications ask for them.
 
 - [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
@@ -243,7 +178,7 @@ Not now, with what would change that:
 
 ## P5 — Adoption spikes (agent: `lunarlight-adopter`; draft PRs in the target repositories)
 
-- [ ] **P5.1**: one component adopted in a project that builds on
+- [x] **P5.1**: one component adopted in a project that builds on
       Lunarlight, whose existing tests pass unchanged. Which, and what it
       replaces, is in the internal note.
 
@@ -255,8 +190,8 @@ Starts when P4.1, P4.2 and P4.4 are ticked; the release waits only for P6.3.
 
 The owner's choice: the languages come at the very end, after every other
 package; the bridge (P6.1) is in the tree. The C ABI (P6.3) is the
-exception: the release waits for P4.6, which stands on it, so it runs
-beside P4.0. Python (P6.2) is ranked with the feature boxes, for an SDK
+exception: Go, Swift and the phones' own code stand on it, so it is built
+before them. Python (P6.2) is ranked with the feature boxes, for an SDK
 that needs it; P6.4 onwards waits.
 
 The owner's choices for every slice:
@@ -321,12 +256,13 @@ language at once.
 - [x] **P6.4 Go** (agent: `lunarlight-languages`). `packages/go/<component>`
       over the core-wasm build run by wazero, so a `CGO_ENABLED=0` build and
       every `GOOS`/`GOARCH` work. Size: M.
-- [ ] **P6.5 .NET** (agent: `lunarlight-languages`).
+- [ ] **P6.5 .NET** (agent: `lunarlight-languages`; waits for the owner).
       `packages/dotnet/<component>` over `lunarlight-c`, P/Invoke generated
       by csbindgen, with native libraries for win-x64, win-arm64, linux-x64,
       linux-arm64, linux-musl-x64, osx-arm64 and osx-x64 in one nupkg.
       Size: M.
-- [ ] **P6.6 Ruby** (agent: `lunarlight-languages`). `bindings/ruby`
+- [ ] **P6.6 Ruby** (agent: `lunarlight-languages`; waits for the owner).
+      `bindings/ruby`
       (magnus, rb-sys) and `packages/ruby/<component>`, with precompiled
       gems for each platform and Ruby minor. Size: M.
 - [ ] **P6.7 JVM** (agent: `lunarlight-languages`).
@@ -337,7 +273,8 @@ language at once.
       for a proven namespace and a signing key. A Panama FFM carrier for
       Java 22 and later is a second box, taken only if a benchmark asks for
       it. Size: L.
-- [ ] **P6.8 Elixir** (agent: `lunarlight-languages`). `bindings/elixir`
+- [ ] **P6.8 Elixir** (agent: `lunarlight-languages`; waits for the owner).
+      `bindings/elixir`
       (Rustler) and `packages/elixir/<component>`, with NIFs published with
       rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.
 - [ ] **P6.9 Swift** (agent: `lunarlight-languages`). `lunarlight-c` as an
@@ -361,7 +298,9 @@ language at once.
       (reader, replay matching, and the recorder's leak gate, with the host's
       HTTP as a question), `problem`, and `egress`'s address check, in the
       bridge and so in every language at once. Size: M. In the tree: the
-      bridge, the C ABI, Go, Python and the JVM.
+      bridge, the C ABI, Go, Python, the JVM, Swift and the WIT component,
+      and PHP's `problem` and `egress`. Left: PHP's `doctor` and `cassette`
+      (P4.0).
 - [x] **P6.11 WIT component** (agent: `lunarlight-bindings`).
       `bindings/wit`: the bridge's surface as a WIT world, built for
       `wasm32-wasip2`, with its vectors run under wasmtime, for Spin and
@@ -716,7 +655,7 @@ the owner's choices, is in a file of its own part:
 ## P10 — Moth, the framework above the kit (agent: per item)
 
 - [P10.1 to P10.40](.docs/todo/moth.md): Moth's crates, hosts and parts.
-- [P10.41 to P10.74 and P10.80 to P10.95](.docs/todo/moth-next.md): what
+- [P10.41 to P10.74 and P10.80 to P10.96](.docs/todo/moth-next.md): what
   Moth gains next, and what a web application's page needs.
 
 ---
@@ -765,9 +704,12 @@ The owner's answers of 2026-12-18 (Q-release):
       script with the defaults above, its tests, and a page in `.docs`.
 - [ ] Main's ruleset: linear history, signed commits and the check
       `report` (ci.yml's gate) required, PRs landed by fast-forward
-      (`land.py`, admins bypass), no merge button.
+      (`land.py`, admins bypass), no merge button. In force: `report`, no
+      force push, no deletion, and no squash or merge commit. Left: linear
+      history, signed commits, and GitHub's rebase button off.
 - [ ] The release branch's ruleset: the train's App alone pushes to it,
       as the `tag` job takes a release commit from the App's bot alone.
+      Left: all of it, with the App.
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the
       Swift package, the TS packages and the wasm build), and fuzzers run 1h each without a

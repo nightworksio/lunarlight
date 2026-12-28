@@ -302,7 +302,7 @@ in [quality.md](quality.md).
       can hide a byte order mark a twin drops: they read through `lossy`,
       and the ESLint rule that keeps `TextDecoder` in `bytes` reaches the
       tests and tools too.
-- [ ] **Digests leave WebCrypto where `bytes` has them.** (agent:
+- [x] **Digests leave WebCrypto where `bytes` has them.** (agent:
       `lunarlight-bindings`, S) TS webhook's SHA-256 in `signature.ts` and
       the key identifier of crypto's `SelfSigned` are `bytes`' SHA-256.
       `digestBy`, which takes the hash by its name, keeps WebCrypto for

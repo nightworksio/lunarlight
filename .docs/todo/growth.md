@@ -110,7 +110,7 @@ twins and its docs, as a pull request of its own or a stack of them.
 
 - [x] **P9.138 `moth`: a refusal in the application's own envelope.**
       (agent: `lunarlight-extractor`, M)
-- [ ] **P9.139 `moth`: a caller admitted before a route is looked for,
+- [x] **P9.139 `moth`: a caller admitted before a route is looked for,
       and a route of last resort.** (agent: `lunarlight-extractor`, M)
       `App::fallback` is the route of last resort, and
       `App::admitting_first`, off by default, takes an extractor of each
@@ -137,11 +137,12 @@ twins and its docs, as a pull request of its own or a stack of them.
       logins it lets in, checks a head's `Proxy-Authorization` against them
       in a time that does not depend on it, and answers one with none or
       another with `407` and a `Proxy-Authenticate`, a kind of `Refused` of
-      its own. No note holds a login.
+      its own. No note holds a login. Left: all of it. `TunnelProxy` asks
+      nobody who they are.
 
 ## Problems, keys and proofs
 
-- [ ] **P9.145 `problem`: a state, several remedies, steps, and what a
+- [x] **P9.145 `problem`: a state, several remedies, steps, and what a
       code itself means.** (agent: `lunarlight-extractor`, L) `Remedy`,
       `Step` and `State`, each remedy and step a sentence of its own or a
       text, `Code::means`, `marking_detail` for a detail withheld, and
@@ -369,7 +370,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       A line and an answer already written. Each action of a press, a
       Socket Mode envelope read, and a webhook cut for before it has its
       URL. The Rust crate, its vectors and the fuzz target carry it.
-- [ ] **P9.195 `oauth`, `moth-auth`: where a forge is asked for a sign-in,
+- [x] **P9.195 `oauth`, `moth-auth`: where a forge is asked for a sign-in,
       and a provider's keys kept.** (agent: `lunarlight-extractor`, M)
       `vendors::forge` names the endpoints of GitHub, GitLab and Forgejo and
       the issuer of the two that are OpenID providers, on their public hosts
@@ -378,7 +379,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       request at a time and a least time between two whoever asks.
       `Provider::finish_kept` signs in with them. The Rust crates, the
       vectors, the TypeScript twin and the fuzz target carry it.
-- [ ] **P9.196 `ci`: what the results service's answers do not say.**
+- [x] **P9.196 `ci`: what the results service's answers do not say.**
       (agent: `lunarlight-extractor`, S) An answer with no readable `ok` is
       a refusal of its own kind, never an empty cache, and a listing with
       no `artifacts` is refused. An entry kept is `Done`, its id known or
@@ -387,16 +388,15 @@ twins and its docs, as a pull request of its own or a stack of them.
       takes its caller's name, or `https` alone. The Rust crate, its
       vectors and the fuzz target carry it, and the TypeScript twin what is
       the ID token's.
-- [ ] **P9.211 `egress`: a connection is held to the hosts of its secrets.**
+- [x] **P9.211 `egress`: a connection is held to the hosts of its secrets.**
       (agent: `lunarlight-extractor`, M) `opening`, `dialing` and
       `outward::checked` refuse, as `misdirected`, whatever would take a
       bound secret elsewhere, before a name is looked up. A dial says which
       secrets it writes, and a trace's collector keeps the hosts of its own.
       The hosts cross the bridge, the C ABI, Go, Python and the extension
-      beside each secret's value. The Rust crates, the vectors and the
-      TypeScript twins carry it. The Swift and the JVM packages follow on
-      their own branches.
-- [ ] **P9.212 `mcp-tokio`: a program that is a server of the Model Context
+      beside each secret's value. The Rust crates, the vectors, the
+      TypeScript twins, and the Swift and the JVM packages carry it.
+- [x] **P9.212 `mcp-tokio`: a program that is a server of the Model Context
       Protocol.** (agent: `lunarlight-extractor`, M) A `Server` served on a
       program's standard input and output, or on any reader and writer:
       several questions at once, a cancellation that drops the work it names,
@@ -404,23 +404,21 @@ twins and its docs, as a pull request of its own or a stack of them.
       within a bound. Its end is the input's, a signal's or a closed
       output's, with a grace. What else the program prints goes to standard
       error. `stop-tokio` holds the signals, which `moth-tokio` stops by too.
-- [ ] **P9.213 Tools with typed arguments, outside the framework.**
+- [x] **P9.213 Tools with typed arguments, outside the framework.**
       (agent: `lunarlight-extractor`, L) `typed` is a type with its schema,
       which `moth-contract` hands on, and `mcp`'s `typed` feature has
       `About`, `Input`, `Gives`, `Structured` and `ToolError`, which
       `moth-mcp` hands on. `mcp-tokio`'s `Tools` takes a function by its
       types, and a struct derived for a program without Moth says the crate
       of its `Typed` by `#[schema(crate = "…")]`.
-- [ ] **P9.214 `secret`: a URL is shown without its query in every
+- [x] **P9.214 `secret`: a URL is shown without its query in every
       language.** (agent: `lunarlight-extractor`, S)
       `SecretText::without_credentials` is a URL as a log shows it, held by
       `vectors/secret/address/`. A request, a WebSocket's handshake and a
       connection a policy let be made show theirs by it, and a dry run
       asks for the query by name. The Rust crates, the TypeScript twins,
-      the extension and the Go package carry it, and Python's
-      `SecretText`. Python's connections, the Swift and the JVM packages
-      follow on their own branches.
-- [ ] **P9.215 A type that holds a URL shows it no other way.** (agent:
+      the extension, and the Go, Python, Swift and JVM packages carry it.
+- [x] **P9.215 A type that holds a URL shows it no other way.** (agent:
       `lunarlight-extractor`, M) What else holds a URL as a `SecretText`,
       such as a reader's options, a link or a list, shows it by
       `SecretText::without_credentials`, and `lunarlight-url`'s `Url`
@@ -433,8 +431,8 @@ twins and its docs, as a pull request of its own or a stack of them.
       by `vectors/http/credential/header/`. A path held alone loses the
       keys in it, held by `vectors/secret/path/`. An `HttpRequest` of
       TypeScript and a `Target` of the extension hold their parts from
-      whatever walks them. The Swift and the JVM packages follow on their
-      own branches.
+      whatever walks them. The Swift package carries it, and the JVM's the
+      path. Left: the JVM's headers.
 - [x] **P9.217 `messageformat`: Laravel's placeholders by the keys an
       application passes.** (agent: `lunarlight-extractor`, S)
       `laravel_with` finds each key where Laravel replaces it, its span
@@ -442,7 +440,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       placeholder by the longest key it begins with, so `:nm` and `:nmin`
       agree where `n` is passed. `compare_laravel` is it with no keys.
       Rust only, as the placeholders are.
-- [ ] **P9.219 What an application in a browser does by itself besides.**
+- [x] **P9.219 What an application in a browser does by itself besides.**
       (agent: `lunarlight-extractor`, M) What an application that runs
       `spa`, `client`, `shortcuts`, `dom`, `parts` and `bundle` kept code of
       its own for:
@@ -459,21 +457,21 @@ twins and its docs, as a pull request of its own or a stack of them.
 
   Rust and TypeScript answer alike, by the vectors, and `page.sh` tries what
   is a page's in Chrome.
-- [ ] **P9.220 `mcp-tokio`: a grace for each end, and every revision on
+- [x] **P9.220 `mcp-tokio`: a grace for each end, and every revision on
       standard input and output.** (agent: `lunarlight-extractor`, M)
       `Serve::end_grace` is what is under way given once the input ended, and
       `Serve::stop_grace` once the program is told to stop.
       `Session::on_lines`, in Rust and in TypeScript, answers a client of
       `2026-07-28` that sends no `initialize`, beside a session of an older
       revision or without one, held by `vectors/mcp/session/lines/`.
-- [ ] **P9.221 A `304` answers only whoever asked what changed.** (agent:
+- [x] **P9.221 A `304` answers only whoever asked what changed.** (agent:
       `lunarlight-extractor`, M) A server may answer `304` to a request that
       carried no validator. `http`'s `Validators::unchanged` is the one place
       that reads it, and `forge`, `feed`, `registry` and `webauthn` go through
       it. Only what `conditional` makes of a flow of `forge`'s bytes, or of
       `registry`, finds that nothing changed; elsewhere such a `304` is
       refused. Vectors in `http`, `forge`, `feed` and `registry`.
-- [ ] **P9.222 `forge`: what a tag points at, and a listed tag completed.**
+- [x] **P9.222 `forge`: what a tag points at, and a listed tag completed.**
       (agent: `lunarlight-extractor`, M) A tag of a blob or a tree is found
       with it as its `TagTarget`, so a poll that reads each new tag passes
       over it, and an id whose kind the forge does not say is no commit.
@@ -481,13 +479,13 @@ twins and its docs, as a pull request of its own or a stack of them.
       one request on Forgejo, none on GitLab, whose annotated tag names a
       commit that `confirm_tag` settles for whoever builds from it. Rust and TypeScript, with vectors
       in `forge`.
-- [ ] **P9.223 A part of a listing is not called the whole.** (agent:
+- [x] **P9.223 A part of a listing is not called the whole.** (agent:
       `lunarlight-extractor`, M) A listing of `forge` tells a full page by the
       size its own URL asks for, so none asks for one size and compares with
       another. `whole` is false where the forge, or a registry, counts more
       than was listed, and of as many files as GitHub lists of a pull request.
       Rust and TypeScript, with vectors in `forge` and `registry`.
-- [ ] **P9.224 `secret`: what showing a URL costs.** (agent:
+- [x] **P9.224 `secret`: what showing a URL costs.** (agent:
       `lunarlight-extractor`, S) A URL of 8 KB made of words is shown in a
       tenth of the time or less, with each answer the same: a segment too
       short to be a key, or of one kind of characters, is let go before a

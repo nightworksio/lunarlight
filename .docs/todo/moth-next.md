@@ -10,14 +10,13 @@ write. What is missing is refused as the application starts.
 
 ## The rule kept by what is there
 
-- [ ] **P10.41 The parts work without the framework.** (XL) The engines of the
+- [x] **P10.41 The parts work without the framework.** (XL) The engines of the
       queue, SQL, the workflow, mail and sign-in are components of the kit,
       which name no crate of Moth: `queue`, `sql`, `workflow`, `mailer`,
       `signin` and `signin-mailer`, as
       [Moth's engines](../spec/moth-engines.md) says. `moth-queue`,
       `moth-sql`, `moth-workflow` and `moth-auth` join each to an application
-      and hold nothing else. `lunarlight-arch` holds the line. What is left
-      is a run of the whole gate over it.
+      and hold nothing else. `lunarlight-arch` holds the line.
 - [x] **P10.42 Missing wiring is refused at the start.** (M) An application
       whose route takes what nothing gives it, a bearer token, a session, a
       verified webhook or a parameter its path does not name, does not start,
@@ -160,12 +159,12 @@ write. What is missing is refused as the application starts.
       `R2Links`, the `Grants` a signed route checks, and `StagedFiles`, a file
       written in pieces. Moth's is `moth-files`, the route that serves a
       directory by its grants.
-- [ ] **P10.68 The reader's language.** (M) `moth-locale` finds a request's
+- [x] **P10.68 The reader's language.** (M) `moth-locale` finds a request's
       language in its path, a cookie or `Accept-Language`, by RFC 4647 among
       those an application has, and hands it to a handler as a value. Pages,
       mails and each refusal and problem are told in it, by `catalog`'s
       `Catalogs` over `messageformat`.
-- [ ] **P10.95 The reader's language where no request is.** (M) A notice of
+- [x] **P10.95 The reader's language where no request is.** (M) A notice of
       sign-in is sent once its request was answered. It carries the language
       the application keeps of whoever it is for, and a
       link the request's where none is kept, by `Outbox::read_in`. None is
@@ -298,7 +297,7 @@ hand, on [a page made for it](../guides/try-a-page.md).
       that was active is where it stood before any is measured, with the one
       tab stop on it, and its neighbour is where it is gone. Vectors hold it
       over 5,000 rows of unlike heights, and Chrome over back and a reload.
-- [ ] **P10.96 A text that is copied.** (S) The clipboard is looked for and
+- [x] **P10.96 A text that is copied.** (S) The clipboard is looked for and
       asked within the press. Where the text is not on it the answer says why,
       by what the page was, and a field's text is selected for the person to
       copy. No answer holds the text. `parts`, its vectors and its twin, and
