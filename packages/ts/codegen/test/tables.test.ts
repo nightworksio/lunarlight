@@ -4,7 +4,7 @@ import { source, tables } from '../../tools/files.ts';
 import { ALPHABETIC, MARKS, NUMERIC } from '../src/data.ts';
 import { HEADER, NAMESPACE, ROOT } from '../src/generate/file.ts';
 import { widthOf } from '../src/generate/width.ts';
-import { indentOf, LANGUAGES, PLACES, reserved, Scope } from '../src/index.ts';
+import { indentOf, LANGUAGES, PLACES, reserved, Scope, WIDTHS } from '../src/index.ts';
 
 test("the constants are the crate's", () => {
     const table = tables('codegen');
@@ -57,6 +57,10 @@ test("what a scope holds, and where it folds case, are the crate's", () => {
 
 test("the width each format of a whole number names is the crate's", () => {
     const widths = tables('codegen')['WIDTHS'] as [string, string][];
+    expect(WIDTHS).toEqual(widths);
     expect(widths.map(([format]) => widthOf(format))).toEqual(widths.map(([, held]) => held));
-    expect(widths).toHaveLength(10);
+    // A format that names none of them, or none at all, is 64 bits with a sign.
+    for (const other of [undefined, 'uint128', 'Int8', '']) {
+        expect(widthOf(other)).toBe('i64');
+    }
 });

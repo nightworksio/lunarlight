@@ -53,4 +53,10 @@ test('an input this runner does not know is refused', () => {
         'does not know how to answer taken',
     );
     expect(() => answer({ ...scope, names: -1, steps: [] })).toThrow(RangeError);
+    expect(() => answer({ kind: 'opened', documents: [], language: 'rust' })).toThrow(
+        'does not know how to answer language',
+    );
+    expect(() => answer({ kind: 'names', language: 'go', documents: [['', '{}']] })).toThrow(
+        'no language go',
+    );
 });

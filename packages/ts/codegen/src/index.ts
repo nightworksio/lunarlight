@@ -21,6 +21,12 @@
  * - {@link Generator}: the types of a client, written from the model of a JSON Schema with the
  *   pieces above, a {@link File} for each type, a field that may be left out told apart from one
  *   that may be null in each language, and no file kept that the language's grammar does not read.
+ * - {@link names} and {@link objects}, for what writes a client beside those types: the name each
+ *   type of the model is written by in a language, and the objects a value of one may be.
+ * - {@link Opened}: which parts of a model the generator opens to a value the schema does not say
+ *   yet, for what reads a value by the model, as a client in TypeScript does.
+ * - {@link WIDTHS}: each `format` that names how wide a whole number is, with the Rust type a number
+ *   of it is held in.
  */
 
 export { CASINGS, type Casing, cased, words } from '@nightworksio/lunarlight-named';
@@ -35,6 +41,9 @@ export {
     type Options,
     Unread,
 } from './generate.ts';
+export { names, objects } from './generate/objects.ts';
+export { Opened } from './generate/opened.ts';
+export { type Width, WIDTHS } from './generate/width.ts';
 export { literal, type Quote, type Style } from './literal.ts';
 export { property } from './property.ts';
 export { identifier, isReserved, PLACES, type Place, reserved, unreserved } from './reserved.ts';

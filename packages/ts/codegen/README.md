@@ -101,6 +101,18 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   line from `@` is a tag, and a block of code is one again, but in Rust:
   there a fence's marks are written as text and no line stays indented,
   so `cargo test` runs none.
+- `names(model, language)` maps each type of the model, by its name there,
+  to the name the language writes it by (`body-setup` is `BodySetup`).
+  `objects(model, language, name)` lists the name of each object a value of
+  the type `name` may be: a struct or a tagged union, and each option of a
+  union, once. It answers `undefined` where a value may be something else.
+- `Opened.of(model)` tells which parts of a model `{ open: true }` opens, for
+  what reads a value by the model, as a client in TypeScript does. Its
+  `holdsAny(type)` says whether a closed set of strings holds any string,
+  and its `known(shape)` what an opened union tells its values apart by.
+  Each is asked of a part of that model itself, not of one that is equal.
+- `WIDTHS` lists each `format` that names how wide a whole number is, with
+  the Rust type a number of it is held in (`int32` and `i32`).
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';
