@@ -310,6 +310,21 @@ fn a_docker_hub_account_is_exchanged_in_a_sealed_body() {
         Kind::Unauthorized
     );
     assert!(Api::public(Registry::DockerHub).exchange().is_none());
+    let bound = Secret::named("HUB_TOKEN", "dckr_\"pat\\2")
+        .only_to(["registry.example"])
+        .unwrap();
+    let elsewhere = Api::public(Registry::DockerHub)
+        .account("c\"i", bound)
+        .unwrap()
+        .exchange()
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&elsewhere.body).unwrap(),
+        serde_json::json!({ "identifier": "c\"i", "secret": "dckr_\"pat\\2" })
+    );
+    let misdirected = elsewhere.misdirected().unwrap();
+    assert_eq!(misdirected.secret(), Some("HUB_TOKEN"));
+    assert_eq!(misdirected.host(), Some("hub.docker.com"));
     let pypi = Api::public(Registry::PyPi).account("ci", token()).unwrap();
     assert!(pypi.exchange().is_none());
     assert_eq!(
