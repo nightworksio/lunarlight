@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use lunarlight_crypto::Digest;
 use lunarlight_encoding::decode_hex_lower;
 use lunarlight_http::EntityTag;
+use lunarlight_json::{Options, parse_unique, strict};
 use serde::{Deserialize, Serialize};
 
 use crate::asset::Keeping;
@@ -173,10 +174,17 @@ impl List {
 
     /// The list `text` holds.
     ///
+    /// It is read as `json` reads a stranger's text, with each key of an
+    /// object once and each struct from an object alone: of two members
+    /// with one name `serde_json` keeps the later and other readers the
+    /// first, so a list that has one would serve one file here and another
+    /// where it is read beside this. It is read within as many bytes as it
+    /// has, however many files a build lists.
+    ///
     /// # Errors
     ///
-    /// [`Kind::List`] where it is no JSON of a list, or one of a version
-    /// this crate does not read.
+    /// [`Kind::List`] where it is no JSON of a list, names a member twice,
+    /// or is one of a version this crate does not read.
     pub fn read(text: &str) -> Result<Self, Error> {
         /// What is read of a list first: a later version may hold anything
         /// else.
@@ -184,12 +192,15 @@ impl List {
         struct Versioned {
             version: u32,
         }
+        let within = lunarlight_json::Limits::new().bytes(text.len());
+        parse_unique(text, &Options::new().limits(within))
+            .map_err(|refused| Error::new(Kind::List, refused.to_string()))?;
         let unread = |error: serde_json::Error| Error::new(Kind::List, error.to_string());
-        let Versioned { version } = serde_json::from_str(text).map_err(unread)?;
+        let Versioned { version } = strict::from_str(text).map_err(unread)?;
         if version != VERSION {
             return Err(Error::new(Kind::List, format!("version {version}")));
         }
-        serde_json::from_str(text).map_err(unread)
+        strict::from_str(text).map_err(unread)
     }
 
     /// The list as JSON, laid out over lines and ending in one.
@@ -254,8 +265,27 @@ mod tests {
     #[test]
     fn a_list_of_another_version_is_named_by_it() {
         assert_eq!(refused(r#"{"version": 2, "pages": []}"#), "version 2");
-        assert!(refused("{").contains("EOF"));
+        assert_eq!(refused("{"), "line 1: the text ends before the value does");
         assert!(refused(r#"{"version": 1, "pages": []}"#).contains("pages"));
+    }
+
+    /// A list that names a member twice, at any depth, is refused where the
+    /// later one is, and so is a struct written as a list.
+    #[test]
+    fn a_list_names_each_member_once() {
+        let written = list().write();
+        let twice = written.replacen("\"version\": 1,", "\"version\": 1,\n  \"version\": 1,", 1);
+        assert_eq!(
+            refused(&twice),
+            "line 3: an object has a key more than once"
+        );
+        let nested = written.replacen(
+            "\"kept\": \"asked\"",
+            "\"kept\": \"asked\", \"kept\": \"asked\"",
+            1,
+        );
+        assert!(refused(&nested).ends_with(": an object has a key more than once"));
+        assert!(refused("[1]").contains("invalid type"));
     }
 
     #[test]

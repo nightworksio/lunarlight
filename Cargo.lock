@@ -4387,6 +4387,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-gzip",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-xml",
