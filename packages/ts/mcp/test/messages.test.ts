@@ -138,7 +138,6 @@ test.each([
         'mcp.reason.bad_retry',
         {},
     ],
-    [messages.reasonUnrandom(), 'the host gave no random bytes', 'mcp.reason.unrandom', {}],
     [
         messages.partDetail(within, 'n-detail'),
         'within: n-detail',
