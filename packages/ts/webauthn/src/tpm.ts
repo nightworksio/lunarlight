@@ -193,7 +193,9 @@ export function namesTheTpm(value: Uint8Array<ArrayBuffer>): boolean {
             if (oids === undefined) {
                 return false;
             }
-            found.push(...oids);
+            for (const oid of oids) {
+                found.push(oid);
+            }
         }
     }
     return (
