@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "path/set/php-an-aligned-group-padded-past-the-bytes-is-refused",
+  "input": {
+    "format": "php",
+    "text": "<?php\n\nreturn [\n    'a'  => 'x',\n    'bb' => 'y',\n    'd'  => 'x',\n    'ee' => 'y',\n];\n",
+    "path": [
+      "cccccccccccccccccccccccccccccccccccccccc"
+    ],
+    "value": "z",
+    "limits": {
+      "bytes": 100
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 100,
+      "error": "too_large",
+      "line": 5
+    }
+  }
+}

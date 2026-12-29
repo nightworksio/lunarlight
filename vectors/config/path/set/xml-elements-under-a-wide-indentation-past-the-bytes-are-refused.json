@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "path/set/xml-elements-under-a-wide-indentation-past-the-bytes-are-refused",
+  "input": {
+    "format": "xml",
+    "text": "<r>\n                    <a/>\n</r>\n",
+    "path": [
+      "r",
+      "e0",
+      "e1",
+      "e2"
+    ],
+    "value": "1",
+    "limits": {
+      "bytes": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 64,
+      "error": "too_large",
+      "line": 4
+    }
+  }
+}

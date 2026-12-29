@@ -1,0 +1,44 @@
+{
+  "component": "config",
+  "case": "php/set/arrays-under-a-wide-indentation-past-the-bytes-are-refused",
+  "input": {
+    "text": "<?php\n\nreturn [\n                    'a' => 'b',\n];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "array": [
+        {
+          "key": "k",
+          "value": {
+            "array": [
+              {
+                "key": "k",
+                "value": {
+                  "array": [
+                    {
+                      "key": "k",
+                      "value": {
+                        "text": "v"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "limits": {
+      "bytes": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 64,
+      "error": "too_large",
+      "line": 5
+    }
+  }
+}

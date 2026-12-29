@@ -1,0 +1,24 @@
+{
+  "component": "config",
+  "case": "path/set/json-keys-under-a-wide-indentation-past-the-bytes-are-refused",
+  "input": {
+    "format": "json",
+    "text": "{\n                    \"a\": 1\n}\n",
+    "path": [
+      "b",
+      "c",
+      "d"
+    ],
+    "value": "1",
+    "limits": {
+      "bytes": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 28,
+      "error": "too_large",
+      "line": 2
+    }
+  }
+}
