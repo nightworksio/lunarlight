@@ -102,6 +102,8 @@ mod options;
 #[cfg(feature = "problem")]
 mod problem;
 mod reader;
+#[cfg(test)]
+mod tables;
 mod tag;
 
 pub use decode::{Chars, is_char};
