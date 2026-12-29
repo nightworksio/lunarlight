@@ -30,7 +30,8 @@
 //! connect to whatever IPv4 address it carries. None is public, whatever it
 //! carries, and `::` and `::1` among them are refused as the unspecified
 //! address and loopback they are. An ISATAP identifier may sit under any
-//! prefix, so both its prefix and the IPv4 address it carries are judged. A
+//! prefix, 6to4's among them, so both its prefix and the IPv4 address it
+//! carries are judged. A
 //! network may translate under a prefix of its own choosing, and no address
 //! says that it does, so on such a network a caller has to judge the
 //! addresses it translates to itself.
@@ -126,9 +127,12 @@ fn public_v4(address: Ipv4Addr) -> bool {
 }
 
 fn public_v6(address: Ipv6Addr) -> bool {
+    // ISATAP's identifier, under whatever prefix a site has, 6to4's among
+    // them: the IPv4 address it carries is judged, and the prefix too.
+    if crate::carried::isatap(address).is_some_and(|carried| !public_v4(carried)) {
+        return false;
+    }
     match Carried::of(address) {
-        // ISATAP, under whatever prefix a site has: the prefix is judged too.
-        Some(Carried::Isatap(carried)) if !public_v4(carried) => false,
         // Teredo and IPv4-compatible are judged as the IPv6 addresses they
         // are: the registry refuses Teredo with the rest of `2001::/23`, and
         // `::/96` lies outside `2000::/3`.

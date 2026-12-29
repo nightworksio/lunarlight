@@ -157,6 +157,16 @@ fn an_ipv4_address_carried_inside_an_ipv6_one_is_judged_as_itself() {
             "2000::200:5efe:192.168.0.1",
             "2000::200:5efe:192.88.99.10",
         ),
+        (
+            "ISATAP under 6to4",
+            "2002:c058:630a::5efe:192.168.0.1",
+            "2002:c058:630a::5efe:192.88.99.10",
+        ),
+        (
+            "ISATAP, globally unique, under 6to4",
+            "2002:c058:630a::200:5efe:192.168.0.1",
+            "2002:c058:630a::200:5efe:192.88.99.10",
+        ),
     ] {
         assert!(!public(ip(here)), "{how}: {here} was let through");
         assert!(public(ip(there)), "{how}: {there} was refused");
