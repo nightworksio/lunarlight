@@ -65,6 +65,9 @@ pub(crate) fn read(text: &str, limits: Limits) -> Parts {
         name: DEFAULT.to_owned(),
         ..Kept::default()
     }];
+    // The first section of each name in lower case, so that a heading is
+    // found without folding every name before it again.
+    let mut lowered = HashMap::from([(DEFAULT.to_lowercase(), 0)]);
     let mut section = 0;
     let mut heading = Heading {
         name: DEFAULT.to_owned(),
@@ -89,7 +92,7 @@ pub(crate) fn read(text: &str, limits: Limits) -> Parts {
         }
         match headed(line, limits) {
             Some(Ok(read)) => {
-                section = named(&mut sections, &read.name);
+                section = named(&mut sections, &mut lowered, &read.name);
                 heading = read;
             }
             Some(Err(reason)) => skipped.push(Skipped::new(number, reason)),
@@ -109,16 +112,16 @@ pub(crate) fn read(text: &str, limits: Limits) -> Parts {
 /// heading has added a section: while the default section is the last one
 /// added, a heading's name is taken as written, so `[CODEOWNERS]` first
 /// opens a section of its own, and `[codeowners]` goes on with the default
-/// one.
-fn named(sections: &mut Vec<Kept>, name: &str) -> usize {
+/// one. `lowered` holds the first section of each name in lower case.
+fn named(sections: &mut Vec<Kept>, lowered: &mut HashMap<String, usize>, name: &str) -> usize {
     let last_is_default = sections.last().is_some_and(|last| last.name == DEFAULT);
-    let lowered = name.to_lowercase();
+    let folded = name.to_lowercase();
     let found = if last_is_default {
         name.to_owned()
     } else {
-        sections
-            .iter()
-            .find(|kept| kept.name.to_lowercase() == lowered)
+        lowered
+            .get(&folded)
+            .and_then(|at| sections.get(*at))
             .map_or_else(|| name.to_owned(), |kept| kept.name.clone())
     };
     if let Some(at) = sections.iter().position(|kept| kept.name == found) {
@@ -128,7 +131,9 @@ fn named(sections: &mut Vec<Kept>, name: &str) -> usize {
         name: found,
         ..Kept::default()
     });
-    sections.len().saturating_sub(1)
+    let at = sections.len().saturating_sub(1);
+    lowered.entry(folded).or_insert(at);
+    at
 }
 
 /// The heading `line` writes, read as GitLab's `SectionParser::HEADER_REGEX`
