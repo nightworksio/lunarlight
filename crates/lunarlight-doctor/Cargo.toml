@@ -29,6 +29,10 @@ forge = ["ci", "dep:lunarlight-forge"]
 # them out twice. Off by default, so that taking this crate never brings in
 # the error model.
 problem = ["dep:lunarlight-problem"]
+# `Report::set_extension_checked`, which keeps an application's own object
+# only once a `lunarlight_redact::Gate` finds none of its secrets in it.
+# Off by default, so that taking this crate never brings in the redactor.
+redact = ["dep:lunarlight-redact"]
 # A check that answers the finding it is made with and counts how often it
 # was asked, and one that never answers, for a crate whose tests run checks
 # through what it builds of them. Off by default, as no build that ships
@@ -56,6 +60,7 @@ lunarlight-lines.workspace = true
 # The twin and the forwards of `Check`, written by its macro.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true

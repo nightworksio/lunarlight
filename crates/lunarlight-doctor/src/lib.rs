@@ -72,6 +72,10 @@
 //!   `Annotated::annotations`, which hands each annotation over as a
 //!   `lunarlight_forge::Annotation`, as the forge crate writes one on a
 //!   check run. It turns `ci` on, and brings in the client of a forge.
+//! - With the `redact` feature, which is off by default,
+//!   `Report::set_extension_checked`, which keeps an application's own
+//!   object only once a `lunarlight_redact::Gate` finds none of the
+//!   secrets it holds in it, and `ExtensionError`, why it did not.
 //! - With the `testing` feature, which is off by default, `testing::Fixed`,
 //!   a check that answers the finding it is made with and counts how often
 //!   it was asked, and `testing::Never`, one that never answers, for a
@@ -97,6 +101,15 @@
 //! Quality report included. The sentences of a finding are plain text a
 //! check writes itself, and a check does not write a credential into a
 //! sentence.
+//!
+//! An application's own object ([`Report::set_extension`]) is written into
+//! the JSON report and the SARIF log as the application wrote it, and a
+//! SARIF log is uploaded to code scanning, where others read it. Nothing in
+//! the object is redacted, so an application writes no credential into it.
+//! One that writes what it was configured with there keeps the object with
+//! `Report::set_extension_checked`, with the `redact` feature, which
+//! refuses an object a `lunarlight_redact::Gate` finds one of its secrets
+//! in.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]
@@ -126,5 +139,7 @@ pub use lunarlight_shown::{Shown, ShownLines};
 #[cfg(feature = "ci")]
 pub use render::{Annotated, CodeQuality, Github, Markdown, Placed, Sarif};
 pub use render::{Json, Text, VERSION};
+#[cfg(feature = "redact")]
+pub use report::ExtensionError;
 pub use report::{Checked, ExitCodes, Report};
 pub use status::Status;

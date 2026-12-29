@@ -205,7 +205,11 @@ impl Report {
     ///
     /// The object is the application's to word, as the sentences of a
     /// finding are a check's: nothing in it is redacted, so an application
-    /// writes no credential into it.
+    /// writes no credential into it. The JSON report and the SARIF log
+    /// write it, and a SARIF log is uploaded to code scanning, so an
+    /// application that writes what it was configured with there keeps it
+    /// with `set_extension_checked` (the `redact` feature), which refuses
+    /// an object that holds one of its secrets.
     ///
     /// # Errors
     ///
@@ -219,6 +223,33 @@ impl Report {
         let unmarked = object.strip_prefix('\u{feff}').unwrap_or(object);
         self.extension = Some(Extension(raw(object, unmarked)?));
         Ok(())
+    }
+
+    /// Keeps `object` as [`set_extension`](Self::set_extension) does, once
+    /// `gate` finds none of the secrets it holds in it, however it is
+    /// written there: as it is, escaped as JSON escapes it, percent-encoded,
+    /// in Base64 or in hexadecimal.
+    ///
+    /// The object is published with the JSON report and the SARIF log, so
+    /// an application that writes what it was configured with into it hands
+    /// the gate of its credentials here, and an object that would publish
+    /// one is never kept.
+    ///
+    /// # Errors
+    ///
+    /// [`ExtensionError::Leak`] where the gate finds a secret in the text,
+    /// which says nothing of which or where; [`ExtensionError::Json`] where
+    /// [`set_extension`](Self::set_extension) refuses it. The report is then
+    /// as it was.
+    #[cfg(feature = "redact")]
+    pub fn set_extension_checked(
+        &mut self,
+        gate: &lunarlight_redact::Gate,
+        object: &str,
+    ) -> Result<(), ExtensionError> {
+        let checked = gate.check(object).map_err(ExtensionError::Leak)?;
+        self.set_extension(checked.as_str())
+            .map_err(ExtensionError::Json)
     }
 
     /// The application's own object, as the reports write it, where it
@@ -334,6 +365,53 @@ impl Report {
     #[cfg(feature = "ci")]
     pub const fn annotated(&self) -> Annotated<'_> {
         Annotated::of(self)
+    }
+}
+
+/// Why [`Report::set_extension_checked`] kept no object.
+#[cfg(feature = "redact")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ExtensionError {
+    /// The gate found one of its secrets in the text. Which, and where, is
+    /// not said: saying it would print the secret.
+    Leak(lunarlight_redact::Leak),
+    /// The text is no JSON object the report keeps, as
+    /// [`Report::set_extension`] refuses it.
+    Json(lunarlight_json::Error),
+}
+
+#[cfg(feature = "redact")]
+impl ExtensionError {
+    /// The kind of the error, in `snake_case`: `leak`, or the kind of the
+    /// JSON's refusal, such as `not_an_object`.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Leak(leak) => leak.kind(),
+            Self::Json(refused) => refused.kind(),
+        }
+    }
+}
+
+/// What the gate or the JSON's reader says, as it says it.
+#[cfg(feature = "redact")]
+impl std::fmt::Display for ExtensionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Leak(leak) => std::fmt::Display::fmt(leak, f),
+            Self::Json(refused) => std::fmt::Display::fmt(refused, f),
+        }
+    }
+}
+
+#[cfg(feature = "redact")]
+impl std::error::Error for ExtensionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Leak(leak) => Some(leak),
+            Self::Json(refused) => Some(refused),
+        }
     }
 }
 
@@ -625,6 +703,42 @@ mod tests {
             refused,
             lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, "\u{feff}{", 0)
         );
+    }
+
+    #[cfg(feature = "redact")]
+    #[test]
+    fn an_object_the_gate_finds_a_secret_in_is_refused_and_the_report_kept() {
+        use lunarlight_redact::Gate;
+        use lunarlight_secret::Secret;
+
+        let gate = Gate::new(&[Secret::new(String::from("hunter2-hunter2"))]).unwrap();
+        let mut report = Report::new("doctor");
+        report
+            .set_extension_checked(&gate, r#"{ "zone": "eu" }"#)
+            .unwrap();
+        assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#));
+        for text in [
+            r#"{"password":"hunter2-hunter2"}"#,
+            r#"{"url":"https://a:hunter2%2Dhunter2@b"}"#,
+            r#"{"key":"aHVudGVyMi1odW50ZXIy"}"#,
+        ] {
+            let refused = report.set_extension_checked(&gate, text).unwrap_err();
+            assert_eq!(refused.kind(), "leak", "{text}");
+            assert_eq!(refused.to_string(), "the text holds a known secret");
+            assert!(std::error::Error::source(&refused).is_some());
+            assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#), "{text}");
+        }
+        let refused = report.set_extension_checked(&gate, "[]").unwrap_err();
+        assert_eq!(refused.kind(), "not_an_object");
+        assert_eq!(
+            refused.to_string(),
+            report.set_extension("[]").unwrap_err().to_string()
+        );
+        assert!(std::error::Error::source(&refused).is_some());
+        assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#));
+        let empty = Gate::new(&[]).unwrap();
+        report.set_extension_checked(&empty, "{}").unwrap();
+        assert_eq!(report.extension(), Some("{}"));
     }
 
     #[test]
