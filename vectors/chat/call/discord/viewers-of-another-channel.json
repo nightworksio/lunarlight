@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "call/discord/viewers-of-another-channel",
+  "input": {
+    "call": "viewers",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "guild": "1566180000000000001",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\":\"1566184281406177532\",\"type\":0,\"guild_id\":\"1566180000000000001\",\"position\":3,\"name\":\"releases\",\"topic\":null,\"nsfw\":false,\"last_message_id\":null,\"rate_limit_per_user\":0,\"parent_id\":null,\"permission_overwrites\":[]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\":\"1566180000000000001\",\"name\":\"Example\",\"icon\":null,\"owner_id\":\"1\",\"verification_level\":1,\"roles\":[{\"id\":\"1566180000000000001\",\"name\":\"@everyone\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":0,\"permissions\":\"3072\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000101\",\"name\":\"team\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"0\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000102\",\"name\":\"moderators\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":2,\"permissions\":\"1024\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000103\",\"name\":\"administrators\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":3,\"permissions\":\"8\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000104\",\"name\":\"guests\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"0\",\"managed\":false,\"mentionable\":false,\"flags\":0}],\"emojis\":[],\"features\":[\"COMMUNITY\"]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"guild_id\":\"1566180000000000001\",\"prompts\":[{\"id\":\"1067461047608422473\",\"title\":\"What do you want to do in this community?\",\"options\":[],\"single_select\":false,\"required\":false,\"in_onboarding\":true,\"type\":0}],\"default_channel_ids\":[],\"enabled\":true,\"mode\":0}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

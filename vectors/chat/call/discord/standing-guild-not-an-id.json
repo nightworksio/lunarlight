@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "call/discord/standing-guild-not-an-id",
+  "input": {
+    "call": "standing",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "guild": "example"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

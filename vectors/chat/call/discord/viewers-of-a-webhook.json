@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/discord/viewers-of-a-webhook",
+  "input": {
+    "call": "viewers",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/test-webhook-token"
+    },
+    "guild": "1566180000000000001"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

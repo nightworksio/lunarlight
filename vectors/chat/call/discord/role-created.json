@@ -22,7 +22,11 @@
   "expect": {
     "ok": {
       "id": "1566100000000000003",
-      "name": "release watchers"
+      "name": "release watchers",
+      "permissions": "0",
+      "position": 1,
+      "mentionable": true,
+      "managed": false
     }
   }
 }
