@@ -110,6 +110,31 @@ back with the secrets that were lent. `names()`, `bounds()` and `expose()` are
 what crosses beside it: the name of each, the hosts it is bound to and its
 value. No secret is written into JSON.
 
+## Headers
+
+`SecretHeader(name, value)` is a header whose value may carry a
+credential, shown as `name: value` the way the Rust crate `lunarlight-http`
+shows one, with the answers `vectors/http/credential/` holds:
+
+```python
+from lunarlight.secret import SecretHeader
+
+print(SecretHeader("Authorization", "Bearer hunter2"))
+# Authorization: Bearer [REDACTED]
+print(SecretHeader("Location", "https://app.example/?token=hunter2"))
+# Location: https://app.example/?[REDACTED]
+SecretHeader.withholds("X-Api-Key")  # True
+```
+
+The name tells what is withheld, even where the value was given as plain
+text: a credential's whole value, an `Authorization` but its scheme, a
+cookie but its name. A URL, in `Location` or `Link` or anywhere in another
+header's value, is shown without its credentials.
+
+`SecretHeader.shown(headers)` shows several at once and reads the lines of
+one header as the one list they are, so a credential in a
+`Sec-WebSocket-Protocol` line after the one that names it is withheld too.
+
 ## Withholding
 
 Another service's words often carry the credential it was handed: a driver
