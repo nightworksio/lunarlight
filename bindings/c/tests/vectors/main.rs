@@ -48,6 +48,9 @@ mod redact;
 #[path = "../../../bridge/tests/vectors/schedule.rs"]
 mod schedule;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/secret.rs"]
+mod secret;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;
 #[cfg(test)]

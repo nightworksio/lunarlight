@@ -30,6 +30,7 @@
         feature = "messageformat",
         feature = "problem",
         feature = "redact",
+        feature = "secret",
         feature = "session",
         feature = "statement",
         feature = "token",
@@ -65,6 +66,8 @@ mod problem;
 mod redact;
 #[cfg(test)]
 mod schedule;
+#[cfg(test)]
+mod secret;
 #[cfg(test)]
 mod session;
 #[cfg(test)]
