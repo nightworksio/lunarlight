@@ -10,18 +10,6 @@ const within = new Message('acme.within', 'within');
 
 test.each([
     [
-        messages.kindTooLarge(1),
-        'the file is longer than 1 byte',
-        'toml.kind.too_large',
-        { limit: 1 },
-    ],
-    [
-        messages.kindTooLarge(2),
-        'the file is longer than 2 bytes',
-        'toml.kind.too_large',
-        { limit: 2 },
-    ],
-    [
         messages.kindTooManyLines(1),
         'the file has more than 1 line',
         'toml.kind.too_many_lines',
@@ -108,12 +96,6 @@ test.each([
         'a value is not one of the names its setting takes',
         'toml.reason.unknown_variant',
         {},
-    ],
-    [
-        messages.placed(2, 3, within),
-        'line 2, column 3: within',
-        'toml.placed',
-        { line: 2, column: 3, fault: { id: 'acme.within', arguments: {} } },
     ],
     [
         messages.placedSetting(2, 3, 's1', within),

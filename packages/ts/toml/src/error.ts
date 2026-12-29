@@ -1,7 +1,14 @@
 // Why a TOML file is not read or not changed, and where.
 
+import {
+    KindedError,
+    type Message,
+    type Said,
+    joined,
+    messageOf,
+    refused,
+} from '@nightworksio/lunarlight-said';
 import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-shared';
-import { KindedError, type Message, type Said, messageOf } from '@nightworksio/lunarlight-said';
 
 import { MOST_DEPTH } from './document.ts';
 import * as messages from './messages.ts';
@@ -42,7 +49,7 @@ export type Name = Exclude<Kind, 'refused'> | TomlReason;
 
 /** What each kind says, with the limit it went past where it has one. */
 const SAID: Readonly<Record<Name, (limit: number) => Message>> = {
-    too_large: messages.kindTooLarge,
+    too_large: refused.fileTooLong,
     too_many_lines: messages.kindTooManyLines,
     too_deep: () => messages.kindTooDeep(MOST_DEPTH),
     no_path: () => messages.kindNoPath(),
@@ -126,7 +133,7 @@ export class TomlError extends KindedError<Name> {
         const reader = reasoned(name);
         const fault = SAID[name](place?.limit ?? 0);
         const message =
-            place === undefined ? fault : messages.placed(place.line, place.column, fault);
+            place === undefined ? fault : joined.atLine(place.line, place.column, fault);
         super(name, message);
         this.reason = reader ? 'refused' : name;
         this.at = place?.at;
