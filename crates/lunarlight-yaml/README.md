@@ -98,9 +98,8 @@ A merge key is a type of YAML 1.1 that the core schema does not have: to
 a reader that merges, `<<: *base` copies the members of `base` in, and
 to one that does not, `<<` is a key like any other. With
 `MergeKeys::Plain`, which `Options::merge_keys` sets, a plain `<<`
-is read as the key it is written as, as GitHub reads a workflow;
-
-a key twice is refused still, and nothing is ever merged. Written in
+is read as the key it is written as, as GitHub reads a workflow; a
+key twice is refused still, and nothing is ever merged. Written in
 quotes, `"<<"` is the key `<<` whichever is set.
 
 The three bounds on what the text expands to are what refuse a "billion

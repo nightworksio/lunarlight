@@ -1,11 +1,12 @@
 //! What a plain scalar is to a reader of YAML 1.1, beyond what the core
 //! schema of YAML 1.2 reads.
 //!
-//! The types and their forms are those of <https://yaml.org/type/>. Its
-//! readers differ on some: whether a word may mix its cases, whether a
-//! number in base 60 may start with `0`, whether an exponent needs its sign, whether a date alone may leave out a
-//! `0`. What any of them takes for more than text is taken here, since what
-//! asks quotes a text that is, and quotes make it the same text to them all.
+//! The types and their forms are those of <https://yaml.org/type/>. Its readers
+//! differ on some: whether a word may mix its cases, whether a number in base
+//! 60 may start with `0`, whether an exponent needs its sign, whether a date
+//! alone may leave out a `0`. What any of them takes for more than text is
+//! taken here, since what asks quotes a text that is, and quotes make it the
+//! same text to them all.
 
 use std::ops::RangeInclusive;
 
@@ -40,9 +41,10 @@ fn spaced(text: &str, is: impl Fn(char) -> bool) -> bool {
     text.chars().all(|each| each == '_' || is(each))
 }
 
-/// Whether `unsigned` is a number written in decimal digits: `1_000`, which
-/// is base 8 after a `0` and which some readers take as `1,000`, `1:30` and `1:30.5` in base 60, or a float, which
-/// the definition lets hold any digits and points after its first point.
+/// Whether `unsigned` is a number written in decimal digits: `1_000`, which is
+/// base 8 after a `0` and which some readers take as `1,000`, `1:30` and
+/// `1:30.5` in base 60, or a float, which the definition lets hold any digits
+/// and points after its first point.
 fn decimal(unsigned: &str) -> bool {
     let end = unsigned
         .find(|each: char| !matches!(each, '_' | ',') && !each.is_ascii_digit())
