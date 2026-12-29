@@ -1,0 +1,29 @@
+{
+  "component": "exposition",
+  "case": "write/refused/foreign-part",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "_bucket",
+            "labels": [
+              [
+                "le",
+                "1"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "foreign_part",
+    "family": 0
+  }
+}

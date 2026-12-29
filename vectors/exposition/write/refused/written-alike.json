@@ -1,0 +1,46 @@
+{
+  "component": "exposition",
+  "case": "write/refused/written-alike",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "a.b",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1
+          }
+        ]
+      },
+      {
+        "name": "c",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1
+          }
+        ]
+      },
+      {
+        "name": "a_b",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [],
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "written_alike",
+    "family": 2
+  }
+}
