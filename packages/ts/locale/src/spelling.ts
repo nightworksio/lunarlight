@@ -382,10 +382,11 @@ function plain(tag: Tag): [string, string | undefined] {
 
 /**
  * Whether `language` is of two or three letters, as ISO 639 has them and POSIX and Android read
- * them. Only its length is asked: one that is not letters is no tag's, and is refused as one.
+ * them. One that is not letters is refused here, before any other part of the name is looked at, as
+ * the crate refuses it.
  */
 function short(language: string): boolean {
-    return language.length >= 2 && language.length <= 3;
+    return letters(language) && language.length >= 2 && language.length <= 3;
 }
 
 /**

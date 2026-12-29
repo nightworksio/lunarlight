@@ -107,6 +107,12 @@ test('a POSIX name with no tag is refused', () => {
     expect(refused('sr@')).toEqual(malformed(''));
     expect(refused('sr@latin@x')).toEqual(malformed('latin@x'));
     expect(refused('sr@lat-in')).toEqual(malformed('lat-in'));
+    // A language that is not letters is refused before the codeset, the modifier or the territory
+    // is looked at, as the crate refuses it.
+    expect(refused('12.latin1')).toEqual(malformed('12'));
+    expect(refused('12@euro')).toEqual(malformed('12'));
+    expect(refused('éé@euro')).toEqual(malformed('éé'));
+    expect(refused('12_ZZZZ')).toEqual(malformed('12'));
 });
 
 test('a tag without a POSIX name is refused', () => {
