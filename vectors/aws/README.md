@@ -11,7 +11,8 @@ The cases of `sign/`, `presign/`, `preview/`, `endpoint/`, `configured/` and
 `secrets/request/` asks `secret_request`, `secrets/answer/` `secret_answer`,
 `secrets/values/` `secret_values`, `lambda/request/` `lambda_request`,
 `lambda/response/` `lambda_response`, `s3/request/` `s3_request`,
-`s3/answer/` `s3_answer` and `s3/form/` `s3_form`.
+`s3/answer/` `s3_answer`, `s3/form/` `s3_form` and `error-name/`
+`error_name`.
 
 ## `sign`: a request, signed
 
@@ -404,6 +405,25 @@ The kinds are those of `endpoint`; `bad_bucket`; `bad_key`, as in
 `s3_request` and for a key that holds `${`; `bad_media_type`, for one that is
 none, holds a character that is not printable ASCII, or holds `${`;
 `bad_expires`; and `misdirected`, told in that order.
+
+## `error_name`: the error a refusal of AWS's names
+
+What every client of a service of AWS's JSON protocols keeps of a
+refusal: the name of its error, and nothing of its message, which may
+quote the request's session token.
+
+| Key | What it holds |
+|-----|---------------|
+| `header` | The `X-Amzn-ErrorType` the refusal answered with, where it did. |
+| `body` | Its body, as text; absent where it was longer than was read. |
+
+The name is the header where there is one, else the body's `__type`, else
+its `code`, each where it is text in a JSON object of at most 65536 bytes
+and 8 levels that names no member twice. It is cut before a `:` and after
+a `#`. A header that names nothing is not passed over for the body.
+
+`expect.ok` is the name, where it is ASCII letters and digits alone, from 1
+to 64 bytes, and `null` where there is none.
 
 ## Where the cases come from
 

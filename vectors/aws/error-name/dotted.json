@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/dotted",
+  "input": {
+    "error_name": {
+      "header": "AWS.SimpleQueueService.NonExistentQueue"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

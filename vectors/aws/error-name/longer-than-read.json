@@ -1,0 +1,10 @@
+{
+  "component": "aws",
+  "case": "error-name/longer-than-read",
+  "input": {
+    "error_name": {}
+  },
+  "expect": {
+    "ok": null
+  }
+}

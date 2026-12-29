@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/digits",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"EC2ThrottledException\"}"
+    }
+  },
+  "expect": {
+    "ok": "EC2ThrottledException"
+  }
+}

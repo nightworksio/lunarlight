@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "error-name/the-header-before-the-body",
+  "input": {
+    "error_name": {
+      "header": "AccessDeniedException",
+      "body": "{\"__type\":\"aws#ThrottlingException\"}"
+    }
+  },
+  "expect": {
+    "ok": "AccessDeniedException"
+  }
+}

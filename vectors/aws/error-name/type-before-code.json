@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/type-before-code",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"FromType\",\"code\":\"FromCode\"}"
+    }
+  },
+  "expect": {
+    "ok": "FromType"
+  }
+}

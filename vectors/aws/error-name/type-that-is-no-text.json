@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/type-that-is-no-text",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":7,\"code\":\"FromCode\"}"
+    }
+  },
+  "expect": {
+    "ok": "FromCode"
+  }
+}

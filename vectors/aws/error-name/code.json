@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/code",
+  "input": {
+    "error_name": {
+      "body": "{\"code\":\"BadRequestException\",\"message\":\"m\"}"
+    }
+  },
+  "expect": {
+    "ok": "BadRequestException"
+  }
+}
