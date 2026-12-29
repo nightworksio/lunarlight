@@ -31,6 +31,7 @@
     "@nightworksio/lunarlight-backoff": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^",
     "@nightworksio/lunarlight-shared": "workspace:^",
     "@nightworksio/lunarlight-units": "workspace:^"

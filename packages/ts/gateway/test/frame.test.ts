@@ -221,6 +221,10 @@ describe('an error', () => {
             error.answered,
             error.retryAfter,
         ]).toEqual(['GatewayError', 'refused', 7, 4004, 200, 'invalid_auth', 1501]);
+        expect(JSON.stringify(error.said)).not.toContain('invalid_auth');
+        expect(error.said.id).toBe('gateway.part.wait');
+        expect(new GatewayError('bad_token').said.id).toBe(Credential.refused().said.id);
+        expect(new GatewayError('disabled').said.id).toBe('gateway.reason.disabled');
         expect(new GatewayError('not_ready').message).toBe(
             'there is no connection ready to send on',
         );
