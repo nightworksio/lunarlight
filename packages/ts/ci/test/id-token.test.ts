@@ -97,7 +97,9 @@ test('the flow asks once and is done with the token', () => {
 });
 
 test('an answer whose token is empty or no text holds no token', () => {
-    for (const body of ['{"value":""}', '{"value":1}', '{}']) {
+    // Of two tokens under one name another reader may hand on the first.
+    const twice = '{"value":"a.b.c","value":"a.b.c"}';
+    for (const body of ['{"value":""}', '{"value":1}', '{}', twice]) {
         let thrown: unknown;
         try {
             asked().read({ status: 200, headers: [], body });
