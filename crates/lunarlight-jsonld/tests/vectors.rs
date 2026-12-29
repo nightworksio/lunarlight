@@ -36,13 +36,15 @@
 //!
 //! The pages are written as sites write them, with a recipe, a product, a
 //! web page's graph and its breadcrumbs, and as careless and hostile pages
-//! are: a block broken by a `</script` in a string, a `&quot;`, a raw line
-//! end or a comma too many, a script in a comment, in raw text and in SVG,
-//! a page cut off in a tag, one nested past the bound and one past its
-//! bytes, a byte past the bound in the middle of a character. Each span was
-//! counted on the page as it was built, each text read by Python's
-//! `html.unescape` and the repair the crate makes, and each node found by a
-//! walk of Python's own, written from what the crate documents. Every
+//! are: a block broken by a `</script` in a string, a `&quot;` in a
+//! string and in place of its quotes, a raw line end or a comma too many,
+//! a script in a comment, in raw text and in SVG, a page cut off in a tag,
+//! one nested past the bound and one past its bytes, a byte past the bound
+//! in the middle of a character. Each span was counted on the page as it
+//! was built, each text taken as it is written where it is JSON and read by
+//! Python's `html.unescape` where it is not, with the repair the crate
+//! makes, and each node found by a walk of Python's own, written from what
+//! the crate documents. Every
 //! refusal of a block's JSON was worked out by hand from `json`'s rules, and
 //! Python refuses each of those blocks too.
 
