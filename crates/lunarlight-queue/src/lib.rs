@@ -259,12 +259,16 @@ pub use event::{Envelope, MOST_MESSAGE_BYTES};
 pub use kept::{KvQueue, MemoryQueue, Unkept};
 pub use letters::{Letters, Shelf};
 pub use lunarlight_cloudevents::{Error as EventError, Event};
+/// Why a queue's name or a message's id was refused: `lunarlight-named`'s,
+/// which every component holds a name it keeps to, so a caller names it
+/// from the crate it configures.
+pub use lunarlight_named::HeldKind;
 pub use lunarlight_pace::Failure;
 pub use message::{
     DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, DEAD_REASON, DeadLetter, Message, UNREAD, Unfit,
     Unreadable,
 };
-pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind, QueueName};
+pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, QueueName};
 pub use once::Once;
 pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};

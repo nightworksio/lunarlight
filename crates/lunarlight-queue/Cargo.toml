@@ -41,7 +41,8 @@ lunarlight-json.workspace = true
 lunarlight-pace.workspace = true
 # The boxed future a consumer of any type of message answers.
 lunarlight-port.workspace = true
-# The kind of an aside found by the word a dead letter keeps.
+# The kind of an aside found by the word a dead letter keeps, and the check
+# a queue's name and a message's id are held to.
 lunarlight-named.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
