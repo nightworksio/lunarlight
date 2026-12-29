@@ -196,8 +196,11 @@ export function parseFrame(
     try {
         root = parseUnique(text, new Limits().bytes(mostBytes).depth(mostDepth)).root();
     } catch (error) {
-        // Nothing else is thrown: the depth is bounded before it could reach the stack's.
-        const { kind, at } = error as JsonError;
+        // A bound that is no whole number is the caller's fault, not the text's.
+        if (!(error instanceof JsonError)) {
+            throw error;
+        }
+        const { kind, at } = error;
         const named = kind === 'too_large' || kind === 'too_deep' || kind === 'repeated';
         throw refused(named ? kind : 'unreadable', at);
     }

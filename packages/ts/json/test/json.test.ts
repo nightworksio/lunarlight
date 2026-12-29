@@ -159,6 +159,7 @@ describe('a text', () => {
             }
             throw new Error('the text was read');
         };
+        expect(() => parseFrame('{}', -1, 8, () => new Error('refused'))).toThrow(RangeError);
         const root = parseFrame('{"op": 1, "t": "a"}', 64, 8, () => new Error('refused'));
         expect(root.kind).toBe('object');
         expect(root.children.map((child) => asString(child))).toEqual([undefined, 'a']);
