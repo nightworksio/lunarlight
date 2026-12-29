@@ -90,8 +90,9 @@ alone.
 the caller asks for a trait object.
 
 **`lunarlight-arch` holds decision 2,** by refusing any core crate that
-reaches `tokio`, `async-std`, `async-trait`, `reqwest` or `hyper`, and CI
-builds every core crate for both wasm32 targets.
+reaches one of the thirteen crates of ADR-0001's decision 5, `tokio`,
+`async-trait`, `reqwest` and `hyper` among them, and CI builds every core
+crate for both wasm32 targets.
 
 **A project whose ports use `async-trait` changes their shape when it adopts a
 component.** That is part of its adoption work, not a cost hidden here.
