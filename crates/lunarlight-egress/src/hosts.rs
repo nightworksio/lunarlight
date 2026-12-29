@@ -164,7 +164,7 @@ impl NotAHost {
 impl NotAHost {
     fn message(&self) -> Message<'static> {
         let (place, fault) = (self.place(), self.reason());
-        let detail = messages::entry_at_byte(&fault, self.at());
+        let detail = lunarlight_said::joined::at_byte(&fault, self.at());
         // A host with more labels than its list takes is a host on its own.
         if fault == EntryFault::Labels {
             messages::listed_labels(place, &detail).into_owned()

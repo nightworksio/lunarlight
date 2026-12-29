@@ -23,11 +23,6 @@ message = "de vermelding is niet alleen een schema en een host, met eventueel ee
 state = "reviewed"
 source = "b2333ffea68bdd7b"
 
-[entry.at_byte]
-message = "{$fault}, bij byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "3f5ee63487c81bfc"
-
 [listed.labels]
 message = "host nummer {$place :integer useGrouping=never} op de lijst: {$fault}"
 state = "reviewed"

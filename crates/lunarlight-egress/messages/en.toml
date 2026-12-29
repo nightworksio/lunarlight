@@ -24,12 +24,6 @@ message = "the host is not a name of one label"
 note = "A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`."
 message = "the entry is not a scheme and a host, with any port, on their own"
 
-[entry.at_byte]
-note = "A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`. The fault is one of the messages under `entry`, and the byte where in the entry it is, counted from 0."
-message = "{$fault}, at byte {$at :integer useGrouping=never}"
-arguments.fault = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
-
 # Which entry of a list is refused. The first is number 1.
 
 [listed.labels]
