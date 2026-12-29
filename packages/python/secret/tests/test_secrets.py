@@ -246,7 +246,7 @@ def test_a_moment_without_a_time_zone_is_no_instant() -> None:
 
 
 def test_what_is_made_of_wrong_parts_is_refused() -> None:
-    with pytest.raises(TypeError, match="^a secret's value is a str or bytes$"):
+    with pytest.raises(TypeError, match=r"^a secret's value is a str or bytes$"):
         Secret(bytearray(b"bytes"))  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         Secret(1)  # type: ignore[arg-type]
