@@ -7,7 +7,7 @@ use crate::number::whole;
 use crate::thrown::{Made, thrown_by_factories};
 use crate::{entries, enumeration, failure};
 
-/// Why bytes are not one CBOR item in CTAP2's canonical form, by the name
+/// Why bytes are not one CBOR item in deterministic form, by the name
 /// it has in every language. An object PHP makes with no constructor holds
 /// the first, which PHP never makes of a final class of an extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -140,7 +140,7 @@ enumeration::enumeration!(
     ]
 );
 
-/// Why bytes are not one CBOR item in CTAP2's canonical form, and the byte,
+/// Why bytes are not one CBOR item in deterministic form, and the byte,
 /// counted from 0, the fault is at. It holds nothing of the bytes, so it
 /// may be printed wherever they may not.
 #[php_class]

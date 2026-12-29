@@ -1,5 +1,5 @@
-//! `Lunarlight\Cbor\…`: CBOR (RFC 8949) read within bounds, in the one
-//! canonical form CTAP2 writes it, over the crate.
+//! `Lunarlight\Cbor\…`: CBOR (RFC 8949) read within bounds, in its one
+//! deterministic form, over the crate.
 //!
 //! A passkey's public key, an authenticator's attestation and the
 //! extensions it answers with are CBOR, read from bytes an attacker chose:
@@ -148,7 +148,7 @@ impl Limits {
     }
 }
 
-/// One CBOR item, read in CTAP2's canonical form within `Limits`.
+/// One CBOR item, read in deterministic form within `Limits`.
 #[php_class]
 #[php(name = "Lunarlight\\Cbor\\Document")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -163,7 +163,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// A `CborError` that says why the bytes are not one item in canonical
+    /// A `CborError` that says why the bytes are not one item in deterministic
     /// form within `limits`, `Reason::Trailing` where something follows it.
     #[php(sensitive(bytes))]
     pub fn read(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> Result<Self, PhpException> {
@@ -178,7 +178,7 @@ impl Document {
     /// # Errors
     ///
     /// A `CborError` that says why the bytes do not begin with an item in
-    /// canonical form within `limits`.
+    /// deterministic form within `limits`.
     #[php(sensitive(bytes))]
     pub fn read_prefix(
         bytes: BinarySlice<u8>,
