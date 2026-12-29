@@ -109,6 +109,12 @@ test('what is no form or another variant is refused by name', async () => {
         [`$2b$03${BCRYPT.slice(6)}`, 'invalid'],
         [`$2b$17${BCRYPT.slice(6)}`, 'too_costly'],
         [`$2c$04${BCRYPT.slice(6)}`, 'malformed'],
+        // The cost is the two digits between the `$` before and after them, and nowhere else.
+        [`$2bx04${BCRYPT.slice(6)}`, 'malformed'],
+        [`$2b$04x${BCRYPT.slice(7)}`, 'malformed'],
+        [`$2b$x4${BCRYPT.slice(6)}`, 'malformed'],
+        [`$2b$0x${BCRYPT.slice(6)}`, 'malformed'],
+        [`$2bx04x${BCRYPT.slice(7, -4)}$05$`, 'malformed'],
         ['$2', 'malformed'],
         [BCRYPT.slice(0, 59), 'malformed'],
         [`${BCRYPT.slice(0, 59)}-`, 'malformed'],
