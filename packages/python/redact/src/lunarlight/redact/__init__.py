@@ -710,14 +710,14 @@ class Learned:
         :meth:`keep_until` holds it where it carries when it expires."""
         self._known(secret)
         expires = _expires(secret)
-        self._call(lambda: self._native.keep(secret.expose(), secret.name, expires))
+        self._call(lambda: self._native.keep(secret.expose_bytes(), secret.name, expires))
 
     def keep_until(self, secret: Secret, expires: datetime) -> None:
         """``secret``, which expires at ``expires``, held until it can no
         longer be valid."""
         self._known(secret)
         until = _millis(expires)
-        self._call(lambda: self._native.keep_until(secret.expose(), secret.name, until))
+        self._call(lambda: self._native.keep_until(secret.expose_bytes(), secret.name, until))
 
     def sent(self, text: SecretText) -> None:
         """Every secret of ``text``, held until it can no longer be valid:
@@ -781,7 +781,9 @@ def spelled(value: str, spelling: str) -> str:
 def spellings(secret: Secret) -> list[Secret]:
     """``secret`` in every spelling, each text once, each a secret made from
     it to hand a redactor: of the same name, bound to the same hosts and
-    expiring when it does. A blank value has none."""
+    expiring when it does. A blank value has none, and one that is no text
+    is refused with a ``ValueError``, as :meth:`Secret.expose` refuses it: a
+    spelling is of a text."""
     return _spelled_from(secret, either_case=False)
 
 
