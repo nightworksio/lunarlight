@@ -12,6 +12,7 @@ import io.nightworks.lunarlight.hls.Playlist;
 import io.nightworks.lunarlight.hls.ReadOptions;
 import io.nightworks.lunarlight.http.ByteRange;
 import io.nightworks.lunarlight.http.Ranges;
+import io.nightworks.lunarlight.redact.Spellings;
 import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.schedule.Zone;
 import io.nightworks.lunarlight.secret.Login;
@@ -56,6 +57,24 @@ class CallsTest {
     private static final byte[] PLAYLIST =
             "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\na.ts\n#EXTINF:4,\nb.ts\n"
                     .getBytes(StandardCharsets.UTF_8);
+
+    @Test
+    void aSpellingGoesWhereItsSecretMayForAsLongAsItMay() {
+        Secret held =
+                Secret.of("a b")
+                        .named("PIN")
+                        .onlyTo("api.example.com")
+                        .expires(Instant.parse("2027-01-01T00:00:00Z"));
+        List<Secret> spelled = new ArrayList<>(Spellings.of(held));
+        spelled.addAll(Spellings.inEitherCase(held));
+        assertFalse(spelled.isEmpty());
+        for (Secret spelling : spelled) {
+            assertEquals("PIN", spelling.name());
+            assertEquals(held.bound(), spelling.bound());
+            assertEquals(held.expires(), spelling.expires());
+        }
+        assertEquals("a%20b", Spellings.spelled("a b", "url"));
+    }
 
     @Test
     void nothingPrintsASecret() {
