@@ -32,7 +32,10 @@ on this server and by the other on the next.
    [`vectors/README.md`](../../vectors/README.md) defines.
 
 2. **Every implementation runs the same files.** No implementation keeps a
-   private copy, a translation or a subset.
+   private copy, a translation or a subset. What a language does not
+   carry is marked where the vectors are, by a `CRATE-ONLY.md` or a
+   `PASSED-OVER-BY-<carrier>.md` that `lunarlight-arch`'s table names,
+   and never by a list in a runner, which `vector_lists.py` refuses.
 
 3. **An expected failure is an error kind, never a message.** `expect` is
    `{ "ok": … }` or `{ "error": "<kind>" }`, and the kind is one
