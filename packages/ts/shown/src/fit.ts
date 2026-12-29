@@ -140,12 +140,14 @@ export function shownBytes(bytes: Uint8Array): string {
  * The cut is never within a grapheme cluster or an escape, and white space before it is left out.
  * Where nothing fits beside the ellipsis it stands alone, and in no columns at all nothing is
  * written. The bound is on columns: marks piled on one character take none, and are all kept.
+ * A `most` that is no whole number from 0 throws a `RangeError`.
  *
  * ```ts
  * shownWithin('feature/login', 9); // 'feature/…'
  * ```
  */
 export function shownWithin(value: string | Uint8Array, most: number): string {
+    counted(most);
     let written = '';
     let taken = 0;
     // What fits beside the ellipsis.
@@ -175,13 +177,15 @@ export function shownWithin(value: string | Uint8Array, most: number): string {
  *
  * The widest character is two columns, so a `width` below {@link LEAST_COLUMNS} is read as that.
  * No line is ever wider. A line that goes on is not told from a line of the text, so a caller
- * whose own lines are to be told from a stranger's indents each of these.
+ * whose own lines are to be told from a stranger's indents each of these. A `width` that is no
+ * whole number from 0 throws a `RangeError`.
  *
  * ```ts
  * wrapped('one two three', 8); // ['one two', 'three']
  * ```
  */
 export function wrapped(text: string | Uint8Array, width: number): string[] {
+    counted(width);
     const most = Math.max(width, LEAST_COLUMNS);
     return linesOf(text).flatMap((line) => {
         const wrap = new Wrap(most);
@@ -280,5 +284,15 @@ class Wrap {
         return this.#line === '' && this.#lines.length > 0
             ? this.#lines
             : [...this.#lines, this.#line];
+    }
+}
+
+/**
+ * Holds a count of columns to what the crate's `usize` holds, so a fraction, a negative number or
+ * `NaN` is refused where it would otherwise lift the bound or answer by chance.
+ */
+function counted(count: number): void {
+    if (!Number.isSafeInteger(count) || count < 0) {
+        throw new RangeError(`a count of columns is a whole number from 0, not ${count}`);
     }
 }
