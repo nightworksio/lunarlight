@@ -59,13 +59,13 @@ lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", version =
 lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", version = "0.0.0", default-features = false }
 lunarlight-crypto-webcrypto = { path = "crates/lunarlight-crypto-webcrypto", version = "0.0.0" }
 lunarlight-csv = { path = "crates/lunarlight-csv", version = "0.0.0" }
-# Without its default features: a crate that writes the renderers for a CI
-# names `ci`, and one that runs checks alone, as Moth's readiness does,
-# builds none of them.
 lunarlight-daemon = { path = "crates/lunarlight-daemon", version = "0.0.0" }
 lunarlight-daemon-std = { path = "crates/lunarlight-daemon-std", version = "0.0.0" }
 lunarlight-directive = { path = "crates/lunarlight-directive", version = "0.0.0" }
 lunarlight-dom = { path = "crates/lunarlight-dom", version = "0.0.0" }
+# Without its default features: a crate that writes the renderers for a CI
+# names `ci`, and one that runs checks alone, as Moth's readiness does,
+# builds none of them.
 lunarlight-doctor = { path = "crates/lunarlight-doctor", version = "0.0.0", default-features = false }
 lunarlight-egress = { path = "crates/lunarlight-egress", version = "0.0.0" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch", version = "0.0.0" }
@@ -186,9 +186,9 @@ lunarlight-store-postgres-dialect = { path = "crates/lunarlight-store-postgres-d
 lunarlight-store-spin = { path = "crates/lunarlight-store-spin", version = "0.0.0" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite", version = "0.0.0" }
 lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-dialect", version = "0.0.0" }
+lunarlight-tar = { path = "crates/lunarlight-tar", version = "0.0.0" }
 # With the fakes of stores alone. A component that tests with another fake adds
 # its feature.
-lunarlight-tar = { path = "crates/lunarlight-tar", version = "0.0.0" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-textmark = { path = "crates/lunarlight-textmark", version = "0.0.0" }
 lunarlight-token = { path = "crates/lunarlight-token", version = "0.0.0" }
