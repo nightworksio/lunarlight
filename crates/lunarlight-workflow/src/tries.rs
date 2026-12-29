@@ -77,7 +77,7 @@ impl Tries {
                 draw,
             )
             .map_or_else(
-                |given_up| Outcome::Spent(given_up.said().to_owned()),
+                |given_up| Outcome::Spent(given_up.to_string()),
                 Outcome::Again,
             )
     }

@@ -8,6 +8,7 @@ use crate::breaking::Tripped;
 use crate::budget::Spent;
 use crate::failure::Failure;
 use crate::kept::KeptError;
+use crate::messages;
 
 /// The same sentence as the error, with what to do about it. A spent budget
 /// is a limit the caller set, so what to do is to look at the run before
@@ -15,18 +16,14 @@ use crate::kept::KeptError;
 impl Explain for Spent {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Requests(_) => {
-                "Find out what asked for so many, and raise the budget if the run needs them."
-            }
-            Self::Bytes(_) => {
-                "Find out what read so much, and raise the budget if the run needs it."
-            }
+            Self::Requests(_) => messages::explained_budget_requests_todo(),
+            Self::Bytes(_) => messages::explained_budget_bytes_todo(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            format!("The request was not sent: {self}."),
-            "Nothing was sent, so nothing was changed there, and no request of this run will be.",
-            todo,
+            &messages::explained_budget_what(&self.message()),
+            &messages::explained_budget_means(),
+            &todo,
         )
     }
 }
@@ -36,11 +33,11 @@ impl Explain for Spent {
 /// before raising it.
 impl Explain for Overdrawn {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            format!("The work was not started: {self}."),
-            "Nothing was spent on it, and what the run spent before stays spent.",
-            "Find out what spent so much, and raise the allowance if the run needs it.",
+            &messages::explained_allowance_what(&self.message()),
+            &messages::explained_allowance_means(),
+            &messages::explained_allowance_todo(),
         )
     }
 }
@@ -52,25 +49,19 @@ impl Explain for Tripped {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Open { .. } => (
-                "The request was not sent: the service failed too often, and is not asked for a while.",
-                "Wait until the pause is over; a request then is let through to try the service.",
+                messages::explained_open_what(),
+                messages::explained_open_todo(),
             ),
             Self::Trying { .. } => (
-                "The request was not sent: another request is trying whether the service is back.",
-                "Wait for that request's answer, and ask again.",
+                messages::explained_trying_what(),
+                messages::explained_trying_todo(),
             ),
             Self::Unkept(_) => (
-                "The request was not sent: the breaker's state could not be read or written.",
-                "Check the store the breaker is kept in: until it answers, no request goes through it.",
+                messages::explained_unkept_what(),
+                messages::explained_unkept_todo(),
             ),
         };
-        Problem::new(
-            code,
-            what,
-            "Nothing was sent, so nothing was changed there.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_breaker_means(), &todo).detailed(self)
     }
 }
 
@@ -79,13 +70,13 @@ impl Explain for Tripped {
 /// made.
 impl Explain for KeptError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The store the breaker is kept in did not answer.",
-            "Whether the service may be asked is not known, so no request goes through the breaker.",
-            "Check the store the breaker is kept in.",
+            &messages::explained_store_what(),
+            &messages::explained_store_means(),
+            &messages::explained_store_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -94,21 +85,24 @@ impl Explain for KeptError {
 impl Explain for Failure {
     fn explain(&self, code: Code) -> Problem {
         let means = if self.passes() {
-            "It is tried again after its wait, and given up after its last try."
+            messages::explained_work_again()
         } else {
-            "It is given up at once, as trying again would only fail again."
+            messages::explained_work_never()
         };
-        let said = [
-            "A piece of work was not done.",
-            means,
-            "Read why in the detail, and mend what the work needs.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_work_what(),
+            &means,
+            &messages::explained_work_todo(),
+        )
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::{Said, Says as _};
+
     use super::*;
 
     lunarlight_problem::codes! {
@@ -144,6 +138,11 @@ mod tests {
             );
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(tripped.to_string().as_str()));
+            assert!(problem.said().is_some(), "{tripped}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(tripped.said().json())
+            );
         }
     }
 
@@ -205,6 +204,8 @@ mod tests {
                 "Nothing was sent, so nothing was changed there, and no request of this run will be."
             );
             assert_eq!(problem.todo(), todo);
+            let said = problem.said().unwrap().what().json();
+            assert!(said.contains(&spent.said().json()), "{said}");
         }
     }
 

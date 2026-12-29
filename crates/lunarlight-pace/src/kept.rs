@@ -1,12 +1,14 @@
 //! The port a breaker is kept through, and one that keeps it in memory.
 
-use std::fmt;
 use std::future::{Future, ready};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_backoff::Breaker;
 pub use lunarlight_port::Boxed;
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// Why a store could not read or write a breaker.
 ///
@@ -33,11 +35,13 @@ impl KeptError {
     }
 }
 
-impl fmt::Display for KeptError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+impl KeptError {
+    fn message(&self) -> Message<'_> {
+        messages::breaker_store(self.0.as_str())
     }
 }
+
+lunarlight_said::says!(KeptError);
 
 impl std::error::Error for KeptError {}
 

@@ -34,6 +34,8 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The draws that move a wait, where a caller jitters them.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A store's own words, with any credential in them withheld.
 lunarlight-secret.workspace = true
 

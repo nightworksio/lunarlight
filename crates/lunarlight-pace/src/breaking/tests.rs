@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 use lunarlight_http::{DynHttp, Headers, Method};
+use lunarlight_said::Says as _;
 use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, sendable};
 
 use super::*;
@@ -396,6 +397,15 @@ fn a_refusal_names_its_kind_and_nothing_of_the_request() {
     assert_eq!(Tripped::Open { until }.kind(), "open");
     assert_eq!(unkept.kind(), "unkept");
     assert_eq!(KeptError::new("").kind(), "unkept");
+    // What a store said may name where it is.
+    assert_eq!(
+        unkept.said().json(),
+        r#"{"id":"pace.breaker.unkept","arguments":{"reason":{"id":"pace.breaker.store","arguments":{"reason":null}}}}"#
+    );
+    assert_eq!(
+        Tripped::Open { until }.said().json(),
+        r#"{"id":"pace.breaker.open","arguments":{"until":"1970-01-01T00:00:00Z"}}"#
+    );
     assert!(!unkept.to_string().contains("ghp_0123"), "{unkept}");
     assert!(!format!("{unkept:?}").contains("ghp_0123"));
     let error: &dyn std::error::Error = &unkept;

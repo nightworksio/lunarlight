@@ -1,5 +1,7 @@
 use std::thread;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 #[test]
@@ -179,6 +181,7 @@ fn a_refusal_names_the_unit_and_the_numbers_alone() {
         ),
     ] {
         assert_eq!(overdrawn.to_string(), shown);
+        assert_eq!(overdrawn.said().id(), "pace.allowance.overdrawn");
         assert_eq!(overdrawn.kind(), "overdrawn");
     }
 }

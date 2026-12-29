@@ -1,6 +1,8 @@
 //! How many requests a run may send, and how much it may read.
 
-use std::fmt;
+use lunarlight_said::Sentence;
+
+use crate::messages;
 
 /// What a run may spend in all. Past either limit a request is refused and
 /// not sent.
@@ -89,21 +91,23 @@ impl Spent {
     }
 }
 
-impl fmt::Display for Spent {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (most, one, many) = match *self {
-            Self::Requests(most) => (most, "request", "requests"),
-            Self::Bytes(most) => (most, "byte", "bytes"),
-        };
-        let unit = if most == 1 { one } else { many };
-        write!(f, "the budget of {most} {unit} is spent")
+impl Spent {
+    pub(crate) fn message(self) -> Sentence<'static> {
+        match self {
+            Self::Requests(most) => messages::budget_requests(most),
+            Self::Bytes(most) => messages::budget_bytes(most),
+        }
     }
 }
+
+lunarlight_said::says!(Spent);
 
 impl std::error::Error for Spent {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -169,6 +173,7 @@ mod tests {
         ] {
             assert_eq!(spent.kind(), kind);
             assert_eq!(spent.to_string(), shown);
+            assert_eq!(spent.said().id(), format!("pace.budget.{kind}"));
         }
     }
 }

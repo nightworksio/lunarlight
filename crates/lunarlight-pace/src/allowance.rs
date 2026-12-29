@@ -1,7 +1,10 @@
 //! What a run may spend in a unit the caller names.
 
-use std::fmt;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use lunarlight_said::Sentence;
+
+use crate::messages;
 
 /// What an [`Allowance`] counts, as a sentence names one of it and many.
 ///
@@ -303,23 +306,19 @@ impl Overdrawn {
     }
 }
 
-impl fmt::Display for Overdrawn {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Overdrawn {
+    pub(crate) fn message(&self) -> Sentence<'static> {
         let Self {
             unit,
             most,
             asked,
             left,
         } = *self;
-        write!(
-            f,
-            "the allowance of {most} {} cannot pay for {asked} more {}: {left} {} left",
-            unit.of(most),
-            unit.of(asked),
-            if left == 1 { "is" } else { "are" },
-        )
+        messages::allowance_overdrawn(most, unit.of(most), asked, unit.of(asked), left)
     }
 }
+
+lunarlight_said::says!(Overdrawn);
 
 impl std::error::Error for Overdrawn {}
 

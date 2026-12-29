@@ -8,9 +8,11 @@ use lunarlight_backoff::{Admission, AdmissionKind, Breaker, Outcome, Target, Tri
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind, status};
 use lunarlight_rand::{Random, draw};
+use lunarlight_said::Message;
 
 use crate::hint::Hint;
 use crate::kept::{Kept, KeptError};
+use crate::messages;
 
 /// How many times a change to a breaker is tried where another process
 /// changed it first. A change that keeps losing is to a breaker that many
@@ -373,18 +375,17 @@ impl Tripped {
     }
 }
 
-impl fmt::Display for Tripped {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Tripped {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Open { until } => write!(f, "the breaker is open until {until}"),
-            Self::Trying { until } => write!(
-                f,
-                "the breaker is half-open, and another request is its trial until {until}"
-            ),
-            Self::Unkept(error) => write!(f, "the breaker's state could not be kept: {error}"),
+            Self::Open { until } => messages::breaker_open(&until.to_string()).into_owned(),
+            Self::Trying { until } => messages::breaker_trying(&until.to_string()).into_owned(),
+            Self::Unkept(error) => messages::breaker_unkept(error),
         }
     }
 }
+
+lunarlight_said::says!(Tripped);
 
 impl std::error::Error for Tripped {}
 

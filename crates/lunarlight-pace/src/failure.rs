@@ -7,9 +7,11 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 use lunarlight_http::{HttpError, Response};
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
 use crate::hint::Hint;
+use crate::messages;
 use crate::retry::{Decision, Retry, Wait};
 
 /// Whether a failure may pass, and after how long.
@@ -166,20 +168,21 @@ impl Failure {
         draw: Option<u16>,
     ) -> Result<Duration, GivenUp> {
         let reason = self.reason();
-        let given_up = |kind, said| Err(GivenUp { kind, said });
+        let given_up = |kind, said: Message<'_>| {
+            let said = said.into_owned();
+            Err(GivenUp { kind, said })
+        };
         if !self.passes() {
-            return given_up(GivenUpKind::Refused, reason.to_owned());
+            return given_up(GivenUpKind::Refused, messages::work_failed(reason));
         }
         if attempt >= most {
-            let said = format!("its last try, {attempt} of {most}, failed: {reason}");
+            let said = messages::work_spent(attempt, most, reason);
             return given_up(GivenUpKind::Spent, said);
         }
         match self.named() {
             Some(after) if after > longest => {
                 let (after, longest) = (after.as_secs(), longest.as_secs());
-                let said = format!(
-                    "it asked to wait {after}s, longer than the {longest}s it may wait: {reason}"
-                );
+                let said = messages::work_too_long(after, longest, reason);
                 given_up(GivenUpKind::TooLong, said)
             }
             Some(after) => Ok(after),
@@ -214,12 +217,15 @@ impl GivenUpKind {
     }
 }
 
-/// A piece of work tried no more: why, as one of a few kinds, and in words
-/// made of its failure's reason, in which every credential is withheld.
+/// A piece of work tried no more: why, as one of a few kinds, and in words.
+///
+/// It says its failure's reason, in which every credential is withheld, and,
+/// where its tries were spent or its wait too long, which try it was or how
+/// long it asked to wait.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GivenUp {
     kind: GivenUpKind,
-    said: String,
+    said: Message<'static>,
 }
 
 impl GivenUp {
@@ -228,32 +234,30 @@ impl GivenUp {
     pub const fn kind(&self) -> GivenUpKind {
         self.kind
     }
+}
 
-    /// Why, in words: the failure's reason, and, where its tries were spent
-    /// or its wait too long, which try it was or how long it asked to wait.
-    #[must_use]
-    pub fn said(&self) -> &str {
-        &self.said
+impl GivenUp {
+    fn message(&self) -> Message<'_> {
+        self.said.clone()
     }
 }
 
-impl fmt::Display for GivenUp {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.said)
+lunarlight_said::says!(GivenUp);
+
+impl Failure {
+    fn message(&self) -> Message<'_> {
+        messages::work_failed(self.reason())
     }
 }
 
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason.fmt(f)
-    }
-}
+lunarlight_said::says!(Failure);
 
 impl std::error::Error for Failure {}
 
 #[cfg(test)]
 mod tests {
     use lunarlight_http::{Headers, UnansweredKind};
+    use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -352,16 +356,27 @@ mod tests {
     #[test]
     fn work_is_given_up_where_it_never_passes_its_tries_are_spent_or_it_asks_too_long() {
         let gone = decided(&Failure::never("gone"), 1).unwrap_err();
-        assert_eq!((gone.kind(), gone.said()), (GivenUpKind::Refused, "gone"));
+        assert_eq!(gone.kind(), GivenUpKind::Refused);
+        assert_eq!(gone.to_string(), "gone");
+        assert_eq!(gone.said().id(), "pace.work.failed");
         let spent = decided(&Failure::again("down"), 3).unwrap_err();
         assert_eq!(spent.kind(), GivenUpKind::Spent);
         assert_eq!(spent.to_string(), "its last try, 3 of 3, failed: down");
+        assert_eq!(
+            spent.said().json(),
+            r#"{"id":"pace.work.spent","arguments":{"attempt":3,"most":3,"reason":null}}"#
+        );
         let year = Failure::after("busy", Duration::from_hours(24 * 365));
         let too_long = decided(&year, 1).unwrap_err();
         assert_eq!(too_long.kind(), GivenUpKind::TooLong);
         assert_eq!(
-            too_long.said(),
+            too_long.to_string(),
             "it asked to wait 31536000s, longer than the 43200s it may wait: busy"
+        );
+        // The reason may quote what the work was of.
+        assert_eq!(
+            too_long.said().json(),
+            r#"{"id":"pace.work.too_long","arguments":{"after":31536000,"longest":43200,"reason":null}}"#
         );
         let names = [
             GivenUpKind::Refused,

@@ -1,0 +1,170 @@
+# Which limit of a run's budget is reached.
+
+[budget.requests]
+note = "A run is a piece of work of a program that sends many requests. Its budget is how many it may send."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the budget of 1 request is spent}}
+* {{the budget of {$most} requests is spent}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[budget.bytes]
+note = "A run is a piece of work of a program that sends many requests. Its budget is how many bytes of answers it may read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the budget of 1 byte is spent}}
+* {{the budget of {$most} bytes is spent}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+# What an allowance cannot pay for.
+
+[allowance.overdrawn]
+note = "An allowance is what a run may spend, such as 1000 tokens. Each unit is a word of the application for what is counted, such as token or tokens, as its number asks for."
+message = """
+.input {$most :integer useGrouping=never}
+.input {$asked :integer useGrouping=never}
+.input {$left :integer useGrouping=never}
+.match $left
+1 {{the allowance of {$most} {$most_unit} cannot pay for {$asked} more {$asked_unit}: 1 is left}}
+* {{the allowance of {$most} {$most_unit} cannot pay for {$asked} more {$asked_unit}: {$left} are left}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+arguments.most_unit = { kind = "text", shown = "public", holds = "name" }
+arguments.asked = { kind = "whole", shown = "public" }
+arguments.asked_unit = { kind = "text", shown = "public", holds = "name" }
+arguments.left = { kind = "whole", shown = "public" }
+
+# Why a breaker let no request through.
+
+[breaker.open]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Until is a moment, such as 2026-01-02T15:04:06Z."
+message = "the breaker is open until {$until}"
+arguments.until = { kind = "text", shown = "public", holds = "name" }
+
+[breaker.trying]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. It is half-open while that one is out. Until is a moment, such as 2026-01-02T15:04:06Z."
+message = "the breaker is half-open, and another request is its trial until {$until}"
+arguments.until = { kind = "text", shown = "public", holds = "name" }
+
+[breaker.unkept]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Its state is kept in a store, and the reason is what the store said."
+message = "the breaker's state could not be kept: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[breaker.store]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Its state is kept in a store, and the reason is what the store said, in English."
+message = "{$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# Why a piece of work was not done, or is tried no more.
+
+[work.failed]
+note = "The work is one a program tries again where it fails. The reason is what the application or a service said, in English."
+message = "{$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[work.spent]
+note = "The work is one a program tries again where it fails. The first number is that of the try and the second how many there are at most. The reason is what the application or a service said, in English."
+message = "its last try, {$attempt :integer useGrouping=never} of {$most :integer useGrouping=never}, failed: {$reason}"
+arguments.attempt = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[work.too_long]
+note = "The work is one a program tries again where it fails. The numbers are seconds. The reason is what the application or a service said, in English."
+message = "it asked to wait {$after :integer useGrouping=never}s, longer than the {$longest :integer useGrouping=never}s it may wait: {$reason}"
+arguments.after = { kind = "whole", shown = "public" }
+arguments.longest = { kind = "whole", shown = "public" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.budget.what]
+note = "A run is a piece of work of a program that sends many requests. The reason is one of the messages under `budget`."
+message = "The request was not sent: {$reason}."
+arguments.reason = { kind = "message", shown = "public" }
+
+[explained.budget.means]
+note = "A run is a piece of work of a program that sends many requests."
+message = "Nothing was sent, so nothing was changed there, and no request of this run will be."
+
+[explained.budget.requests.todo]
+note = "A run is a piece of work of a program that sends many requests. Its budget is how many it may send."
+message = "Find out what asked for so many, and raise the budget if the run needs them."
+
+[explained.budget.bytes.todo]
+note = "A run is a piece of work of a program that sends many requests. Its budget is how many bytes of answers it may read."
+message = "Find out what read so much, and raise the budget if the run needs it."
+
+[explained.allowance.what]
+note = "The reason is the message `allowance.overdrawn`."
+message = "The work was not started: {$reason}."
+arguments.reason = { kind = "message", shown = "public" }
+
+[explained.allowance.means]
+note = "A run is a piece of work of a program that sends many requests."
+message = "Nothing was spent on it, and what the run spent before stays spent."
+
+[explained.allowance.todo]
+note = "An allowance is what a run may spend, such as 1000 tokens."
+message = "Find out what spent so much, and raise the allowance if the run needs it."
+
+[explained.open.what]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it."
+message = "The request was not sent: the service failed too often, and is not asked for a while."
+
+[explained.open.todo]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it."
+message = "Wait until the pause is over; a request then is let through to try the service."
+
+[explained.trying.what]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it."
+message = "The request was not sent: another request is trying whether the service is back."
+
+[explained.trying.todo]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it."
+message = "Wait for that request's answer, and ask again."
+
+[explained.unkept.what]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it."
+message = "The request was not sent: the breaker's state could not be read or written."
+
+[explained.unkept.todo]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Its state is kept in a store."
+message = "Check the store the breaker is kept in: until it answers, no request goes through it."
+
+[explained.breaker.means]
+note = "It is said of a request that was not sent to a service."
+message = "Nothing was sent, so nothing was changed there."
+
+[explained.store.what]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Its state is kept in a store."
+message = "The store the breaker is kept in did not answer."
+
+[explained.store.means]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it."
+message = "Whether the service may be asked is not known, so no request goes through the breaker."
+
+[explained.store.todo]
+note = "A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Its state is kept in a store."
+message = "Check the store the breaker is kept in."
+
+[explained.work.what]
+note = "The work is one a program tries again where it fails."
+message = "A piece of work was not done."
+
+[explained.work.again]
+note = "The work is one a program tries again where it fails."
+message = "It is tried again after its wait, and given up after its last try."
+
+[explained.work.never]
+note = "The work is one a program tries again where it fails."
+message = "It is given up at once, as trying again would only fail again."
+
+[explained.work.todo]
+note = "The detail is a sentence that is shown beside this one."
+message = "Read why in the detail, and mend what the work needs."
