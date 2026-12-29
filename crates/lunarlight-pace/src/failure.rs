@@ -13,6 +13,7 @@ use lunarlight_secret::withheld::Quoted;
 use crate::hint::Hint;
 use crate::messages;
 use crate::retry::{Decision, Retry, Wait};
+use crate::tries::Tries;
 
 /// Whether a failure may pass, and after how long.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -167,29 +168,7 @@ impl Failure {
         longest: Duration,
         draw: Option<u16>,
     ) -> Result<Duration, GivenUp> {
-        let reason = self.reason();
-        let given_up = |kind, said: Message<'_>| {
-            let said = said.into_owned();
-            Err(GivenUp { kind, said })
-        };
-        if !self.passes() {
-            return given_up(GivenUpKind::Refused, messages::work_failed(reason));
-        }
-        if attempt >= most {
-            let said = messages::work_spent(attempt, most, reason);
-            return given_up(GivenUpKind::Spent, said);
-        }
-        match self.named() {
-            Some(after) if after > longest => {
-                let (after, longest) = (after.as_secs(), longest.as_secs());
-                let said = messages::work_too_long(after, longest, reason);
-                given_up(GivenUpKind::TooLong, said)
-            }
-            Some(after) => Ok(after),
-            // A try numbered from 1 is the failure numbered from 0 that the
-            // backoff counts: the first waits its first wait.
-            None => Ok(backoff.wait(attempt.saturating_sub(1), draw)),
-        }
+        Tries::new(most, *backoff, longest).decide(attempt, self, draw)
     }
 }
 
@@ -229,6 +208,12 @@ pub struct GivenUp {
 }
 
 impl GivenUp {
+    /// Work given up as `kind` says, in the words `said`.
+    pub(crate) fn new(kind: GivenUpKind, said: Message<'_>) -> Self {
+        let said = said.into_owned();
+        Self { kind, said }
+    }
+
     /// Why, as one of a few kinds.
     #[must_use]
     pub const fn kind(&self) -> GivenUpKind {
