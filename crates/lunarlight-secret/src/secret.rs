@@ -101,12 +101,7 @@ impl<T: Zeroize> Secret<T> {
     /// process, or one whose name would say nothing.
     #[must_use]
     pub fn new(value: impl Into<T>) -> Self {
-        Self {
-            name: None,
-            expires: None,
-            bound: None,
-            value: Zeroizing::new(value.into()),
-        }
+        Self::made(None, value.into())
     }
 
     /// The secret `name`, whose value is `value`.
@@ -115,12 +110,7 @@ impl<T: Zeroize> Secret<T> {
     /// configuration gives the secret and never a part of the secret itself.
     #[must_use]
     pub fn named(name: impl Into<String>, value: impl Into<T>) -> Self {
-        Self {
-            name: Some(name.into()),
-            expires: None,
-            bound: None,
-            value: Zeroizing::new(value.into()),
-        }
+        Self::made(Some(name.into()), value.into())
     }
 
     /// The secret `name` where there is a name, and one with no name where
@@ -131,11 +121,17 @@ impl<T: Zeroize> Secret<T> {
     /// whatever shows the value names the secret it came from.
     #[must_use]
     pub fn named_if(name: Option<&str>, value: impl Into<T>) -> Self {
+        Self::made(name.map(str::to_owned), value.into())
+    }
+
+    /// The secret `name`, if any, whose value is `value`, with no expiry
+    /// and bound to nothing: what every constructor starts from.
+    fn made(name: Option<String>, value: T) -> Self {
         Self {
-            name: name.map(str::to_owned),
+            name,
             expires: None,
             bound: None,
-            value: Zeroizing::new(value.into()),
+            value: Zeroizing::new(value),
         }
     }
 
