@@ -20,7 +20,7 @@ never what.
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | yes | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
 | [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
-| [`gzip`](#gzip) | gzip read within bounds on size and ratio, and written whole or in pieces | yes | | |
+| [`gzip`](#gzip) | gzip read within bounds on size and ratio and written, whole or in pieces | yes | | |
 | [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
 | [`typed`](#typed) | a type with its JSON Schema beside it, and the types that names | yes | | |
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
@@ -312,8 +312,9 @@ See the [crate README](../../crates/lunarlight-tar/README.md),
 
 ## `gzip`
 
-A stranger's gzip, read to bytes. What comes out is bounded before it
-is made, in size and in how many times the input it is:
+A stranger's gzip, read to bytes, whole or as it comes in pieces. What
+comes out is bounded before it is made, in size and in how many times
+the input it is:
 
 <!-- from: crates/lunarlight-gzip/src/lib.rs -->
 

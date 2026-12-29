@@ -57,10 +57,9 @@ written form are in [L1 formats](l1-formats.md).
 
 ## L1 `lunarlight-gzip` (Rust only)
 
-- gzip read from bytes to bytes, so that what a stranger packed is
-  bounded before it is unpacked, and written from bytes to bytes, whole or
-  in pieces. Nothing touches a disk. The inflate and the deflate are the
-  crate's own.
+- gzip read and written from bytes to bytes, whole or in pieces, so that
+  what a stranger packed is bounded before it is unpacked. Nothing touches
+  a disk. The inflate and the deflate are the crate's own.
 - `read` reads the members of RFC 1952, one after the other, and answers
   the bytes they hold together. A member is a header, a deflate stream
   of RFC 1951 and its CRC-32 and size. What follows the last member must
@@ -89,6 +88,17 @@ written form are in [L1 formats](l1-formats.md).
 - `read_bit_by_bit` reads the same blocks one bit at a time. The tests
   and `gzip_read` hold the two to the same bytes, the same kind of
   refusal and the same place.
+- An `Unpacker` reads a stream: `push` takes a piece and answers the
+  bytes it makes ready, and `finish` holds that the input ended where a
+  member does. `read` is the same reader given the whole input at once.
+- The `Unpacker` reads in steps: a header's field, a block's codes, a
+  symbol, a stored block, a member's end. A step cut short by a piece is
+  read again once the next has come. It keeps 32 KiB of what it made,
+  which a match may reach back to, and what came of the step that waits.
+- Its pieces are what `read` answers of the whole, and so is its refusal,
+  wherever the input was cut. The ratio is held to the bytes given so
+  far: what would pass it waits for more, and is refused at `finish`.
+  The vectors and `gzip_read` read every input in pieces as well.
 - A header's own checksum is held where it has one, a flag gzip keeps
   for later is `flags`, and a method that is not deflate is `method`. A
   name, a comment, a time and an extra field are read past.
