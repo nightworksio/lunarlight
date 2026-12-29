@@ -330,7 +330,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   again is carried, not opened once more. A sign-in refused, or an answer
   that opens no session, throws a `SessionError` of the kind `refused` or
   `unopened`, with its status. The cookies and the token are held
-  privately and as secrets, so a printed session shows neither.
+  privately and as secrets, so a printed session shows neither. The
+  token is bound to the host it was read from, or to those `forHosts`
+  names, so `misdirected` refuses a request elsewhere that carries it,
+  and a refusal from another host hands no token.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 - `Target.read` takes a request's target only in the one normal form every
