@@ -77,6 +77,18 @@ pub(crate) fn kind_too_long(limit: impl Into<Whole>) -> Message<'static> {
         .public("limit", limit)
 }
 
+/// A node is one part of a document: an element, a text, a comment or an instruction.
+pub(crate) fn kind_too_many(limit: impl Into<Whole>) -> Message<'static> {
+    let limit: Whole = limit.into();
+    let english = if limit.get() == 1 {
+        format!("a document holds more than {limit} node")
+    } else {
+        format!("a document holds more than {limit} nodes")
+    };
+    Message::new("xml.kind.too_many", english)
+        .public("limit", limit)
+}
+
 /// The character is written as U+ and its number, such as U+0007. The bytes are those of the text, counted from 0.
 pub(crate) fn unwritable(character: &str, at: impl Into<Whole>) -> Message<'_> {
     let at: Whole = at.into();

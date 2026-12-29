@@ -390,6 +390,51 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
 }
 
 #[test]
+fn a_document_holds_no_more_nodes_than_the_options_allow() {
+    // The declaration, the comment, `a`, `t`, `b`, the CDATA section and the
+    // instruction are seven nodes; no end is one.
+    let text = "<?xml version=\"1.0\"?><!--c--><a>t<b/><![CDATA[d]]><?p?></a>";
+    assert!(events_within(text, Options::new(8).nodes(7)).is_ok());
+    assert_eq!(
+        refused(text, Options::new(8).nodes(6)),
+        (Kind::TooMany { limit: 6 }, 50, 1)
+    );
+    assert_eq!(
+        refused(text, Options::new(8).nodes(0)),
+        (Kind::TooMany { limit: 0 }, 0, 1)
+    );
+    // A document type is one too.
+    let named = Options::new(8).doctype(Doctype::Named);
+    assert!(events_within("<!DOCTYPE a><a/>", named.nodes(2)).is_ok());
+    assert_eq!(
+        refused("<!DOCTYPE a><a/>", named.nodes(1)),
+        (Kind::TooMany { limit: 1 }, 12, 1)
+    );
+    // Reading on after it gives the same error.
+    let mut reader = Reader::new("<a/>", Options::new(8).nodes(0));
+    let first = reader.read().unwrap_err();
+    assert_eq!(reader.read(), Err(first));
+    // A tree is held to the same count.
+    let error = tree_within("<a><b/>\n<c/></a>", Options::new(8).nodes(3)).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.line()),
+        (Kind::TooMany { limit: 3 }, 8, 2)
+    );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn an_html_document_holds_no_more_nodes_than_the_options_allow() {
+    // `p`, `a`, `p` and `b`; the end of the first `p`, implied, is none.
+    let options = Options::new(8).html();
+    assert!(events_within("<p>a<p>b", options.nodes(4)).is_ok());
+    assert_eq!(
+        refused("<p>a<p>b", options.nodes(3)),
+        (Kind::TooMany { limit: 3 }, 7, 1)
+    );
+}
+
+#[test]
 fn a_tree_ends_where_its_own_element_closes() {
     let text = "<a><b><c/>t<!--n--></b><d/></a>";
     let mut reader = Reader::new(text, Options::new(8));

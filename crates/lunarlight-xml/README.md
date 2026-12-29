@@ -41,6 +41,12 @@ The depth of the elements is the caller's to set in `Options`, and
 nothing else grows faster than the text: what is read is a bounded
 multiple of the text, in time linear in it.
 
+That multiple is large for a tree. An empty element, `<a/>`, is four
+bytes of text and a node of up to 128 bytes on a 64-bit target, so a
+tree is up to 32 times its text, and twice that while a vector of nodes
+grows. `Options::nodes` bounds how many nodes a document holds, for a
+caller that holds the tree of a stranger's document.
+
 The tokens are found by `quick-xml`. Names, attributes, references and
 where text begins and ends are read here, byte by byte.
 
