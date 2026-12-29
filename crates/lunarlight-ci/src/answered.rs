@@ -25,7 +25,7 @@ pub(crate) fn faulted(
     fault: Option<Fault>,
 ) -> lunarlight_said::Message<'static> {
     match fault {
-        Some(fault) => messages::part_fault(&what, &fault).into_owned(),
+        Some(fault) => lunarlight_said::joined::because(&what, &fault).into_owned(),
         None => what,
     }
 }
@@ -63,7 +63,7 @@ pub(crate) fn unanswered(
     answer: &ServiceAnswer,
 ) -> lunarlight_said::Message<'static> {
     match answer.unanswered_by() {
-        Some(http) => messages::part_unanswered(&what, http).into_owned(),
+        Some(http) => lunarlight_said::joined::because(&what, http).into_owned(),
         None => what,
     }
 }

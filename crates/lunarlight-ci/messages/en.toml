@@ -32,18 +32,6 @@ message = "{$what}: {$answer}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.answer = { kind = "text", shown = "private", holds = "words" }
 
-[part.fault]
-note = "What says that an address is refused, and the fault why."
-message = "{$what}: {$fault}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.fault = { kind = "message", shown = "public" }
-
-[part.unanswered]
-note = "What says that nothing answered a request, and the reason how far it got."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
 [part.limit]
 note = "What says that an answer is longer than is read."
 message = """
