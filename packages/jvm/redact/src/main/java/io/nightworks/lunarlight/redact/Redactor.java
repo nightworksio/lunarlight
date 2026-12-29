@@ -4,11 +4,15 @@ import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
+import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.secret.Lent;
 import io.nightworks.lunarlight.secret.Secret;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -59,6 +63,16 @@ public final class Redactor implements AutoCloseable {
         return frame.call(function).handle(kept.in(frame));
     }
 
+    /** Each of {@code values} as {@code made} holds it, each copy wiped once it is held. */
+    static List<Secret> held(List<byte[]> values, Function<byte[], Secret> made) {
+        List<Secret> secrets = new ArrayList<>(values.size());
+        for (byte[] value : values) {
+            secrets.add(made.apply(value));
+            Arrays.fill(value, (byte) 0);
+        }
+        return secrets;
+    }
+
     private @Nullable Object read(String function, String text) {
         return FullEngine.run(frame -> call(frame, function).text(text).read());
     }
@@ -84,8 +98,18 @@ public final class Redactor implements AutoCloseable {
     /** What {@link #text} takes out of {@code text}, in the order it stands. */
     public List<Secret> taken(String text) {
         Given.here(text, "text");
-        return Json.each(
-                read("lunarlight_redactor_taken", text), value -> Secret.of(Json.text(value)));
+        return FullEngine.run(
+                frame -> {
+                    Handle list =
+                            call(frame, "lunarlight_redactor_taken")
+                                    .text(text)
+                                    .made("lunarlight_secret_list_free");
+                    try {
+                        return held(Lent.values(frame, list), Secret::of);
+                    } finally {
+                        list.close();
+                    }
+                });
     }
 
     /**
