@@ -81,7 +81,8 @@ pub fn repeated(answer: &Value) -> Option<Value> {
 }
 
 /// `answer`, described as `given` was: after the object of `under`,
-/// `levels` counts the lists or objects of one item that hold one another,
+/// `levels` counts the lists of one item, or the objects of the one field
+/// `a`, as `vectors/redact/README.md` writes them, that hold one another,
 /// and `value` is what the innermost holds. Nothing where `given` says no
 /// kind of nesting, or `answer` is not the one field `under` names.
 #[must_use]
