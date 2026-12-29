@@ -19,9 +19,9 @@ struct Written<'c> {
     method: &'c str,
     url: &'c str,
     request: Message<'c>,
-    response: Option<(String, Message<'c>)>,
+    response: Option<(u16, Message<'c>)>,
     failure: Option<&'static str>,
-    latency_ms: Option<String>,
+    latency_ms: Option<u32>,
 }
 
 /// What a request and a response both hold: headers and a body.
@@ -84,10 +84,10 @@ impl<'c> From<&'c Exchange> for Written<'c> {
                     headers: lines(&response.headers),
                     body: (&response.body).into(),
                 };
-                (response.status.to_string(), message)
+                (response.status, message)
             }),
             failure: answer.as_ref().err().copied().map(UnansweredKind::name),
-            latency_ms: exchange.latency_ms.map(|latency| latency.to_string()),
+            latency_ms: exchange.latency_ms,
         }
     }
 }
@@ -133,14 +133,14 @@ impl Written<'_> {
         ];
         let mut members = vec![("request", self.request.value(&target))];
         if let Some((status, response)) = &self.response {
-            let status = [("status", New::Number(status))];
+            let status = [("status", New::from(*status))];
             members.push(("response", response.value(&status)));
         }
         if let Some(failure) = self.failure {
             members.push(("failure", New::String(failure)));
         }
-        if let Some(latency) = &self.latency_ms {
-            members.push(("latency_ms", New::Number(latency)));
+        if let Some(latency) = self.latency_ms {
+            members.push(("latency_ms", New::from(latency)));
         }
         New::Object(members)
     }
@@ -158,10 +158,9 @@ impl Cassette {
     /// absolute, or it is longer than the default [`Limits`] let a file be:
     /// no file is written that a reader with its defaults cannot read.
     pub fn to_json(&self) -> Result<String, ReadError> {
-        let version = VERSION.to_string();
         let recorded_at = self.recorded_at.map(whole);
         let exchanges: Vec<Written<'_>> = self.exchanges.iter().map(Into::into).collect();
-        let mut file = vec![("version", New::Number(&version))];
+        let mut file = vec![("version", New::from(VERSION))];
         if let Some(recorded_at) = &recorded_at {
             file.push(("recorded_at", New::String(recorded_at)));
         }
@@ -169,7 +168,7 @@ impl Cassette {
             "exchanges",
             New::Array(exchanges.iter().map(Written::value).collect()),
         ));
-        let mut json = New::Object(file).indented(Indent::Spaces(2), LineEnd::Lf);
+        let mut json = New::Object(file).indented(Indent::default(), LineEnd::Lf);
         json.push('\n');
         Self::from_json(&json, Limits::new())?;
         Ok(json)

@@ -13,7 +13,7 @@ use crate::button::{self, Button};
 use crate::mention::{Mention, Whom};
 
 use crate::answer::MOST_ID_BYTES;
-use crate::target::{Target, Way};
+use crate::target::{ArchiveAfter, Target, Way};
 use crate::thread::{Head, Text};
 use crate::vendor::Vendor;
 
@@ -436,7 +436,7 @@ fn slack(
 fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, first: bool) -> String {
     let bot = matches!(target.way, Way::Api { .. });
     let text = part.body();
-    let color = head.color.map(|color| color.to_string());
+    let color = head.color;
     let time = head.time.map(|at| at.to_string());
     let mentions = part.mentions();
     let mentioned = mentioned(Vendor::Discord, mentions);
@@ -452,8 +452,8 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
         if !text.is_empty() {
             embed.push(("description", New::String(text)));
         }
-        if let Some(color) = &color {
-            embed.push(("color", New::Number(color)));
+        if let Some(color) = color {
+            embed.push(("color", New::from(color)));
         }
         if let Some(time) = &time {
             embed.push(("timestamp", New::String(time)));
@@ -483,10 +483,10 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
     }
     if let (Some(name), true) = (opening, bot) {
         let message = New::Object(members).compact();
-        let minutes = target.archive.map(|after| after.minutes().to_string());
+        let minutes = target.archive.map(ArchiveAfter::minutes);
         let mut thread = vec![("name", New::String(name))];
-        if let Some(minutes) = &minutes {
-            thread.push(("auto_archive_duration", New::Number(minutes)));
+        if let Some(minutes) = minutes {
+            thread.push(("auto_archive_duration", New::from(minutes)));
         }
         thread.push(("message", New::Raw(&message)));
         return New::Object(thread).compact();
@@ -806,7 +806,7 @@ fn mastodon(target: &Target, status: &str, writing: Writing<'_>) -> String {
 /// first, its message, its priority and its tags
 /// (<https://docs.ntfy.sh/publish/#publish-as-json>).
 fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
-    let priority = target.priority.map(|level| level.to_string());
+    let priority = target.priority;
     let mut members = Vec::new();
     if let Way::Topic { topic, .. } = &target.way {
         members.push(("topic", New::String(topic.expose())));
@@ -818,8 +818,8 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
     if let (true, Some((url, _))) = (first, &head.link) {
         members.push(("click", New::String(url)));
     }
-    if let Some(priority) = &priority {
-        members.push(("priority", New::Number(priority)));
+    if let Some(priority) = priority {
+        members.push(("priority", New::from(priority)));
     }
     if !target.tags.is_empty() {
         let tags = target.tags.iter().map(|tag| New::String(tag)).collect();
@@ -832,14 +832,14 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
 /// priority, and the extras that say it is Markdown and, for the first,
 /// the link it opens (<https://gotify.net/docs/msgextras>).
 fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
-    let priority = target.priority.map(|level| level.to_string());
+    let priority = target.priority;
     let mut members = Vec::new();
     if first {
         members.push(("title", New::String(&head.plain)));
     }
     members.push(("message", New::String(message)));
-    if let Some(priority) = &priority {
-        members.push(("priority", New::Number(priority)));
+    if let Some(priority) = priority {
+        members.push(("priority", New::from(priority)));
     }
     let mut extras = vec![(
         "client::display",

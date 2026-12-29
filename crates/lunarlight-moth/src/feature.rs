@@ -507,7 +507,7 @@ mod tests {
 
     #[test]
     fn a_member_no_document_can_hold_is_refused_by_its_reason() {
-        let one = New::Number("1");
+        let one = New::from(1_u8);
         let refused = |name| unseen().member(name, &one).unwrap_err();
         for name in RESERVED {
             assert_eq!(refused(name), MemberRefused::Reserved, "{name}");

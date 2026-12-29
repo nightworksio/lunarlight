@@ -495,14 +495,13 @@ impl Narrowing {
         if self.whole() {
             return Ok(None);
         }
-        let ids: Vec<String> = self.repository_ids.iter().map(u64::to_string).collect();
         let mut body = Vec::new();
         if !self.repositories.is_empty() {
             let repositories = self.repositories.iter().map(|name| New::String(name));
             body.push(("repositories", New::Array(repositories.collect())));
         }
-        if !ids.is_empty() {
-            let ids = ids.iter().map(|id| New::Number(id));
+        if !self.repository_ids.is_empty() {
+            let ids = self.repository_ids.iter().map(|id| New::from(*id));
             body.push(("repository_ids", New::Array(ids.collect())));
         }
         if !self.permissions.is_empty() {

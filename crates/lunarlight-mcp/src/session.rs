@@ -192,16 +192,17 @@ impl Held {
     /// `id`, kept, where it is a string or a number.
     fn of(id: Id<'_>) -> Option<Self> {
         match id {
-            Id::Number(number) => Some(Self::Number(number.to_owned())),
+            Id::Number(number) => Some(Self::Number(number.written().into_owned())),
             Id::String(text) => Some(Self::Text(text.to_owned())),
             Id::Null => None,
         }
     }
 
-    /// The id, to write or to compare.
+    /// The id, to write or to compare. A number is held only as a reader
+    /// read one, which JSON spells as a number, so it is one again.
     fn id(&self) -> Id<'_> {
         match self {
-            Self::Number(number) => Id::Number(number),
+            Self::Number(number) => Id::number(number).unwrap_or(Id::Null),
             Self::Text(text) => Id::String(text),
         }
     }
@@ -737,7 +738,7 @@ fn failed(id: Id<'_>, failure: Failure<'_>) -> String {
 /// number.
 fn answerable(id: Id<'_>) -> Id<'_> {
     match id {
-        Id::Number(number) if !calls::whole(number) => Id::Null,
+        Id::Number(number) if !calls::whole(&number.written()) => Id::Null,
         _ => id,
     }
 }

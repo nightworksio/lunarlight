@@ -42,13 +42,12 @@ pub(crate) fn published() -> JwkSet {
 /// An ID token the provider signs for the person `person-1`, issued now
 /// for five minutes, carrying `nonce` where there is one.
 pub(crate) fn id_token(nonce: Option<&str>) -> String {
-    let (issued, expires) = (NOW.to_string(), (NOW + 300).to_string());
     let mut claims = vec![
         ("iss", New::String(ISSUER)),
         ("sub", New::String("person-1")),
         ("aud", New::String(CLIENT)),
-        ("iat", New::Number(&issued)),
-        ("exp", New::Number(&expires)),
+        ("iat", New::from(NOW)),
+        ("exp", New::from(NOW + 300)),
     ];
     if let Some(nonce) = nonce {
         claims.push(("nonce", New::String(nonce)));

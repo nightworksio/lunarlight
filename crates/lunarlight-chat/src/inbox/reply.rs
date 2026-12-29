@@ -262,7 +262,7 @@ impl Target {
                     let mut members = vec![content];
                     members.extend(components);
                     if seen == Seen::Asker {
-                        members.push(("flags", New::Number(DISCORD_EPHEMERAL)));
+                        members.push(("flags", New::from(DISCORD_EPHEMERAL)));
                     }
                     members.push(mentions);
                     (

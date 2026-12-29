@@ -19,10 +19,9 @@ pub(crate) struct Note {
 
 impl Message for Note {
     fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-        let count = self.count.to_string();
         write(&New::Object(vec![
             ("text", New::String(&self.text)),
-            ("count", New::Number(&count)),
+            ("count", New::from(self.count)),
         ]))
     }
 

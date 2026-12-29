@@ -45,7 +45,7 @@ pub(crate) fn words(refusal: &Refusal, say: &dyn Fn(&Said<'_>) -> Option<String>
 /// problem of a code's withholds one.
 pub(crate) fn blank(refusal: &Refusal, told: Option<&Words>) -> String {
     let status = refusal.status();
-    let code = status.as_u16().to_string();
+    let code = status.as_u16();
     let (english, said) = match refusal.sentence() {
         Some(sentence) => {
             let (english, said) = QuotedSaid::of(&sentence);
@@ -59,7 +59,7 @@ pub(crate) fn blank(refusal: &Refusal, told: Option<&Words>) -> String {
     let mut members = vec![
         ("type", New::String(BLANK)),
         ("title", New::String(told_title.unwrap_or(reason))),
-        ("status", New::Number(&code)),
+        ("status", New::from(code)),
         (
             "detail",
             New::String(told.map_or(&english, |told| &told.detail)),

@@ -48,7 +48,7 @@ impl Message for Ask {
             Self::Read => write(&New::String("read")),
             Self::Clear => write(&New::String("clear")),
             Self::Fail => write(&New::String("fail")),
-            Self::Wake(after) => write(&New::Number(&after.to_string())),
+            Self::Wake(after) => write(&New::from(*after)),
         }
     }
 

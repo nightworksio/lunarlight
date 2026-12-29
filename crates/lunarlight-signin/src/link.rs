@@ -236,9 +236,8 @@ impl Link {
 
     /// The record of `members` and the second `expires` they end at.
     pub(crate) fn ending(members: Vec<(&str, New<'_>)>, expires: i64) -> String {
-        let expires = expires.to_string();
         let mut members: Vec<(&str, New<'_>)> = members;
-        members.push((EXPIRES, New::Number(&expires)));
+        members.push((EXPIRES, New::from(expires)));
         New::Object(members).compact()
     }
 

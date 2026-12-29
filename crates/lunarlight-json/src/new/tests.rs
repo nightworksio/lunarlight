@@ -5,7 +5,7 @@ fn a_scalar_is_no_deeper_than_nothing() {
     for value in [
         New::Null,
         New::Bool(true),
-        New::Number("1"),
+        New::number("1").unwrap(),
         New::String("a"),
         New::from("a"),
         New::from(false),
@@ -14,7 +14,6 @@ fn a_scalar_is_no_deeper_than_nothing() {
             value.measure(),
             Measure {
                 depth: 0,
-                spelled: true,
                 raw: vec![],
             }
         );
@@ -55,18 +54,64 @@ fn a_value_that_nests_very_deep_is_measured_without_a_call_for_each_level() {
 }
 
 #[test]
-fn a_number_anywhere_in_it_must_be_spelled_as_json_spells_one() {
+fn a_number_is_made_only_where_json_spells_it_so() {
     for number in ["0", "-0", "12", "1.50", "6.02e23", "1E-7"] {
-        assert!(New::Number(number).measure().spelled, "{number}");
+        let made = New::number(number).unwrap();
+        assert_eq!(made.compact(), number);
+        assert_eq!(Number::checked(number).unwrap().written(), number);
     }
-    for number in ["", "+1", "01", "1.", ".5", "1e", "NaN", "1 "] {
-        assert!(!New::Number(number).measure().spelled, "{number}");
+    let members = r#"1,"method":"drop""#;
+    for number in [
+        "", "+1", "01", "1.", ".5", "1e", "NaN", "inf", "1 ", members,
+    ] {
+        let refused = New::number(number).unwrap_err();
+        assert_eq!(
+            (refused.reason(), refused.at(), refused.line()),
+            (Kind::Spelling, 0, 1),
+            "{number}"
+        );
     }
-    let value = New::Object(vec![
-        ("a", New::Number("1")),
-        ("b", New::Array(vec![New::Number("2"), New::Number("x")])),
-    ]);
-    assert!(!value.measure().spelled);
+}
+
+#[test]
+fn a_number_is_made_of_any_integer() {
+    assert_eq!(New::from(-128_i8).compact(), "-128");
+    assert_eq!(New::from(i16::MIN).compact(), "-32768");
+    assert_eq!(New::from(-7_i32).compact(), "-7");
+    assert_eq!(New::from(i64::MIN).compact(), "-9223372036854775808");
+    assert_eq!(New::from(255_u8).compact(), "255");
+    assert_eq!(New::from(u16::MAX).compact(), "65535");
+    assert_eq!(New::from(u32::MAX).compact(), "4294967295");
+    assert_eq!(New::from(u64::MAX).compact(), "18446744073709551615");
+    assert_eq!(New::from(i128::MIN).compact(), i128::MIN.to_string());
+    assert_eq!(New::from(0_usize).compact(), "0");
+    assert_eq!(New::from(12_usize).compact(), "12");
+    assert_eq!(Number::from(7_u8).written(), "7");
+    assert_eq!(Number::from(7_usize).written(), "7");
+}
+
+#[test]
+fn numbers_are_equal_where_they_are_written_alike() {
+    use std::hash::{BuildHasher, RandomState};
+
+    let text = Number::checked("7").unwrap();
+    let whole = Number::from(7_u64);
+    let count = Number::from(7_usize);
+    assert_eq!(text, whole);
+    assert_eq!(whole, count);
+    assert_ne!(Number::checked("7.0").unwrap(), whole);
+    assert_ne!(Number::from(8_u64), whole);
+    let hashed = RandomState::new();
+    assert_eq!(hashed.hash_one(text), hashed.hash_one(whole));
+    assert_eq!(hashed.hash_one(count), hashed.hash_one(whole));
+    assert_eq!(New::number("7").unwrap(), New::from(7_u8));
+    assert_eq!(Number::read("1.50").written(), "1.50");
+    // How long it is, and not what it says.
+    assert_eq!(format!("{whole:?}"), "Number { bytes: 1, .. }");
+    assert_eq!(
+        format!("{:?}", Number::from(4545_u16)),
+        "Number { bytes: 4, .. }"
+    );
 }
 
 #[test]
@@ -77,7 +122,6 @@ fn each_raw_value_is_measured_with_the_arrays_and_objects_around_it() {
     ]);
     let measure = value.measure();
     assert_eq!(measure.depth, 2);
-    assert!(measure.spelled);
     let mut raw = measure.raw;
     raw.sort_unstable();
     assert_eq!(raw, vec![("[1]", 1), ("{}", 2)]);
@@ -92,10 +136,13 @@ fn a_value_shows_its_kind_and_not_what_it_says() {
     let values = [
         (New::Null, "null"),
         (New::Bool(true), "bool"),
-        (New::Number("4545"), "number"),
+        (New::number("4545").unwrap(), "number"),
         (New::String("hunter7"), "string"),
         (New::Array(vec![New::String("hunter7")]), "array"),
-        (New::Object(vec![("pin", New::Number("4545"))]), "object"),
+        (
+            New::Object(vec![("pin", New::number("4545").unwrap())]),
+            "object",
+        ),
         (New::Raw("\"hunter7\""), "raw"),
     ];
     for (value, kind) in values {
@@ -107,14 +154,17 @@ fn a_value_shows_its_kind_and_not_what_it_says() {
 fn a_value_is_written_compact_with_its_members_in_the_order_given() {
     let value = New::Object(vec![
         ("z", New::from("last \"first\"\n\u{1}/\u{e9}\u{2028}\u{7f}")),
-        ("m", New::Array(vec![New::from("x"), New::Number("1.50")])),
+        (
+            "m",
+            New::Array(vec![New::from("x"), New::number("1.50").unwrap()]),
+        ),
         ("b", New::Array(vec![])),
         ("c", New::Object(vec![])),
         ("t", New::from(true)),
         ("f", New::from(false)),
         ("n", New::Null),
         ("r", New::Raw("{\"k\" : [ 1 ]}")),
-        ("z", New::Number("-0")),
+        ("z", New::number("-0").unwrap()),
     ]);
     assert_eq!(
         value.compact(),
@@ -161,7 +211,10 @@ fn a_value_that_nests_very_deep_is_written_compact_without_a_call_for_each_level
 fn a_value_is_indented_with_each_member_and_element_on_a_line_of_its_own() {
     let value = New::Object(vec![
         ("z", New::from("last \"first\"\n\u{1}/\u{e9}\u{2028}\u{7f}")),
-        ("m", New::Array(vec![New::from("x"), New::Number("1.50")])),
+        (
+            "m",
+            New::Array(vec![New::from("x"), New::number("1.50").unwrap()]),
+        ),
         ("b", New::Array(vec![])),
         ("c", New::Object(vec![])),
         (
@@ -169,7 +222,7 @@ fn a_value_is_indented_with_each_member_and_element_on_a_line_of_its_own() {
             New::Object(vec![("t", New::from(true)), ("n", New::Null)]),
         ),
         ("r", New::Raw("{\"k\" : [ 1 ]}")),
-        ("z", New::Number("-0")),
+        ("z", New::number("-0").unwrap()),
     ]);
     assert_eq!(
         value.indented(Indent::default(), LineEnd::Lf),
@@ -179,16 +232,19 @@ fn a_value_is_indented_with_each_member_and_element_on_a_line_of_its_own() {
     );
     let list = New::Array(vec![New::Array(vec![New::Null]), New::from(false)]);
     assert_eq!(
-        list.indented(Indent::Tab, LineEnd::CrLf),
+        list.indented(Indent::TAB, LineEnd::CrLf),
         "[\r\n\t[\r\n\t\tnull\r\n\t],\r\n\tfalse\r\n]"
     );
     assert_eq!(
-        list.indented(Indent::Spaces(0), LineEnd::Lf),
+        list.indented(Indent::spaces(0).unwrap(), LineEnd::Lf),
         "[\n[\nnull\n],\nfalse\n]"
     );
-    assert_eq!(New::Null.indented(Indent::Spaces(4), LineEnd::CrLf), "null");
-    assert_eq!(New::Array(vec![]).indented(Indent::Tab, LineEnd::Lf), "[]");
-    assert_eq!(New::Raw(" 1 ").indented(Indent::Tab, LineEnd::Lf), " 1 ");
+    assert_eq!(
+        New::Null.indented(Indent::spaces(4).unwrap(), LineEnd::CrLf),
+        "null"
+    );
+    assert_eq!(New::Array(vec![]).indented(Indent::TAB, LineEnd::Lf), "[]");
+    assert_eq!(New::Raw(" 1 ").indented(Indent::TAB, LineEnd::Lf), " 1 ");
 }
 
 #[test]
@@ -204,7 +260,7 @@ fn a_value_is_indented_as_serde_json_writes_it_pretty() {
         ("empty", New::Array(vec![])),
         ("list", New::strings(&["a: b", "c\r\n"])),
         ("nested", New::Object(vec![("deeper", New::Object(vec![]))])),
-        ("version", New::Number("1")),
+        ("version", New::number("1").unwrap()),
     ]);
     let read: serde_json::Value = serde_json::from_str(&value.compact()).unwrap();
     assert_eq!(
@@ -219,7 +275,7 @@ fn a_value_that_nests_very_deep_is_indented_without_a_call_for_each_level() {
     for _ in 0..100_000 {
         value = New::Array(vec![value]);
     }
-    let written = value.indented(Indent::Spaces(0), LineEnd::Lf);
+    let written = value.indented(Indent::spaces(0).unwrap(), LineEnd::Lf);
     while let New::Array(mut items) = value {
         value = items.pop().unwrap_or(New::Null);
     }

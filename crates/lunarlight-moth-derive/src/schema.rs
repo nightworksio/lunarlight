@@ -312,8 +312,6 @@ impl Kind {
 
     /// Its schema, held to `rules`.
     fn schema(&self, rules: &Rules) -> String {
-        let least = rules.least.map(|least| least.to_string());
-        let most = rules.most.map(|most| most.to_string());
         let (low, high) = match self {
             Self::Text => ("minLength", "maxLength"),
             _ => ("minimum", "maximum"),
@@ -335,8 +333,8 @@ impl Kind {
             ("$ref", place.map(New::Raw)),
             ("type", said.map(New::String)),
             ("format", rules.format.as_deref().map(New::String)),
-            (low, least.as_deref().map(New::Number)),
-            (high, most.as_deref().map(New::Number)),
+            (low, rules.least.map(New::from)),
+            (high, rules.most.map(New::from)),
             ("items", item.as_deref().map(New::Raw)),
         ];
         let written = members

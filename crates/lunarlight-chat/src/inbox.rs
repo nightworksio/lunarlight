@@ -74,15 +74,15 @@ const TEAMS_SHOWN: &str = "application/vnd.microsoft.activity.message";
 /// "Response format").
 const TEAMS_REFUSED: &str = "application/vnd.microsoft.error";
 /// Discord's answer to a ping.
-const DISCORD_PONG: &str = "1";
+const DISCORD_PONG: u8 = 1;
 /// Discord's answer that says the app is working, to be edited once it has
 /// worked: a message the asker sees "thinking" until then.
-const DISCORD_DEFERRED: &str = "5";
+const DISCORD_DEFERRED: u8 = 5;
 /// The name of the Gateway event that carries a Discord interaction
 /// (<https://discord.com/developers/docs/events/gateway-events#interaction-create>).
 const INTERACTION_CREATE: &str = "INTERACTION_CREATE";
 /// The flag of a Discord message the asker alone sees.
-const DISCORD_EPHEMERAL: &str = "64";
+const DISCORD_EPHEMERAL: u8 = 64;
 
 /// Who sees an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -789,7 +789,7 @@ impl Inbox {
         let first = read.first();
         match (&self.taking, first) {
             (Taking::Discord { .. }, Some(Interaction::Ping)) => {
-                Some(New::Object(vec![("type", New::Number(DISCORD_PONG))]).compact())
+                Some(New::Object(vec![("type", New::from(DISCORD_PONG))]).compact())
             }
             (Taking::Discord { .. }, Some(Interaction::Command(_) | Interaction::Press(_))) => {
                 Some(callback::deferred(seen))
@@ -798,7 +798,7 @@ impl Inbox {
             (Taking::Slack { .. }, _) => Some(String::new()),
             (Taking::Teams { .. }, Some(Interaction::Press(_))) => Some(
                 New::Object(vec![
-                    ("statusCode", New::Number("200")),
+                    ("statusCode", New::from(200_u16)),
                     ("type", New::String(TEAMS_SHOWN)),
                     ("value", New::String(said)),
                 ])
@@ -823,7 +823,7 @@ impl Inbox {
         match (&self.taking, read.first()) {
             (Taking::Teams { .. }, Some(Interaction::Press(_))) => Some(
                 New::Object(vec![
-                    ("statusCode", New::Number("400")),
+                    ("statusCode", New::from(400_u16)),
                     ("type", New::String(TEAMS_REFUSED)),
                     (
                         "value",

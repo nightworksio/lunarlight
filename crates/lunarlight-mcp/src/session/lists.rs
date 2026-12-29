@@ -51,14 +51,13 @@ pub(super) fn result(
         Kept::Listed => server.fresh(),
         Kept::Once | Kept::Unsaid => 0,
     };
-    let fresh = fresh.to_string();
     let mut members: Vec<(&str, New<'_>)> = members;
     if revision.stateless() {
         members.insert(0, ("resultType", New::String("complete")));
         if kept != Kept::Unsaid {
             let shared = kept == Kept::Listed && server.is_shared();
             let scope = if shared { "public" } else { "private" };
-            members.push(("ttlMs", New::Number(&fresh)));
+            members.push(("ttlMs", New::from(fresh)));
             members.push(("cacheScope", New::String(scope)));
         }
         let who = New::Object(vec![(method::SERVER_INFO, who(server, revision))]);

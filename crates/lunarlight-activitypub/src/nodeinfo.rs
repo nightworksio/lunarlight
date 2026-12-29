@@ -278,16 +278,13 @@ impl NodeInfo {
     pub fn to_json_with(&self, metadata: &[(&str, New<'_>)]) -> String {
         let software = &self.software;
         let usage = &self.usage;
-        let counts = [
+        let [total, half_year, month, posts] = [
             usage.users,
             usage.active_half_year,
             usage.active_month,
             usage.local_posts,
         ]
-        .map(|count| count.map(|count| count.to_string()));
-        let [total, half_year, month, posts] = counts
-            .each_ref()
-            .map(|count| count.as_deref().map(New::Number));
+        .map(|count| count.map(New::from));
         let empty = || New::Array(Vec::new());
         write::object([
             ("version", Some(New::String("2.1"))),
@@ -357,11 +354,12 @@ impl NodeInfo {
     ///     node_name: Some("Relay".to_owned()),
     ///     ..NodeInfo::default()
     /// };
-    /// let limits = New::Object(vec![("posts", New::Number("5")), ("bytes", New::Number("1.50"))]);
+    /// let limits = New::Object(vec![("posts", New::from(5_u8)), ("bytes", New::number("1.50")?)]);
     /// let written = info.to_json_sorted_with(&[("limits", limits)]).unwrap();
     /// assert!(written.starts_with(
     ///     r#"{"metadata":{"limits":{"bytes":1.5,"posts":5},"nodeName":"Relay"},"openRegistrations""#
     /// ));
+    /// # Ok::<(), lunarlight_json::Error>(())
     /// ```
     ///
     /// # Errors

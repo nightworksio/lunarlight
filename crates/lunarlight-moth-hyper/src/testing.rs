@@ -55,8 +55,7 @@ pub struct Errand(pub u64);
 
 impl Message for Errand {
     fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-        let n = self.0.to_string();
-        write(&New::Array(vec![New::Number(&n)]))
+        write(&New::Array(vec![New::from(self.0)]))
     }
 
     fn read(node: Node<'_>) -> Result<Self, Unfit> {

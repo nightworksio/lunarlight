@@ -28,7 +28,8 @@ pub fn tree<'a>(node: Node<'a>, moved: &'a BTreeMap<usize, String>) -> New<'a> {
     match node.value() {
         Value::Null => New::Null,
         Value::Bool(value) => New::Bool(value),
-        Value::Number(written) => New::Number(written),
+        // Read from the document, so written as JSON already.
+        Value::Number(written) => New::Raw(written),
         Value::String(text) => {
             New::String(moved.get(&node.span().start).map_or(text, String::as_str))
         }

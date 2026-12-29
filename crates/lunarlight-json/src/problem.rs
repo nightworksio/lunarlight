@@ -48,6 +48,7 @@ impl Explain for Kind {
             Kind::DuplicateKey => unchanged(messages::explained_unchanged_todo_duplicate_key()),
             Kind::Spelling => unchanged(messages::explained_unchanged_todo_spelling()),
             Kind::Range => unchanged(messages::explained_unchanged_todo_range()),
+            Kind::TooWide { .. } => unchanged(messages::explained_unchanged_todo_too_wide()),
             Kind::Repeated => (
                 messages::explained_repeated_what(),
                 messages::explained_repeated_means(),
@@ -230,11 +231,17 @@ mod tests {
             ),
             (
                 document
-                    .set(&[Step::Key("a")], &New::Number("01"))
+                    .set(&[Step::Key("a")], &New::Raw("01"))
                     .expect_err("spelling"),
                 "The JSON cannot be changed.",
                 UNCHANGED,
                 "Spell the number",
+            ),
+            (
+                crate::Indent::spaces(17).expect_err("too wide"),
+                "The JSON cannot be changed.",
+                UNCHANGED,
+                "Indent each level",
             ),
             (
                 overlapping.apply("ab").expect_err("overlap"),

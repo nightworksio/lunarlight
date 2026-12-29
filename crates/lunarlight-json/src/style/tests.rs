@@ -38,7 +38,7 @@ fn the_layout_is_that_of_the_first_member_of_the_document_s_value() {
 #[test]
 fn the_caller_s_layout_is_for_a_document_that_shows_none() {
     let options = Options::new()
-        .indent(Indent::Spaces(4))
+        .indent(Indent::spaces(4).unwrap())
         .line_end(LineEnd::CrLf);
     let style = |text| parse(text, &options).expect("it is JSON").style;
     let shown = style("{}");
@@ -106,7 +106,7 @@ fn a_scalar_is_written_as_json_writes_it() {
         (New::Null, "null"),
         (New::Bool(true), "true"),
         (New::Bool(false), "false"),
-        (New::Number("-1.5e3"), "-1.5e3"),
+        (New::number("-1.5e3").unwrap(), "-1.5e3"),
         (New::String("a\"b"), "\"a\\\"b\""),
         (New::Array(vec![]), "[]"),
         (New::Object(vec![]), "{}"),
@@ -118,7 +118,10 @@ fn a_scalar_is_written_as_json_writes_it() {
 #[test]
 fn an_array_or_object_is_laid_out_as_the_document_lays_out_its_own() {
     let value = New::Object(vec![
-        ("a", New::Array(vec![New::Number("1"), New::Object(vec![])])),
+        (
+            "a",
+            New::Array(vec![New::number("1").unwrap(), New::Object(vec![])]),
+        ),
         ("b", New::Object(vec![("c", New::Null)])),
     ]);
     let pretty = style("{\n  \"x\" : 1\n}");
@@ -181,7 +184,7 @@ fn what_is_added_is_written_only_until_it_passes_the_bytes() {
     // What the value writes counts towards the bytes as the keys do.
     let listed = |most| {
         let mut out = String::new();
-        let value = New::Array(vec![New::Number("1"), New::Number("2")]);
+        let value = New::Array(vec![New::number("1").unwrap(), New::number("2").unwrap()]);
         pretty.chain(&["a"], &value, "\n\t", most, &mut out);
         out
     };
@@ -190,7 +193,7 @@ fn what_is_added_is_written_only_until_it_passes_the_bytes() {
     // A value stops so before an element or a member.
     let spelled = |most| {
         let mut out = String::new();
-        let value = New::Array(vec![New::Number("1"), New::Number("2")]);
+        let value = New::Array(vec![New::number("1").unwrap(), New::number("2").unwrap()]);
         pretty.spell_within(&value, "\n\t", most, &mut out);
         out
     };

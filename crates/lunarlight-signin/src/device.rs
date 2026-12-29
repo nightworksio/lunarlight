@@ -377,17 +377,17 @@ impl Asking {
     pub(crate) fn kept(&self) -> KeptAsking<'_> {
         KeptAsking {
             code: &self.code,
-            interval: self.interval.to_string(),
-            next: self.next.to_string(),
+            interval: self.interval,
+            next: self.next,
         }
     }
 }
 
-/// An [`Asking`] with its numbers written.
+/// An [`Asking`] as its record holds it.
 pub(crate) struct KeptAsking<'a> {
     code: &'a Secret<String>,
-    interval: String,
-    next: String,
+    interval: i64,
+    next: i64,
 }
 
 impl KeptAsking<'_> {
@@ -395,8 +395,8 @@ impl KeptAsking<'_> {
     pub(crate) fn members(&self) -> Vec<(&'static str, New<'_>)> {
         vec![
             ("device_code", New::String(self.code.expose())),
-            ("interval", New::Number(&self.interval)),
-            ("next", New::Number(&self.next)),
+            ("interval", New::from(self.interval)),
+            ("next", New::from(self.next)),
         ]
     }
 }

@@ -29,8 +29,7 @@ mod table {
 
     impl Message for Job {
         fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-            let n = self.n.to_string();
-            write(&New::Array(vec![New::Number(&n)]))
+            write(&New::Array(vec![New::from(self.n)]))
         }
 
         fn read(node: Node<'_>) -> Result<Self, Unfit> {

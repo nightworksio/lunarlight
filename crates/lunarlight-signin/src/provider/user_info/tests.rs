@@ -26,7 +26,7 @@ fn of_the_person() -> Response {
             ("sub", New::String("person-1")),
             ("email", New::String("person@notes.example")),
             ("email_verified", New::Bool(true)),
-            ("updated_at", New::Number("1700000000")),
+            ("updated_at", New::from(1_700_000_000_u64)),
             ("address", address),
             ("iss", New::String("https://elsewhere.example")),
         ],
@@ -78,7 +78,7 @@ fn an_answer_that_names_no_subject_as_a_string_is_malformed() {
         reason: oauth::Reason::Malformed,
     };
     let unnamed = said(200, vec![("email", New::String("person@notes.example"))]);
-    let numbered = said(200, vec![("sub", New::Number("1"))]);
+    let numbered = said(200, vec![("sub", New::from(1_u8))]);
     // A signed answer is a JWT, which is not read.
     let signed = answer(200, "eyJhbGciOiJFZERTQSJ9.e30.c2ln");
     let twice = answer(200, r#"{"sub":"person-1","sub":"person-2"}"#);

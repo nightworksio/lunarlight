@@ -49,12 +49,11 @@ impl Factor {
     /// It, as the store keeps it.
     pub(super) fn written(&self) -> String {
         let sealed = encode_base64url(&self.sealed);
-        let (step, wrong) = (self.step.to_string(), self.wrong.to_string());
         let recovery = self.recovery.written();
         New::Object(vec![
             (SEALED, New::String(&sealed)),
-            ("step", New::Number(&step)),
-            ("wrong", New::Number(&wrong)),
+            ("step", New::from(self.step)),
+            ("wrong", New::from(self.wrong)),
             ("recovery", New::String(&recovery)),
         ])
         .compact()
@@ -82,10 +81,9 @@ impl Pending {
     /// It, as the store keeps it.
     pub(super) fn written(&self) -> String {
         let sealed = encode_base64url(&self.sealed);
-        let expires = self.expires.to_string();
         New::Object(vec![
             (SEALED, New::String(&sealed)),
-            ("expires", New::Number(&expires)),
+            ("expires", New::from(self.expires)),
         ])
         .compact()
     }

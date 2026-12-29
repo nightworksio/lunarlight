@@ -21,7 +21,7 @@ impl Table<'_> {
             .iter()
             .map(|definition| (definition.name.as_str(), self.shape(&definition.shape)))
             .collect();
-        New::Object(types).indented(Indent::Spaces(2), LineEnd::Lf)
+        New::Object(types).indented(Indent::default(), LineEnd::Lf)
     }
 
     /// `made` as the table writes it.
@@ -117,7 +117,8 @@ fn constant(value: &Constant) -> New<'_> {
     match value {
         Constant::Null => New::Null,
         Constant::Bool(value) => New::Bool(*value),
-        Constant::Number(written) => New::Number(written),
+        // Read from the schema's JSON, so written as JSON already.
+        Constant::Number(written) => New::Raw(written),
         Constant::String(text) => New::String(text),
     }
 }

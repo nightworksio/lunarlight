@@ -199,7 +199,7 @@ fn a_server_s_own_metadata_follows_its_name_in_the_order_given() {
         (
             "nested",
             New::Object(vec![
-                ("a", New::Number("1")),
+                ("a", New::number("1").unwrap()),
                 ("b", New::Raw("[true,null]")),
             ]),
         ),
@@ -253,7 +253,7 @@ fn a_document_written_sorted_sorts_every_object_the_metadata_s_included() {
         (
             "limits",
             New::Object(vec![
-                ("posts", New::Number("1.50")),
+                ("posts", New::number("1.50").unwrap()),
                 ("bytes", New::Raw(r#"{"z": [{"b": 1, "a": 2}], "a": null}"#)),
             ]),
         ),
@@ -298,10 +298,10 @@ fn metadata_with_no_sorted_form_is_refused() {
             New::Raw(r#"{"a": 1e400, "z": {"b": 1, "b": 2}}"#),
             "repeated",
         ),
-        (New::Number("1e400"), "shape"),
-        (New::Number("9007199254740993"), "shape"),
+        (New::number("1e400").unwrap(), "shape"),
+        (New::number("9007199254740993").unwrap(), "shape"),
         (New::Raw("{"), "not_json"),
-        (New::Number("01"), "not_json"),
+        (New::Raw("01"), "not_json"),
     ] {
         assert_eq!(
             info.to_json_sorted_with(&[("x", value)])

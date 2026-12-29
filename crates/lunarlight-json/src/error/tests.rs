@@ -45,6 +45,11 @@ fn each_kind_has_a_name_and_a_message() {
             "too_deep",
             "the text nests deeper than 2",
         ),
+        (
+            Kind::TooWide { limit: 16 },
+            "too_wide",
+            "an indent is wider than 16 spaces",
+        ),
         (Kind::NoPath, "no_path", "the path names no value"),
         (
             Kind::Mismatch,

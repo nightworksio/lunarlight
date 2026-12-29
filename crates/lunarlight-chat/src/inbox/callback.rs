@@ -28,7 +28,7 @@ pub const MOST_CHOICES: usize = 25;
 pub const MOST_CHOICE_CHARS: usize = 100;
 
 /// Discord's answer that offers the choices of what a member typed.
-const DISCORD_CHOICES: &str = "8";
+const DISCORD_CHOICES: u8 = 8;
 /// Discord's type of an option that takes an integer
 /// (<https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-type>).
 const DISCORD_INTEGER: &str = "4";
@@ -220,11 +220,11 @@ impl Inbox {
 
 /// Discord's word that the app is working, seen as `seen` says.
 pub(super) fn deferred(seen: Seen) -> String {
-    let mut members = vec![("type", New::Number(DISCORD_DEFERRED))];
+    let mut members = vec![("type", New::from(DISCORD_DEFERRED))];
     if seen == Seen::Asker {
         members.push((
             "data",
-            New::Object(vec![("flags", New::Number(DISCORD_EPHEMERAL))]),
+            New::Object(vec![("flags", New::from(DISCORD_EPHEMERAL))]),
         ));
     }
     New::Object(members).compact()
@@ -261,7 +261,7 @@ fn offered(choices: &[(&str, &str)], takes: Valued) -> Result<String, Error> {
         })
         .collect();
     Ok(New::Object(vec![
-        ("type", New::Number(DISCORD_CHOICES)),
+        ("type", New::from(DISCORD_CHOICES)),
         ("data", New::Object(vec![("choices", New::Array(offered))])),
     ])
     .compact())

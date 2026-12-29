@@ -271,14 +271,13 @@ impl DeadLetter {
             });
             return letter.to_json();
         }
-        let attempts = attempts.to_string();
         New::Object(vec![
             ("specversion", New::String(SPEC_VERSION)),
             ("id", New::String(self.id.as_str())),
             ("source", New::String(self.queue.as_str())),
             ("type", New::String(UNREAD)),
             (DEAD_ASIDE, New::String(self.aside.kind().name())),
-            (DEAD_ATTEMPTS, New::Number(&attempts)),
+            (DEAD_ATTEMPTS, New::from(attempts)),
             (DEAD_QUEUE, New::String(self.queue.as_str())),
             (DEAD_REASON, New::String(&reason)),
             ("data", self.body().map_or(New::Null, New::String)),

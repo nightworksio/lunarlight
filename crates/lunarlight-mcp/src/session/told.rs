@@ -120,10 +120,10 @@ impl Report {
         };
         let mut members = vec![
             ("progressToken", token.id().value()),
-            ("progress", New::Number(&came)),
+            ("progress", New::number(&came).map_err(|_| bad())?),
         ];
         if let Some(of) = &of {
-            members.push(("total", New::Number(of)));
+            members.push(("total", New::number(of).map_err(|_| bad())?));
         }
         if let Some(message) = message {
             members.push(("message", New::String(message)));

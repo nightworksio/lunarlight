@@ -91,11 +91,11 @@ impl Style {
 
     /// Discord's number for it
     /// (<https://discord.com/developers/docs/components/reference#button-button-styles>).
-    const fn discord(self) -> &'static str {
+    const fn discord(self) -> u8 {
         match self {
-            Self::Primary => "1",
-            Self::Secondary => "2",
-            Self::Danger => "4",
+            Self::Primary => 1,
+            Self::Secondary => 2,
+            Self::Danger => 4,
         }
     }
 
@@ -521,15 +521,15 @@ pub(crate) fn discord(buttons: &[Button]) -> Option<New<'_>> {
             let row = row
                 .iter()
                 .map(|button| {
-                    let mut written = vec![("type", New::Number("2"))];
+                    let mut written = vec![("type", New::from(2_u8))];
                     match &button.does {
                         Does::Link(url) => written.extend([
-                            ("style", New::Number("5")),
+                            ("style", New::from(5_u8)),
                             ("label", New::String(&button.label)),
                             ("url", New::String(url)),
                         ]),
                         Does::Action { id, style, .. } => written.extend([
-                            ("style", New::Number(style.discord())),
+                            ("style", New::from(style.discord())),
                             ("label", New::String(&button.label)),
                             ("custom_id", New::String(id)),
                         ]),
@@ -538,7 +538,7 @@ pub(crate) fn discord(buttons: &[Button]) -> Option<New<'_>> {
                 })
                 .collect();
             New::Object(vec![
-                ("type", New::Number("1")),
+                ("type", New::from(1_u8)),
                 ("components", New::Array(row)),
             ])
         })

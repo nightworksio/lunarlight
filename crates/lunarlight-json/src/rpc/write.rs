@@ -192,15 +192,11 @@ impl<'v> Reply<'v> {
     /// not hold `null`, then `id`.
     #[must_use]
     pub fn compact(&self) -> String {
-        let code = match &self.outcome {
-            Err(failure) => failure.code.to_string(),
-            Ok(_) => String::new(),
-        };
         let (result, error) = match &self.outcome {
             Ok(result) => (Some(result.clone()), None),
             Err(failure) => {
                 let mut members = vec![
-                    ("code", New::Number(&code)),
+                    ("code", New::from(failure.code)),
                     ("message", New::String(failure.message)),
                 ];
                 if let Some(data) = &failure.data {

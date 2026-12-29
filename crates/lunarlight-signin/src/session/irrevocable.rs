@@ -282,13 +282,11 @@ impl IrrevocableSessions {
 
     /// `session` as its cookie holds it.
     fn record(&self, session: &Session) -> Secret<String> {
-        let created = session.created.to_string();
-        let expires = self.ends(session.created).to_string();
         let mut members = vec![
             ("subject", New::String(&session.subject)),
             ("csrf", New::String(session.csrf.expose())),
-            ("created", New::Number(&created)),
-            ("expires", New::Number(&expires)),
+            ("created", New::from(session.created)),
+            ("expires", New::from(self.ends(session.created))),
         ];
         if let Some(holds) = &session.holds {
             members.push(("holds", New::String(holds.expose())));

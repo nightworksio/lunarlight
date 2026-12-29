@@ -409,7 +409,7 @@ impl<'t> Style<'t> {
             New::Null => return out.push_str("null"),
             New::Bool(true) => return out.push_str("true"),
             New::Bool(false) => return out.push_str("false"),
-            New::Number(number) => return out.push_str(number),
+            New::Number(number) => return out.push_str(&number.written()),
             New::String(text) => return out.push_str(&self.quote(text)),
             New::Raw(text) => return out.push_str(text),
             New::Array(items) if items.is_empty() => return out.push_str("[]"),

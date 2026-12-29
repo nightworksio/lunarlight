@@ -819,18 +819,15 @@ impl AccessKey {
     /// It, as the store keeps it.
     fn written(&self) -> String {
         let scopes = self.scopes.join(" ");
-        let epoch = self.epoch.to_string();
-        let (created, expires) = (self.created.to_string(), self.expires.to_string());
-        let used = self.used.map(|used| used.to_string());
         let mut members = vec![
             ("subject", New::String(&self.subject)),
             ("name", New::String(&self.name)),
             ("scopes", New::String(&scopes)),
-            ("epoch", New::Number(&epoch)),
-            ("created", New::Number(&created)),
-            ("expires", New::Number(&expires)),
+            ("epoch", New::from(self.epoch)),
+            ("created", New::from(self.created)),
+            ("expires", New::from(self.expires)),
         ];
-        members.extend(used.as_deref().map(|used| ("used", New::Number(used))));
+        members.extend(self.used.map(|used| ("used", New::from(used))));
         New::Object(members).compact()
     }
 }
