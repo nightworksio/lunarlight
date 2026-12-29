@@ -140,6 +140,93 @@ fn an_expression_in_an_array_is_refused_and_nothing_is_written() {
     );
 }
 
+/// `inner` within `levels` arrays, each its one element under the key `k`.
+fn nested(levels: usize, inner: Value) -> Value {
+    (0..levels).fold(inner, |inner, _| {
+        Value::Array(vec![(Some("k".to_owned()), inner)])
+    })
+}
+
+/// Takes `value` apart a level at a time, so that a test's value deeper
+/// than its stack goes without recursion.
+fn dismantle(mut value: Value) {
+    while let Value::Array(mut entries) = value {
+        value = entries.pop().map_or(Value::Expression, |(_, inner)| inner);
+    }
+}
+
+#[test]
+fn a_path_far_past_the_depth_is_refused_before_anything_is_written() {
+    let mut file = read("<?php return ['a' => 'b'];");
+    let path = vec!["k"; 100_000];
+    let error = file.put(&path, &text("v")).unwrap_err();
+    assert_eq!(error.reason(), Kind::Php(Reason::TooDeep));
+    assert_eq!(
+        (error.at(), error.path().map(<[String]>::len)),
+        (None, Some(100_000))
+    );
+    assert_eq!(file.text(), "<?php return ['a' => 'b'];");
+}
+
+#[test]
+fn a_value_far_past_the_depth_is_refused_before_anything_is_written() {
+    let mut file = read("<?php return ['a' => 'b'];");
+    let value = nested(100_000, text("v"));
+    let refusals = [
+        file.set(&["a"], &value).unwrap_err(),
+        file.put(&["c"], &value).unwrap_err(),
+        file.insert(NONE, "c", &value).unwrap_err(),
+        file.insert_at(NONE, 0, "c", &value).unwrap_err(),
+    ];
+    dismantle(value);
+    let seen: Vec<_> = refusals
+        .iter()
+        .map(|error| {
+            (
+                error.reason(),
+                error.at(),
+                error.path().map(<[String]>::len),
+            )
+        })
+        .collect();
+    let deep = (Kind::Php(Reason::TooDeep), None, Some(1));
+    assert_eq!(seen, [deep; 4]);
+    assert_eq!(file.text(), "<?php return ['a' => 'b'];");
+}
+
+#[test]
+fn the_path_and_the_value_are_counted_together_against_the_depth() {
+    let start = "<?php return [];";
+    // The file's own array is one deep, so a text at a path of the depth
+    // is in the deepest array a file may have.
+    let mut file = read(start);
+    let deepest = vec!["k"; MOST_DEPTH];
+    file.put(&deepest, &text("v")).unwrap();
+    assert_eq!(file.get(&deepest), Some(text("v")));
+    let mut file = read(start);
+    let error = file.put(&vec!["k"; MOST_DEPTH + 1], &text("v"));
+    assert_eq!(error.unwrap_err().reason(), Kind::Php(Reason::TooDeep));
+    // A key inserted is a step of the path, and an empty array is as deep
+    // as any other.
+    let mut file = read(start);
+    let value = nested(MOST_DEPTH - 2, Value::Array(Vec::new()));
+    file.insert(NONE, "k", &value).unwrap();
+    let mut file = read(start);
+    let error = file.insert(NONE, "k", &nested(1, value)).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.path()),
+        (Kind::Php(Reason::TooDeep), Some(&["k".to_owned()][..]))
+    );
+    // The file's own array names no setting.
+    let error = read(start)
+        .set::<&str>(&[], &nested(MOST_DEPTH + 1, text("v")))
+        .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.path()),
+        (Kind::Php(Reason::TooDeep), None)
+    );
+}
+
 #[test]
 fn an_element_with_no_key_is_written_with_none() {
     let mut file = read("<?php return [];");

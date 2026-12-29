@@ -7,7 +7,7 @@ use super::layout::{Layout, Style};
 use super::literal::{self, Quote};
 use super::read::{Array, Item, Node};
 use super::write::{Place, Writer};
-use super::{Reason, Value};
+use super::{MOST_DEPTH, Reason, Value};
 use crate::{Error, Kind};
 
 /// An edit of the file `text`, whose array is `root`.
@@ -109,12 +109,36 @@ impl<'t> Edit<'t> {
         self.refusal(Kind::Mismatch, item.value.at().start, steps)
     }
 
+    /// Refuses `value` written at a path of `deep` steps where the file
+    /// would then nest arrays past [`MOST_DEPTH`]: the element is in an
+    /// array `deep` deep, and each level of the value's arrays is one more.
+    /// Such a file is refused when it is read back, but writing the value,
+    /// and comparing it with the one there, take a call for each level, so
+    /// a value or a path deep enough would use up the stack first. The
+    /// value is the reason, not the file, so the refusal is at no place.
+    fn within(deep: usize, value: &Value, steps: &[&str]) -> Result<(), Error> {
+        match MOST_DEPTH.checked_sub(deep) {
+            Some(left) if !nested_past(value, left) => Ok(()),
+            _ => {
+                let error = Error::asked(Kind::Php(Reason::TooDeep));
+                // The file's own array is no setting, so its refusal names none.
+                Err(if steps.is_empty() {
+                    error
+                } else {
+                    error.about(steps)
+                })
+            }
+        }
+    }
+
     pub(super) fn set(&self, steps: &[&str], value: &Value) -> Result<Option<String>, Error> {
+        Self::within(steps.len(), value, steps)?;
         let (array, index, item) = self.found(steps)?;
         self.written(array, index, item, value, steps)
     }
 
     pub(super) fn put(&self, steps: &[&str], value: &Value) -> Result<Option<String>, Error> {
+        Self::within(steps.len(), value, steps)?;
         let Walk::Missing(array, depth) = self.walk(steps) else {
             return self.set(steps, value);
         };
@@ -135,6 +159,9 @@ impl<'t> Edit<'t> {
         key: &str,
         value: &Value,
     ) -> Result<Option<String>, Error> {
+        let mut path = steps.to_vec();
+        path.push(key);
+        Self::within(path.len(), value, &path)?;
         let array = match self.walk(steps) {
             Walk::Root => self.root,
             Walk::Found(_, _, item) => match &item.value {
@@ -146,8 +173,6 @@ impl<'t> Edit<'t> {
             }
             Walk::Blocked(item) => return Err(self.blocked(item, steps)),
         };
-        let mut path = steps.to_vec();
-        path.push(key);
         if let Some((_, there)) = array.get(key) {
             let at = there.key.as_ref().map_or(there.at.start, |key| key.start);
             return Err(self.refusal(Kind::KeyExists, at, &path));
@@ -480,6 +505,23 @@ impl<'t> Edit<'t> {
 /// are double, or `new` holds no control character but the tab.
 fn keeps(quote: Quote, new: &str) -> bool {
     quote == Quote::Double || !super::write::controlled(new)
+}
+
+/// Whether the arrays of `value` are nested more than `most` deep, an
+/// array in no other one deep: found on a stack of its own, and never
+/// looked for past `most`, so that no value is too deep to be asked about.
+fn nested_past(value: &Value, most: usize) -> bool {
+    let mut open = vec![(value, 0_usize)];
+    while let Some((value, depth)) = open.pop() {
+        if let Value::Array(entries) = value {
+            let depth = depth.saturating_add(1);
+            if depth > most {
+                return true;
+            }
+            open.extend(entries.iter().map(|(_, inner)| (inner, depth)));
+        }
+    }
+    false
 }
 
 /// Whether `text` is nothing but spaces, tabs and line ends.

@@ -52,7 +52,8 @@ pub enum Reason {
     /// array followed by what is neither a comma nor its closing bracket.
     Refused,
     /// Arrays, or code within strings, are nested more than
-    /// [`MOST_DEPTH`] deep.
+    /// [`MOST_DEPTH`] deep; or a value to write would nest them so, with
+    /// the arrays its path goes through.
     TooDeep,
     /// The file returns no array that is written in it: it has no `<?php`,
     /// no `return` outside every bracket, or it returns something else.
@@ -218,8 +219,10 @@ impl Php {
     /// path among them, at the first byte of the array the path stops in;
     /// [`Kind::Mismatch`](crate::Kind::Mismatch) where it steps into a value that is no array, at
     /// that value. [`Reason::Expression`] for a value that holds an
-    /// expression, and the bounds of the limits the file was read within
-    /// over the file it would make.
+    /// expression, [`Reason::TooDeep`] at no place for one whose arrays
+    /// go past [`MOST_DEPTH`] with one for each step of the path, and the
+    /// bounds of the limits the file was read within over the file it
+    /// would make.
     pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let text = edit::Edit::new(&self.text, &self.root).set(&steps(path), value)?;
         self.made(text, path)
@@ -244,7 +247,7 @@ impl Php {
     ///
     /// As [`set`](Self::set) where the file has no array at `path`, and
     /// [`Kind::KeyExists`](crate::Kind::KeyExists) where that array has `key`, at the element
-    /// that has it.
+    /// that has it. A value is refused as there, `key` a step of its path.
     pub fn insert<S: AsRef<str>>(
         &mut self,
         path: &[S],
