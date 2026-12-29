@@ -62,11 +62,6 @@ pub(crate) const fn reason_unsigned() -> Message<'static> {
     Message::plain("oauth.reason.unsigned", "the assertion could not be signed")
 }
 
-/// A request holds random bytes, so that nobody can guess it.
-pub(crate) const fn reason_unrandom() -> Message<'static> {
-    Message::plain("oauth.reason.unrandom", "no random bytes could be drawn")
-}
-
 /// The request was for the keys of a provider, or about a token.
 pub(crate) const fn reason_unanswered() -> Message<'static> {
     Message::plain("oauth.reason.unanswered", "nothing answered the request")
@@ -140,28 +135,12 @@ pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'
         .public("seconds", seconds)
 }
 
-/// It follows one of the messages under `reason`, or that with another part after it. The reason is a message of its own, which says why nothing was signed.
-pub(crate) fn part_signer<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("oauth.part.signer", english)
-        .public("what", what.said())
-        .private("reason", reason.said())
-}
-
 /// It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`.
 pub(crate) fn part_endpoint<'m>(what: &'m dyn Says, endpoint: &'m str) -> Message<'m> {
     let english = format!("{what}, {endpoint}");
     Message::new("oauth.part.endpoint", english)
         .public("what", what.said())
         .public("endpoint", endpoint)
-}
-
-/// It follows one of the messages under `reason`, or that with another part after it. The fault is a message of its own that says what is wrong with the URL.
-pub(crate) fn part_fault<'m>(what: &'m dyn Says, fault: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {fault}");
-    Message::new("oauth.part.fault", english)
-        .public("what", what.said())
-        .public("fault", fault.said())
 }
 
 /// The access token is a text a program sends to show that it may use an API.

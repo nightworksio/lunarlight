@@ -83,7 +83,7 @@ impl Reason {
     }
 
     /// What the reason means, as the end of a sentence.
-    const fn message(self) -> Message<'static> {
+    fn message(self) -> Message<'static> {
         match self {
             Self::Setting => messages::reason_bad_setting(),
             Self::Url => messages::reason_bad_url(),
@@ -96,7 +96,7 @@ impl Reason {
             Self::Resource => messages::reason_wrong_resource(),
             Self::State => messages::reason_wrong_state(),
             Self::Unsigned => messages::reason_unsigned(),
-            Self::Unrandom => messages::reason_unrandom(),
+            Self::Unrandom => lunarlight_said::refused::unrandom().into(),
             Self::Unanswered => messages::reason_unanswered(),
             Self::UnknownKey => messages::reason_unknown_key(),
             Self::UnfitKey => messages::reason_unfit_key(),
@@ -271,13 +271,13 @@ impl Error {
             said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }
         if let Some(crypto) = &self.crypto {
-            said = messages::part_signer(&said, &**crypto).into_owned();
+            said = lunarlight_said::joined::because_withheld(&said, &**crypto).into_owned();
         }
         if let Some(endpoint) = &self.endpoint {
             said = messages::part_endpoint(&said, endpoint).into_owned();
         }
         if let Some(fault) = self.fault {
-            said = messages::part_fault(&said, &fault).into_owned();
+            said = lunarlight_said::joined::because(&said, &fault).into_owned();
         }
         said
     }

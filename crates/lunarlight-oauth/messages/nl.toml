@@ -53,11 +53,6 @@ message = "de assertion kon niet worden ondertekend"
 state = "reviewed"
 source = "91dba488315b41df"
 
-[reason.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken"
-state = "reviewed"
-source = "b8ef58eaf4c1476e"
-
 [reason.unanswered]
 message = "niets beantwoordde het verzoek"
 state = "reviewed"
@@ -108,20 +103,10 @@ message = "{$what}, na {$seconds :integer useGrouping=never} s"
 state = "reviewed"
 source = "f1fc06d0e8ea6eaf"
 
-[part.signer]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [part.endpoint]
 message = "{$what}, {$endpoint}"
 state = "reviewed"
 source = "2ce99d06c56766a0"
-
-[part.fault]
-message = "{$what}: {$fault}"
-state = "reviewed"
-source = "e6f9d3564fe3ea37"
 
 [named.fault]
 message = "{$what}: {$fault}"

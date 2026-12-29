@@ -198,10 +198,13 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
     let crypto = CryptoError::Unsupported {
         algorithm: Algorithm::Ed25519,
     };
+    // A refusal is joined to its reason as every crate joins one.
+    let joined =
+        |name, given: &str| format!(r#"{{"id":"said.joined.{name}","arguments":{{{given}}}}}"#);
     assert_eq!(
         said(&Error::unsigned(crypto)),
-        part(
-            "signer",
+        joined(
+            "because_withheld",
             &format!(r#"{},"reason":null"#, reason("unsigned"))
         )
     );
@@ -217,9 +220,9 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
     let fault = Error::url(Fault::Plain).at_endpoint("jwks_uri");
     assert_eq!(
         said(&fault),
-        part(
-            "fault",
-            &format!(r#""what":{endpoint},"fault":{{"id":"http.base.plain","arguments":{{}}}}"#)
+        joined(
+            "because",
+            &format!(r#""what":{endpoint},"reason":{{"id":"http.base.plain","arguments":{{}}}}"#)
         )
     );
     assert_eq!(

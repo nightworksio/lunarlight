@@ -47,10 +47,6 @@ message = "the browser came back with another state than it was sent with"
 note = "An assertion is a signed text by which a program shows who it is."
 message = "the assertion could not be signed"
 
-[reason.unrandom]
-note = "A request holds random bytes, so that nobody can guess it."
-message = "no random bytes could be drawn"
-
 [reason.unanswered]
 note = "The request was for the keys of a provider, or about a token."
 message = "nothing answered the request"
@@ -107,23 +103,11 @@ message = "{$what}, for {$seconds :integer useGrouping=never}s"
 arguments.what = { kind = "message", shown = "public" }
 arguments.seconds = { kind = "whole", shown = "public" }
 
-[part.signer]
-note = "It follows one of the messages under `reason`, or that with another part after it. The reason is a message of its own, which says why nothing was signed."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "private" }
-
 [part.endpoint]
 note = "It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`."
 message = "{$what}, {$endpoint}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.endpoint = { kind = "text", shown = "public", holds = "name" }
-
-[part.fault]
-note = "It follows one of the messages under `reason`, or that with another part after it. The fault is a message of its own that says what is wrong with the URL."
-message = "{$what}: {$fault}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.fault = { kind = "message", shown = "public" }
 
 # The same for a program that names what is wrong with the URL by the fault's kind.
 
