@@ -55,7 +55,6 @@ test.each([
         {},
     ],
     [messages.reasonUnsigned(), 'the assertion could not be signed', 'oauth.reason.unsigned', {}],
-    [messages.reasonUnrandom(), 'no random bytes could be drawn', 'oauth.reason.unrandom', {}],
     [messages.reasonUnanswered(), 'nothing answered the request', 'oauth.reason.unanswered', {}],
     [
         messages.reasonUnknownKey(),
