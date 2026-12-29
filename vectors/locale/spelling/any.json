@@ -49,7 +49,11 @@
       "pt-BR-rBR",
       "c",
       "",
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "12.latin1",
+      "12@euro",
+      "éé@euro",
+      "1_BR.UTF-8"
     ]
   },
   "expect": {
@@ -250,6 +254,18 @@
       },
       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
         "error": "too_long"
+      },
+      "12.latin1": {
+        "error": "malformed"
+      },
+      "12@euro": {
+        "error": "malformed"
+      },
+      "éé@euro": {
+        "error": "malformed"
+      },
+      "1_BR.UTF-8": {
+        "error": "malformed"
       }
     }
   }
