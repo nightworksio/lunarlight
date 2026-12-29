@@ -106,10 +106,26 @@ fn json_that_is_no_subscription_is_refused() {
         format!(r#"{{"endpoint":"{ENDPOINT}","keys":{{"auth":"{AUTH_SECRET}"}}}}"#),
         format!(r#"{{"endpoint":"{ENDPOINT}","keys":{{"p256dh":"{P256DH}"}}}}"#),
         format!(r#"{{"endpoint":"{ENDPOINT}","keys":{{"p256dh":"{P256DH}","auth":16}}}}"#),
+        // Of two values under one name, at any depth and however the name
+        // is escaped, another reader may keep the first.
+        format!(r#"{{"endpoint":"{ENDPOINT}","endpoint":"{ENDPOINT}","keys":{keys}}}"#),
+        format!(r#"{{"endpoint":"{ENDPOINT}","\u0065ndpoint":"{ENDPOINT}","keys":{keys}}}"#),
+        format!(
+            r#"{{"endpoint":"{ENDPOINT}","keys":{{"p256dh":"{P256DH}","auth":"{AUTH_SECRET}","auth":"{AUTH_SECRET}"}}}}"#
+        ),
     ] {
         let error = Subscription::from_json(json.as_bytes()).unwrap_err();
         assert_eq!(error.reason(), Kind::Subscription, "{json}");
     }
+    // Bytes that are no UTF-8 are no JSON.
+    let mut unread = format!(r#"{{"endpoint":"{ENDPOINT}","keys":{keys},"x":"?"}}"#).into_bytes();
+    if let Some(byte) = unread.iter_mut().rev().find(|byte| **byte == b'?') {
+        *byte = 0xff;
+    }
+    assert_eq!(
+        Subscription::from_json(&unread).unwrap_err().reason(),
+        Kind::Subscription
+    );
     let bad =
         format!(r#"{{"endpoint":"{ENDPOINT}","keys":{{"p256dh":"BCVx","auth":"{AUTH_SECRET}"}}}}"#);
     assert_eq!(

@@ -23,14 +23,16 @@ lunarlight-crypto.workspace = true
 # The request, the answer and its `Retry-After`, and an endpoint read as a
 # URL a request may be sent to.
 lunarlight-http.workspace = true
+# A subscription read as a stranger's JSON is: within its bytes, and with
+# each key of an object once, so it names one endpoint to every reader.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # An urgency found again by the name its header writes.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
-# A subscription as a browser writes it, which is JSON. The text is bounded
-# before it is read, and the parser bounds how deep it goes.
+# The value a subscription's JSON is read into.
 serde_json.workspace = true
 
 [dev-dependencies]
