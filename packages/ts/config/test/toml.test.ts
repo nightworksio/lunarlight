@@ -70,11 +70,11 @@ describe('a refusal of the TOML', () => {
         ]);
         expect(error.message).toBe('line 2, column 1: a key is written twice');
         expect(JSON.parse(JSON.stringify(error.said))).toEqual({
-            id: 'config.placed',
+            id: 'said.joined.at_line',
             arguments: {
                 line: 2,
                 column: 1,
-                fault: { id: 'toml.reason.duplicate_key', arguments: {} },
+                what: { id: 'toml.reason.duplicate_key', arguments: {} },
             },
         });
         expect(error.fix).toBe('Keep one of the two, or move one into the table it belongs in.');
