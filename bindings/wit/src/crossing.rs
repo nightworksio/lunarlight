@@ -175,8 +175,8 @@ pub(crate) fn answered_with<T: DeserializeOwned>(
 }
 
 /// The fields of an object the bridge answered, each read as a type of the
-/// world on its own.
-pub(crate) struct Answer(Map<String, Value>);
+/// world on its own, and the secrets it names by their place.
+pub(crate) struct Answer(Map<String, Value>, Vec<secret::Secret>);
 
 impl Answer {
     /// The fields of the object `text` writes.
@@ -185,7 +185,17 @@ impl Answer {
     ///
     /// As [`answered`].
     pub(crate) fn of(text: &str) -> Result<Self, Failure> {
-        answered(text).map(Self)
+        answered(text).map(|fields| Self(fields, Vec::new()))
+    }
+
+    /// The fields of the object `answer` writes, and the secrets beside it.
+    ///
+    /// # Errors
+    ///
+    /// As [`answered`].
+    pub(crate) fn holding(answer: secret::Answer) -> Result<Self, Failure> {
+        let (json, secrets) = answer.into_parts();
+        answered(&json).map(|fields| Self(fields, secrets))
     }
 
     /// The field `name`, or nothing where it is not there, as `T`.
@@ -198,29 +208,27 @@ impl Answer {
         serde_json::from_value(field).map_err(|_| unread())
     }
 
-    /// The text at `name`, which is a secret, as a handle.
+    /// The secret the field `name` names by its place, `{ "secret": n }`,
+    /// as a handle.
     ///
     /// # Errors
     ///
-    /// As [`answered`].
+    /// As [`answered`], where it names none that is there.
     pub(crate) fn secret(&mut self, name: &str) -> Result<Secret, Failure> {
-        self.field(name).map(held)
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Placed {
+            secret: usize,
+        }
+        let Placed { secret } = self.field(name)?;
+        let placed = self.1.get(secret).cloned().ok_or_else(unread)?;
+        Ok(handle(placed))
     }
 }
 
-/// The secret whose value is `text`, as a handle.
-pub(crate) fn held(text: String) -> Secret {
-    Secret::new(Held(Rc::new(secret::Secret::of_text(text, None))))
-}
-
-/// The value of the secret `lent`, as the text it is.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where it is not UTF-8.
-pub(crate) fn exposed<'a>(lent: &SecretBorrow<'a>) -> Result<&'a str, Failure> {
-    std::str::from_utf8(lent.get::<Held>().0.expose())
-        .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))
+/// The secret the bridge answered, as a handle.
+pub(crate) fn handle(secret: secret::Secret) -> Secret {
+    Secret::new(Held(Rc::new(secret)))
 }
 
 /// That an answer is of a shape the world has no type for.

@@ -2,16 +2,16 @@
 
 use serde_json::{Value, json};
 
-use super::secret::Secret;
+use super::secret::{Answer, Secret};
 use super::{Failure, typed, written};
 use crate::caller::nightworksio::lunarlight::session as wit;
 
 refused!(wit::Failure);
 
-pub fn draw(random: &[u8]) -> Result<String, Failure> {
+pub fn draw(random: &[u8]) -> Result<Answer, Failure> {
     let drawn = wit::draw(random)?;
-    let id = String::from_utf8(drawn.id.expose()).unwrap();
-    Ok(json!({ "id": id, "key": drawn.key }).to_string())
+    let json = json!({ "id": { "secret": 0 }, "key": drawn.key });
+    Ok(Answer::of(&json, vec![Secret::made(drawn.id)]))
 }
 
 pub fn key(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {

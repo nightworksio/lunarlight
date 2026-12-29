@@ -16,8 +16,8 @@ refused!(Failure, Refusal);
 impl Guest for Component {
     fn draw(random: Vec<u8>) -> Result<Drawn, Failure> {
         quiet();
-        let drawn = Zeroizing::new(session::draw(&Zeroizing::new(random))?);
-        let mut answer = Answer::of(&drawn)?;
+        let drawn = session::draw(&Zeroizing::new(random))?;
+        let mut answer = Answer::holding(drawn)?;
         Ok(Drawn {
             id: answer.secret("id")?,
             key: answer.field("key")?,
