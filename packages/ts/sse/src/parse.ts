@@ -140,8 +140,14 @@ export class Parser {
     readonly #line: number;
     readonly #event: number;
     readonly #held: number;
-    /** The start of a line whose end has not arrived, or, while opening, the first bytes. */
-    #pending: Uint8Array = NONE;
+    /**
+     * The start of a line whose end has not arrived, or, while opening, the first bytes: the copies
+     * of the pieces it came in, joined once when the line ends, so a line that trickles in is not
+     * copied again for every piece.
+     */
+    #pending: Uint8Array[] = [];
+    /** The bytes `#pending` holds. */
+    #pendingLength = 0;
     /** Whether the stream's first bytes may still be a byte order mark. */
     #opening = true;
     /**
@@ -192,7 +198,8 @@ export class Parser {
             this.#read(chunk, events);
         } catch (error) {
             this.#refused = error as SseError;
-            this.#pending = NONE;
+            this.#pending = [];
+            this.#pendingLength = 0;
             this.#data = [];
             this.#dataLength = 0;
             this.#name = NONE;
@@ -218,14 +225,16 @@ export class Parser {
             this.#lines(chunk, events);
             return;
         }
-        this.#pending = joined([this.#pending, chunk]);
+        const opened = joined([...this.#pending, chunk]);
         // Held while it is the byte order mark or a start of it, which only the next byte settles.
-        if (startsWith(BOM, this.#pending)) {
+        if (startsWith(BOM, opened)) {
+            this.#pending = [opened];
+            this.#pendingLength = opened.length;
             return;
         }
         this.#opening = false;
-        const opened = this.#pending;
-        this.#pending = NONE;
+        this.#pending = [];
+        this.#pendingLength = 0;
         this.#lines(startsWith(opened, BOM) ? opened.subarray(BOM.length) : opened, events);
     }
 
@@ -237,8 +246,9 @@ export class Parser {
         }
         for (let end = lineEnd(rest); end < rest.length; end = lineEnd(rest)) {
             // A copy, so what the line sets outlives the chunk, which its caller may fill again.
-            const line = joined([this.#pending, rest.subarray(0, end)]);
-            this.#pending = NONE;
+            const line = joined([...this.#pending, rest.subarray(0, end)]);
+            this.#pending = [];
+            this.#pendingLength = 0;
             this.#within(line.length);
             this.#take(line, events);
             // What follows the byte that ended the line.
@@ -250,8 +260,11 @@ export class Parser {
             }
             rest = after;
         }
-        this.#pending = joined([this.#pending, rest]);
-        this.#within(this.#pending.length);
+        if (rest.length > 0) {
+            this.#pending.push(rest.slice());
+            this.#pendingLength += rest.length;
+        }
+        this.#within(this.#pendingLength);
     }
 
     /**
@@ -335,8 +348,11 @@ export class Parser {
 
 /** Where the first `\r` or `\n` of `bytes` is, or its length where it has none. */
 function lineEnd(bytes: Uint8Array): number {
-    const end = bytes.findIndex((byte) => byte === LF || byte === CR);
-    return end === -1 ? bytes.length : end;
+    let end = 0;
+    while (end < bytes.length && bytes[end] !== LF && bytes[end] !== CR) {
+        end += 1;
+    }
+    return end;
 }
 
 /** Whether `bytes` start with `prefix`: a byte of `prefix` past the end of `bytes` is none of them. */
