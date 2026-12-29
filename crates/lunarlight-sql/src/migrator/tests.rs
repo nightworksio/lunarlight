@@ -230,6 +230,20 @@ fn each_state_has_its_name() {
 }
 
 #[test]
+fn each_repair_has_its_name() {
+    assert_eq!(Repair::Undone.name(), "undone");
+    assert_eq!(Repair::Done.name(), "done");
+}
+
+#[test]
+fn what_a_run_answers_is_made_from_its_parts() {
+    let applied = Applied::new(2, "tags");
+    assert_eq!((applied.version, applied.name.as_str()), (2, "tags"));
+    let migrated = Migrated::new(vec![applied.clone()], 3);
+    assert_eq!((migrated.ran, migrated.lapses), (vec![applied], 3));
+}
+
+#[test]
 fn the_checksum_is_recorded_as_sixty_four_digits() {
     let migration = Migration::new(1, "a", "").unwrap();
     assert_eq!(

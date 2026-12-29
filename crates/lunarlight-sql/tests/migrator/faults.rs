@@ -377,10 +377,7 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
         name: "notes".to_owned(),
         ran: Box::default(),
     });
-    let done = Ok(Migrated {
-        ran: applied(&[(1, "notes"), (2, "tags")]),
-        lapses: 0,
-    });
+    let done = Ok(Migrated::new(applied(&[(1, "notes"), (2, "tags")]), 0));
     // Done as it is written is done while this run holds the lease, and
     // the run goes on; begun is not known to have run, and stops it.
     let cases = [
@@ -417,10 +414,7 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
         finishing: true,
     };
     let runner = migrator(&beaten, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
-    let done = Ok(Migrated {
-        ran: applied(&[(2, "tags")]),
-        lapses: 0,
-    });
+    let done = Ok(Migrated::new(applied(&[(2, "tags")]), 0));
     assert_eq!(runner.run(&list(&[NOTES, TAGS])).await, done);
     let both = [(1, "done".to_owned()), (2, "done".to_owned())];
     assert_eq!(recorded(&sqlite).await, both);
@@ -464,10 +458,7 @@ async fn a_migration_kept_whose_answer_was_lost_is_read_from_its_record() {
     let runner = migrator(&unanswered, &sqlite, &timer, "web-1");
     assert_eq!(
         runner.run(&list(&[NOTES, TAGS])).await,
-        Ok(Migrated {
-            ran: applied(&[(1, "notes"), (2, "tags")]),
-            lapses: 0
-        })
+        Ok(Migrated::new(applied(&[(1, "notes"), (2, "tags")]), 0))
     );
     assert_eq!(tables(&sqlite).await, ["notes", "tags"]);
     // Where DDL is kept, its statements never ran, and it waits to be

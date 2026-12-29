@@ -105,6 +105,17 @@ pub enum Repair {
     Done,
 }
 
+impl Repair {
+    /// Its name, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Undone => "undone",
+            Self::Done => "done",
+        }
+    }
+}
+
 /// Where a migration stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum State {
@@ -163,6 +174,18 @@ pub struct Applied {
     pub name: String,
 }
 
+impl Applied {
+    /// The migration `version`, named `name`, as a run answers that it ran
+    /// it: for a caller that sets one beside what a run answered.
+    #[must_use]
+    pub fn new(version: i64, name: impl Into<String>) -> Self {
+        Self {
+            version,
+            name: name.into(),
+        }
+    }
+}
+
 /// What a run came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Migrated {
@@ -174,6 +197,16 @@ pub struct Migrated {
     /// held the lease stopped in a migration, which was rolled back or was
     /// left begun, as [`Ddl`] says.
     pub lapses: u32,
+}
+
+impl Migrated {
+    /// A run that ran `ran`, in order, after `lapses` runners in a row let
+    /// the lease lapse: for a caller that sets one beside what a run
+    /// answered.
+    #[must_use]
+    pub const fn new(ran: Vec<Applied>, lapses: u32) -> Self {
+        Self { ran, lapses }
+    }
 }
 
 /// Why migrations did not run, or were not read.
