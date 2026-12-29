@@ -223,8 +223,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 8_000,
-    // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
-    gateway: 7_200,
+    // Discord's and Slack's sessions, the WebSocket addresses and Retry-After. Raised for the id and
+    // the arguments of what each error says.
+    gateway: 7_700,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that
     // compares two globs pair by pair, a class's characters as ranges, and the walk that keeps
     // each place's trail of what its wildcards took; UTF-8's lengths are `shared`'. Raised for the
