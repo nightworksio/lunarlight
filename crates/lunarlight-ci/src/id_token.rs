@@ -31,7 +31,7 @@ use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::{faulted, limited, refused_with, unanswered};
+use crate::answered::{called, faulted, limited, refused_with, unanswered};
 use crate::job::{Ci, Variables};
 use crate::messages;
 
@@ -405,7 +405,7 @@ impl Asking {
     pub fn read(&self, response: &Response) -> Result<Secret<String>, IdTokenError> {
         let body = response
             .json_body(MediaReading::Lenient)
-            .map_err(|call| IdTokenError::called(call, self.ci))?;
+            .map_err(|call| IdTokenError::of_call(call, self.ci))?;
         let unanswered = || IdTokenError::new(IdTokenKind::Unanswered, Some(self.ci));
         // Read by `json`'s reader of a stranger's text, within the most an
         // answer is read to: of two tokens under one name `serde_json` keeps
@@ -572,12 +572,13 @@ impl IdTokenError {
     }
 
     /// The answer to the request was not one to read a token from.
-    fn called(call: CallError, ci: Ci) -> Self {
-        let kind = match call.kind() {
-            "too_long" => IdTokenKind::TooLong,
-            "not_json" => IdTokenKind::Unanswered,
-            _ => IdTokenKind::Refused,
-        };
+    fn of_call(call: CallError, ci: Ci) -> Self {
+        let kind = called(
+            &call,
+            IdTokenKind::TooLong,
+            IdTokenKind::Unanswered,
+            IdTokenKind::Refused,
+        );
         Self {
             answered: ServiceAnswer::from(call),
             ..Self::new(kind, Some(ci))

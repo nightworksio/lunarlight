@@ -46,7 +46,7 @@ use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
-use crate::answered::{faulted, limited, refused_with, unanswered};
+use crate::answered::{called, faulted, limited, refused_with, unanswered};
 use crate::job::Variables;
 use crate::messages;
 
@@ -625,7 +625,7 @@ pub fn read_address(response: &Response) -> Result<Signed, ResultsError> {
 fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
     let body = response
         .json_body(MediaReading::Lenient)
-        .map_err(ResultsError::called)?;
+        .map_err(ResultsError::of_call)?;
     // Read by `json`'s reader of a stranger's text, within the most an
     // answer is read to: of two values under one name `serde_json` keeps
     // the later and other readers the first.
@@ -800,12 +800,13 @@ impl ResultsError {
         }
     }
 
-    fn called(call: CallError) -> Self {
-        let kind = match call.kind() {
-            "too_long" => ResultsKind::TooLong,
-            "not_json" => ResultsKind::Unanswered,
-            _ => ResultsKind::Refused,
-        };
+    fn of_call(call: CallError) -> Self {
+        let kind = called(
+            &call,
+            ResultsKind::TooLong,
+            ResultsKind::Unanswered,
+            ResultsKind::Refused,
+        );
         Self {
             answered: ServiceAnswer::from(call),
             ..Self::new(kind)

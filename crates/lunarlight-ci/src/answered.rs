@@ -2,10 +2,21 @@
 //! the service said, the limit an answer was read within, and why nothing
 //! answered.
 
-use lunarlight_http::ServiceAnswer;
 use lunarlight_http::base::Fault;
+use lunarlight_http::{CallError, CallKind, ServiceAnswer};
 
 use crate::messages;
+
+/// Which of a refusal's kinds `call` is: `too_long` where the answer was
+/// longer than was read, `unanswered` where it was no JSON, and `refused`
+/// where its status was no success, or for a kind `http` adds.
+pub(crate) fn called<K>(call: &CallError, too_long: K, unanswered: K, refused: K) -> K {
+    match call.reason() {
+        CallKind::TooLong => too_long,
+        CallKind::NotJson => unanswered,
+        _ => refused,
+    }
+}
 
 /// `what`, with the fault of the address it is about after it, where one is
 /// known.
