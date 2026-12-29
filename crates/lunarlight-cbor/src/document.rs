@@ -7,7 +7,7 @@ use crate::head::Head;
 use crate::item::{Integer, Item, Node, Shape};
 use crate::limits::Limits;
 
-/// One CBOR item, read in CTAP2's canonical form within [`Limits`].
+/// One CBOR item, read in deterministic form within [`Limits`].
 ///
 /// Its items borrow their bytes and their text from the bytes it was read
 /// from, so reading copies nothing but where each item is.
@@ -39,7 +39,7 @@ impl<'a> Document<'a> {
     ///
     /// # Errors
     ///
-    /// Why the bytes are not one item in canonical form within `limits`,
+    /// Why the bytes are not one item in deterministic form within `limits`,
     /// [`Reason::Trailing`] where something follows it.
     pub fn read(bytes: &'a [u8], limits: Limits) -> Result<Self, Error> {
         let document = Self::read_prefix(bytes, limits)?;
@@ -57,7 +57,7 @@ impl<'a> Document<'a> {
     ///
     /// # Errors
     ///
-    /// Why the bytes do not begin with an item in canonical form within
+    /// Why the bytes do not begin with an item in deterministic form within
     /// `limits`.
     pub fn read_prefix(bytes: &'a [u8], limits: Limits) -> Result<Self, Error> {
         if bytes.len() > limits.most_bytes() {

@@ -1,10 +1,10 @@
-//! Why bytes are not one CBOR item in CTAP2's canonical form.
+//! Why bytes are not one CBOR item in deterministic form.
 
 use lunarlight_said::Message;
 
 use crate::messages;
 
-/// Why bytes are not one CBOR item in CTAP2's canonical form.
+/// Why bytes are not one CBOR item in deterministic form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Reason {
@@ -18,7 +18,7 @@ pub enum Reason {
     /// reserves.
     Reserved,
     /// A head gives no length, and the item is ended by a break: a length
-    /// is given before an item in canonical form, so that one is read
+    /// is given before an item in deterministic form, so that one is read
     /// without looking for its end.
     Indefinite,
     /// A head's number is written in more bytes than it needs, a second
@@ -114,7 +114,7 @@ impl Reason {
 
 lunarlight_said::says!(Reason);
 
-/// Why bytes are not one CBOR item in CTAP2's canonical form, and the
+/// Why bytes are not one CBOR item in deterministic form, and the
 /// byte, counted from 0, the fault is at.
 ///
 /// It holds nothing of the bytes, so it may be printed wherever they may

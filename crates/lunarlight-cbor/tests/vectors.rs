@@ -1,8 +1,8 @@
 //! The shared vectors of `vectors/cbor/`, run through this crate.
 //!
-//! They hold what CBOR in CTAP2's canonical form reads as, and why
+//! They hold what CBOR in deterministic form reads as, and why
 //! anything else is refused: RFC 8949's own examples, each rule of the
-//! canonical form, each bound, and a credential's key and an attestation
+//! deterministic form, each bound, and a credential's key and an attestation
 //! object from the Web Authentication specification's test vectors.
 //!
 //! # The shapes

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-cbor"
-description = "CBOR read within bounds, in the one canonical form CTAP2 writes it"
+description = "CBOR read within bounds, in its one deterministic form"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
