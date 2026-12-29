@@ -107,6 +107,19 @@ class EngineTest {
     }
 
     @Test
+    void aNameTheModuleLacksIsAFaultThatLosesNothing() {
+        Handle zone = zone();
+        LunarlightException missing =
+                assertThrows(
+                        LunarlightException.class,
+                        () -> HLS.run(frame -> HLS.engine.invoke("lunarlight_none")));
+        assertEquals(LunarlightException.FAULT, missing.kind());
+        assertNull(missing.getCause());
+        assertEquals("[]", quiet(zone));
+        zone.close();
+    }
+
+    @Test
     void whatABrokenEngineMadeIsLostAndIsNotFreedInTheNext() {
         Handle before = zone();
         assertEquals("[]", quiet(before));
