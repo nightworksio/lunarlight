@@ -68,9 +68,8 @@ mod runner {
         url: Option<String>,
     }
 
-    fn entries(entries: &[Entry]) -> Json {
+    fn entries<'a>(entries: impl Iterator<Item = Entry<'a>>) -> Json {
         entries
-            .iter()
             .map(|entry| {
                 json!({
                     "section": entry.section(),

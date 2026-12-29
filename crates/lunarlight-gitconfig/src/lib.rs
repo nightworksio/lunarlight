@@ -66,8 +66,11 @@
 //! # Bounds
 //!
 //! A file is read only within [`Limits`], a mebibyte by default, refused
-//! before it is read. With the `problem` feature, which is off by default,
-//! [`Error`] explains itself as a `lunarlight_problem::Problem`.
+//! before it is read. What it is read into is linear in it: a header is
+//! held once for every setting under it, so a long subsection over many
+//! short settings costs its length once. With the `problem` feature, which
+//! is off by default, [`Error`] explains itself as a
+//! `lunarlight_problem::Problem`.
 //!
 //! ```
 //! use lunarlight_gitconfig::{GitConfig, Limits};
