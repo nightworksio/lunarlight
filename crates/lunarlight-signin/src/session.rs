@@ -841,11 +841,9 @@ impl Epoch {
 
     /// It, as the store keeps it once the sessions were ended.
     fn written(self) -> String {
-        let number = self.number.to_string();
-        let ended = self.ended.unwrap_or_default().to_string();
         New::Object(vec![
-            ("epoch", New::Number(&number)),
-            ("ended", New::Number(&ended)),
+            ("epoch", New::from(self.number)),
+            ("ended", New::from(self.ended.unwrap_or_default())),
         ])
         .compact()
     }
@@ -886,14 +884,12 @@ impl Kept {
 
     /// It, as the store keeps it.
     fn written(&self) -> String {
-        let (created, seen) = (self.created.to_string(), self.seen.to_string());
-        let epoch = self.epoch.to_string();
         New::Object(vec![
             ("subject", New::String(&self.subject)),
             ("csrf", New::String(self.csrf.expose())),
-            ("epoch", New::Number(&epoch)),
-            ("created", New::Number(&created)),
-            ("seen", New::Number(&seen)),
+            ("epoch", New::from(self.epoch)),
+            ("created", New::from(self.created)),
+            ("seen", New::from(self.seen)),
         ])
         .compact()
     }

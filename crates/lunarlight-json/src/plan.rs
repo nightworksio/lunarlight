@@ -458,8 +458,9 @@ fn lead<'t, T: Tree>(tree: &'t T, style: &Style<'t>, path: &[Step<'_>], at: T::A
     }
 }
 
-/// Refuses `value` where it is no JSON, or would nest deeper than the
-/// limits allow with `around` arrays and objects around it.
+/// Refuses `value` where a raw value in it is no JSON, or where it would
+/// nest deeper than the limits allow with `around` arrays and objects
+/// around it. Its numbers were read as they were made.
 ///
 /// A raw value is read as a document of its own, with the room in depth its
 /// place leaves, and must be one value with nothing around it, not even
@@ -468,9 +469,6 @@ fn lead<'t, T: Tree>(tree: &'t T, style: &Style<'t>, path: &[Step<'_>], at: T::A
 fn check<T: Tree>(tree: &T, value: &New<'_>, around: usize, at: T::At) -> Result<(), Error> {
     let measure = value.measure();
     let refuse = |kind| Err(tree.refuse(kind, Spot::Value(at)));
-    if !measure.spelled {
-        return refuse(Kind::Spelling);
-    }
     let limit = tree.limits().most_depth();
     if around.saturating_add(measure.depth) > limit {
         return refuse(Kind::TooDeep { limit });

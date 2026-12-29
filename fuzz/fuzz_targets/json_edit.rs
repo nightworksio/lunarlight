@@ -39,10 +39,8 @@ fuzz_target!(|data: &[u8]| {
     };
     let path = node.path();
     let said = TEXTS[usize::from(text_choice) % TEXTS.len()];
-    let object = New::Object(vec![(
-        said,
-        New::Array(vec![New::Number("-1.5e3"), New::Null]),
-    )]);
+    let number = |written| New::number(written).expect("JSON spells a number so");
+    let object = New::Object(vec![(said, New::Array(vec![number("-1.5e3"), New::Null]))]);
     let mut longer = path.clone();
     longer.extend([Step::Key(said), Step::Key("k")]);
     let renamed = node.key().map(|_| {
@@ -53,7 +51,7 @@ fuzz_target!(|data: &[u8]| {
     });
     let edits = match op % 8 {
         0 => document.set(&path, &New::String(said)),
-        1 => document.set(&path, &New::Number("12.50")),
+        1 => document.set(&path, &number("12.50")),
         2 => document.set(&path, &object),
         3 => document.put(&longer, &New::String(said)),
         4 => document.insert(&path, said, &New::Bool(true)),
@@ -64,7 +62,7 @@ fuzz_target!(|data: &[u8]| {
     let mut session = Session::new(text, &options).expect("a text that reads is a session");
     let made = match op % 8 {
         0 => session.set(&path, &New::String(said)),
-        1 => session.set(&path, &New::Number("12.50")),
+        1 => session.set(&path, &number("12.50")),
         2 => session.set(&path, &object),
         3 => session.put(&longer, &New::String(said)),
         4 => session.insert(&path, said, &New::Bool(true)),

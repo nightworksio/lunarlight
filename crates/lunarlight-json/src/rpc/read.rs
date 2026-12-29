@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use super::{Batched, Flaw, Id, Invalid, Version};
-use crate::{Document, Node, Value};
+use crate::{Document, Node, Number, Value};
 
 /// The largest integer a double holds exactly, 2⁵³ − 1: a code past it is
 /// read as another number by every reader that reads JSON as doubles.
@@ -266,7 +266,7 @@ fn envelope(node: Node<'_>) -> Result<Envelope<'_>, Invalid<'_>> {
 fn id_of(node: Node<'_>) -> Option<Id<'_>> {
     match node.value() {
         Value::String(text) => Some(Id::String(text)),
-        Value::Number(number) => Some(Id::Number(number)),
+        Value::Number(number) => Some(Id::Number(Number::read(number))),
         Value::Null => Some(Id::Null),
         Value::Bool(_) | Value::Array(_) | Value::Object(_) => None,
     }

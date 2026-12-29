@@ -226,8 +226,8 @@ impl Tree for Document<'_> {
         match (self.node(at).map(|node| node.value()), value) {
             (Some(Value::Null), New::Null) => true,
             (Some(Value::Bool(old)), New::Bool(new)) => old == *new,
-            (Some(Value::Number(old)), New::Number(new))
-            | (Some(Value::String(old)), New::String(new)) => old == *new,
+            (Some(Value::Number(old)), New::Number(new)) => old == new.written(),
+            (Some(Value::String(old)), New::String(new)) => old == *new,
             _ => false,
         }
     }

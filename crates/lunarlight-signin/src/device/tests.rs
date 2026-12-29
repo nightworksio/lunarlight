@@ -25,8 +25,8 @@ pub(crate) fn codes() -> lunarlight_http::Response {
             "verification_uri_complete",
             New::String("https://id.example/activate?user_code=WDJB-MJHT"),
         ),
-        ("expires_in", New::Number("900")),
-        ("interval", New::Number("5")),
+        ("expires_in", New::from(900_u16)),
+        ("interval", New::from(5_u8)),
     ]);
     answer(200, &codes.compact())
 }

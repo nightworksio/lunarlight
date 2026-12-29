@@ -35,10 +35,9 @@ pub(crate) const DESTROYED: &str = "browsingContext.contextDestroyed";
 /// ```
 #[must_use]
 pub fn command(id: u64, method: &str, params: New<'_>) -> Frame {
-    let id = id.to_string();
     Frame::new(
         New::Object(vec![
-            ("id", New::Number(&id)),
+            ("id", New::from(id)),
             ("method", New::String(method)),
             ("params", params),
         ])
@@ -163,20 +162,18 @@ impl Wire {
                 let mut params = calling(&context, HOSTS, New::Array(vec![]));
                 params.push((
                     "serializationOptions",
-                    New::Object(vec![("maxDomDepth", New::Number("0"))]),
+                    New::Object(vec![("maxDomDepth", New::from(0_u8))]),
                 ));
                 let params = New::Object(params);
                 self.send(Step::Closed, "script.callFunction", params, out);
             }
             Ask::Capture(rect) => {
-                let (x, y) = (rect.x.to_string(), rect.y.to_string());
-                let (width, height) = (rect.width.to_string(), rect.height.to_string());
                 let clip = New::Object(vec![
                     ("type", New::String("box")),
-                    ("x", New::Number(&x)),
-                    ("y", New::Number(&y)),
-                    ("width", New::Number(&width)),
-                    ("height", New::Number(&height)),
+                    ("x", New::from(rect.x)),
+                    ("y", New::from(rect.y)),
+                    ("width", New::from(rect.width)),
+                    ("height", New::from(rect.height)),
                 ]);
                 let params = New::Object(vec![
                     ("context", New::String(&context)),
@@ -260,16 +257,17 @@ impl Wire {
                 };
                 self.context = Some(context.to_owned());
                 let (width, height, scale) = self.view;
-                let (width, height) = (width.to_string(), height.to_string());
                 let scale = hundredths(scale);
                 let viewport = New::Object(vec![
-                    ("width", New::Number(&width)),
-                    ("height", New::Number(&height)),
+                    ("width", New::from(width)),
+                    ("height", New::from(height)),
                 ]);
                 let params = New::Object(vec![
                     ("context", New::String(context)),
                     ("viewport", viewport),
-                    ("devicePixelRatio", New::Number(&scale)),
+                    // Written as JSON writes a number, which its test holds
+                    // it to.
+                    ("devicePixelRatio", New::Raw(&scale)),
                 ]);
                 self.send(Step::Viewport, "browsingContext.setViewport", params, out);
             }

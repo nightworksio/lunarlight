@@ -107,14 +107,14 @@ pub(crate) fn replied<M: Message>(answered: Result<M, Failure>) -> String {
         Err(failure) => {
             // A wait longer than the other side reads is the longest it does.
             let wait = failure.named().map(|wait| wait.as_millis());
-            let wait = wait.map(|wait| u64::try_from(wait).unwrap_or(u64::MAX).to_string());
+            let wait = wait.map(|wait| u64::try_from(wait).unwrap_or(u64::MAX));
             let reason = Quoted::excerpt(failure.reason(), MOST_REASON_CHARS);
             let mut members = vec![
                 ("failed", New::String(failure.kind())),
                 ("reason", New::String(reason.as_str())),
             ];
-            if let Some(wait) = &wait {
-                members.push(("wait", New::Number(wait)));
+            if let Some(wait) = wait {
+                members.push(("wait", New::from(wait)));
             }
             New::Object(members).compact()
         }

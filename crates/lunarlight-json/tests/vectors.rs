@@ -32,6 +32,7 @@
 //!   byte and the line it names in the text as the edits before it left
 //!   it. A refused edit changes nothing, and the session goes on. A text
 //!   that is not JSON is refused as `parse/…` refuses it.
+
 //! - `canonical/…`: `input` is `{ "text", "limits", "integers" }`, and
 //!   `limits` and `integers` may be left out. `integers` is `"exact"`, the
 //!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
@@ -44,13 +45,15 @@
 //!   `{ "ok": "<the string written as JSON>" }`, as `quoted` writes it.
 //! - `compact/…`: `input` is `{ "value" }`, a new value, and `expect` is
 //!   `{ "ok": "<the value written as compact JSON>" }`, as `New::compact`
-//!   writes it.
+//!   writes it, or `{ "error": "spelling" }` for a number that is not
+//!   spelled as JSON spells one, which no value is made of.
 //! - `indented/…`: `input` is `{ "value", "indent", "line_end" }`, a new
 //!   value and the layout it is written in, as for `edit/…`. `line_end`
 //!   may be left out, for `\n`; `indent` is always there, which tells the
 //!   case from a `compact/` one by its keys. `expect` is
 //!   `{ "ok": "<the value laid out over lines>" }`, as `New::indented`
-//!   writes it.
+//!   writes it, or `{ "error": "too_wide" }` for an indent of more than
+//!   `MOST_INDENT` spaces.
 //! - `pointer/read/…`: `input` is `{ "pointer", "limits" }`, and `limits`
 //!   may be left out. `expect` is `{ "ok": { "tokens", "written" } }`, the
 //!   tokens as they read and the pointer written back, or
@@ -112,7 +115,9 @@
 //! value], …] }`, so that its order and its repeated keys are kept, and a
 //! value written as JSON already, which is `{ "raw": "<its text>" }`. A span
 //! is `[start, end]`, in bytes from 0. `limits` is `{ "bytes", "depth" }`;
-//! without it, the default limits hold. An error is its kind.
+//! without it, the default limits hold. An error is its kind. A number or
+//! an id of a number that is not spelled as JSON spells one is refused as
+//! `spelling` where it is made, before any text is read or written.
 
 #[cfg(test)]
 mod runner {
@@ -183,9 +188,9 @@ mod runner {
         /// `unique`.
         fn document(&self) -> Result<Document<'_>, Error> {
             if self.unique {
-                parse_unique(&self.text, &self.options())
+                parse_unique(&self.text, &self.options()?)
             } else {
-                parse(&self.text, &self.options())
+                parse(&self.text, &self.options()?)
             }
         }
 
@@ -200,27 +205,29 @@ mod runner {
                 Some(written) => unbase64(written).expect("the base64 is base64"),
                 None => self.text.clone().into_bytes(),
             };
-            parse_object(&bytes, &self.options()).err()
+            self.options()
+                .and_then(|options| parse_object(&bytes, &options).map(drop))
+                .err()
         }
 
         fn bounds(&self) -> Limits {
             Bounds::set(self.limits, Limits::bytes, Limits::depth)
         }
 
-        fn options(&self) -> Options {
-            Options::new()
+        fn options(&self) -> Result<Options, Error> {
+            Ok(Options::new()
                 .limits(self.bounds())
-                .indent(self.indent())
-                .line_end(self.line_end())
+                .indent(self.indent()?)
+                .line_end(self.line_end()))
         }
 
-        fn indent(&self) -> Indent {
+        fn indent(&self) -> Result<Indent, Error> {
             match &self.indent {
-                None => Indent::default(),
-                Some(Json::String(tab)) if tab == "tab" => Indent::Tab,
+                None => Ok(Indent::default()),
+                Some(Json::String(tab)) if tab == "tab" => Ok(Indent::TAB),
                 Some(Json::Number(spaces)) => {
                     let spaces = spaces.as_u64().expect("a number of spaces");
-                    Indent::Spaces(spaces.try_into().unwrap())
+                    Indent::spaces(spaces.try_into().unwrap())
                 }
                 Some(other) => panic!("{other} is no indent"),
             }
@@ -250,7 +257,7 @@ mod runner {
             self.key.as_deref().expect("the edit names a key")
         }
 
-        fn value(&self) -> New<'_> {
+        fn value(&self) -> Result<New<'_>, Error> {
             new(&self.value)
         }
     }
@@ -268,32 +275,37 @@ mod runner {
             .collect()
     }
 
-    /// A new value, as a vector writes one.
-    fn new(value: &Json) -> New<'_> {
-        match value {
+    /// A new value, as a vector writes one, or why a number in it is made
+    /// of none.
+    fn new(value: &Json) -> Result<New<'_>, Error> {
+        Ok(match value {
             Json::Null => New::Null,
             Json::Bool(value) => New::Bool(*value),
             Json::String(text) => New::String(text),
-            Json::Array(items) => New::Array(items.iter().map(new).collect()),
+            Json::Array(items) => New::Array(items.iter().map(new).collect::<Result<_, _>>()?),
             Json::Object(tagged) => match (tagged.get("number"), tagged.get("object")) {
                 _ if tagged.len() == 1 && tagged.contains_key("raw") => match tagged.get("raw") {
                     Some(Json::String(raw)) => New::Raw(raw),
                     _ => panic!("{value} is no raw value"),
                 },
-                (Some(Json::String(number)), None) => New::Number(number),
-                (None, Some(Json::Array(members))) => New::Object(
-                    members
-                        .iter()
-                        .map(|member| match member.as_array().map(Vec::as_slice) {
-                            Some([Json::String(key), value]) => (key.as_str(), new(value)),
-                            _ => panic!("{member} is no member"),
-                        })
-                        .collect(),
-                ),
+                (Some(Json::String(number)), None) => New::number(number)?,
+                (None, Some(Json::Array(members))) => New::Object(members(members)?),
                 _ => panic!("{value} is no value"),
             },
             Json::Number(number) => panic!("{number} is written as {{\"number\": \"…\"}}"),
-        }
+        })
+    }
+
+    /// The members of an object, as a vector writes them: `[key, value]`
+    /// each.
+    fn members(given: &[Json]) -> Result<Vec<(&str, New<'_>)>, Error> {
+        given
+            .iter()
+            .map(|member| match member.as_array().map(Vec::as_slice) {
+                Some([Json::String(key), value]) => Ok((key.as_str(), new(value)?)),
+                _ => panic!("{member} is no member"),
+            })
+            .collect()
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -315,10 +327,12 @@ mod runner {
             let text = input.quote.as_deref().expect("the vector names a string");
             Ok(Json::String(lunarlight_json::quoted(text)))
         } else if case.starts_with("compact/") {
-            Ok(Json::String(input.value().compact()))
+            input.value().map(|value| Json::String(value.compact()))
         } else if case.starts_with("indented/") {
-            let written = input.value().indented(input.indent(), input.line_end());
-            Ok(Json::String(written))
+            input.value().and_then(|value| {
+                let written = value.indented(input.indent()?, input.line_end());
+                Ok(Json::String(written))
+            })
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
         } else if case.starts_with("where/") {
@@ -327,20 +341,25 @@ mod runner {
                 |error| json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
             ))
         } else if case.starts_with("duration/") {
-            parse(&input.text, &input.options()).map(|document| {
-                let written = input.unit.as_deref().expect("the vector names a unit");
-                let unit = Unit::read(written).expect("the vector names a unit of time");
-                json!(
-                    document
-                        .root()
-                        .duration(unit)
-                        .map(|span| span.as_nanos().to_string())
-                )
-            })
+            input
+                .options()
+                .and_then(|options| parse(&input.text, &options))
+                .map(|document| {
+                    let written = input.unit.as_deref().expect("the vector names a unit");
+                    let unit = Unit::read(written).expect("the vector names a unit of time");
+                    json!(
+                        document
+                            .root()
+                            .duration(unit)
+                            .map(|span| span.as_nanos().to_string())
+                    )
+                })
         } else if case.starts_with("rpc/") {
             rpc_answer(case, input)
         } else if case.starts_with("canonical/") {
-            parse(&input.text, &input.options())
+            input
+                .options()
+                .and_then(|options| parse(&input.text, &options))
                 .and_then(|document| document.canonical(input.integers()))
                 .map(Json::String)
         } else {
@@ -361,13 +380,13 @@ mod runner {
         }
     }
 
-    /// An id, as a vector writes one.
-    fn id(given: &Json) -> Id<'_> {
+    /// An id, as a vector writes one, or why a number is made of none.
+    fn id(given: &Json) -> Result<Id<'_>, Error> {
         match given {
-            Json::Null => Id::Null,
-            Json::String(text) => Id::String(text),
+            Json::Null => Ok(Id::Null),
+            Json::String(text) => Ok(Id::String(text)),
             Json::Object(tagged) => match tagged.get("number") {
-                Some(Json::String(number)) if tagged.len() == 1 => Id::Number(number),
+                Some(Json::String(number)) if tagged.len() == 1 => Id::number(number),
                 _ => panic!("{given} is no id"),
             },
             _ => panic!("{given} is no id"),
@@ -377,7 +396,7 @@ mod runner {
     /// An id, as a vector expects one.
     fn id_shown(id: Id<'_>) -> Json {
         match id {
-            Id::Number(number) => json!({ "number": number }),
+            Id::Number(number) => json!({ "number": number.written() }),
             Id::String(text) => json!(text),
             Id::Null => Json::Null,
         }
@@ -393,32 +412,26 @@ mod runner {
     }
 
     /// The parameters of a call, as a vector writes them.
-    fn params(given: &Json) -> Params<'_> {
+    fn params(given: &Json) -> Result<Params<'_>, Error> {
         let fields = object(given, &["positional", "named"]);
-        match (fields.get("positional"), fields.get("named")) {
-            (Some(Json::Array(items)), None) => Params::Positional(items.iter().map(new).collect()),
-            (None, Some(Json::Array(members))) => Params::Named(
-                members
-                    .iter()
-                    .map(|member| match member.as_array().map(Vec::as_slice) {
-                        Some([Json::String(key), value]) => (key.as_str(), new(value)),
-                        _ => panic!("{member} is no member"),
-                    })
-                    .collect(),
-            ),
+        Ok(match (fields.get("positional"), fields.get("named")) {
+            (Some(Json::Array(items)), None) => {
+                Params::Positional(items.iter().map(new).collect::<Result<_, _>>()?)
+            }
+            (None, Some(Json::Array(given))) => Params::Named(members(given)?),
             _ => panic!("{given} are no params"),
-        }
+        })
     }
 
     /// The answer to a vector of `case` below `rpc/`.
     fn rpc_answer(case: &str, input: &Input) -> Result<Json, Error> {
         if case.starts_with("rpc/call/") {
-            return Ok(Json::String(call(input).compact()));
+            return Ok(Json::String(call(input)?.compact()));
         }
         if case.starts_with("rpc/reply/") {
-            return Ok(Json::String(reply(input).compact()));
+            return Ok(Json::String(reply(input)?.compact()));
         }
-        let document = parse(&input.text, &input.options())?;
+        let document = parse(&input.text, &input.options()?)?;
         if case.starts_with("rpc/requests/") {
             Ok(batched(rpc::requests(&document), request_shown))
         } else if case.starts_with("rpc/answers/") {
@@ -429,40 +442,40 @@ mod runner {
     }
 
     /// The call a vector below `rpc/call/` names.
-    fn call(input: &Input) -> Call<'_> {
+    fn call(input: &Input) -> Result<Call<'_>, Error> {
         let given = input.call.as_ref().expect("the vector names a call");
         let fields = object(given, &["version", "method", "params", "id"]);
         let method = fields["method"].as_str().expect("a method");
         let mut call = Call::new(version(&fields["version"]), method);
         if let Some(given) = fields.get("params") {
-            call = call.params(params(given));
+            call = call.params(params(given)?);
         }
         if let Some(given) = fields.get("id") {
-            call = call.id(id(given));
+            call = call.id(id(given)?);
         }
-        call
+        Ok(call)
     }
 
     /// The reply a vector below `rpc/reply/` names: a result, or an error
     /// with its code, its message and any data.
-    fn reply(input: &Input) -> Reply<'_> {
+    fn reply(input: &Input) -> Result<Reply<'_>, Error> {
         let given = input.reply.as_ref().expect("the vector names a reply");
         let fields = object(given, &["version", "id", "result", "error"]);
-        let (version, id) = (version(&fields["version"]), id(&fields["id"]));
-        match (fields.get("result"), fields.get("error")) {
-            (Some(result), None) => Reply::result(version, id, new(result)),
+        let (version, id) = (version(&fields["version"]), id(&fields["id"])?);
+        Ok(match (fields.get("result"), fields.get("error")) {
+            (Some(result), None) => Reply::result(version, id, new(result)?),
             (None, Some(error)) => {
                 let error = object(error, &["code", "message", "data"]);
                 let code = error["code"].as_i64().expect("a code");
                 let message = error["message"].as_str().expect("a message");
                 let mut failure = Failure::new(code, message);
                 if let Some(data) = error.get("data") {
-                    failure = failure.data(new(data));
+                    failure = failure.data(new(data)?);
                 }
                 Reply::error(version, id, failure)
             }
             _ => panic!("{given} is no reply"),
-        }
+        })
     }
 
     /// A request read, as a vector expects it.
@@ -553,7 +566,8 @@ mod runner {
             case.starts_with("pointer/resolve/"),
             "{case} is no kind of case this runner knows"
         );
-        let document = parse(&input.text, &input.options()).expect("the vector's text is JSON");
+        let options = input.options().expect("the vector's layout is one");
+        let document = parse(&input.text, &options).expect("the vector's text is JSON");
         let pointer = Pointer::parse(written).expect("the vector's pointer is one");
         json!(document.pointed(&pointer).map(|node| {
             let span = node.span();
@@ -611,15 +625,15 @@ mod runner {
     }
 
     fn edited(input: &Input) -> Result<Json, Error> {
-        let document = parse(&input.text, &input.options())?;
+        let document = parse(&input.text, &input.options()?)?;
         let path = input.path();
         let edits: Edits = match input.op.as_deref().expect("an edit names its op") {
-            "set" => document.set(&path, &input.value())?,
-            "put" => document.put(&path, &input.value())?,
-            "insert" => document.insert(&path, input.key(), &input.value())?,
+            "set" => document.set(&path, &input.value()?)?,
+            "put" => document.put(&path, &input.value()?)?,
+            "insert" => document.insert(&path, input.key(), &input.value()?)?,
             "insert_at" => {
                 let index = input.index.expect("insert_at names an index");
-                document.insert_at(&path, index, input.key(), &input.value())?
+                document.insert_at(&path, index, input.key(), &input.value()?)?
             }
             "remove" => document.remove(&path)?,
             "rename" => document.rename(&path, input.key())?,
@@ -639,12 +653,12 @@ mod runner {
     }
 
     fn session(input: &Input) -> Result<Json, Error> {
-        let mut session = Session::new(&input.text, &input.options())?;
+        let mut session = Session::new(&input.text, &input.options()?)?;
         let mut refused = Vec::new();
         let asked = input.edits.as_deref().expect("a session names its edits");
         for (place, edit) in asked.iter().enumerate() {
             let path = steps(&edit.path);
-            let value = new(&edit.value);
+            let value = new(&edit.value)?;
             let made = match edit.op.as_str() {
                 "set" => session.set(&path, &value),
                 "put" => session.put(&path, &value),

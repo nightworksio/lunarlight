@@ -3,6 +3,8 @@
 
 use lunarlight_lines::{Ends, first_end};
 
+use crate::{Error, Kind};
+
 /// The most a reader takes on: how many bytes, and how deep.
 ///
 /// Reading is linear in the text, so the size bounds the time, and it
@@ -23,22 +25,69 @@ use lunarlight_lines::{Ends, first_end};
 /// it too.
 pub type Limits = lunarlight_lines::Limits<{ 1024 * 1024 }, 128>;
 
+/// The most spaces an [`Indent`] is: what a level of a file kept by hand
+/// is indented by is two, four or eight, and an indent read from a settings
+/// file or an editor's options is refused past it rather than built, before
+/// any limit of an edit is looked at.
+pub const MOST_INDENT: usize = 16;
+
 /// What an object or array added to a document is indented with, where the
-/// document shows no indentation of its own.
+/// document shows no indentation of its own: a number of spaces, at most
+/// [`MOST_INDENT`], or a tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Indent {
-    /// This many spaces for each level.
+pub struct Indent(Step);
+
+/// What one level of an [`Indent`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// This many spaces, at most [`MOST_INDENT`].
     Spaces(usize),
-    /// A tab for each level.
+    /// A tab.
     Tab,
 }
 
 impl Indent {
+    /// A tab for each level.
+    pub const TAB: Self = Self(Step::Tab);
+
+    /// `count` spaces for each level.
+    ///
+    /// ```
+    /// use lunarlight_json::{Indent, Kind, LineEnd, MOST_INDENT, New};
+    ///
+    /// let four = Indent::spaces(4)?;
+    /// assert_eq!(New::Array(vec![New::Null]).indented(four, LineEnd::Lf), "[\n    null\n]");
+    /// let wide = Indent::spaces(MOST_INDENT + 1).unwrap_err();
+    /// assert_eq!(wide.reason(), Kind::TooWide { limit: MOST_INDENT });
+    /// # Ok::<(), lunarlight_json::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooWide`](crate::Kind::TooWide) where `count` is more than
+    /// [`MOST_INDENT`]: a wider one is a mistake, and the widest would ask
+    /// the allocator for more than any machine has.
+    pub fn spaces(count: usize) -> Result<Self, Error> {
+        if count > MOST_INDENT {
+            return Err(Error::new(Kind::TooWide { limit: MOST_INDENT }, "", 0));
+        }
+        Ok(Self(Step::Spaces(count)))
+    }
+
+    /// How many spaces each level is, or None for a tab.
+    #[must_use]
+    pub const fn width(self) -> Option<usize> {
+        match self.0 {
+            Step::Spaces(count) => Some(count),
+            Step::Tab => None,
+        }
+    }
+
     /// What one level is.
     pub(crate) fn text(self) -> String {
-        match self {
-            Self::Spaces(count) => " ".repeat(count),
-            Self::Tab => "\t".to_owned(),
+        match self.0 {
+            Step::Spaces(count) => " ".repeat(count),
+            Step::Tab => "\t".to_owned(),
         }
     }
 }
@@ -46,7 +95,7 @@ impl Indent {
 /// Two spaces, as most tools write JSON.
 impl Default for Indent {
     fn default() -> Self {
-        Self::Spaces(2)
+        Self(Step::Spaces(2))
     }
 }
 

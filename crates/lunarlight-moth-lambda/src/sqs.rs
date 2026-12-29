@@ -264,11 +264,11 @@ impl<H: Http, K: Clock> Sqs<H, K> {
         receipt: &str,
         after: Duration,
     ) -> Result<(), SenderError> {
-        let hidden = seconds(after.min(MOST_WAIT)).to_string();
+        let hidden = seconds(after.min(MOST_WAIT));
         let asked = New::Object(vec![
             ("QueueUrl", New::String(url)),
             ("ReceiptHandle", New::String(receipt)),
-            ("VisibilityTimeout", New::Number(&hidden)),
+            ("VisibilityTimeout", New::from(hidden)),
         ]);
         self.call("ChangeMessageVisibility", asked.compact())
             .await
@@ -413,12 +413,10 @@ impl<H: Http, K: Clock> Sqs<H, K> {
 /// delay.
 fn batched(url: &str, fifo: bool, puts: &[Put<'_>]) -> String {
     let numbers: Vec<String> = (0..puts.len()).map(|at| at.to_string()).collect();
-    let delays: Vec<String> = puts.iter().map(|put| put.delay.to_string()).collect();
     let entries = puts
         .iter()
         .zip(&numbers)
-        .zip(&delays)
-        .map(|((put, number), delay)| {
+        .map(|(put, number)| {
             let mut entry = vec![
                 ("Id", New::String(number)),
                 ("MessageBody", New::String(&put.body)),
@@ -427,7 +425,7 @@ fn batched(url: &str, fifo: bool, puts: &[Put<'_>]) -> String {
                 entry.push(("MessageDeduplicationId", New::String(put.id)));
                 entry.push(("MessageGroupId", New::String(put.id)));
             } else {
-                entry.push(("DelaySeconds", New::Number(delay)));
+                entry.push(("DelaySeconds", New::from(put.delay)));
             }
             New::Object(entry)
         })

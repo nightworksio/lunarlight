@@ -65,10 +65,9 @@ impl Mark {
     /// It, as the store keeps it: with the second it ends at under the name
     /// every record that ends has it, which the sweep reads.
     fn written(&self) -> String {
-        let expires = self.expires.to_string();
         New::Object(vec![
             ("next", New::String(&self.next)),
-            ("expires", New::Number(&expires)),
+            ("expires", New::from(self.expires)),
         ])
         .compact()
     }

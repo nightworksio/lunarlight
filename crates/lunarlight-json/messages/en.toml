@@ -43,6 +43,11 @@ note = "The text is one that was sent as JSON. JSON is the name of a format and 
 message = "the text nests deeper than {$limit :integer useGrouping=never}"
 arguments.limit = { kind = "whole", shown = "public" }
 
+[kind.too_wide]
+note = "An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is."
+message = "an indent is wider than {$limit :integer useGrouping=never} spaces"
+arguments.limit = { kind = "whole", shown = "public" }
+
 [kind.no_path]
 note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
 message = "the path names no value"
@@ -192,6 +197,10 @@ message = "Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give 
 [explained.unchanged.todo.range]
 note = "The edits are changes of a text, each at a place in it."
 message = "Apply the edits to the text they were planned on."
+
+[explained.unchanged.todo.too_wide]
+note = "An indent is the space before a line of JSON, once for each level the line is nested in. A tab is one character."
+message = "Indent each level by 16 spaces or fewer, or by a tab."
 
 [explained.repeated.what]
 note = "An object of JSON is values, each under a key. JSON is the name of a format and stays as it is."

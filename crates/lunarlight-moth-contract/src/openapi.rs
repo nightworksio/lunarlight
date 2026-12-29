@@ -220,7 +220,7 @@ impl Contract {
             members.push((WEBHOOKS, New::Object(sent)));
         }
         members.push(("components", New::Object(components)));
-        New::Object(members).indented(Indent::Spaces(2), LineEnd::Lf)
+        New::Object(members).indented(Indent::default(), LineEnd::Lf)
     }
 
     /// The contract an `OpenAPI` document written by

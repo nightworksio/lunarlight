@@ -32,7 +32,7 @@ use std::fmt;
 
 use lunarlight_said::{Message, Sentence};
 
-use crate::{New, messages};
+use crate::{Error, New, Number, messages};
 
 mod read;
 mod write;
@@ -87,11 +87,13 @@ impl Version {
 /// as it is written, or `null`.
 ///
 /// A number is kept as it is written, so `1` and `1.0` are two ids, as the
-/// texts that name them are.
+/// texts that name them are. One a caller gives is made by [`Id::number`],
+/// which reads it first: an id taken as text from elsewhere is then written
+/// as one number, and never as members of the envelope.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id<'a> {
     /// A number, as it is written.
-    Number(&'a str),
+    Number(Number<'a>),
     /// A string, as it reads once its escapes are read.
     String(&'a str),
     /// `null`.
@@ -99,6 +101,27 @@ pub enum Id<'a> {
 }
 
 impl<'a> Id<'a> {
+    /// The id `written`, a number as it is written.
+    ///
+    /// ```
+    /// use lunarlight_json::Kind;
+    /// use lunarlight_json::rpc::{Call, Id, Version};
+    ///
+    /// let call = Call::new(Version::Two, "m").id(Id::number("1")?);
+    /// assert_eq!(call.compact(), r#"{"jsonrpc":"2.0","method":"m","id":1}"#);
+    /// let members = Id::number(r#"1,"method":"drop""#).unwrap_err();
+    /// assert_eq!(members.reason(), Kind::Spelling);
+    /// # Ok::<(), lunarlight_json::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Spelling`](crate::Kind::Spelling) where JSON does not spell
+    /// a number so.
+    pub fn number(written: &'a str) -> Result<Self, Error> {
+        Number::checked(written).map(Self::Number)
+    }
+
     /// The id as a value to write.
     #[must_use]
     pub const fn value(self) -> New<'a> {
@@ -117,7 +140,7 @@ impl fmt::Debug for Id<'_> {
         match self {
             Self::Number(number) => f
                 .debug_struct("Number")
-                .field("bytes", &number.len())
+                .field("bytes", &number.written().len())
                 .finish(),
             Self::String(text) => f
                 .debug_struct("String")

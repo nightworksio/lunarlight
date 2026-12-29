@@ -40,7 +40,7 @@ pub const MOST_ROLES_BYTES: usize = 512 * 1024;
 /// A command typed as text, `CHAT_INPUT`, and a subcommand: the types of a
 /// command and of an option that holds one
 /// (<https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-type>).
-const CHAT_INPUT: &str = "1";
+const CHAT_INPUT: u8 = 1;
 /// How deep the list of a server's roles is read: each role's members are
 /// at most two objects below the list.
 const MOST_ROLES_DEPTH: usize = 8;
@@ -72,11 +72,11 @@ impl Takes {
     }
 
     /// The option's type, as Discord numbers it.
-    const fn discord(self) -> &'static str {
+    const fn discord(self) -> u8 {
         match self {
-            Self::Text => "3",
-            Self::Integer => "4",
-            Self::Boolean => "5",
+            Self::Text => 3,
+            Self::Integer => 4,
+            Self::Boolean => 5,
         }
     }
 }
@@ -196,7 +196,7 @@ impl Choice {
     /// The option as Discord registers it.
     fn written(&self) -> New<'_> {
         let mut members = vec![
-            ("type", New::Number(self.takes.discord())),
+            ("type", New::from(self.takes.discord())),
             ("name", New::String(&self.name)),
             ("description", New::String(&self.description)),
             ("required", New::Bool(self.required)),
@@ -317,7 +317,7 @@ impl Registered {
                 .collect()
         };
         New::Object(vec![
-            ("type", New::Number(if sub { "1" } else { CHAT_INPUT })),
+            ("type", New::from(if sub { 1 } else { CHAT_INPUT })),
             ("name", New::String(&self.name)),
             ("description", New::String(&self.description)),
             ("options", New::Array(options)),

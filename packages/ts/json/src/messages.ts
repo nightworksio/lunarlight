@@ -58,6 +58,13 @@ export function kindTooDeep(limit: number | bigint): said.Sentence {
     ]);
 }
 
+/** An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is. */
+export function kindTooWide(limit: number | bigint): said.Sentence {
+    return new said.Sentence('json.kind.too_wide', `an indent is wider than ${limit} spaces`, [
+        said.publicly('limit', said.whole(limit)),
+    ]);
+}
+
 /** The text is one that was sent as JSON. JSON is the name of a format and stays as it is. */
 export function kindNoPath(): said.Sentence {
     return new said.Sentence('json.kind.no_path', 'the path names no value');

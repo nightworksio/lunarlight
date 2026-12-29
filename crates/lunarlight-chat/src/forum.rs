@@ -30,9 +30,9 @@ pub(crate) const DISCORD_OPENED: &str = "160004";
 /// The flag of a forum post pinned to the top of its forum
 /// (<https://discord.com/developers/docs/resources/channel#channel-object-channel-flags>,
 /// `PINNED`, `1 << 1`).
-const PINNED_FLAG: &str = "2";
+const PINNED_FLAG: u8 = 2;
 /// A thread's flags with none set: a forum post unpinned.
-const NO_FLAG: &str = "0";
+const NO_FLAG: u8 = 0;
 
 impl Target {
     /// The request that crossposts `message`, posted by the bot to an
@@ -79,10 +79,10 @@ impl Target {
         }
         let id = self.aimed(message)?;
         let name = self.thread_name(name)?;
-        let minutes = self.archive.map(|after| after.minutes().to_string());
+        let minutes = self.archive.map(|after| after.minutes());
         let mut members = vec![("name", New::String(name))];
-        if let Some(minutes) = &minutes {
-            members.push(("auto_archive_duration", New::Number(minutes)));
+        if let Some(minutes) = minutes {
+            members.push(("auto_archive_duration", New::from(minutes)));
         }
         let path = format!(
             "channels/{}/messages/{}/threads",
@@ -183,7 +183,7 @@ impl Target {
         Ok(self.changed(
             base,
             thread,
-            New::Object(vec![("flags", New::Number(flag))]).compact(),
+            New::Object(vec![("flags", New::from(flag))]).compact(),
         ))
     }
 

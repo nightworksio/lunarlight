@@ -164,8 +164,8 @@ pub use held::canonical;
 /// The unit a number of time counts, which [`Node::duration`] takes: `units`'
 /// own, so that a caller names a second as every crate that reads one does.
 pub use lunarlight_units::time::Unit;
-pub use new::New;
-pub use options::{Indent, Limits, LineEnd, Options};
+pub use new::{New, Number};
+pub use options::{Indent, Limits, LineEnd, MOST_INDENT, Options};
 pub use parse::{parse, parse_object, parse_unique};
 pub use pointer::{Pointer, PointerError, PointerKind};
 pub use session::Session;

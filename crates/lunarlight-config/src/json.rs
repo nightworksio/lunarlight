@@ -36,7 +36,7 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
             return Err(Error::placed(Kind::NotScalar, text, Ends::All, at).about(path));
         }
         Some((Value::Number(written), _)) if is_whole(written) && is_whole(value) => {
-            New::Number(value)
+            New::number(value).map_err(|error| refused(&error, text))?
         }
         Some((Value::Bool(_), _)) if matches!(value, "true" | "false") => {
             New::Bool(value == "true")

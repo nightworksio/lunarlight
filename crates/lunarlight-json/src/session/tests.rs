@@ -60,7 +60,7 @@ fn a_nested_path_is_made_and_then_filled() {
 /// lines of its own, which the empty one it was in did not show.
 #[test]
 fn each_edit_is_written_in_the_layout_the_ones_before_it_left() {
-    let options = Options::new().indent(Indent::Spaces(4));
+    let options = Options::new().indent(Indent::spaces(4).unwrap());
     let mut edited = Session::new("{}", &options).expect("it is JSON");
     edited.put(&keys(&["a"]), &New::Null).expect("it is added");
     edited.put(&keys(&["b"]), &New::Null).expect("it is added");
@@ -72,7 +72,10 @@ fn changes_far_apart_are_two_and_every_other_byte_is_kept() {
     let text = "{ \"a\": [1, 2, 3], \"b\": \"x\", \"c\": true }";
     let mut edited = session(text);
     edited
-        .set(&[Step::Key("a"), Step::Index(0)], &New::Number("10"))
+        .set(
+            &[Step::Key("a"), Step::Index(0)],
+            &New::number("10").unwrap(),
+        )
         .expect("it is set");
     edited
         .set(&keys(&["c"]), &New::Bool(false))
@@ -95,11 +98,11 @@ fn changes_far_apart_are_two_and_every_other_byte_is_kept() {
 fn a_change_within_or_across_added_text_is_one_change() {
     let mut edited = session("{\"a\": 1}");
     edited
-        .put(&keys(&["b"]), &New::Number("2"))
+        .put(&keys(&["b"]), &New::number("2").unwrap())
         .expect("it is added");
     assert_eq!(edited.text(), "{\"a\": 1,\"b\": 2}");
     edited
-        .set(&keys(&["b"]), &New::Number("20"))
+        .set(&keys(&["b"]), &New::number("20").unwrap())
         .expect("it is set");
     assert_eq!(changes(&edited), [(7..7, ",\"b\": 20".to_owned())]);
     edited.remove(&keys(&["a"])).expect("it is taken out");
@@ -112,7 +115,7 @@ fn an_edit_that_undoes_one_before_it_leaves_no_change() {
     let text = "{\n  \"a\": 1\n}";
     let mut edited = session(text);
     edited
-        .insert(&[], "b", &New::Number("2"))
+        .insert(&[], "b", &New::number("2").unwrap())
         .expect("it is added");
     edited.remove(&keys(&["b"])).expect("it is taken out");
     assert_eq!(edited.text(), text);
@@ -140,7 +143,7 @@ fn a_value_set_to_what_it_says_is_kept_beside_a_change() {
         ("null", New::Null),
         ("true", New::Bool(true)),
         ("false", New::Bool(false)),
-        ("1.50", New::Number("1.50")),
+        ("1.50", New::number("1.50").unwrap()),
         ("\"\\u0061\"", New::from("a")),
     ] {
         let mut edited = session(&format!("[{text},2]"));
@@ -153,7 +156,7 @@ fn a_value_set_to_what_it_says_is_kept_beside_a_change() {
     }
     // Another value of its kind is a change.
     let mut edited = session("[null,true,1]");
-    for (index, value) in [New::Bool(false), New::Null, New::Number("2")]
+    for (index, value) in [New::Bool(false), New::Null, New::number("2").unwrap()]
         .iter()
         .enumerate()
     {
@@ -168,7 +171,7 @@ fn a_value_set_to_what_it_says_is_kept_beside_a_change() {
 fn a_refused_edit_changes_nothing_and_the_session_goes_on() {
     let mut edited = session("{}");
     edited
-        .put(&keys(&["a"]), &New::Number("1"))
+        .put(&keys(&["a"]), &New::number("1").unwrap())
         .expect("it is added");
     let before = edited.text().to_owned();
     let error = edited
@@ -196,7 +199,7 @@ fn a_refused_edit_changes_nothing_and_the_session_goes_on() {
         .expect_err("a number has no member");
     assert_eq!(error.reason(), Kind::Mismatch);
     edited
-        .put(&keys(&["b"]), &New::Number("2"))
+        .put(&keys(&["b"]), &New::number("2").unwrap())
         .expect("it goes on");
     assert_eq!(edited.text(), "{\n  \"a\": 1,\n  \"b\": 2\n}");
 }
@@ -206,10 +209,10 @@ fn an_edit_past_the_limits_is_refused_and_the_text_kept() {
     let options = Options::new().limits(Limits::default().bytes(16));
     let mut edited = Session::new("{\"a\": 1}", &options).expect("it is JSON");
     edited
-        .put(&keys(&["b"]), &New::Number("2"))
+        .put(&keys(&["b"]), &New::number("2").unwrap())
         .expect("it fits");
     let error = edited
-        .put(&keys(&["c"]), &New::Number("3"))
+        .put(&keys(&["c"]), &New::number("3").unwrap())
         .expect_err("it would not fit");
     assert_eq!(error.reason(), Kind::TooLarge { limit: 16 });
     assert_eq!(edited.text(), "{\"a\": 1,\"b\": 2}");
@@ -255,7 +258,7 @@ fn alike(text: &str, first: impl Fn(&mut Session), then: impl Fn(&mut Session)) 
 fn how_strings_are_written_goes_with_a_key_renamed_or_a_value_taken_out() {
     let slash = |edited: &mut Session| {
         edited
-            .insert(&[], "x/y", &New::Number("2"))
+            .insert(&[], "x/y", &New::number("2").unwrap())
             .expect("it is added");
     };
     let renamed = alike(
@@ -291,7 +294,7 @@ fn a_key_renamed_to_fill_the_limits_fits() {
 fn a_member_put_first_takes_the_space_before_the_one_it_goes_before() {
     let mut edited = session("{\n  \"a\": 1\n}");
     edited
-        .insert_at(&[], 0, "b", &New::Number("2"))
+        .insert_at(&[], 0, "b", &New::number("2").unwrap())
         .expect("it is added");
     assert_eq!(edited.text(), "{\n  \"b\": 2,\n  \"a\": 1\n}");
 }
@@ -300,11 +303,11 @@ fn a_member_put_first_takes_the_space_before_the_one_it_goes_before() {
 fn a_member_put_first_or_between_takes_the_space_of_its_place() {
     let mut edited = session("{\"a\": 1, \"b\": 2}");
     edited
-        .insert_at(&[], 0, "x", &New::Number("0"))
+        .insert_at(&[], 0, "x", &New::number("0").unwrap())
         .expect("it is added");
     assert_eq!(edited.text(), "{\"x\": 0, \"a\": 1, \"b\": 2}");
     edited
-        .insert_at(&[], 2, "y", &New::Number("3"))
+        .insert_at(&[], 2, "y", &New::number("3").unwrap())
         .expect("it is added");
     assert_eq!(edited.text(), "{\"x\": 0, \"a\": 1, \"y\": 3, \"b\": 2}");
 }

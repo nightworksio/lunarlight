@@ -201,12 +201,11 @@ impl Target {
 /// each room's timeline its latest messages where `messages` says so and
 /// nothing at all where not, with no presence, state or account data.
 pub(super) fn sync_url(base: &str, room: Option<&str>, messages: bool, asked: &Syncing) -> String {
-    let limit = asked.messages.to_string();
     let none = || New::Object(vec![("types", New::Array(Vec::new()))]);
     let timeline = if messages {
         New::Object(vec![
             ("types", New::Array(vec![New::String(MATRIX_MESSAGE)])),
-            ("limit", New::Number(&limit)),
+            ("limit", New::from(asked.messages)),
         ])
     } else {
         none()

@@ -169,13 +169,13 @@ fn value<'v>(dice: &mut Dice) -> New<'v> {
     match dice.roll(9) {
         0 => New::Null,
         1 => New::Bool(dice.roll(2) == 0),
-        2 => New::Number(dice.of(&["1", "1.50", "-0", "01"])),
+        2 => New::number(dice.of(&["1", "1.50", "-0", "6.02e23"])).unwrap(),
         3 | 4 => New::String(dice.of(&["", "a/b", "é", "<\n\"", "x"])),
         5 => New::Object(vec![
             ("b", New::Array(vec![New::Null])),
             ("a", New::from("/")),
         ]),
-        6 => New::Array(vec![New::Object(vec![]), New::Number("2")]),
+        6 => New::Array(vec![New::Object(vec![]), New::number("2").unwrap()]),
         7 => New::Object(vec![]),
         _ => New::Raw(dice.of(&["{\"a\" :[1 ,\r\n2 ]}", "\"\\u00E9\"", " 1", "[[[[[[]]]]]]"])),
     }
@@ -213,9 +213,9 @@ fn a_run_of_edits_gives_what_the_edits_give_one_by_one() {
         let options = Options::new()
             .limits(limits)
             .indent(if dice.roll(2) == 0 {
-                Indent::Tab
+                Indent::TAB
             } else {
-                Indent::Spaces(1)
+                Indent::spaces(1).unwrap()
             })
             .line_end(if dice.roll(2) == 0 {
                 LineEnd::CrLf

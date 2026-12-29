@@ -582,7 +582,7 @@ impl Tree for Live {
             (What::Word(word), New::Null) => self.slice(*word) == "null",
             (What::Word(word), New::Bool(true)) => self.slice(*word) == "true",
             (What::Word(word), New::Bool(false)) => self.slice(*word) == "false",
-            (What::Word(word), New::Number(value)) => self.slice(*word) == *value,
+            (What::Word(word), New::Number(value)) => self.slice(*word) == value.written(),
             _ => false,
         }
     }

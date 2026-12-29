@@ -42,6 +42,11 @@ pub enum Kind {
         /// The deepest the caller allows.
         limit: usize,
     },
+    /// An indent is wider than [`MOST_INDENT`](crate::MOST_INDENT) spaces.
+    TooWide {
+        /// The most spaces an indent is.
+        limit: usize,
+    },
     /// The path names no value: a key the object does not have, an index
     /// past the end of the array, or, for an edit that needs a member or an
     /// element, the document's own value.
@@ -93,6 +98,7 @@ impl Kind {
             Self::Trailing => "trailing",
             Self::TooLarge { .. } => "too_large",
             Self::TooDeep { .. } => "too_deep",
+            Self::TooWide { .. } => "too_wide",
             Self::NoPath => "no_path",
             Self::Mismatch => "mismatch",
             Self::KeyExists => "key_exists",
@@ -121,6 +127,7 @@ impl Kind {
             Self::Trailing => messages::kind_trailing(),
             Self::TooLarge { limit } => messages::kind_too_large(limit),
             Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooWide { limit } => messages::kind_too_wide(limit),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::KeyExists => messages::kind_key_exists(),

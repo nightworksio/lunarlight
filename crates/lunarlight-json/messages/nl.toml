@@ -48,6 +48,11 @@ message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
 state = "reviewed"
 source = "01d405580c80a477"
 
+[kind.too_wide]
+message = "een inspringing is breder dan {$limit :integer useGrouping=never} spaties"
+state = "draft"
+source = "429887deaf288126"
+
 [kind.no_path]
 message = "het pad noemt geen waarde"
 state = "reviewed"
@@ -217,6 +222,11 @@ source = "694df3d66ff01194"
 message = "Pas de wijzigingen toe op de tekst waarvoor ze zijn gemaakt."
 state = "reviewed"
 source = "b784e4bdc8cb25ca"
+
+[explained.unchanged.todo.too_wide]
+message = "Spring elk niveau in met 16 spaties of minder, of met een tab."
+state = "draft"
+source = "cd0f89fbbc1e9e78"
 
 [explained.repeated.what]
 message = "Een object in de JSON heeft een sleutel meer dan eens."

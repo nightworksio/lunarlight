@@ -283,10 +283,9 @@ impl SecondFactor {
             let started = self.waive(ports, headers, proven).await?;
             return Ok(SignInStep::SignedIn(Box::new(started)));
         }
-        let epoch = proven.epoch().to_string();
         let members = vec![
             (SUBJECT, New::String(proven.subject())),
-            (EPOCH, New::Number(&epoch)),
+            (EPOCH, New::from(proven.epoch())),
         ];
         let cookie = self.half.begin(kv, random, clock, members, None).await?;
         Ok(SignInStep::Half(HalfSignedIn { cookie }))

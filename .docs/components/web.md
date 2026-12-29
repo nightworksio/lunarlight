@@ -187,7 +187,7 @@ sorted order: every object's keys, the server's own metadata included.
 <!-- from: crates/lunarlight-activitypub/src/nodeinfo.rs -->
 
 ```rust
-let limits = New::Object(vec![("posts", New::Number("5")), ("bytes", New::Number("1.50"))]);
+let limits = New::Object(vec![("posts", New::from(5_u8)), ("bytes", New::number("1.50")?)]);
 let written = info.to_json_sorted_with(&[("limits", limits)]).unwrap();
 assert!(written.starts_with(
     r#"{"metadata":{"limits":{"bytes":1.5,"posts":5},"nodeName":"Relay"},"openRegistrations""#
