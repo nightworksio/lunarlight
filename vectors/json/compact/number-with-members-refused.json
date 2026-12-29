@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "compact/number-with-members-refused",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "role",
+          {
+            "number": "1,\"admin\":true"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "spelling"
+  }
+}

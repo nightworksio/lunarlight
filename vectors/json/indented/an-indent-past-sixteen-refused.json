@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "indented/an-indent-past-sixteen-refused",
+  "input": {
+    "value": [
+      [
+        null
+      ]
+    ],
+    "indent": 17
+  },
+  "expect": {
+    "error": "too_wide"
+  }
+}

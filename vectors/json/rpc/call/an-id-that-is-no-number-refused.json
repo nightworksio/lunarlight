@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "rpc/call/an-id-that-is-no-number-refused",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "ping",
+      "id": {
+        "number": "1,\"method\":\"shutdown\""
+      }
+    }
+  },
+  "expect": {
+    "error": "spelling"
+  }
+}
