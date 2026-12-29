@@ -38,6 +38,9 @@ import { MOST_TEXTS, textOf } from './texts.ts';
  */
 export type FileRead = File | 'nothing' | 'not_a_file' | 'too_long';
 
+/** The paths asked, one at least. */
+type Paths = readonly [string, ...string[]];
+
 /**
  * The flow that reads many files at one commit: what is at each path, in the order asked, a file
  * with the {@link Revision} a write names to replace it.
@@ -49,7 +52,7 @@ export type FileRead = File | 'nothing' | 'not_a_file' | 'too_long';
  * Each request changes nothing, so it may be sent again where it failed in a way that may pass.
  */
 export class ReadingFiles implements Flow<FileRead[]> {
-    readonly #paths: readonly string[];
+    readonly #paths: Paths;
     // The flow that reads the file at a path through the REST API.
     readonly #file: (path: string) => ReadFile;
     // The query that reads them all, where the forge has one.
@@ -59,11 +62,7 @@ export class ReadingFiles implements Flow<FileRead[]> {
     #reading: readonly [number, ReadFile] | undefined;
 
     /** @internal */
-    constructor(
-        paths: readonly string[],
-        file: (path: string) => ReadFile,
-        query: HttpRequest | undefined,
-    ) {
+    constructor(paths: Paths, file: (path: string) => ReadFile, query: HttpRequest | undefined) {
         this.#paths = paths;
         this.#file = file;
         this.#query = query;
@@ -72,7 +71,7 @@ export class ReadingFiles implements Flow<FileRead[]> {
     start(): HttpRequest {
         this.#read = this.#paths.map(() => undefined);
         this.#reading = undefined;
-        return this.#query ?? this.#ask(0);
+        return this.#query ?? this.#ask(0, this.#paths[0]);
     }
 
     /**
@@ -135,15 +134,17 @@ export class ReadingFiles implements Flow<FileRead[]> {
      * left.
      */
     #next(): Step<FileRead[]> {
-        const unread = this.#read.indexOf(undefined);
-        return unread === -1
-            ? { act: 'done', found: this.#read as FileRead[] }
-            : { act: 'send', request: this.#ask(unread) };
+        for (const [at, path] of this.#paths.entries()) {
+            if (this.#read[at] === undefined) {
+                return { act: 'send', request: this.#ask(at, path) };
+            }
+        }
+        return { act: 'done', found: this.#read as FileRead[] };
     }
 
-    /** The request of the file of index `at`, which is being read after it. */
-    #ask(at: number): HttpRequest {
-        const file = this.#file(this.#paths[at] as string);
+    /** The request of the file at `path`, the one of index `at`, which is being read after it. */
+    #ask(at: number, path: string): HttpRequest {
+        const file = this.#file(path);
         this.#reading = [at, file];
         return file.start();
     }
@@ -213,10 +214,11 @@ export function readFiles(
     const file = (path: string): ReadFile => repository.file(reference, path);
     // Each is held to what a file's path is before any is asked for.
     paths.forEach(file);
-    if (paths.length === 0) {
+    const [first, ...rest] = paths;
+    if (first === undefined) {
         throw new ForgeError('empty');
     }
-    const asked = [...paths];
+    const asked: Paths = [first, ...rest];
     if (repository.forge() !== 'github') {
         return new ReadingFiles(asked, file, undefined);
     }

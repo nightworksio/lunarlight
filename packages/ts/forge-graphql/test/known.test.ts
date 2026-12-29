@@ -7,7 +7,7 @@ import { exposedBody } from '@nightworksio/lunarlight-http';
 
 import { kindOf } from '../../forge/test/thrown.ts';
 import { answeredJson as response, driven } from '../../tools/flows.ts';
-import { Files, commitAt, replaceTree } from '../src/index.ts';
+import { Files, commitAt, foundBranch, replaceTree } from '../src/index.ts';
 
 const repository = Api.github().repository('acme/app');
 const H1 = '1'.repeat(40);
@@ -275,4 +275,16 @@ test('files are refused before anything is asked', () => {
         const other = api.repository('acme/app');
         expect(kinds('main', files, H1, other)).toEqual(['unsupported', 'unsupported']);
     }
+});
+
+test('a branch made of files is made last, once its commit is whole', async () => {
+    const asked: string[] = [];
+    const made = await foundBranch(repository, 'state', Files.new('m').hold('a', '1')).run(
+        (request) => {
+            asked.push(request.url.expose().split('/git/')[1] ?? '');
+            return Promise.resolve({ ...response({ sha: C2, object: { sha: C2 } }), status: 201 });
+        },
+    );
+    expect(made.commit()).toBe(C2);
+    expect(asked).toEqual(['trees', 'commits', 'refs']);
 });

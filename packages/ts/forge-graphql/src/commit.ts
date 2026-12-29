@@ -39,8 +39,8 @@ const STALE = 'STALE_DATA';
 /** The type of the error GitHub lists where the repository or the branch is not there. */
 const NOT_FOUND = 'NOT_FOUND';
 
-/** The mode git gives a symbolic link, written: a blob, but no plain file. */
-export const LINK: string = String(0o120000);
+/** The mode git gives a symbolic link, 0o120000, written: a blob, but no plain file. */
+export const LINK = '40960';
 
 /** The mutation that writes a commit on a branch from the head it expects. */
 const MUTATION =

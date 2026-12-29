@@ -10,6 +10,9 @@ A caller's own queries of GitHub's and GitLab's GraphQL APIs, past what
 - several repositories' newest releases and tags asked in one query, one that
   is refused leaving the others read;
 - many files read in one query, each blob the answer holds whole as text;
+- many files read at one commit, each with the revision a write names, one
+  that is too long or no file told of its own path;
+- a GitHub branch with no history made of any number of files;
 - a change of files written on a GitHub branch as one commit in two
   requests, whatever the files;
 - files, or a GitHub branch's whole tree, written from a head the caller
