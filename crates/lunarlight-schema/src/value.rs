@@ -2,11 +2,13 @@
 //!
 //! A check asks the same value many times, from many schemas, so it is
 //! read once out of `json`'s tree into one of its own, with its numbers as
-//! decimals and each member that a later one of the same key hides left
-//! out, as every reader that keeps one of two keeps the later.
+//! decimals, its strings with how many characters they have, and each
+//! member that a later one of the same key hides left out, as every reader
+//! that keeps one of two keeps the later.
 
 use std::fmt;
 use std::ops::Range;
+use std::sync::Arc;
 
 use lunarlight_json::{Node, Value as Read};
 
@@ -26,9 +28,53 @@ pub(crate) enum Value {
     Bool(bool),
     /// A number as the decimal it is, and as it is written.
     Number(Decimal, String),
-    String(String),
+    String(Text),
     Array(Vec<Json>),
     Object(Members),
+}
+
+/// A string, and how many characters it has.
+///
+/// The characters are counted once, as the string is read: a check asks
+/// a string's length of many schemas and spends work by it, and counting
+/// it again at each would be work that no limit sees. The text is shared,
+/// so a key held as a string, as `propertyNames` holds it, is not copied.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Text {
+    text: Arc<str>,
+    characters: u64,
+}
+
+impl Text {
+    /// `text`, its characters counted.
+    pub(crate) fn of(text: &str) -> Self {
+        Self {
+            text: Arc::from(text),
+            characters: characters(text),
+        }
+    }
+
+    /// The text.
+    pub(crate) fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// How many characters it has, each a code point, as JSON Schema
+    /// counts a length.
+    pub(crate) const fn characters(&self) -> u64 {
+        self.characters
+    }
+
+    /// The work of looking it up or comparing it: its characters, and one
+    /// for a string that has none, as a lookup is work whatever it finds.
+    pub(crate) fn cost(&self) -> u64 {
+        self.characters.max(1)
+    }
+}
+
+/// How many characters `text` has, each a code point.
+pub(crate) fn characters(text: &str) -> u64 {
+    u64::try_from(text.chars().count()).unwrap_or(u64::MAX)
 }
 
 /// The members of an object, in the order they are written, and their
@@ -67,7 +113,7 @@ impl Members {
 /// A member of an object: its key, where the key stands, and its value.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Member {
-    pub(crate) key: String,
+    pub(crate) key: Text,
     pub(crate) key_span: Range<usize>,
     pub(crate) value: Json,
 }
@@ -85,14 +131,14 @@ impl Json {
                 Decimal::read(written).unwrap_or_else(Decimal::zero),
                 written.to_owned(),
             ),
-            Read::String(text) => Value::String(text.to_owned()),
+            Read::String(text) => Value::String(Text::of(text)),
             Read::Array(array) => Value::Array(array.items().map(Self::of).collect()),
             Read::Object(object) => Value::Object(Members::of(
                 object
                     .members()
                     .filter(|member| !member.is_shadowed())
                     .map(|member| Member {
-                        key: member.name().to_owned(),
+                        key: Text::of(member.name()),
                         key_span: member.key().map_or(0..0, |key| key.span()),
                         value: Self::of(member),
                     })
@@ -140,16 +186,26 @@ impl fmt::Debug for Json {
 
 /// Whether `one` and `other` are equal as JSON Schema compares values:
 /// numbers as numbers, so `1` is `1.0`, objects whatever the order of
-/// their members, and arrays item by item. `spend` is asked once for each
-/// pair of values compared, and stops the comparison where it refuses; a
-/// member is found among the other's by its key at once, so each pair is
-/// found in time that grows with the log of how many members there are.
+/// their members, and arrays item by item.
+///
+/// `spend` is asked for each pair of values compared before it is, with
+/// what comparing it costs, and stops the comparison where it refuses: the
+/// characters of the shorter of two strings, the significant digits of the
+/// shorter of two numbers, and one for any other pair, never less than
+/// one. A member is found among the other's by its key at once, in time
+/// that grows with the log of how many members there are, and `spend` is
+/// asked for each key looked up with its characters, at least one.
 pub(crate) fn equal<E>(
     one: &Json,
     other: &Json,
-    spend: &mut impl FnMut() -> Result<(), E>,
+    spend: &mut impl FnMut(u64) -> Result<(), E>,
 ) -> Result<bool, E> {
-    spend()?;
+    let cost = match (&one.value, &other.value) {
+        (Value::Number(one, _), Value::Number(other, _)) => one.cost().min(other.cost()),
+        (Value::String(one), Value::String(other)) => one.cost().min(other.cost()),
+        _ => 1,
+    };
+    spend(cost)?;
     Ok(match (&one.value, &other.value) {
         (Value::Null, Value::Null) => true,
         (Value::Bool(one), Value::Bool(other)) => one == other,
@@ -171,7 +227,8 @@ pub(crate) fn equal<E>(
                 return Ok(false);
             }
             for member in &one.list {
-                let Some(theirs) = other.get(&member.key) else {
+                spend(member.key.cost())?;
+                let Some(theirs) = other.get(member.key.as_str()) else {
                     return Ok(false);
                 };
                 if !equal(&member.value, theirs, spend)? {
@@ -196,7 +253,7 @@ mod tests {
 
     fn same(one: &str, other: &str) -> bool {
         let mut asked = false;
-        let answer = equal(&read(one), &read(other), &mut || {
+        let answer = equal(&read(one), &read(other), &mut |_| {
             asked = true;
             Ok::<(), ()>(())
         });
@@ -240,7 +297,7 @@ mod tests {
     #[test]
     fn a_refusal_to_spend_stops_the_comparison() {
         let mut left = 2;
-        let answer = equal(&read("[1, 2, 3]"), &read("[1, 2, 3]"), &mut || {
+        let answer = equal(&read("[1, 2, 3]"), &read("[1, 2, 3]"), &mut |_| {
             if left == 0 {
                 return Err("spent");
             }
@@ -248,6 +305,61 @@ mod tests {
             Ok(())
         });
         assert_eq!(answer, Err("spent"));
+    }
+
+    /// Each cost `equal` asks for, in the order it asks.
+    fn costs(one: &str, other: &str) -> Vec<u64> {
+        let mut asked = Vec::new();
+        equal(&read(one), &read(other), &mut |cost| {
+            asked.push(cost);
+            Ok::<(), ()>(())
+        })
+        .unwrap();
+        asked
+    }
+
+    #[test]
+    fn a_comparison_costs_what_it_compares() {
+        // Two strings cost the characters of the shorter, each a code point.
+        assert_eq!(costs(r#""abc""#, r#""abcde""#), [3]);
+        assert_eq!(costs(r#""abcde""#, r#""abc""#), [3]);
+        assert_eq!(costs("\"\u{e9}\u{1f409}\"", "\"\u{e9}\u{1f409}\""), [2]);
+        assert_eq!(costs("\"\"", "\"\""), [1], "at least one");
+        // Two numbers cost the significant digits of the shorter.
+        assert_eq!(costs("12345", "1.5"), [2]);
+        assert_eq!(costs("1.5", "12345"), [2]);
+        assert_eq!(
+            costs("1000", "1e3"),
+            [1],
+            "zeros after the last digit are not digits"
+        );
+        assert_eq!(costs("0", "0"), [1], "at least one");
+        // A pair of other kinds, or of two kinds, costs one.
+        assert_eq!(costs(r#""abc""#, "123"), [1]);
+        assert_eq!(costs("null", "null"), [1]);
+        // An object's pair, then for each member its key, then its values.
+        assert_eq!(
+            costs(r#"{"abc": "xy", "": 1}"#, r#"{"": 1, "abc": "xy"}"#),
+            [1, 3, 2, 1, 1]
+        );
+        assert_eq!(costs("[\"abcd\", 22]", "[\"abcd\", 22]"), [1, 4, 2]);
+    }
+
+    #[test]
+    fn a_string_counts_its_characters_once_as_it_is_read() {
+        let text = Text::of("a\u{e9}\u{1f409}");
+        assert_eq!(text.as_str(), "a\u{e9}\u{1f409}");
+        assert_eq!(text.characters(), 3);
+        assert_eq!(text.cost(), 3);
+        assert_eq!(Text::of("").characters(), 0);
+        assert_eq!(Text::of("").cost(), 1);
+        let value = read(r#"{"\u00e9\u00e9": "\ud83d\udc09x"}"#);
+        let Value::Object(members) = &value.value else {
+            panic!("an object");
+        };
+        let member = members.list.first().unwrap();
+        assert_eq!(member.key.characters(), 2);
+        assert!(matches!(&member.value.value, Value::String(text) if text.characters() == 2));
     }
 
     #[test]

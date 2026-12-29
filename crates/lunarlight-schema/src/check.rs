@@ -8,6 +8,7 @@
 //! them; one that counts how many of its schemas a value meets, `anyOf`,
 //! `oneOf`, `not` and `contains`, answers as itself.
 
+use std::cmp::Ordering;
 use std::fmt;
 use std::ops::Range;
 
@@ -17,7 +18,7 @@ use crate::compile::{Compiled, Keywords, Schema};
 use crate::error::{Error, Kind};
 use crate::number::Decimal;
 use crate::regex::Regex;
-use crate::value::{Json, Member, Value, equal};
+use crate::value::{Json, Member, Text, Value, characters, equal};
 
 /// Where a value is off its schema: the keyword it does not meet, the
 /// keyword's place in the schema, and the bytes of the value that do not
@@ -94,6 +95,9 @@ struct Found {
 
 /// What applying a schema answers: the place it is off, if it is.
 type Outcome = Result<Option<Found>, Error>;
+
+/// Whether a number that compares so to a bound passes it.
+type Passes = fn(Ordering) -> bool;
 
 impl Schema {
     /// `text` read as JSON and held to the schema, within the limits it was
@@ -193,23 +197,24 @@ impl Run<'_> {
 
     /// Whether `regex` is found in `text`, its cost spent first: its cost
     /// for each character and one.
-    fn search(&mut self, regex: &Regex, text: &str) -> Result<bool, Error> {
-        let characters = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
+    fn search(&mut self, regex: &Regex, text: &Text) -> Result<bool, Error> {
         let cost = u64::try_from(regex.cost()).unwrap_or(u64::MAX);
-        self.spend(characters.saturating_add(1).saturating_mul(cost))?;
-        Ok(regex.search(text))
+        self.spend(text.characters().saturating_add(1).saturating_mul(cost))?;
+        Ok(regex.search(text.as_str()))
     }
 
-    /// The member of `value` with `key`, one work spent for looking it up.
+    /// The member of `value` with `key`, the key's characters spent for
+    /// looking it up, at least one. A name of the schema is counted here,
+    /// and what counting it costs is no more than what is then spent.
     fn member<'v>(&mut self, value: &'v Json, key: &str) -> Result<Option<&'v Json>, Error> {
-        self.spend(1)?;
+        self.spend(characters(key).max(1))?;
         Ok(value.member(key))
     }
 
-    /// Whether `one` and `other` are equal, each pair of values compared
-    /// spent as work.
+    /// Whether `one` and `other` are equal, what comparing each pair of
+    /// values and finding each member costs spent as work.
     fn equal(&mut self, one: &Json, other: &Json) -> Result<bool, Error> {
-        equal(one, other, &mut || self.spend(1))
+        equal(one, other, &mut |cost| self.spend(cost))
     }
 
     /// The schema `id` applied to `value`, `depth` schemas deep.
@@ -234,7 +239,7 @@ impl Run<'_> {
             return Ok(Some(found));
         }
         let found = match &value.value {
-            Value::Number(number, _) => numbered(id, keywords, number, value),
+            Value::Number(number, _) => self.numbered(id, keywords, number, value)?,
             Value::String(text) => self.stringed(id, keywords, text, value)?,
             Value::Array(items) => self.listed(id, keywords, items, value, deeper)?,
             Value::Object(members) => self.membered(id, keywords, &members.list, value, deeper)?,
@@ -260,10 +265,9 @@ impl Run<'_> {
         if !self.schema.formats {
             return Ok(None);
         }
-        let characters = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
-        self.spend(characters.saturating_add(1))?;
+        self.spend(text.characters().saturating_add(1))?;
         let pattern = self.schema.limits.most_pattern();
-        Ok(match crate::format::holds(format, text, pattern) {
+        Ok(match crate::format::holds(format, text.as_str(), pattern) {
             Some(false) => Some(off(id, "format", value)),
             _ => None,
         })
@@ -285,11 +289,12 @@ impl Run<'_> {
             let met = if let Value::String(text) = &value.value {
                 // A string equals no value but a string, so it is looked up
                 // among the strings of the `enum` at once, as one pair
-                // compared: a value of many strings held to an `enum` of
-                // many is checked in time that grows with the log of how
-                // many it lists, and not with how many.
-                self.spend(1)?;
-                keywords.strings.contains(text)
+                // compared, and spent as its characters: a value of many
+                // strings held to an `enum` of many is checked in time that
+                // grows with the log of how many it lists, and not with how
+                // many.
+                self.spend(text.cost())?;
+                keywords.strings.contains(text.as_str())
             } else {
                 let mut any = false;
                 for one in values {
@@ -307,15 +312,16 @@ impl Run<'_> {
         Ok(None)
     }
 
-    /// The keywords of a string: its length in characters, and `pattern`.
+    /// The keywords of a string: its length in characters, counted as it
+    /// was read, and `pattern`.
     fn stringed(
         &mut self,
         id: usize,
         keywords: &Keywords,
-        text: &str,
+        text: &Text,
         value: &Json,
     ) -> Result<Option<Found>, Error> {
-        let length = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
+        let length = text.characters();
         if keywords.max_length.is_some_and(|most| length > most) {
             return Ok(Some(off(id, "maxLength", value)));
         }
@@ -545,8 +551,10 @@ impl Run<'_> {
     ) -> Outcome {
         for member in members {
             // Looked up among the names at once, and spent as a lookup.
-            self.spend(1)?;
-            if keywords.named.contains(&member.key) || self.patterned(keywords, &member.key)? {
+            self.spend(member.key.cost())?;
+            if keywords.named.contains(member.key.as_str())
+                || self.patterned(keywords, &member.key)?
+            {
                 continue;
             }
             if let Some(found) = self.apply(schema, &member.value, deeper)? {
@@ -558,7 +566,7 @@ impl Run<'_> {
 
     /// Whether a pattern of `patternProperties` finds `key`, searched in
     /// turn until one does.
-    fn patterned(&mut self, keywords: &Keywords, key: &str) -> Result<bool, Error> {
+    fn patterned(&mut self, keywords: &Keywords, key: &Text) -> Result<bool, Error> {
         for (pattern, _) in &keywords.pattern_properties {
             if self.search(pattern, key)? {
                 return Ok(true);
@@ -568,7 +576,8 @@ impl Run<'_> {
     }
 
     /// `propertyNames`, which `schema` is, over each member's name as a
-    /// string where the name is written.
+    /// string where the name is written. The name's text is shared, not
+    /// copied, so a long key costs no more here than the schema spends.
     fn each_name(&mut self, schema: usize, members: &[Member], deeper: usize) -> Outcome {
         for member in members {
             let key = Json {
@@ -577,6 +586,48 @@ impl Run<'_> {
             };
             if let Some(found) = self.apply(schema, &key, deeper)? {
                 return Ok(Some(found));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The keywords of a number. Each one asked spends the number's
+    /// significant digits, at least one, as dividing it or comparing it
+    /// reads each of them.
+    fn numbered(
+        &mut self,
+        id: usize,
+        keywords: &Keywords,
+        number: &Decimal,
+        value: &Json,
+    ) -> Outcome {
+        let cost = number.cost();
+        if let Some(divisor) = &keywords.multiple_of {
+            self.spend(cost)?;
+            if !number.is_multiple_of(divisor) {
+                return Ok(Some(off(id, "multipleOf", value)));
+            }
+        }
+        let bounds: [(_, _, Passes); 4] = [
+            ("maximum", keywords.maximum.as_ref(), Ordering::is_gt),
+            (
+                "exclusiveMaximum",
+                keywords.exclusive_maximum.as_ref(),
+                Ordering::is_ge,
+            ),
+            ("minimum", keywords.minimum.as_ref(), Ordering::is_lt),
+            (
+                "exclusiveMinimum",
+                keywords.exclusive_minimum.as_ref(),
+                Ordering::is_le,
+            ),
+        ];
+        for (keyword, bound, passes) in bounds {
+            if let Some(bound) = bound {
+                self.spend(cost)?;
+                if passes(number.compare(bound)) {
+                    return Ok(Some(off(id, keyword, value)));
+                }
             }
         }
         Ok(None)
@@ -669,53 +720,6 @@ fn sized(id: usize, keywords: &Keywords, members: &[Member], value: &Json) -> Op
     }
     if keywords.min_properties.is_some_and(|least| length < least) {
         return Some(off(id, "minProperties", value));
-    }
-    None
-}
-
-/// The keywords of a number.
-fn numbered(id: usize, keywords: &Keywords, number: &Decimal, value: &Json) -> Option<Found> {
-    let found = |keyword: &'static str| {
-        Some(Found {
-            id,
-            keyword,
-            span: value.span.clone(),
-        })
-    };
-    if keywords
-        .multiple_of
-        .as_ref()
-        .is_some_and(|divisor| !number.is_multiple_of(divisor))
-    {
-        return found("multipleOf");
-    }
-    if keywords
-        .maximum
-        .as_ref()
-        .is_some_and(|most| number.compare(most).is_gt())
-    {
-        return found("maximum");
-    }
-    if keywords
-        .exclusive_maximum
-        .as_ref()
-        .is_some_and(|most| number.compare(most).is_ge())
-    {
-        return found("exclusiveMaximum");
-    }
-    if keywords
-        .minimum
-        .as_ref()
-        .is_some_and(|least| number.compare(least).is_lt())
-    {
-        return found("minimum");
-    }
-    if keywords
-        .exclusive_minimum
-        .as_ref()
-        .is_some_and(|least| number.compare(least).is_le())
-    {
-        return found("exclusiveMinimum");
     }
     None
 }

@@ -360,6 +360,102 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     assert!(looked(class, 9).check(r#""a""#).unwrap().is_none());
 }
 
+/// What `value` held to `schema` answers with `work` to spend: the keyword
+/// it is first off by, or the kind it is refused by.
+fn within(schema: &str, value: &str, work: u64) -> Result<Option<&'static str>, &'static str> {
+    Schema::read_all("", &[("", schema)], &Limits::new().work(work))
+        .unwrap()
+        .check(value)
+        .map(|failure| failure.map(|failure| failure.keyword()))
+        .map_err(|error| error.kind())
+}
+
+#[test]
+fn a_number_held_to_a_keyword_spends_its_significant_digits() {
+    // One for the schema, and ten for the digits `multipleOf` divides.
+    let multiple = r#"{"multipleOf": 1}"#;
+    assert_eq!(within(multiple, "1234567891", 10), Err("too_much"));
+    assert_eq!(within(multiple, "1234567891", 11), Ok(None));
+    assert_eq!(
+        within(r#"{"multipleOf": 2}"#, "1234567891", 11),
+        Ok(Some("multipleOf"))
+    );
+    // Zeros after the last digit are no digits, and zero costs one.
+    assert_eq!(within(multiple, "1000000000", 2), Ok(None));
+    assert_eq!(within(multiple, "0", 2), Ok(None));
+    assert_eq!(within(multiple, "0", 1), Err("too_much"));
+    // Each bound asked spends them again, in the order a check asks.
+    let bounded = r#"{"minimum": 0, "maximum": 99999}"#;
+    assert_eq!(within(bounded, "12345", 10), Err("too_much"));
+    assert_eq!(within(bounded, "12345", 11), Ok(None));
+    assert_eq!(within(bounded, "123456", 7), Ok(Some("maximum")));
+    assert_eq!(within(bounded, "123456", 6), Err("too_much"));
+    let exclusive = r#"{"exclusiveMinimum": 0, "exclusiveMaximum": 100}"#;
+    assert_eq!(within(exclusive, "12", 4), Err("too_much"));
+    assert_eq!(within(exclusive, "12", 5), Ok(None));
+    assert_eq!(within(exclusive, "-12", 5), Ok(Some("exclusiveMinimum")));
+    assert_eq!(within(exclusive, "120", 3), Ok(Some("exclusiveMaximum")));
+    assert_eq!(within(exclusive, "120", 2), Err("too_much"));
+    // A number held to no keyword of a number spends nothing for it.
+    assert_eq!(within(r#"{"type": "number"}"#, "1234567891", 1), Ok(None));
+}
+
+#[test]
+fn a_string_compared_or_looked_up_spends_its_characters() {
+    // `const`: the characters of the shorter of the two strings.
+    let constant = r#"{"const": "abcdefghij"}"#;
+    assert_eq!(within(constant, r#""abcdefghij""#, 10), Err("too_much"));
+    assert_eq!(within(constant, r#""abcdefghij""#, 11), Ok(None));
+    assert_eq!(within(constant, r#""abc""#, 4), Ok(Some("const")));
+    assert_eq!(within(constant, r#""abc""#, 3), Err("too_much"));
+    assert_eq!(
+        within(constant, "12", 2),
+        Ok(Some("const")),
+        "two kinds are one"
+    );
+    // `enum`: the characters of the string looked up among its strings.
+    let listed = r#"{"enum": ["abcdefghij", 1]}"#;
+    assert_eq!(within(listed, r#""abcdefghij""#, 10), Err("too_much"));
+    assert_eq!(within(listed, r#""abcdefghij""#, 11), Ok(None));
+    assert_eq!(within(listed, r#""""#, 2), Ok(Some("enum")), "at least one");
+    // A name of the schema looked up in the value: its characters.
+    let required = r#"{"required": ["abcdefghij"]}"#;
+    assert_eq!(
+        within(required, r#"{"abcdefghij": 1}"#, 10),
+        Err("too_much")
+    );
+    assert_eq!(within(required, r#"{"abcdefghij": 1}"#, 11), Ok(None));
+    assert_eq!(within(required, "{}", 11), Ok(Some("required")));
+    let empty = r#"{"required": [""]}"#;
+    assert_eq!(within(empty, r#"{"": 1}"#, 1), Err("too_much"));
+    assert_eq!(within(empty, r#"{"": 1}"#, 2), Ok(None));
+    // A key of the value looked up among the schema's names: its characters.
+    let rest = r#"{"additionalProperties": {}}"#;
+    assert_eq!(within(rest, r#"{"abcde": 1}"#, 6), Err("too_much"));
+    assert_eq!(within(rest, r#"{"abcde": 1}"#, 7), Ok(None));
+    // Two objects: the pair, then each key and each pair of members.
+    let unique = r#"{"uniqueItems": true}"#;
+    let twice = r#"[{"abc": "xy"}, {"abc": "xy"}]"#;
+    assert_eq!(within(unique, twice, 6), Err("too_much"));
+    assert_eq!(within(unique, twice, 7), Ok(Some("uniqueItems")));
+}
+
+#[test]
+fn a_length_is_counted_once_as_the_value_is_read() {
+    // Neither a string's length nor a key held as a string is spent: each
+    // was counted as the value was read.
+    let long = format!("\"{}\"", "\u{1f409}".repeat(1000));
+    assert_eq!(
+        within(r#"{"maxLength": 999}"#, &long, 1),
+        Ok(Some("maxLength"))
+    );
+    assert_eq!(within(r#"{"minLength": 1000}"#, &long, 1), Ok(None));
+    let keyed = format!("{{{long}: 1}}");
+    let names = r#"{"propertyNames": {"maxLength": 999}}"#;
+    assert_eq!(within(names, &keyed, 2), Ok(Some("maxLength")));
+    assert_eq!(within(names, &keyed, 1), Err("too_much"));
+}
+
 #[test]
 fn a_value_that_is_not_json_is_named_by_its_byte() {
     let error = Schema::read("{}").unwrap().check("[1,").unwrap_err();

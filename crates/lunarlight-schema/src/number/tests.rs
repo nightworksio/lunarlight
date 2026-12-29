@@ -141,3 +141,12 @@ fn a_multiple_is_divided_exactly() {
     assert_eq!(number("0.0001").precision(), 1);
     assert_eq!(number("123.456").precision(), 6);
 }
+
+#[test]
+fn a_number_costs_its_significant_digits_and_zero_one() {
+    assert_eq!(number("123.456").cost(), 6);
+    assert_eq!(number("1000").cost(), 1);
+    assert_eq!(number("-0.05").cost(), 1);
+    assert_eq!(number("0").cost(), 1);
+    assert_eq!(number("0.000").cost(), 1);
+}
