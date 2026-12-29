@@ -452,18 +452,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
-     * The same listing, its first page asking for `name=value` in place of what it asked `name` for.
+     * The same listing, its first page asking for `name=value` in place of what it asked `name` for,
+     * which is never the first it asks, how many a page lists.
      *
      * @internal
      */
     askingAnew(name: string, value: string): Listing<T> {
-        const at = this.#first.indexOf('?') + 1;
-        const kept = this.#first
-            .slice(at)
-            .split('&')
-            .filter((pair) => !pair.startsWith(`${name}=`));
-        const asked = [...kept, `${name}=${value}`].join('&');
-        return this.#with(this.#first.slice(0, at) + asked);
+        const kept = this.#first.split('&').filter((pair) => !pair.startsWith(`${name}=`));
+        return this.#with([...kept, `${name}=${value}`].join('&'));
     }
 
     start(): HttpRequest {
