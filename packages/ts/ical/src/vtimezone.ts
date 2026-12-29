@@ -15,6 +15,7 @@ import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
 import { readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
 import { DAY } from './walk.ts';
+import { listed } from './write.ts';
 import { Database, STEP, TIME_ZONE } from './zone.ts';
 
 /** The offset of the zone `zone` names at the second `at`. */
@@ -43,16 +44,18 @@ function written(wall: number): string {
     return String(writtenBare(When.floating(year, month, day, hour, minute, second)));
 }
 
-/** An observance from the offset `from` to `to`, first at `onset` and again at each of `again`. */
+/**
+ * An observance from the offset `from` to `to`, first at `onset` and again at each of `again`, the
+ * times again written at most `MOST_VALUES_OF_A_PROPERTY` to an `RDATE`, so that no line
+ * passes the one a reader reads.
+ */
 function observance(onset: number, from: number, to: number, again: readonly number[]): Component {
     const properties = [
         Property.raw('DTSTART', written(onset)),
         Property.raw('TZOFFSETFROM', offsetWritten(from)),
         Property.raw('TZOFFSETTO', offsetWritten(to)),
+        ...listed(again.map(written)).map((list) => Property.raw('RDATE', list)),
     ];
-    if (again.length > 0) {
-        properties.push(Property.raw('RDATE', again.map(written).join(',')));
-    }
     return new Component(to > from ? 'DAYLIGHT' : 'STANDARD', properties, []);
 }
 
