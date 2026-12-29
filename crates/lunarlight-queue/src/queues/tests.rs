@@ -3,10 +3,10 @@ use std::time::Duration;
 use lunarlight_rand::Undrawn;
 
 use super::*;
-use crate::Failure;
 use crate::consumer::Received;
 use crate::sender::Queue;
 use crate::testing::{Note, event, id, mail, mail_queue, notes, now};
+use crate::{Failure, STANDARD_TRIES};
 
 fn pages() -> QueueName {
     QueueName::new("pages").unwrap()
@@ -17,7 +17,7 @@ fn pages() -> QueueName {
 fn queues() -> Queues {
     let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
     let failing = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
-    let pages = Queue::new(pages(), notes()).tries(Tries::ONCE);
+    let pages = Queue::new(pages(), notes()).tries(STANDARD_TRIES.once());
     Queues::new()
         .with(Consumer::new(mail_queue(), done, Undrawn))
         .unwrap()
@@ -41,8 +41,8 @@ fn the_names_are_in_order_with_their_tries() {
     let queues = queues();
     let names: Vec<_> = queues.names().map(QueueName::as_str).collect();
     assert_eq!(names, ["mail", "pages"]);
-    assert_eq!(queues.tries(&mail()), Some(Tries::STANDARD));
-    assert_eq!(queues.tries(&pages()), Some(Tries::ONCE));
+    assert_eq!(queues.tries(&mail()), Some(STANDARD_TRIES));
+    assert_eq!(queues.tries(&pages()), Some(STANDARD_TRIES.once()));
     assert_eq!(queues.tries(&QueueName::new("none").unwrap()), None);
     assert_eq!(
         format!("{queues:?}"),

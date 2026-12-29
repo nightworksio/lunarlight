@@ -5,9 +5,10 @@ use lunarlight_rand::Undrawn;
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
+use crate::Tries;
 use crate::sender::Queue;
 use crate::testing::{Note, event, id, mail, mail_queue, note, now};
-use crate::tries::Tries;
+use crate::tries::STANDARD_TRIES;
 
 fn delivery(attempt: u32) -> Delivery {
     let body = event("n-1", r#"{"text":"hi","count":2}"#);
@@ -122,7 +123,7 @@ fn an_event_of_a_type_its_queue_does_not_take_is_tried_again_and_then_set_aside_
     assert_eq!(start, "its queue takes no event of the type");
     assert_eq!(named, "t".repeat(128));
 
-    let once = Consumer::new(mail_queue().tries(Tries::ONCE), done, Undrawn);
+    let once = Consumer::new(mail_queue().tries(STANDARD_TRIES.once()), done, Undrawn);
     let Verdict::Aside(aside) = now(once.deliver(sent("example.note.read", 1))) else {
         panic!("a queue that tries once tried again");
     };
@@ -162,7 +163,7 @@ fn a_try_past_the_last_is_set_aside_unhandled() {
     };
     let queue = mail_queue().tries(Tries {
         attempts: 3,
-        ..Tries::STANDARD
+        ..STANDARD_TRIES
     });
     let consumer = Consumer::new(queue, handler, Undrawn);
     assert_eq!(
@@ -177,7 +178,7 @@ fn a_try_past_the_last_is_set_aside_unhandled() {
 #[test]
 fn the_last_try_is_handled() {
     let handler = |_: Received<Note>| async { Ok::<(), Failure>(()) };
-    let queue = mail_queue().tries(Tries::ONCE);
+    let queue = mail_queue().tries(STANDARD_TRIES.once());
     let consumer = Consumer::new(queue, handler, Undrawn);
     assert_eq!(now(consumer.deliver(delivery(1))), Verdict::Done);
     assert_eq!(now(consumer.deliver(delivery(0))), Verdict::Done);

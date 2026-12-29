@@ -53,7 +53,7 @@ mod worker {
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
         Consumer, Envelope, EventError, Failure, Message, MessageId, Outbox, Queue, QueueName,
-        Received, Receivers, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit,
+        Received, Receivers, STANDARD_TRIES, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -142,7 +142,7 @@ mod worker {
     fn work() -> Result<Queue<Word>, Box<dyn Error>> {
         let tries = Tries {
             attempts: 3,
-            ..Tries::STANDARD
+            ..STANDARD_TRIES
         };
         Ok(Queue::new(QueueName::new("work")?, words()?).tries(tries))
     }
@@ -169,7 +169,7 @@ mod worker {
             }
         };
         let (mailing, counting) = (QueueName::new("mailing")?, QueueName::new("counting")?);
-        let tries = Tries::STANDARD;
+        let tries = STANDARD_TRIES;
         Ok(Receivers::new(envelope)
             .with(mailing, tries, receiving("mailing", false), Undrawn)?
             .with(counting, tries, receiving("counting", true), Undrawn)?)

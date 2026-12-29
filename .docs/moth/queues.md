@@ -79,7 +79,7 @@ the new one sends. So deploy first the reader, then the sender:
 Give a message an older consumer cannot read a type of its own, which the
 first deployment takes with `Envelope::also`. An older consumer then leaves it
 for a later one, for as long as its tries last: seven and a half minutes at
-most as `Tries::STANDARD` has it. The later one has the tries that are left. A
+most as `STANDARD_TRIES` has it. The later one has the tries that are left. A
 message of a type it takes and cannot read is set aside at once.
 
 A message set aside so is kept whole, with its type in the reason. Try it again

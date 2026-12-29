@@ -291,7 +291,7 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
         let Delivery {
             id, body, attempt, ..
         } = delivery;
-        if let Some(lapsed) = tries.lapsed(attempt) {
+        if let Some(lapsed) = Aside::lapsed(&tries, attempt) {
             return Verdict::Aside(lapsed);
         }
         let event = match opened(&body) {
@@ -301,7 +301,8 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
         if !self.queue.envelope().takes(event.event_type()) {
             let named = Quoted::excerpt(event.event_type(), MOST_SHOWN);
             let said = format!("its queue takes no event of the type {named}");
-            return match tries.decide(attempt, &Failure::again(&said), draw(&self.random)) {
+            let failure = Failure::again(&said);
+            return match Verdict::decided(&tries, attempt, &failure, draw(&self.random)) {
                 Verdict::Aside(_) => Verdict::Aside(Aside::new(AsideKind::Unknown, said)),
                 again => again,
             };
@@ -318,7 +319,7 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
         };
         match self.handler.handle(received).await {
             Ok(()) => Verdict::Done,
-            Err(failure) => tries.decide(attempt, &failure, draw(&self.random)),
+            Err(failure) => Verdict::decided(&tries, attempt, &failure, draw(&self.random)),
         }
     }
 }

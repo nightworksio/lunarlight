@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node};
 use lunarlight_queue::{
-    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, SqlQueue, Tries, Unfit,
-    Verdict,
+    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, STANDARD_TRIES, SqlQueue,
+    Unfit, Verdict,
 };
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Dialect;
@@ -84,7 +84,7 @@ fn each_receiver_of_an_event_is_consumed_beside_the_queues() {
         let envelope = Envelope::new("/nudges", "example.nudge.sent").unwrap();
         let name = QueueName::new(name).unwrap();
         Receivers::<Nudge>::new(envelope)
-            .with(name, Tries::STANDARD, done, Undrawn)
+            .with(name, STANDARD_TRIES, done, Undrawn)
             .unwrap()
     };
     let app = App::new(())

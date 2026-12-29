@@ -34,7 +34,7 @@ mod runner {
     use lunarlight_json::{New, Node};
     use lunarlight_queue::{
         Aside, AsideKind, Consumer, DeadLetter, Envelope, Failure, Message, MessageId, Queue,
-        QueueName, Queues, Received, Tries, Unfit, Verdict,
+        QueueName, Queues, Received, STANDARD_TRIES, Unfit, Verdict,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_testkit::answered;
@@ -68,7 +68,7 @@ mod runner {
         let envelope = also.fold(envelope, |envelope, named| {
             envelope.also(named.as_str().unwrap())
         });
-        Queue::new(QueueName::new("vectors").unwrap(), envelope).tries(Tries::ONCE)
+        Queue::new(QueueName::new("vectors").unwrap(), envelope).tries(STANDARD_TRIES.once())
     }
 
     fn sent(input: &Json) -> Json {

@@ -264,6 +264,10 @@ pub use lunarlight_cloudevents::{Error as EventError, Event};
 /// from the crate it configures.
 pub use lunarlight_named::HeldKind;
 pub use lunarlight_pace::Failure;
+/// How many times a message is tried and how far apart: `pace`'s, which a
+/// workflow's step is tried by too, so a caller names it from the crate it
+/// configures. [`STANDARD_TRIES`] are a queue's own.
+pub use lunarlight_pace::Tries;
 pub use message::{
     DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, DEAD_REASON, DeadLetter, Message, UNREAD, Unfit,
     Unreadable,
@@ -274,7 +278,7 @@ pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};
 pub use table::{NoVisibility, Outbox, Relayed, SqlQueue};
 pub use topic::{Receivers, Topic};
-pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, Tries, Verdict};
+pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, STANDARD_TRIES, Verdict};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
