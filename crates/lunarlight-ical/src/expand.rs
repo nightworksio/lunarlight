@@ -287,17 +287,22 @@ pub(crate) fn expand(
     }
     // Each override, by the `UID` it shares with its event, in the order of
     // the file, and each `UID` of an event that is none, so that each is
-    // found by a search and not by a pass over every event.
-    let mut overrides_of: BTreeMap<Option<&str>, Vec<Override<'_>>> = BTreeMap::new();
+    // found by a search and not by a pass over every event. An event with
+    // no `UID` shares it with none: it overrides nothing and nothing
+    // overrides it.
+    let mut overrides_of: BTreeMap<&str, Vec<Override<'_>>> = BTreeMap::new();
     let mut masters = BTreeSet::new();
     for (component, event) in &events {
+        let Some(uid) = event.uid() else {
+            continue;
+        };
         match event.recurrence_id() {
             Some((id, range)) => overrides_of
-                .entry(event.uid())
+                .entry(uid)
                 .or_default()
                 .push((*component, event, id, range)),
             None => {
-                masters.insert(event.uid());
+                masters.insert(uid);
             }
         }
     }
@@ -331,17 +336,20 @@ pub(crate) fn expand(
         if let Some((id, _)) = event.recurrence_id() {
             // An override is answered with the event it overrides, or on
             // its own where the file has no such event.
-            if !masters.contains(&event.uid()) {
+            if !event.uid().is_some_and(|uid| masters.contains(uid)) {
                 expanding.single(component, event, event.start().unwrap_or(id), None)?;
             }
             continue;
         }
         // The event itself, which has no `RECURRENCE-ID`, is none of its
-        // overrides.
-        let overrides = overrides_of
-            .get(&event.uid())
-            .map_or(&[][..], Vec::as_slice);
-        expanding.recurring(component, event, overrides)?;
+        // overrides. They are answered once, with the first event of their
+        // `UID`, so that a file of many events of one `UID` costs each
+        // override once and answers none twice.
+        let overrides = event
+            .uid()
+            .and_then(|uid| overrides_of.remove(uid))
+            .unwrap_or_default();
+        expanding.recurring(component, event, &overrides)?;
     }
     #[cfg(test)]
     let found = expanding.found;
