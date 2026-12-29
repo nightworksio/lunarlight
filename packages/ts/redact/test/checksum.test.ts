@@ -187,6 +187,13 @@ test.each([
     expect(held('iban', near)).toBeUndefined();
 });
 
+test('what follows the code of a country with no IBANs is not read, however long', () => {
+    // A shape's pattern takes letters and digits past an IBAN's length, so what it finds is as long
+    // as the run it is in, and 200 000 is more than one call takes as arguments.
+    expect(kept('iban', utf8(`US64${'A'.repeat(200_000)}`))).toBeUndefined();
+    expect(kept('iban', utf8(`NL91ABNA0417164300${'A'.repeat(200_000)}`))).toBeUndefined();
+});
+
 test('a BSN is nine digits that pass the 11-test', () => {
     for (const bsn of ['111222333', '123456782', '999999990', '000000012']) {
         expect(held('bsn', bsn)).toBe(bsn);
