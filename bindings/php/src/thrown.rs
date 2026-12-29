@@ -30,6 +30,7 @@ use crate::property;
     feature = "backoff",
     feature = "cbor",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -54,6 +55,7 @@ mod unmade;
     feature = "backoff",
     feature = "cbor",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -74,9 +76,14 @@ mod unmade;
     feature = "yaml"
 ))]
 pub(crate) use unmade::made_by_factories;
-// What reads an object only the extension makes: `schedule`, and `secret`
-// with every component that turns it on.
-#[cfg(any(feature = "schedule", feature = "secret"))]
+// What reads an object only the extension makes: `schedule`, `secret` with
+// every component that turns it on, and the explanation of an error PHP
+// made with no constructor.
+#[cfg(any(
+    feature = "schedule",
+    feature = "secret",
+    all(feature = "problem", feature = "codeowners")
+))]
 pub(crate) use unmade::unmade_object;
 
 /// An exception: its fields, its message, and the throwable before it.
@@ -109,6 +116,7 @@ impl<T: RegisteredClass> Made<T> {
     feature = "backoff",
     feature = "cbor",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",

@@ -10,6 +10,8 @@
 
 mod beside;
 mod code;
+#[cfg(feature = "codeowners")]
+pub(crate) mod made;
 mod raised;
 mod retry;
 
@@ -48,6 +50,7 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
 
 #[cfg(any(
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",

@@ -145,8 +145,8 @@ Not now, with what would change that:
       beside the others, and Windows has none. NativePHP is not served.
 
       In the tree: all of that, the suite as a cargo test, and its coverage
-      and mutants held on every change. Left: the classes of `activitypub`,
-      `ci`, `codeowners`, `config`, `forge`, `gateway`, `ical`, `mail`,
+      and mutants held on every change. Left: the classes of
+      `activitypub`, `ci`, `config`, `forge`, `gateway`, `ical`, `mail`,
       `oauth`, `token` and `webpush`, each a part of its own, in the order
       PHP applications ask for them.
 

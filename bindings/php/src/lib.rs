@@ -14,6 +14,9 @@
 //!   cased and kept clear of reserved words, literals that read back as
 //!   their text, indented lines with comments nothing in them can end, and
 //!   a client's types from a JSON Schema;
+//! - `codeowners`: a CODEOWNERS file read as GitHub, GitLab or Forgejo
+//!   reads it, the owners of a path, and each line the forge skips with its
+//!   reason;
 //! - `csv`: a file a person uploads or downloads, read within bounds in
 //!   the encoding and with the delimiter found, and written with every
 //!   cell a spreadsheet would run as a formula guarded;
@@ -150,6 +153,8 @@ mod clock;
 mod cloudevents;
 #[cfg(feature = "codegen")]
 mod codegen;
+#[cfg(feature = "codeowners")]
+mod codeowners;
 #[cfg(feature = "crawl")]
 mod crawl;
 #[cfg(feature = "crypto")]
@@ -164,6 +169,7 @@ mod egress;
     feature = "backoff",
     feature = "cbor",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -197,6 +203,7 @@ mod enumeration;
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "codeowners",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -266,7 +273,7 @@ mod property;
 mod prose;
 #[cfg(feature = "redact")]
 mod redact;
-#[cfg(any(feature = "csv", feature = "merge"))]
+#[cfg(any(feature = "codeowners", feature = "csv", feature = "merge"))]
 mod refused;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
 mod says;
@@ -286,6 +293,7 @@ mod statement;
     feature = "backoff",
     feature = "cbor",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "csv",
     feature = "glob",

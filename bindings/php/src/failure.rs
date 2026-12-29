@@ -159,6 +159,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "cbor",
     feature = "clock",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "csv",
     feature = "glob",
@@ -191,6 +192,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
 #[cfg(any(
     feature = "cbor",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -273,6 +275,7 @@ pub(crate) fn randomizer(
     feature = "cbor",
     feature = "clock",
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "csv",
     feature = "glob",

@@ -260,6 +260,7 @@ impl Problem {
 
 #[cfg(any(
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",

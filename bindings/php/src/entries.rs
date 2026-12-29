@@ -10,6 +10,7 @@ use ext_php_rs::zend::ClassEntry;
 
 #[cfg(any(
     feature = "codegen",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -108,6 +109,7 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
 unsafe extern "C" {
     #[cfg(any(
         feature = "codegen",
+        feature = "codeowners",
         feature = "crawl",
         feature = "crypto",
         feature = "csv",

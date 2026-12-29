@@ -152,6 +152,7 @@ fn ours() -> bool {
     debug_assertions,
     feature = "backoff",
     feature = "cbor",
+    feature = "codeowners",
     feature = "crawl",
     feature = "csv",
     feature = "glob",

@@ -28,6 +28,7 @@ use Lunarlight\Cbor\Limits;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
 use Lunarlight\Codegen;
+use Lunarlight\Codeowners;
 use Lunarlight\Crawl\Agent;
 use Lunarlight\Crawl\Entry;
 use Lunarlight\Crawl\Limits as CrawlLimits;
@@ -245,6 +246,25 @@ final class NothingPrintsTest extends TestCase
                     static fn(): mixed => new Codegen\Scope(Codegen\Language::Php, Codegen\Place::Type)
                         ->numbered('', Casing::Pascal, 'list'),
                 ),
+                self::SHOWN,
+            ],
+            // codeowners: a file names paths and people, and is shown as it is; a refusal holds numbers
+            Codeowners\Limits::class => [static fn(): object => new Codeowners\Limits(), self::SHOWN],
+            Codeowners\Codeowners::class => [static fn(): object => self::owned(), self::SHOWN],
+            Codeowners\Rule::class => [static fn(): object => self::owned()->rules()[0], self::SHOWN],
+            Codeowners\Section::class => [static fn(): object => self::owned()->sections()[0], self::SHOWN],
+            Codeowners\Skipped::class => [static fn(): object => self::owned()->skipped()[0], self::SHOWN],
+            Codeowners\Ownership::class => [static fn(): object => self::owned()->owners('a.md'), self::SHOWN],
+            Codeowners\Owner::class => [
+                static fn(): object => self::owned()->owners('a.md')->owners()[0],
+                self::SHOWN,
+            ],
+            Codeowners\CodeownersError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => new Codeowners\Codeowners(
+                    Codeowners\Forge::GitHub,
+                    self::SECRET,
+                    new Codeowners\Limits()->bytes(1),
+                )),
                 self::SHOWN,
             ],
             // crawl: a robots.txt and a sitemap are a site's public files, and what is read of them is
@@ -760,6 +780,12 @@ final class NothingPrintsTest extends TestCase
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, $held);
+    }
+
+    /** A CODEOWNERS file of a section, with a line that another replaces. */
+    private static function owned(): Codeowners\Codeowners
+    {
+        return new Codeowners\Codeowners(Codeowners\Forge::GitLab, "[Docs]\n*.md @one\n*.md @two\n");
     }
 
     /** What a check saw: {@see self::SECRET} in a text. */

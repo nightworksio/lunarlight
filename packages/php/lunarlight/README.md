@@ -13,12 +13,12 @@ composer require nightworksio/lunarlight
 
 ## What it declares
 
-`stubs/` holds a file for each component the extension carries: `secret`,
-`clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`, `units`,
-`redact`, `webhook`, `statement`, `locale`, `messageformat`, `json`,
-`csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `trace`, `http`, `ident`, `merge`, `prose`, `cloudevents`,
-`cassette` and `doctor`.
+`stubs/` holds a file for each component the extension carries:
+`secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`,
+`units`, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
+`json`, `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`,
+`crypto`, `crawl`, `jsonld`, `trace`, `http`, `ident`, `merge`, `prose`,
+`cloudevents`, `cassette`, `doctor` and `codeowners`.
 
 A component too large for one file, or with a part a build may leave out,
 has a file for each of its parts, `<component>-<part>.stub.php`:

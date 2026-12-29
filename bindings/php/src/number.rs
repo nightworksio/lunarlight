@@ -4,6 +4,7 @@
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -25,6 +26,7 @@ use crate::failure;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -50,6 +52,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",
@@ -91,6 +94,7 @@ pub(crate) fn held(given: i64) -> u32 {
 
 #[cfg(any(
     feature = "cbor",
+    feature = "codeowners",
     feature = "crawl",
     feature = "crypto",
     feature = "csv",

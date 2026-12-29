@@ -8,7 +8,7 @@ project's quality gate.
 |---|---|---|---|---|
 | [`facts`](#facts) | facts about source code, read by a real parser per language | yes | | |
 | [`directive`](#directive) | a tool's ignore and disable directives in comments, and the lines each covers | yes | | |
-| [`codeowners`](#codeowners) | a CODEOWNERS file read as each forge reads it | yes | | |
+| [`codeowners`](#codeowners) | a CODEOWNERS file read as each forge reads it | yes | yes | |
 | [`ci`](#ci) | the CI a job runs in, its log commands, its ID token | yes | | yes |
 | [`version`](#version) | versions of four systems read, ordered and stepped | yes | | yes |
 | [`check`](#check) | `lunarlight-check`, a project's quality gate as one command | yes | | |
@@ -79,6 +79,16 @@ assert_eq!(owners("README.md")?, ["@global-owner1", "@global-owner2"]);
 assert_eq!(owners("build/logs/today.log")?, ["@doctocat"]);
 assert_eq!(read.skipped()[0].line(), 4);
 assert_eq!(read.skipped()[0].reason().kind(), "negated");
+```
+
+In PHP each part of a file is an object, and a `Reason` a case:
+
+<!-- from: bindings/php/tests/CodeownersClassesTest.php -->
+
+```php
+$ownership = $read->owners('src/app.js');
+self::assertSame(['@acme/web', 'docs@example.com'], array_map(strval(...), $ownership->owners()));
+self::assertSame('*.js', $ownership->rules()[0]->pattern);
 ```
 
 See the [crate README](../../crates/lunarlight-codeowners/README.md) and

@@ -412,7 +412,7 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments.
 
-## L2 `lunarlight-codeowners` (Rust only)
+## L2 `lunarlight-codeowners` (Rust, ext)
 
 - A CODEOWNERS file read as GitHub, GitLab or Forgejo (and Gitea) reads
   it, each as the forge's own code reads it where that and its
@@ -439,6 +439,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   `Problem`. What it says, and why a line is skipped, is a message of the
   crate's catalog, in which what the file writes is private. Vectors under
   `vectors/codeowners/`.
+- In PHP `Lunarlight\Codeowners\` is the extension's, over the crate: a
+  `Codeowners` read for a `Forge`, its `Rule`s, `Section`s and `Skipped`
+  lines each an object, and `owners($path)` the `Ownership` of a path.
 
 ## L2 `lunarlight-prose` (Rust + TS, ext)
 

@@ -18,6 +18,13 @@ pub(crate) trait Refusal: std::fmt::Display {
     fn kind(&self) -> &'static str;
 }
 
+#[cfg(feature = "codeowners")]
+impl Refusal for lunarlight_codeowners::Error {
+    fn kind(&self) -> &'static str {
+        Self::kind(*self)
+    }
+}
+
 #[cfg(feature = "csv")]
 impl Refusal for lunarlight_csv::Error {
     fn kind(&self) -> &'static str {
