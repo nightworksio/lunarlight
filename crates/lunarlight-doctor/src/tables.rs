@@ -25,7 +25,7 @@ fn the_tables_are_the_constants() {
                 "FAILURES": codes(ExitCodes::FAILURES),
                 "GRADED": codes(ExitCodes::GRADED),
             },
-            "STATUSES": statuses.map(Status::as_str),
+            "STATUSES": statuses.map(Status::name),
             "STEP_SUMMARY": Markdown::STEP_SUMMARY,
             "VERSION": VERSION,
         }))

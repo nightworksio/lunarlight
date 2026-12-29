@@ -130,7 +130,7 @@ impl Report {
     /// `skip` where it has no check or every one was skipped.
     #[must_use]
     pub fn status(&self) -> &'static str {
-        self.0.status().as_str()
+        self.0.status().name()
     }
 
     /// The exit code it calls for, where a warning exits with `warn` and a
