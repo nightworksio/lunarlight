@@ -281,16 +281,17 @@ export class Document {
      */
     takenMembers(container: number, taken: ReadonlySet<number>): [number, number][] {
         const held = this.node(container);
-        // The spans of the members that stay. They are taken from the last back, so those before
-        // the one taken are where they were.
-        const staying = [...held.members];
+        // The members are walked from the last back, keeping the span of the nearest after that
+        // stays, so a member taken is parted from that one; where none after stays, from the one
+        // just before it, taken or not, whose own range then reaches back further.
         const ranges: [number, number][] = [];
+        let next: [number, number] | undefined;
         for (const [member, span] of [...held.members.entries()].reverse()) {
             if (!taken.has(member)) {
+                next = span;
                 continue;
             }
-            const next = staying[member + 1];
-            const before = staying[member - 1];
+            const before = held.members[member - 1];
             if (next !== undefined) {
                 ranges.push([span[0], next[0]]);
             } else if (before !== undefined) {
@@ -298,7 +299,6 @@ export class Document {
             } else {
                 ranges.push([held.value[0] + 1, held.value[1] - 1]);
             }
-            staying.splice(member, 1);
         }
         return ranges;
     }
