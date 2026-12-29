@@ -13,34 +13,17 @@ composer require nightworksio/lunarlight
 
 ## What it declares
 
-`stubs/` holds a file for each component the extension carries, as
+`stubs/` holds a file for each component the extension carries,
+`<component>.stub.php`, such as `secret.stub.php`.
 [What the extension carries](../../../.docs/start/php.md#what-the-extension-carries)
 lists them.
 
 A component too large for one file, or with a part a build may leave out,
-has a file for each of its parts, `<component>-<part>.stub.php`:
-
-- `crypto`'s are `crypto-hashes`, `crypto-sealing`, `crypto-keys`,
-  `crypto-der`, `crypto-jose`, `crypto-x509`, `crypto-password`,
-  `crypto-vapid` and `crypto-pkcs12`, whose classes the extension
-  registers where its build carries `crypto-rustcrypto`;
-- `http`'s are `http-headers`, `http-structured`, `http-urls`,
-  `http-forms`, `http-templates`, `http-ranges`, `http-cookies`,
-  `http-messages`, `http-multipart`, `http-polls`, `http-security`,
-  `http-caching` and `http-sessions`;
-- `activitypub`'s are `activitypub`, `activitypub-delivery`,
-  `activitypub-webfinger` and `activitypub-nodeinfo`;
-- `gateway`'s are `gateway`, `gateway-discord` and `gateway-slack`;
-- `mail`'s are `mail`, `mail-message`, `mail-dialogue` and `mail-vendors`;
-- `ical`'s are `ical`, `ical-calendars`, `ical-events` and `ical-rules`;
-- `oauth`'s are `oauth`, `oauth-flows`, `oauth-discovery`,
-  `oauth-resource` and `oauth-vendors`;
-- `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
-  and `ident-sums`;
-- `json`'s are `json`, `json-edits` and `json-rpc`;
-- `redact`'s values learned are `redact-learned`;
-- `webhook`'s signing is `webhook-sign`, whose classes it registers where
-  its build carries `webhook-sign`.
+has a file for each of its parts, `<component>-<part>.stub.php`, such as
+`http-cookies` or `redact-learned`. The head of each file names the build
+that registers its classes where one does: `crypto`'s parts where it
+carries `crypto-rustcrypto`, `webhook-sign` where it carries
+`webhook-sign`.
 
 Each declares the classes the extension registers for that component under
 their final names, `Lunarlight\<Component>\`, but for every class of

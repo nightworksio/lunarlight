@@ -1,8 +1,8 @@
 {
   "name": "nightworksio/lunarlight",
-  "description": "The classes of ext-lunarlight, declared for an analysis and an editor: secret, clock, cbor, named, shown, backoff, glob, ip, units, http, ident, redact, webhook, statement, locale, messageformat, csv, json, problem, sse, yaml, schedule, codegen, crypto, crawl, jsonld, trace, merge, prose, cloudevents, cassette, doctor, codeowners, ical, config, ci, token, toml, webpush, activitypub, gateway, mail and oauth",
+  "description": "The classes of ext-lunarlight, declared for an analysis and an editor",
   "type": "library",
-  "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "shown", "backoff", "glob", "ip", "units", "http", "ident", "redact", "webhook", "statement", "locale", "messageformat", "csv", "json", "problem", "sse", "yaml", "schedule", "codegen", "crypto", "crawl", "jsonld", "trace", "merge", "prose", "cloudevents", "cassette", "doctor", "codeowners", "ical", "config", "ci", "token", "toml", "webpush", "activitypub", "gateway", "mail", "oauth"],
+  "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "shown", "backoff", "glob", "ip", "units", "http", "ident", "redact", "webhook", "statement", "locale", "messageformat", "csv", "json", "problem", "sse", "yaml", "schedule", "codegen", "crypto", "crawl", "jsonld", "trace", "merge", "prose", "cloudevents", "cassette", "doctor", "codeowners", "ical", "config", "ci", "token", "toml", "webpush", "activitypub", "gateway", "mail", "oauth", "egress", "socket"],
   "license": ["MIT", "Apache-2.0"],
   "require": {
     "php": "^8.4",
