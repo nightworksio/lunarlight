@@ -48,9 +48,10 @@
 //! - [`Failure`], why a piece of work was not done and whether trying again
 //!   may do it: what a queue's handler and a workflow's step answer, made
 //!   of a reason or, by [`Failure::answered`], of the answer to a request
-//!   as a `Retry` would decide it. [`Failure::decide`] says how long the
-//!   work waits before it is tried again, or the [`GivenUp`] that says why
-//!   it is not, so that whatever tries work again does so by one rule.
+//!   as a `Retry` would decide it. [`Tries`], how many times work is tried
+//!   and how far apart, says how long it waits before it is tried again,
+//!   or the [`GivenUp`] that says why it is not, so that whatever tries
+//!   work again does so by one rule, each with its own standard tries.
 //!
 //! With the `problem` feature, which is off by default, a [`Spent`], an
 //! [`Overdrawn`], a [`Tripped`], a [`KeptError`] and a [`Failure`] explain
@@ -141,6 +142,7 @@ mod pace;
 mod problem;
 mod retry;
 mod retrying;
+mod tries;
 
 #[cfg(test)]
 mod tables;
@@ -172,6 +174,7 @@ pub use lunarlight_lines::Measure;
 pub use pace::Pace;
 pub use retry::{Decision, Heard, Retry, Wait};
 pub use retrying::{NoClock, Retrying};
+pub use tries::Tries;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
