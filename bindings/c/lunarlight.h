@@ -99,6 +99,11 @@ typedef struct LunarlightReport LunarlightReport;
 // one.
 typedef struct LunarlightSecret LunarlightSecret;
 
+// Secrets the library answered, in their order: what a redactor takes
+// out of a text, or a value's spellings. The host takes each as a handle
+// of its own with [`lunarlight_secret_list_secret`], and frees the list.
+typedef struct LunarlightSecretList LunarlightSecretList;
+
 // One piece of work a tracer began. What it is told is kept once it ends.
 typedef struct LunarlightSpan LunarlightSpan;
 
@@ -1275,7 +1280,7 @@ enum LunarlightStatus lunarlight_redactor_texts(const struct LunarlightRedactor 
                                                 struct LunarlightFailure *failure);
 
 // What `lunarlight_redactor_text` takes out of the text at `text`, as a
-// JSON list of texts, in their order.
+// list of secrets, in their order, which the host frees.
 //
 // # Safety
 //
@@ -1283,7 +1288,7 @@ enum LunarlightStatus lunarlight_redactor_texts(const struct LunarlightRedactor 
 enum LunarlightStatus lunarlight_redactor_taken(const struct LunarlightRedactor *redactor,
                                                 const uint8_t *text,
                                                 size_t text_len,
-                                                struct LunarlightBuffer *out,
+                                                struct LunarlightSecretList **out,
                                                 struct LunarlightFailure *failure);
 
 // Each secret the rules find in the text at `text`, as a JSON list of
@@ -1379,28 +1384,24 @@ enum LunarlightStatus lunarlight_alike_difference(const struct LunarlightAlike *
 // Frees `alike`. A null `alike` is nothing to free.
 void lunarlight_alike_free(struct LunarlightAlike *alike);
 
-// The text at `value` in the spelling named at `spelling`.
+// The secret `value` in the spelling named at `spelling`, as a secret
+// under its name, which the host frees.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_redact_spelled(const uint8_t *spelling,
                                                 size_t spelling_len,
-                                                const uint8_t *value,
-                                                size_t value_len,
-                                                struct LunarlightBuffer *out,
+                                                const struct LunarlightSecret *value,
+                                                struct LunarlightSecret **out,
                                                 struct LunarlightFailure *failure);
 
-// The text at `value` in every spelling, each text once, and each also in
-// lower case and in upper case where `either_case`, as a JSON list.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_redact_spellings(const uint8_t *value,
-                                                  size_t value_len,
+// The secret `value` in every spelling, each text once, and each also in
+// lower case and in upper case where `either_case`, as a list of secrets
+// under its name, which the host frees.
+enum LunarlightStatus lunarlight_redact_spellings(const struct LunarlightSecret *value,
                                                   bool either_case,
-                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightSecretList **out,
                                                   struct LunarlightFailure *failure);
 
 // Whether one of the keys written at `keys`, as the keys of rules are, is
@@ -1823,6 +1824,22 @@ enum LunarlightStatus lunarlight_secret_host(const uint8_t *host,
 // Frees `secret`, writing 0 over its value. A null `secret` is nothing to
 // free.
 void lunarlight_secret_free(struct LunarlightSecret *secret);
+
+// How many secrets the list holds.
+enum LunarlightStatus lunarlight_secret_list_len(const struct LunarlightSecretList *list,
+                                                 size_t *out,
+                                                 struct LunarlightFailure *failure);
+
+// The secret the list holds at `place`, the first being 0, as a handle of
+// the host's own, which it frees.
+enum LunarlightStatus lunarlight_secret_list_secret(const struct LunarlightSecretList *list,
+                                                    size_t place,
+                                                    struct LunarlightSecret **out,
+                                                    struct LunarlightFailure *failure);
+
+// Frees `list` and each secret it holds, writing 0 over each value. A
+// null `list` is nothing to free.
+void lunarlight_secret_list_free(struct LunarlightSecretList *list);
 
 // The format the bytes at `bytes` are in, by its name, without reading the
 // whole file, or the buffer that holds nothing where none reads them.

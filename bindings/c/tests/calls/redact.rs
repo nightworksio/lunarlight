@@ -55,19 +55,43 @@ fn refusal(
 }
 
 fn spelled(spelling: &str, value: &str) -> Result<String, lunarlight_bridge::Failure> {
-    answered(|out, failure| {
-        // SAFETY: both are lent for the call.
+    let value = Secret::new(value.as_bytes(), None);
+    called(|out, failure| {
+        // SAFETY: the spelling is lent for the call.
         unsafe {
             lunarlight_redact_spelled(
                 spelling.as_ptr(),
                 spelling.len(),
-                value.as_ptr(),
-                value.len(),
+                value.0.lent(),
                 out,
                 failure,
             )
         }
     })
+    .map(|made| String::from_utf8(Secret::handed(made).expose()).unwrap())
+}
+
+/// What the bridge spells `value` as, read as text.
+fn spelled_here(spelling: &str, value: &str) -> Result<String, lunarlight_bridge::Failure> {
+    let value = Held::new(value.as_bytes(), None);
+    bridge::spelled(spelling, &value)
+        .map(|spelled| String::from_utf8(spelled.expose().to_vec()).unwrap())
+}
+
+/// Each spelling of `value` through the ABI, and as the bridge answers it,
+/// read as text.
+fn spelled_every(value: &str, either_case: bool) -> (Vec<String>, Vec<String>) {
+    let through = spellings(&Secret::new(value.as_bytes(), None), either_case).unwrap();
+    let here = bridge::spellings(&Held::new(value.as_bytes(), None), either_case).unwrap();
+    (
+        through
+            .iter()
+            .map(|spelled| String::from_utf8(spelled.expose()).unwrap())
+            .collect(),
+        here.iter()
+            .map(|spelled| String::from_utf8(spelled.expose().to_vec()).unwrap())
+            .collect(),
+    )
 }
 
 fn check_shape(shape: &str) -> Result<(), lunarlight_bridge::Failure> {
@@ -91,10 +115,14 @@ fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
         assert_eq!(check_shape(shape), bridge::check_shape(shape));
     }
     for (spelling, value) in [("base64", "a b/c"), ("rot13", "hunter2"), ("base64-url", "x")] {
-        assert_eq!(spelled(spelling, value), bridge::spelled(spelling, value));
+        assert_eq!(spelled(spelling, value), spelled_here(spelling, value));
     }
-    assert_eq!(spellings("a b", false), bridge::spellings("a b", false));
-    assert_eq!(spellings("é", true), bridge::spellings("é", true));
+    for (value, either_case) in [("a b", false), ("é", true)] {
+        let (through, here) = spelled_every(value, either_case);
+        assert_eq!(through, here);
+    }
+    let bytes = Secret::new(&[0xff], None);
+    assert_eq!(spellings(&bytes, false).unwrap_err().kind, "request");
     for name in [&b"SERVER_TOKEN"[..], b"server_token", b"", b"\xff"] {
         assert_eq!(is_reference(name), bridge::is_reference(name));
     }
@@ -231,7 +259,9 @@ fn a_stream_answers_as_the_text_does_wherever_it_is_cut() {
     );
     let bridged = bridge::Redactor::new("{}", &[]).unwrap();
     for text in TEXTS {
-        assert_eq!(redactor.taken(text), bridged.taken(text));
+        let through: Vec<Vec<u8>> = redactor.taken(text).iter().map(Secret::expose).collect();
+        let here: Vec<&[u8]> = bridged.taken(text).iter().map(Held::expose).collect();
+        assert_eq!(through, here);
         assert_eq!(redactor.scan(text), bridged.scan(text));
     }
 }

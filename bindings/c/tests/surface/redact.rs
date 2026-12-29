@@ -23,7 +23,7 @@ use lunarlight_c::redact::{
 };
 use serde_json::{Value, json};
 
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles, lent, listed};
 use super::{Failure, Owned, bytes, called, checked, text};
 
 /// A redactor, made once from its rules and used for every text.
@@ -76,14 +76,14 @@ impl Redactor {
         answer
     }
 
-    pub fn taken(&self, text: &str) -> String {
+    pub fn taken(&self, text: &str) -> Vec<Secret> {
         let taken = called(|out, failure| {
             // SAFETY: the text is lent for the call.
             unsafe {
                 lunarlight_redactor_taken(self.0.lent(), text.as_ptr(), text.len(), out, failure)
             }
         });
-        super::text(taken.unwrap())
+        listed(taken.unwrap())
     }
 
     pub fn scan(&self, text: &str) -> String {
@@ -340,14 +340,9 @@ impl Told {
     }
 }
 
-pub fn spellings(value: &str, either_case: bool) -> String {
-    let spelled = called(|out, failure| {
-        // SAFETY: the value is lent for the call.
-        unsafe {
-            lunarlight_redact_spellings(value.as_ptr(), value.len(), either_case, out, failure)
-        }
-    });
-    text(spelled.unwrap())
+pub fn spellings(value: &Secret, either_case: bool) -> Result<Vec<Secret>, Failure> {
+    called(|out, failure| lunarlight_redact_spellings(value.0.lent(), either_case, out, failure))
+        .map(listed)
 }
 
 pub fn holds(keys: &str, name: &str) -> Result<bool, Failure> {

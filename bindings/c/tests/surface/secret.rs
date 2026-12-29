@@ -4,11 +4,13 @@
 use std::ptr;
 
 use lunarlight_c::secret::{
-    LunarlightSecret, LunarlightSecrets, lunarlight_secret_bound_to, lunarlight_secret_free,
-    lunarlight_secret_hosts, lunarlight_secret_new, lunarlight_secret_with_expires,
+    LunarlightSecret, LunarlightSecretList, LunarlightSecrets, lunarlight_secret_bound_to,
+    lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_hosts,
+    lunarlight_secret_list_free, lunarlight_secret_list_len, lunarlight_secret_list_secret,
+    lunarlight_secret_new, lunarlight_secret_with_expires,
 };
 
-use super::{Failure, Owned, called, text};
+use super::{Failure, Owned, bytes, called, text};
 
 /// The hosts the JSON list `hosts` writes, each in the form it is matched
 /// in, as a JSON list, or the refusal of the entry that is no host.
@@ -33,6 +35,17 @@ impl Secret {
             }
         });
         Self(Owned::new(made.unwrap(), lunarlight_secret_free))
+    }
+
+    /// The secret the library handed over, freed when it is dropped.
+    pub fn handed(made: Option<Box<LunarlightSecret>>) -> Self {
+        Self(Owned::new(made, lunarlight_secret_free))
+    }
+
+    /// Its value, as the library exposes it.
+    pub fn expose(&self) -> Vec<u8> {
+        let exposed = called(|out, failure| lunarlight_secret_expose(self.0.lent(), out, failure));
+        bytes(exposed.unwrap())
     }
 
     #[must_use]
@@ -78,4 +91,19 @@ pub fn lent(handles: &[*const LunarlightSecret]) -> LunarlightSecrets {
         ptr: handles.as_ptr(),
         len: handles.len(),
     }
+}
+
+/// Each secret of the list the library handed over, in its order, as a
+/// handle of its own; the list is freed.
+pub fn listed(made: Option<Box<LunarlightSecretList>>) -> Vec<Secret> {
+    let list = Owned::new(made, lunarlight_secret_list_free);
+    let len = called(|out, failure| lunarlight_secret_list_len(list.lent(), out, failure)).unwrap();
+    (0..len)
+        .map(|place| {
+            let made = called(|out, failure| {
+                lunarlight_secret_list_secret(list.lent(), place, out, failure)
+            });
+            Secret::handed(made.unwrap())
+        })
+        .collect()
 }

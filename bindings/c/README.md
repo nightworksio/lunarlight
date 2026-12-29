@@ -149,7 +149,12 @@ their places, so no credential crosses as text. That holds for:
 
 A value the values learned keep is lent as its own handle, and each
 secret an export's request names is handed back as one, which the host
-exposes as it sends the request.
+exposes as it sends the request. A credential the library makes is
+handed back the same way: a value a redactor takes out of a text and
+each spelling of a value, the value itself lent as a handle, come back
+in a `LunarlightSecretList`, whose secrets the host takes by their place
+with `lunarlight_secret_list_secret` and frees with
+`lunarlight_secret_list_free`.
 
 ## The question loop
 

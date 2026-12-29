@@ -8,7 +8,8 @@
 //! by are in [`learned`]. A value the rules know, one a gate looks for and
 //! one the values learned keep is lent as a secret handle, which the JSON
 //! names by its place among the handles of `secrets`, so no credential
-//! crosses as text.
+//! crosses as text. What a redactor takes out of a text and the spellings
+//! of a value are credentials too, and are handed back as handles.
 
 pub mod learned;
 
@@ -20,7 +21,7 @@ use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
     numbers, place, refused, secrets, text, told,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::{LunarlightSecret, LunarlightSecretList, LunarlightSecrets};
 
 /// A redactor, made once from its rules and used for every text.
 pub struct LunarlightRedactor(pub(crate) Redactor);
@@ -139,7 +140,7 @@ pub unsafe extern "C" fn lunarlight_redactor_texts(
 }
 
 /// What `lunarlight_redactor_text` takes out of the text at `text`, as a
-/// JSON list of texts, in their order.
+/// list of secrets, in their order, which the host frees.
 ///
 /// # Safety
 ///
@@ -149,7 +150,7 @@ pub unsafe extern "C" fn lunarlight_redactor_taken(
     redactor: Option<&LunarlightRedactor>,
     text: *const u8,
     text_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecretList>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
@@ -157,7 +158,7 @@ pub unsafe extern "C" fn lunarlight_redactor_taken(
         let redactor = held(redactor, "the redactor")?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { self::text(text, text_len) }?;
-        Ok(answered(out, redactor.0.taken(text)))
+        Ok(handed(out, LunarlightSecretList(redactor.0.taken(text))))
     })
 }
 
@@ -350,7 +351,8 @@ pub extern "C" fn lunarlight_alike_free(alike: Option<Box<LunarlightAlike>>) {
     drop(alike);
 }
 
-/// The text at `value` in the spelling named at `spelling`.
+/// The secret `value` in the spelling named at `spelling`, as a secret
+/// under its name, which the host frees.
 ///
 /// # Safety
 ///
@@ -359,40 +361,35 @@ pub extern "C" fn lunarlight_alike_free(alike: Option<Box<LunarlightAlike>>) {
 pub unsafe extern "C" fn lunarlight_redact_spelled(
     spelling: *const u8,
     spelling_len: usize,
-    value: *const u8,
-    value_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    value: Option<&LunarlightSecret>,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         let out = place(out)?;
+        let value = held(value, "the value")?;
         // SAFETY: the caller lends `spelling_len` bytes at `spelling`.
         let spelling = unsafe { text(spelling, spelling_len) }?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { text(value, value_len) }?;
-        Ok(answered(out, redact::spelled(spelling, value)?))
+        let spelled = redact::spelled(spelling, &value.0)?;
+        Ok(handed(out, LunarlightSecret(spelled)))
     })
 }
 
-/// The text at `value` in every spelling, each text once, and each also in
-/// lower case and in upper case where `either_case`, as a JSON list.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
+/// The secret `value` in every spelling, each text once, and each also in
+/// lower case and in upper case where `either_case`, as a list of secrets
+/// under its name, which the host frees.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_redact_spellings(
-    value: *const u8,
-    value_len: usize,
+pub extern "C" fn lunarlight_redact_spellings(
+    value: Option<&LunarlightSecret>,
     either_case: bool,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecretList>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         let out = place(out)?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { text(value, value_len) }?;
-        Ok(answered(out, redact::spellings(value, either_case)))
+        let value = held(value, "the value")?;
+        let spelled = redact::spellings(&value.0, either_case)?;
+        Ok(handed(out, LunarlightSecretList(spelled)))
     })
 }
 

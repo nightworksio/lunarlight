@@ -19,6 +19,7 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
     };
 
     use super::super::surface::redact::Redactor;
+    use super::super::surface::secret::Secret;
 
     let redactor = Redactor::new("{}", &[]).unwrap();
     let lent = redactor.0.lent();
@@ -63,14 +64,12 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_alike_difference(None, NOTHING, 0, NOTHING, 0, None, failure) }
     });
+    let value = Secret::new(b"a", None);
     unplaced(|failure| {
-        // SAFETY: both are lent for the call.
-        unsafe { lunarlight_redact_spelled(b"base64".as_ptr(), 6, b"a".as_ptr(), 1, None, failure) }
+        // SAFETY: the spelling is lent for the call.
+        unsafe { lunarlight_redact_spelled(b"base64".as_ptr(), 6, value.0.lent(), None, failure) }
     });
-    unplaced(|failure| {
-        // SAFETY: the value is lent for the call.
-        unsafe { lunarlight_redact_spellings(b"a".as_ptr(), 1, false, None, failure) }
-    });
+    unplaced(|failure| lunarlight_redact_spellings(value.0.lent(), false, None, failure));
     unplaced(|failure| {
         // SAFETY: both are lent for the call.
         unsafe { lunarlight_redact_refused(b"leak".as_ptr(), 4, b"{}".as_ptr(), 2, None, failure) }
@@ -120,6 +119,13 @@ fn a_redactor_s_calls_refuse_a_null_and_free_one() {
     unheld("the alike handle", |out, failure| {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_alike_difference(None, NOTHING, 0, NOTHING, 0, out, failure) }
+    });
+    unheld("the value", |out, failure| {
+        // SAFETY: the spelling is lent for the call.
+        unsafe { lunarlight_redact_spelled(b"url".as_ptr(), 3, None, out, failure) }
+    });
+    unheld("the value", |out, failure| {
+        lunarlight_redact_spellings(None, false, out, failure)
     });
 
     lunarlight_redactor_free(None);
