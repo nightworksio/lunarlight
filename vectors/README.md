@@ -73,6 +73,9 @@ component's directory that is not `.json` is one of five things:
 No runner keeps a list of its own of what it passes over, by directory,
 by case or by what an input asks: a marker is the one way, so what each
 language leaves out is read in `vectors/` and held by the table.
+[`vector_lists.py`](../.github/scripts/vector_lists.py) fails on a list
+in a runner, and on a language SPEC 2.3 says carries a component with no
+runner of its vectors.
 
 ## The format
 
