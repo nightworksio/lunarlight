@@ -1,4 +1,5 @@
 use lunarlight_http::Headers;
+use lunarlight_said::Says as _;
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
@@ -95,6 +96,15 @@ fn an_export_error_says_whether_the_next_may_fare_better() {
         away.to_string(),
         "the collector did not answer (timed_out), and 4 spans were lost"
     );
+    let points = ExportError::Unanswered {
+        signal: Signal::Metrics,
+        unanswered: UnansweredKind::Broken,
+        records: 2,
+    };
+    assert_eq!(
+        points.to_string(),
+        "the collector did not answer (broken), and 2 data points were lost"
+    );
     let refused = ExportError::Refused {
         signal: Signal::Logs,
         status: 401,
@@ -103,6 +113,10 @@ fn an_export_error_says_whether_the_next_may_fare_better() {
     assert_eq!(
         refused.to_string(),
         "the collector answered 401, and 1 log records were lost"
+    );
+    assert_eq!(
+        refused.said().json(),
+        r#"{"id":"trace.export.refused","arguments":{"status":401,"lost":{"id":"trace.lost.logs","arguments":{"records":1}}}}"#
     );
 }
 

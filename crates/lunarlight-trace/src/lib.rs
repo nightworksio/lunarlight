@@ -140,6 +140,9 @@ pub mod grpc;
 mod id;
 mod limits;
 mod log;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod metric;
 pub mod otlp;
 #[cfg(feature = "problem")]
@@ -171,3 +174,13 @@ pub use otlp::proto::{PROTO_VERSION, PROTOBUF};
 pub use otlp::{Resource, Scope};
 pub use span::{Kind, Span, SpanParts, SpanRecord, Status};
 pub use tracer::{Tracer, Tracing};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// trace was not read from a request, or a collector did not take what it
+/// was sent, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

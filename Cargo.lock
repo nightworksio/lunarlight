@@ -4620,6 +4620,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-problem",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde",

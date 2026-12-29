@@ -4,10 +4,12 @@
 use std::fmt;
 
 use lunarlight_http::{HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_said::Message;
 use lunarlight_secret::{Misdirected, Secret, SecretText};
 use serde_json::Value as Json;
 
 use crate::grpc::{self, GRPC, OK, STATUS};
+use crate::messages;
 use crate::otlp::proto::{self, PROTOBUF};
 
 /// The most bytes of a collector's answer that are read: its partial
@@ -439,34 +441,26 @@ impl ExportError {
 
 /// What happened, and how many records were lost; never the collector's
 /// address, which may carry a credential.
-impl fmt::Display for ExportError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let lost = self.signal().records();
+impl ExportError {
+    fn message(&self) -> Message<'static> {
+        let records = self.records();
+        let lost = match self.signal() {
+            Signal::Traces => messages::lost_traces(records),
+            Signal::Metrics => messages::lost_metrics(records),
+            Signal::Logs => messages::lost_logs(records),
+        };
         match self {
-            Self::Unanswered {
-                unanswered,
-                records,
-                ..
-            } => write!(
-                f,
-                "the collector did not answer ({}), and {records} {lost} were lost",
-                unanswered.name()
-            ),
-            Self::Refused {
-                status, records, ..
-            } => write!(
-                f,
-                "the collector answered {status}, and {records} {lost} were lost"
-            ),
-            Self::Failed {
-                status, records, ..
-            } => write!(
-                f,
-                "the collector answered with gRPC status {status}, and {records} {lost} were lost"
-            ),
+            Self::Unanswered { unanswered, .. } => {
+                messages::export_unanswered(unanswered.name(), &lost)
+            }
+            Self::Refused { status, .. } => messages::export_refused(*status, &lost),
+            Self::Failed { status, .. } => messages::export_failed(*status, &lost),
         }
+        .into_owned()
     }
 }
+
+lunarlight_said::says!(ExportError);
 
 impl std::error::Error for ExportError {}
 

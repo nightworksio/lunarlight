@@ -1,4 +1,5 @@
 use lunarlight_http::{Method, Request};
+use lunarlight_said::Says as _;
 
 use super::*;
 
@@ -72,6 +73,8 @@ fn a_traceparent_that_is_none_is_refused_by_its_kind() {
     ];
     for (text, error) in refused {
         assert_eq!(read_traceparent(text), Err(error), "{text}");
+        let id = format!("trace.traceparent.{}", error.kind());
+        assert_eq!(error.said().id(), id);
         assert_ne!(error.to_string(), "");
     }
     let kinds = [
@@ -139,6 +142,8 @@ fn a_tracestate_that_is_none_is_refused_by_its_kind() {
     ];
     for (text, error) in refused {
         assert_eq!(TraceState::read([text]), Err(error), "{text}");
+        let id = format!("trace.tracestate.{}", error.kind());
+        assert_eq!(error.said().id(), id);
         assert_ne!(error.to_string(), "");
     }
     let many: Vec<&str> = many.iter().map(String::as_str).collect();

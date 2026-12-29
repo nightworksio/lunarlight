@@ -8,62 +8,64 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::context::{TraceStateError, TraceparentError};
 use crate::export::ExportError;
-
-/// What it means that a trace context was not read: the request is traced
-/// all the same, as the first span of a trace of its own.
-const UNREAD: &str = "The request is traced as the first span of a trace of its own.";
+use crate::messages;
 
 /// Records a collector did not take, by whether sending again may help.
 impl Explain for ExportError {
     fn explain(&self, code: Code) -> Problem {
-        let means = "What was sent is counted as failed, and is not sent again.";
-        let said = if self.may_pass() {
-            [
-                "The collector could not take what was sent now.",
-                means,
-                "Wait, and send what is held again.",
-            ]
+        let means = messages::explained_export_means();
+        let (what, todo) = if self.may_pass() {
+            (
+                messages::explained_export_later_what(),
+                messages::explained_export_later_todo(),
+            )
         } else {
-            [
-                "The collector did not take what was sent.",
-                means,
-                "Send to the collector's address for the signal, with the headers it asks for.",
-            ]
+            (
+                messages::explained_export_refused_what(),
+                messages::explained_export_refused_todo(),
+            )
         };
-        Problem::of(code, said, self)
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 /// A `traceparent` that could not be read.
 impl Explain for TraceparentError {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A traceparent could not be read.",
-            UNREAD,
-            "Send a traceparent as W3C Trace Context writes one.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_traceparent_what(),
+            &messages::explained_traceparent_means(),
+            &messages::explained_traceparent_todo(),
+        )
+        .detailed(self)
     }
 }
 
 /// A `tracestate` that could not be read.
 impl Explain for TraceStateError {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A tracestate could not be read.",
-            "The trace is carried on without what the services before kept of their own.",
-            "Send a tracestate as W3C Trace Context writes one.",
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_tracestate_what(),
+            &messages::explained_tracestate_means(),
+            &messages::explained_tracestate_todo(),
+        )
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_http::UnansweredKind;
+    use lunarlight_said::{Message, Said, Says as _};
 
     use super::*;
     use crate::export::Signal;
+
+    /// What it means that a trace context was not read: the request is traced
+    /// all the same, as the first span of a trace of its own.
+    const UNREAD: &str = "The request is traced as the first span of a trace of its own.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -83,21 +85,26 @@ mod tests {
             records: 2,
         };
         let problems = [
-            (busy.explain(FAILED), busy.to_string()),
-            (refused.explain(FAILED), refused.to_string()),
+            (busy.explain(FAILED), Message::of(&busy)),
+            (refused.explain(FAILED), Message::of(&refused)),
             (
                 TraceparentError::Malformed.explain(FAILED),
-                TraceparentError::Malformed.to_string(),
+                Message::of(&TraceparentError::Malformed),
             ),
             (
                 TraceStateError::Key.explain(FAILED),
-                TraceStateError::Key.to_string(),
+                Message::of(&TraceStateError::Key),
             ),
         ];
         for (problem, detail) in problems {
             assert_eq!(problem.code(), FAILED);
             assert!(!problem.what().is_empty() && !problem.todo().is_empty());
-            assert_eq!(problem.detail(), Some(detail.as_str()));
+            assert_eq!(problem.detail(), Some(detail.english()));
+            assert!(problem.said().is_some(), "{detail}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(detail.said().json())
+            );
         }
     }
 

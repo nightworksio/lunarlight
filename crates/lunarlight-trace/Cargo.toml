@@ -36,6 +36,8 @@ lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes each trace's and span's id is drawn from.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The collector's address and headers, each of which may carry a
 # credential.
 lunarlight-secret.workspace = true
