@@ -1,11 +1,11 @@
-// Why bytes are not one CBOR item in CTAP2's canonical form, by the name each reason has in every
+// Why bytes are not one CBOR item in deterministic form, by the name each reason has in every
 // language, and the words the Rust crate says it in.
 
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
-/** Why bytes are not one CBOR item in CTAP2's canonical form. */
+/** Why bytes are not one CBOR item in deterministic form. */
 export type Reason =
     | 'too_long'
     | 'truncated'
@@ -46,7 +46,7 @@ export const KINDS: readonly (readonly [Reason, string])[] = (Object.keys(SAID) 
 );
 
 /**
- * Why bytes are not one CBOR item in CTAP2's canonical form, and the byte, counted from 0, the
+ * Why bytes are not one CBOR item in deterministic form, and the byte, counted from 0, the
  * fault is at. It holds nothing of the bytes, so it may be printed wherever they may not.
  */
 export class CborError extends Error implements Says {

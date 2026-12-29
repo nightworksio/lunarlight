@@ -210,7 +210,7 @@ interface Head {
     readonly end: number;
 }
 
-/** One CBOR item, read in CTAP2's canonical form within `Limits`. */
+/** One CBOR item, read in deterministic form within `Limits`. */
 export class Document {
     readonly #bytes: Uint8Array<ArrayBuffer>;
     readonly #nodes: readonly Node[];
@@ -225,7 +225,7 @@ export class Document {
     /**
      * The one item `bytes` hold, with nothing after it.
      *
-     * @throws {CborError} why the bytes are not one item in canonical form within `limits`
+     * @throws {CborError} why the bytes are not one item in deterministic form within `limits`
      */
     static read(bytes: Uint8Array, limits: Limits = new Limits()): Document {
         const document = Document.readPrefix(bytes, limits);
@@ -239,7 +239,7 @@ export class Document {
      * The item `bytes` begin with, whatever follows it, which `length()` says where it begins.
      * `limits` bounds all of `bytes`, what follows the item among them.
      *
-     * @throws {CborError} why the bytes do not begin with an item in canonical form within `limits`
+     * @throws {CborError} why the bytes do not begin with an item in deterministic form within `limits`
      */
     static readPrefix(given: Uint8Array, limits: Limits = new Limits()): Document {
         if (given.length > limits.mostBytes()) {
