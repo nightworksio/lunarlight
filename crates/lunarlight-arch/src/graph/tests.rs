@@ -236,6 +236,65 @@ fn a_core_crate_may_name_an_adapter_its_row_lists_and_no_other() {
     );
 }
 
+fn host(from: &str, to: &str, kind: Kind) -> Violation {
+    Violation::Host {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        kind,
+    }
+}
+
+/// SPEC 2.2: the opener starts a process, so no core crate names it. No
+/// runtime rule sees it, since it reaches none, so the host rule alone
+/// holds it, and the crates of the kit that bind tokio with it.
+#[test]
+fn a_core_crate_names_a_host_crate_only_for_its_tests() {
+    let hosts = [
+        "lunarlight-open",
+        "lunarlight-native",
+        "lunarlight-stop-tokio",
+        "lunarlight-mcp-tokio",
+        "lunarlight-trace-grpc",
+    ];
+    for from in ["lunarlight-queue", "lunarlight-moth", "lunarlight-moth-sql"] {
+        for to in hosts {
+            let workspace = with(from, dependency(to, Kind::Dev));
+            assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
+            for kind in [Kind::Normal, Kind::Build] {
+                let workspace = with(from, dependency(to, kind));
+                assert_eq!(
+                    violations(&TABLE, &workspace),
+                    [host(from, to, kind)],
+                    "{from} -> {to} as {kind}"
+                );
+            }
+        }
+    }
+    let optional = Dependency {
+        optional: true,
+        ..dependency("lunarlight-open", Kind::Normal)
+    };
+    assert_eq!(
+        violations(&TABLE, &with("lunarlight-moth", optional)),
+        [host("lunarlight-moth", "lunarlight-open", Kind::Normal)],
+        "behind a feature it is still carried by whoever turns the feature on"
+    );
+}
+
+#[test]
+fn an_adapter_and_a_host_may_name_a_host_crate() {
+    for (from, to) in [
+        ("lunarlight-egress-tokio", "lunarlight-native"),
+        ("lunarlight-mcp-tokio", "lunarlight-stop-tokio"),
+        ("lunarlight-trace-grpc", "lunarlight-native"),
+        ("lunarlight-moth-tokio", "lunarlight-stop-tokio"),
+        ("lunarlight", "lunarlight-open"),
+    ] {
+        let workspace = with(from, dependency(to, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
+    }
+}
+
 #[test]
 fn an_adapter_and_a_host_may_name_an_adapter() {
     for (from, to) in [
@@ -576,6 +635,14 @@ fn each_violation_of_the_layers_names_its_crates_and_the_fix() {
             "lunarlight-a is a core crate and names lunarlight-b, an adapter, as a normal dependency; take the port and let the caller hand over the adapter, or list it in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
         ),
         (
+            Violation::Host {
+                from: from(),
+                to: to(),
+                kind: Kind::Build,
+            },
+            "lunarlight-a is a core crate and names lunarlight-b, a host crate, as a build-dependency; leave the host to whoever runs lunarlight-a, and take what lunarlight-a needs of it as a port",
+        ),
+        (
             Violation::Framework {
                 from: from(),
                 to: to(),
@@ -739,16 +806,18 @@ fn members(table: &Table<Tier>, edges: &[(&str, Dependency)]) -> Workspace {
 }
 
 /// A table of another workspace with a port, its adapter, two engines over
-/// the port, one of whose rows lists the adapter, and a host crate.
+/// the port, one of whose rows lists the adapter and a host crate below
+/// it, and that host crate and one above.
 const PORTED: Table<Tier> = Table {
     rows: &[
         Row::new("port", Tier::Model, Role::Core),
         Row::new("port-impl", Tier::Model, Role::Adapter { of: "port" }),
         Row::new("engine", Tier::Work, Role::Core),
         Row {
-            adapters: &["port-impl"],
+            adapters: &["port-impl", "opener"],
             ..Row::new("engine-listed", Tier::Work, Role::Core)
         },
+        Row::new("opener", Tier::Model, Role::Host),
         Row::new("cli", Tier::Binary, Role::Host),
     ],
     file: "crates/arch/src/ported.rs",
@@ -787,6 +856,22 @@ fn another_workspace_lists_the_adapters_of_a_core_crate_in_its_own_rows() {
     assert_eq!(judged("engine", Kind::Dev), []);
     assert_eq!(judged("engine-listed", Kind::Normal), []);
     assert_eq!(judged("cli", Kind::Normal), []);
+}
+
+#[test]
+fn a_row_lists_no_host_crate_into_a_core_crate_s_reach() {
+    for from in ["engine", "engine-listed"] {
+        let workspace = members(&PORTED, &[(from, dependency("opener", Kind::Normal))]);
+        assert_eq!(
+            violations(&PORTED, &workspace),
+            [host(from, "opener", Kind::Normal)],
+            "{from}"
+        );
+        let tested = members(&PORTED, &[(from, dependency("opener", Kind::Dev))]);
+        assert_eq!(violations(&PORTED, &tested), [], "{from}");
+    }
+    let hosted = members(&PORTED, &[("cli", dependency("opener", Kind::Normal))]);
+    assert_eq!(violations(&PORTED, &hosted), []);
 }
 
 #[test]

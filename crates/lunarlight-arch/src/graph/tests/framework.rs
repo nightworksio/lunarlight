@@ -67,11 +67,29 @@ fn nothing_outside_a_framework_names_a_crate_of_it() {
 fn a_framework_names_what_is_below_it_and_its_own_lower_crates() {
     let workspace = framed(&[
         ("frame", dependency("model", Kind::Normal)),
-        ("frame", dependency("work", Kind::Normal)),
+        ("frame", dependency("kept", Kind::Normal)),
+        ("frame", dependency("work", Kind::Dev)),
         ("frame-host", dependency("frame", Kind::Normal)),
         ("frame-host", dependency("model", Kind::Normal)),
+        ("frame-host", dependency("work", Kind::Normal)),
     ]);
     assert_eq!(violations(&FRAMED, &workspace), []);
+}
+
+#[test]
+fn a_core_crate_of_a_framework_names_a_host_below_it_for_its_tests_alone() {
+    for kind in [Kind::Normal, Kind::Build] {
+        let workspace = framed(&[("frame", dependency("work", kind))]);
+        assert_eq!(
+            violations(&FRAMED, &workspace),
+            [Violation::Host {
+                from: "frame".to_owned(),
+                to: "work".to_owned(),
+                kind,
+            }],
+            "{kind}"
+        );
+    }
 }
 
 #[test]

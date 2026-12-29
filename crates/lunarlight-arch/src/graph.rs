@@ -2,7 +2,8 @@
 //!
 //! [`violations`] names every edge the layers of a [`Table`] refuse, every
 //! crate of a framework that a crate outside it names, every adapter a core
-//! crate names for more than its tests, every runtime a core crate reaches,
+//! crate names for more than its tests, every host crate a core crate names
+//! for more than its tests, every runtime a core crate reaches,
 //! every outside crate a core crate names that its layer does not list,
 //! every outside crate a crate names that its own row does not list, every
 //! refused crate a crate names, every dev-only crate that is shipped, every
@@ -61,6 +62,15 @@ pub enum Violation {
         kind: Kind,
         /// The file the table is written in.
         table: &'static str,
+    },
+    /// A core crate naming a host crate as anything but a dev-dependency.
+    Host {
+        /// The core crate.
+        from: String,
+        /// The host crate.
+        to: String,
+        /// How it names it.
+        kind: Kind,
     },
     /// A crate outside the framework naming a crate of it, which no kind of
     /// dependency may.
@@ -184,6 +194,10 @@ impl fmt::Display for Violation {
             } => write!(
                 f,
                 "{from} is a core crate and names {to}, an adapter, as {kind}; take the port and let the caller hand over the adapter, or list it in the row of {from} in {table}"
+            ),
+            Self::Host { from, to, kind } => write!(
+                f,
+                "{from} is a core crate and names {to}, a host crate, as {kind}; leave the host to whoever runs {from}, and take what {from} needs of it as a port"
             ),
             Self::Framework { from, to } => write!(
                 f,
@@ -395,7 +409,8 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     })
 }
 
-/// The rule for an edge the layers allow from a core crate to an adapter.
+/// The rule for an edge the layers allow from a core crate to an adapter or
+/// a host crate.
 ///
 /// A core crate takes a port, and whoever calls it chooses what carries the
 /// port out and hands it over. One that names an adapter for more than its
@@ -404,17 +419,29 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
 /// its row lists the adapter. An adapter naming the crate it adapts, or the
 /// glue it shares with another, is no core crate's edge, and keeps to the
 /// layers alone.
+///
+/// A host crate starts a process, binds a runtime or runs on one host, so a
+/// core crate that names one is no longer a crate every host can take, and
+/// for one like the opener no runtime rule would see it. No row may list
+/// one; only a core crate's tests may name it.
 fn adapted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Option<Violation> {
-    let named = from.role == Role::Core
-        && matches!(to.role, Role::Adapter { .. })
-        && dependency.kind != Kind::Dev
-        && !from.adapters.contains(&to.name);
-    named.then(|| Violation::Adapter {
-        from: from.name.to_owned(),
-        to: to.name.to_owned(),
-        kind: dependency.kind,
-        table: table.file,
-    })
+    if from.role != Role::Core || dependency.kind == Kind::Dev {
+        return None;
+    }
+    match to.role {
+        Role::Adapter { .. } if !from.adapters.contains(&to.name) => Some(Violation::Adapter {
+            from: from.name.to_owned(),
+            to: to.name.to_owned(),
+            kind: dependency.kind,
+            table: table.file,
+        }),
+        Role::Host => Some(Violation::Host {
+            from: from.name.to_owned(),
+            to: to.name.to_owned(),
+            kind: dependency.kind,
+        }),
+        Role::Core | Role::Adapter { .. } | Role::Tooling => None,
+    }
 }
 
 /// Whether the table lists `to` as a crate of its own layer `from` may
