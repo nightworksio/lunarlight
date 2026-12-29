@@ -572,3 +572,15 @@ twins and its docs, as a pull request of its own or a stack of them.
       reads `?` as a character, and a walk passes over a directory that leads
       to no path a glob matches. Rust, TypeScript and the PHP extension, with
       vectors.
+- [ ] **P9.255 `chat`: until when a Discord bot is timed out.** (agent:
+      `lunarlight-extractor`, S) A bot's permissions and its standing say
+      that a timeout holds it back, and until when, so that a permission
+      missing for the while is told from one never granted. Nothing is said
+      of the server's owner or an administrator, whom none holds back. Rust,
+      with vectors.
+- [ ] **P9.256 `chat`: a message gone with what it was in is deleted.**
+      (agent: `lunarlight-extractor`, S) A deletion is done where a Discord
+      channel or a Teams conversation is not there, and where Matrix leaves
+      a `404` to say so. A Discord webhook that is gone leaves what it
+      posted, and a Discord or Matrix `404` with no code of the vendor's is
+      not its word, so each is a refusal. Rust, with vectors.
