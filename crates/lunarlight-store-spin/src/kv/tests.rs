@@ -15,8 +15,8 @@ use super::*;
 type Other = Box<dyn Fn(&Memory) + Send>;
 
 /// A store in memory that does what Spin's built-in store does: a row that was
-/// absent when it was held is written whatever is there by then, and a count stops
-/// the host where the row holds anything but eight bytes.
+/// absent when it was held is written whatever is there by then, and a count fails
+/// where the row holds anything but eight bytes, which the crate never asks for.
 struct Memory {
     rows: Mutex<BTreeMap<String, Vec<u8>>>,
     /// What a count of nothing leaves in a row that was not there, where it leaves
@@ -149,7 +149,7 @@ impl Bucket for &Memory {
         {
             let mut rows = self.rows.lock().unwrap();
             match (rows.get(name), &self.begins) {
-                (Some(there), _) => assert_eq!(there.len(), 8, "the host stops at {name}"),
+                (Some(there), _) => assert_eq!(there.len(), 8, "the host counts at {name}"),
                 (None, Some(begins)) => drop(rows.insert(name.to_owned(), begins.clone())),
                 (None, None) => {}
             }
@@ -463,7 +463,7 @@ fn a_value_whose_row_is_gone_is_refused() {
     assert_eq!(memory.called("get") - before, 8);
 }
 
-/// The host would stop if it were asked to count at such a row.
+/// The host would fail a count at such a row, in words of its own.
 #[test]
 fn a_row_of_another_under_the_name_of_a_key_is_refused_before_the_host_counts() {
     let memory = Memory::default();
