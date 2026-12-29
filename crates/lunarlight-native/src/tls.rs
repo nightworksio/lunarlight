@@ -37,9 +37,11 @@ pub struct Accepting<'a> {
     pub roots: Option<Roots<'a>>,
     /// The certificates accepted, each by its [`pin`], in place of any an
     /// authority signed. A pin trusts no root, so where there are pins the
-    /// roots are not asked. An empty list accepts no certificate at all: a
-    /// list that came out empty is a mistake, and reading it as no pins
-    /// would trust every authority there is.
+    /// roots are not asked. A pinned certificate is taken whatever name it
+    /// is for and whatever its dates say, past its end too: the pin names
+    /// the one certificate, and its owner rotates it. An empty list accepts
+    /// no certificate at all: a list that came out empty is a mistake, and
+    /// reading it as no pins would trust every authority there is.
     pub pins: Option<Vec<[u8; PIN]>>,
     /// The certificate shown to a service that asks who connects.
     pub identity: Option<Identity<'a>>,
