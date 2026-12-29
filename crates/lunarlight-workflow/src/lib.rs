@@ -242,11 +242,14 @@ pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};
 pub use instances::{DynInstances, InstanceError, InstanceErrorKind, Instances, Started, Status};
 pub use journal::{DynJournal, Journal, Work};
 pub use lunarlight_backoff::Backoff;
+/// Why a workflow's name, an instance's id or a step's name was refused:
+/// `lunarlight-named`'s, which every component holds a name it keeps to,
+/// so a caller names it from the crate it configures.
+pub use lunarlight_named::HeldKind;
 pub use lunarlight_pace::Failure;
 pub use lunarlight_store::{Record, Unfit};
 pub use name::{
-    InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, MisnamedKind,
-    WorkflowName,
+    InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, WorkflowName,
 };
 pub use steps::{Attempt, Steps};
 pub use stop::{Stop, StopKind};

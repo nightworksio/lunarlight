@@ -33,12 +33,12 @@ message = "{$name} is leeg"
 state = "reviewed"
 source = "4e002d0df79908a2"
 
-[misnamed.long]
+[misnamed.too_long]
 message = "{$name} is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "47ebf058baa64312"
 
-[misnamed.byte]
+[misnamed.character]
 message = "{$name} bevat op plaats {$at :integer useGrouping=never} een byte die niet mag"
 state = "reviewed"
 source = "6cf6eafb78ab8cfa"
