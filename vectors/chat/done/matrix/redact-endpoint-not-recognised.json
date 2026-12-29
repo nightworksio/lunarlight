@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "done/matrix/redact-endpoint-not-recognised",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "delete",
+    "status": 404,
+    "headers": [],
+    "body": "{\"errcode\":\"M_UNRECOGNIZED\",\"error\":\"Unrecognized request\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 404,
+    "code": "M_UNRECOGNIZED",
+    "message": "Unrecognized request"
+  }
+}

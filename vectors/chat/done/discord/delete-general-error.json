@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "done/discord/delete-general-error",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "delete",
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\":\"404: Not Found\",\"code\":0}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 404,
+    "code": "0",
+    "message": "404: Not Found"
+  }
+}

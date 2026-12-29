@@ -14,9 +14,6 @@
     "body": "{\"message\":\"Unknown Channel\",\"code\":10003}"
   },
   "expect": {
-    "error": "gone",
-    "status": 404,
-    "code": "10003",
-    "message": "Unknown Channel"
+    "ok": {}
   }
 }

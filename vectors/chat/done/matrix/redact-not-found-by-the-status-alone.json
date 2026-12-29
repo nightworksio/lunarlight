@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "done/matrix/redact-not-found-by-the-status-alone",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "delete",
+    "status": 404,
+    "headers": [],
+    "body": "{\"errcode\":\"M_UNKNOWN\",\"error\":\"No such event.\"}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

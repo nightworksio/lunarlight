@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "done/teams/bot-delete-not-in-the-conversation",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "act": "delete",
+    "status": 403,
+    "headers": [],
+    "body": "{\"error\":{\"code\":\"BotNotInConversationRoster\",\"message\":\"The bot is not part of the conversation roster.\"}}"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 403,
+    "code": "BotNotInConversationRoster",
+    "message": "The bot is not part of the conversation roster."
+  }
+}

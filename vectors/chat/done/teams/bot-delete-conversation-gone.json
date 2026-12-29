@@ -14,9 +14,6 @@
     "body": "{\"error\":{\"code\":\"ConversationNotFound\",\"message\":\"Conversation not found.\"}}"
   },
   "expect": {
-    "error": "gone",
-    "status": 404,
-    "code": "ConversationNotFound",
-    "message": "Conversation not found."
+    "ok": {}
   }
 }
