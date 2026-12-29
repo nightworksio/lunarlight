@@ -35,14 +35,11 @@
 use std::ops::Range;
 
 use lunarlight_lines::{Ends, split};
-use saphyr_parser::{Event, Parser, ScalarStyle};
+use saphyr_parser::Event;
 
-use super::{
-    Scalar, after_dash, after_line, column, index, line_end, opening, opens_flow, same, scalar_end,
-    spell, unindented,
-};
-use crate::offsets::Offsets;
-use crate::read::{blanks, own};
+use super::events::{Read, but, events, holds};
+use super::{Scalar, after_line, column, index, line_end, opening, spell};
+use crate::read::blanks;
 use crate::{Error, Kind, Options, read};
 
 /// `text` with `value` added as an item after the last of the sequence at
@@ -134,11 +131,7 @@ pub fn remove_at(
     let written = list
         .without(index)
         .map(|cuts| applied(text, &cuts))
-        .filter(|written| {
-            let new = events(written);
-            let kept = old.iter().take(item.start).chain(old.iter().skip(item.end));
-            said(&new).eq(kept.map(|read| &read.event))
-        })
+        .filter(|written| but(&old, &events(written), item, |fresh| fresh.is_empty()))
         .ok_or_else(|| list.refused(Kind::Layout))?;
     read(&written, options)?;
     Ok(written)
@@ -169,17 +162,9 @@ fn added(
         .map(|cuts| applied(text, &cuts))
         .filter(|written| {
             let new = events(written);
-            let new_item = new.get(at).is_some_and(|read| {
-                matches!(&read.event, Event::Scalar(said, style, 0, None)
-                    if same(said, *style, value, options.quoting))
-            });
-            let others = || {
-                let after = new.iter().skip(at.saturating_add(1));
-                new.iter().take(at).chain(after).map(|read| &read.event)
-            };
-            new_item
-                .then(others)
-                .is_some_and(|others| said(&old).eq(others))
+            but(&old, &new, &(at..at), |fresh| {
+                holds(fresh, value, options.quoting)
+            })
         })
         .ok_or_else(|| list.refused(Kind::Layout))?;
     read(&written, options)?;
@@ -200,80 +185,6 @@ fn applied(text: &str, cuts: &[Cut]) -> String {
     }
     written.push_str(text.get(from..).unwrap_or_default());
     written
-}
-
-/// An event of the parser, and where it is.
-struct Read<'t> {
-    event: Event<'t>,
-    start: usize,
-    /// Where what the text says up to and with the event ends: past the
-    /// last scalar, alias, `-` of an item written as nothing, or bracket.
-    last: usize,
-    /// The same, past the blank lines a block scalar may read as its own.
-    tail: usize,
-}
-
-/// What holds the value that is read next.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Holder {
-    Sequence,
-    Mapping,
-    /// A collection in brackets.
-    Flow,
-}
-
-/// The events of `text`, up to what the parser refuses.
-fn events(text: &str) -> Vec<Read<'_>> {
-    let offsets = Offsets::new(text);
-    let mut open: Vec<Holder> = Vec::new();
-    let (mut last, mut tail) = (0, 0);
-    Parser::new_from_str(text)
-        .map_while(Result::ok)
-        .map(|(event, span)| {
-            let start = offsets.byte(span.start.index());
-            let end = offsets.byte(span.end.index());
-            let reach = match &event {
-                Event::Scalar(said, ScalarStyle::Plain, 0, None) if said.is_empty() => {
-                    // Written as nothing, it is as long as the `-` it follows.
-                    (open.last() == Some(&Holder::Sequence)).then(|| {
-                        let dash = after_dash(text, start).unwrap_or(start);
-                        (dash, dash)
-                    })
-                }
-                Event::Scalar(_, style, ..) => {
-                    Some((scalar_end(text, start, end, *style), unindented(text, end)))
-                }
-                Event::Alias(_) => Some((end, end)),
-                Event::SequenceStart(..) | Event::MappingStart(..) => {
-                    let flow = opens_flow(text, start, end);
-                    open.push(match &event {
-                        _ if flow => Holder::Flow,
-                        Event::SequenceStart(..) => Holder::Sequence,
-                        _ => Holder::Mapping,
-                    });
-                    let bracket = own(text, start).saturating_add(1);
-                    flow.then_some((bracket, bracket))
-                }
-                Event::SequenceEnd | Event::MappingEnd => {
-                    let bracket = start.saturating_add(1);
-                    (open.pop() == Some(Holder::Flow)).then_some((bracket, bracket))
-                }
-                _ => None,
-            };
-            (last, tail) = reach.unwrap_or((last, tail));
-            Read {
-                event,
-                start,
-                last,
-                tail,
-            }
-        })
-        .collect()
-}
-
-/// What each of `events` says, wherever it is.
-fn said<'e, 't>(events: &'e [Read<'t>]) -> impl Iterator<Item = &'e Event<'t>> {
-    events.iter().map(|read| &read.event)
 }
 
 /// Whether `event` is a value that has an anchor.

@@ -12,6 +12,9 @@
 //! at the mapping's indentation. Either reads the text with [`read`] first,
 //! so what the reader refuses is refused here, and reads the text it
 //! writes again, so an edit that would pass the bounds is refused too.
+//! That text is handed back only where it says what the old one did but
+//! for the value set and the keys added: where it would say anything else,
+//! the edit is refused as [`Kind::Layout`].
 //!
 //! [`push`], [`insert_at`] and [`remove_at`] add an item to a sequence and
 //! take one out.
@@ -57,13 +60,15 @@ use lunarlight_lines::{Ends, first_end};
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
-use crate::offsets::Offsets;
 use crate::read::{held, own};
 use crate::{Error, Kind, Options, Quoting, read};
 
 mod block;
+mod events;
 mod items;
 mod spell;
+
+use events::{Read, but, events, holds, keyed};
 
 pub use items::{insert_at, push, remove_at};
 
@@ -115,6 +120,8 @@ impl std::fmt::Debug for Scalar<'_> {
 /// [`Kind::Shared`] where it reaches its value through an alias or an
 /// anchor, which would change other values with it. The bounds of
 /// `options` over the text that would be written, as [`read`] refuses it.
+/// [`Kind::Layout`] where the text that would be written says anything else
+/// but the new value, at the old value.
 pub fn set(
     text: &str,
     path: &[&str],
@@ -136,7 +143,8 @@ pub fn set(
 /// `{a: 1}`, and [`Kind::NoPath`] where an index is not there: no item is
 /// added to a sequence. [`Kind::TooDeep`] where the path has more steps
 /// than the depth of `options`, before anything is written, at the end of
-/// the mapping the keys would be added to.
+/// the mapping the keys would be added to. [`Kind::Layout`] there where the
+/// text that would be written says anything else but the keys added.
 pub fn put(
     text: &str,
     path: &[&str],
@@ -153,27 +161,36 @@ fn edit(
     options: &Options,
     adds: bool,
 ) -> Result<String, Error> {
-    let written = match read(text, options) {
-        Err(error) if adds && error.reason() == Kind::Empty && !path.is_empty() => {
-            let place = Place {
-                column: 0,
-                step: STEP,
-                end: text.len(),
-            };
-            within(text, path, &place, options)?;
-            added(text, &place, path, value, options)
-        }
+    let document = match read(text, options) {
+        Ok(_) => true,
+        Err(error) if adds && error.reason() == Kind::Empty && !path.is_empty() => false,
         Err(error) => return Err(error),
-        Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
-            Found::Scalar(scalar) => replaced(text, &scalar, value, options.quoting)?,
+    };
+    let old = events(text);
+    let (written, change) = if document {
+        match walk(text, &old, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
+            Found::Scalar(scalar) => {
+                let written = replaced(text, &scalar, value, options.quoting)?;
+                let change = Change::Scalar {
+                    event: scalar.event,
+                    at: scalar.start,
+                };
+                (written, change)
+            }
             Found::Missing {
                 depth,
+                close,
                 place: Some(place),
                 ..
             } if adds => {
                 within(text, path, &place, options)?;
                 let rest = path.get(depth..).unwrap_or_default();
-                added(text, &place, rest, value, options)
+                let change = Change::Keys {
+                    before: close,
+                    depth,
+                    at: place.end,
+                };
+                (added(text, &place, rest, value, options), change)
             }
             Found::Missing {
                 place: None,
@@ -182,10 +199,92 @@ fn edit(
                 ..
             } if adds => return Err(Error::new(Kind::Flow, text, at)),
             Found::Missing { at, .. } => return Err(Error::new(Kind::NoPath, text, at)),
-        },
+        }
+    } else {
+        let place = Place {
+            column: 0,
+            step: STEP,
+            end: text.len(),
+        };
+        within(text, path, &place, options)?;
+        (added(text, &place, path, value, options), Change::Document)
     };
     read(&written, options)?;
-    Ok(written)
+    checked(text, &old, written, &change, path, value, options.quoting)
+}
+
+/// What an edit writes in place of the events of a text.
+enum Change {
+    /// A scalar, at the event `event`, which starts at byte `at`.
+    Scalar { event: usize, at: usize },
+    /// The keys of the path from step `depth` on, added before the event
+    /// `before`, the end of the mapping they go in, after byte `at`.
+    Keys {
+        before: usize,
+        depth: usize,
+        at: usize,
+    },
+    /// The keys of the path, as the mapping of a text that holds no
+    /// document.
+    Document,
+}
+
+/// `written`, where its events say what `old`, the events of `text`, did
+/// but for what `change` writes of `path` and `value`.
+///
+/// # Errors
+///
+/// [`Kind::Layout`] where they say anything else, at the value set, after
+/// the mapping keys are added to, or at the end of a text that holds no
+/// document.
+fn checked(
+    text: &str,
+    old: &[Read<'_>],
+    written: String,
+    change: &Change,
+    path: &[&str],
+    value: Scalar<'_>,
+    quoting: Quoting,
+) -> Result<String, Error> {
+    let (kept, at) = {
+        let new = events(&written);
+        match *change {
+            Change::Scalar { event, at } => {
+                let range = event..event.saturating_add(1);
+                let kept = but(old, &new, &range, |fresh| holds(fresh, value, quoting));
+                (kept, at)
+            }
+            Change::Keys { before, depth, at } => {
+                let rest = path.get(depth..).unwrap_or_default();
+                let kept = but(old, &new, &(before..before), |fresh| {
+                    keyed(fresh, rest, value, quoting)
+                });
+                (kept, at)
+            }
+            Change::Document => {
+                // The document goes before the end of the stream.
+                let end = old.len().saturating_sub(1);
+                let kept = but(old, &new, &(end..end), |fresh| {
+                    matches!(
+                        fresh,
+                        [
+                            Read { event: Event::DocumentStart(_), .. },
+                            Read { event: Event::MappingStart(0, None), .. },
+                            keys @ ..,
+                            Read { event: Event::MappingEnd, .. },
+                            Read { event: Event::DocumentEnd, .. },
+                        ] if keyed(keys, path, value, quoting)
+                    )
+                });
+                (kept, text.len())
+            }
+        }
+    };
+    if kept {
+        Ok(written)
+    } else {
+        Err(Error::new(Kind::Layout, text, at))
+    }
 }
 
 /// Refuses the keys of `path` added at `place` where the text would then
@@ -217,6 +316,8 @@ enum Found {
     Missing {
         /// Where the collection starts.
         at: usize,
+        /// The event of its end.
+        close: usize,
         /// How many steps of the path name values that are there.
         depth: usize,
         /// Whether the collection is a mapping, which is missing a key.
@@ -229,6 +330,8 @@ enum Found {
 
 /// The scalar a path names.
 struct Target {
+    /// Its event.
+    event: usize,
     /// Where its bytes start and end. A block scalar ends with its last
     /// line that holds anything, so the blank lines after it stay.
     start: usize,
@@ -281,26 +384,22 @@ struct Frame {
     end: usize,
 }
 
-/// What a path names in `text`, which [`read`] reads. An error is its
-/// kind and the byte it is at.
-fn walk(text: &str, path: &[&str]) -> Result<Found, (Kind, usize)> {
+/// What a path names in `text`, which [`read`] reads and whose events are
+/// `events`. An error is its kind and the byte it is at.
+fn walk(text: &str, events: &[Read<'_>], path: &[&str]) -> Result<Found, (Kind, usize)> {
     let mut walker = Walker {
         text,
         path,
-        offsets: Offsets::new(text),
         open: Vec::new(),
         step: None,
     };
     // The document's own value is on the path, so the walk ends at the
     // value the path names, or at a collection on the path that closes
     // without the next step: a text that reads has one or the other.
-    Parser::new_from_str(text)
-        .map_while(Result::ok)
-        .find_map(|(event, span)| {
-            let start = walker.offsets.byte(span.start.index());
-            let end = walker.offsets.byte(span.end.index());
-            walker.take(event, start, end)
-        })
+    events
+        .iter()
+        .enumerate()
+        .find_map(|(number, read)| walker.take(&read.event, number, read.start, read.end))
         .unwrap_or(Err((Kind::NoPath, 0)))
 }
 
@@ -308,7 +407,6 @@ fn walk(text: &str, path: &[&str]) -> Result<Found, (Kind, usize)> {
 struct Walker<'t, 'p> {
     text: &'t str,
     path: &'p [&'p str],
-    offsets: Offsets,
     open: Vec<Frame>,
     /// How far the text indents a block mapping within another, once a
     /// mapping has shown it.
@@ -316,20 +414,21 @@ struct Walker<'t, 'p> {
 }
 
 impl Walker<'_, '_> {
-    /// Takes in one event, from `start` to `end`: what the path names, once
-    /// it is found.
+    /// Takes in one event, the `number`th, from `start` to `end`: what the
+    /// path names, once it is found.
     fn take(
         &mut self,
-        event: Event<'_>,
+        event: &Event<'_>,
+        number: usize,
         start: usize,
         end: usize,
     ) -> Option<Result<Found, (Kind, usize)>> {
         match event {
             Event::Scalar(name, ..) if awaits_key(&self.open) => {
-                self.key(name.into_owned());
+                self.key(name.to_string());
                 None
             }
-            Event::Scalar(said, style, anchor, tag) => {
+            &Event::Scalar(ref said, style, anchor, ref tag) => {
                 let (depth, flow) = slot(&mut self.open, self.path);
                 let Some(depth) = depth else {
                     let last = self.last(start, end);
@@ -349,8 +448,9 @@ impl Walker<'_, '_> {
                     Some(_) => dash(self.text, start),
                     None => None,
                 };
-                let text = said.into_owned();
+                let text = said.to_string();
                 let target = Target {
+                    event: number,
                     start,
                     end,
                     style,
@@ -369,11 +469,11 @@ impl Walker<'_, '_> {
                 ended(&mut self.open, end);
                 None
             }
-            Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
+            &(Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _)) => {
                 let mapping = matches!(event, Event::MappingStart(..));
                 self.opened(mapping, anchor, start, end).err().map(Err)
             }
-            Event::SequenceEnd | Event::MappingEnd => self.closed(end).map(Ok),
+            Event::SequenceEnd | Event::MappingEnd => self.closed(number, end).map(Ok),
             Event::StreamStart
             | Event::StreamEnd
             | Event::DocumentStart(_)
@@ -457,10 +557,10 @@ impl Walker<'_, '_> {
         Ok(())
     }
 
-    /// The innermost collection closes, its event ending at `end`: what
-    /// the path names, where it is a collection on the path that does not
-    /// have the next step.
-    fn closed(&mut self, end: usize) -> Option<Found> {
+    /// The innermost collection closes, its event the `number`th and ending
+    /// at `end`: what the path names, where it is a collection on the path
+    /// that does not have the next step.
+    fn closed(&mut self, number: usize, end: usize) -> Option<Found> {
         let closed = self.open.pop()?;
         let last = if closed.flow { end } else { closed.end };
         // A collection on the path that has the next step never closes:
@@ -474,6 +574,7 @@ impl Walker<'_, '_> {
             });
             return Some(Found::Missing {
                 at: closed.at,
+                close: number,
                 depth,
                 mapping: closed.mapping,
                 place,
