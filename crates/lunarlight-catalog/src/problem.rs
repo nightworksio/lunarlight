@@ -6,7 +6,8 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::{Error, ErrorKind, messages};
 
 /// What the reader of TOML says of a file that is none, and what is wrong
-/// with one that is, with the file, the line and the key as the detail.
+/// with one that is, with the file and the line as the detail: the key is
+/// one the file's author wrote, and a problem goes to whoever called.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
@@ -93,7 +94,7 @@ mod tests {
                 "A file of the message catalog holds more messages than are read.",
                 "Nothing in the file was read.",
                 SPLIT,
-                "en.toml:1: a: it holds more than 0 messages",
+                "en.toml:1: it holds more than 0 messages",
             ]
         );
         assert_eq!(
@@ -105,15 +106,12 @@ mod tests {
                 "A file of the message catalog is not written as one is.",
                 "Nothing in the file was read.",
                 REPAIR,
-                "en.toml:3: a.message: the value is of another type than its key takes",
+                "en.toml:3: the value is of another type than its key takes",
             ]
         );
         let [what, means, _, detail] = said(&[("catalog.toml", "prefix = \n")], limits);
         assert_eq!(what, "The file is not TOML as this application reads it.");
         assert_eq!(means, "Nothing in the file was read.");
-        assert_eq!(
-            detail,
-            "catalog.toml:1: prefix: it is not read as TOML (toml)"
-        );
+        assert_eq!(detail, "catalog.toml:1: it is not read as TOML (toml)");
     }
 }

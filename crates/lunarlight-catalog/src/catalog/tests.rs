@@ -7,7 +7,7 @@ const ONE: (&str, &str) = (SOURCE, "[closed]\nnote = \"n\"\nmessage = \"m\"\n");
 fn refused(files: &[(&str, &str)]) -> String {
     let error = Catalog::read(files.iter().copied(), Limits::new()).unwrap_err();
     assert_eq!(error.kind(), error.reason().name());
-    format!("{} {error}", error.kind())
+    format!("{} {}", error.kind(), error.with_path())
 }
 
 #[test]
@@ -74,10 +74,15 @@ fn an_error_says_the_file_the_line_and_the_key() {
     assert_eq!(error.reason(), ErrorKind::UnknownKey);
     assert_eq!(
         (error.file(), error.line(), error.path()),
-        (SOURCE, Some(4), "closed.stat")
+        (
+            SOURCE,
+            Some(4),
+            ["closed".to_owned(), "stat".to_owned()].as_slice()
+        )
     );
+    assert_eq!(error.to_string(), "en.toml:4: nothing reads this key here");
     assert_eq!(
-        error.to_string(),
+        error.with_path().to_string(),
         "en.toml:4: closed.stat: nothing reads this key here"
     );
 }
