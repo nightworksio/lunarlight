@@ -590,3 +590,59 @@ fn each_exdate_is_a_step_and_past_the_last_none_of_its_recurrence_is_answered() 
     assert_eq!(answered(9_450), (2, false));
     assert_eq!(answered(9_451), (0, true));
 }
+
+#[test]
+fn the_overrides_of_a_uid_are_found_once_however_many_events_share_it() {
+    let mut lines = Vec::new();
+    for summary in ["m", "o"] {
+        for _ in 0..200 {
+            lines.extend(["BEGIN:VEVENT", "UID:a", "DTSTAMP:20260101T000000Z"]);
+            lines.push(if summary == "m" {
+                "SUMMARY:m"
+            } else {
+                "SUMMARY:o"
+            });
+            if summary == "o" {
+                lines.push("RECURRENCE-ID:20260101T000000Z");
+                lines.push("DTSTART:20260101T010000Z");
+            } else {
+                lines.push("DTSTART:20260101T000000Z");
+            }
+            lines.push("END:VEVENT");
+        }
+    }
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
+    let expansion = calendar(&lines).occurrences(&window, database).unwrap();
+    // Each event once, the overrides with the first of their `UID` alone,
+    // where 200 for each event would be 40,200.
+    assert_eq!(expansion.found, 400);
+    assert_eq!(expansion.occurrences().len(), 400);
+    assert!(!expansion.cut_short());
+}
+
+#[test]
+fn an_event_with_no_uid_is_overridden_by_nothing_and_overrides_nothing() {
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "DTSTAMP:20260101T000000Z",
+        "SUMMARY:m",
+        "DTSTART:20260101T090000Z",
+        "RRULE:FREQ=DAILY;COUNT=2",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "DTSTAMP:20260101T000000Z",
+        "SUMMARY:o",
+        "RECURRENCE-ID:20260102T090000Z",
+        "DTSTART:20260102T120000Z",
+        "END:VEVENT",
+    ]);
+    let found = starts(&calendar, "2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z");
+    assert_eq!(
+        found,
+        [
+            "2026-01-01T09:00:00Z",
+            "2026-01-02T09:00:00Z",
+            "2026-01-02T12:00:00Z"
+        ]
+    );
+}

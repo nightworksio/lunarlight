@@ -78,8 +78,11 @@
 //! toward its `COUNT`. A time named twice is one time. An override, an event
 //! with the `UID` and a `RECURRENCE-ID`, replaces the time it names, and
 //! with `RANGE=THISANDFUTURE` moves every later one by as much as it moves
-//! its own. An occurrence is in a window where it starts before the window
-//! ends and ends after it starts, or takes no time at its start or after.
+//! its own. Where the file has several events of its `UID`, it is the first's
+//! override and answered once; an event with no `UID` overrides nothing
+//! and nothing overrides it. An occurrence is in a window where it starts
+//! before the window ends and ends after it starts, or takes no time at its
+//! start or after.
 //!
 //! The work is bounded whatever a file says. A rule names no time before
 //! the earliest that can reach the window, and none after the window: one
