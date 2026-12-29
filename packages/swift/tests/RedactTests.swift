@@ -321,6 +321,16 @@ final class RedactTests: XCTestCase {
     func testASecretIsSpelledAsOneSpellingAsked() throws {
         XCTAssertEqual(try Secret("a b").spelled("base64").expose(), "YSBi")
         XCTAssertThrowsError(try Secret("a b").spelled("url"))
+        // A spelling is made from the secret, so it goes where the secret
+        // may, for as long as it may.
+        let held = try Secret("a b", named: "PIN").only(to: "api.example.com")
+            .expiring(at: Date(timeIntervalSince1970: 1_800_000_000))
+        let spelled = try [held.spelled("url")] + held.spellings(inEitherCase: true)
+        for spelling in spelled {
+            XCTAssertEqual(spelling.name, "PIN")
+            XCTAssertEqual(spelling.bound, held.bound)
+            XCTAssertEqual(spelling.expires, held.expires)
+        }
     }
 
     func testAValueKeepsItsShape() throws {

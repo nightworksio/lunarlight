@@ -110,33 +110,37 @@ public struct Alike: Sendable, CustomStringConvertible {
 
 extension Secret {
     /// The secret in every spelling, as written and as Base64 writes it,
-    /// each text once and each a secret of the same name to hand a
-    /// redactor; each also in lower case and in upper case where
+    /// each text once and each a secret made from this one to hand a
+    /// redactor: of the same name, bound to the same hosts and expiring when
+    /// it does; each also in lower case and in upper case where
     /// `inEitherCase`. A blank value has none. A redactor reads a URL's, a
     /// form's and JSON's escapes itself.
     public func spellings(inEitherCase: Bool = false) throws -> [Secret] {
-        var given = Array(expose().utf8)
-        defer { wipe(&given) }
-        let read = try engine.json { frame in
-            lunarlight_redact_spellings(
-                given, given.count, inEitherCase, &frame.buffer, &frame.failure)
+        let list = try engine.made(freedBy: lunarlight_secret_list_free) { frame in
+            lunarlight_redact_spellings(try frame.lend(credential), inEitherCase, &frame.handle, &frame.failure)
         }
-        return try texts(read).map { Secret($0, named: name) }
+        return try Secret.values(handedOver: list).map(madeFrom)
     }
 
     /// The secret in the spelling `spelling`: `written`, `base64` and the
-    /// other Base64 alphabets the engine knows.
+    /// other Base64 alphabets the engine knows, made from this one as each of
+    /// ``spellings(inEitherCase:)`` is.
     ///
     /// - Throws: ``EngineError`` for a spelling there is not, naming the one
     ///   it most likely meant.
     public func spelled(_ spelling: String) throws -> Secret {
         let wanted = Array(spelling.utf8)
-        var given = Array(expose().utf8)
-        defer { wipe(&given) }
-        let text = try engine.text { frame in
+        let one = try engine.made(freedBy: lunarlight_secret_free) { frame in
             lunarlight_redact_spelled(
-                wanted, wanted.count, given, given.count, &frame.buffer, &frame.failure)
+                wanted, wanted.count, try frame.lend(credential), &frame.handle, &frame.failure)
         }
-        return Secret(text, named: name)
+        return madeFrom(try engine.text(of: one, lunarlight_secret_expose))
+    }
+
+    /// A secret of `value` made from this one: its name, its hosts and when
+    /// it expires.
+    private func madeFrom(_ value: String) -> Secret {
+        let made = derived(value)
+        return expires.map(made.expiring(at:)) ?? made
     }
 }
