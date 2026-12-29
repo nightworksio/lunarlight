@@ -96,7 +96,8 @@ pub struct Results {
 impl Results {
     /// The service a job's variables name: [`RESULTS_URL`] and
     /// [`RUNTIME_TOKEN`], which the runner hands to an action and a step
-    /// passes on to whatever it runs.
+    /// passes on to whatever it runs. The token keeps the name of the
+    /// variable it was read from, which a redaction of it shows.
     ///
     /// # Errors
     ///
@@ -107,7 +108,7 @@ impl Results {
             .get(RESULTS_URL)
             .zip(variables.get(RUNTIME_TOKEN))
             .ok_or_else(|| ResultsError::new(ResultsKind::NotSet))?;
-        Self::new(url, Secret::new(token.to_owned()))
+        Self::new(url, Secret::named(RUNTIME_TOKEN, token.to_owned()))
     }
 
     /// The service at the origin of `url`, asked with `token`.

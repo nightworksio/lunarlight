@@ -220,6 +220,7 @@ fn the_service_is_named_by_the_job_s_variables() {
     .collect();
     let results = Results::from_variables(&variables).unwrap();
     assert_eq!(results.origin(), "https://results.example");
+    assert_eq!(results.token.secret().name(), Some(RUNTIME_TOKEN));
     let unset: Variables = [(RESULTS_URL, "https://results.example/")]
         .into_iter()
         .collect();
