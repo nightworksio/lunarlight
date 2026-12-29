@@ -84,6 +84,16 @@ class TablesTest {
     }
 
     @Test
+    void theEndingsOfACredentialsNameAreTheCrates() {
+        List<String> endings = new ArrayList<>();
+        // The crate writes each with what parts it, `_master_key`, and they are read without.
+        for (String ending : Json.texts(read("lunarlight.redact").get("CREDENTIAL_ENDINGS"))) {
+            endings.add(ending.replace("_", "").toUpperCase(Locale.ROOT));
+        }
+        assertEquals(endings, SettingNames.CREDENTIAL_ENDINGS);
+    }
+
+    @Test
     void theHeadersThatCarryACredentialAreTheCrates() {
         Map<String, @Nullable Object> http =
                 Json.object(read("lunarlight.http").get("WITHHELD"));
