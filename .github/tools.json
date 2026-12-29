@@ -211,9 +211,9 @@
       }
     },
     "wasmtime": {
-      "version": "51.0.1",
+      "version": "52.0.0",
       "url": "https://github.com/bytecodealliance/wasmtime/releases/download/v{version}/wasmtime-v{version}-x86_64-linux.tar.xz",
-      "sha256": "8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8",
+      "sha256": "40b9eea23f28010d0de957433dd90bb55e00f985a130b96eb4c4255c8328dab7",
       "member": "wasmtime-v{version}-x86_64-linux/wasmtime"
     },
     "wac": {
