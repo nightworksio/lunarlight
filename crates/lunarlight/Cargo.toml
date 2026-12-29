@@ -240,7 +240,7 @@ encoding = ["dep:lunarlight-encoding"]
 exposition = ["dep:lunarlight-exposition"]
 facts = ["dep:lunarlight-facts"]
 feed = ["dep:lunarlight-feed"]
-forge = ["dep:lunarlight-forge"]
+forge = ["dep:lunarlight-forge", "lunarlight-doctor?/forge"]
 # With the links to a directory a signed route serves.
 files = ["dep:lunarlight-files", "lunarlight-files/grants"]
 files-std = ["dep:lunarlight-files-std"]
