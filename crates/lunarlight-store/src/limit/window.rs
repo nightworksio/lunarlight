@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_backoff::{at_ms, instant_ms};
+use lunarlight_json::strict::{self, Mark};
 use serde_json::Value;
 
 use super::Judged;
@@ -315,10 +316,14 @@ impl Record for Tally {
     }
 
     fn from_bytes(bytes: &[u8]) -> Result<Self, Unfit> {
-        // The parser's own words may quote what it read, which may be what
-        // another program keeps at the key; they are not passed on.
+        // Read as a bucket is, by `json`'s reader of a stranger's text, so a
+        // member written twice is refused. The parser's own words may quote
+        // what it read, which may be what another program keeps at the key;
+        // they are not passed on.
         let unfit = || Unfit::new(UNTALLIED);
-        let Ok(Value::Object(kept)) = serde_json::from_slice::<Value>(bytes) else {
+        let text = std::str::from_utf8(bytes).map_err(|_| unfit())?;
+        let within = lunarlight_json::Limits::new().bytes(bytes.len());
+        let Ok(Value::Object(kept)) = strict::unique(text, within, Mark::Refused) else {
             return Err(unfit());
         };
         if kept.len() != 3 {

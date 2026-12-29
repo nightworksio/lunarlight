@@ -215,6 +215,10 @@ fn a_tally_is_kept_as_its_json_and_bytes_that_are_none_are_refused_unquoted() {
         br#"{"start_ms":60000,"count":"2","refused":true}"#,
         br#"{"start_ms":60000,"count":2,"refused":1}"#,
         br#"{"start_ms":60000,"count":2,"hunter2":true}"#,
+        // Of two values under one name another reader may keep the first.
+        br#"{"start_ms":60000,"count":2,"count":3}"#,
+        br#"{"start_ms":60000,"count":2,"refused":true,"count":3}"#,
+        b"{\"start_ms\":60000,\"count\":2,\"refused\":true,\"x\":\"\xff\"}",
     ] {
         let refused = Tally::from_bytes(unread).unwrap_err();
         assert_eq!(refused.reason(), UNTALLIED);

@@ -25,7 +25,13 @@ lease = ["dep:lunarlight-clock"]
 # window per subject kept through `Kv`'s conditional write, its time read
 # through the `Clock` port. Off by default, so that a store that limits
 # nothing builds no bucket.
-limit = ["dep:lunarlight-backoff", "dep:lunarlight-clock", "dep:serde_json"]
+limit = [
+  "dep:lunarlight-backoff",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-json",
+  "lunarlight-json?/serde",
+  "dep:serde_json",
+]
 # `Once`, work asked for by a key and done once, its answer kept for whoever
 # asks again: its time read through the `Clock` port, each attempt told from
 # another by what the `Random` port draws, and the caller, the key and the
@@ -67,8 +73,9 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
 # The request a remote database is asked by, and the answer it gives.
 lunarlight-http = { workspace = true, optional = true }
-# A request to a remote database and its answer, read as JSON that names
-# no member twice and within the bounds its terms set.
+# A request to a remote database and its answer, a bucket and a window, as
+# another program may have kept them: read as JSON that names no member
+# twice, and within the bounds each has.
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
