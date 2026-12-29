@@ -138,7 +138,9 @@ export class Php {
     /**
      * Adds the key `key` with `value` to the array at `path` as {@link Php.insert} does, at `index`
      * among its elements in the order the file writes them, before the comments above the element
-     * at `index`, which stay with it.
+     * at `index`, which stay with it. An element after it written with no key is given the key PHP
+     * gave it where PHP would number it otherwise: `['a', 'b']` with `2 => 'x'` added at `0` is
+     * `[2 => 'x', 0 => 'a', 1 => 'b']`, so that `1` still reads `'b'`.
      *
      * @throws {ConfigError} as {@link Php.insert}, and `no_path` where `index` is past the last
      */
@@ -149,7 +151,10 @@ export class Php {
     /**
      * Takes out the element at `path`: the one PHP keeps where the key is written twice, so that the
      * one before it is what the key then reads. One on lines of its own goes with them and the
-     * comments above it; one on a line with others, with the comma and the space between them.
+     * comments above it; one on a line with others, with the comma and the space between them. One
+     * written with no key is taken out of a list, which closes up behind it as PHP numbers it; the
+     * elements after one written with a key keep the keys PHP gave them, written where PHP would
+     * number them otherwise: `[5 => 'a', 'b']` without `5` is `[6 => 'b']`.
      *
      * @throws {ConfigError} as {@link Php.set}
      */
@@ -159,7 +164,9 @@ export class Php {
 
     /**
      * Gives the element at `path` the key `key`, written as its key is, in its quotes, with its `=>`
-     * in the column of its group where they are aligned. One written with no key is given one.
+     * in the column of its group where they are aligned. One written with no key is given one. An
+     * element after it written with no key is given the key PHP gave it where PHP would number it
+     * otherwise: `['x', 'y']` with `0` renamed `k` is `['k' => 'x', 1 => 'y']`.
      *
      * @throws {ConfigError} as {@link Php.set}, and `key_exists` where the array has `key` already
      */
