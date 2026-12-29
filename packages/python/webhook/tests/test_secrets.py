@@ -4,8 +4,11 @@ was issued with it as secrets."""
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import pickle
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -38,6 +41,15 @@ def test_a_key_is_shown_as_its_redaction(key: Key | PrivateKey) -> None:
         assert "[REDACTED" in shown
     with pytest.raises(TypeError):
         pickle.dumps(key)
+
+
+def test_a_key_that_is_no_text_signs_with_its_own_bytes() -> None:
+    raw = bytes(range(256))
+    key = Key(Secret(raw))
+    at = datetime(2026, 12, 14, 13, tzinfo=UTC)
+    headers = sign(body=b"{}", key=key, at=at, vendor="github")
+    assert f"sha256={hmac.new(raw, b'{}', hashlib.sha256).hexdigest()}" in [value for _, value in headers]
+    verify(body=b"{}", headers=headers, keys=[key], clock=lambda: at, vendor="github")
 
 
 def test_a_key_keeps_its_id() -> None:
