@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "edit/put/errors/past-the-bytes-under-a-wide-indentation",
+  "input": {
+    "text": "{\n                    \"a\": 1\n}",
+    "limits": {
+      "bytes": 64,
+      "depth": 8
+    },
+    "op": "put",
+    "path": [
+      "b",
+      "c",
+      "d"
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}
