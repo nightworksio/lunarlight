@@ -8,7 +8,7 @@ import { type Answer, type Fields, type Places, fields, list, optional, text } f
 /** A redactor of the module. Each answer is JSON. */
 interface Redactor {
     text(text: string): string;
-    taken(text: string): string;
+    taken(text: string): string[];
     scan(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): {
@@ -63,7 +63,7 @@ export interface Engines {
     ) => Learned;
     readonly Gate?: new (values: string[]) => { finds(text: Uint8Array): boolean };
     readonly Alike?: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Alike;
-    readonly spellings?: (value: string, eitherCase: boolean) => string;
+    readonly spellings?: (value: string, name: undefined, eitherCase: boolean) => string[];
     readonly holdsKey?: (keys: string, name: string) => boolean;
     readonly isReference?: (name: Uint8Array) => boolean;
     readonly detect?: (bytes: Uint8Array) => string | undefined;
@@ -127,7 +127,10 @@ function redact(engines: Engines, input: Fields): unknown {
     if ('spell' in input) {
         const value = text(fields(input, ['spell'])['spell']);
         const spelled = present(engines.spellings);
-        return { spellings: json(spelled(value, false)), either_case: json(spelled(value, true)) };
+        return {
+            spellings: spelled(value, undefined, false),
+            either_case: spelled(value, undefined, true),
+        };
     }
     if ('reference' in input) {
         const name = text(fields(input, ['reference'])['reference']);
@@ -181,7 +184,7 @@ function redact(engines: Engines, input: Fields): unknown {
     if ('taken' in input) {
         const given = text(input['taken']);
         const { text: redacted } = json(redactor.text(given)) as { text: string };
-        return { text: redacted, taken: json(redactor.taken(given)) };
+        return { text: redacted, taken: redactor.taken(given) };
     }
     if ('scan' in input) {
         return json(redactor.scan(text(input['scan'])));
