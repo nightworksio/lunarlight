@@ -8,12 +8,13 @@
  * parser and no tables of its own.
  */
 
-export { SPECIAL_SCHEMES } from './tables.ts';
+export { MOST_URL_BYTES, SPECIAL_SCHEMES } from './tables.ts';
 export {
     type Host,
     type HostKind,
     Url,
     UrlError,
+    type UrlErrorKind,
     Userinfo,
     defaultPort,
     isSpecial,

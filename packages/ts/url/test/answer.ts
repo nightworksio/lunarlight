@@ -2,8 +2,10 @@
 // `crates/lunarlight-url/tests/vectors.rs`. The kind of a case is its directory, which `cases.ts`
 // hands over as `kind`.
 
-import { type Fields, fields, list, text } from '../../tools/vectors.ts';
-import { Url } from '../src/index.ts';
+import { byteLength } from '@nightworksio/lunarlight-bytes';
+
+import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
+import { Url, UrlError } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind: an answer for each item of its list. */
 export function answer(input: Fields): unknown {
@@ -16,6 +18,10 @@ export function answer(input: Fields): unknown {
         case 'wpt/host': {
             const { hosts } = fields(rest, ['hosts']);
             return list(hosts).map((host) => read(`https://${text(host)}/x`)?.exposeHref() ?? null);
+        }
+        case 'long': {
+            const { urls } = fields(rest, ['urls']);
+            return list(urls).map(long);
         }
         case 'shown': {
             const { urls } = fields(rest, ['urls']);
@@ -63,4 +69,19 @@ function parsed(value: unknown): unknown {
         hash: marked('#', url.fragment()),
         ...(origin === true ? { origin: url.origin() } : {}),
     };
+}
+
+/**
+ * What an item of `long/` is answered with: the bytes of the `href` of the text of its head, its
+ * run written so many times and its tail, or `too_long` where that is refused for its length, or
+ * `null` where it is refused otherwise.
+ */
+function long(value: unknown): unknown {
+    const { head, run, times, tail } = fields(value, ['head', 'run', 'times', 'tail']);
+    const written = `${text(head)}${text(run).repeat(number(times))}${text(tail)}`;
+    try {
+        return byteLength(Url.parse(written).exposeHref());
+    } catch (error) {
+        return error instanceof UrlError && error.kind === 'too_long' ? 'too_long' : null;
+    }
 }

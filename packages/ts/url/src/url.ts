@@ -2,11 +2,12 @@
 // it by the same standard, with the parts the Rust crate `lunarlight-url` holds told apart where
 // the platform's API runs them together, and its login and query withheld wherever it is shown.
 
+import { longerThan } from '@nightworksio/lunarlight-bytes';
 import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { REDACTED, inspectedAsRedacted, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
-import { platformInvalid } from './messages.ts';
-import { SPECIAL_SCHEMES } from './tables.ts';
+import { kindTooLong, platformInvalid } from './messages.ts';
+import { MOST_URL_BYTES, SPECIAL_SCHEMES } from './tables.ts';
 
 /** What a URL's host is, as the crate's `Host` tells them apart. */
 export type HostKind = 'domain' | 'ipv4' | 'ipv6' | 'opaque' | 'empty';
@@ -17,17 +18,24 @@ export interface Host {
     readonly text: string;
 }
 
-/** Why a text is no URL. The platform says no more than that, so neither does this. */
+/**
+ * Why a text is no URL: `too_long` where it is longer than {@link MOST_URL_BYTES}, as the crate
+ * says, and `invalid` where the platform refused it, which says no more than that.
+ */
+export type UrlErrorKind = 'invalid' | 'too_long';
+
+/** Why a text is no URL. */
 export class UrlError extends Error implements Says {
     override readonly name = 'UrlError';
-    /** The kind of refusal: the platform tells no two apart. */
-    readonly kind = 'invalid';
+    /** The kind of refusal. */
+    readonly kind: UrlErrorKind;
     /** What it says, in no language. */
     readonly said: Said;
 
-    constructor() {
-        const message = platformInvalid();
+    constructor(kind: UrlErrorKind = 'invalid') {
+        const message = kind === 'too_long' ? kindTooLong() : platformInvalid();
         super(message.english);
+        this.kind = kind;
         this.said = message.said;
     }
 }
@@ -108,7 +116,7 @@ export class Url {
     /**
      * The URL `input` writes, on its own.
      *
-     * @throws {UrlError} When `input` is no URL.
+     * @throws {UrlError} When `input` is no URL, or is longer than {@link MOST_URL_BYTES}.
      */
     static parse(input: string): Url {
         return Url.#read(input, undefined);
@@ -118,13 +126,17 @@ export class Url {
      * The URL `input` writes, resolved against this one, as a browser resolves a link against the
      * page it is on.
      *
-     * @throws {UrlError} When `input` is no URL, even against this one.
+     * @throws {UrlError} When `input` is no URL, even against this one, or is longer than
+     *     {@link MOST_URL_BYTES}.
      */
     join(input: string): Url {
         return Url.#read(input, this.#url);
     }
 
     static #read(input: string, base: URL | undefined): Url {
+        if (longerThan(input, MOST_URL_BYTES)) {
+            throw new UrlError('too_long');
+        }
         const url = URL.parse(input, base);
         if (url === null) {
             throw new UrlError();

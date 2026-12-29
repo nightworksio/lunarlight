@@ -3,10 +3,19 @@ import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { SPECIAL_SCHEMES, Url, UrlError, Userinfo, defaultPort, isSpecial } from '../src/index.ts';
+import {
+    MOST_URL_BYTES,
+    SPECIAL_SCHEMES,
+    Url,
+    UrlError,
+    Userinfo,
+    defaultPort,
+    isSpecial,
+} from '../src/index.ts';
 
-test("the special schemes are the crate's", () => {
+test("the special schemes and the most bytes are the crate's", () => {
     expect(tables('url')['SPECIAL_SCHEMES']).toEqual(SPECIAL_SCHEMES);
+    expect(tables('url')['MOST_URL_BYTES']).toBe(MOST_URL_BYTES);
     expect(defaultPort('http')).toBe(80);
     expect(defaultPort('wss')).toBe(443);
     expect(defaultPort('file')).toBeUndefined();
@@ -73,6 +82,47 @@ test('a URL is joined against its base', () => {
     const error = new UrlError();
     expect([error.name, error.kind]).toEqual(['UrlError', 'invalid']);
     expect(error.said.id).toBe('url.platform.invalid');
+});
+
+/** Why reading `input` throws, as its kind and its message's id, or `undefined` where it reads. */
+function refused(read: () => Url): [string, string] | undefined {
+    try {
+        read();
+        return undefined;
+    } catch (error) {
+        const { kind, said } = error as UrlError;
+        return [kind, said.id];
+    }
+}
+
+test('a text is read up to its most bytes and refused past them', () => {
+    const tooLong = ['too_long', 'url.kind.too_long'];
+    const at = `http://h/${'a'.repeat(65_527)}`;
+    expect([at.length, MOST_URL_BYTES]).toEqual([65_536, 65_536]);
+    expect(Url.parse(at).exposeHref()).toBe(at);
+    expect(refused(() => Url.parse(`${at}b`))).toEqual(tooLong);
+    // The spaces at its ends count, though the platform takes them off, and so do the bytes of a
+    // character of UTF-8 written in more than one.
+    expect(refused(() => Url.parse(` ${at}`))).toEqual(tooLong);
+    expect(refused(() => Url.parse(`http://h/${'\u00e9'.repeat(32_763)}ab`))).toEqual(tooLong);
+    expect(refused(() => Url.parse(`http://h/${'\u00e9'.repeat(32_763)}a`))).toBeUndefined();
+    // Read against a base, the text alone is held to it.
+    const base = Url.parse('http://h/');
+    const path = `/${'a'.repeat(65_535)}`;
+    expect(base.join(path).path()).toBe(path);
+    expect(refused(() => base.join(`${path}b`))).toEqual(tooLong);
+    expect(refused(() => Url.parse('no scheme'))).toEqual(['invalid', 'url.platform.invalid']);
+    const error = new UrlError('too_long');
+    expect([error.kind, error.message]).toEqual([
+        'too_long',
+        'the text is too long to be read as a URL',
+    ]);
+});
+
+test('a run of @ in a login is read whole, each but the last in the password', () => {
+    const url = Url.parse(`http://:${'@'.repeat(65_526)}h/`);
+    expect(url.userinfo()?.exposePassword()).toBe('%40'.repeat(65_525));
+    expect(url.hostStr()).toBe('h');
 });
 
 test('a login is shown by nothing but what exposes it', () => {

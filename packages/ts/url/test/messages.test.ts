@@ -4,10 +4,10 @@ import { expect, test } from 'vitest';
 
 import * as messages from '../src/messages.ts';
 
-test.each([[messages.platformInvalid(), 'the text is no URL', 'url.platform.invalid', {}]])(
-    '%s',
-    (message, english, id, given) => {
-        expect(message.english).toBe(english);
-        expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
-    },
-);
+test.each([
+    [messages.kindTooLong(), 'the text is too long to be read as a URL', 'url.kind.too_long', {}],
+    [messages.platformInvalid(), 'the text is no URL', 'url.platform.invalid', {}],
+])('%s', (message, english, id, given) => {
+    expect(message.english).toBe(english);
+    expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
+});
