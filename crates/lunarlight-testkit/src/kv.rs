@@ -79,6 +79,10 @@ impl Kv for FakeKv {
         self.answering().await?.list(prefix).await
     }
 
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        self.answering().await?.keys(prefix).await
+    }
+
     async fn page(
         &self,
         prefix: &[String],
