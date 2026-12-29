@@ -75,20 +75,27 @@ collection holds are private fields, which neither an inspector nor
 
 ## A value set in a file someone else owns
 
+A `Yaml` is a file read once, with `Yaml.read`, and edited an edit at a
+time. It keeps its document between edits, so an edit reads only the text
+it writes; `text` is the file as it is, `original` as it was read, and
+`get` finds a value of it by a path.
+
 `set` writes a scalar at a path with every other byte of the text as it
 was, comments and blank lines among them, and `put` adds the keys on the
 way that a block mapping does not have, each in a line of its own after the
 mapping's last member, at the column of its keys and with the text's own
-line end.
+line end. A file that holds no document takes a key `put` into it, and
+refuses every other edit as `empty`.
 
 ```ts
-import { put, set } from '@nightworksio/lunarlight-yaml';
+import { Yaml } from '@nightworksio/lunarlight-yaml';
 
-let text = '# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n';
-text = set(text, ['service', 'url'], 'http://b:80');
-// '# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n'
-text = put(text, ['service', 'port'], 80n);
-// '…  url: http://b:80 # inside\n  port: 80\n'
+const file = Yaml.read('# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n');
+file.set(['service', 'url'], 'http://b:80');
+// file.text: '# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n'
+file.put(['service', 'port'], 80n);
+// file.text: '…  url: http://b:80 # inside\n  port: 80\n'
+file.get(['service', 'port'])?.asInteger(); // 80n
 ```
 
 A step names a key, or an item of a sequence by its index in decimal
@@ -117,17 +124,18 @@ index, and `removeAt` takes one out, in a block or in brackets. A comment
 above an item stays above it, and `[]` is left where the last item goes.
 
 ```ts
-import { push, removeAt } from '@nightworksio/lunarlight-yaml';
+import { Yaml } from '@nightworksio/lunarlight-yaml';
 
-const hosts = 'hosts:\n  - a # the first\n  # Kept.\n  - b\n';
-push(hosts, ['hosts'], 'c'); // '…  # Kept.\n  - b\n  - c\n'
-removeAt(hosts, ['hosts'], 0); // 'hosts:\n  # Kept.\n  - b\n'
+const hosts = Yaml.read('hosts:\n  - a # the first\n  # Kept.\n  - b\n');
+hosts.push(['hosts'], 'c'); // hosts.text: '…  # Kept.\n  - b\n  - c\n'
+hosts.removeAt(['hosts'], 0); // hosts.text: 'hosts:\n  # Kept.\n  - b\n  - c\n'
 ```
 
-The text is read again before it is handed back. One that would change any
-other value, as where a comment left behind would be read as a line of the
-block above it, is refused as `layout`, and nothing is guessed. An item with
-an anchor in it is `shared`.
+The text an edit writes is read again, and held to the old one event for
+event, before the file takes it. One that would change any other value, as
+where a comment left behind would be read as a line of the block above it,
+is refused as `layout`, and nothing is guessed; a refused edit leaves the
+file as it was. An item with an anchor in it is `shared`.
 
 ## Lunarlight
 
