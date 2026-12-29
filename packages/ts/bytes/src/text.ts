@@ -65,6 +65,17 @@ export function wellFormed(text: string): string {
     return text.replace(HALVES, '\uFFFD');
 }
 
+/** Every half of a character, for a test that keeps no place between calls. */
+const HALF = /[\uD800-\uDFFF]/u;
+
+/**
+ * Whether `text` holds no half of a character, which no UTF-8 can hold: whether {@link wellFormed}
+ * leaves it as it is.
+ */
+export function isWellFormed(text: string): boolean {
+    return !HALF.test(text);
+}
+
 /**
  * Where the run at the end of `text` of the code units `taken` takes starts, read one at a time
  * from the end: a pattern anchored at the end would read a long run again from each of its

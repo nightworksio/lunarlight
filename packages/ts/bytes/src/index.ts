@@ -90,6 +90,7 @@ export {
     holdsControl,
     isControl,
     isDigit,
+    isWellFormed,
     isWhite,
     isWhole,
     joined,
