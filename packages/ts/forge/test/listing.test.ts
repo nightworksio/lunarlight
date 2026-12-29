@@ -104,3 +104,12 @@ test('a listing asked again is whole by the count and all its pages', () => {
         [2, false],
     ]);
 });
+
+test('a page of more items than the most is taken one past the most, and is not whole', () => {
+    const api = Api.github().limits(new Limits().items(2));
+    // Far more than the engine takes as the arguments of one call.
+    expect(over(listing('?per_page=500000', api), page(200_000))).toEqual([2, false, undefined]);
+    expect(over(listing('?per_page=9', api), page(2))).toEqual([2, true, undefined]);
+    const second = listing('?per_page=1', api);
+    expect(over(second, page(1), page(1), page(1))).toEqual([2, false, undefined]);
+});

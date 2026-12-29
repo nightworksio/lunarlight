@@ -371,7 +371,9 @@ export class Checking implements Flow<Listed<Check> | undefined> {
             }
         } else {
             this.#whole &&= step.found.whole();
-            this.#found.push(...step.found.items());
+            for (const item of step.found.items()) {
+                this.#found.push(item);
+            }
         }
         if (this.#onRuns) {
             this.#onRuns = false;
