@@ -93,6 +93,9 @@ impl<'a> Walk<'a> {
 
     /// `value` without what the rules match, `depth` levels down.
     pub(super) fn redacted(&mut self, value: &Zval, depth: usize) -> Result<Zval, PhpException> {
+        // A copy of a reference is the reference: what is answered would
+        // write through to the caller's variable.
+        let value = value.dereference();
         if let Some(text) = php::bytes(value) {
             return php::string(redacted(self.engine, text, self.report)?);
         }

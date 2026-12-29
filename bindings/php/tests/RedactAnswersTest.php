@@ -309,6 +309,17 @@ final class RedactAnswersTest extends TestCase
         new Learned(8)->timed(new stdClass());
     }
 
+    public function testAValueAnsweredSharesNoReferenceWithTheOneHanded(): void
+    {
+        $held = json_decode('{"n": 1, "flag": true}', flags: JSON_THROW_ON_ERROR);
+        self::assertInstanceOf(stdClass::class, $held);
+        $answered = new Redactor()->value(['n' => &$held->n, 'flag' => &$held->flag]);
+        self::assertSame(['n' => 1, 'flag' => true], $answered);
+        $answered['n'] = 2;
+        $answered['flag'] = false;
+        self::assertSame(['n' => 1, 'flag' => true], get_object_vars($held));
+    }
+
     public function testASecretThatIsNoTextIsRefused(): void
     {
         $this->expectException(TypeError::class);
