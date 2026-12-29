@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/too-long",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

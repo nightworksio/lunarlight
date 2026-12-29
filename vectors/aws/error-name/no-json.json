@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/no-json",
+  "input": {
+    "error_name": {
+      "body": "<html>ThrottlingException</html>"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/underscore",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"Under_score\"}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

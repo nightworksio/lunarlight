@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/longest",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"
+    }
+  },
+  "expect": {
+    "ok": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  }
+}

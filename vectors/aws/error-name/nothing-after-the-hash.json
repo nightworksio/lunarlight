@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/nothing-after-the-hash",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"aws#\"}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

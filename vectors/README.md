@@ -192,7 +192,7 @@ validator, and is written from the row.
 | Component | Its shapes are written in | A case's kind is told by |
 |-----------|---------------------------|--------------------------|
 | `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `webfinger/written/`, `nodeinfo/links/`, `nodeinfo/located/`, `nodeinfo/read/`, `nodeinfo/written/`, `nodeinfo/ordered/`, `outbox/deliver/`, `outbox/fetch/`, `outbox/sign/` or `outbox/outcome/` |
-| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `preview`, `endpoint`, `configured`, `secret_request`, `secret_answer`, `secret_values`, `lambda_request`, `lambda_response`, `s3_request`, `s3_answer`, `policy` or `s3_form` |
+| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `preview`, `endpoint`, `configured`, `secret_request`, `secret_answer`, `secret_values`, `lambda_request`, `lambda_response`, `s3_request`, `s3_answer`, `policy`, `s3_form` or `error_name` |
 | `aws-lambda` | the head of `crates/lunarlight-aws-lambda/tests/vectors.rs` | the directory: `address/`, `invoked/`, `answer/`, `failure/`, `given/` or `served/` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/`, `target/`, `bucket/` or `kept-bucket/` |
 | `browser` | the head of `crates/lunarlight-browser/tests/vectors.rs` | the directories: `cdp/command/`, `cdp/message/`, `cdp/press/`, `cdp/compose/`, `cdp/tree/`, `bidi/command/`, `bidi/message/`, `shots/cdp/` or `shots/bidi/` |

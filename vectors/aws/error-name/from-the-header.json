@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "error-name/from-the-header",
+  "input": {
+    "error_name": {
+      "header": "ThrottlingException:http://internal.amazon.com/coral/com.amazon.coral.service/",
+      "body": "{\"__type\":\"Other\"}"
+    }
+  },
+  "expect": {
+    "ok": "ThrottlingException"
+  }
+}

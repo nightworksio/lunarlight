@@ -82,6 +82,11 @@
           "required": [
             "s3_form"
           ]
+        },
+        {
+          "required": [
+            "error_name"
+          ]
         }
       ],
       "type": "object"

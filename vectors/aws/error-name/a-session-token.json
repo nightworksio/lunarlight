@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/a-session-token",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"FQoGZXIvYXdzEJr+/=\",\"message\":\"X-Amz-Security-Token: FQoGZXIvYXdzEJr+/=\"}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

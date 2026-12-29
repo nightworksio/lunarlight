@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/type-after-its-namespace",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#ResourceNotFoundException\",\"message\":\"Requested resource not found\"}"
+    }
+  },
+  "expect": {
+    "ok": "ResourceNotFoundException"
+  }
+}
