@@ -59,9 +59,16 @@ impl PhpValue {
     /// The array of `entries`, each a list of its key and its `PhpValue`: a
     /// key that is null is one PHP gives.
     ///
+    /// A value is built a level at a time, each over a copy of those within
+    /// it, and copying and dropping it take a call for each level: so one
+    /// whose arrays nest past `Php::MOST_DEPTH`, which no file may hold, is
+    /// refused as it is built, before it is deep enough to cost time that
+    /// grows with the square of its depth or to use up the stack.
+    ///
     /// # Errors
     ///
-    /// A `TypeError` where an entry is no such list.
+    /// A `TypeError` where an entry is no such list, and a `ConfigError`
+    /// `php_too_deep` where its arrays nest past `Php::MOST_DEPTH`.
     #[php(sensitive(entries))]
     pub fn array(entries: &ZendHashTable) -> Result<Self, PhpException> {
         let entries = entries.values().map(|entry| {
@@ -70,10 +77,9 @@ impl PhpValue {
                 .and_then(read)
                 .ok_or_else(|| failure::type_error("an entry is a key or null, and a PhpValue"))
         });
-        entries
-            .collect::<Result<_, _>>()
-            .map(Value::Array)
-            .map(Self)
+        let value = Value::Array(entries.collect::<Result<_, _>>()?);
+        value.within_depth().map_err(ConfigError::thrown)?;
+        Ok(Self(value))
     }
 
     /// Any other expression, which is only ever kept: one written is refused.
@@ -192,8 +198,10 @@ impl Php {
     /// # Errors
     ///
     /// A `ConfigError` of kind `no_path` where the file has no value there,
-    /// `mismatch` where the path steps into one that is no array, and
-    /// `php_expression` for a value that holds an expression.
+    /// `mismatch` where the path steps into one that is no array,
+    /// `php_expression` for a value that holds an expression, and
+    /// `php_too_deep` for one whose arrays nest past `MOST_DEPTH` with one
+    /// for each step of the path.
     #[php(sensitive(value))]
     pub fn set(&mut self, path: Steps<'_>, value: &PhpValue) -> Result<(), PhpException> {
         self.0

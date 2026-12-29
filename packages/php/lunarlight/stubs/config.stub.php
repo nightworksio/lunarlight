@@ -518,8 +518,13 @@ namespace Lunarlight\Config {
          * The array of `entries`, each a list of its key and its `PhpValue`: a key that is null is
          * one PHP gives.
          *
+         * A value is built a level at a time, each over a copy of those within it, so one whose
+         * arrays nest past `Php::MOST_DEPTH`, which no file may hold, is refused as it is built,
+         * before it is deep enough to cost time that grows with the square of its depth.
+         *
          * @param list<array{?string, PhpValue}> $entries
          * @throws TypeError where an entry is no such list
+         * @throws ConfigError of kind `php_too_deep` where its arrays nest past `Php::MOST_DEPTH`
          */
         public static function array(#[SensitiveParameter] array $entries): self
         {
@@ -595,8 +600,9 @@ namespace Lunarlight\Config {
          *
          * @param list<string> $path
          * @throws ConfigError of kind `no_path` where the file has no value there, `mismatch` where
-         *                     the path steps into one that is no array, and `php_expression` for a
-         *                     value that holds an expression
+         *                     the path steps into one that is no array, `php_expression` for a
+         *                     value that holds an expression, and `php_too_deep` for one whose
+         *                     arrays nest past `Php::MOST_DEPTH` with one for each step of the path
          */
         public function set(array $path, #[SensitiveParameter] PhpValue $value): void
         {

@@ -149,6 +149,28 @@ final class ConfigClassesTest extends TestCase
         self::assertSame(PhpKind::Array, PhpValue::array([[null, PhpValue::text('a')]])->kind);
     }
 
+    public function testAPhpValueIsMadeAsDeepAsAFileMayNestAndNoDeeper(): void
+    {
+        $value = PhpValue::text('v');
+        for ($level = 1; $level < Php::MOST_DEPTH; $level++) {
+            $value = PhpValue::array([['k', $value]]);
+        }
+        // A value written under a key is one array deeper than its own.
+        $file = Php::read('<?php return [];');
+        $file->insert([], 'k', $value);
+        self::assertSame('v', $file->get(array_fill(0, Php::MOST_DEPTH, 'k'))?->said());
+        $deepest = PhpValue::array([['k', $value]]);
+        self::assertSame(PhpKind::Array, $deepest->kind);
+        $refused = Printing::thrown(static fn(): mixed => PhpValue::array([['k', $deepest]]));
+        self::assertInstanceOf(ConfigError::class, $refused);
+        self::assertSame(['php_too_deep', null, null], [$refused->kind, $refused->at, $refused->path()]);
+        $refused = Printing::thrown(static function () use ($deepest): void {
+            Php::read('<?php return [];')->insert([], 'k', $deepest);
+        });
+        self::assertInstanceOf(ConfigError::class, $refused);
+        self::assertSame(['php_too_deep', ['k']], [$refused->kind, $refused->path()]);
+    }
+
     public function testAValueIsSetAtAPathInAnyFormat(): void
     {
         self::assertSame(['server', 'auth.token'], Path::dotted('server.auth\.token'));
