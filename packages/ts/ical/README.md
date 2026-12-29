@@ -60,7 +60,7 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   names at most 10,000 times, none before the earliest that can reach the
   window, and examines at most a 400-year cycle of days; the walks of one
   expansion name at most 200,000 times and take at most 32 cycles' steps
-  together, each `RDATE` a time and each `EXDATE` a step; an expansion answers the earliest 10,000 occurrences, walks no
+  together, each `RDATE`, a zone's among them, a time and each `EXDATE` a step; an expansion answers the earliest 10,000 occurrences, walks no
   rule past the latest it holds, and says when a bound cut it short. A
   window's bounds are each a `Date` or nanoseconds from 1970 in a `bigint`,
   and are held to the nanosecond, as the crate holds them.
