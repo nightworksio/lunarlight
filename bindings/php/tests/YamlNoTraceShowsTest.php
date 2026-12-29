@@ -31,7 +31,13 @@ final class YamlNoTraceShowsTest extends TestCase
             'a key written twice' => [
                 static fn(): mixed => Yaml\Yaml::read(self::SECRET . ": 1\n" . self::SECRET . ": 2\n"),
             ],
-            'an edit at no path' => [static fn(): mixed => Yaml\Edit::set('a: 1', [self::SECRET], self::SECRET)],
+            'an edit at no path' => [
+                static function (): mixed {
+                    Yaml\Edit::read(self::SECRET . ': 1')->set([self::SECRET], self::SECRET);
+
+                    return null;
+                },
+            ],
         ];
     }
 

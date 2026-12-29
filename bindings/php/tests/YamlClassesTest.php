@@ -238,7 +238,7 @@ final class YamlClassesTest extends TestCase
         );
         self::assertSame(
             'syntax',
-            self::refused(static fn(): mixed => Edit::set("\xFF", ['a'], 1))->kind(),
+            self::refused(static fn(): mixed => Edit::read("\xFF"))->kind(),
         );
     }
 
@@ -278,31 +278,83 @@ final class YamlClassesTest extends TestCase
     public function testAnEditWritesOneScalarOfEachKind(): void
     {
         $text = "# kept\na: 1 # here\n";
+        $written = [];
+        foreach ([null, true, 2, 'b'] as $value) {
+            $file = Edit::read($text);
+            $file->set(['a'], $value);
+            $written[] = $file->text();
+        }
 
         self::assertSame(
             ["# kept\na: null # here\n", "# kept\na: true # here\n", "# kept\na: 2 # here\n", "# kept\na: b # here\n"],
-            array_map(
-                static fn(bool|int|string|null $value): string => Edit::set($text, ['a'], $value),
-                [null, true, 2, 'b'],
-            ),
+            $written,
         );
-        self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", Edit::put($text, ['c', 'd'], 'e', new Options()));
+        $file = Edit::read($text, new Options());
+        $file->put(['c', 'd'], 'e');
+        self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", $file->text());
+        self::assertSame($text, $file->original());
+        self::assertSame('e', $file->get(['c', 'd'])?->asString());
+        self::assertCount(4, $file->document() ?? []);
+    }
+
+    public function testAFileIsEditedOneEditAfterAnother(): void
+    {
+        $file = Edit::read("# kept\nhosts:\n  - a\nport: 80\n");
+        $file->set(['port'], 81);
+        $file->push(['hosts'], 'b');
+        $file->insertAt(['hosts'], 0, 'z');
+        $file->removeAt(['hosts'], 1);
+        $file->put(['service', 'url'], 'http://b');
+
+        self::assertSame("# kept\nhosts:\n  - z\n  - b\nport: 81\nservice:\n  url: http://b\n", $file->text());
+        self::assertSame("# kept\nhosts:\n  - a\nport: 80\n", $file->original());
+        self::assertSame(['b', 81], [$file->get(['hosts', '1'])?->asString(), $file->get(['port'])?->asInt()]);
+        self::assertNull($file->get(['hosts', '2']));
+    }
+
+    public function testARefusedEditLeavesTheFileAsItWas(): void
+    {
+        $file = Edit::read("a: [1]\n");
+        $refused = self::refused(static function () use ($file): mixed {
+            $file->set(['b'], null);
+
+            return null;
+        });
+
+        self::assertSame([Reason::NoPath, "a: [1]\n"], [$refused->reason, $file->text()]);
+        self::assertSame(1, $file->get(['a', '0'])?->asInt());
+        $empty = Edit::read('# none');
+        self::assertNull($empty->document());
+        self::assertNull($empty->get([]));
+        $refused = self::refused(static function () use ($empty): mixed {
+            $empty->push(['a'], 1);
+
+            return null;
+        });
+        self::assertSame([Reason::Empty, 6], [$refused->reason, $refused->at]);
+        $empty->put(['a'], 1);
+        self::assertSame("# none\na: 1\n", $empty->text());
     }
 
     public function testAnItemIsAddedAndTakenOutWithTheCommentsAroundItKept(): void
     {
         $text = "a:\n  # one\n  - 1 # own\n  # two\n  - 2\n";
+        $pushed = Edit::read($text);
+        $pushed->push(['a'], 'x');
+        $inserted = Edit::read($text, new Options());
+        $inserted->insertAt(['a'], 1, null);
+        $removed = Edit::read($text);
+        $removed->removeAt(['a'], 0);
 
-        self::assertSame("{$text}  - x\n", Edit::push($text, ['a'], 'x'));
-        self::assertSame(
-            "a:\n  # one\n  - 1 # own\n  - null\n  # two\n  - 2\n",
-            Edit::insertAt($text, ['a'], 1, null, new Options()),
-        );
-        self::assertSame("a:\n  # one\n  # two\n  - 2\n", Edit::removeAt($text, ['a'], 0));
-        self::assertSame(
-            Reason::Layout,
-            self::refused(static fn(): mixed => Edit::removeAt("- |\n  x\n- y\n    # c\n", [], 1))->reason,
-        );
+        self::assertSame("{$text}  - x\n", $pushed->text());
+        self::assertSame("a:\n  # one\n  - 1 # own\n  - null\n  # two\n  - 2\n", $inserted->text());
+        self::assertSame("a:\n  # one\n  # two\n  - 2\n", $removed->text());
+        $refused = self::refused(static function (): mixed {
+            Edit::read("- |\n  x\n- y\n    # c\n")->removeAt([], 1);
+
+            return null;
+        });
+        self::assertSame(Reason::Layout, $refused->reason);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -318,7 +370,10 @@ final class YamlClassesTest extends TestCase
     #[DataProvider('textsByTheirLineEnds')]
     public function testAKeyPutTakesTheLineEndOfTheTextsFirstLine(string $text, string $added): void
     {
-        self::assertSame($added, Edit::put($text, ['b'], 2));
+        $file = Edit::read($text);
+        $file->put(['b'], 2);
+
+        self::assertSame($added, $file->text());
     }
 
     /** @return array<string, array{Closure(): mixed, class-string, string}> */
@@ -327,39 +382,69 @@ final class YamlClassesTest extends TestCase
         return [
             'a step that is no string' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Edit::set('a: 1', [1], 2),
+                static fn(): ?Node => Edit::read('a: 1')->get([1]),
                 TypeError::class,
                 'a step is a string',
             ],
             'a step that is not UTF-8' => [
-                static fn(): string => Edit::set('a: 1', ["\xFF"], 2),
+                static fn(): ?Node => Edit::read('a: 1')->get(["\xFF"]),
                 ValueError::class,
                 'a step is UTF-8',
             ],
+            'a step to set that is no string' => [
+                static function (): mixed {
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    Edit::read('a: 1')->set([1], 2);
+
+                    return null;
+                },
+                TypeError::class,
+                'a step is a string',
+            ],
             'a value that is no scalar' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Edit::put('a: 1', ['a'], 1.5),
+                static function (): mixed {
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    Edit::read('a: 1')->put(['a'], 1.5);
+
+                    return null;
+                },
                 TypeError::class,
                 'a value is null, a bool, an int or a string',
             ],
             'a value that is not UTF-8' => [
-                static fn(): string => Edit::put('a: 1', ['a'], "\xFF"),
+                static function (): mixed {
+                    Edit::read('a: 1')->push(['a'], "\xFF");
+
+                    return null;
+                },
                 ValueError::class,
                 'a value is UTF-8',
             ],
             'an index below zero to add at' => [
-                static fn(): string => Edit::insertAt('[]', [], -1, 1),
+                static function (): mixed {
+                    Edit::read('[]')->insertAt([], -1, 1);
+
+                    return null;
+                },
                 ValueError::class,
                 'an index is a count from 0, not -1',
             ],
             'an index below zero to take out' => [
-                static fn(): string => Edit::removeAt('[1]', [], -1),
+                static function (): mixed {
+                    Edit::read('[1]')->removeAt([], -1);
+
+                    return null;
+                },
                 ValueError::class,
                 'an index is a count from 0, not -1',
             ],
             'a step to take out by that is no string' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Edit::removeAt('a: [1]', [1], 0),
+                static function (): mixed {
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    Edit::read('a: [1]')->removeAt([1], 0);
+
+                    return null;
+                },
                 TypeError::class,
                 'a step is a string',
             ],

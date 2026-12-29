@@ -111,6 +111,27 @@ impl Document {
 #[derive(Default)]
 pub struct Node(Place);
 
+impl Node {
+    /// The value at `path` of the document `file` holds as it is, as the
+    /// file finds it, through aliases as through any value: each step an
+    /// item where the value before it is a sequence, and a key otherwise.
+    pub(super) fn in_file(file: &lunarlight_yaml::Yaml, path: &[&str]) -> Option<Self> {
+        file.get(path)?;
+        let steps = path.iter().enumerate().map(|(depth, step)| {
+            let before = file.get(path.get(..depth)?)?;
+            Some(match before.value() {
+                // The file found an item there, by an index it reads.
+                Value::Sequence(_) => Step::Item(step.parse().ok()?),
+                _ => Step::Key((*step).into()),
+            })
+        });
+        Some(Self(Place {
+            document: Some(Arc::new(file.document()?.clone())),
+            steps: steps.collect::<Option<_>>()?,
+        }))
+    }
+}
+
 #[php_impl]
 impl Node {
     /// The kind of the value: `null`, `bool`, `integer`, `float`,
