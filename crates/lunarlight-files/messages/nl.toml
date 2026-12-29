@@ -184,12 +184,12 @@ state = "reviewed"
 source = "bb57ce7867da3608"
 
 [upload.other_media_type]
-message = "de upload is niet verstuurd als het mediatype dat is afgesproken"
+message = "de upload is niet verstuurd als het mediatype dat ervoor geldt"
 state = "reviewed"
 source = "f1df976dcb23e581"
 
 [upload.checksum]
-message = "de upload bestaat niet uit de bytes waarvan de controlesom is"
+message = "de upload bestaat niet uit de bytes waar de controlesom van is"
 state = "reviewed"
 source = "2cf64a4c8f433f74"
 
