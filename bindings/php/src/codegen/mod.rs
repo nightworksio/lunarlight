@@ -15,12 +15,16 @@
 //! its calls answers the writer itself, so calls chain as they do in every
 //! language. A `Generator` takes the schema's documents and reads them
 //! through the schema crate inside the extension, as the crate's own
-//! vectors read them, so PHP needs no schema of its own. A `Scope` holds the
-//! names of one scope as the crate's does, and takes one a call at a time.
+//! vectors read them, so PHP needs no schema of its own. A `Model` holds
+//! those types read once, for what writes a client beside the generator:
+//! their names, the objects a value of one may be, and which parts are
+//! `Opened`, each by its place. A `Scope` holds the names of one scope as
+//! the crate's does, and takes one a call at a time.
 
 mod collided;
 mod generate;
 mod language;
+mod model;
 mod scope;
 mod writer;
 
@@ -33,6 +37,7 @@ use ext_php_rs::exception::PhpException;
 pub(crate) use collided::{Collided, Collision};
 pub(crate) use generate::{File, Generator, Unread};
 pub(crate) use language::{Language, Place, Quote, Style};
+pub(crate) use model::{Model, Opened};
 pub(crate) use scope::{Named, Scope, Unnamed};
 pub(crate) use writer::{Indent, Writer};
 
@@ -61,6 +66,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<Collision>()
         .identity_class::<Collided>()
         .identity_class::<Generator>()
+        .identity_class::<Model>()
+        .identity_class::<Opened>()
         .identity_class::<Named>()
         .identity_class::<Unnamed>()
         .identity_class::<Scope>()
