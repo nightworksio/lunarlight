@@ -100,6 +100,9 @@ enum Slip {
     LeavesThemAside,
     /// It hands a batch over from the last.
     HandsOverBackwards,
+    /// It writes the last of a batch of more than one done, and hands it not
+    /// over.
+    LosesTheLast,
     /// It lets go of nothing that is done.
     PilesUp,
 }
@@ -124,6 +127,13 @@ impl Backlog for Slipping {
         let mut claimed = self.fake.claim(queue).await?;
         if self.slip == Slip::HandsOverBackwards {
             claimed.reverse();
+        }
+        if self.slip == Slip::LosesTheLast
+            && claimed.len() > 1
+            && let Some(last) = claimed.pop()
+        {
+            let done = Verdict::Done;
+            self.fake.settle(queue, &last.claim(), &done).await?;
         }
         Ok(claimed)
     }
@@ -210,7 +220,7 @@ impl Sender for Slipping {
 }
 
 /// Each slip, a case it breaks, and what that case says of it.
-const SLIPS: [(Slip, &str, &str); 19] = [
+const SLIPS: [(Slip, &str, &str); 20] = [
     (
         Slip::KeepsAnother,
         "a message is handed over once until its claim is over",
@@ -295,6 +305,11 @@ const SLIPS: [(Slip, &str, &str); 19] = [
         Slip::HandsOverBackwards,
         "the first due are handed over first and in the order they were sent",
         "other than the first two due were handed over",
+    ),
+    (
+        Slip::LosesTheLast,
+        "a long queue behind messages set aside is handed over whole the first due first",
+        "a long queue was not handed over whole, the first due first",
     ),
     (
         Slip::PilesUp,
