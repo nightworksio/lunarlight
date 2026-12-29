@@ -127,7 +127,7 @@ impl Escape {
             || (self.greater && text.contains('>'))
             || (self.line == LineEnd::CrLf && text.contains('\n'));
         Ok(if escaped {
-            Cow::Owned(self.write(text, &|_| false))
+            Cow::Owned(self.write(text, None))
         } else {
             Cow::Borrowed(text)
         })
@@ -147,26 +147,43 @@ impl Escape {
         keep: impl Fn(&str) -> bool,
     ) -> Result<String, Unwritable> {
         Unwritable::check(text)?;
-        Ok(self.write(text, &keep))
+        Ok(self.write(text, Some(&keep)))
     }
 
-    fn write(self, text: &str, keep: &dyn Fn(&str) -> bool) -> String {
+    /// `text` written as the text of an element, with the markup that
+    /// `keep` accepts, where there is a `keep`, written as it is.
+    fn write(self, text: &str, keep: Option<&dyn Fn(&str) -> bool>) -> String {
         let mut written = String::with_capacity(text.len());
+        // Where the markup at each `<` ends, found in one pass before the
+        // walk, so that no `<` looks for its end itself. Text that keeps
+        // nothing has no markup to find.
+        let ends = if keep.is_some() {
+            markup_ends(text.bytes().rev(), text.len())
+        } else {
+            Vec::new()
+        };
+        let mut ends = ends.into_iter();
         // The walk is over the characters, which always ends. Those of a tag
         // that is kept are passed over.
         let mut next = 0;
         for (at, char) in text.char_indices() {
+            // Every `<` takes its end, one in a tag that is kept as well, so
+            // that each `<` after it takes its own.
+            let end = if char == '<' {
+                ends.next().flatten()
+            } else {
+                None
+            };
             if at < next {
                 continue;
             }
-            let rest = text.get(at..).unwrap_or_default();
-            if char == '<'
-                && let Some(length) = markup(rest)
-                && let Some(tag) = rest.get(..length)
+            if let Some(keep) = keep
+                && let Some(end) = end
+                && let Some(tag) = text.get(at..end)
                 && keep(tag)
             {
                 written.push_str(tag);
-                next = at.saturating_add(length);
+                next = end;
                 continue;
             }
             match char {
@@ -356,28 +373,63 @@ const fn control(char: char) -> bool {
     matches!(char, '\0'..='\u{8}' | '\u{b}' | '\u{e}'..='\u{1f}' | '\u{7f}'..='\u{9f}')
 }
 
-/// How long the comment, instruction or tag at the start of `text` is. A
-/// `>` inside a quoted value does not end a tag.
-fn markup(text: &str) -> Option<usize> {
-    for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
-        if let Some(rest) = text.strip_prefix(open) {
-            return Some(
-                open.len()
-                    .saturating_add(rest.find(close)?)
-                    .saturating_add(close.len()),
-            );
+/// Where the comment, instruction or tag that starts at each `<` of a text
+/// ends, past its last byte, in the order the `<` are written, or `None`
+/// where nothing ends it. A comment ends at the first `-->` after its
+/// `<!--`, an instruction at the first `?>` after its `<?`, and a tag at
+/// the first `>` that is not inside a quoted value.
+///
+/// `back` gives the text's bytes from its last to its first, and `length`
+/// is how many there are. Each byte is read once: where a tag read from a
+/// byte ends depends only on whether that byte is outside quotes or inside
+/// one of the two, so it is known, for all three, from where one read from
+/// the byte after it ends. However many `<` a text holds, and however few
+/// `>`, the work is its length, where a search from every `<` would be its
+/// length squared.
+fn markup_ends(back: impl Iterator<Item = u8>, length: usize) -> Vec<Option<usize>> {
+    let mut ends = Vec::new();
+    // Where a tag read from the byte after this one ends: read outside
+    // quotes, inside `"`, and inside `'`.
+    let (mut plain, mut double, mut single) = (None, None, None);
+    // The three bytes after this one, the nearest first.
+    let mut after = (0_u8, 0_u8, 0_u8);
+    // Where the first `-->` that starts one, two, three and four bytes on
+    // ends, and the first `?>` that starts one and two bytes on.
+    let mut comments = (None, None, None, None);
+    let mut instructions = (None, None);
+    for (at, byte) in (0..length).rev().zip(back) {
+        let next = at.saturating_add(1);
+        let comment = if [byte, after.0, after.1] == *b"-->" {
+            Some(at.saturating_add(3))
+        } else {
+            comments.0
+        };
+        let instruction = if [byte, after.0] == *b"?>" {
+            Some(at.saturating_add(2))
+        } else {
+            instructions.0
+        };
+        (plain, double, single) = match byte {
+            b'>' => (Some(next), double, single),
+            b'"' => (double, plain, single),
+            b'\'' => (single, double, plain),
+            _ => (plain, double, single),
+        };
+        if byte == b'<' {
+            ends.push(if [after.0, after.1, after.2] == *b"!--" {
+                comments.3
+            } else if after.0 == b'?' {
+                instructions.1
+            } else {
+                plain
+            });
         }
+        comments = (comment, comments.0, comments.1, comments.2);
+        instructions = (instruction, instructions.0);
+        after = (byte, after.0, after.1);
     }
-    let mut quote = None;
-    for (at, char) in text.char_indices() {
-        match (quote, char) {
-            (None, '"' | '\'') => quote = Some(char),
-            (Some(open), _) if open == char => quote = None,
-            (None, '>') => return Some(at.saturating_add(1)),
-            _ => {}
-        }
-    }
-    None
+    ends.reverse();
+    ends
 }
 
 #[cfg(test)]
