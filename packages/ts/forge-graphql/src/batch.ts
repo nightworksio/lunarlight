@@ -11,6 +11,7 @@
 // read before, and in `full` all a release and a tag say, so a caller may ask a light batch of every
 // repository and a full one of those that hold one it has not read.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import {
     type Api,
     type Flow,
@@ -408,7 +409,7 @@ export function hubRef(found: Members): Tag[] {
     const first = pointed(found);
     const object = first?.kind === TAG ? first : undefined;
     const last = object === undefined ? first : pointed(object.found);
-    const target = last === undefined ? undefined : targetOf(last.kind.toLowerCase(), last.oid);
+    const target = last === undefined ? undefined : targetOf(lower(last.kind), last.oid);
     if (last === undefined || target === undefined) {
         return [];
     }
