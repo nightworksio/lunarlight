@@ -85,11 +85,16 @@ describe('algorithms', () => {
             'MlDsa65',
             'MlDsa87',
         ]);
-        expect(ALGORITHMS.map(nameOf).slice(-6)).toEqual(
-            ['ES256', 'ES384 on P-256', 'ES256 on P-384', 'ES384', 'EdDSA', 'ML-DSA-44']
-                .concat(['ML-DSA-65', 'ML-DSA-87'])
-                .slice(-6),
-        );
+        expect(ALGORITHMS.map(nameOf).slice(-8)).toEqual([
+            'ES256',
+            'ES384 on P-256',
+            'ES256 on P-384',
+            'ES384',
+            'EdDSA',
+            'ML-DSA-44',
+            'ML-DSA-65',
+            'ML-DSA-87',
+        ]);
         expect(nameOf('RsaPkcs1Sha1')).toBe('RS1');
         for (const name of ['RS1', 'ML-DSA-44', 'ES384 on P-256']) {
             expect(fromJws(name)).toBeUndefined();
