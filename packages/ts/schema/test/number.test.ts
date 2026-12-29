@@ -137,6 +137,14 @@ test('a multiple is divided exactly', () => {
     expect(number('123.456').precision()).toBe(6);
 });
 
+test('a number costs its significant digits, and zero one', () => {
+    expect(number('123.456').cost()).toBe(6);
+    expect(number('1000').cost()).toBe(1);
+    expect(number('-0.05').cost()).toBe(1);
+    expect(number('0').cost()).toBe(1);
+    expect(number('0.000').cost()).toBe(1);
+});
+
 test('what follows a number is not read as an exponent but after an e', () => {
     expect(number('5x3').compare(number('5'))).toBe(0);
     expect(number('5e3').compare(number('5000'))).toBe(0);

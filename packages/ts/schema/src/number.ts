@@ -153,6 +153,14 @@ export class Decimal {
     }
 
     /**
+     * The work of comparing it or dividing it: its significant digits, each of which either reads,
+     * and one for zero, which has none.
+     */
+    cost(): number {
+        return Math.max(this.#digits.length, 1);
+    }
+
+    /**
      * The whole number it is, where it is one and not below zero: what a length or a count is
      * compared with. Past twenty digits it is held at the largest number, as the Rust crate holds
      * it at its largest, which no count reaches.
