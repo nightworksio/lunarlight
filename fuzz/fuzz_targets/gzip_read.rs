@@ -7,9 +7,9 @@
 //! on them, nor than the ratio gives for the bytes that went in. A refusal
 //! names a kind and a place within the input.
 //!
-//! Every input is read twice, many bits at once and one bit at a time, and
-//! the two answer the same bytes or refuse for the same kind at the same
-//! place. So that the fuzzer's bytes are read as blocks and not refused as
+//! Every input is read three times, many bits at once, one bit at a time,
+//! and given in pieces cut where the fuzzer says, and the three answer the
+//! same bytes or refuse for the same kind at the same place. So that the fuzzer's bytes are read as blocks and not refused as
 //! no member, they are read after a header as well, as a block of each
 //! packed type.
 
@@ -17,7 +17,7 @@
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_gzip::{Limits, read, read_bit_by_bit};
+use lunarlight_gzip::{Error, Limits, Unpacker, read, read_bit_by_bit};
 use lunarlight_testkit::crc32;
 
 #[derive(Debug, Arbitrary)]
@@ -27,6 +27,8 @@ struct Input {
     parts: Vec<Vec<u8>>,
     /// Where the packed member is changed, and by which bits.
     changes: Vec<(u16, u8)>,
+    /// Where each input is cut into the pieces a stream gives.
+    cuts: Vec<u16>,
     output_bytes: u16,
     ratio: u8,
     members: u8,
@@ -69,11 +71,27 @@ fn block(raw: &[u8], kind: u8) -> Vec<u8> {
     member
 }
 
-/// Reads `input` within `limits`, and holds what is read to its promises
-/// and to what a bit at a time reads.
-fn held(input: &[u8], limits: Limits) {
+/// What `input` is read as given in the pieces `cuts` make of it.
+fn in_pieces(input: &[u8], limits: Limits, cuts: &[u16]) -> Result<Vec<u8>, Error> {
+    let mut unpacker = Unpacker::new(limits);
+    let mut made = Vec::new();
+    let mut from = 0;
+    for cut in cuts {
+        let cut = usize::from(*cut).clamp(from, input.len());
+        made.extend(unpacker.push(&input[from..cut])?);
+        from = cut;
+    }
+    made.extend(unpacker.push(&input[from..])?);
+    unpacker.finish()?;
+    Ok(made)
+}
+
+/// Reads `input` within `limits`, and holds what is read to its promises,
+/// to what a bit at a time reads and to what is read in pieces.
+fn held(input: &[u8], limits: Limits, cuts: &[u16]) {
     let answer = read(input, limits);
     assert_eq!(answer, read_bit_by_bit(input, limits), "a bit at a time");
+    assert_eq!(answer, in_pieces(input, limits, cuts), "in pieces");
     match answer {
         Ok(bytes) => {
             let made = u64::try_from(bytes.len()).unwrap();
@@ -111,7 +129,7 @@ fuzz_target!(|input: Input| {
     let fixed = block(&input.raw, 1);
     let own = block(&input.raw, 2);
     for bytes in [&input.raw, &member, &fixed, &own] {
-        held(bytes, Limits::new());
-        held(bytes, small);
+        held(bytes, Limits::new(), &input.cuts);
+        held(bytes, small, &input.cuts);
     }
 });
