@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "error-name/an-empty-header",
+  "input": {
+    "error_name": {
+      "header": "",
+      "body": "{\"__type\":\"ThrottlingException\"}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}
