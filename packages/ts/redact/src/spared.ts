@@ -200,7 +200,7 @@ export class Places {
         let low = 0;
         let high = this.#places.length;
         while (low < high) {
-            const middle = (low + high) >>> 1;
+            const middle = Math.floor((low + high) / 2);
             const place = this.#places[middle];
             if (place && place[0] <= start) {
                 low = middle + 1;
