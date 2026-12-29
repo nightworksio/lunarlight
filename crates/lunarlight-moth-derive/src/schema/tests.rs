@@ -10,7 +10,8 @@ fn read(field: &str) -> syn::Result<(Member, Vec<String>)> {
     let field = item.fields.iter().next().expect("the struct has a field");
     let ident = field.ident.as_ref().expect("the field has a name");
     let mut uses = Vec::new();
-    let member = Member::read(ident, field, &mut uses)?;
+    let member = Member::read(ident, field, &Container::default(), &mut uses)?;
+    let member = member.expect("the field is a member");
     let uses = uses.iter().map(|ty| quote!(#ty).to_string()).collect();
     Ok((member, uses))
 }
@@ -634,4 +635,70 @@ fn a_struct_the_derive_does_not_read_is_refused_by_the_derives_name() {
     );
     assert_eq!(refuses("enum Note { One }").len(), 1);
     assert_eq!(refuses("struct Note<T> { it: T }").len(), 1);
+}
+
+#[test]
+fn the_derive_names_and_leaves_out_members_as_serde_reads_them() {
+    let source = r#"
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Seen {
+            first_seen: String,
+            #[serde(rename = "by")]
+            #[schema(name = "by")]
+            seen_by: String,
+            #[serde(default)]
+            times: u8,
+            #[serde(skip_serializing_if = "Vec::is_empty")]
+            tags: Vec<String>,
+            #[serde(skip)]
+            cache: std::cell::Cell<u8>,
+        }
+    "#;
+    let written = flat(&derive(tokens(source)).unwrap());
+    let schema = r#"{\"type\":\"object\",\"properties\":{\"firstSeen\":{\"type\":\"string\"},\"by\":{\"type\":\"string\"},\"times\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":0,\"maximum\":255},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"firstSeen\",\"by\"]}"#;
+    assert!(written.contains(schema), "{written}");
+    let defaulted = r#"#[serde(default)] struct Seen { first: String }"#;
+    let written = flat(&derive(tokens(defaulted)).unwrap());
+    assert!(!written.contains("required"), "{written}");
+}
+
+#[test]
+fn a_name_that_is_not_serde_s_is_refused_at_the_name() {
+    let says = |name: &str, read: &str| {
+        format!(
+            "`name` says \"{name}\" and serde reads `seen_by` as \"{read}\": leave `name` out, as the derive takes serde's"
+        )
+    };
+    let renamed =
+        r#"struct Seen { #[serde(rename = "by")] #[schema(name = "who")] seen_by: String }"#;
+    assert_eq!(refuses(renamed), one(&says("who", "by"), "\"who\""));
+    let ruled = r#"#[serde(rename_all = "camelCase")] struct Seen { #[schema(name = "seen_by")] seen_by: String }"#;
+    assert_eq!(
+        refuses(ruled),
+        one(&says("seen_by", "seenBy"), "\"seen_by\"")
+    );
+}
+
+#[test]
+fn a_field_serde_skips_takes_no_schema_word() {
+    let source =
+        r"struct Seen { #[serde(skip)] #[schema(min_length = 1)] cache: String, kept: String }";
+    assert_eq!(
+        refuses(source),
+        one(
+            "serde skips `cache`, so it is no member: leave `#[schema(…)]` out",
+            "min_length"
+        )
+    );
+    let flattened = r"struct Seen { #[serde(flatten)] rest: Rest }";
+    assert_eq!(
+        refuses(flattened),
+        one(
+            "`#[serde(flatten)]` shapes the body in a way `Typed` does not say: write `impl Typed` by hand",
+            "flatten"
+        )
+    );
+    let tagged = r#"#[serde(tag = "kind")] struct Seen { a: String }"#;
+    assert_eq!(refuses(tagged).len(), 1);
 }

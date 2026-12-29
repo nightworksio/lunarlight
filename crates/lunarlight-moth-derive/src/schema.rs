@@ -8,6 +8,7 @@ use syn::ext::IdentExt;
 use syn::{Error, Field, Type};
 
 use crate::input::{Faults, Shape, bare, inner};
+use crate::mirror::{Container, Field as Serde};
 use crate::words::{Derive, Words};
 
 /// The derive of `lunarlight-typed`'s `Typed`.
@@ -436,10 +437,26 @@ struct Member {
 }
 
 impl Member {
-    /// The member `field` is, `ident` its name, each type of the contract
-    /// it names added to `uses`.
-    fn read<'f>(ident: &Ident, field: &'f Field, uses: &mut Vec<&'f Type>) -> syn::Result<Self> {
+    /// The member `field` is, `ident` its name, inside a struct of which
+    /// serde says `container`, each type of the contract it names added to
+    /// `uses`: none, where serde skips the field.
+    fn read<'f>(
+        ident: &Ident,
+        field: &'f Field,
+        container: &Container,
+        uses: &mut Vec<&'f Type>,
+    ) -> syn::Result<Option<Self>> {
         let words = Words::read(&field.attrs, &TYPED)?;
+        let serde = Serde::read(&field.attrs)?;
+        if serde.skipped.is_some() {
+            return match words.keys().next() {
+                Some(key) => Err(Error::new(
+                    key.span(),
+                    format!("serde skips `{ident}`, so it is no member: leave `#[schema(…)]` out"),
+                )),
+                None => Ok(None),
+            };
+        }
         let wrapped = inner(&field.ty, "Option");
         let optional = words.flag("optional")?;
         if let (Some(_), Some(at)) = (wrapped, optional) {
@@ -452,13 +469,23 @@ impl Member {
         }
         let kind = Kind::of(wrapped.unwrap_or(&field.ty), uses)?;
         let rules = Rules::read(&kind, &words, ident)?;
+        let read = serde.name(ident, container)?;
         let (name, at) = words.name(ident, "member")?;
-        Ok(Self {
-            name,
+        if words.text("name")?.is_some() && name != read {
+            return Err(Error::new(
+                at,
+                format!(
+                    "`name` says \"{name}\" and serde reads `{ident}` as \"{read}\": leave `name` out, as the derive takes serde's"
+                ),
+            ));
+        }
+        let defaulted = serde.default || container.default || serde.left_out;
+        Ok(Some(Self {
+            name: read,
             at,
-            required: wrapped.is_none() && optional.is_none(),
+            required: wrapped.is_none() && optional.is_none() && !defaulted,
             schema: kind.schema(&rules),
-        })
+        }))
     }
 }
 
@@ -470,14 +497,20 @@ impl Member {
 /// derive does not read, a rule its type takes none of, a bound its type
 /// does not hold or a lower one above the higher, a format no schema
 /// asserts, `optional` on an `Option`, and two fields of one member's
-/// name.
+/// name; a `#[serde(…)]` the derive does not mirror, a field serde writes
+/// by one name and reads by another, a `name` that is not serde's, and
+/// `#[schema(…)]` on a field serde skips.
 pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
     let shape = Shape::read(input, &TYPED)?;
+    let container = Container::read(&shape.attrs)?;
     let mut faults = Faults::default();
     let mut members: Vec<Member> = Vec::new();
     let mut uses: Vec<&Type> = Vec::new();
     for (ident, field) in &shape.fields {
-        let read = Member::read(ident, field, &mut uses).and_then(|member| {
+        let read = Member::read(ident, field, &container, &mut uses).and_then(|member| {
+            let Some(member) = member else {
+                return Ok(None);
+            };
             if members.iter().any(|before| before.name == member.name) {
                 return Err(Error::new(
                     member.at,
@@ -487,10 +520,10 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
                     ),
                 ));
             }
-            Ok(member)
+            Ok(Some(member))
         });
         match read {
-            Ok(member) => members.push(member),
+            Ok(member) => members.extend(member),
             Err(fault) => faults.keep(fault),
         }
     }
