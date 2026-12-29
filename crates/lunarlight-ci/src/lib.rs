@@ -102,7 +102,7 @@ pub use id_token::{
     Asking, BITBUCKET_TOKEN, CIRCLECI_TOKENS, Found, GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL,
     IdTokenError, IdTokenKind, MOST_ID_TOKEN_BYTES, id_token,
 };
-pub use job::{Ci, Job, PullRequest, Unset, Variables, WorkflowRef};
+pub use job::{Ci, Job, MOST_EVENT_BYTES, PullRequest, Unset, Variables, WorkflowRef};
 pub use log::{LogLine, continuing, inert, inert_json, inert_json_within};
 pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};
 

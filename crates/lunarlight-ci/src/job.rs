@@ -17,6 +17,11 @@ use crate::messages;
 /// implementation reads the same numbers.
 const MOST_NUMBER: u64 = (1 << 53) - 1;
 
+/// The longest event that is read, in bytes: the most GitHub sends of a
+/// webhook's payload, which is what the file of a job's event holds. One
+/// longer is a stranger's text and not GitHub's, and is not read.
+pub const MOST_EVENT_BYTES: usize = 25 * 1024 * 1024;
+
 /// The environment variables a CI set for a job, as the caller read them.
 ///
 /// Nothing here reads the environment: the caller hands it over, as a
@@ -483,8 +488,9 @@ impl Job {
     /// the text of the file `GITHUB_EVENT_PATH` names.
     ///
     /// What the event says is taken over what the variables say. An event
-    /// that is not JSON says nothing, and a CI that does not speak GitHub's
-    /// language is handed none, so neither changes the job.
+    /// that is not JSON, or longer than [`MOST_EVENT_BYTES`], says nothing,
+    /// and a CI that does not speak GitHub's language is handed none, so
+    /// neither changes the job.
     ///
     /// A pull request comes from a fork where its head is in another
     /// repository than its base, or in one that is gone, which the event
@@ -492,7 +498,7 @@ impl Job {
     /// cannot be read is taken as a fork, the side that keeps nothing.
     #[must_use]
     pub fn with_event(mut self, event: &str) -> Self {
-        if !self.ci.speaks_github() {
+        if !self.ci.speaks_github() || event.len() > MOST_EVENT_BYTES {
             return self;
         }
         // Read by `json`'s reader of a stranger's text, within as many bytes

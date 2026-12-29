@@ -202,6 +202,11 @@ fn the_event_names_the_default_branch_and_the_fork() {
     // may keep the other branch.
     let twice = r#"{"repository": {"default_branch": "trunk", "default_branch": "main"}}"#;
     assert_eq!(base.clone().with_event(twice), base);
+    // Padded with spaces to the longest that is read, and one past it.
+    let padded = |length: usize| format!("{event}{}", " ".repeat(length - event.len()));
+    let longest = padded(MOST_EVENT_BYTES);
+    assert_eq!(base.clone().with_event(&longest), read);
+    assert_eq!(base.clone().with_event(&padded(MOST_EVENT_BYTES + 1)), base);
 }
 
 #[test]
