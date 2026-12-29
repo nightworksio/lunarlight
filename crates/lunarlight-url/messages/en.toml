@@ -36,6 +36,10 @@ arguments.fault = { kind = "message", shown = "public" }
 note = "The port is the number after the host."
 message = "the port is not a number from 0 to 65535"
 
+[kind.too_long]
+note = "A URL is the address of a page or a service."
+message = "the text is too long to be read as a URL"
+
 # The same for a program whose platform reads the URL and names no fault.
 
 [platform.invalid]
@@ -67,3 +71,7 @@ message = "Write the IPv6 address in brackets as eight groups of hex digits, a r
 [explained.todo.host]
 note = "The host is the name of the machine a URL leads to."
 message = "Write the host as a domain name or an IP address."
+
+[explained.todo.too_long]
+note = "The body of a request is what it carries besides its URL."
+message = "Shorten the URL: a long text belongs in the body of a request, not in its URL."

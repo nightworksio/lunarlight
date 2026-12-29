@@ -20,6 +20,12 @@
 //!   answered as it is shown, its login, its query, a fragment of
 //!   parameters and a key in its path, where it has one, as `[REDACTED]`,
 //!   or `null` where the text is no URL.
+//! - `long/…`: `input` is `{ "urls": [{ "head": <text>, "run": <text>,
+//!   "times": <count>, "tail": <text> }, …] }`, and each is the text of
+//!   its head, its run written so many times and its tail, which is kept
+//!   out of the file for its length. It is answered with the length in
+//!   bytes of the URL's `href`, with `"too_long"` where the text is
+//!   refused for its length, or with `null` where it is refused otherwise.
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each item in turn.
 //! The cases of `wpt/` are the web-platform-tests', written into vectors
@@ -28,7 +34,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_url::Url;
+    use lunarlight_url::{Error, Url};
     use serde_json::{Map, Value as Json, json};
 
     /// A part the standard's API writes with its mark, `?` or `#`, where it
@@ -89,6 +95,23 @@ mod runner {
         url.map_or(Json::Null, |url| parts(&url, case["origin"] == true))
     }
 
+    /// The text of an item of `long/`: its head, its run written so many
+    /// times, and its tail.
+    fn written(item: &Json) -> String {
+        let times = usize::try_from(item["times"].as_u64().unwrap()).unwrap();
+        let run = item["run"].as_str().unwrap().repeat(times);
+        let (head, tail) = (item["head"].as_str().unwrap(), item["tail"].as_str().unwrap());
+        format!("{head}{run}{tail}")
+    }
+
+    fn long(item: &Json) -> Json {
+        match Url::parse(&written(item)) {
+            Ok(url) => json!(url.expose_href().len()),
+            Err(Error::TooLong) => json!("too_long"),
+            Err(_) => Json::Null,
+        }
+    }
+
     fn texts(input: &Json, key: &str) -> Vec<String> {
         serde_json::from_value(input[key].clone()).unwrap()
     }
@@ -109,6 +132,8 @@ mod runner {
                         .map_or(Json::Null, |url| json!(url.expose_href()))
                 })
                 .collect()
+        } else if case.starts_with("long/") {
+            input["urls"].as_array().unwrap().iter().map(long).collect()
         } else if case.starts_with("shown/") {
             texts(input, "urls")
                 .iter()
