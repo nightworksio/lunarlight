@@ -74,9 +74,9 @@ impl Kind {
 impl Kind {
     /// What is wrong, without where or how much: `a row is longer than is
     /// read`, as the twins' tables hold it.
-    pub(crate) const fn what(self) -> Message<'static> {
+    pub(crate) fn what(self) -> Message<'static> {
         match self {
-            Self::TooLarge { .. } => messages::kind_too_large(),
+            Self::TooLarge { .. } => lunarlight_said::refused::file_too_large().into(),
             Self::NotText => messages::kind_not_text(),
             Self::Unclosed => messages::kind_unclosed(),
             Self::TooManyRows { .. } => messages::kind_too_many_rows(),
@@ -203,7 +203,12 @@ mod tests {
             assert_eq!(kind.to_string(), message);
             assert_eq!(error.to_string(), format!("line 3: {message}"));
             assert_eq!((error.at(), error.line()), (9, 3));
-            assert_eq!(kind.what().said().id(), format!("csv.kind.{name}"));
+            // A file larger than is read is said as every reader says it.
+            let id = match kind {
+                Kind::TooLarge { .. } => "said.refused.file_too_large".to_owned(),
+                _ => format!("csv.kind.{name}"),
+            };
+            assert_eq!(kind.what().said().id(), id);
             assert!(message.starts_with(&kind.what().to_string()));
             let boxed: Box<dyn std::error::Error> = Box::new(error);
             assert_eq!(boxed.to_string(), format!("line 3: {message}"));

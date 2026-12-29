@@ -1,8 +1,3 @@
-[kind.too_large]
-message = "het bestand is groter dan wordt gelezen"
-state = "reviewed"
-source = "9884e597e206f2cf"
-
 [kind.not_text]
 message = "een byte is geen tekst in een codering die wordt gelezen"
 state = "reviewed"
