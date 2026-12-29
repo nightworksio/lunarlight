@@ -133,13 +133,15 @@ impl fmt::Debug for Members {
 }
 
 impl Members {
-    /// These, with the member `name` of `value` after them.
+    /// Adds the member `name` of `value` after these, and leaves them as
+    /// they were where it is refused: nothing changes before every reason
+    /// is ruled out.
     ///
     /// # Errors
     ///
     /// [`MemberError`], by the first of its reasons that holds, in the
     /// order they are declared.
-    pub(crate) fn with(mut self, name: &str, value: &str) -> Result<Self, MemberError> {
+    pub(crate) fn add(&mut self, name: &str, value: &str) -> Result<(), MemberError> {
         if !named(name) {
             return Err(MemberError::Name);
         }
@@ -163,7 +165,7 @@ impl Members {
             return Err(MemberError::Json);
         };
         self.0.push((name.into(), read.to_owned()));
-        Ok(self)
+        Ok(())
     }
 
     /// Each member, its name and the JSON text of its value.
