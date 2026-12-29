@@ -4,7 +4,7 @@
 //! came from the application's own pages.
 //!
 //! ```text
-//! draw      random                                         → { "id", "key" }
+//! draw      random                                         → { "id": { "secret": 0 }, "key" }
 //! key       { "presented": { "secret": n } } | { "written" } → { "key" }
 //! standing  { "created", "seen", "now", "idle"?, "absolute"? } → { "standing", "left" }
 //! check     { "origins", "method", "site", "origin", "form"? } → { "sent" }
@@ -18,8 +18,9 @@
 //! `null`, each a secret by its place: `{ "secret": n }`. A cookie's id
 //! is a secret too, so neither crosses into the JSON.
 //!
-//! The id a draw answers is the cookie's value: the host writes it into
-//! the cookie and keeps the key. Each refusal is a [`Failure`] of the kind
+//! The id a draw answers is the cookie's value, a secret beside the
+//! answer's JSON, which names it by its place, as [`Answer`] says: the host
+//! writes it into the cookie and keeps the key. Each refusal is a [`Failure`] of the kind
 //! of `lunarlight_session::Kind`, `cross_origin`, `form_token`, `bad_key`,
 //! `bad_origin` or `unrandom`, and a request that cannot be read is one of
 //! kind `request`.
@@ -34,7 +35,7 @@ use crate::failure::{Failure, Kinded, read, written};
 use crate::given::never_null;
 use crate::handed::Handed;
 use crate::object::read_object;
-use crate::secret::{Secret, whole};
+use crate::secret::{Answer, Secret, whole};
 
 /// A place among the secrets a call is handed.
 #[derive(Deserialize)]
@@ -119,10 +120,11 @@ fn carried(header: Option<&Header>) -> Carried<'_> {
 ///
 /// A [`Failure`] of kind `unrandom` where the host handed fewer than 32
 /// bytes.
-pub fn draw(random: &[u8]) -> Result<String, Failure> {
+pub fn draw(random: &[u8]) -> Result<Answer, Failure> {
     let id = SessionId::draw(&Handed::new(random)).map_err(|error| Failure::of(&error))?;
-    Ok(written(
-        &json!({ "id": id.expose(), "key": id.key().to_string() }),
+    Ok(Answer::of(
+        &json!({ "id": { "secret": 0 }, "key": id.key().to_string() }),
+        vec![Secret::new(id.expose().as_bytes(), None)],
     ))
 }
 

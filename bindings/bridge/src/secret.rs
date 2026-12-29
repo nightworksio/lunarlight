@@ -14,6 +14,10 @@
 //! host that holds the handle in place of the bytes holds nothing a
 //! printer of its own can show.
 //!
+//! A credential an operation makes leaves the same way: an [`Answer`]
+//! names each by its place among the secrets beside its JSON, and an
+//! operation whose answer is the credential alone answers its handle.
+//!
 //! A binding with no handle of its own, as the wasm module is, holds each
 //! secret its host hands over beside the request as one of these for the
 //! call, so a request's JSON holds no credential in any binding. It reads
@@ -203,13 +207,76 @@ impl Secret {
         feature = "webhook"
     ))]
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
-        let value = std::str::from_utf8(self.expose())
-            .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))?;
-        let text: lunarlight_secret::Secret<String> = self.0.derived(value);
+        let text: lunarlight_secret::Secret<String> = self.0.derived(self.as_text()?);
         Ok(match self.0.expires() {
             Some(expires) => text.with_expires(expires),
             None => text,
         })
+    }
+
+    /// Its value, read as the text it holds.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where its value is not UTF-8. It
+    /// quotes nothing of it.
+    #[cfg(any(
+        feature = "doctor",
+        feature = "egress",
+        feature = "hls",
+        feature = "redact",
+        feature = "session",
+        feature = "token",
+        feature = "webhook"
+    ))]
+    pub(crate) fn as_text(&self) -> Result<&str, Failure> {
+        std::str::from_utf8(self.expose())
+            .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))
+    }
+}
+
+/// What an operation answers that holds a credential it made: its JSON,
+/// which names each secret by its place among [`secrets`](Self::secrets),
+/// the first being 0, as `{ "secret": n }`, the way a request names those
+/// it is handed. A token or a code minted, a session's id drawn, or a value
+/// a redactor took out leaves as a handle, so no credential is written into
+/// an answer's JSON, and the one copy of it is wiped when the handle that
+/// holds it is dropped.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    json: String,
+    secrets: Vec<Secret>,
+}
+
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+impl Answer {
+    /// The answer `json` writes, the secrets it names by their place in
+    /// `secrets`.
+    pub(crate) fn of(json: &serde_json::Value, secrets: Vec<Secret>) -> Self {
+        Self {
+            json: failure::written(json),
+            secrets,
+        }
+    }
+
+    /// Its JSON, which holds no credential.
+    #[must_use]
+    pub fn json(&self) -> &str {
+        &self.json
+    }
+
+    /// The secrets its JSON names, each at its place.
+    #[must_use]
+    pub fn secrets(&self) -> &[Secret] {
+        &self.secrets
+    }
+
+    /// Its JSON and its secrets, for a binding that hands each over on its
+    /// own.
+    #[must_use]
+    pub fn into_parts(self) -> (String, Vec<Secret>) {
+        (self.json, self.secrets)
     }
 }
 

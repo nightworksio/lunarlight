@@ -25,6 +25,17 @@ fn vector(text: &str) -> Value {
     serde_json::from_str(&text.replace("<>", "")).unwrap()
 }
 
+/// The text of each of `secrets`, in their order, as a JSON list: what the
+/// vectors expect, where a binding hands each over as a handle.
+fn texts(secrets: &[Secret]) -> Value {
+    secrets.iter().map(|secret| utf8(secret.expose())).collect()
+}
+
+/// The text of `value`, a secret's bytes.
+fn utf8(value: impl AsRef<[u8]>) -> String {
+    String::from_utf8(value.as_ref().to_vec()).unwrap()
+}
+
 /// `text`, read however deep it nests.
 fn deep(text: &str) -> Value {
     let mut reader = serde_json::Deserializer::from_str(text);
@@ -265,9 +276,10 @@ fn nest(described: &Value) -> String {
 /// The answer to `input`, or the failure it is refused with.
 fn answer(input: &Value) -> Result<Value, Failure> {
     if let Some(value) = input["spell"].as_str() {
+        let held = Secret::new(value.as_bytes(), None);
         return Ok(json!({
-            "spellings": deep(&spellings(value, false)),
-            "either_case": deep(&spellings(value, true)),
+            "spellings": texts(&spellings(&held, false)?),
+            "either_case": texts(&spellings(&held, true)?),
         }));
     } else if let Some(name) = input["reference"].as_str() {
         return Ok(json!({ "is": is_reference(name.as_bytes()) }));
@@ -298,7 +310,7 @@ fn answer(input: &Value) -> Result<Value, Failure> {
     } else if let Some(given) = input["taken"].as_str() {
         json!({
             "text": deep(&redactor.text(given))["text"],
-            "taken": deep(&redactor.taken(given)),
+            "taken": texts(&redactor.taken(given)),
         })
     } else if let Some(given) = input["scan"].as_str() {
         deep(&redactor.scan(given))

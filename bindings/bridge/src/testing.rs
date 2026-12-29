@@ -1,16 +1,67 @@
-//! What the tests of the question loop share: the task a step asks, and
-//! the answer a step is done with.
+//! What the tests share: the task a step asks, the answer a step is done
+//! with, and an answer that holds secrets read with each in its place.
 
 #![cfg(any(
     feature = "cassette",
     feature = "egress",
     feature = "messageformat",
+    feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
 use crate::{Failure, Step, Task};
 
+/// The JSON of `answer`, each `{ "secret": n }` in it the text of the
+/// secret at that place: what a test compares with what it expects.
+#[cfg(any(feature = "session", feature = "token"))]
+pub(crate) fn shown(answer: &crate::secret::Answer) -> serde_json::Value {
+    fn placed(value: serde_json::Value, secrets: &[crate::secret::Secret]) -> serde_json::Value {
+        use serde_json::Value;
+        match value {
+            Value::Object(fields) => match fields.get("secret").and_then(Value::as_u64) {
+                Some(place) if fields.len() == 1 => {
+                    let secret = &secrets[usize::try_from(place).unwrap()];
+                    Value::from(std::str::from_utf8(secret.expose()).unwrap())
+                }
+                _ => fields
+                    .into_iter()
+                    .map(|(name, field)| (name, placed(field, secrets)))
+                    .collect(),
+            },
+            Value::Array(items) => items
+                .into_iter()
+                .map(|item| placed(item, secrets))
+                .collect(),
+            other => other,
+        }
+    }
+    placed(
+        serde_json::from_str(answer.json()).unwrap(),
+        answer.secrets(),
+    )
+}
+
+/// The text of `secret`, which a test compares with what it expects.
+#[cfg(any(feature = "redact", feature = "token"))]
+pub(crate) fn text(secret: &crate::secret::Secret) -> &str {
+    std::str::from_utf8(secret.expose()).unwrap()
+}
+
 /// The task `step` asks, where it asks one.
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
 pub(crate) fn asked<T>(step: Step<T>) -> Task<T> {
     match step {
         Step::Asks(task) => task,
@@ -19,6 +70,12 @@ pub(crate) fn asked<T>(step: Step<T>) -> Task<T> {
 }
 
 /// What `step` is done with, where it asks nothing.
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
 pub(crate) fn done<T>(step: Step<T>) -> Result<T, Failure> {
     match step {
         Step::Done(done) => done,
@@ -57,7 +114,15 @@ pub(crate) fn screened(presented: &serde_json::Value) -> Result<String, Failure>
     crate::webhook::screen_id_token(&request, &secrets.iter().collect::<Vec<_>>())
 }
 
-#[cfg(test)]
+#[cfg(all(
+    test,
+    any(
+        feature = "cassette",
+        feature = "egress",
+        feature = "messageformat",
+        feature = "webhook"
+    )
+))]
 mod tests {
     use super::*;
 

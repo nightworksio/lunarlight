@@ -3,15 +3,15 @@
 //! held to their kept form.
 //!
 //! ```text
-//! mint        { "signing", "purpose", "lasts", "subject"?, "issuer"?, "audience"?, "now" }, random → { "token", "hash", "issued", "expires" }
+//! mint        { "signing", "purpose", "lasts", "subject"?, "issuer"?, "audience"?, "now" }, random → { "token": { "secret": 0 }, "hash", "issued", "expires" }
 //! read        { "keys", "purpose", "leeway"?, "issuer"?, "audience"?, "now", "token", "written"? } → { "key_id", "purpose", "issued", "expires", "subject", "issuer", "hash", "until" }
-//! random      random                                                    → { "token", "hash" }
+//! random      random                                                    → { "token": { "secret": 0 }, "hash" }
 //! hash        { "token" }                                               → "sha256:…"
 //! holds       { "token", "written" }                                    → true | false
-//! code_mint   { "key", "digits"?, "purpose", "subject" }, random       → { "code", "kept" }
+//! code_mint   { "key", "digits"?, "purpose", "subject" }, random       → { "code": { "secret": 0 }, "kept" }
 //! code_kept   { "key", "digits"?, "purpose", "subject", "code" }        → "hmac-sha256:…"
 //! code_holds  { "key", "digits"?, "purpose", "subject", "kept", "presented" } → true | false
-//! totp_code   { "secret", "digits"?, "step" }                           → "digits"
+//! totp_code   { "secret", "digits"?, "step" }                           → a secret, its digits
 //! totp_check  { "secret", "digits"?, "now", "presented", "after"? }     → step | null
 //!
 //! A TOTP `step` or `after` that is no whole number, `null` among them,
@@ -25,8 +25,10 @@
 //! private key to sign with may be its PKCS #8 PEM instead, `{ "id",
 //! "pem": { "secret": n } }`.
 //! Every token and code presented or held is a secret by its place too, so
-//! no credential crosses into the JSON. A token or a code minted is in the
-//! answer, for the host to send; it never prints there.
+//! no credential crosses into the JSON. A token or a code minted is
+//! answered as a secret beside the answer's JSON, which names it by its
+//! place, as [`Answer`] says, and a TOTP code as a secret alone: the host
+//! sends it, and it never prints there.
 //!
 //! `now` is a moment in milliseconds since 1970, as a host's date gives
 //! it, read to its whole second; `lasts` and `leeway` are seconds, and
@@ -56,7 +58,7 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, Kinded, at_once, read, written};
 use crate::given::never_null;
 use crate::handed::Handed;
-use crate::secret::{Secret, whole};
+use crate::secret::{Answer, Secret, whole};
 
 /// A place among the secrets a call is handed.
 #[derive(Deserialize)]
@@ -213,7 +215,7 @@ fn seconds(at: Timestamp) -> i64 {
 ///
 /// A [`Failure`] of the kind the engine refuses with, or of kind
 /// `request`.
-pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
     let minting: Minting = read(request)?;
     let id = minting.signing.id.as_str();
     let signing = if let Some(place) = &minting.signing.pem {
@@ -246,12 +248,15 @@ pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String,
         signing.mint(&crypto, &Handed::new(random), &clock, &asked),
         |error| Failure::of(&error),
     )?;
-    Ok(written(&json!({
-        "token": minted.token().expose(),
-        "hash": minted.hash().to_string(),
-        "issued": seconds(minted.issued()),
-        "expires": seconds(minted.expires()),
-    })))
+    Ok(Answer::of(
+        &json!({
+            "token": { "secret": 0 },
+            "hash": minted.hash().to_string(),
+            "issued": seconds(minted.issued()),
+            "expires": seconds(minted.expires()),
+        }),
+        vec![Secret::new(minted.token().expose().as_bytes(), None)],
+    ))
 }
 
 /// Reads the token `request` presents under the keys it names.
@@ -314,10 +319,11 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
 /// # Errors
 ///
 /// A [`Failure`] of kind `unrandom` where the host handed fewer than 32.
-pub fn random(random: &[u8]) -> Result<String, Failure> {
+pub fn random(random: &[u8]) -> Result<Answer, Failure> {
     let token = Token::random(&Handed::new(random)).map_err(|error| Failure::of(&error))?;
-    Ok(written(
-        &json!({ "token": token.expose(), "hash": token.hash().to_string() }),
+    Ok(Answer::of(
+        &json!({ "token": { "secret": 0 }, "hash": token.hash().to_string() }),
+        vec![Secret::new(token.expose().as_bytes(), None)],
     ))
 }
 
@@ -377,16 +383,16 @@ fn named(
 ///
 /// A [`Failure`] of the kind the engine refuses with, or of kind
 /// `request`.
-pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
     let coding: Coding = read(request)?;
     let codes = codes(&coding, secrets)?;
     let minted = codes
         .mint(&Handed::new(random), &coding.purpose, &coding.subject)
         .map_err(|error| Failure::of(&error))?;
-    Ok(written(&json!({
-        "code": minted.code().expose(),
-        "kept": minted.kept().to_string(),
-    })))
+    Ok(Answer::of(
+        &json!({ "code": { "secret": 0 }, "kept": minted.kept().to_string() }),
+        vec![Secret::new(minted.code().expose().as_bytes(), None)],
+    ))
 }
 
 /// The kept form of the code `request` names.
@@ -460,13 +466,13 @@ fn step(request: &str, name: &str) -> Result<Option<u64>, Failure> {
 ///
 /// A [`Failure`] of the kind the engine refuses with, or of kind
 /// `request`.
-pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<Secret, Failure> {
     let totping: Totping = read(request)?;
     let totp = totp(&totping, secrets)?;
     let step = step(request, "step")?
         .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `step`"))?;
     let code = totp.code(step).map_err(|error| Failure::of(&error))?;
-    Ok(written(&code.expose()))
+    Ok(Secret::new(code.expose().as_bytes(), None))
 }
 
 /// The step the TOTP code `request` presents holds at, or `null`.
