@@ -104,8 +104,10 @@ export class Php {
      *
      * @throws {ConfigError} `no_path` where the file has no value at `path`, the empty path among
      * them, at the first byte of the array the path stops in; `mismatch` where it steps into a value
-     * that is no array, at that value; `php_expression` for a value that holds an expression; and
-     * the bounds of the limits the file was read within over the file it would make
+     * that is no array, at that value; `php_expression` for a value that holds an expression;
+     * `php_too_deep` at no place for one whose arrays go past `PHP_MOST_DEPTH` with one for each
+     * step of the path; and the bounds of the limits the file was read within over the file it
+     * would make
      */
     set(path: readonly string[], value: PhpValue): void {
         this.#edited(path, (edit) => edit.set(path, value));
@@ -126,7 +128,8 @@ export class Php {
      * after its last element.
      *
      * @throws {ConfigError} as {@link Php.set} where the file has no array at `path`, and
-     * `key_exists` where that array has `key`, at the element that has it
+     * `key_exists` where that array has `key`, at the element that has it. A value is refused as
+     * there, `key` a step of its path
      */
     insert(path: readonly string[], key: string, value: PhpValue): void {
         this.#edited(path, (edit) => edit.insert(path, undefined, key, value));
@@ -190,9 +193,11 @@ export class Php {
     /** The refusal of an edit, at its byte of the file. */
     #refusal(refusal: EditRefusal): ConfigError {
         const path = refusal.path.length === 0 ? undefined : refusal.path;
-        // Only an expression is refused at no place: what is refused is the value, not the file.
+        // Only a value is refused at no place, an expression or one too deep: what is refused is
+        // the value, not the file.
         if (refusal.at === undefined) {
-            return ConfigError.php('php_expression', undefined, path);
+            const reason = refusal.reason as 'php_expression' | 'php_too_deep';
+            return ConfigError.php(reason, undefined, path);
         }
         const place = placed(utf8(this.#text), bytesBefore(this.#text, refusal.at));
         return new ConfigError(

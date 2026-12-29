@@ -13,11 +13,12 @@ import {
     nodeAt,
     type PhpArray,
 } from './php-read.ts';
+import { MOST_DEPTH } from './php-scan.ts';
 import { PhpValue } from './php-value.ts';
 
 /** @internal An edit refused for a kind of the path module's, at an index of the text, or for no place. */
 export class EditRefusal extends Error {
-    readonly reason: 'no_path' | 'mismatch' | 'key_exists' | 'php_expression';
+    readonly reason: 'no_path' | 'mismatch' | 'key_exists' | 'php_expression' | 'php_too_deep';
     readonly at: number | undefined;
     readonly path: readonly string[];
 
@@ -115,6 +116,41 @@ function spliced(text: string, splices: readonly Splice[]): string {
     return out;
 }
 
+/**
+ * Whether the arrays of `value` are nested more than `most` deep, an array in no other one deep:
+ * found on a stack of its own, and never looked for past `most`, so that no value is too deep to be
+ * asked about.
+ */
+function nestedPast(value: PhpValue, most: number): boolean {
+    const open: [PhpValue, number][] = [[value, 0]];
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+        const [held, outer] = next;
+        if (held.kind === 'array') {
+            const depth = outer + 1;
+            if (depth > most) {
+                return true;
+            }
+            for (const [, inner] of held.entries()) {
+                open.push([inner, depth]);
+            }
+        }
+    }
+    return false;
+}
+
+/**
+ * Refuses `value` written at a path of `deep` steps where the file would then nest arrays past
+ * `MOST_DEPTH`: the element is in an array `deep` deep, and each level of the value's arrays is one
+ * more. Such a file is refused when it is read back, but writing the value, and comparing it with
+ * the one there, take a call for each level, so a value or a path deep enough would use up the
+ * stack first. The value is the reason, not the file, so the refusal is at no place.
+ */
+function within(deep: number, value: PhpValue, steps: readonly string[]): void {
+    if (deep > MOST_DEPTH || nestedPast(value, MOST_DEPTH - deep)) {
+        throw new EditRefusal('php_too_deep', undefined, steps);
+    }
+}
+
 /** Whether `text` is nothing but spaces, tabs and line ends. */
 function blank(text: string): boolean {
     return /^[ \t\n\r]*$/u.test(text);
@@ -170,11 +206,13 @@ export class Edit {
     }
 
     set(steps: readonly string[], value: PhpValue): string | undefined {
+        within(steps.length, value, steps);
         const [array, index, item] = this.#found(steps);
         return this.#written(array, index, item, value, steps);
     }
 
     put(steps: readonly string[], value: PhpValue): string | undefined {
+        within(steps.length, value, steps);
         const walk = this.#walk(steps);
         if (walk.kind !== 'missing') {
             return this.set(steps, value);
@@ -192,6 +230,8 @@ export class Edit {
         key: string,
         value: PhpValue,
     ): string {
+        const path = [...steps, key];
+        within(path.length, value, path);
         const walk = this.#walk(steps);
         let array: PhpArray;
         if (walk.kind === 'root') {
@@ -207,7 +247,6 @@ export class Edit {
         } else {
             throw new EditRefusal('mismatch', nodeAt(walk.item.value).start, steps);
         }
-        const path = [...steps, key];
         const there = itemOf(array, key);
         if (there !== undefined) {
             throw new EditRefusal('key_exists', there[1].key?.start ?? there[1].start, path);

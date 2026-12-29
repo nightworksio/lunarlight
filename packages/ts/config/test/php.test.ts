@@ -19,6 +19,9 @@ import { tables } from '../../tools/files.ts';
 
 const text = (value: string): PhpValue => PhpValue.text(value);
 const array = (...entries: [string | undefined, PhpValue][]): PhpValue => PhpValue.array(entries);
+/** `inner` within `levels` arrays, each its one element under the key `k`. */
+const nested = (levels: number, inner: PhpValue): PhpValue =>
+    Array.from({ length: levels }).reduce<PhpValue>((held) => array(['k', held]), inner);
 
 const CONFIG = [
     '<?php',
@@ -171,6 +174,67 @@ describe('a PHP file', () => {
             message = error instanceof Error ? error.message : '';
         }
         expect(message).toBe('an expression is kept, and never written');
+    });
+
+    test('refuses a path far past the depth before anything is written', () => {
+        const path = Array.from({ length: 100_000 }, () => 'k');
+        const [kind, at, about] = refusal("<?php return ['a' => 'b'];", (file) => {
+            file.put(path, text('v'));
+        });
+        expect([kind, at, about?.length]).toEqual(['php_too_deep', undefined, 100_000]);
+    });
+
+    test('refuses a value far past the depth before anything is written', () => {
+        const value = nested(100_000, text('v'));
+        const file = "<?php return ['a' => 'b'];";
+        const refusals = [
+            refusal(file, (php) => {
+                php.set(['a'], value);
+            }),
+            refusal(file, (php) => {
+                php.put(['c'], value);
+            }),
+            refusal(file, (php) => {
+                php.insert([], 'c', value);
+            }),
+            refusal(file, (php) => {
+                php.insertAt([], 0, 'c', value);
+            }),
+        ];
+        expect(refusals).toEqual([
+            ['php_too_deep', undefined, ['a']],
+            ['php_too_deep', undefined, ['c']],
+            ['php_too_deep', undefined, ['c']],
+            ['php_too_deep', undefined, ['c']],
+        ]);
+    });
+
+    test('counts the path and the value together against the depth', () => {
+        const start = '<?php return [];';
+        // The file's own array is one deep, so a text at a path of the depth is in the deepest
+        // array a file may have.
+        const deepest = Array.from({ length: PHP_MOST_DEPTH }, () => 'k');
+        const file = Php.read(start);
+        file.put(deepest, text('v'));
+        expect(file.get(deepest)).toEqual(text('v'));
+        const past = refusal(start, (php) => {
+            php.put([...deepest, 'k'], text('v'));
+        });
+        expect(past[0]).toBe('php_too_deep');
+        // A key inserted is a step of the path, and an empty array is as deep as any other.
+        const value = nested(PHP_MOST_DEPTH - 2, array());
+        Php.read(start).insert([], 'k', value);
+        const deeper = refusal(start, (php) => {
+            php.insert([], 'k', nested(1, value));
+        });
+        // The file's own array names no setting.
+        const own = refusal(start, (php) => {
+            php.set([], nested(PHP_MOST_DEPTH + 1, text('v')));
+        });
+        expect([deeper, own]).toEqual([
+            ['php_too_deep', undefined, ['k']],
+            ['php_too_deep', undefined, undefined],
+        ]);
     });
 
     test('writes an element with no key with none', () => {
