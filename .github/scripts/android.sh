@@ -66,7 +66,8 @@ trap ended EXIT
 # <url> <SHA-256> <directory it is unpacked into>
 fetched() {
   local url="$1" hash="$2" unpacked="$3" archive="${work}/archive.zip"
-  curl --fail --silent --show-error --location --retry 3 --output "$archive" "$url"
+  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 \
+    --retry-all-errors --output "$archive" "$url"
   echo "$hash  $archive" | sha256sum --check --quiet
   mkdir -p "$unpacked"
   unzip -q "$archive" -d "$unpacked"
