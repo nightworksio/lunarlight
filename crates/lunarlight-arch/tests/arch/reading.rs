@@ -343,6 +343,68 @@ fn every_source_of_a_workspace_on_disk_is_judged() {
     );
 }
 
+/// `serde_json`'s readers are found in a crate of the kit's shipped code
+/// alone, a crate listed with its reason may hold them, and one listed that
+/// holds none, or that is no crate of the kit, is to come off the list. The
+/// rule of `findings` says nothing of them.
+#[test]
+fn a_crate_of_the_kit_reads_json_past_json_only_where_it_is_listed() {
+    let scratch = Scratch::new("strangers");
+    scratch.write(
+        "Cargo.toml",
+        &format!("{WORKSPACE}\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n"),
+    );
+    let reads = "pub fn a(b: &str) -> bool {\n    serde_json::from_str::<u8>(b).is_ok()\n}\n";
+    for name in ["idle", "listed", "outside", "reader"] {
+        scratch.member(name, LINTS);
+    }
+    scratch.write("crates/reader/src/lib.rs", &format!("{ROOT}{reads}"));
+    scratch.write("crates/listed/src/lib.rs", &format!("{ROOT}{reads}"));
+    scratch.write("crates/outside/src/lib.rs", &format!("{ROOT}{reads}"));
+    // It reads in its tests alone.
+    scratch.write(
+        "crates/idle/src/lib.rs",
+        &format!("{ROOT}#[cfg(test)]\nmod tests;\n"),
+    );
+    scratch.write("crates/idle/src/tests.rs", reads);
+    scratch.lock();
+
+    let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
+    let listed = |name| source::ReadsPastJson {
+        name,
+        why: "a reason",
+    };
+    let found: Vec<String> = source::strangers(
+        &workspace,
+        &["idle", "listed", "reader"],
+        &[
+            listed("listed"),
+            listed("idle"),
+            listed("gone"),
+            listed("outside"),
+        ],
+    )
+    .expect("every source is read")
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    assert_eq!(
+        found,
+        [
+            "crates/idle/Cargo.toml:1: is listed as reading JSON with `serde_json` itself, and reads none so; take `idle` off the list",
+            "crates/reader/src/lib.rs:5: `serde_json::from_str` reads JSON past `json`'s reader of a stranger's text, which keeps one of two members with one key; read it with `lunarlight_json::strict::unique`",
+            "gone:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
+            "outside:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
+        ]
+    );
+    let other: Vec<String> = source::findings(&TABLE, &workspace)
+        .expect("every source is read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(other, Vec::<String>::new());
+}
+
 /// A table that places nothing, and lists the workspaces below the root's.
 const fn listing(workspaces: &'static [&'static str]) -> Table<u8> {
     Table {

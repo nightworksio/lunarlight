@@ -14,6 +14,17 @@ pub(crate) fn workspace() -> Workspace {
     Workspace::read_every(&root(), &TABLE).expect("cargo metadata describes every workspace")
 }
 
+/// The crates of the kit: every row of the five layers, which no crate of
+/// Moth, no carrier, binding, harness or tool is.
+fn kit() -> Vec<&'static str> {
+    TABLE
+        .rows
+        .iter()
+        .filter(|row| row.layer <= Layer::Proof)
+        .map(|row| row.name)
+        .collect()
+}
+
 /// The workspace's root, as the file system resolves it.
 pub(crate) fn root() -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -70,6 +81,12 @@ fn every_open_finding_is_still_found() {
     );
     found.extend(
         source::findings(&TABLE, &workspace)
+            .expect("every source can be read")
+            .iter()
+            .map(ToString::to_string),
+    );
+    found.extend(
+        source::strangers(&workspace, &kit(), source::READ_PAST_JSON)
             .expect("every source can be read")
             .iter()
             .map(ToString::to_string),
@@ -212,6 +229,21 @@ fn every_source_keeps_its_rules() {
         .map(ToString::to_string)
         .collect();
     held("a source breaks a rule", &broken);
+}
+
+/// AGENTS.md rule 4, one answer in every language: what a stranger wrote is
+/// read by `json`'s reader, which refuses a key written twice, and never
+/// by `serde_json`'s own, which keeps the later of the two where other
+/// readers keep the first. The few crates of the kit that read past it say
+/// why, and one that no longer does comes off the list.
+#[test]
+fn every_crate_of_the_kit_reads_a_stranger_s_json_with_each_key_once() {
+    let broken: Vec<String> = source::strangers(&workspace(), &kit(), source::READ_PAST_JSON)
+        .expect("every source can be read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate of the kit reads JSON past `json`", &broken);
 }
 
 /// ADR-0011: the `lunarlight` crate carries and re-exports every component,

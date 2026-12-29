@@ -637,3 +637,63 @@ fn an_alias_of_a_text_that_may_be_a_url_is_a_leak() {
         assert_eq!(rules(other), [], "{other}");
     }
 }
+
+#[test]
+fn serde_json_s_readers_are_named_called_or_imported() {
+    let text = "fn a(b: &[u8]) -> bool {\n    serde_json::from_slice::<u8>(b).is_ok()\n}\nuse serde_json::{Value, from_str};\nuse ::serde_json::from_reader;\n";
+    assert_eq!(
+        rules(text),
+        [
+            (2, Rule::Strangers),
+            (4, Rule::Strangers),
+            (5, Rule::Strangers)
+        ]
+    );
+}
+
+#[test]
+fn serde_json_s_other_paths_and_the_words_in_prose_are_not_readers() {
+    let text = "use serde_json;\nuse serde_json::{Map, Value};\nfn a() -> String {\n    let from_str = serde_json::to_string(&1);\n    serde_json::Deserializer::from_slice(b\"\");\n    // serde_json::from_str\n    \"serde_json::from_str\".to_owned()\n}\n";
+    assert_eq!(rules(text), []);
+    // A path needs both colons, and a reader in braces alone, not in
+    // another group.
+    assert_eq!(rules("m!(serde_json: a from_str);\n"), []);
+    assert_eq!(rules("m!(serde_json::(from_str));\n"), []);
+}
+
+#[test]
+fn serde_json_s_readers_are_allowed_in_test_code() {
+    let text = "#[cfg(test)]\nmod tests {\n    fn a() -> bool {\n        serde_json::from_str::<u8>(\"1\").is_ok()\n    }\n}\n";
+    assert_eq!(rules(text), []);
+    let reads = "fn a() -> bool {\n    serde_json::from_str::<u8>(\"1\").is_ok()\n}\n".to_owned();
+    let files = [
+        (
+            "src/lib.rs".into(),
+            "#[cfg(test)]\nmod tests;\nmod b;\n".to_owned(),
+        ),
+        ("src/tests.rs".into(), reads.clone()),
+        ("src/b.rs".into(), reads),
+    ];
+    let found: Vec<(String, Rule)> = judge(&files, false, &|path| path.display().to_string())
+        .into_iter()
+        .map(|finding| (finding.file, finding.rule))
+        .collect();
+    assert_eq!(found, [("src/b.rs".to_owned(), Rule::Strangers)]);
+}
+
+/// Every crate the list lets read past `json` says why, and is named once.
+#[test]
+fn each_crate_that_reads_past_json_says_why_once() {
+    for (at, entry) in READ_PAST_JSON.iter().enumerate() {
+        assert!(entry.name.starts_with("lunarlight-"), "{}", entry.name);
+        assert!(!entry.why.is_empty(), "{}", entry.name);
+        assert!(
+            READ_PAST_JSON
+                .iter()
+                .skip(at + 1)
+                .all(|other| other.name != entry.name),
+            "{}",
+            entry.name
+        );
+    }
+}
