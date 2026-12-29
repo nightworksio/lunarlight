@@ -109,3 +109,9 @@ fn a_failure_of_the_surface_has_no_explanation() {
     assert_eq!(unread.kind, Failure::REQUEST);
     assert!(unread.explained.is_none());
 }
+
+#[test]
+fn a_kept_error_shows_no_more_than_that_it_is_kept() {
+    let refused = trace::traceparent("00").expect_err("the engine refuses it");
+    assert_eq!(format!("{:?}", refused.explained), "Some(Explained)");
+}
