@@ -174,5 +174,7 @@ mod tests {
         assert_eq!(error.version(), Version::Theirs);
         assert_eq!(error.reason().most(), 7);
         assert_eq!(Version::ALL.map(Version::name), ["base", "ours", "theirs"]);
+        let shown = Version::ALL.map(|version| version.to_string());
+        assert_eq!(shown, ["base", "ours", "theirs"]);
     }
 }
