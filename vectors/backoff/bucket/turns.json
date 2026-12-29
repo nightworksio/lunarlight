@@ -1,0 +1,115 @@
+{
+  "component": "backoff",
+  "case": "bucket/turns",
+  "input": {
+    "rate": {
+      "every_ms": 1000,
+      "burst": 2
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "turn"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "turn"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "turn"
+      },
+      {
+        "at_ms": 1800000000500,
+        "event": "turn"
+      },
+      {
+        "at_ms": 1800000010000,
+        "event": "turn"
+      },
+      {
+        "event": "give_back",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000010000,
+        "event": "turn"
+      },
+      {
+        "at_ms": 1800000010000,
+        "event": "peek",
+        "cost": 2
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "turn": {
+            "wait_ms": 0
+          },
+          "bucket": {
+            "full_at_ms": 1800000001000
+          }
+        },
+        {
+          "turn": {
+            "wait_ms": 0
+          },
+          "bucket": {
+            "full_at_ms": 1800000002000
+          }
+        },
+        {
+          "turn": {
+            "wait_ms": 1000
+          },
+          "bucket": {
+            "full_at_ms": 1800000003000
+          }
+        },
+        {
+          "turn": {
+            "wait_ms": 1500
+          },
+          "bucket": {
+            "full_at_ms": 1800000004000
+          }
+        },
+        {
+          "turn": {
+            "wait_ms": 0
+          },
+          "bucket": {
+            "full_at_ms": 1800000011000
+          }
+        },
+        {
+          "bucket": {
+            "full_at_ms": 1800000010000
+          }
+        },
+        {
+          "turn": {
+            "wait_ms": 0
+          },
+          "bucket": {
+            "full_at_ms": 1800000011000
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 1,
+            "wait_ms": 1000,
+            "full_in_ms": 1000
+          },
+          "bucket": {
+            "full_at_ms": 1800000011000
+          }
+        }
+      ]
+    }
+  }
+}
