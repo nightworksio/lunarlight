@@ -262,9 +262,8 @@ pub enum MigrationError {
         version: i64,
         /// Its name.
         name: String,
-        /// Whether nothing of it was kept. Where something may have been,
-        /// it is recorded as begun.
-        rolled_back: bool,
+        /// What of it the database kept, as far as is known.
+        kept: Kept,
         /// Why it failed.
         error: Box<StoreError>,
         /// The migrations the run ran before it, in order, which are kept.
@@ -275,6 +274,27 @@ pub enum MigrationError {
         /// The version.
         version: i64,
     },
+}
+
+/// What the database kept of a migration that failed.
+///
+/// A migration that runs in one transaction with its row of the record is
+/// kept whole or not at all, and the record, read after, tells which. A
+/// connection that broke as the transaction ended may break the read as
+/// well, and then neither is known: saying nothing was kept would have an
+/// operator run again, or mend by hand, a migration that is done.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Kept {
+    /// Nothing of it: the record, read after, holds nothing of it.
+    Nothing,
+    /// What it changed before it failed may be: it ran outside one
+    /// transaction, and is recorded as begun.
+    Begun,
+    /// Not known: the record could not be read after it failed, for this
+    /// reason of the store's. The next run reads the record again, and
+    /// finds it done or runs it.
+    Unknown(Box<StoreError>),
 }
 
 impl MigrationError {
@@ -369,16 +389,16 @@ impl MigrationError {
             Self::Failed {
                 version,
                 name,
-                rolled_back: true,
+                kept,
                 error,
                 ..
-            } => messages::migration_failed_undone(*version, name, &**error),
-            Self::Failed {
-                version,
-                name,
-                error,
-                ..
-            } => messages::migration_failed_begun(*version, name, &**error),
+            } => match kept {
+                Kept::Nothing => messages::migration_failed_undone(*version, name, &**error),
+                Kept::Begun => messages::migration_failed_begun(*version, name, &**error),
+                Kept::Unknown(read) => {
+                    messages::migration_failed_unknown(*version, name, &**error, &**read)
+                }
+            },
             Self::Missing { version } => messages::migration_missing(*version),
         }
     }
@@ -848,10 +868,10 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 ],
             )
         };
-        let failed = |error: StoreError, rolled_back| MigrationError::Failed {
+        let failed = |error: StoreError, kept| MigrationError::Failed {
             version: migration.version(),
             name: migration.name().to_owned(),
-            rolled_back,
+            kept,
             error: Box::new(error),
             ran: Box::default(),
         };
@@ -868,10 +888,17 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 // it, and another runner whose lease outlived this one's
                 // may have run it first; the two cannot be told apart, and
                 // in each it is done while this run holds the lease. What
-                // is recorded tells both from a migration that failed.
+                // is recorded tells both from a migration that failed, and
+                // a record that cannot be read tells neither. A record
+                // that holds a row of no migration is that error, which
+                // the next run meets as well.
                 match self.record_of(history, migration.version()).await {
-                    Some(row) => settled(&row, migration, true),
-                    None => Err(failed(error, true)),
+                    Ok(Some(row)) => settled(&row, migration, true),
+                    Ok(None) => Err(failed(error, Kept::Nothing)),
+                    Err(MigrationError::Unreached { error: read, .. }) => {
+                        Err(failed(error, Kept::Unknown(Box::new(read))))
+                    }
+                    Err(other) => Err(other),
                 }
             }
             Ddl::Kept => {
@@ -879,10 +906,12 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                     // Another runner may have run it first, which is done,
                     // or begun it, which is not known to be; and this
                     // runner's own row may have been kept with its answer
-                    // lost, which is begun as well.
+                    // lost, which is begun as well. A record that cannot
+                    // be read tells none of them, and the write's error is
+                    // the one told.
                     return match self.record_of(history, migration.version()).await {
-                        Some(row) => settled(&row, migration, false),
-                        None => Err(unreached(error)),
+                        Ok(Some(row)) => settled(&row, migration, false),
+                        Ok(None) | Err(_) => Err(unreached(error)),
                     };
                 }
                 let finish = own(
@@ -901,18 +930,22 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 all.push(finish);
                 match sql.transaction(all).await {
                     Ok(_) => Ok(true),
-                    Err(error) => Err(failed(error, false)),
+                    Err(error) => Err(failed(error, Kept::Begun)),
                 }
             }
         }
     }
 
     /// What the record holds of the migration `version` of `history`, or
-    /// `None` where it holds nothing of it. A record that cannot be read
-    /// holds nothing.
-    async fn record_of(&self, history: &str, version: i64) -> Option<Recorded> {
-        let recorded = self.recorded(history).await.ok()?;
-        recorded.into_iter().find(|row| row.version == version)
+    /// `None` where it holds nothing of it, and the error of a record that
+    /// cannot be read, which is not the same as one that holds nothing.
+    async fn record_of(
+        &self,
+        history: &str,
+        version: i64,
+    ) -> Result<Option<Recorded>, MigrationError> {
+        let recorded = self.recorded(history).await?;
+        Ok(recorded.into_iter().find(|row| row.version == version))
     }
 
     /// Makes the table `lunarlight_sql_migrations` where it is not made.

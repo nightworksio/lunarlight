@@ -209,7 +209,7 @@ mod value;
 pub use database::{Bound, Database, SqlError};
 pub use lunarlight_store::{Answer, Dialect, Sql, Value};
 pub use migration::{Migration, Migrations, SetError, checksum};
-pub use migrator::{Applied, Ddl, Entry, Migrated, MigrationError, Migrator, Repair, State};
+pub use migrator::{Applied, Ddl, Entry, Kept, Migrated, MigrationError, Migrator, Repair, State};
 pub use named::{Columns, Named};
 pub use page::{CursorError, Keyset, MOST_CURSOR, Offset, Page, Slice};
 pub use seed::{Draw, Factory, SeedError};

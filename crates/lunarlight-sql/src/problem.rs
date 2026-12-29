@@ -166,6 +166,7 @@ mod tests {
 
     use super::*;
     use crate::Field as _;
+    use crate::migrator::Kept;
 
     const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
     const UNSEEDED: &str = "No row was made, and none was kept.";
@@ -338,7 +339,7 @@ mod tests {
             MigrationError::Failed {
                 version,
                 name,
-                rolled_back: true,
+                kept: Kept::Nothing,
                 error: Box::new(StoreError::refused("no such table: nowhere")),
                 ran: Box::default(),
             },
