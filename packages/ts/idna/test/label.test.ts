@@ -38,6 +38,8 @@ test('a U-label holds only what RFC 5892 takes, and a name is held to the Bidi r
     expect(aLabel('xn--abc-')).toBeUndefined();
     expect(aLabel('xn--')).toBeUndefined();
     expect(aLabel('xn--!')).toBeUndefined();
+    expect(aLabel('bcher-kva')).toBeUndefined();
+    expect(aLabel('ab-bcher-kva')).toBeUndefined();
 });
 
 test("a U-label's hyphens are held at its start, its end and its third and fourth places", () => {

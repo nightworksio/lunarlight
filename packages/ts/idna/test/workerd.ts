@@ -26,7 +26,7 @@ export function cases(): Vector[] {
                     'xn--bcher-2pa.example',
                 ],
                 labels: ['b\u00fccher', 'B\u00fccher', '\u0915\u094d\u200d', 'a\u200c'],
-                written: ['xn--bcher-kva', 'xn--abc-', 'xn--bcher-2pa'],
+                written: ['xn--bcher-kva', 'xn--abc-', 'xn--bcher-2pa', 'ab-bcher-kva'],
             },
             expect: {
                 ok: {
@@ -47,7 +47,7 @@ export function cases(): Vector[] {
                         false,
                     ],
                     labels: [true, false, true, false],
-                    written: ['b\u00fccher', null, null],
+                    written: ['b\u00fccher', null, null, null],
                 },
             },
         },

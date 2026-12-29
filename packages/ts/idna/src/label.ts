@@ -27,7 +27,11 @@ export function ascii(text: string): boolean {
  * Punycode.
  */
 export function aLabel(label: string): number[] | undefined {
-    const encoded = lower(label).slice(ACE.length);
+    const lowered = lower(label);
+    if (!lowered.startsWith(ACE)) {
+        return undefined;
+    }
+    const encoded = lowered.slice(ACE.length);
     const characters = fromPunycode(encoded);
     if (characters === undefined || punycode(characters) !== encoded) {
         return undefined;
