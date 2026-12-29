@@ -16,6 +16,7 @@ import {
     halves,
     isControl,
     isDigit,
+    isWellFormed,
     joined,
     JSON_DEPTH,
     jsonObject,
@@ -119,6 +120,9 @@ test('a text is cut after its first characters, and read with a replacement for 
     expect(first(`${at(0x1f600)}${at(0x1f600)}b`, 1)).toBe(at(0x1f600));
     expect(first(`a${at(0x1f600)}`, 2)).toBe(`a${at(0x1f600)}`);
     expect(wellFormed(`a\ud800${at(0x1f600)}\udc00`)).toBe(`a\ufffd${at(0x1f600)}\ufffd`);
+    const halves = ['', `a${at(0x1f600)}`, 'a\ud800', '\udc00b', `${at(0x1f600)}\ud83d`];
+    expect(halves.map(isWellFormed)).toEqual([true, true, false, false, false]);
+    expect(halves.map(isWellFormed)).toEqual(halves.map((text) => wellFormed(text) === text));
 });
 
 test('bytes are read strictly or with replacements, and a mark in front is kept', () => {
