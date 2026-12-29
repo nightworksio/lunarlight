@@ -627,8 +627,15 @@ impl State {
                 &json!({"sha": "t", "tree": written, "truncated": self.truncated}),
             );
         }
-        let (page, more) = paged(&written, query);
-        answer(200, &json!({"sha": "t", "tree": page, "truncated": more}))
+        // Forgejo says a tree is `truncated` on every page of one longer than
+        // a page, and counts all of it on each: its `GetTreeBySHA` in
+        // services/repository/files/tree.go.
+        let (page, longer) = paged(&written, query);
+        let total = written.len();
+        answer(
+            200,
+            &json!({"sha": "t", "tree": page, "truncated": longer, "total_count": total}),
+        )
     }
 
     /// GitLab's answer to `method` at `path`.
@@ -903,7 +910,8 @@ fn level(
         .collect()
 }
 
-/// The page `query` asks for of `entries`, and whether there are more.
+/// The page `query` asks for of `entries`, and whether they are more than
+/// a page holds.
 fn paged(entries: &[Value], query: &BTreeMap<String, String>) -> (Vec<Value>, bool) {
     let size: usize = query
         .get("per_page")
@@ -915,7 +923,7 @@ fn paged(entries: &[Value], query: &BTreeMap<String, String>) -> (Vec<Value>, bo
         .unwrap();
     let from = (page - 1) * size;
     let page: Vec<Value> = entries.iter().skip(from).take(size).cloned().collect();
-    (page, entries.len() > from + size)
+    (page, entries.len() > size)
 }
 
 /// The sha of the blob that holds `content`: the same for the same bytes, as

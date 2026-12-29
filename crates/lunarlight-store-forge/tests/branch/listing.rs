@@ -107,9 +107,9 @@ async fn a_listing_whose_forge_does_not_answer_a_value_is_refused_whole() {
     let model = Model::new(&repository);
     let kv = store(&model, repository);
     kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap();
-    // The branch is answered, its tree, and the page after it, and the
-    // file is not.
-    for _ in 0..3 {
+    // The branch is answered, and its tree, whose one page says it is the
+    // whole tree, and the file is not.
+    for _ in 0..2 {
         model.failing(Failing::Pass);
     }
     model.failing(Failing::Answer(503, "{}", &[]));
@@ -200,11 +200,10 @@ async fn the_parts_of_one_level_are_read_with_no_level_below() {
             "{forge:?}"
         );
         // GitLab's and Forgejo's are listed at the commit the branch is at,
-        // and Forgejo's listing ends at a page that lists nothing.
+        // and Forgejo's one page says it is the whole level.
         let requests = match forge {
             Forge::GitHub => 1,
-            Forge::GitLab => 2,
-            Forge::Forgejo => 3,
+            Forge::GitLab | Forge::Forgejo => 2,
         };
         assert_eq!(model.asked().len() - asked, requests, "{forge:?}");
         assert_eq!(kv.parts(&at("long")).await.unwrap(), [&*exact, &long]);
