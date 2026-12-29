@@ -40,7 +40,7 @@ public final class Tracer implements AutoCloseable {
         records =
                 new Records(
                         "tracer",
-                        Carried.ENGINE.keep(
+                        PackageEngine.ENGINE.keep(
                                 frame ->
                                         frame.call("lunarlight_trace_tracer_new")
                                                 .text(described)
@@ -65,7 +65,7 @@ public final class Tracer implements AutoCloseable {
         byte[] random = new byte[DRAWN];
         options.random().nextBytes(random);
         Instant now = options.clock().instant();
-        return Carried.ENGINE.run(
+        return PackageEngine.ENGINE.run(
                 frame -> {
                     Handle span =
                             records.call(frame, "begin")
@@ -89,7 +89,8 @@ public final class Tracer implements AutoCloseable {
         Given.headers(headers, "headers");
         List<Object> written = SpanContext.pairs(headers);
         Object read =
-                Carried.ENGINE.run(frame -> records.call(frame, "carried_on").json(written).read());
+                PackageEngine.ENGINE.run(
+                        frame -> records.call(frame, "carried_on").json(written).read());
         return read == null ? null : SpanContext.read(read);
     }
 

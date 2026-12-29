@@ -27,7 +27,7 @@ public final class Spellings {
         Given.here(value, "value");
         Given.here(spelling, "spelling");
         Secret held = Secret.of(value);
-        return Carried.ENGINE.run(
+        return PackageEngine.ENGINE.run(
                 frame -> {
                     Handle one =
                             frame.call("lunarlight_redact_spelled")
@@ -59,7 +59,7 @@ public final class Spellings {
 
     private static List<Secret> all(Secret secret, boolean eitherCase) {
         List<byte[]> spelled =
-                Carried.ENGINE.run(
+                PackageEngine.ENGINE.run(
                         frame -> {
                             Handle list =
                                     frame.call("lunarlight_redact_spellings")

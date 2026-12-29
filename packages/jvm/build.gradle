@@ -132,7 +132,7 @@ configure(subprojects.findAll { it.name != 'platform' }) {
     // which holds the engine to the package's own version: Gradle may hand a
     // package an engine of another, and the engine refuses that as a fault.
     if (!(name in ['generator', 'vectors', 'engine', 'engine-phone', 'engine-full'])) {
-        def carried = layout.buildDirectory.dir('generated/carried')
+        def written = layout.buildDirectory.dir('generated/engine')
         def component = project.name
         def at = project.version.toString()
         // The engine is the one the package's own build.gradle takes.
@@ -142,31 +142,31 @@ configure(subprojects.findAll { it.name != 'platform' }) {
             }
             phone ? 'phone.PhoneEngine' : 'full.FullEngine'
         }
-        def writeCarried = tasks.register('writeCarried') {
+        def writeEngine = tasks.register('writePackageEngine') {
             description = 'Writes the engine the package calls, held to its version'
             inputs.property('component', component)
             inputs.property('version', at)
             inputs.property('engine', engine)
-            outputs.dir(carried)
+            outputs.dir(written)
             doLast {
-                def written = carried.get().file("io/nightworks/lunarlight/${component}/Carried.java").asFile
-                written.parentFile.mkdirs()
-                written.setText("""package io.nightworks.lunarlight.${component};
+                def source = written.get().file("io/nightworks/lunarlight/${component}/PackageEngine.java").asFile
+                source.parentFile.mkdirs()
+                source.setText("""package io.nightworks.lunarlight.${component};
 
 import io.nightworks.lunarlight.internal.Component;
 import io.nightworks.lunarlight.internal.${engine.get()};
 
 /** The engine this package calls, held to the version the package is released at. */
-final class Carried {
+final class PackageEngine {
     static final Component ENGINE =
             ${engine.get().tokenize('.').last()}.component("${component}", "${at}");
 
-    private Carried() {}
+    private PackageEngine() {}
 }
 """, 'UTF-8')
             }
         }
-        sourceSets.main.java.srcDir(files(carried).builtBy(writeCarried))
+        sourceSets.main.java.srcDir(files(written).builtBy(writeEngine))
     }
 
     if (!(name in ['generator', 'vectors'])) {

@@ -20,7 +20,7 @@ public final class MessageNumber {
     public static MessageNumber parse(String text) {
         Given.here(text, "text");
         return new MessageNumber(
-                Carried.ENGINE.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_messageformat_number")
                                         .text(text)

@@ -35,7 +35,7 @@ public final class Logger implements AutoCloseable {
         records =
                 new Records(
                         "logger",
-                        Carried.ENGINE.keep(
+                        PackageEngine.ENGINE.keep(
                                 frame ->
                                         frame.call("lunarlight_trace_logger_new")
                                                 .text(described)
@@ -63,7 +63,7 @@ public final class Logger implements AutoCloseable {
         emitted.put("attributes", attributes.written());
         emitted.put("context", context == null ? null : context.written());
         Instant now = options.clock().instant();
-        Carried.ENGINE.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     records.call(frame, "emit").json(emitted).moment(now).done();
                     return null;

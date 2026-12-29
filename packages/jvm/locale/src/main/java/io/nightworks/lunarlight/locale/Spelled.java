@@ -23,7 +23,7 @@ public final class Spelled {
     /** The same of a text as it arrived. */
     public static Spelled read(byte[] text) {
         Given.here(text, "text");
-        return Carried.ENGINE.run(
+        return PackageEngine.ENGINE.run(
                 frame -> {
                     String[] system = new String[1];
                     int tag =

@@ -23,7 +23,7 @@ public final class RedactingStream implements AutoCloseable {
     public byte[] push(byte[] piece) {
         Given.here(piece, "piece");
         return some(
-                Carried.ENGINE.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_stream_push")
                                         .handle(handle)
@@ -34,7 +34,7 @@ public final class RedactingStream implements AutoCloseable {
     /** The rest of the redacted bytes. */
     public byte[] finish() {
         return some(
-                Carried.ENGINE.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_stream_finish")
                                         .handle(handle)
@@ -52,7 +52,7 @@ public final class RedactingStream implements AutoCloseable {
     /** What each rule took out so far. */
     public Map<String, Integer> report() {
         return Redacted.report(
-                Carried.ENGINE.run(
+                PackageEngine.ENGINE.run(
                         frame -> frame.call("lunarlight_stream_report").handle(handle).read()));
     }
 

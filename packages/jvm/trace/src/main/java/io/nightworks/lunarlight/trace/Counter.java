@@ -30,7 +30,7 @@ public final class Counter implements AutoCloseable {
             throw new LunarlightException(
                     LunarlightException.REQUEST, "a counter only grows, and " + value + " is less");
         }
-        Carried.ENGINE.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_trace_counter_add")
                             .handle(kept.in(frame))
