@@ -478,7 +478,9 @@ export class Rules {
             }
             const floor = this.#read(text, [from, until], carried, unread, cut, spans);
             const [wall = text.length] = apart.find(([start]) => start >= until) ?? [];
-            spans.push(...this.#endsAfter(text, floor, [until, wall], unread, looked));
+            for (const span of this.#endsAfter(text, floor, [until, wall], unread, looked)) {
+                spans.push(span);
+            }
         }
         return [
             ...this.#spare(text, spans),
@@ -1178,7 +1180,9 @@ function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
         }
         const found = sorted.slice(first, next);
         const span = found.find(({ order }) => order !== MARKER);
-        whole.push(...(span ? [{ start, end, order: span.order, part: true }] : found));
+        for (const kept of span ? [{ start, end, order: span.order, part: true }] : found) {
+            whole.push(kept);
+        }
     }
     return whole;
 }

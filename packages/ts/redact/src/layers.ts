@@ -28,7 +28,11 @@ export class Layers implements Finds {
     /** The secrets `values`, none of them blank. */
     constructor(values: readonly string[]) {
         this.#secrets = values.map((value) => binary(utf8(value)));
-        this.#shortest = Math.min(...this.#secrets.map((secret) => secret.length));
+        // A fold, not a spread: a spread of more values than the engine takes as arguments throws.
+        this.#shortest = this.#secrets.reduce(
+            (shortest, secret) => Math.min(shortest, secret.length),
+            Infinity,
+        );
     }
 
     finds(text: Uint8Array): boolean {
