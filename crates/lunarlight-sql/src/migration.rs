@@ -2,6 +2,7 @@
 //! text of its statements, with a checksum of that text.
 
 use std::fmt;
+use std::sync::Arc;
 
 use lunarlight_crypto::Digest;
 use lunarlight_said::Message;
@@ -204,6 +205,55 @@ impl Migrations {
     }
 }
 
+/// The lists of migrations an application keeps in one database, one of
+/// each history.
+///
+/// Two lists of one history would be run over one record, each finding
+/// the other's migrations unlisted, and a command could not tell them
+/// apart, so a list of a history it holds is refused as it is added.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Histories {
+    lists: Vec<Arc<Migrations>>,
+}
+
+impl Histories {
+    /// None yet.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { lists: Vec::new() }
+    }
+
+    /// `migrations` added, and handed back to be shared by what runs them.
+    ///
+    /// # Errors
+    ///
+    /// [`SetError::History`] where a list of its history is held already.
+    pub fn add(&mut self, migrations: Migrations) -> Result<Arc<Migrations>, SetError> {
+        if self.get(migrations.history()).is_some() {
+            return Err(SetError::History {
+                history: migrations.history,
+            });
+        }
+        let shared = Arc::new(migrations);
+        self.lists.push(Arc::clone(&shared));
+        Ok(shared)
+    }
+
+    /// The list of `history`, where one is held.
+    #[must_use]
+    pub fn get(&self, history: &str) -> Option<&Migrations> {
+        self.lists
+            .iter()
+            .map(Arc::as_ref)
+            .find(|list| list.history() == history)
+    }
+
+    /// The lists, in the order they were added.
+    pub fn lists(&self) -> impl Iterator<Item = &Migrations> {
+        self.lists.iter().map(Arc::as_ref)
+    }
+}
+
 /// The migrations of the files in a directory of the crate, embedded in
 /// the program as it is built, as [`Migrations`] under a history.
 ///
@@ -259,8 +309,9 @@ pub enum SetError {
         /// Its name.
         file: String,
     },
-    /// An application was given two lists of one history, which would be
-    /// run over one record, and which a command could not tell apart.
+    /// A list was added to [`Histories`] that holds one of its history,
+    /// which would be run over one record, and which a command could not
+    /// tell apart.
     History {
         /// The history.
         history: String,
