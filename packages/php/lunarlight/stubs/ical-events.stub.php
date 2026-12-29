@@ -222,7 +222,9 @@ namespace Lunarlight\Ical {
         /**
          * The component that writes it, a `VEVENT`.
          *
-         * @throws IcalError of {@see Reason::Year} where a time is outside the years 0 to 9999
+         * @throws IcalError of {@see Reason::Recurrence} where it has a rule but no start, or a time
+         *                   it recurs at that is not of its start's kind, which a reader refuses;
+         *                   and of {@see Reason::Year} where a time is outside the years 0 to 9999
          */
         public function toComponent(): Component
         {

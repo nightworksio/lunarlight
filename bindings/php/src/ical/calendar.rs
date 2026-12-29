@@ -80,8 +80,10 @@ impl Calendar {
     ///
     /// # Errors
     ///
-    /// An `IcalError` of `Reason::Year` where a time is outside the years 0
-    /// to 9999.
+    /// An `IcalError` of `Reason::Recurrence` where it has a rule but no
+    /// start, or a time it recurs at that is not of its start's kind, which
+    /// a reader refuses; and of `Reason::Year` where a time is outside the
+    /// years 0 to 9999.
     pub fn with_event(&self, event: &Event) -> Result<Self, PhpException> {
         let held = self.0.clone().with_event(&event.0);
         held.map(Self).map_err(IcalError::thrown)
@@ -249,6 +251,11 @@ pub struct Text;
 impl Text {
     /// The most octets of UTF-8 a piece of a folded line has.
     const MOST_LINE_OCTETS: i64 = 75;
+
+    /// The most values a written `FREEBUSY`, or a zone's `RDATE`, holds; a
+    /// longer list is written as several properties, so that no line passes
+    /// the one a reader reads.
+    const MOST_VALUES_OF_A_PROPERTY: i64 = 50;
 
     /// `text` as a value of type `TEXT` writes it, so that nothing in it ends
     /// its line.
