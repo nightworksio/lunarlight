@@ -106,7 +106,16 @@
     "x_amz_signature",
     "x_goog_signature",
     "x_gotify_key",
-    "openticket_identifier"
+    "openticket_identifier",
+    "session_id",
+    "sid",
+    "phpsessid",
+    "jsessionid",
+    "app_key",
+    "secret_key_base",
+    "code_verifier",
+    "passcode",
+    "credentials"
   ],
   "CREDENTIAL_ENDINGS": [
     "_password",
@@ -121,7 +130,12 @@
     "_auth_key",
     "_private_key",
     "_secret_key",
-    "_signing_key"
+    "_signing_key",
+    "_session_id",
+    "_encryption_key",
+    "_master_key",
+    "_hmac_key",
+    "_license_key"
   ],
   "CREDENTIAL_LAST_WORDS": [
     "_pass"

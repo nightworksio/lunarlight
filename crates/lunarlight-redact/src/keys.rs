@@ -47,6 +47,15 @@ pub(crate) const CREDENTIALS: &[&str] = &[
     "x_goog_signature",
     "x_gotify_key",
     "openticket_identifier",
+    "session_id",
+    "sid",
+    "phpsessid",
+    "jsessionid",
+    "app_key",
+    "secret_key_base",
+    "code_verifier",
+    "passcode",
+    "credentials",
 ];
 
 /// What says how something went, and is no password.
@@ -126,8 +135,11 @@ impl Keys {
     }
 
     /// The keys whose value is a credential: `authorization`, `cookie`,
-    /// `password`, `access_token` and their kind, and every key that ends as
-    /// one of them does: `DB_PASSWORD`, `stripe_secret_key`.
+    /// `password`, `access_token` and their kind, a session's id, an
+    /// application's key (`APP_KEY`, `SECRET_KEY_BASE`) and a PKCE verifier,
+    /// and every key that ends as one of them does: `DB_PASSWORD`,
+    /// `stripe_secret_key`, `RAILS_MASTER_KEY`. A one-time code, a PIN, is
+    /// left: `pin` and `code` are ordinary words.
     #[must_use]
     pub fn credentials() -> Self {
         Self::none()
