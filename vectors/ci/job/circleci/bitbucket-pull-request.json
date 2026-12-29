@@ -1,0 +1,48 @@
+{
+  "component": "ci",
+  "case": "job/circleci/bitbucket-pull-request",
+  "input": {
+    "variables": {
+      "CIRCLECI": "true",
+      "CI": "true",
+      "CIRCLE_PROJECT_USERNAME": "acme",
+      "CIRCLE_PROJECT_REPONAME": "app",
+      "CIRCLE_SHA1": "2222222222222222222222222222222222222222",
+      "CIRCLE_BUILD_URL": "https://circleci.com/bb/acme/app/12",
+      "CIRCLE_JOB": "test",
+      "CIRCLE_BRANCH": "feature",
+      "CIRCLE_PULL_REQUEST": "https://bitbucket.org/acme/app/pull-requests/15"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": null,
+        "branch": "feature",
+        "ci": "circleci",
+        "commit": "2222222222222222222222222222222222222222",
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "job_id": null,
+        "output_file": null,
+        "pipeline": "test",
+        "pull_request": {
+          "fork": null,
+          "number": 15,
+          "target": null
+        },
+        "ref": "refs/heads/feature",
+        "repository": "acme/app",
+        "run_attempt": null,
+        "run_id": null,
+        "summary_file": null,
+        "tag": null,
+        "url": "https://circleci.com/bb/acme/app/12",
+        "workflow": null
+      }
+    }
+  }
+}
