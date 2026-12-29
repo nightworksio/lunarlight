@@ -34,6 +34,10 @@ const Seam = "<>"
 // answers.
 const crateOnly = "CRATE-ONLY.md"
 
+// passedOver is the file that marks a directory of vectors the bridge
+// carries no form of, which every package here is a layer over.
+const passedOver = "PASSED-OVER-BY-BRIDGE.md"
+
 // deepest is how deep the directories of one component's vectors go at the
 // most.
 const deepest = 16
@@ -128,14 +132,18 @@ func Read(t testing.TB, component string) []Case {
 	return cases
 }
 
-// Shared is the vectors of component a binding answers: those [Read]
-// reads, but for each below a directory that holds a CRATE-ONLY.md.
+// Shared is the vectors of component a package here answers: those [Read]
+// reads, but for each below a directory that holds a CRATE-ONLY.md or a
+// PASSED-OVER-BY-BRIDGE.md. What it passes over is marked where the vectors
+// are, so no runner keeps a list of its own.
 func Shared(t testing.TB, component string) []Case {
 	t.Helper()
 	var below []string
 	for _, file := range Files(t, component) {
-		if file.Name == crateOnly || strings.HasSuffix(file.Name, "/"+crateOnly) {
-			below = append(below, strings.TrimSuffix(file.Name, crateOnly))
+		for _, marker := range []string{crateOnly, passedOver} {
+			if file.Name == marker || strings.HasSuffix(file.Name, "/"+marker) {
+				below = append(below, strings.TrimSuffix(file.Name, marker))
+			}
 		}
 	}
 	var cases []Case
