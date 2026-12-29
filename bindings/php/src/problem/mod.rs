@@ -10,7 +10,12 @@
 
 mod beside;
 mod code;
-#[cfg(any(feature = "codeowners", feature = "config", feature = "ical"))]
+#[cfg(any(
+    feature = "ci",
+    feature = "codeowners",
+    feature = "config",
+    feature = "ical"
+))]
 pub(crate) mod made;
 mod raised;
 mod retry;

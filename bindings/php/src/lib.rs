@@ -8,6 +8,9 @@
 //!   played back to a test, and recorded through the application's own
 //!   client;
 //! - `cbor`: CBOR read within bounds, in the one canonical form CTAP2 writes;
+//! - `ci`: the CI a job runs in, the ID token it hands the job or the
+//!   request that asks for it, and JSON on one line of a log that no runner
+//!   reads a command in;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
 //! - `codegen`: what a code generator writes for each language: names
@@ -159,6 +162,8 @@ mod cases;
 mod cassette;
 #[cfg(feature = "cbor")]
 mod cbor;
+#[cfg(feature = "ci")]
+mod ci;
 #[cfg(feature = "clock")]
 mod clock;
 #[cfg(feature = "cloudevents")]

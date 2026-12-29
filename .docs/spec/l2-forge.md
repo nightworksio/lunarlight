@@ -537,7 +537,7 @@ The other engines that speak to a service are in
   deliveries). Vectors under `vectors/forge/`, where a token or a JWT has
   a seam; each case is answered by the package its call is of.
 
-## L2 `lunarlight-ci` (Rust + TS)
+## L2 `lunarlight-ci` (Rust + TS, ext)
 
 - `Job` says which CI a job runs in, and what it builds, from a map of the
   job's variables, never the environment, each name and value owned or
@@ -629,3 +629,4 @@ The other engines that speak to a service are in
 - What each refusal says is a message of the crate's catalog, and `said()`
   its id with its arguments; what a service said of a refusal is private in
   it. In TypeScript that text is the error's `answered`, and `said` the id.
+- In PHP `Lunarlight\Ci\` is the extension's: what the TS package carries.

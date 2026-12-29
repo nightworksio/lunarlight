@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
 use Lunarlight\Cassette;
+use Lunarlight\Ci;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\CloudEvents;
 use Lunarlight\Codegen;
@@ -94,6 +95,13 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => new Doctor\Evidence('token', [self::SECRET]),
             ],
             'a cassette that is none' => [static fn(): mixed => new Cassette\Cassette(self::SECRET)],
+            'the variables of a job no CI runs' => [
+                static fn(): mixed => Ci\IdToken::find(['TOKEN' => self::SECRET]),
+            ],
+            'a variable of a job that is no text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Ci\IdToken::detect(['TOKEN' => [self::SECRET]]),
+            ],
             'a .env file with no such key' => [
                 static function (): void {
                     Config\Dotenv::read('')->set('A', self::SECRET);

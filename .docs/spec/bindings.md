@@ -12,10 +12,11 @@ is built, what it holds and what a package over it adds.
   `locale`, `messageformat`, `csv`, `http`, `ident`, `json`, `problem`,
   `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`,
   `crawl`, `jsonld`, `merge`, `cloudevents`, `cassette`, `doctor`,
-  `codeowners`, `ical`, `config`) and the parts of one (`webhook-sign`),
-  with one per layer (`base`, `values`, `engines`, `edges`, `proof`) that
-  turns on the core components of that layer it carries; the adapter
-  `crypto-rustcrypto` is in none. The default is all of them. PHP ^8.4.
+  `codeowners`, `ical`, `config`, `ci`) and the parts of one
+  (`webhook-sign`), with one per layer (`base`, `values`, `engines`,
+  `edges`, `proof`) that turns on the core components of that layer it
+  carries; the adapter `crypto-rustcrypto` is in none. The default is all
+  of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So

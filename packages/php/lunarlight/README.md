@@ -18,7 +18,8 @@ composer require nightworksio/lunarlight
 `units`, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
 `json`, `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`,
 `crypto`, `crawl`, `jsonld`, `trace`, `http`, `ident`, `merge`, `prose`,
-`cloudevents`, `cassette`, `doctor`, `codeowners`, `ical` and `config`.
+`cloudevents`, `cassette`, `doctor`, `codeowners`, `ical`, `config` and
+`ci`.
 
 A component too large for one file, or with a part a build may leave out,
 has a file for each of its parts, `<component>-<part>.stub.php`:

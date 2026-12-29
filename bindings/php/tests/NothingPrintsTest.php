@@ -756,6 +756,7 @@ final class NothingPrintsTest extends TestCase
     {
         $made = array_keys([
             ...self::made(),
+            ...CiPrintsNothingTest::made(),
             ...ConfigPrintsNothingTest::made(),
             ...CryptoPrintsNothingTest::made(),
             ...RedactPrintsNothingTest::made(),

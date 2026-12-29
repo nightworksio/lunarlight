@@ -89,7 +89,12 @@ pub(crate) use unmade::never_made;
     feature = "secret",
     all(
         feature = "problem",
-        any(feature = "codeowners", feature = "config", feature = "ical")
+        any(
+            feature = "ci",
+            feature = "codeowners",
+            feature = "config",
+            feature = "ical"
+        )
     )
 ))]
 pub(crate) use unmade::unmade_object;

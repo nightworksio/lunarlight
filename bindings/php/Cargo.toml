@@ -23,6 +23,7 @@ publish = false
 lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
+lunarlight-ci = { path = "../../crates/lunarlight-ci" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-cloudevents = { path = "../../crates/lunarlight-cloudevents" }
 lunarlight-codegen = { path = "../../crates/lunarlight-codegen" }
@@ -106,7 +107,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
-engines = ["codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
+engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -117,6 +118,9 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 # that is no text crosses in base64.
 cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "http", "redact"]
 cbor = ["dep:lunarlight-cbor"]
+# The run's own ID token, held or asked for with a request of `http`, and
+# JSON on one line of a log, within the limits of `json`.
+ci = ["dep:lunarlight-ci", "http", "json"]
 # A clock's instants, read and written as PHP's dates.
 clock = ["dep:lunarlight-clock", "dep:jiff"]
 # An event as CloudEvents 1.0 writes one, read and written as the crate
@@ -228,6 +232,7 @@ problem = [
   "dep:lunarlight-problem",
   "backoff",
   "lunarlight-bridge/explain",
+  "lunarlight-ci?/problem",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",
@@ -302,6 +307,7 @@ jiff = { workspace = true, optional = true }
 lunarlight-bridge.workspace = true
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
+lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }

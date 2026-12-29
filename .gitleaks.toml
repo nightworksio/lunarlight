@@ -335,3 +335,13 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^packages/ts/forge-admin/test/calls\.test\.ts$''']
 regexes = ['''^AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''']
+
+# The ci classes' tests: a token made up for them, of a header, the claims
+# `{"aud":"a"}` and a signature that signs nothing, which they ask a CI's
+# token service for and read back.
+[[allowlists]]
+description = "the invented token of the PHP ci classes' tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^bindings/php/tests/CiClassesTest\.php$''']
+regexes = ['''^eyJhbGciOiJSUzI1NiJ9\.eyJhdWQiOiJhIn0\.cw$''']

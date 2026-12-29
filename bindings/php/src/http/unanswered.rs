@@ -49,7 +49,7 @@ kinds!(
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct HttpError(Option<lunarlight_http::HttpError>);
+pub struct HttpError(pub(crate) Option<lunarlight_http::HttpError>);
 
 #[php_impl]
 impl HttpError {

@@ -104,7 +104,7 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
-#[cfg(feature = "cassette")]
+#[cfg(any(feature = "cassette", feature = "ci"))]
 pub(crate) use refusal::Kind;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;

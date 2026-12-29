@@ -1,0 +1,280 @@
+<?php
+
+// The classes ext-lunarlight registers for `ci`, as PHP declares them, for an analysis and for an
+// editor, under `Lunarlight\Ci\`. A plain value is a `readonly` property, which the extension
+// serves by a getter. It is never loaded: the extension defines these classes. The extension's
+// `tests/StubTest.php` holds each class, property and method here to the extension's own.
+
+declare(strict_types=1);
+
+namespace Lunarlight\Ci {
+    use Lunarlight\Http\BaseFault;
+    use Lunarlight\Http\HttpError;
+    use Lunarlight\Http\Request;
+    use Lunarlight\Http\Response;
+    use Lunarlight\Json\Limits;
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
+    use Lunarlight\Secret\Secret;
+    use RuntimeException;
+    use SensitiveParameter;
+    use TypeError;
+    use ValueError;
+
+    /**
+     * A CI whose jobs' variables are read, by the name every language spells it with, in the order
+     * they are told apart.
+     */
+    enum Ci: string
+    {
+        /** Forgejo Actions. */
+        case ForgejoActions = 'forgejo_actions';
+
+        /** Gitea Actions. */
+        case GiteaActions = 'gitea_actions';
+
+        /** GitHub Actions. */
+        case GithubActions = 'github_actions';
+
+        /** GitLab CI. */
+        case Gitlab = 'gitlab_ci';
+
+        /** Buildkite. */
+        case Buildkite = 'buildkite';
+
+        /** `CircleCI`. */
+        case Circleci = 'circleci';
+
+        /** Azure Pipelines. */
+        case AzurePipelines = 'azure_pipelines';
+
+        /** Bitbucket Pipelines. */
+        case BitbucketPipelines = 'bitbucket_pipelines';
+
+        /** Jenkins. */
+        case Jenkins = 'jenkins';
+    }
+
+    /** Why the run's ID token is not had, by the name each has in every language. */
+    enum IdTokenReason: string
+    {
+        /** No CI known here runs this job. */
+        case NoCi = 'no_ci';
+
+        /** The CI hands a job no ID token in a way that is read. */
+        case Unsupported = 'unsupported';
+
+        /**
+         * The CI leaves a name to the job, and none is given: the variable that holds the token, or
+         * the service connection it is for.
+         */
+        case Unnamed = 'unnamed';
+
+        /** No variable that holds the token is set. */
+        case NotSet = 'not_set';
+
+        /** The CI hands this job no request for a token. */
+        case NotGranted = 'not_granted';
+
+        /** The token a request is sent with cannot be written in a header. */
+        case BadToken = 'bad_token';
+
+        /** The address for ID tokens is refused, as `$fault` says. */
+        case Address = 'address';
+
+        /** The CI answered with a status that is no success. */
+        case Refused = 'refused';
+
+        /** The CI answered with more than is read. */
+        case TooLong = 'too_long';
+
+        /** The CI answered with no token. */
+        case Unanswered = 'unanswered';
+
+        /** The token is no JWT of a length that is read. */
+        case Unreadable = 'unreadable';
+
+        /** The token is not meant for the audience asked. */
+        case Audience = 'audience';
+
+        /** Nothing answered the request. */
+        case Unreachable = 'unreachable';
+    }
+
+    /**
+     * Why the run's ID token is not had. It holds no token and no address: a variable is named, and
+     * never its value.
+     */
+    final class IdTokenError extends RuntimeException implements Explain
+    {
+        /** What is wrong. */
+        public readonly IdTokenReason $reason;
+
+        /** The CI the job runs in, where it is known. */
+        public readonly ?Ci $ci;
+
+        /** The status the CI answered with, where it refused. */
+        public readonly ?int $status;
+
+        /** The most bytes of an answer too long that were read. */
+        public readonly ?int $most;
+
+        /** What is wrong with the address for ID tokens, where that is why. */
+        public readonly ?BaseFault $fault;
+
+        private function __construct()
+        {
+        }
+
+        /** What the CI said of its refusal, with anything that reads as a credential withheld. */
+        public function answered(): ?string
+        {
+        }
+
+        /** What is wrong. */
+        public function reason(): IdTokenReason
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        /** This error, explained, as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
+    }
+
+    /** What a job asks of its ID token, each part left out where its CI needs none. */
+    final class Ask
+    {
+        /** Whom the token is meant for. */
+        public readonly ?string $audience;
+
+        /** The name of the variable that holds it. */
+        public readonly ?string $variable;
+
+        /** The service connection it is made for. */
+        public readonly ?string $serviceConnection;
+
+        /**
+         * The token meant for `audience`; read from `variable`, where the job names one itself, as
+         * GitLab CI's `id_tokens` does; made for `service_connection`, on Azure Pipelines.
+         */
+        public function __construct(
+            ?string $audience = null,
+            ?string $variable = null,
+            ?string $service_connection = null,
+        ) {
+        }
+    }
+
+    /**
+     * The run's own OIDC ID token, by which a job proves to a cloud who it is with no secret stored
+     * for it. Of static methods alone.
+     */
+    final class IdToken
+    {
+        /** The most bytes of a token that are read. */
+        public const int MOST_BYTES = 16_384;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * The token `variables` hold, a `Secret`, or the `Asking` that asks the CI for it.
+         * `variables` are the job's, as `getenv()` answers them.
+         *
+         * @param array<array-key, string> $variables
+         * @throws IdTokenError where the CI hands the job no token, or one that is not for the
+         *                      audience asked
+         * @throws TypeError where a variable is no text
+         */
+        public static function find(#[SensitiveParameter] array $variables, ?Ask $ask = null): Secret|Asking
+        {
+        }
+
+        /**
+         * The CI that runs the job whose variables are `variables`, as `getenv()` answers them, or
+         * nothing where it is none known here.
+         *
+         * @param array<array-key, string> $variables
+         * @throws TypeError where a variable is no text
+         */
+        public static function detect(#[SensitiveParameter] array $variables): ?Ci
+        {
+        }
+    }
+
+    /**
+     * The request for the run's ID token, and how its answer is read. A dump shows the CI alone:
+     * the address and the token it is asked with are `Secret`s of its request.
+     */
+    final class Asking
+    {
+        /** The CI it asks. */
+        public readonly Ci $ci;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * The request GitHub Actions answers, for a caller that holds its address `url` and its
+         * request token `token` itself.
+         *
+         * @throws IdTokenError where the address or the token is refused
+         * @throws ValueError where either is no text
+         */
+        public static function github(Secret $url, Secret $token, ?Ask $ask = null): self
+        {
+        }
+
+        /** The request, for the application's client to send. */
+        public function request(): Request
+        {
+        }
+
+        /**
+         * The token `response`, the CI's answer to the request, holds.
+         *
+         * @throws IdTokenError where the CI refused, or answered with no token, one that cannot be
+         *                      read or one not for the audience asked
+         */
+        public function read(Response $response): Secret
+        {
+        }
+
+        /**
+         * The `IdTokenError` of a request nothing answered, with `error`, what the client said of
+         * it, before it.
+         */
+        public function unanswered(HttpError $error): IdTokenError
+        {
+        }
+    }
+
+    /**
+     * What a job writes to its log without a runner reading a command in it. Of static methods
+     * alone.
+     */
+    final class Log
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * The JSON `text` on one line of a log, in which no runner reads a command and whatever
+         * reads it as JSON reads what the text said, or nothing where it is no JSON within
+         * `limits`, `Lunarlight\Json\Limits`' own where they are left out.
+         */
+        public static function inertJson(#[SensitiveParameter] string $text, ?Limits $limits = null): ?string
+        {
+        }
+    }
+}

@@ -9,7 +9,7 @@ project's quality gate.
 | [`facts`](#facts) | facts about source code, read by a real parser per language | yes | | |
 | [`directive`](#directive) | a tool's ignore and disable directives in comments, and the lines each covers | yes | | |
 | [`codeowners`](#codeowners) | a CODEOWNERS file read as each forge reads it | yes | yes | |
-| [`ci`](#ci) | the CI a job runs in, its log commands, its ID token | yes | | yes |
+| [`ci`](#ci) | the CI a job runs in, its log commands, its ID token | yes | yes | yes |
 | [`version`](#version) | versions of four systems read, ordered and stepped | yes | | yes |
 | [`check`](#check) | `lunarlight-check`, a project's quality gate as one command | yes | | |
 
@@ -128,6 +128,18 @@ assert_eq!(
     masks,
     ["::add-mask::first line%0Asecond line", "::add-mask::first line", "::add-mask::second line"]
 );
+```
+
+In PHP a job finds its ID token among its variables, or asks its CI for
+one with the application's own client:
+
+<!-- from: bindings/php/tests/CiClassesTest.php -->
+
+```php
+$asking = Asking::github(new Secret(self::URL), new Secret('an-invented-request-token'));
+$refused = Printing::thrown(static fn(): mixed => $asking->read(
+    new Response(403, new Headers(), 'the job has no id-token permission'),
+));
 ```
 
 Also here: GitHub Actions' cache and artifacts, and a workflow file
