@@ -3,6 +3,7 @@ import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
 import {
+    type Given,
     Message,
     Said,
     Sentence,
@@ -119,6 +120,22 @@ test('a message with a private argument is no sentence', () => {
     ]) {
         expect(() => new Sentence('acme.what', 'Not sent.', [given])).toThrow(refused);
     }
+});
+
+test('a sentence keeps its arguments as they were when it was checked', () => {
+    const path = publicly('path', text('/run'));
+    const given: Given[] = [path];
+    const sentence = new Sentence('acme.what', 'Not sent.', given);
+    Object.assign(path, { marking: 'private' });
+    given.push(privately('key', text('secret')));
+    expect(sentence.said.isOpen()).toBe(true);
+    expect(sentence.said.given).toEqual([publicly('path', text('/run'))]);
+    expect(Object.isFrozen(sentence.said.given)).toBe(true);
+    expect(Object.isFrozen(sentence.said.given[0])).toBe(true);
+    const held = publicly('path', text('/run'));
+    const frozen = new Sentence('acme.what', 'Not sent.', Object.freeze([held]));
+    Object.assign(held, { marking: 'private' });
+    expect(frozen.said.isOpen()).toBe(true);
 });
 
 test('a number that is not whole, or not held exactly, is no argument', () => {
