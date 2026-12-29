@@ -175,11 +175,6 @@ pub(crate) const fn refused_store() -> Sentence<'static> {
     Sentence::plain("signin.refused.store", "the store the application keeps sign-ins in did not answer")
 }
 
-/// The host is the machine or the platform the application runs on.
-pub(crate) const fn refused_unrandom() -> Sentence<'static> {
-    Sentence::plain("signin.refused.unrandom", "the host gave no random bytes")
-}
-
 /// A browser keeps no cookie longer than a few thousand characters.
 pub(crate) const fn refused_overfull() -> Sentence<'static> {
     Sentence::plain("signin.refused.overfull", "what a cookie is to hold is longer than a browser keeps")
