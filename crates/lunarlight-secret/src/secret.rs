@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use serde::{Serialize, Serializer};
+use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, BoundError, Carried, Misdirected};
@@ -335,18 +336,31 @@ impl<T: Zeroize + AsRef<[u8]>> Secret<T> {
 /// with the one kept, or any two values one of which a sender chose.
 ///
 /// Every byte presented is compared with a byte held, the held ones taken
-/// in turn and from the first again once they run out, whatever the first
-/// difference. So the time taken follows the length presented, which its
-/// sender knows already, and tells neither where the two differ nor how
-/// long the held one is. [`Secret::matches`] and the equality of two
-/// secrets compare their values with it.
+/// in turn by their place modulo the held length, whatever the first
+/// difference. An empty held value is read as one zero byte, so that every
+/// byte presented is compared with something there too. So the time taken
+/// follows the length presented, which its sender knows already, and tells
+/// neither where the two differ, nor how long the held one is, nor whether
+/// it is empty. [`Secret::matches`] and the equality of two secrets compare
+/// their values with it.
+///
+/// Each byte and the two lengths are compared through `subtle`, whose
+/// answer is a `Choice` the compiler is kept from reading early, so no
+/// optimisation turns the loop into one that stops at the first
+/// difference.
 #[must_use]
 pub fn same(held: &[u8], presented: &[u8]) -> bool {
-    let differs = presented
-        .iter()
-        .zip(held.iter().cycle())
-        .fold(0_u8, |differs, (left, right)| differs | (left ^ right));
-    std::hint::black_box(differs) == 0 && held.len() == presented.len()
+    // Of an empty held value, the one place read holds no byte, which is
+    // read as a zero.
+    let length = held.len().max(1);
+    let equal = presented.iter().enumerate().fold(
+        held.len().ct_eq(&presented.len()),
+        |equal, (at, byte)| {
+            let against = held.get(at % length).copied().unwrap_or_default();
+            equal & byte.ct_eq(&against)
+        },
+    );
+    bool::from(equal)
 }
 
 /// The redaction, the same as `Debug` writes: a secret that reaches a

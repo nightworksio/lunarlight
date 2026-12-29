@@ -25,6 +25,8 @@ lunarlight-said.workspace = true
 # toolchain and in every twin.
 lunarlight-unicode.workspace = true
 serde.workspace = true
+# Each byte of two values compared in time that no optimisation shortens.
+subtle.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
