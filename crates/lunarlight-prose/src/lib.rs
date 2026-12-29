@@ -268,7 +268,9 @@ impl Default for Thresholds {
 /// 8. [`Kind::Regex`].
 /// 9. [`Kind::CssClasses`]: so `btn-a btn-b` is class names, and `btn-a`
 ///    alone is an identifier.
-/// 10. [`Kind::Identifier`]: two words or more, so `Save` is none.
+/// 10. [`Kind::Identifier`]: two words or more, or one word with an
+///     underscore before or after it, so `Save` is none and `_private` is
+///     one.
 /// 11. [`Kind::Symbol`]: no letter and no digit.
 /// 12. [`Kind::Prose`], where the text meets `thresholds`.
 /// 13. [`Kind::Other`].
