@@ -4,11 +4,16 @@
 // cut short by another and trimmed by a third; one checked here is sent the same way by each.
 
 import { RefusedAt } from '@nightworksio/lunarlight-bytes';
-import type { Message } from '@nightworksio/lunarlight-said';
+import type { Message, Sentence } from '@nightworksio/lunarlight-said';
 import { type Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { unwrittenAt } from './field.ts';
-import { credentialRefused } from './messages.ts';
+import {
+    credentialRefused,
+    explainedCredentialMeans,
+    explainedCredentialTodo,
+    explainedCredentialWhat,
+} from './messages.ts';
 
 /** What makes a text no credential a header carries as it is, by its name in every language. */
 export type CredentialKind = 'empty' | 'character';
@@ -59,6 +64,11 @@ export class Credential {
     /** {@link REFUSED} as a message, for a component whose own error is one. */
     static refused(): Message {
         return credentialRefused();
+    }
+
+    /** {@link EXPLAINED} as messages: what happened, what it means and what to do. */
+    static explained(): readonly [Sentence, Sentence, Sentence] {
+        return [explainedCredentialWhat(), explainedCredentialMeans(), explainedCredentialTodo()];
     }
 
     readonly #secret: Secret;

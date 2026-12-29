@@ -93,3 +93,11 @@ test('a credential never prints', () => {
     expect(JSON.stringify({ credential })).toBe('{"credential":"[REDACTED:TOKEN]"}');
     expect(String(Credential.of(Secret.of('hunter2')))).toBe('[REDACTED]');
 });
+
+test('what a refused credential is explained as is the same as text and as messages', () => {
+    const explained = Credential.explained();
+    expect(explained.map(({ english }) => english)).toEqual(Credential.EXPLAINED);
+    expect(JSON.stringify(explained[0].said)).toBe(
+        '{"id":"http.explained.credential.what","arguments":{}}',
+    );
+});

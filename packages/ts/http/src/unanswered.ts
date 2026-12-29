@@ -2,6 +2,7 @@
 // is an answer. A client's account of a failure quotes the URL it failed on, so the URL and the
 // account are kept with every credential in them withheld, as they are made.
 
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import {
     type Misdirected,
     REDACTED,
@@ -9,6 +10,8 @@ import {
     withheldText,
     withoutSecrets,
 } from '@nightworksio/lunarlight-secret';
+
+import * as messages from './messages.ts';
 
 /**
  * How far a request got before it went unanswered, by the name it has in every language.
@@ -25,6 +28,15 @@ const SAYS: Readonly<Record<Unanswered, string>> = {
     unconnected: 'could not be reached',
     broken: 'broke off before it answered',
     timed_out: 'did not answer in time',
+};
+
+/** What an error says of each, with the URL that was tried and the client's words. */
+const SAID: Readonly<Record<Unanswered, (url: string, reason: string) => Message>> = {
+    unsendable: messages.unansweredUnsendable,
+    refused: messages.unansweredRefused,
+    unconnected: messages.unansweredUnconnected,
+    broken: messages.unansweredBroken,
+    timed_out: messages.unansweredTimedOut,
 };
 
 /** Every way a request goes unanswered, in the order Rust lists them, for a reader to hold a name to. */
@@ -59,8 +71,10 @@ export function connected(unanswered: Unanswered): boolean {
 }
 
 /** Nothing answered a request: how far it got, the URL tried and the client's words, withheld. */
-export class HttpError extends Error {
+export class HttpError extends Error implements Says {
     override readonly name = 'HttpError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** How far the request got, which is the error's kind in every language. */
     readonly kind: Unanswered;
     /** The URL that was tried, without its credentials. */
@@ -93,7 +107,9 @@ export class HttpError extends Error {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
         const shown = held.withoutCredentials();
         const said = withheldText(withoutSecrets(reason, held.secrets(), () => REDACTED));
-        super(`${shown} ${unansweredSays(unanswered)}: ${said}`);
+        const message = SAID[unanswered](shown, said);
+        super(message.english);
+        this.said = message.said;
         this.kind = unanswered;
         this.url = shown;
         this.reason = said;

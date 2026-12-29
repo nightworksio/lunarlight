@@ -19,8 +19,10 @@
 // given no origin and is below no base: what is judged here is where the request goes.
 
 import { lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
+import * as messages from './messages.ts';
 import { split } from './reference.ts';
 
 /**
@@ -41,16 +43,15 @@ export type BaseFault =
     'character' | 'host_not_ascii' | 'scheme' | 'plain' | 'login' | 'host' | 'query' | 'fragment';
 
 /** What each fault says, as a sentence without its full stop. */
-const SAYS: Readonly<Record<BaseFault, string>> = {
-    character: 'holds a character a URL writes encoded',
-    host_not_ascii:
-        'has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives',
-    scheme: 'is neither https nor http',
-    plain: 'is plain http to a host it may not be sent to',
-    login: 'has a login in it',
-    host: 'has no host that every reader finds, or a port that is not a number up to 65535',
-    query: 'has a query',
-    fragment: 'has a fragment',
+const SAID: Readonly<Record<BaseFault, () => Message>> = {
+    character: messages.baseCharacter,
+    host_not_ascii: messages.baseHostNotAscii,
+    scheme: messages.baseScheme,
+    plain: messages.basePlain,
+    login: messages.baseLogin,
+    host: messages.baseHost,
+    query: messages.baseQuery,
+    fragment: messages.baseFragment,
 };
 
 /** The hosts that are this machine's own, as a URL writes them. */
@@ -84,14 +85,18 @@ const OWN_PORTS: ReadonlyMap<string, number> = new Map([
  * Why a text is no base. It holds the fault and never the text: a text that is no base may hold a
  * login, and a login is a credential.
  */
-export class BaseError extends Error {
+export class BaseError extends Error implements Says {
     override readonly name = 'BaseError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The fault's name, the same in every language. */
     readonly kind: BaseFault;
 
     /** @internal */
     constructor(kind: BaseFault) {
-        super(`the URL ${SAYS[kind]}`);
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }

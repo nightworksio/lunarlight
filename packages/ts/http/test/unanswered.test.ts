@@ -85,3 +85,9 @@ test('an error that nothing answered is named as such', () => {
         'HttpError',
     );
 });
+
+test('an error carries the id of what it says, and neither the URL nor the words', () => {
+    expect(JSON.stringify(new HttpError('broken', 'https://api.example/', 'why').said)).toBe(
+        '{"id":"http.unanswered.broken","arguments":{"url":null,"reason":null}}',
+    );
+});

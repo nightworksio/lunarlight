@@ -521,3 +521,9 @@ test('the GraphQL endpoint of a base that is a query or a fragment alone is at i
     expect(graphqlEndpoint('?a', 'v4')).toBe('/graphql');
     expect(graphqlEndpoint('#a', 'v4')).toBe('/graphql');
 });
+
+test('a refused URL carries the id of what is wrong with it', () => {
+    expect(JSON.stringify(new BaseError('plain').said)).toBe(
+        '{"id":"http.base.plain","arguments":{}}',
+    );
+});
