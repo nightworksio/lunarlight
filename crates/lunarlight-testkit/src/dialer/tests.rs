@@ -26,6 +26,22 @@ fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, HttpError> {
 }
 
 #[test]
+fn an_answer_of_nothing_is_no_step_and_reads_as_no_close() {
+    let timer = StoppedTimer::new(&StoppedClock::default());
+    let dialer = ScriptedDialer::default().opening(
+        &submission(),
+        ScriptedStream::default()
+            .answers("")
+            .answers_at("", Duration::from_secs(1), &timer)
+            .answers("220 mail.example\r\n")
+            .closes(),
+    );
+    let mut stream = finished(dialer.dial(submission())).unwrap();
+    assert_eq!(read(&mut *stream, 64).unwrap(), b"220 mail.example\r\n");
+    assert_eq!(read(&mut *stream, 64).unwrap(), b"", "closed");
+}
+
+#[test]
 fn a_conversation_goes_as_it_was_scripted_and_is_kept() {
     let dialer = ScriptedDialer::default().opening(
         &submission(),
