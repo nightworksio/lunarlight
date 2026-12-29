@@ -1,6 +1,7 @@
 //! Layer 0, base: a closed set of values, each written as one name and
-//! found again by it, the known name a misspelt one most likely meant, and
-//! a name split into its words and written in a case.
+//! found again by it, the known name a misspelt one most likely meant, a
+//! name split into its words and written in a case, and a name held to an
+//! alphabet and a bound.
 //!
 //! A format, a language, a casing, a forge: a component lists the values
 //! it knows as an enum, writes each as one name, the same in every language
@@ -79,6 +80,21 @@
 //! assert_eq!(Casing::Pascal.of("user_id"), "UserId");
 //! ```
 //!
+//! A name a component keeps, a queue's or a workflow's, is held to the
+//! bytes every host takes: [`held`] asks whether a text is one, not empty,
+//! no longer than a bound, and each byte one an alphabet takes at its
+//! place, and says why not as a [`HeldKind`], and where. So every
+//! component refuses such a name for the same reasons, by the same words.
+//!
+//! ```
+//! use lunarlight_named::{HeldKind, held};
+//!
+//! let lower = |_: usize, byte: u8| byte.is_ascii_lowercase();
+//! assert_eq!(held("mail", 63, lower), Ok(()));
+//! assert_eq!(held("Mail", 63, lower), Err((HeldKind::Character, 0)));
+//! assert_eq!(HeldKind::TooLong.name(), "too_long");
+//! ```
+//!
 //! The answers are in `vectors/named/`, for every implementation that
 //! reads them.
 
@@ -88,9 +104,11 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod casing;
+mod held;
 mod nearest;
 
 pub use casing::{Casing, words};
+pub use held::{HeldKind, held};
 pub use nearest::{Budget, edits, nearest, within};
 
 #[cfg(test)]

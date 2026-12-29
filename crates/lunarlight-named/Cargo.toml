@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-named"
-description = "A closed set of values, each written as one name and found again by it, the known name a misspelt one most likely meant, and a name split into its words and written in a case"
+description = "A closed set of values, each written as one name and found again by it, the known name a misspelt one most likely meant, a name split into its words and written in a case, and a name held to an alphabet and a bound"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
