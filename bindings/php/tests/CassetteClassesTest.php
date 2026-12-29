@@ -292,7 +292,7 @@ final class CassetteClassesTest extends TestCase
         );
         self::assertInstanceOf(Refused::class, $refused);
         self::assertSame('leak', $refused->kind);
-        self::assertNotSame([], $refused->places);
+        self::assertSame(['exchange 0, in the URL'], $refused->places);
         self::assertStringNotContainsString(self::TOKEN, $refused->getMessage() . implode('', $refused->places));
         $recorder = new Recorder(self::fine(...), new Scrub()->knowing(new Secret(self::TOKEN)));
         $recorder->send(new Request(Method::Get, 'https://files.example/' . bin2hex(self::TOKEN)));
