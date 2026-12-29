@@ -27,6 +27,7 @@ lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-cloudevents = { path = "../../crates/lunarlight-cloudevents" }
 lunarlight-codegen = { path = "../../crates/lunarlight-codegen" }
 lunarlight-codeowners = { path = "../../crates/lunarlight-codeowners" }
+lunarlight-config = { path = "../../crates/lunarlight-config" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-native = { path = "../../crates/lunarlight-crypto-native", default-features = false }
@@ -105,7 +106,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
-engines = ["codeowners", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
+engines = ["codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -129,6 +130,9 @@ codegen = ["dep:lunarlight-codegen", "dep:lunarlight-schema", "named"]
 # A CODEOWNERS file read as each forge reads it, and the owners of a path,
 # within its bounds.
 codeowners = ["dep:lunarlight-codeowners"]
+# Files other programs own, `.env`, INI and PHP arrays among them, edited a
+# value at a time; a YAML file is read within the options of `yaml`.
+config = ["dep:lunarlight-config", "yaml"]
 # A robots.txt and its sitemaps, read and written as the crate reads and
 # writes them, within its bounds.
 crawl = ["dep:lunarlight-crawl"]
@@ -227,6 +231,7 @@ problem = [
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",
+  "lunarlight-config?/problem",
   "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
   "lunarlight-csv?/problem",
@@ -301,6 +306,7 @@ lunarlight-clock = { workspace = true, optional = true }
 lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
+lunarlight-config = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # AWS-LC alone: a build carries the one library it signs and seals with.

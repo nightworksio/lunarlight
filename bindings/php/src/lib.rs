@@ -17,6 +17,9 @@
 //! - `codeowners`: a CODEOWNERS file read as GitHub, GitLab or Forgejo
 //!   reads it, the owners of a path, and each line the forge skips with its
 //!   reason;
+//! - `config`: a `.env`, an INI file and a PHP array edited a value at a
+//!   time with every other byte as it was, a value at a path of any format,
+//!   and the regions of a file others own;
 //! - `csv`: a file a person uploads or downloads, read within bounds in
 //!   the encoding and with the delimiter found, and written with every
 //!   cell a spreadsheet would run as a formula guarded;
@@ -164,6 +167,8 @@ mod cloudevents;
 mod codegen;
 #[cfg(feature = "codeowners")]
 mod codeowners;
+#[cfg(feature = "config")]
+mod config;
 #[cfg(feature = "crawl")]
 mod crawl;
 #[cfg(feature = "crypto")]

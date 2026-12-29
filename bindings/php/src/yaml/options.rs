@@ -236,7 +236,7 @@ impl Options {
 impl Options {
     /// The crate's options these are, or the reader's own where none are
     /// given.
-    pub(super) fn read(options: Option<&Self>) -> lunarlight_yaml::Options {
+    pub(crate) fn read(options: Option<&Self>) -> lunarlight_yaml::Options {
         let options = options.copied().unwrap_or_else(Self::__construct);
         lunarlight_yaml::Options::new()
             .limits(options.limits.0)

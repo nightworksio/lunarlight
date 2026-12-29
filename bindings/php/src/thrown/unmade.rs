@@ -29,7 +29,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     });
 }
 
-#[cfg(any(feature = "ical", feature = "schedule"))]
+#[cfg(any(feature = "config", feature = "ical", feature = "schedule"))]
 /// What the private constructor of a class whose fields have no default
 /// answers, where reflection reaches it: the refusal PHP's `new` meets in
 /// every class only the extension makes.

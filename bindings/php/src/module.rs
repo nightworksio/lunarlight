@@ -27,6 +27,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::codeowners::register(module);
     #[cfg(feature = "ical")]
     let module = crate::ical::register(module);
+    #[cfg(feature = "config")]
+    let module = crate::config::register(module);
     #[cfg(feature = "crawl")]
     let module = crate::crawl::register(module);
     #[cfg(feature = "crypto")]
@@ -128,6 +130,10 @@ fn started(kind: i32, module_number: i32) -> i32 {
         // `#[php_enum]` refuses.
         #[cfg(feature = "codegen")]
         crate::codegen::startup,
+        // `config`'s enums have cases named `List` and `Array`, a word and a
+        // type of PHP's, which `#[php_enum]` refuses.
+        #[cfg(feature = "config")]
+        crate::config::startup,
         // `crypto`'s `Hash` has methods of its cases.
         #[cfg(feature = "crypto")]
         crate::crypto::startup,

@@ -12,6 +12,7 @@ use Lunarlight\Cassette;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\CloudEvents;
 use Lunarlight\Codegen;
+use Lunarlight\Config;
 use Lunarlight\Crypto;
 use Lunarlight\Csv;
 use Lunarlight\Doctor;
@@ -93,6 +94,21 @@ final class NoTraceShowsTest extends TestCase
                 static fn(): mixed => new Doctor\Evidence('token', [self::SECRET]),
             ],
             'a cassette that is none' => [static fn(): mixed => new Cassette\Cassette(self::SECRET)],
+            'a .env file with no such key' => [
+                static function (): void {
+                    Config\Dotenv::read('')->set('A', self::SECRET);
+                },
+            ],
+            'a PHP file that is none' => [static fn(): mixed => Config\Php::read(self::SECRET)],
+            'a file its format refuses' => [
+                static fn(): mixed => Config\Path::get(Config\Format::Json, self::SECRET, ['a']),
+            ],
+            'a value a file has no place for' => [
+                static fn(): mixed => Config\Path::set(Config\Format::Dotenv, '', ['a', 'b'], self::SECRET),
+            ],
+            'a region\'s body that ends it' => [
+                static fn(): mixed => new Config\Regions('> ', '< ')->put('', 'x', '< ' . self::SECRET),
+            ],
             'a calendar that is none' => [static fn(): mixed => Ical\Calendar::read(self::SECRET)],
             'a stream of calendars that is none' => [static fn(): mixed => Ical\Calendar::readAll(self::SECRET)],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],

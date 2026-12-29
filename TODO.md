@@ -146,8 +146,8 @@ Not now, with what would change that:
 
       In the tree: all of that, the suite as a cargo test, and its coverage
       and mutants held on every change. Left: the classes of
-      `activitypub`, `ci`, `config`, `forge`, `gateway`, `mail`, `oauth`,
-      `token` and `webpush`, each a part of its own, in the order PHP
+      `activitypub`, `ci`, `forge`, `gateway`, `mail`, `oauth`, `token`,
+      `toml` and `webpush`, each a part of its own, in the order PHP
       applications ask for them.
 
 - [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,

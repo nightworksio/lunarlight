@@ -1460,6 +1460,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-config"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-crypto",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-said",
+ "lunarlight-toml",
+ "lunarlight-xml",
+ "lunarlight-yaml",
+]
+
+[[package]]
 name = "lunarlight-crawl"
 version = "0.0.0"
 dependencies = [
@@ -1791,6 +1805,7 @@ dependencies = [
  "lunarlight-cloudevents",
  "lunarlight-codegen",
  "lunarlight-codeowners",
+ "lunarlight-config",
  "lunarlight-crawl",
  "lunarlight-crypto",
  "lunarlight-crypto-native",
@@ -1977,6 +1992,16 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-xml",
  "serde",
+]
+
+[[package]]
+name = "lunarlight-toml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-said",
 ]
 
 [[package]]

@@ -12,7 +12,7 @@ never what.
 | [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | | yes |
 | [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
-| [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | | yes |
+| [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | yes | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
 | [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
 | [`gzip`](#gzip) | gzip read within bounds on size and ratio, and written whole or in pieces | yes | | |
@@ -208,6 +208,17 @@ let regions = Regions::new("# >>> app: ", "# <<< app: ")?;
 let wired = regions.put("other: settings\n", "proxy", "route: /app\n")?;
 assert_eq!(regions.within(&wired, "proxy"), Some("route: /app\n"));
 assert_eq!(regions.without(&wired, "proxy").as_deref(), Some("other: settings\n"));
+```
+
+In PHP a file is an object that is edited in place, and its text asked for
+once it is done:
+
+<!-- from: bindings/php/tests/ConfigClassesTest.php -->
+
+```php
+$file = Dotenv::read("# The shop\nAPP_ENV=local # or production\nAPP_KEY='a\$b'\nURL=http://\${HOST}\n");
+$file->set('APP_ENV', 'production');
+$file->put('MAIL_FROM', 'Shop <shop@acme.example>');
 ```
 
 See the [crate README](../../crates/lunarlight-config/README.md),
