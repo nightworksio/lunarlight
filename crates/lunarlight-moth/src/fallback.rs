@@ -27,6 +27,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// request no route answers is, and a watch is told of no route, so it
     /// becomes the label of no metric.
     ///
+    /// It answers every method, so what its extractors need of a route that
+    /// changes something, as [`Wiring::changing`] says, it needs too.
+    ///
     /// ```
     /// use std::task::Poll;
     ///
@@ -64,7 +67,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         if self.has_fallback() {
             return Err(RouteError::FallbackRepeated);
         }
-        let wiring = H::wiring();
+        let wiring = H::wiring().changes(true);
         self.pipeline.pieces.fallback = wiring.reads_pieces();
         let asks = wiring.asks();
         let Wiring { needs, kept, .. } = wiring.settled();

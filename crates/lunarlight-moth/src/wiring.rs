@@ -6,7 +6,7 @@ use std::any::TypeId;
 use std::fmt;
 use std::sync::Arc;
 
-use http::Extensions;
+use http::{Extensions, Method};
 use lunarlight_http::PathTemplate;
 
 use crate::admission::{Admission, Unasked};
@@ -356,6 +356,12 @@ pub struct Wiring {
     pub(crate) needs: Vec<Need>,
     /// What is read where the application has what gives it.
     pub(crate) reads: Vec<Need>,
+    /// What is needed of a route whose method changes something, and of no
+    /// other.
+    pub(crate) changing: Vec<Need>,
+    /// The type of each thing the route's own extractors give, whose
+    /// [`Need::given`] is met wherever it is said.
+    pub(crate) meets: Vec<TypeId>,
     pub(crate) kept: Vec<Put>,
 }
 
@@ -366,6 +372,8 @@ impl Wiring {
         Self {
             needs: Vec::new(),
             reads: Vec::new(),
+            changing: Vec::new(),
+            meets: Vec::new(),
             kept: Vec::new(),
         }
     }
@@ -390,6 +398,52 @@ impl Wiring {
             reads: vec![need],
             ..Self::nothing()
         }
+    }
+
+    /// The wiring of an extractor that takes `need` of a route whose method
+    /// changes something, a `POST` or a `DELETE`, and nothing of one whose
+    /// method is safe, a `GET`: what a session read from a cookie asks of a
+    /// route that acts on it, as a page of another site can send such a
+    /// request with the cookie.
+    ///
+    /// The fallback answers every method, so it is held to it too. What
+    /// another extractor of the same route gives, as [`Wiring::meeting`]
+    /// says, meets it.
+    pub fn changing(need: Need) -> Self {
+        Self {
+            changing: vec![need],
+            ..Self::nothing()
+        }
+    }
+
+    /// The same, but meeting each [`Need::given`] of `T` that another
+    /// extractor of the same route says: what a check that a route of a kind
+    /// must take gives, and the marker that writes at the route that it
+    /// goes without one on purpose.
+    pub fn meeting<T: 'static>(mut self) -> Self {
+        add(&mut self.meets, [TypeId::of::<T>()]);
+        self
+    }
+
+    /// The same, of a route whose method changes something where `changes`:
+    /// what it needs as such a route joins what it needs, but for what its
+    /// own extractors meet. Of a route whose method is safe it is dropped.
+    pub(crate) fn changes(mut self, changes: bool) -> Self {
+        let changing = std::mem::take(&mut self.changing);
+        if changes {
+            let meets = &self.meets;
+            let unmet = changing
+                .into_iter()
+                .filter(|need| !meets.iter().any(|kind| need.is_given_by(*kind)));
+            add(&mut self.needs, unmet.collect::<Vec<_>>());
+        }
+        self
+    }
+
+    /// The same, of a route of `method`, which changes something where it is
+    /// not safe.
+    pub(crate) fn of_method(self, method: &Method) -> Self {
+        self.changes(!method.is_safe())
     }
 
     /// The wiring of an extractor that reads the request's whole body, as
@@ -482,6 +536,8 @@ impl Wiring {
     pub fn and(mut self, other: Self) -> Self {
         add(&mut self.needs, other.needs);
         add(&mut self.reads, other.reads);
+        add(&mut self.changing, other.changing);
+        add(&mut self.meets, other.meets);
         self.kept.extend(other.kept);
         self
     }
@@ -517,6 +573,7 @@ impl Wiring {
     /// the route.
     pub(crate) fn given(mut self, kind: TypeId) -> Self {
         self.needs.retain(|need| !need.is_given_by(kind));
+        self.changing.retain(|need| !need.is_given_by(kind));
         self
     }
 }
@@ -527,6 +584,8 @@ impl fmt::Debug for Wiring {
         f.debug_struct("Wiring")
             .field("needs", &self.needs)
             .field("reads", &self.reads)
+            .field("changing", &self.changing)
+            .field("meets", &self.meets.len())
             .field("kept", &self.kept.len())
             .finish()
     }

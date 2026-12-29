@@ -82,6 +82,14 @@ and asks nothing of the start. A check that is stricter for whoever is
 signed in says it, as `SameOrigin` of `moth-auth` does: a session nobody
 looked for would read as none.
 
+`Wiring::changing(need)` names what a route whose method is not safe needs,
+and the fallback, which answers every method; a route whose method is safe
+needs none of it. `Wiring::meeting::<T>()` meets each `Need::given` of `T`
+that another extractor of the same route names. `Session` of `moth-auth`
+needs a check that its request was not forged of such a route, and
+`SameOrigin`, `SameOriginHeader` and `Unchecked` meet it, so a changing route
+that reads a session and checks nothing is refused `unwired` at the start.
+
 What nothing names is not found, so a guard that asks for a session and does
 not say so refuses everyone. `Need::is_unasked` tells an extractor that does
 without a thing whether nobody looked for it, or it was not there. So one of
