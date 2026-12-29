@@ -22,6 +22,22 @@ type Refusal = fn(&Response) -> ResultsError;
 
 const RUN: &str = "Actions.GenericRead:00000000 Actions.Results:run-1:job-2";
 
+#[test]
+fn a_runtime_token_longer_than_an_id_token_names_no_run() {
+    let read = |scopes: &str| {
+        let token = token(scopes);
+        let results = Results::new("https://results.example", Secret::new(token.clone()));
+        (token.len(), results.unwrap().run)
+    };
+    let (length, run) = read(RUN);
+    assert!(length <= MOST_ID_TOKEN_BYTES);
+    assert_eq!(run, Some(("run-1".to_owned(), "job-2".to_owned())));
+    let long = format!("{RUN} {}", "x".repeat(MOST_ID_TOKEN_BYTES));
+    let (length, run) = read(&long);
+    assert!(length > MOST_ID_TOKEN_BYTES);
+    assert_eq!(run, None);
+}
+
 fn results() -> Results {
     Results::new("https://results.example/some/path", Secret::new(token(RUN))).unwrap()
 }
