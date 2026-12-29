@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { source } from '../../tools/files.ts';
-import { listed } from '../src/special.ts';
+import { listed, namesOf } from '../src/special.ts';
 import {
     HostName,
     HostNameError,
@@ -95,8 +95,8 @@ test('a fault says what is wrong in a sentence of its own', () => {
 });
 
 test('the longest name a host is under is the one named, in whatever order the sets list them', () => {
-    expect(listed('a.b.c', ['s'], 's c b.c\n')).toBe('b.c');
-    expect(listed('a.b.c', ['s'], 's b.c c\n')).toBe('b.c');
-    expect(listed('a.b.c', ['s'], 't b.c\ns c\n')).toBe('c');
-    expect(listed('B.C.', ['s'], 's b.c')).toBe('b.c');
+    expect(listed('a.b.c', namesOf(['s'], 's c b.c\n'))).toBe('b.c');
+    expect(listed('a.b.c', namesOf(['s'], 's b.c c\n'))).toBe('b.c');
+    expect(listed('a.b.c', namesOf(['s'], 't b.c\ns c\n'))).toBe('c');
+    expect(listed('B.C.', namesOf(['s'], 's b.c'))).toBe('b.c');
 });
