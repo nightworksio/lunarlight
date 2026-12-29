@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/xi-nine-zeros-and-a-branch",
+  "input": {
+    "text": "XI000000000123"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

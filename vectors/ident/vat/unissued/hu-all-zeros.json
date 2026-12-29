@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/hu-all-zeros",
+  "input": {
+    "text": "HU00000000"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

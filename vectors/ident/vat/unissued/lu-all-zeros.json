@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/lu-all-zeros",
+  "input": {
+    "text": "LU00000000"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}
