@@ -7,6 +7,7 @@ import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
 import { read, writtenAt } from './escaped.ts';
 import { readsAsKey } from './key.ts';
 import { Logins } from './logins.ts';
+import { isAKeyName } from './names.ts';
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
@@ -42,7 +43,7 @@ export function hidesTheLine(name: string): boolean {
  * `\p{Alphabetic}` answers by the Unicode it was built with, and a word has to be read as the
  * Rust crate reads it in every runtime.
  */
-const READ: { name?: RegExp; word?: RegExp } = {};
+const READ: { name?: RegExp; small?: RegExp; word?: RegExp } = {};
 
 /**
  * Whether a run of text is written the way a setting is named: one word, of the characters names
@@ -70,10 +71,18 @@ export function namesAField(word: string): boolean {
 /**
  * Whether a name and what follows it read as a setting rather than as the front of a sentence: a
  * name spelled like a field is one wherever it appears, and a name spelled like a word is one only
- * where what follows is one value and not a clause.
+ * where what follows is one value and not a clause. A credential's name, whole and in small
+ * letters, is one whatever follows it: `password: correct horse battery` is a passphrase, and
+ * nobody opens a sentence with a small letter.
  */
 export function readsAsSetting(name: string, value: string): boolean {
-    return namesAField(name) || words(value).length === 1;
+    return namesAField(name) || words(value).length === 1 || isASmallKeyName(name);
+}
+
+/** Whether `name` is, whole, a credential's name and opens with a small letter. */
+function isASmallKeyName(name: string): boolean {
+    READ.small ??= new RegExp(`^[${classOf(LOWERCASE)}]`, 'u');
+    return READ.small.test(name) && isAKeyName(name);
 }
 
 /**
