@@ -47,6 +47,7 @@ use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::answered::{called, faulted, limited, refused_with, unanswered};
+use crate::id_token::MOST_ID_TOKEN_BYTES;
 use crate::job::Variables;
 use crate::messages;
 
@@ -282,9 +283,10 @@ impl fmt::Debug for Results {
 }
 
 /// The run's and the job's ids a runtime token names in its scope
-/// `Actions.Results:<run>:<job>`, as the toolkit reads them.
+/// `Actions.Results:<run>:<job>`, as the toolkit reads them. A token is
+/// read within the bound an ID token is, as it is one of GitHub's too.
 fn run_of(token: &str) -> Option<(String, String)> {
-    let claims = Compact::read(token)
+    let claims = Compact::read_within(token, MOST_ID_TOKEN_BYTES)
         .and_then(|read| read.unverified_claims())
         .ok()?;
     let scopes = claims.get("scp")?.as_str()?;
