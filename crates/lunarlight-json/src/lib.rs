@@ -168,7 +168,7 @@ pub use new::{New, Number};
 pub use options::{Indent, Limits, LineEnd, MOST_INDENT, Options};
 pub use parse::{parse, parse_object, parse_unique};
 pub use pointer::{Pointer, PointerError, PointerKind};
-pub use session::Session;
+pub use session::{COMPACTS_PAST, Session};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

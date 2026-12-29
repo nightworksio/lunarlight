@@ -33,6 +33,9 @@ an edit is a list of byte ranges to replace.
   text as the ones before it left it: a key set after it was added, or
   an object made and then filled. `Session::edits` answers them all as
   byte ranges of the text it was given, every byte no edit touched kept.
+  It holds about what the text is: past four times as many bytes, it
+  reads its text again and wipes the rest, unless
+  `Options::compaction(false)` says not to.
 
 - `Document::canonical` and `Node::canonical` write a value as RFC
   8785, the JSON Canonicalization Scheme, writes it, for a hash or a
