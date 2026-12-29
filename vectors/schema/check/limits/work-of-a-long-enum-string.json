@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-a-long-enum-string",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [\"abcdefghij\", 1]}"
+      ]
+    ],
+    "limits": {
+      "work": 10
+    },
+    "value": "\"abcdefghij\""
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

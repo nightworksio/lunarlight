@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-a-long-number",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"multipleOf\": 1}"
+      ]
+    ],
+    "limits": {
+      "work": 10
+    },
+    "value": "1234567891"
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-long-member-names-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"additionalProperties\": {}}"
+      ]
+    ],
+    "limits": {
+      "work": 7
+    },
+    "value": "{\"abcde\": 1}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

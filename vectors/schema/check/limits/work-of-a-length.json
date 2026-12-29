@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-a-length",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"maxLength\": 9}"
+      ]
+    ],
+    "limits": {
+      "work": 1
+    },
+    "value": "\"\ud83d\udc09aaaaaaaaa\""
+  },
+  "expect": {
+    "ok": {
+      "keyword": "maxLength",
+      "document": "",
+      "at": "/maxLength",
+      "span": [
+        0,
+        15
+      ]
+    }
+  }
+}
