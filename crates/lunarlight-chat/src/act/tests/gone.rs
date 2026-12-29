@@ -5,7 +5,7 @@ use super::*;
 
 /// The status `404` with `body`.
 fn missing(body: &str) -> Response {
-    answer(404, &[], body.to_owned())
+    answer(404, &[], body)
 }
 
 /// What `target` is told of a deletion answered `response`: done, or the
