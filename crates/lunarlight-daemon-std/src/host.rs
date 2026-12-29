@@ -1,14 +1,15 @@
 //! Which manager this machine has, and where it reads its definitions.
 
 use std::ffi::OsString;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use lunarlight_clock::Timer;
 use lunarlight_daemon::{Installer, Manager, Name, Scope};
 use lunarlight_files_std::Directory;
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
+use crate::messages;
 use crate::programs::Programs;
 
 /// What is there on a Linux that systemd started, and on no other: what
@@ -167,21 +168,24 @@ impl NoManager {
     }
 }
 
-impl fmt::Display for NoManager {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl NoManager {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unknown => f.write_str("this machine runs no systemd, launchd or Task Scheduler"),
-            Self::Unset(name) => write!(f, "the variable {name} is not set"),
-            Self::Unwritable => f.write_str("the person's directory or name is no text"),
-            Self::Refused(said) => write!(f, "the person's directory was not made: {said}"),
+            Self::Unknown => messages::unknown(),
+            Self::Unset(name) => messages::unset(name),
+            Self::Unwritable => messages::unwritable(),
+            Self::Refused(said) => messages::refused(said.as_str()),
         }
     }
 }
+
+lunarlight_said::says!(NoManager);
 
 impl std::error::Error for NoManager {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
     use lunarlight_testkit::{FakeTimer, Scratch};
 
     use super::*;
@@ -334,6 +338,7 @@ mod tests {
             ),
         ] {
             assert_eq!((none.kind(), none.to_string().as_str()), (kind, said));
+            assert_eq!(none.said().id(), format!("daemon_std.{kind}"));
         }
     }
 }

@@ -1,0 +1,19 @@
+# Why this machine has no manager that installs a program.
+
+[unknown]
+note = "The manager is what the machine starts programs with, and keeps them running with. The names are those of three managers."
+message = "this machine runs no systemd, launchd or Task Scheduler"
+
+[unset]
+note = "The variable is one of the environment a program runs in, such as HOME."
+message = "the variable {$name} is not set"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[unwritable]
+note = "The person is whoever runs the program. A name that is no text holds bytes no letter is written with."
+message = "the person's directory or name is no text"
+
+[refused]
+note = "The person is whoever runs the program, and the directory one of theirs. The reason is what the system said, in English."
+message = "the person's directory was not made: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }

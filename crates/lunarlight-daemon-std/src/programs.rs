@@ -1,6 +1,5 @@
 //! A manager's own program, run.
 
-use std::fmt;
 use std::future::{Future, ready};
 use std::io::{Read, Write};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -78,7 +77,7 @@ impl Commands for Programs {
         let ran = command(program, WINDOWS)
             .map_err(Unrun::System)
             .and_then(|mut command| ran(command.args(arguments), input, self.waits));
-        ready(ran.map_err(|why| CommandsError::new(program, why)))
+        ready(ran.map_err(|why| why.of(program)))
     }
 }
 
@@ -127,12 +126,13 @@ enum Unrun {
     Long,
 }
 
-impl fmt::Display for Unrun {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Unrun {
+    /// It, as why `program` was not run.
+    fn of(self, program: Program) -> CommandsError {
         match self {
-            Self::System(error) => error.fmt(f),
-            Self::Late => f.write_str("it did not end in time"),
-            Self::Long => f.write_str("it wrote more than is read"),
+            Self::System(error) => CommandsError::new(program, error),
+            Self::Late => CommandsError::late(program),
+            Self::Long => CommandsError::long(program),
         }
     }
 }
@@ -307,10 +307,15 @@ mod tests {
 
     #[test]
     fn each_reason_is_said() {
-        assert_eq!(Unrun::Late.to_string(), "it did not end in time");
-        assert_eq!(Unrun::Long.to_string(), "it wrote more than is read");
-        let system = std::io::Error::other("denied");
-        assert_eq!(Unrun::System(system).to_string(), "denied");
+        let system = Unrun::System(std::io::Error::other("denied"));
+        for (unrun, said) in [
+            (Unrun::Late, "it did not end in time"),
+            (Unrun::Long, "it wrote more than is read"),
+            (system, "denied"),
+        ] {
+            let error = unrun.of(Program::Systemctl).to_string();
+            assert_eq!(error, format!("`systemctl` was not run: {said}"));
+        }
     }
 
     /// Programs of the tests' own: the shell of a Unix machine.

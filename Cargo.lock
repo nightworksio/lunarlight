@@ -2544,6 +2544,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-daemon",
  "lunarlight-files-std",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "rustix",

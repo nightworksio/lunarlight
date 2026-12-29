@@ -14,6 +14,8 @@ lunarlight-clock.workspace = true
 lunarlight-daemon.workspace = true
 # The directory the definitions are written in.
 lunarlight-files-std.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # What the system said of a failure, with any credential it quoted taken out.
 lunarlight-secret.workspace = true
 
