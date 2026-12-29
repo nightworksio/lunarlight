@@ -528,6 +528,9 @@ test('each code a provider names is the kind it names, whatever the status', () 
     expect((answered('resend', 400, '{"name":"NotAuthorized"}') as VendorError).kind).toBe(
         'refused',
     );
+    expect((answered('resend', 400, '{"name":"ThrottlingException"}') as VendorError).kind).toBe(
+        'refused',
+    );
 });
 
 test('a validation error of Resend is a refusal at 403 alone, and at another provider none', () => {
