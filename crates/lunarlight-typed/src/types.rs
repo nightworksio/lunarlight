@@ -20,7 +20,9 @@ pub const DEFS: &str = "#/$defs/";
 /// `properties` and `required`, a closed set of values, a union told
 /// apart by a tag. A schema names another type as
 /// `{"$ref": "#/$defs/Owner"}`, and [`Typed::uses`] adds that type, so that
-/// the compiler checks that every type a schema names is there.
+/// the compiler checks that every type a schema names is there. The name
+/// after `#/$defs/` is the one `Owner::NAME` says, which a schema written
+/// with [`Types::join`] takes from it.
 ///
 /// The `Typed` derive of `lunarlight-moth-derive`, a crate this one does
 /// not name, writes the `impl` of a struct of plain fields from them.
