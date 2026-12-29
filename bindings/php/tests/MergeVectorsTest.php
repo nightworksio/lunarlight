@@ -27,6 +27,9 @@ final class MergeVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'merge';
 
+    /** The largest integer every language reads as itself. */
+    private const int EXACT = 9_007_199_254_740_991;
+
     protected function answer(Input $input): array
     {
         $case = (string) $this->dataName();
@@ -45,7 +48,11 @@ final class MergeVectorsTest extends VectorsTestCase
         $ours = self::map($input->any('ours'));
         $theirs = self::map($input->any('theirs'));
         $merged = match ($input->maybe('judge') ?? 'equal') {
-            'equal' => Keyed::merge($base, $ours, $theirs),
+            'equal' => Keyed::merge(
+                self::asWritten($base),
+                self::asWritten($ours),
+                self::asWritten($theirs),
+            ),
             'digest' => Keyed::digested(
                 self::held($base),
                 $ours,
@@ -64,6 +71,28 @@ final class MergeVectorsTest extends VectorsTestCase
             'merged' => (object) $merged->merged(),
             'conflicts' => array_map(self::conflict(...), $merged->conflicts()),
         ];
+    }
+
+    /**
+     * `side`, refused where it holds a number not every language reads as written: the `equal`
+     * judge compares a number as it is written, and a float or an integer past 2^53 - 1 in size is
+     * one value in one language and two in another (`1` and `1.0`), so the corpus keeps them out.
+     *
+     * @param array<array-key, mixed> $side
+     * @return array<array-key, mixed>
+     */
+    private static function asWritten(array $side): array
+    {
+        array_walk_recursive($side, static function (mixed $value): void {
+            if (\is_float($value) || (\is_int($value) && abs($value) > self::EXACT)) {
+                throw new RuntimeException(
+                    var_export($value, true) . ' is kept out of the corpus: only an integer of at most '
+                    . '2^53 - 1 in size is compared alike in every language',
+                );
+            }
+        });
+
+        return $side;
     }
 
     /**
@@ -189,5 +218,30 @@ final class MergeVectorsTest extends VectorsTestCase
         return $hunk->clean
             ? ['clean' => $hunk->text()]
             : ['base' => $hunk->base(), 'ours' => $hunk->ours(), 'theirs' => $hunk->theirs()];
+    }
+
+    public function testAnIntegerAsLargeAsEveryLanguageReadsIsCompared(): void
+    {
+        $side = ['k' => [self::EXACT, -self::EXACT, 0, '1.0', true, null]];
+
+        self::assertSame($side, self::asWritten($side));
+    }
+
+    public function testAFloatIsKeptOutOfTheCorpus(): void
+    {
+        $this->expectExceptionMessage('1.0 is kept out of the corpus');
+        self::asWritten(['k' => ['j' => 1.0]]);
+    }
+
+    public function testAnIntegerPastWhatEveryLanguageReadsIsKeptOut(): void
+    {
+        $this->expectExceptionMessage('9007199254740992 is kept out of the corpus');
+        self::asWritten(['k' => self::EXACT + 1]);
+    }
+
+    public function testANegativeIntegerPastWhatEveryLanguageReadsIsKeptOut(): void
+    {
+        $this->expectExceptionMessage('-9007199254740992 is kept out of the corpus');
+        self::asWritten([[-self::EXACT - 1]]);
     }
 }
