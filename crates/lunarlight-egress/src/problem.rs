@@ -466,7 +466,7 @@ mod tests {
         assert_eq!(longer.detail(), None);
         assert_eq!(
             host.detail_said().map(|said| said.id().to_owned()),
-            Some("egress.entry.at_byte".to_owned())
+            Some("said.joined.at_byte".to_owned())
         );
 
         let listed = std::iter::repeat_n("https://cdn.example", 11).chain(["cdn.example"]);

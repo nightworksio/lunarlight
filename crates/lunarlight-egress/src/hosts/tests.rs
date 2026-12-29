@@ -221,7 +221,7 @@ fn an_address_is_listed_only_as_an_address_is_written() {
     );
     assert_eq!(
         lunarlight_said::Says::said(&refused).json(),
-        r#"{"id":"egress.listed.host","arguments":{"place":1,"fault":{"id":"egress.entry.at_byte","arguments":{"fault":{"id":"egress.entry.address","arguments":{}},"at":0}}}}"#
+        r#"{"id":"egress.listed.host","arguments":{"place":1,"fault":{"id":"said.joined.at_byte","arguments":{"what":{"id":"egress.entry.address","arguments":{}},"at":0}}}}"#
     );
 }
 
@@ -277,6 +277,6 @@ fn a_host_with_more_labels_than_its_list_takes_says_so() {
     );
     assert_eq!(
         lunarlight_said::Says::said(&refused).json(),
-        r#"{"id":"egress.listed.labels","arguments":{"place":2,"fault":{"id":"egress.entry.at_byte","arguments":{"fault":{"id":"egress.entry.labels","arguments":{}},"at":3}}}}"#
+        r#"{"id":"egress.listed.labels","arguments":{"place":2,"fault":{"id":"said.joined.at_byte","arguments":{"what":{"id":"egress.entry.labels","arguments":{}},"at":3}}}}"#
     );
 }

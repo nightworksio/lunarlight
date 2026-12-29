@@ -32,15 +32,6 @@ pub(crate) const fn entry_origin() -> Message<'static> {
     Message::plain("egress.entry.origin", "the entry is not a scheme and a host, with any port, on their own")
 }
 
-/// A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`. The fault is one of the messages under `entry`, and the byte where in the entry it is, counted from 0.
-pub(crate) fn entry_at_byte(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{fault}, at byte {at}");
-    Message::new("egress.entry.at_byte", english)
-        .public("fault", fault.said())
-        .public("at", at)
-}
-
 /// A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`. The fault is one of the messages under `entry`.
 pub(crate) fn listed_labels(place: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
     let place: Whole = place.into();
