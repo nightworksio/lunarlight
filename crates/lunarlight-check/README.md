@@ -244,12 +244,17 @@ What a tier found is one `lunarlight-doctor` report:
   issue at `.gitlab-ci.yml`, since a check of the whole project points at
   no file.
 
+What a tool wrote is shown as its last `MOST_OUTPUT` characters, 8,192,
+from the start of a line, with every credential in it withheld by
+`lunarlight-redact`'s rules. The lines on the standard output start no
+command of a CI's log.
+
 It exits 1 where a check failed and 0 where none did, and 2 where it
 could not look, or could not write what it found: an argument it cannot
 read, a manifest it cannot read, or a summary or log it cannot write.
 
 It is a program above every layer of components, and names `ci`,
-`doctor` and `catalog`. Reaching the host is its purpose: it reads its arguments, its
+`doctor`, `catalog`, `redact` and `secret`. Reaching the host is its purpose: it reads its arguments, its
 environment and the manifest, starts the tools, each with the PATH it
 was found on, and writes the summary and the log.
 

@@ -7,6 +7,7 @@ use lunarlight_doctor::{Finding, Report};
 
 use crate::checks::{Tool, failed, missing, unfit};
 use crate::kit::Kit;
+use crate::output::shown;
 use crate::{Manifest, Tools};
 
 /// The command the mutants tier runs where the project names none: the
@@ -108,7 +109,7 @@ fn mutated(tools: &Tools, kit: &Kit, mutants: &Mutants) -> Finding {
                         .join(format!("{outcome}.txt"));
                     match std::fs::read_to_string(file) {
                         Ok(named) if !named.trim().is_empty() => {
-                            finding.shown(outcome, named.trim().to_owned())
+                            finding.shown(outcome, shown(&named, ""))
                         }
                         _ => finding,
                     }

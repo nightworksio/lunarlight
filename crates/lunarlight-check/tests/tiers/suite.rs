@@ -116,3 +116,85 @@ fn gitlab_s_code_quality_report_is_written_where_it_is_named() {
         answer.err
     );
 }
+
+/// A failing test that prints a token, a line a CI's log reads as one of
+/// its commands, and more than any report holds: no report holds the token,
+/// no line of the log starts the command, and each holds the end alone.
+#[test]
+fn what_a_failing_command_wrote_reaches_no_report_with_a_credential_or_whole() {
+    use lunarlight_check::MOST_OUTPUT;
+
+    let project = Project::new("test-leaky");
+    // Written in parts, so that no scanner of the repository takes the
+    // test for a leak.
+    let token = ["gh", "p_n0tAr3alT0k3nF0rAnyR3p0s1t0ry"].concat();
+    project.tool(
+        "leaky",
+        &format!(
+            "echo 'postgres://app:hunter2@db/app'\n\
+             i=0; while [ $i -lt 3000 ]; do echo \"line $i of what the tool wrote\"; i=$((i+1)); done\n\
+             echo 'the token is {token}'\n\
+             echo '  ::add-mask::forged'\n\
+             echo 'the reason it failed' >&2\n\
+             exit 1"
+        ),
+    );
+    let summary = project.root.join(".tmp").join("summary.md");
+    let answer = project.run(
+        &[
+            "test",
+            "--sarif",
+            "check.sarif",
+            "--code-quality",
+            "gl-code-quality.json",
+            "--",
+            "leaky",
+        ],
+        &[
+            ("GITHUB_ACTIONS", "true"),
+            ("GITHUB_STEP_SUMMARY", &summary.display().to_string()),
+        ],
+    );
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    assert!(
+        answer.out.contains("the reason it failed"),
+        "{}",
+        answer.out
+    );
+    assert!(
+        answer.out.contains("the token is [REDACTED]"),
+        "{}",
+        answer.out
+    );
+    assert!(
+        !answer
+            .out
+            .lines()
+            .any(|line| line.trim_start().starts_with("::add-mask::")),
+        "{}",
+        answer.out
+    );
+    let reports = [
+        ("the standard output", answer.out.clone()),
+        (
+            "the step's summary",
+            std::fs::read_to_string(&summary).unwrap(),
+        ),
+        ("the SARIF", project.read("check.sarif")),
+        (
+            "the Code Quality report",
+            project.read("gl-code-quality.json"),
+        ),
+    ];
+    for (name, report) in reports {
+        assert!(!report.contains(&token), "{name}: {report}");
+        assert!(!report.contains("hunter2"), "{name}: {report}");
+        assert!(!report.contains("line 0 of"), "{name} holds the start");
+        assert!(report.contains("line 2999 of"), "{name}: {report}");
+        assert!(
+            report.len() < 4 * MOST_OUTPUT,
+            "{name} holds {} bytes",
+            report.len()
+        );
+    }
+}

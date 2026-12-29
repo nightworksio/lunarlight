@@ -262,6 +262,7 @@ mod manifest;
 mod messages;
 mod mutants;
 mod options;
+mod output;
 mod secrets;
 mod smoke;
 mod suite;
@@ -275,7 +276,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
 
-use lunarlight_ci::{Ci, Job, Variables};
+use lunarlight_ci::{Ci, Job, Variables, inert};
 use lunarlight_doctor::ExitCodes;
 
 pub use coverage::{Coverage, coverage};
@@ -286,6 +287,7 @@ pub use manifest::{KIT, Manifest, ManifestError, Pin};
 pub use messages::{Messages, messages};
 pub use mutants::{MUTATE, Mutants, mutants};
 pub use options::{Options, Tier, USAGE, options};
+pub use output::MOST_OUTPUT;
 pub use secrets::{History, secrets};
 pub use smoke::{NAME, Smoke, smoke};
 pub use suite::{SUITE, Test, test};
@@ -355,7 +357,14 @@ fn checked<S: AsRef<str>>(
         Tier::Messages(asked) => messages(&tools, asked),
         Tier::Install(asked) => install(&tools, &kit()?, variables.get("HOME"), asked),
     };
-    write(out, "the standard output", report.text())?;
+    // The report quotes what tools wrote, and the log of a CI runs a line
+    // that reads as one of its commands; its own commands are written past
+    // this, as annotations.
+    write(
+        out,
+        "the standard output",
+        inert(&report.text().to_string()),
+    )?;
     let job = Job::read(variables);
     if let Some(job) = &job {
         if matches!(

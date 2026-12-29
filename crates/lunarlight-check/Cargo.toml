@@ -26,6 +26,11 @@ lunarlight-crypto.workspace = true
 lunarlight-doctor = { workspace = true, features = ["ci"] }
 # A tier or an option there is not is refused with the one it meant.
 lunarlight-named.workspace = true
+# What a tool wrote is shown with every credential in it withheld, by the
+# rules every crate withholds by.
+lunarlight-redact.workspace = true
+# The marker shown where the rules cannot be made.
+lunarlight-secret.workspace = true
 # The manifest of the tools' pins is JSON.
 serde_json.workspace = true
 
