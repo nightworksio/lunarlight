@@ -286,7 +286,7 @@ fn each_failed_demand_is_named() {
 }
 
 #[test]
-fn the_default_demands_are_a_creation_time_within_a_minute() {
+fn the_default_demands_are_a_creation_time_within_a_minute_and_five_minutes_of_life() {
     let demands = Demands::new(&DEMANDED);
     assert_eq!(demands.components, &DEMANDED);
     assert_eq!(demands.alg, None);
@@ -294,7 +294,16 @@ fn the_default_demands_are_a_creation_time_within_a_minute() {
     assert!(demands.created);
     assert!(!demands.expires);
     assert_eq!(demands.skew, SignedDuration::from_mins(1));
-    assert_eq!(demands.longest, None);
+    assert_eq!(demands.longest, Some(SignedDuration::from_mins(5)));
+}
+
+#[test]
+fn a_signature_with_no_expiry_is_too_old_for_the_default_demands_after_five_minutes() {
+    let demands = Demands::new(&DEMANDED);
+    let made = shown(Some(1000), None, false, None);
+    let at = |second| Timestamp::from_second(second).unwrap();
+    assert_eq!(made.meets(&demands, at(1360)), Ok(()));
+    assert_eq!(made.meets(&demands, at(1361)), Err(Refused::Lasting));
 }
 
 #[test]

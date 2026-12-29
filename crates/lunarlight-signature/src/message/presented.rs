@@ -215,14 +215,18 @@ pub struct Demands<'a> {
     /// its creation may lie ahead of now, and its expiry behind.
     pub skew: SignedDuration,
     /// The longest it may live: from its creation to its expiry, or, where
-    /// it names no expiry, to now, less the skew.
+    /// it names no expiry, to now, less the skew. `None` lets a signature
+    /// live for ever, which a receiver names itself: a captured request
+    /// then replays at any later time.
     pub longest: Option<SignedDuration>,
 }
 
 impl<'a> Demands<'a> {
-    /// That it covers `components` and says when it was made, within a
-    /// minute of skew, and no more. A minute covers clocks kept by NTP and
-    /// the time a message takes on its way.
+    /// That it covers `components`, says when it was made, within a minute
+    /// of skew, and lives for five minutes at most. A minute covers clocks
+    /// kept by NTP and the time a message takes on its way; five minutes
+    /// is what `cavage` allows too, so a request caught on the way cannot
+    /// be sent again later.
     #[must_use]
     pub const fn new(components: &'a [Component]) -> Self {
         Self {
@@ -232,7 +236,7 @@ impl<'a> Demands<'a> {
             created: true,
             expires: false,
             skew: SignedDuration::from_mins(1),
-            longest: None,
+            longest: Some(SignedDuration::from_mins(5)),
         }
     }
 }
