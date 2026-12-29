@@ -47,6 +47,8 @@ use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
+use crate::round_trip::guarded;
+
 #[cfg(feature = "signin")]
 mod accounts;
 #[cfg(feature = "crypto")]
@@ -175,7 +177,8 @@ impl<T> Suite<T> {
     }
 
     /// Whether `implementation` passes every case. All of them are run, one
-    /// after the other, so one answer names everything that is wrong.
+    /// after the other, so one answer names everything that is wrong: a
+    /// case that panics has failed with what it said, and the next runs.
     ///
     /// # Errors
     ///
@@ -183,7 +186,14 @@ impl<T> Suite<T> {
     pub async fn run(&self, implementation: &T) -> Result<(), Failures> {
         let mut failed = Vec::new();
         for (name, case) in &self.cases {
-            if let Err(failure) = case(implementation).await {
+            let mut running = case(implementation);
+            // The case is not polled again once it panicked.
+            let answer = poll_fn(|cx| match guarded(|| running.as_mut().poll(cx)) {
+                Ok(polled) => polled,
+                Err(said) => Poll::Ready(Err(Failure::new(format!("panicked: {said}")))),
+            })
+            .await;
+            if let Err(failure) = answer {
                 failed.push((name.replace('_', " "), failure));
             }
         }
