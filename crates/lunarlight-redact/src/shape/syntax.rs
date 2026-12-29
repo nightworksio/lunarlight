@@ -102,7 +102,7 @@ impl Bytes {
         for (byte, member) in (0..=u8::MAX).zip(self.0) {
             match runs.last_mut() {
                 _ if !member => {}
-                Some((_, last)) if u16::from(*last) + 1 == u16::from(byte) => *last = byte,
+                Some((_, last)) if last.checked_add(1) == Some(byte) => *last = byte,
                 _ => runs.push((byte, byte)),
             }
         }
