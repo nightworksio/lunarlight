@@ -313,7 +313,7 @@ impl AuthSecret {
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\Subscription")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Subscription(lunarlight_crypto::Subscription);
+pub struct Subscription(pub(crate) lunarlight_crypto::Subscription);
 
 #[php_impl]
 impl Subscription {

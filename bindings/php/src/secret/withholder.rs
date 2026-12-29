@@ -1,8 +1,6 @@
 //! `Lunarlight\Secret\Withholder`: keeping a credential out of anything an
 //! operator is shown, by the crate's `withheld` rules.
 
-use std::borrow::Cow;
-
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -12,6 +10,7 @@ use lunarlight_secret::withheld::{self, JWT};
 
 use crate::asked::Asked;
 use crate::number::count;
+use crate::php::lossy;
 
 /// Keeping a credential out of anything an operator is shown.
 ///
@@ -74,7 +73,7 @@ impl Withholder {
     /// account it belongs to anywhere, read without its `_`, `-` and spaces,
     /// or `SID` or `PHPSESSID` as a word of its own, without regard to case.
     pub fn is_secret(name: BinarySlice<u8>) -> bool {
-        withheld::is_secret(&text(name))
+        withheld::is_secret(&lossy(name))
     }
 
     /// `name` as a setting's name or a key is compared: in lower case,
@@ -82,14 +81,14 @@ impl Withholder {
     /// `to-ken` and `token` are one name.
     #[php(sensitive(name))]
     pub fn plain_name(name: BinarySlice<u8>) -> String {
-        withheld::plain_name(&text(name))
+        withheld::plain_name(&lossy(name))
     }
 
     /// Where a URL carries a login in front of its host: what stands before
     /// `://`, the login, and the rest of the value from its `@` on.
     #[php(sensitive(value))]
     pub fn login(value: BinarySlice<u8>) -> Option<Vec<String>> {
-        withheld::login(&text(value)).map(|(before, login, after)| {
+        withheld::login(&lossy(value)).map(|(before, login, after)| {
             vec![before.to_owned(), login.to_owned(), after.to_owned()]
         })
     }
@@ -99,14 +98,14 @@ impl Withholder {
     /// for, such as the technical detail under an error.
     #[php(sensitive(line))]
     pub fn withheld(&self, line: BinarySlice<u8>) -> String {
-        self.rules().withheld(&text(line))
+        self.rules().withheld(&lossy(line))
     }
 
     /// Every line of `text`, each withheld where it carries a credential,
     /// joined with a line feed.
     #[php(sensitive(text))]
     pub fn withheld_text(&self, text: BinarySlice<u8>) -> String {
-        self.rules().withheld_text(&self::text(text))
+        self.rules().withheld_text(&lossy(text))
     }
 
     /// At most `most` characters of `said`, withheld before it is cut, so
@@ -119,7 +118,7 @@ impl Withholder {
     #[php(sensitive(said))]
     pub fn excerpt(&self, said: BinarySlice<u8>, most: i64) -> Result<String, PhpException> {
         let most = count(most, "the most characters kept")?;
-        Ok(self.rules().excerpt(&text(said), most))
+        Ok(self.rules().excerpt(&lossy(said), most))
     }
 
     /// One line as it is safe to show: a setting whose name `vouches`
@@ -136,7 +135,7 @@ impl Withholder {
         vouches: &Zval,
     ) -> Result<String, PhpException> {
         let asked = Asked::of(vouches, "what vouches for a name is a callable")?;
-        let withheld = self.rules().withheld_by(&text(line), &|name| {
+        let withheld = self.rules().withheld_by(&lossy(line), &|name| {
             asked.ask(&name, Zval::bool, "what vouches for a name answers a bool")
         });
         asked.answered(withheld)
@@ -146,7 +145,7 @@ impl Withholder {
     /// is worth showing and the key riding in its query string is not.
     #[php(sensitive(value))]
     pub fn without_query(&self, value: BinarySlice<u8>) -> String {
-        self.rules().without_query(&text(value))
+        self.rules().without_query(&lossy(value))
     }
 
     /// A value with every place a URL can carry a credential in withheld:
@@ -154,7 +153,7 @@ impl Withholder {
     /// and a path segment that is a key.
     #[php(sensitive(value))]
     pub fn without_credentials(&self, value: BinarySlice<u8>) -> String {
-        self.rules().without_credentials(&text(value))
+        self.rules().without_credentials(&lossy(value))
     }
 
     /// A path held without its address, such as a request's target, with
@@ -162,7 +161,7 @@ impl Withholder {
     /// `withoutCredentials()` withholds them in the whole address.
     #[php(sensitive(path))]
     pub fn path_without_credentials(&self, path: BinarySlice<u8>) -> String {
-        self.rules().path_without_credentials(&text(path))
+        self.rules().path_without_credentials(&lossy(path))
     }
 }
 
@@ -175,9 +174,4 @@ impl Withholder {
         let standard: withheld::Withholder<'_> = withheld::Withholder::default();
         withheld::Withholder::new(&self.marker).unwrap_or(standard)
     }
-}
-
-/// `bytes` as text, each piece that is not UTF-8 replaced by U+FFFD.
-fn text(bytes: BinarySlice<'_, u8>) -> Cow<'_, str> {
-    String::from_utf8_lossy(bytes.into())
 }

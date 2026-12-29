@@ -58,6 +58,7 @@ lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
+lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -108,7 +109,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
-engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "token", "webhook"]
+engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "token", "webhook", "webpush"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -253,6 +254,7 @@ problem = [
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-token?/problem",
+  "lunarlight-webpush?/problem",
   "lunarlight-yaml?/problem",
 ]
 prose = ["dep:lunarlight-prose"]
@@ -300,6 +302,11 @@ webhook = [
 # The sending side of webhook, its `Signer`. A build without it carries no
 # signer.
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# A push written as the request a push service takes, which is `http`'s:
+# its token signed with aws-lc under a key of `crypto`, its payload sealed
+# with RustCrypto under a key pair drawn from PHP's random bytes, and timed
+# by its clock.
+webpush = ["dep:lunarlight-webpush", "dep:lunarlight-clock", "dep:jiff", "crypto", "http"]
 # YAML a stranger wrote, read within bounds as the crate reads it, and a
 # file of settings edited one scalar at a time.
 yaml = ["dep:lunarlight-yaml"]
@@ -356,6 +363,7 @@ lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
+lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

@@ -1,8 +1,13 @@
 //! What PHP's strings are to the engines, and back; its integers are
 //! `number`'s.
 
+#[cfg(any(feature = "secret", feature = "webpush"))]
+use std::borrow::Cow;
+
 #[cfg(any(feature = "http", feature = "redact"))]
 use ext_php_rs::binary::Binary;
+#[cfg(any(feature = "secret", feature = "webpush"))]
+use ext_php_rs::binary_slice::BinarySlice;
 #[cfg(any(feature = "http", feature = "redact"))]
 use ext_php_rs::convert::IntoZval;
 #[cfg(any(
@@ -120,4 +125,13 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
                 .map(str::to_owned)
         })
         .ok_or_else(|| failure::type_error(format!("a case of {class} or its value was expected")))
+}
+
+/// `bytes` as text, each piece that is not UTF-8 replaced by U+FFFD: a text
+/// PHP hands over as bytes, borrowed as it is where it is UTF-8, as a
+/// component only reads it, and refused by the component as any text it
+/// refuses where it is not.
+#[cfg(any(feature = "secret", feature = "webpush"))]
+pub(crate) fn lossy(bytes: BinarySlice<'_, u8>) -> Cow<'_, str> {
+    String::from_utf8_lossy(bytes.into())
 }

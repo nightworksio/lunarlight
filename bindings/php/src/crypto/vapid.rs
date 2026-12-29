@@ -42,7 +42,7 @@ use crate::time::instant;
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct VapidKey(Option<vapid::VapidKey>);
+pub struct VapidKey(pub(crate) Option<vapid::VapidKey>);
 
 #[php_impl]
 impl VapidKey {
@@ -119,7 +119,7 @@ impl VapidKey {
 
 impl VapidKey {
     /// The key it holds.
-    fn held(&self) -> Result<&vapid::VapidKey, PhpException> {
+    pub(crate) fn held(&self) -> Result<&vapid::VapidKey, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }
@@ -160,7 +160,7 @@ impl Subject {
 
 impl Subject {
     /// The contact it holds.
-    fn held(&self) -> Result<&vapid::Subject, PhpException> {
+    pub(crate) fn held(&self) -> Result<&vapid::Subject, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
     }
 }

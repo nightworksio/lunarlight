@@ -7,6 +7,8 @@
 
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::exception::PhpException;
+#[cfg(feature = "webpush")]
+use ext_php_rs::types::Zval;
 
 use crate::failure;
 use crate::thrown::Made;
@@ -46,11 +48,24 @@ impl Refusal for lunarlight_merge::Error {
     }
 }
 
+#[cfg(feature = "webpush")]
+impl Refusal for lunarlight_webpush::Error {
+    fn kind(&self) -> &'static str {
+        Self::kind(self)
+    }
+}
+
 /// `error`, to be thrown: the exception of the fields `held` makes of its
 /// reason, saying what it says. One of a kind PHP has no case for yet is an
 /// `Error` that names it, which no build of the extension's own crate
 /// makes: it is made before it is known to be needed, as a closure for it
 /// would be code no refusal runs.
+#[cfg(any(
+    feature = "codeowners",
+    feature = "csv",
+    feature = "ical",
+    feature = "merge"
+))]
 pub(crate) fn refused<T: RegisteredClass, R: TryFrom<&'static str>>(
     error: &impl Refusal,
     held: impl FnOnce(R) -> T,
@@ -60,5 +75,24 @@ pub(crate) fn refused<T: RegisteredClass, R: TryFrom<&'static str>>(
     let made = R::try_from(kind)
         .ok()
         .map(|reason| Made::new(held(reason), error.to_string()));
+    made.map_or(unknown, Made::thrown)
+}
+
+/// `error`, to be thrown as `refused` throws one, with `previous` before
+/// it: what a port PHP handed over threw. The fields `held` makes of its
+/// reason hold the crate's refusal too, which they are explained by.
+#[cfg(feature = "webpush")]
+pub(crate) fn refused_after<T: RegisteredClass, R: TryFrom<&'static str>, E: Refusal>(
+    error: E,
+    previous: Option<Zval>,
+    held: impl FnOnce(R, E) -> T,
+) -> PhpException {
+    let kind = error.kind();
+    let unknown = failure::uncased(kind);
+    let made = R::try_from(kind).ok().map(|reason| Made {
+        message: error.to_string(),
+        fields: held(reason, error),
+        previous,
+    });
     made.map_or(unknown, Made::thrown)
 }

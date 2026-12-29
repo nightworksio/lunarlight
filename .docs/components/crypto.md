@@ -10,7 +10,7 @@ Sigstore's signatures and the files a TUF repository hands out.
 | [`crypto-rustcrypto`, `-native`, `-webcrypto`](#the-adapters) | the libraries behind the ports | yes | `rustcrypto` | `rustcrypto` |
 | [`token`](#token) | short signed tokens for a purpose, with an expiry | yes | yes | yes |
 | [`webauthn`](#webauthn) | passkeys on the server | yes | | yes |
-| [`webpush`](#webpush) | a Web Push message as the request a push service takes | yes | | yes |
+| [`webpush`](#webpush) | a Web Push message as the request a push service takes | yes | yes | yes |
 | [`sigstore`](#sigstore) | a release's or an image's keyless signature, verified | yes | | |
 | [`tuf`](#tuf) | a TUF repository's targets, Sigstore's trusted root among them, fetched and renewed | yes | | |
 
@@ -222,6 +222,20 @@ A Web Push message as the whole request a push service takes: the body
 encrypted as RFC 8291 says, signed with VAPID, and the service's answer
 read, an expired subscription among them. You send the request with your
 own client.
+
+In PHP the extension writes it under `Lunarlight\WebPush\`:
+
+```php
+use Lunarlight\Crypto\{Subject, VapidKey};
+use Lunarlight\WebPush\{Answer, Message, Sender, Subscription};
+
+$sender = new Sender($vapidKey, Subject::of('mailto:push@example.com'));
+$request = $sender->request(Subscription::fromJson($stored), Message::of($payload, 3600));
+$answer = Answer::read($client->send($request));
+if ($answer->isGone()) {
+    // drop the subscription
+}
+```
 
 See the [crate README](../../crates/lunarlight-webpush/README.md),
 [the spec](../spec/l2-services.md), the

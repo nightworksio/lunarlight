@@ -422,7 +422,7 @@ one that speaks to GitHub, GitLab and Forgejo in
   bounded by `Limits`, and errors explain themselves through `problem`
   behind a feature. Vectors under `vectors/llm/`.
 
-## L2 `lunarlight-webpush` (Rust + TS)
+## L2 `lunarlight-webpush` (Rust + TS, ext)
 
 - A Web Push message as the whole request a push service takes. A
   `Subscription` is the browser's `endpoint` with its keys `p256dh` and
@@ -452,6 +452,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   and the payload sealed with its push sealer, unless the caller hands in
   its own. It answers the `http` package's request, the sealed body as
   bytes, as the crate answers `Request`.
+- PHP's extension carries it under `Lunarlight\WebPush\`: the token
+  signed with aws-lc, the payload sealed with RustCrypto under a key pair
+  drawn from the caller's `Random\Randomizer` or `random_bytes()`, at the
+  time the caller's clock tells. It answers `http`'s `Request`.
 - What each refusal says is a message of the crate's catalog, with the key's
   or the port's own as an argument, and `said()` its id with its arguments.
 

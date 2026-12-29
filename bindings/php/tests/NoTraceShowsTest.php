@@ -56,6 +56,7 @@ use Lunarlight\Webhook\PrivateKey;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Verifier;
+use Lunarlight\WebPush;
 use Lunarlight\Yaml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -128,6 +129,31 @@ final class NoTraceShowsTest extends TestCase
                     ->kept('sign-in', 'ada', self::SECRET),
             ],
             'an app\'s secret that is no base32' => [static fn(): mixed => Token\Totp::fromBase32(self::SECRET)],
+            'an endpoint that is no URL' => [static fn(): mixed => WebPush\Endpoint::of(self::SECRET)],
+            'an endpoint of another scheme' => [
+                static fn(): mixed => WebPush\Endpoint::of('http://push.example.net/' . self::SECRET),
+            ],
+            'a subscription that is no JSON' => [static fn(): mixed => WebPush\Subscription::fromJson(self::SECRET)],
+            'a subscription whose secret is no base64url' => [
+                static fn(): mixed => WebPush\Subscription::fromBase64url(
+                    'https://push.example.net/push/' . self::SECRET,
+                    'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+                    new Secret(self::SECRET . '!', 'auth'),
+                ),
+            ],
+            'a payload too long to push' => [
+                static fn(): mixed => new WebPush\Sender(
+                    Crypto\VapidKey::of(Crypto\PrivateKey::drawn(Crypto\KeyKind::EcP256)),
+                    Crypto\Subject::of('mailto:push@example.com'),
+                )->request(
+                    WebPush\Subscription::fromBase64url(
+                        'https://push.example.net/push/' . self::SECRET,
+                        'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+                        new Secret('BTBZMqHH6r4Tts7J_aSIgg', 'auth'),
+                    ),
+                    WebPush\Message::of(str_repeat(self::SECRET, 400), 60),
+                ),
+            ],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],
             'a text that is no IBAN' => [static fn(): mixed => Ident\Iban::read('NL' . self::SECRET)],
             'a text that is no KvK number' => [static fn(): mixed => Ident\Kvk::read(self::SECRET)],

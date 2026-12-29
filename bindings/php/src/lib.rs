@@ -84,6 +84,9 @@
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, and accepting either once;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would;
+//! - `webpush`: a Web Push message as the whole request a push service
+//!   takes, its payload sealed and its VAPID token signed, and the push
+//!   service's answer read;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
 //! - `merge`: two maps merged by their keys and two texts by their lines,
@@ -133,7 +136,7 @@
     feature = "secret"
 ))]
 mod asked;
-#[cfg(feature = "token")]
+#[cfg(any(feature = "token", feature = "webpush"))]
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
@@ -300,7 +303,8 @@ mod number;
     feature = "named",
     feature = "schedule",
     feature = "secret",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "webpush"
 ))]
 mod php;
 #[cfg(feature = "problem")]
@@ -314,7 +318,8 @@ mod redact;
     feature = "codeowners",
     feature = "csv",
     feature = "ical",
-    feature = "merge"
+    feature = "merge",
+    feature = "webpush"
 ))]
 mod refused;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
@@ -372,6 +377,8 @@ mod units;
 mod version;
 #[cfg(feature = "webhook")]
 mod webhook;
+#[cfg(feature = "webpush")]
+mod webpush;
 #[cfg(feature = "yaml")]
 mod yaml;
 #[cfg(any(feature = "ical", feature = "schedule"))]

@@ -13,7 +13,8 @@ use crate::{failure, php};
     feature = "redact",
     feature = "schedule",
     feature = "token",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "webpush"
 ))]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
 /// `ClockInterface`, by its `now()`, or this moment where it is left out, as

@@ -33,7 +33,8 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     feature = "config",
     feature = "ical",
     feature = "schedule",
-    feature = "token"
+    feature = "token",
+    feature = "webpush"
 ))]
 /// What the private constructor of a class whose fields have no default
 /// answers, where reflection reaches it: the refusal PHP's `new` meets in

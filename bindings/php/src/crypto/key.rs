@@ -206,7 +206,7 @@ pub(super) fn dumped<T: Zeroize>(
 /// `secret` as a secret of text, named after it, for a reader of text, a
 /// PEM block, a JWK or base64url: bytes that are no text are read as
 /// characters that are none, which each reader refuses as it refuses any.
-pub(super) fn text(secret: &Secret) -> lunarlight_secret::Secret<String> {
+pub(crate) fn text(secret: &Secret) -> lunarlight_secret::Secret<String> {
     let text = String::from_utf8_lossy(secret.0.expose()).into_owned();
     secret.0.derived(text)
 }

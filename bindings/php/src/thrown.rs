@@ -84,7 +84,8 @@ pub(crate) use unmade::made_by_factories;
     feature = "config",
     feature = "ical",
     feature = "schedule",
-    feature = "token"
+    feature = "token",
+    feature = "webpush"
 ))]
 pub(crate) use unmade::never_made;
 // What tells that an object only the extension makes was not made by it:
@@ -99,7 +100,8 @@ pub(crate) use unmade::never_made;
             feature = "codeowners",
             feature = "config",
             feature = "ical",
-            feature = "token"
+            feature = "token",
+            feature = "webpush"
         )
     )
 ))]

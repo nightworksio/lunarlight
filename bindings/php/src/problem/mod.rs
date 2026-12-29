@@ -15,7 +15,8 @@ mod code;
     feature = "codeowners",
     feature = "config",
     feature = "ical",
-    feature = "token"
+    feature = "token",
+    feature = "webpush"
 ))]
 pub(crate) mod made;
 mod raised;

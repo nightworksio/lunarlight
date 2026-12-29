@@ -176,6 +176,16 @@ pub enum Failure {
     Unread,
 }
 
+#[cfg(feature = "webpush")]
+impl Failure {
+    /// The case of what `error` says could not be done, where PHP has one:
+    /// a component's refusal that holds what its signer or sealer refused
+    /// answers its failure by it.
+    pub(crate) fn of(error: &lunarlight_crypto::CryptoError) -> Option<Self> {
+        Self::try_from(error.kind()).ok()
+    }
+}
+
 /// Why what was asked of a key could not be done: the failure, and the
 /// name of the secret the key was read from, where it has one. It holds
 /// nothing of the key or of what was sealed, so it may be printed. Where

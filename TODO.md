@@ -144,11 +144,11 @@ Not now, with what would change that:
       requires the extension at its own version. Linux has thread-safe builds
       beside the others, and Windows has none. NativePHP is not served.
 
-      In the tree: all of that, the suite as a cargo test, and its coverage
-      and mutants held on every change. Left: the classes of
-      `activitypub`, `forge`, `gateway`, `mail`, `oauth`, `toml` and
-      `webpush`, each a part of its own, in the order PHP applications ask
-      for them.
+      In the tree: all of that, the suite as a cargo test, its coverage
+      and mutants held on every change, and `webpush`'s classes. Left: the
+      classes of `activitypub`, `forge`, `gateway`, `mail`, `oauth` and
+      `toml`, each a part of its own, in the order PHP applications ask for
+      them.
 
 - [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
@@ -539,10 +539,9 @@ files are disjoint.
       when they jump, and a time they repeat fires once, the first time;
       a day field that starts with `*` narrows nothing, as Vixie cron
       reads it; and push sealing is one port, `PushSealer`, beside
-      `KeyAgreement`, as `Sealer` is. `schedule` has classes in the
-      extension and a TypeScript package, and `webpush` a TypeScript
-      package alone (SPEC 2.3); the extension's `crypto` seals a push
-      message.
+      `KeyAgreement`, as `Sealer` is. `schedule` and `webpush` have classes
+      in the extension and a TypeScript package (SPEC 2.3); the
+      extension's `crypto` seals a push message.
 - [x] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
       Rust's `pace` writes the answers of its retrying as vectors: when a
       request is sent again, how long it waits, the waits `Retry-After` and
