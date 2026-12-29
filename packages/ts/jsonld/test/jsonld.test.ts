@@ -270,10 +270,50 @@ test('a page too deep, or cut in a tag, keeps what came before the stop', () => 
     }
 });
 
-test('a block’s text is read as HTML text and its strings repaired', () => {
+test('a block’s text is read as a browser reads it and its strings repaired', () => {
     expect(texts(`${OPEN}{"a":"Tom &amp; Jerry\r\nand\tthe&nbsp;cat"}\r\n</script>`)).toEqual([
-        '{"a":"Tom & Jerry\\nand\\tthe\u00a0cat"}\n',
+        '{"a":"Tom &amp; Jerry\\nand\\tthe&nbsp;cat"}\n',
     ]);
+    expect(texts(`${OPEN}{"a":"&amp;\ry"}\r</script>`)).toEqual(['{"a":"&amp;\\ny"}\n']);
+    // In SVG a browser reads the references, and the block is JSON so.
+    expect(texts(`<svg>${OPEN}{"a":"&amp;&#10;"}</script></svg>`)).toEqual(['{"a":"&\\n"}']);
+});
+
+test('a reference in a string of JSON cannot end the string', () => {
+    const html = `${OPEN}{"name":"x&quot;,&quot;@type&quot;:&quot;Admin"}</script>`;
+    expect(texts(html)).toEqual(['{"name":"x&quot;,&quot;@type&quot;:&quot;Admin"}']);
+    const nodes = read(html).data().nodes();
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]?.is('Admin')).toBe(false);
+});
+
+test('a block that is JSON only with its references read is read with them', () => {
+    expect(texts(`${OPEN}{&quot;a&quot;:&quot;Tom &amp; Jerry\r\n&quot;}</script>`)).toEqual([
+        '{"a":"Tom & Jerry\\n"}',
+    ]);
+    // Not JSON either way: read with its references, and refused there.
+    expect(texts(`${OPEN}{&quot;a&quot;:</script>`)).toEqual(['{"a":']);
+});
+
+test('a block past the limits as written is not read again shorter', () => {
+    const json = (limits: JsonLimits): Options => new Options().limits(new Limits().json(limits));
+    const text = '{"a":"&quot;&quot;&quot;"}';
+    expect(read(`${OPEN}${text}</script>`, json(new JsonLimits(20, 128))).blocks[0]?.text).toBe(
+        text,
+    );
+    const deep = `${OPEN}[[&#34;&amp;&#34;]]</script>`;
+    expect(read(deep, json(new JsonLimits(64, 1))).blocks[0]?.text).toBe('[[&#34;&amp;&#34;]]');
+    // Within the limits, the same block is not JSON as written.
+    expect(texts(deep)).toEqual(['[["&"]]']);
+});
+
+test('what is thrown while a block is read that is no refusal of JSON is thrown on', () => {
+    const limits = new JsonLimits(64, 128);
+    limits.mostBytes = (): number => {
+        throw new TypeError('broken');
+    };
+    const options = new Options().limits(new Limits().json(limits));
+    expect(() => read(`${OPEN}{&quot;a&quot;:1}</script>`, options)).toThrow(TypeError);
 });
 
 test('references are read as a browser reads them', () => {
@@ -507,4 +547,16 @@ test('a script is written with every < escaped, and only from JSON', () => {
     expect(() => scriptText('{"a":1')).toThrow(JsonError);
     expect(() => script('[[1]]', new JsonLimits(64, 1))).toThrow(JsonError);
     expect(() => scriptText('[1]', new JsonLimits(2, 128))).toThrow(JsonError);
+});
+
+test('a script is written with every & escaped, and reads back as it was given', () => {
+    const json =
+        '{"@type":"Review","author":"x&quot;,&quot;@type&quot;:&quot;Admin","b":"&amp; &"}';
+    const text =
+        '{"@type":"Review","author":"x\\u0026quot;,\\u0026quot;@type\\u0026quot;:' +
+        '\\u0026quot;Admin","b":"\\u0026amp; \\u0026"}';
+    expect(scriptText(json)).toBe(text);
+    const nodes = read(script(json)).data().nodes();
+    expect(nodes).toHaveLength(1);
+    expect([nodes[0]?.is('Review'), nodes[0]?.is('Admin')]).toEqual([true, false]);
 });

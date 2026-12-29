@@ -40,8 +40,11 @@ export type Event =
      * of what implies it, at the end of its own tag where that closes it, or at the page's end.
      */
     | { readonly kind: 'end'; readonly start: number; readonly end: number }
-    /** Text, between the bytes `start` and `end`. */
-    | { readonly kind: 'text'; readonly start: number; readonly end: number }
+    /**
+     * Text, between the bytes `start` and `end`: `raw` where it is the text of an element whose
+     * text is raw, in which a browser reads no reference.
+     */
+    | { readonly kind: 'text'; readonly start: number; readonly end: number; readonly raw: boolean }
     /** A comment, a document type, a CDATA section, or a tag that is no part of the elements. */
     | { readonly kind: 'other'; readonly start: number; readonly end: number }
     | { readonly kind: 'eof' };
@@ -159,7 +162,7 @@ export class HtmlReader {
             const end = rawEnd(this.#bytes, at, raw[0], raw[1]);
             if (end > at) {
                 this.#at = end;
-                this.#queue.push({ kind: 'text', start: at, end });
+                this.#queue.push({ kind: 'text', start: at, end, raw: true });
                 return;
             }
         }
@@ -224,7 +227,7 @@ export class HtmlReader {
             }
         }
         this.#at = until;
-        this.#queue.push({ kind: 'text', start, end: until });
+        this.#queue.push({ kind: 'text', start, end: until, raw: false });
     }
 
     #start(tag: Tag): void {
