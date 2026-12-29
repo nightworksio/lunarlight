@@ -1879,6 +1879,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-idna",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-rand",
  "lunarlight-said",

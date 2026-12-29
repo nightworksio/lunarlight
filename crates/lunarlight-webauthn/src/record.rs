@@ -146,7 +146,7 @@ impl CredentialRecord {
         if json.len() > MOST_RECORD_BYTES {
             return Err(Kind::Record.into());
         }
-        let value: Value = serde_json::from_slice(json).map_err(|_| Error::new(Kind::Record))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::Record)?;
         let members = value.as_object().ok_or(Kind::Record)?;
         // Whether the passkey can be found with no id named is not always
         // known, and is written as `null` or left out then.

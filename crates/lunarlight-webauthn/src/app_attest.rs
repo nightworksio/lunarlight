@@ -211,8 +211,7 @@ impl AppAttest {
         if json.len() > MOST_CONFIGURATION_BYTES {
             return Err(Kind::Configuration.into());
         }
-        let value: Value =
-            serde_json::from_slice(json).map_err(|_| Error::new(Kind::Configuration))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::Configuration)?;
         let members = value.as_object().ok_or(Kind::Configuration)?;
         if members.keys().any(|name| !MEMBERS.contains(&name.as_str())) {
             return Err(Kind::Configuration.into());

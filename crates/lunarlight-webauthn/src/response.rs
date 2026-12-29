@@ -48,9 +48,7 @@ fn object(json: &[u8]) -> Option<Value> {
     if json.len() > MOST_RESPONSE_BYTES {
         return None;
     }
-    serde_json::from_slice::<Value>(json)
-        .ok()
-        .filter(Value::is_object)
+    crate::encoding::json(json).filter(Value::is_object)
 }
 
 /// What every response holds: `type`, which is `public-key`, `id` and
