@@ -1,8 +1,9 @@
 //! Why a request cannot be signed, or a service cannot be reached.
 
-use std::fmt;
+use lunarlight_http::{Credential, ServiceAnswer};
+use lunarlight_said::Message;
 
-use lunarlight_http::Credential;
+use crate::messages;
 
 /// Why a request cannot be signed, or a service cannot be reached.
 ///
@@ -56,23 +57,37 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Name => {
-                "a region is not named in lower case from a letter, with letters, digits and `-` alone, or a service with ASCII letters, digits and `-` alone"
-            }
-            Self::Url => {
-                "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment"
-            }
-            Self::Expires => {
-                "a presigned URL holds for at least a second and at most seven days"
-            }
-            Self::Credentials => Credential::REFUSED,
-            Self::Misdirected => {
-                "a key bound to hosts signs a request to no other host, and to none over plain http unless its binding takes it"
-            }
-        })
+impl Error {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Name => messages::error_bad_name(),
+            Self::Url => messages::error_bad_url(),
+            Self::Expires => messages::error_bad_expires(),
+            Self::Credentials => Credential::refused(),
+            Self::Misdirected => messages::error_misdirected(),
+        }
+    }
+}
+
+lunarlight_said::says!(Error);
+
+/// What a refusal of a service of AWS's says: `opening`, which names the
+/// service, then the status, the code and the service's own words where
+/// each is known, the last two private.
+pub(crate) fn answered_with(
+    opening: Message<'static>,
+    answered: &ServiceAnswer,
+) -> Message<'static> {
+    let mut said = opening;
+    if let Some(status) = answered.status() {
+        said = messages::part_status(&said, status).into_owned();
+    }
+    if let Some(code) = answered.code() {
+        said = messages::part_code(&said, code).into_owned();
+    }
+    match answered.said() {
+        Some(words) => messages::part_words(&said, words.as_str()).into_owned(),
+        None => said,
     }
 }
 
@@ -130,6 +145,8 @@ pub(crate) fn region(name: &str) -> Result<&str, Error> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -139,6 +156,14 @@ mod tests {
         assert_eq!(Error::Expires.kind(), "bad_expires");
         assert_eq!(Error::Credentials.kind(), "bad_credentials");
         assert_eq!(Error::Credentials.to_string(), Credential::REFUSED);
+        assert_eq!(
+            Error::Credentials.said().id(),
+            Credential::refused().said().id()
+        );
+        for error in [Error::Name, Error::Url, Error::Expires, Error::Misdirected] {
+            let kind = error.kind();
+            assert_eq!(error.said().id(), format!("aws.error.{kind}"));
+        }
         assert_eq!(Error::Misdirected.kind(), "misdirected");
         assert_eq!(
             Error::Misdirected.to_string(),

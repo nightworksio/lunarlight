@@ -2049,6 +2049,7 @@ dependencies = [
  "lunarlight-lock",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-url",

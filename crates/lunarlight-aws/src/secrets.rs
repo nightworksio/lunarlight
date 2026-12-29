@@ -14,17 +14,19 @@
 //! wherever its other secrets are read.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use lunarlight_encoding::{decode_base64_into, decoded_base64_room};
 use lunarlight_http::{Request, Response, ServiceAnswer, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 use lunarlight_secret::withheld::Quoted;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::endpoint::Endpoint;
+use crate::error::answered_with;
 use crate::json::member;
+use crate::messages;
 use crate::protocol::{JsonVersion, error_name, json_request};
 
 /// The first label of Secrets Manager's host, and the name it signs with.
@@ -494,44 +496,22 @@ impl From<TooLong> for SecretsError {
     }
 }
 
-impl fmt::Display for SecretsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SecretsError {
+    fn message(&self) -> Message<'_> {
         match self.kind {
-            SecretsKind::Asked => f.write_str(
-                "the secret is asked for with an id, a version or a stage of a length Secrets Manager does not take",
-            ),
-            SecretsKind::Refused => {
-                f.write_str("Secrets Manager answered")?;
-                if let Some(status) = self.answered.status() {
-                    write!(f, " {status}")?;
-                }
-                if let Some(code) = self.answered.code() {
-                    write!(f, ", {code}")?;
-                }
-                if let Some(said) = self.answered.said() {
-                    write!(f, ": {said}")?;
-                }
-                Ok(())
+            SecretsKind::Asked => messages::secrets_bad_request(),
+            SecretsKind::Refused => answered_with(messages::secrets_refused(), &self.answered),
+            SecretsKind::TooLong => self.answered.around(&messages::secrets_too_long()),
+            SecretsKind::Malformed => messages::secrets_malformed(),
+            SecretsKind::NotObject => messages::secrets_not_an_object(),
+            SecretsKind::NotText => {
+                messages::secrets_not_text(self.name.as_deref().unwrap_or_default())
             }
-            SecretsKind::TooLong => write!(
-                f,
-                "Secrets Manager's answer is longer than is read{}",
-                self.answered.clause()
-            ),
-            SecretsKind::Malformed => {
-                f.write_str("Secrets Manager's answer is not a secret's value as it writes one")
-            }
-            SecretsKind::NotObject => f.write_str(
-                "the secret holds no JSON object of names and their values, each named once",
-            ),
-            SecretsKind::NotText => write!(
-                f,
-                "the secret holds {} as something other than text, a number, true or false",
-                self.name.as_deref().unwrap_or_default()
-            ),
         }
     }
 }
+
+lunarlight_said::says!(SecretsError);
 
 lunarlight_http::answers!(SecretsError.answered:
     status,

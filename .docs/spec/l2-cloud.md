@@ -128,6 +128,10 @@ registries images and packages are published to; the others are in
   is told apart by its kind, `not_http`.
 - Nothing reads a clock, the environment or the network: the caller hands
   over the time, the variables, the secrets and the client.
+- What each error says is a message of the crate's catalog, and `said()`
+  its id with its arguments: a refusal is the service's opening with its
+  status, then its code and its words, both private, and a member's name
+  is private too.
 - Vectors: the test suite AWS publishes for the signature, the requests
   and answers Secrets Manager's, Lambda's, STS's and the container
   endpoints' documentation give, and cases written here for the rest. `store-dynamodb` signs with it, and

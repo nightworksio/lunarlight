@@ -7,41 +7,40 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::Error;
 use crate::lambda::PayloadError;
+use crate::messages;
 use crate::s3::{S3Error, S3Kind};
 use crate::secrets::{SecretsError, SecretsKind};
-
-/// What it means that a request was not signed: nothing was sent.
-const UNSENT: &str = "Nothing was sent to AWS, so nothing was changed there.";
 
 /// Each is a setting to correct: a name, a URL or a credential the
 /// application was given. Nothing was sent, so nothing changed at AWS. A
 /// credential is refused as every component refuses one.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        let unsent = messages::explained_unsent();
         let (what, means, todo) = match self {
             Self::Name => (
-                "The AWS region or service is not named as AWS names one.",
-                UNSENT,
-                "Set the region as AWS writes it, such as eu-west-1, and the service as it signs, such as dynamodb.",
+                messages::explained_name_what(),
+                unsent,
+                messages::explained_name_todo(),
             ),
             Self::Url => (
-                "The AWS endpoint is not a URL this can reach.",
-                UNSENT,
-                "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment.",
+                messages::explained_url_what(),
+                unsent,
+                messages::explained_url_todo(),
             ),
             Self::Expires => (
-                "A presigned AWS URL is asked to hold for a time AWS does not honour.",
-                UNSENT,
-                "Ask for a URL that holds for at least a second and at most seven days.",
+                messages::explained_expires_what(),
+                unsent,
+                messages::explained_expires_todo(),
             ),
-            Self::Credentials => Credential::EXPLAINED,
+            Self::Credentials => Credential::explained(),
             Self::Misdirected => (
-                "An AWS key is bound to hosts, and the request is to another.",
-                UNSENT,
-                "Set the endpoint to a host the key is bound to, over https, or bind the key to the endpoint's host where it is read.",
+                messages::explained_misdirected_what(),
+                unsent,
+                messages::explained_misdirected_todo(),
             ),
         };
-        Problem::new(code, what, means, todo)
+        Problem::saying(code, &what, &means, &todo)
     }
 }
 
@@ -53,39 +52,41 @@ impl Explain for SecretsError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             SecretsKind::Asked => (
-                "The secret is asked for in a way Secrets Manager does not take.",
-                "Nothing was sent to AWS.",
-                "Name the secret by its ARN or its name, and a version or a stage as Secrets Manager writes them.",
+                messages::explained_secrets_asked_what(),
+                messages::explained_unasked(),
+                messages::explained_secrets_asked_todo(),
             ),
             SecretsKind::Refused => (
-                "Secrets Manager refused to give the secret's value.",
-                "No secret was read.",
-                "Check that the secret exists in the region asked, and that the role may read it and decrypt it with its key.",
+                messages::explained_secrets_refused_what(),
+                messages::explained_secrets_refused_means(),
+                messages::explained_secrets_refused_todo(),
             ),
             SecretsKind::TooLong => (
-                "Secrets Manager's answer is longer than a secret's value can be.",
-                "The answer was not read, so no secret was taken from it.",
-                "Check that the endpoint is Secrets Manager's.",
+                messages::explained_secrets_too_long_what(),
+                messages::explained_secrets_too_long_means(),
+                messages::explained_secrets_endpoint(),
             ),
             SecretsKind::Malformed => (
-                "Secrets Manager's answer is not a secret's value.",
-                "Nothing was taken from it.",
-                "Check that the endpoint is Secrets Manager's.",
+                messages::explained_secrets_malformed_what(),
+                messages::explained_secrets_malformed_means(),
+                messages::explained_secrets_endpoint(),
             ),
             SecretsKind::NotObject => (
-                "The secret holds no JSON object of names and their values.",
-                "No value was taken from it.",
-                "Write the secret as one JSON object of each name and its value, each name once, as the console writes key/value pairs.",
+                messages::explained_secrets_not_an_object_what(),
+                messages::explained_secrets_untaken(),
+                messages::explained_secrets_not_an_object_todo(),
             ),
             SecretsKind::NotText => (
-                "The secret holds a value that is not text, a number, true or false.",
-                "No value was taken from it.",
-                "Write each value of the secret as text; a list or an object is held as text of its own.",
+                messages::explained_secrets_not_text_what(),
+                messages::explained_secrets_untaken(),
+                messages::explained_secrets_not_text_todo(),
             ),
         };
-        let problem = Problem::new(code, what, means, todo);
+        let problem = Problem::saying(code, &what, &means, &todo);
+        // The detail names the member alone: the error's own sentence would
+        // say no more, and a refusal's words are the service's.
         match self.name() {
-            Some(name) => problem.with_detail(&format!("The value of {name} is not text.")),
+            Some(name) => problem.detailed(&messages::detail_secrets_not_text(name)),
             None => problem,
         }
     }
@@ -99,56 +100,56 @@ impl Explain for S3Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             S3Kind::Bucket | S3Kind::Key => (
-                "The S3 object is named in a way S3 does not take.",
-                "Nothing was sent to AWS.",
-                "Name the bucket as S3 names one, and the object by a key of at most 1024 bytes with no segment that is . or ..",
+                messages::explained_s3_named_what(),
+                messages::explained_unasked(),
+                messages::explained_s3_named_todo(),
             ),
             S3Kind::MediaType => (
-                "The media type an upload is held to is not one.",
-                "Nothing was signed, and nothing was sent to AWS.",
-                "Name one as a Content-Type writes it, such as image/png.",
+                messages::explained_s3_media_type_what(),
+                messages::explained_s3_media_type_means(),
+                messages::explained_s3_media_type_todo(),
             ),
             S3Kind::Refused => (
-                "S3 refused the request for an object.",
+                messages::explained_s3_refused_what(),
                 if self.status().is_some_and(|status| status >= 500) {
-                    "S3, or what stands before it, failed: a write or a removal may still have been done, though nothing was read."
+                    messages::explained_s3_refused_failed()
                 } else {
-                    "Nothing was read or changed by it."
+                    messages::explained_s3_refused_unchanged()
                 },
-                "Check that the bucket exists at the endpoint asked, and that the role may read, write and list it.",
+                messages::explained_s3_refused_todo(),
             ),
             S3Kind::TooLarge => (
-                "The S3 object holds more than the read takes.",
-                "It was not read.",
-                "Read it with a larger bound, where the object is one to read whole.",
+                messages::explained_s3_too_large_what(),
+                messages::explained_s3_too_large_means(),
+                messages::explained_s3_too_large_todo(),
             ),
             S3Kind::Undated => (
-                "S3 answered that the object is there, and not when it was last written.",
-                "The object is there, and nothing was changed.",
-                "Check that the endpoint is S3's or one that speaks its API whole: it leaves out Last-Modified.",
+                messages::explained_s3_undated_what(),
+                messages::explained_s3_undated_means(),
+                messages::explained_s3_undated_todo(),
             ),
             S3Kind::Listing => (
-                "S3 answered a listing of keys that is not one, or not whole.",
-                "No key was read from it, and nothing was changed.",
-                "Check that the endpoint is S3's or one that speaks its API whole: it answers ListObjectsV2 with a ListBucketResult.",
+                messages::explained_s3_listing_what(),
+                messages::explained_s3_listing_means(),
+                messages::explained_s3_listing_todo(),
             ),
             S3Kind::Part => (
-                "An S3 object was not put in parts.",
-                "No object was put, and any that was there is there still.",
-                "Put 1 to 10000 parts, at an endpoint that is S3's or speaks its API whole: it names each upload and tags each part.",
+                messages::explained_s3_part_what(),
+                messages::explained_s3_part_means(),
+                messages::explained_s3_part_todo(),
             ),
             S3Kind::Changed => (
-                "The S3 object was replaced or taken away while it was being read.",
-                "What was read of it is the start of the old one, and nothing of the new one was read.",
-                "Read it again from its start.",
+                messages::explained_s3_changed_what(),
+                messages::explained_s3_changed_means(),
+                messages::explained_s3_changed_todo(),
             ),
             S3Kind::Unversioned | S3Kind::Piece => (
-                "The S3 object cannot be read a piece at a time.",
-                "Nothing was read from the answer, and nothing was changed.",
-                "Check that the endpoint is S3's or one that speaks its API whole: it answers a HEAD with a Content-Length and an ETag, and a Range with those bytes.",
+                messages::explained_s3_piece_what(),
+                messages::explained_s3_piece_means(),
+                messages::explained_s3_piece_todo(),
             ),
         };
-        Problem::new(code, what, means, todo)
+        Problem::saying(code, &what, &means, &todo)
     }
 }
 
@@ -158,32 +159,35 @@ impl Explain for PayloadError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::NotHttp => (
-                "The Lambda event is not an HTTP request of payload 2.0.",
-                "It was not answered as a request.",
-                "Invoke the function through its function URL, or an HTTP API whose integration sends payload format 2.0.",
+                messages::explained_payload_not_http_what(),
+                messages::explained_payload_unanswered(),
+                messages::explained_payload_not_http_todo(),
             ),
             Self::Status => (
-                "The response's status is one Lambda does not answer with.",
-                "No response was written.",
-                "Answer with a status from 100 to 599.",
+                messages::explained_payload_status_what(),
+                messages::explained_payload_status_means(),
+                messages::explained_payload_status_todo(),
             ),
             Self::Unreadable
             | Self::TooLarge
             | Self::TooDeep
             | Self::Repeated
             | Self::Malformed => (
-                "The Lambda event is not a request as Lambda writes one.",
-                "It was not answered as a request.",
-                "Check what invoked the function: Lambda writes no such event, and a larger one is read where the limits are raised.",
+                messages::explained_payload_event_what(),
+                messages::explained_payload_unanswered(),
+                messages::explained_payload_event_todo(),
             ),
         };
-        Problem::new(code, what, means, todo)
+        Problem::saying(code, &what, &means, &todo)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What it means that a request was not signed: nothing was sent.
+    const UNSENT: &str = "Nothing was sent to AWS, so nothing was changed there.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -232,6 +236,7 @@ mod tests {
             assert_eq!(problem.what(), what);
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
+            assert!(problem.said().is_some());
         }
         assert_eq!(
             UNSENT,
@@ -343,6 +348,7 @@ mod tests {
     fn a_secret_not_read_says_whose_to_correct_it_is() {
         use crate::secrets::{GetSecretValue, SecretValue};
         use lunarlight_http::{Headers, Response};
+        use lunarlight_said::Said;
 
         let asked = GetSecretValue::new("").unwrap_err().explain(AWS);
         assert_eq!(asked.code(), AWS);
@@ -391,6 +397,11 @@ mod tests {
             "Write each value of the secret as text; a list or an object is held as text of its own."
         );
         assert_eq!(not_text.detail(), Some("The value of LIST is not text."));
+        assert_eq!(
+            not_text.detail_said().map(Said::id),
+            Some("aws.detail.secrets.not_text")
+        );
+        assert!(not_text.said().is_some());
         for problem in [asked, refused, malformed, not_object, not_text] {
             assert!(!format!("{problem:?}").contains("hunter2"));
         }

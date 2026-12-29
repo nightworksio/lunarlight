@@ -1,4 +1,5 @@
 use lunarlight_http::{Headers, Response, cookies};
+use lunarlight_said::Says as _;
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -621,5 +622,6 @@ fn each_error_has_its_kind_and_its_sentence() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        assert_eq!(error.said().id(), format!("aws.payload.{kind}"));
     }
 }
