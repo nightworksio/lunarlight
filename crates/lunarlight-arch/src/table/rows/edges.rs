@@ -103,6 +103,9 @@ pub(super) const EDGES: &[Component] = &[
     // A value kept for a time over any store: it keeps its entries through
     // `store`'s `Kv` and takes turns by its lease, a rank below it.
     at(1, core("lunarlight-cache", Layer::Edges)),
+    // Who did what to what, and when: it keeps each entry through `store`'s
+    // `Kv`, a rank below it, and names no request and no application.
+    at(1, core("lunarlight-audit", Layer::Edges)),
     // What the backends behind a JavaScript binding share, out of the port
     // crate so that a change to it is no change to the ports. It reaches
     // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on

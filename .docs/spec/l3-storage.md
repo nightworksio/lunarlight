@@ -585,6 +585,35 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   schedules it.
 - What a refusal says is a message of the crate's catalog.
 
+## L3 `lunarlight-audit` (Rust only)
+
+Who did what to what, and when, kept in a `Kv` every instance shares,
+under one prefix, at the instant the host's clock reads.
+
+- Each entry is written once, with `set_if` and no version, under the
+  log's prefix, its instant as twenty decimal digits of nanoseconds since
+  the Unix epoch and a suffix of eight random bytes in hexadecimal. Entries
+  of one instant from two instances each keep theirs, and none writes over
+  another.
+- Its bytes are the JSON object of its actor, its action, its target and
+  its instant, in that order, each a string quoted as `JSON.stringify`
+  quotes it, which `vectors/audit/` holds every language to.
+- The actor is at most 256 bytes, the action at most 64, and the target at
+  most 512. An entry with a field past its bound, an empty actor or
+  action, or a control or invisible character is refused whole.
+- An actor and a target may be a credential, so an entry holds each as a
+  `Secret`, which prints as redacted.
+- `entries` reads the log whole with `list`, sorted by key, which is the
+  order it was written in. `between` reads a stretch of time: it lists the
+  keys, and reads the values of the stretch's instants alone. An entry the
+  log did not write, under its prefix, fails a read rather than being
+  passed over.
+- `forget_before` deletes what need not be kept, passes over a key the log
+  does not write and counts it in its `Forgotten`, so one stray key does not
+  stop retention.
+- It names no request and no application. Moth's core answers its
+  `AuditError` as a problem document, behind the core's `audit` feature.
+
 ## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`, `lunarlight-files-forge`) (Rust only)
 
 - A `Below` is held to `stays_below` both as it was written and as it is

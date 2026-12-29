@@ -61,6 +61,7 @@ pub enum Layer {
     /// `stop-tokio`, the signals a process stops by; a rank above them
     /// `mcp-tokio`, a server of `mcp`'s on a program's own streams, over
     /// `stop-tokio`, `cache`, which keeps its values through `store`,
+    /// `audit`, which keeps its log through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
     /// `signin` and `tuf`, over `store`, `claim` and `daemon`, over `files`, the
     /// runtime adapters of `egress`, `store`

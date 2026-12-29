@@ -347,6 +347,9 @@ pub use lunarlight_webhook as webhook;
 #[cfg(feature = "webpush")]
 pub use lunarlight_webpush as webpush;
 
+#[cfg(feature = "audit")]
+pub use lunarlight_audit as audit;
+
 #[cfg(feature = "cache")]
 pub use lunarlight_cache as cache;
 
