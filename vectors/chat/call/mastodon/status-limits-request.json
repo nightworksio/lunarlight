@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-limits-request",
+  "input": {
+    "call": "status_limits",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "GET",
+        "url": "https://mastodon.example/api/v2/instance",
+        "headers": [
+          "Authorization: Bearer test-token"
+        ],
+        "body": null,
+        "repeatable": false
+      }
+    ]
+  }
+}

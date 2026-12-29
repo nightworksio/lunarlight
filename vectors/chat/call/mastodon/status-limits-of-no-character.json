@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-limits-of-no-character",
+  "input": {
+    "call": "status_limits",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"domain\":\"mastodon.social\",\"title\":\"Mastodon\",\"version\":\"4.0.0rc1\",\"configuration\":{\"urls\":{\"streaming\":\"wss://mastodon.social\"},\"accounts\":{\"max_featured_tags\":10},\"statuses\":{\"max_characters\":0,\"characters_reserved_per_url\":23},\"polls\":{\"max_options\":4,\"max_characters_per_option\":50},\"translation\":{\"enabled\":true}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}
