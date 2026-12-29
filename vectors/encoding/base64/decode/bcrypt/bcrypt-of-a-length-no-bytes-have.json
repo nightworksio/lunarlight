@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-of-a-length-no-bytes-have",
+  "input": {
+    "text": "X",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

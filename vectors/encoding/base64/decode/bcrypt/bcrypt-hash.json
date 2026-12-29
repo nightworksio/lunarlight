@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-hash",
+  "input": {
+    "text": "aOWmnNUFfwORoH..MfuhEhaBiFsYEfG",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": "710628a4f587872413a890003a1c231a3703907b9a1a12"
+  }
+}

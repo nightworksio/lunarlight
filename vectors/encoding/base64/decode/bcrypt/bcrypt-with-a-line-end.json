@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-with-a-line-end",
+  "input": {
+    "text": "Xk7t\n",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-last-characters",
+  "input": {
+    "text": "8989",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": "fbffbf"
+  }
+}
