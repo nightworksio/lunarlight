@@ -175,3 +175,15 @@ fn an_inbox_s_answer_says_whether_to_deliver_again() {
         );
     }
 }
+
+#[test]
+fn an_outcome_is_named_as_in_every_language() {
+    let named = [
+        Outcome::Delivered,
+        Outcome::Gone,
+        Outcome::Later { retry_after: None },
+        Outcome::Refused { status: 400 },
+    ]
+    .map(Outcome::name);
+    assert_eq!(named, ["delivered", "gone", "later", "refused"]);
+}

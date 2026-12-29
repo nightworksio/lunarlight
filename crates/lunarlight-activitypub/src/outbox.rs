@@ -145,6 +145,22 @@ pub enum Outcome {
     },
 }
 
+impl Outcome {
+    /// Its name, in `snake_case`, the same in every language: `delivered`,
+    /// `gone`, `later` or `refused`. A binding names its cases by it, so a
+    /// new outcome is one it has no case for, and not one it reads as
+    /// another.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Delivered => "delivered",
+            Self::Gone => "gone",
+            Self::Later { .. } => "later",
+            Self::Refused { .. } => "refused",
+        }
+    }
+}
+
 /// What `response`, an inbox's answer to a delivery, means: a success is
 /// delivered, `410` gone, a timeout, a rate limit or a server's fault to be
 /// tried again, and any other status refused.

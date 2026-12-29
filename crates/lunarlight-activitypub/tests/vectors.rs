@@ -578,16 +578,19 @@ mod runner {
         if case.split('/').nth(1) == Some("outcome") {
             let input: Answered = serde_json::from_value(input).unwrap();
             let response = Response::new(input.status, Headers::received(input.headers), "");
-            let (outcome, retry_after, status) = match outbox::outcome(&response) {
-                Outcome::Delivered => ("delivered", None, None),
-                Outcome::Gone => ("gone", None, None),
+            let outcome = outbox::outcome(&response);
+            let (retry_after, status) = match outcome {
                 Outcome::Later { retry_after } => {
-                    ("later", retry_after.map(|wait| wait.as_secs_f64()), None)
+                    (retry_after.map(|wait| wait.as_secs_f64()), None)
                 }
-                Outcome::Refused { status } => ("refused", None, Some(status)),
-                _ => panic!("{case}: no such outcome"),
+                Outcome::Refused { status } => (None, Some(status)),
+                _ => (None, None),
             };
-            return Ok(json!({ "outcome": outcome, "retry_after": retry_after, "status": status }));
+            return Ok(json!({
+                "outcome": outcome.name(),
+                "retry_after": retry_after,
+                "status": status,
+            }));
         }
         if case.split('/').nth(1) == Some("sign") {
             let input: Unchecked = serde_json::from_value(input).unwrap();
