@@ -29,8 +29,7 @@
 //!
 //! In every other format an empty step names nothing.
 
-use lunarlight_yaml::edit::{self, Scalar};
-use lunarlight_yaml::{Node, Value};
+use lunarlight_yaml::{Node, Scalar, Value};
 
 use crate::ini::Value as IniValue;
 use crate::php::Value as PhpValue;
@@ -138,19 +137,14 @@ fn got(
             }))
         }
         Format::Yaml => {
-            let document = match lunarlight_yaml::read(text, limits.yaml_options()) {
-                Ok(document) => document,
-                Err(error) if error.reason() == lunarlight_yaml::Kind::Empty => return Ok(None),
-                Err(error) => return Err(Error::yaml(&error, text)),
-            };
-            Ok(
-                at(document.root(), path).and_then(|node| match node.value() {
-                    Value::String(text) => Some(text.to_owned()),
-                    Value::Integer(number) => Some(number.to_string()),
-                    Value::Bool(value) => Some(value.to_string()),
-                    _ => None,
-                }),
-            )
+            let file = lunarlight_yaml::Yaml::read(text, limits.yaml_options())
+                .map_err(|error| Error::yaml(&error, text))?;
+            Ok(file.get(path).and_then(|node| match node.value() {
+                Value::String(text) => Some(text.to_owned()),
+                Value::Integer(number) => Some(number.to_string()),
+                Value::Bool(value) => Some(value.to_string()),
+                _ => None,
+            }))
         }
         Format::Toml => {
             let file = Toml::read(text, *limits)?;
@@ -182,7 +176,7 @@ fn got(
 /// boolean and `value` is one too, as YAML reads it written plainly, it is
 /// written as one, and anything else is written as text; the keys on the
 /// way that a block mapping does not have are added, as
-/// `lunarlight_yaml::edit::put` adds them. In TOML a value
+/// `lunarlight_yaml::Yaml::put` adds them. In TOML a value
 /// keeps its kind the same way, `value` read as a bare value of TOML is,
 /// and is set as [`Toml::put`] sets it, the keys on the way added. In PHP
 /// it is written as text, as [`Php::put`] writes it, the keys on the way
@@ -260,9 +254,12 @@ fn written(
             Ok(file.text().to_owned())
         }
         Format::Yaml => {
-            let scalar = kept(text, path, value, limits);
-            edit::put(text, path, scalar, limits.yaml_options())
-                .map_err(|error| Error::yaml(&error, text))
+            let refused = |error: lunarlight_yaml::Error| Error::yaml(&error, text);
+            let mut file =
+                lunarlight_yaml::Yaml::read(text, limits.yaml_options()).map_err(refused)?;
+            let scalar = kept(&file, path, value);
+            file.put(path, scalar).map_err(refused)?;
+            Ok(file.text().to_owned())
         }
         Format::Toml => {
             let mut file = Toml::read(text, *limits)?;
@@ -294,15 +291,11 @@ fn checked(format: Format, path: &[&str]) -> Result<(), Error> {
     Ok(())
 }
 
-/// `value` as the scalar it is written as at `path` of the YAML `text`: an
+/// `value` as the scalar it is written as at `path` of the YAML `file`: an
 /// integer or a boolean where the value there is one and `value`, read
 /// plainly, is one too, and text otherwise.
-fn kept<'v>(text: &str, path: &[&str], value: &'v str, limits: &Limits) -> Scalar<'v> {
-    let old = lunarlight_yaml::read(text, limits.yaml_options()).ok();
-    let old = old
-        .as_ref()
-        .and_then(|document| at(document.root(), path))
-        .map(Node::value);
+fn kept<'v>(file: &lunarlight_yaml::Yaml, path: &[&str], value: &'v str) -> Scalar<'v> {
+    let old = file.get(path).map(Node::value);
     let new = lunarlight_yaml::read(value, &lunarlight_yaml::Options::new()).ok();
     let new = new.as_ref().map(|document| document.root().value());
     match (old, new) {
@@ -310,16 +303,6 @@ fn kept<'v>(text: &str, path: &[&str], value: &'v str, limits: &Limits) -> Scala
         (Some(Value::Bool(_)), Some(Value::Bool(flag))) => Scalar::Bool(flag),
         _ => Scalar::Text(value),
     }
-}
-
-/// The value at `path` from `node`: a key of a mapping, or an index of a
-/// sequence in decimal digits without a leading zero.
-fn at<'d>(node: Node<'d>, path: &[&str]) -> Option<Node<'d>> {
-    path.iter().try_fold(node, |node, step| match node.value() {
-        Value::Mapping(mapping) => mapping.get(step),
-        Value::Sequence(sequence) => sequence.get(index(step)?),
-        _ => None,
-    })
 }
 
 /// The index `step` names, counted from 0. A number too large to be held is
