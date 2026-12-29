@@ -231,7 +231,9 @@ describe('what a response says', () => {
 
     test('a next page is followed only where the page has an origin it shares', () => {
         const response = { status: 200, headers: [['Link', '<y>; rel=next']] as const, body: '' };
-        expect(() => nextPageOf(response, 'ftp://a.example/x')).toThrow();
+        expect(() => nextPageOf(response, 'ftp://a.example/x')).toThrow(
+            expect.objectContaining({ kind: 'elsewhere' }),
+        );
     });
 });
 
