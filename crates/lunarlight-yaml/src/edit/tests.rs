@@ -845,3 +845,81 @@ fn a_key_is_added_before_a_comment_a_block_ends_at() {
         Ok("a:\n  k: |\n    x\n  new: 1\n   # c\nb: 1\n".to_owned())
     );
 }
+
+#[test]
+fn a_written_text_that_says_more_than_the_edit_is_refused_where_it_was_asked() {
+    let text = "a: 1\nb: 2\n";
+    let old = events(text);
+    let check = |written: &str, change: &Change, path: &[&str]| {
+        checked(
+            text,
+            &old,
+            written.to_owned(),
+            change,
+            path,
+            Scalar::Integer(3),
+            Quoting::Core,
+        )
+        .map_err(|error| (error.reason(), error.at()))
+    };
+    let Ok(Found::Scalar(target)) = walk(text, &old, &["a"]) else {
+        panic!("`a` is a scalar");
+    };
+    let set = Change::Scalar {
+        event: target.event,
+        at: target.start,
+    };
+    assert_eq!(
+        check("a: 3\nb: 2\n", &set, &["a"]).as_deref(),
+        Ok("a: 3\nb: 2\n")
+    );
+    assert_eq!(check("a: 3\nb: 4\n", &set, &["a"]), Err((Kind::Layout, 3)));
+    assert_eq!(check("a: 1\nb: 3\n", &set, &["a"]), Err((Kind::Layout, 3)));
+    let Ok(Found::Missing { close, .. }) = walk(text, &old, &["c"]) else {
+        panic!("`c` is not there");
+    };
+    let keys = Change::Keys {
+        before: close,
+        depth: 0,
+        at: 10,
+    };
+    let added = "a: 1\nb: 2\nc: 3\n";
+    assert_eq!(check(added, &keys, &["c"]).as_deref(), Ok(added));
+    assert_eq!(
+        check("a: 1\nb: 4\nc: 3\n", &keys, &["c"]),
+        Err((Kind::Layout, 10))
+    );
+    assert_eq!(
+        check("a: 1\nc: 3\nb: 2\n", &keys, &["c"]),
+        Err((Kind::Layout, 10))
+    );
+    let deeper = Change::Keys {
+        before: close,
+        depth: 1,
+        at: 10,
+    };
+    assert_eq!(check(added, &deeper, &["x", "c"]).as_deref(), Ok(added));
+    assert_eq!(check(added, &deeper, &["c", "x"]), Err((Kind::Layout, 10)));
+    let none = "# none\n";
+    let old = events(none);
+    let check = |written: &str, path: &[&str]| {
+        let change = Change::Document;
+        checked(
+            none,
+            &old,
+            written.to_owned(),
+            &change,
+            path,
+            Scalar::Integer(3),
+            Quoting::Core,
+        )
+        .map_err(|error| (error.reason(), error.at()))
+    };
+    assert_eq!(
+        check("# none\nc: 3\n", &["c"]).as_deref(),
+        Ok("# none\nc: 3\n")
+    );
+    assert_eq!(check("# none\nc: 4\n", &["c"]), Err((Kind::Layout, 7)));
+    assert_eq!(check("# none\n- c\n", &["c"]), Err((Kind::Layout, 7)));
+    assert_eq!(check("# none\n", &["c"]), Err((Kind::Layout, 7)));
+}

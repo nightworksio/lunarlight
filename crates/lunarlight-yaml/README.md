@@ -142,8 +142,12 @@ An item that `edit::push` or `edit::insert_at` adds is a line of its
 own at the column of the others' `-`, or stands in the brackets as the
 others do, and one that `edit::remove_at` takes out takes its own lines
 and nothing else: every comment around it stays, and `[]` is left of a
-sequence whose last item goes. The text is read again before it is handed
-back, and an edit that would change any other value is refused.
+sequence whose last item goes.
+
+Every edit reads the text it writes again before it hands it back, and
+holds it to the old one event for event, but for the value set, the keys
+added or the item added or taken out: one that would change any other
+value is refused.
 
 What an edit refuses:
 
