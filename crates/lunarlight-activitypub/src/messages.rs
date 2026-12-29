@@ -166,14 +166,6 @@ pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<
         .public("status", status)
 }
 
-/// What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own.
-pub(crate) fn part_signature<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("activitypub.part.signature", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
-}
-
 /// The activity is what somebody on another server did, brought by a request.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_undelivered() -> Sentence<'static> {
