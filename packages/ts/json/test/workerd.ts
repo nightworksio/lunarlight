@@ -1,24 +1,6 @@
-// The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/json/parse/`, `edit/`,
-// `session/`, `canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`,
-// `duration/` and `rpc/`.
+// The cases `tools/workerd.ts` runs inside workerd: every vector of `vectors/json/`.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
-
-/** The kinds of case this package answers, each by the directory it is in. */
-const ANSWERED = [
-    'parse/',
-    'edit/',
-    'session/',
-    'canonical/',
-    'number/',
-    'quoted/',
-    'pointer/',
-    'compact/',
-    'indented/',
-    'where/',
-    'duration/',
-    'rpc/',
-];
 
 /** The kinds a case holding a text alone is handed over with, by the directory it is in. */
 const KINDS: readonly (readonly [string, string])[] = [
@@ -34,10 +16,8 @@ const KINDS: readonly (readonly [string, string])[] = [
  * kind.
  */
 export function cases(): Vector[] {
-    return vectorsOf('json')
-        .filter(({ path }) => ANSWERED.some((part) => path.startsWith(part)))
-        .map((vector) => {
-            const kind = KINDS.find(([part]) => vector.path.startsWith(part))?.[1];
-            return kind === undefined ? vector : { ...vector, input: { ...vector.input, kind } };
-        });
+    return vectorsOf('json').map((vector) => {
+        const kind = KINDS.find(([part]) => vector.path.startsWith(part))?.[1];
+        return kind === undefined ? vector : { ...vector, input: { ...vector.input, kind } };
+    });
 }
