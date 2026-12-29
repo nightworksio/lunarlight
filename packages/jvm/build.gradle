@@ -1,6 +1,7 @@
 // What every project of the build shares. A project is a component, but for
-// the engines each is over, and for `generator` and `vectors`, which are the
-// build's own and never published.
+// the engines each is over, for `platform`, which holds them to one version,
+// and for `generator` and `vectors`, which are the build's own and never
+// published.
 
 def cargo = file('../../Cargo.toml').getText('UTF-8')
 // The workspace's version, so no version is written here by hand.
@@ -9,11 +10,53 @@ if (!workspace.find()) {
     throw new GradleException('the root Cargo.toml names no version')
 }
 
-subprojects {
-    apply plugin: 'java-library'
+// What Central asks of each POM, a package's and the platform's: what it is
+// and whose, and under which licences.
+ext.described = { Project of ->
+    return { MavenPom pom ->
+        pom.name = "lunarlight-${of.name}"
+        pom.description = of.provider { of.description }
+        pom.url = 'https://github.com/nightworksio/lunarlight'
+        pom.licenses {
+            // Either, as whoever takes it chooses: a POM has no word for that.
+            license {
+                name = 'MIT'
+                url = 'https://opensource.org/license/mit'
+                comments = 'MIT OR Apache-2.0'
+            }
+            license {
+                name = 'Apache-2.0'
+                url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                comments = 'MIT OR Apache-2.0'
+            }
+        }
+        pom.developers {
+            developer {
+                id = 'nightworksio'
+                name = 'NightWorksIO'
+                url = 'https://github.com/nightworksio'
+            }
+        }
+        pom.scm {
+            connection = 'scm:git:https://github.com/nightworksio/lunarlight.git'
+            developerConnection = 'scm:git:ssh://git@github.com/nightworksio/lunarlight.git'
+            url = 'https://github.com/nightworksio/lunarlight'
+        }
+    }
+}
 
+// A directory, and no server: maven_central.py signs what is in it and hands
+// it to Maven Central.
+ext.repository = rootProject.layout.buildDirectory.dir('repository')
+
+subprojects {
     group = 'io.nightworks.lunarlight'
     version = workspace.group(1)
+}
+
+// `platform` has no classes: its own build.gradle says what it is.
+configure(subprojects.findAll { it.name != 'platform' }) {
+    apply plugin: 'java-library'
 
     tasks.withType(JavaCompile).configureEach {
         // Java 11, whichever Java the build runs on.
@@ -134,49 +177,23 @@ final class Carried {
             withJavadocJar()
         }
 
+        dependencies {
+            // So a build that takes one package holds every other to its version.
+            api platform(project(':platform'))
+        }
+
         publishing {
             publications {
                 library(MavenPublication) {
                     from components.java
                     artifactId = "lunarlight-${project.name}"
-                    pom {
-                        name = "lunarlight-${project.name}"
-                        description = provider { project.description }
-                        url = 'https://github.com/nightworksio/lunarlight'
-                        licenses {
-                            // Either, as whoever takes it chooses: a POM has no word for that.
-                            license {
-                                name = 'MIT'
-                                url = 'https://opensource.org/license/mit'
-                                comments = 'MIT OR Apache-2.0'
-                            }
-                            license {
-                                name = 'Apache-2.0'
-                                url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
-                                comments = 'MIT OR Apache-2.0'
-                            }
-                        }
-                        developers {
-                            developer {
-                                id = 'nightworksio'
-                                name = 'NightWorksIO'
-                                url = 'https://github.com/nightworksio'
-                            }
-                        }
-                        scm {
-                            connection = 'scm:git:https://github.com/nightworksio/lunarlight.git'
-                            developerConnection = 'scm:git:ssh://git@github.com/nightworksio/lunarlight.git'
-                            url = 'https://github.com/nightworksio/lunarlight'
-                        }
-                    }
+                    pom rootProject.described(project)
                 }
             }
             repositories {
-                // A directory, and no server: maven_central.py signs what is
-                // in it and hands it to Maven Central.
                 maven {
                     name = 'local'
-                    url = rootProject.layout.buildDirectory.dir('repository')
+                    url = rootProject.repository
                 }
             }
         }

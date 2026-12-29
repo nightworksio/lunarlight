@@ -36,6 +36,10 @@ Central from 0.1.0 on:
 implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
 ```
 
+Each takes `lunarlight-platform` at its own version, which holds every
+package and engine to that version, so Gradle moves them all to the newest
+one taken. A Maven build imports it as a BOM for the same.
+
 `just jvm` writes them into `build/repository`, a Maven repository in a
 directory.
 
