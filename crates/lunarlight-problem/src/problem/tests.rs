@@ -280,6 +280,20 @@ fn a_member_a_problem_does_not_take_is_refused_by_its_reason() {
 }
 
 #[test]
+fn each_of_the_three_texts_has_its_credential_withheld() {
+    let said = "the relay answered: Authorization: Bearer hunter2-hunter2";
+    let problem = Problem::new(ACME_E0001, said, said, said);
+    for text in [problem.what(), problem.means(), problem.todo()] {
+        assert!(!text.contains("hunter2"), "{text}");
+        assert!(text.starts_with("the relay answered: "), "{text}");
+    }
+    assert!(!problem.to_string().contains("hunter2"));
+    assert!(!problem.document().contains("hunter2"));
+    let plain = Problem::new(ACME_E0001, "The order was sent.", "m", "t");
+    assert_eq!(plain.what(), "The order was sent.");
+}
+
+#[test]
 fn a_problem_shows_a_member_s_name_and_prints_none_of_it() {
     let problem = a_problem().with_member("token", "\"hunter2\"").unwrap();
     let shown = format!("{problem:?}");
