@@ -64,8 +64,8 @@ class Redactor {
         return answered('text', this.#own.text(wellFormed(text), report), report);
     }
 
-    taken(text: string): string {
-        return JSON.stringify(this.#own.taken(text));
+    taken(text: string): string[] {
+        return this.#own.taken(text);
     }
 
     scan(text: string): string {
@@ -125,8 +125,10 @@ function spelled(spelling: string, value: string): string {
     }
 }
 
-function spellings(value: string, eitherCase: boolean): string {
-    return JSON.stringify(isBlank(value) ? [] : texts(value, eitherCase));
+// The name a module is handed beside a value is the name of what it answers, which a text does not
+// carry: the package gives each spelling the secret's own name.
+function spellings(value: string, _name: string | undefined, eitherCase: boolean): string[] {
+    return isBlank(value) ? [] : texts(value, eitherCase);
 }
 
 function holdsKey(keys: string, name: string): boolean {
