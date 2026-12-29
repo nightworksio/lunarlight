@@ -34,6 +34,10 @@ apart.
 - `weekday(count)` is the day of the week a count of days is, from 0 for
   Monday to 6 for Sunday, as ISO 8601 orders a week, before 1970 as after
   it.
+- `isDate(text)`, `isTime(text)` and `isDateTime(text)` are whether a text
+  is a date, a time or a moment as RFC 3339 writes one, its day held to
+  `daysIn`: the one grammar the schema's formats and an event's `time` are
+  read by.
 
 The days are counted in eras of 400 years, each of the same length, from a
 year that starts in March, so a leap day is the last of its year. It
