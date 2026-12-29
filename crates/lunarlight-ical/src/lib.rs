@@ -93,6 +93,9 @@
 //! met cuts the answer short rather than failing it, and
 //! [`Expansion::cut_short`] says so.
 //!
+//! A `TZID` of more than [`MOST_ZONE_NAME_BYTES`] is a value that cannot be
+//! read, as each occurrence holds the name of its zone.
+//!
 //! # Alarms
 //!
 //! An alarm is read strictly where it says when it fires, as a reminder at
@@ -242,7 +245,7 @@ pub use line::{MOST_LINE_OCTETS, fold};
 pub use rule::{ByDay, Frequency, Rule};
 pub use text::{escaped, unescaped};
 pub use tree::{Component, Param, Property};
-pub use value::{Duration, Period, When};
+pub use value::{Duration, MOST_ZONE_NAME_BYTES, Period, When};
 pub use vtimezone::time_zone;
 
 /// The files of this crate's catalog, each its name and its text, for

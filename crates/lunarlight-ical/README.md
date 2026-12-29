@@ -95,6 +95,9 @@ than spins. An expansion answers at most `MOST_OCCURRENCES`. A bound
 met cuts the answer short rather than failing it, and
 `Expansion::cut_short` says so.
 
+A `TZID` of more than `MOST_ZONE_NAME_BYTES` is a value that cannot be
+read, as each occurrence holds the name of its zone.
+
 ## Alarms
 
 An alarm is read strictly where it says when it fires, as a reminder at

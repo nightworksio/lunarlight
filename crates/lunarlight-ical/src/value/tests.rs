@@ -71,6 +71,28 @@ fn a_value_that_is_none_of_the_forms_is_refused() {
 }
 
 #[test]
+fn a_zone_name_is_read_up_to_its_most_bytes() {
+    // Four bytes a character, so the bound is counted in bytes.
+    let most = "\u{1F30D}".repeat(MOST_ZONE_NAME_BYTES / 4);
+    assert_eq!(most.len(), MOST_ZONE_NAME_BYTES);
+    assert_eq!(
+        when(&[("TZID", most.as_str())], "20261224T090000"),
+        Some(When::Zoned {
+            wall: datetime(2026, 12, 24, 9, 0, 0, 0),
+            zone: most.clone()
+        })
+    );
+    let past = format!("{most}x");
+    assert_eq!(when(&[("TZID", past.as_str())], "20261224T090000"), None);
+    // A time in UTC passes its `TZID` over, however long.
+    assert_eq!(
+        when(&[("TZID", past.as_str())], "20261224T080000Z"),
+        Some(When::Utc("2026-12-24T08:00:00Z".parse().unwrap()))
+    );
+    assert_eq!(MOST_ZONE_NAME_BYTES, 256);
+}
+
+#[test]
 fn each_form_is_written_as_rfc_5545_writes_it() {
     let written = |when: When| {
         let property = when.property("DTSTART").unwrap();

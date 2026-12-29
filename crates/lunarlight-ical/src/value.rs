@@ -8,6 +8,18 @@ use jiff::tz::Offset;
 
 use crate::tree::{Param, Property};
 
+/// The most bytes of the zone a `TZID` names that a time is read with.
+///
+/// Each occurrence of an event holds its start, its end and which time of
+/// its recurrence it is, each with the name of its zone, and each alarm
+/// that fires holds one of them; so a name as long as a line, which may be
+/// 256 KiB, would be held thousands of times over. The longest name of the
+/// IANA database is 32 bytes, and the names Windows and other programs
+/// write, such as `(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm,
+/// Vienna`, are under a hundred, so a longer one is a value that cannot be
+/// read.
+pub const MOST_ZONE_NAME_BYTES: usize = 256;
+
 /// When something starts or ends, in one of the four forms RFC 5545 writes.
 ///
 /// A moment that happened once everywhere is [`When::Utc`]. A wall-clock
@@ -36,7 +48,8 @@ pub enum When {
 impl When {
     /// The time `property` holds, or nothing where it is not one of the four
     /// forms: a `VALUE` other than `DATE` or `DATE-TIME`, a day that does
-    /// not exist, a second past 59, or a `TZID` with no name.
+    /// not exist, a second past 59, or a `TZID` with no name or a name of
+    /// more than [`MOST_ZONE_NAME_BYTES`].
     ///
     /// Two things writers do that RFC 5545 does not ask are read as they
     /// mean: a day written without `VALUE=DATE` is a day, and a `TZID` on a
@@ -64,10 +77,14 @@ impl When {
         }
         match (Self::bare(value)?, zone) {
             (Self::Floating(wall), None) => Some(Self::Floating(wall)),
-            (Self::Floating(wall), Some(zone)) if !zone.is_empty() => Some(Self::Zoned {
-                wall,
-                zone: zone.to_owned(),
-            }),
+            (Self::Floating(wall), Some(zone))
+                if !zone.is_empty() && zone.len() <= MOST_ZONE_NAME_BYTES =>
+            {
+                Some(Self::Zoned {
+                    wall,
+                    zone: zone.to_owned(),
+                })
+            }
             (Self::Utc(moment), _) => Some(Self::Utc(moment)),
             _ => None,
         }
