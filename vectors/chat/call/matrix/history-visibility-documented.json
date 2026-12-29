@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/matrix/history-visibility-documented",
+  "input": {
+    "call": "history_visibility",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"history_visibility\":\"shared\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "shared"
+  }
+}

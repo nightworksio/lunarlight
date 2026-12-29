@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/matrix/history-visibility-never-set-is-shared",
+  "input": {
+    "call": "history_visibility",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Event not found.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "shared"
+  }
+}

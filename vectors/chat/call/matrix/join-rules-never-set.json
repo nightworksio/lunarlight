@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-never-set",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Event not found.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "rule": "invite",
+      "rooms": [],
+      "other_conditions": false
+    }
+  }
+}

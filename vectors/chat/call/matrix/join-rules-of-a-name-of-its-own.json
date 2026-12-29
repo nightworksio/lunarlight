@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-of-a-name-of-its-own",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"join_rule\":\"org.example.vetted\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "rule": "other",
+      "rooms": [],
+      "other_conditions": false
+    }
+  }
+}

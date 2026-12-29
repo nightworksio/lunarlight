@@ -1,0 +1,30 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-documented-restricted",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"allow\":[{\"room_id\":\"!other:example.org\",\"type\":\"m.room_membership\"},{\"room_id\":\"!elsewhere:example.org\",\"type\":\"m.room_membership\"}],\"join_rule\":\"restricted\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "rule": "restricted",
+      "rooms": [
+        "!other:example.org",
+        "!elsewhere:example.org"
+      ],
+      "other_conditions": false
+    }
+  }
+}

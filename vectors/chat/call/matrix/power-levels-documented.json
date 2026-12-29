@@ -1,0 +1,72 @@
+{
+  "component": "chat",
+  "case": "call/matrix/power-levels-documented",
+  "input": {
+    "call": "power_levels",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "users": [
+      "@example:localhost",
+      "@bot:matrix.example"
+    ],
+    "acts": [
+      "send m.room.message",
+      "set m.room.pinned_events",
+      "set m.room.name",
+      "invite",
+      "kick",
+      "ban",
+      "redact",
+      "ping_room"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"content\":{\"room_version\":\"11\",\"m.federate\":true},\"event_id\":\"$create:matrix.example\",\"origin_server_ts\":1432735824653,\"room_id\":\"!abcdefg:matrix.example\",\"sender\":\"@alice:matrix.example\",\"state_key\":\"\",\"type\":\"m.room.create\",\"unsigned\":{\"age\":1234}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"ban\":50,\"events\":{\"m.room.name\":100,\"m.room.power_levels\":100},\"events_default\":0,\"invite\":50,\"kick\":50,\"notifications\":{\"room\":20},\"redact\":50,\"state_default\":50,\"users\":{\"@example:localhost\":100},\"users_default\":0}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "powers": {
+        "@example:localhost": 100,
+        "@bot:matrix.example": 0
+      },
+      "needed": {
+        "send m.room.message": 0,
+        "set m.room.pinned_events": 50,
+        "set m.room.name": 100,
+        "invite": 50,
+        "kick": 50,
+        "ban": 50,
+        "redact": 50,
+        "ping_room": 20
+      },
+      "may": {
+        "@example:localhost": [
+          "send m.room.message",
+          "set m.room.pinned_events",
+          "set m.room.name",
+          "invite",
+          "kick",
+          "ban",
+          "redact",
+          "ping_room"
+        ],
+        "@bot:matrix.example": [
+          "send m.room.message"
+        ]
+      }
+    }
+  }
+}

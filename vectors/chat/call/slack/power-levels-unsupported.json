@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/slack/power-levels-unsupported",
+  "input": {
+    "call": "power_levels",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C1234567890"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "call/matrix/power-levels-written-as-text",
+  "input": {
+    "call": "power_levels",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "users": [
+      "@bot:matrix.example"
+    ],
+    "acts": [
+      "send m.room.message",
+      "set m.room.pinned_events"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"content\":{\"room_version\":\"9\",\"m.federate\":true},\"event_id\":\"$create:matrix.example\",\"origin_server_ts\":1432735824653,\"room_id\":\"!abcdefg:matrix.example\",\"sender\":\"@alice:matrix.example\",\"state_key\":\"\",\"type\":\"m.room.create\",\"unsigned\":{\"age\":1234}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"users\":{\"@bot:matrix.example\":\"50\"},\"events_default\":\" -1 \"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "powers": {
+        "@bot:matrix.example": 50
+      },
+      "needed": {
+        "send m.room.message": -1,
+        "set m.room.pinned_events": 50
+      },
+      "may": {
+        "@bot:matrix.example": [
+          "send m.room.message",
+          "set m.room.pinned_events"
+        ]
+      }
+    }
+  }
+}

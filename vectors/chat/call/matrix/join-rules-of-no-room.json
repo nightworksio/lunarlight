@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-of-no-room",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "room": "#other:example.org"
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

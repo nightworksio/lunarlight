@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-request",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "GET",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.join_rules",
+        "headers": [
+          "Authorization: Bearer syt_test_token"
+        ],
+        "body": null,
+        "repeatable": false
+      }
+    ]
+  }
+}

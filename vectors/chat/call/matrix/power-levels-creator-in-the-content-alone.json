@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "call/matrix/power-levels-creator-in-the-content-alone",
+  "input": {
+    "call": "power_levels",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "users": [
+      "@alice:matrix.example"
+    ],
+    "acts": [
+      "send m.room.message",
+      "set m.room.pinned_events"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"room_version\":\"10\",\"creator\":\"@alice:matrix.example\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Event not found.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "powers": {
+        "@alice:matrix.example": 100
+      },
+      "needed": {
+        "send m.room.message": 0,
+        "set m.room.pinned_events": 50
+      },
+      "may": {
+        "@alice:matrix.example": [
+          "send m.room.message",
+          "set m.room.pinned_events"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "call/matrix/power-levels-creator-not-said",
+  "input": {
+    "call": "power_levels",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "users": [
+      "@bot:matrix.example"
+    ],
+    "acts": [
+      "send m.room.message",
+      "set m.room.pinned_events"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"room_version\":\"12\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"events\":{\"m.room.message\":150},\"users\":{\"@mod:matrix.example\":100}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

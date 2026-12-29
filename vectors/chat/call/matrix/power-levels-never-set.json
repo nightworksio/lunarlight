@@ -1,0 +1,73 @@
+{
+  "component": "chat",
+  "case": "call/matrix/power-levels-never-set",
+  "input": {
+    "call": "power_levels",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "users": [
+      "@alice:matrix.example",
+      "@bot:matrix.example"
+    ],
+    "acts": [
+      "send m.room.message",
+      "set m.room.pinned_events",
+      "set m.room.name",
+      "invite",
+      "kick",
+      "ban",
+      "redact",
+      "ping_room"
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"content\":{\"room_version\":\"11\",\"m.federate\":true},\"event_id\":\"$create:matrix.example\",\"origin_server_ts\":1432735824653,\"room_id\":\"!abcdefg:matrix.example\",\"sender\":\"@alice:matrix.example\",\"state_key\":\"\",\"type\":\"m.room.create\",\"unsigned\":{\"age\":1234}}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Event not found.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "powers": {
+        "@alice:matrix.example": 100,
+        "@bot:matrix.example": 0
+      },
+      "needed": {
+        "send m.room.message": 0,
+        "set m.room.pinned_events": 50,
+        "set m.room.name": 50,
+        "invite": 0,
+        "kick": 50,
+        "ban": 50,
+        "redact": 50,
+        "ping_room": 50
+      },
+      "may": {
+        "@alice:matrix.example": [
+          "send m.room.message",
+          "set m.room.pinned_events",
+          "set m.room.name",
+          "invite",
+          "kick",
+          "ban",
+          "redact",
+          "ping_room"
+        ],
+        "@bot:matrix.example": [
+          "send m.room.message",
+          "invite"
+        ]
+      }
+    }
+  }
+}

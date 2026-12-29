@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-forbidden",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"You aren't a member of the room.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "M_FORBIDDEN",
+    "message": "You aren't a member of the room."
+  }
+}

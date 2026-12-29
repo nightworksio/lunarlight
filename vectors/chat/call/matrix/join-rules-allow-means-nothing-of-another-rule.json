@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "call/matrix/join-rules-allow-means-nothing-of-another-rule",
+  "input": {
+    "call": "join_rules",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"allow\":[{\"room_id\":\"!other:example.org\",\"type\":\"m.room_membership\"},{\"room_id\":\"!elsewhere:example.org\",\"type\":\"m.room_membership\"}],\"join_rule\":\"invite\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "rule": "invite",
+      "rooms": [],
+      "other_conditions": false
+    }
+  }
+}
