@@ -1,0 +1,64 @@
+{
+  "component": "redact",
+  "case": "keys/a-session-and-an-application-s-key",
+  "input": {
+    "value": {
+      "session_id": "9f2c1e7a5b3d4c6e",
+      "sid": "x",
+      "PHPSESSID": "x",
+      "JSESSIONID": "x",
+      "APP_KEY": "base64:x",
+      "SECRET_KEY_BASE": "x",
+      "code_verifier": "x",
+      "passcode": "x",
+      "credentials": "x",
+      "RAILS_MASTER_KEY": "x",
+      "ENCRYPTION_KEY": "x",
+      "user_session_id": "x",
+      "HMAC_KEY": "x",
+      "LICENSE_KEY": "x",
+      "pin": "1234",
+      "inside": "x",
+      "session_count": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "session_id": "[REDACTED]",
+        "sid": "[REDACTED]",
+        "PHPSESSID": "[REDACTED]",
+        "JSESSIONID": "[REDACTED]",
+        "APP_KEY": "[REDACTED]",
+        "SECRET_KEY_BASE": "[REDACTED]",
+        "code_verifier": "[REDACTED]",
+        "passcode": "[REDACTED]",
+        "credentials": "[REDACTED]",
+        "RAILS_MASTER_KEY": "[REDACTED]",
+        "ENCRYPTION_KEY": "[REDACTED]",
+        "user_session_id": "[REDACTED]",
+        "HMAC_KEY": "[REDACTED]",
+        "LICENSE_KEY": "[REDACTED]",
+        "pin": "1234",
+        "inside": "x",
+        "session_count": 3
+      },
+      "report": {
+        "key:session_id": 1,
+        "key:sid": 1,
+        "key:phpsessid": 1,
+        "key:jsessionid": 1,
+        "key:app_key": 1,
+        "key:secret_key_base": 1,
+        "key:code_verifier": 1,
+        "key:passcode": 1,
+        "key:credentials": 1,
+        "key:_master_key": 1,
+        "key:_encryption_key": 1,
+        "key:_session_id": 1,
+        "key:_hmac_key": 1,
+        "key:_license_key": 1
+      }
+    }
+  }
+}
