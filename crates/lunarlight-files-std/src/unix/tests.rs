@@ -555,3 +555,20 @@ fn emlink_is_an_escape_where_the_system_answers_a_link_with_it_and_a_refusal_els
         FilesErrorKind::Escaped
     );
 }
+
+#[test]
+fn a_step_the_system_said_would_wait_or_was_cut_short_is_unavailable() {
+    let path = below("state/kept");
+    for (errno, reason) in [
+        (Errno::AGAIN, FilesErrorKind::Unavailable),
+        (Errno::INTR, FilesErrorKind::Unavailable),
+        (Errno::TIMEDOUT, FilesErrorKind::Unavailable),
+        (Errno::ACCESS, FilesErrorKind::Refused),
+        (Errno::NOENT, FilesErrorKind::Absent),
+        (Errno::LOOP, FilesErrorKind::Escaped),
+    ] {
+        let refused = super::refused(&path, errno);
+        assert_eq!(refused.reason(), reason, "{errno:?}");
+        assert_eq!(refused.path(), "state/kept");
+    }
+}

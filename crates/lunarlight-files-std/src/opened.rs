@@ -12,7 +12,7 @@ use lunarlight_files::{
     Below, DynOpened, FilesError, FilesErrorKind, Opened, OpenedFiles, Version,
 };
 
-use crate::{Directory, failed, platform};
+use crate::{Directory, failed, platform, unready};
 
 /// How many bytes of a file are read at once: enough that a disk is asked
 /// seldom, and few enough that many files are read at once.
@@ -102,7 +102,7 @@ impl OpenedFile {
     ///
     /// As [`Opened::read`] says.
     pub fn read_blocking(&mut self, first: u64, most: u64) -> Result<Vec<u8>, FilesError> {
-        let refused = |error| failed(FilesErrorKind::Refused, &self.path, error);
+        let refused = |error| unready(&self.path, error);
         let length = self.version.holds(first, most).min(PIECE);
         let mut piece = Vec::new();
         self.file.seek(SeekFrom::Start(first)).map_err(refused)?;
@@ -147,7 +147,7 @@ impl Directory {
             return Ok(None);
         };
         let looked = file.metadata();
-        let looked = looked.map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+        let looked = looked.map_err(|error| unready(path, error))?;
         Ok(Some(OpenedFile {
             path: path.clone(),
             version: version(path, &looked)?,

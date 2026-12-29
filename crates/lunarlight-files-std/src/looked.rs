@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger, unready};
 
 mod more;
 
@@ -108,16 +108,14 @@ fn opening(
         }
         Ok(_) => {}
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => return Err(unready(path, error)),
     }
     let file = match (calls.open)(&at) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => return Err(unready(path, error)),
     };
-    let opened = file
-        .metadata()
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+    let opened = file.metadata().map_err(|error| unready(path, error))?;
     if !opened.is_file() || opened.file_type().is_symlink() {
         return Err(failed(
             FilesErrorKind::Escaped,
@@ -144,7 +142,7 @@ fn reading(
     let mut held = Vec::new();
     file.take(most.saturating_add(1))
         .read_to_end(&mut held)
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+        .map_err(|error| unready(path, error))?;
     if larger(held.len(), most) {
         return Err(FilesError::too_large(path, most));
     }
@@ -261,7 +259,7 @@ impl Stage {
             .and_then(|()| std::fs::rename(&staged, target))
             .map_err(|error| {
                 let _ = std::fs::remove_file(&staged);
-                failed(FilesErrorKind::Refused, path, error)
+                unready(path, error)
             })
     }
 
@@ -269,9 +267,7 @@ impl Stage {
     pub(crate) fn take_away(self, path: &Below) -> Result<(), FilesError> {
         drop(self.file);
         match std::fs::remove_file(&self.staged) {
-            Err(error) if error.kind() != ErrorKind::NotFound => {
-                Err(failed(FilesErrorKind::Refused, path, error))
-            }
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(unready(path, error)),
             _ => Ok(()),
         }
     }
@@ -292,7 +288,7 @@ fn created(
         match (calls.create)(&staged) {
             Ok(file) => return Ok((staged, file)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => taken = error,
-            Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+            Err(error) => return Err(unready(path, error)),
         }
     }
     Err(failed(FilesErrorKind::Refused, path, taken))
@@ -311,7 +307,7 @@ pub(crate) fn remove(
     match std::fs::remove_file(here.join(path.name())) {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => Err(unready(path, error)),
     }
 }
 

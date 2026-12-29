@@ -10,7 +10,7 @@ use rustix::fs::{AtFlags, FileType, Stat, statat, unlinkat};
 use rustix::io::Errno;
 
 use super::{Calls, SYSTEM, created, mode, opened, refused, step, walked};
-use crate::{Directory, failed};
+use crate::{Directory, failed, unready};
 
 /// Whether a step that refuses to replace answered that the name is taken,
 /// with nothing changed; its refusal, said of `path`, where it answered
@@ -64,7 +64,7 @@ pub(super) fn created_new(
     let standing = (&file)
         .write_all(contents)
         .and_then(|()| file.sync_all())
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))
+        .map_err(|error| unready(path, error))
         .and_then(|()| taken(path, (calls.put)(&here, staged.as_str(), path.name())));
     // The hidden name is gone where the step was a rename, and is taken
     // away where it was a link, the name was taken or the step failed.
