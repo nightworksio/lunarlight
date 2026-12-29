@@ -66,6 +66,8 @@ fn a_chain_and_a_verifier_say_why_they_refused() {
         chain.to_string(),
         format!("{}: {}", Kind::Chain, ChainError::OutOfDate)
     );
+    let beneath = chain.source().and_then(|source| source.downcast_ref());
+    assert_eq!(beneath, Some(&ChainError::OutOfDate));
 
     assert_eq!(chain.said().id(), "sigstore.because");
 
@@ -73,6 +75,8 @@ fn a_chain_and_a_verifier_say_why_they_refused() {
     let refused = Error::unverifiable(why.clone());
     assert_eq!(refused.reason(), Kind::Unverifiable);
     assert_eq!(refused.crypto(), Some(&why));
+    let beneath = refused.source().and_then(|source| source.downcast_ref());
+    assert_eq!(beneath, Some(&why));
     assert_eq!(refused.chain_error(), None);
     assert_eq!(
         refused.to_string(),
