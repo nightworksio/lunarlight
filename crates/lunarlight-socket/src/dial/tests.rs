@@ -1,5 +1,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr};
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 #[test]
@@ -54,6 +56,7 @@ fn what_is_neither_a_name_nor_an_address_is_refused() {
             refused.to_string(),
             format!("the host is neither an address nor a host name: {why}")
         );
+        assert_eq!(refused.said().id(), "socket.dial.host");
     }
 }
 
@@ -66,6 +69,7 @@ fn port_0_is_refused_before_the_host_is_read() {
         refused.to_string(),
         "port 0 is no port a connection is made to"
     );
+    assert_eq!(refused.said().id(), "socket.dial.port");
 }
 
 #[test]

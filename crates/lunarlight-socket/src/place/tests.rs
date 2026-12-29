@@ -1,3 +1,4 @@
+use lunarlight_said::Says as _;
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -102,6 +103,7 @@ fn each_refusal_reads_as_a_sentence_and_names_its_kind() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        assert_eq!(error.said().id(), format!("socket.url.{kind}"));
     }
 }
 

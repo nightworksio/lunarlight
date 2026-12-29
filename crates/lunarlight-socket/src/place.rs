@@ -8,7 +8,10 @@
 use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, host_and_port, unbracketed};
+use lunarlight_said::Message;
 use lunarlight_secret::{SecretText, Segment};
+
+use crate::messages;
 use zeroize::Zeroizing;
 
 /// The schemes a WebSocket's URL is read with, each beside the web scheme
@@ -211,17 +214,19 @@ impl NotASocket {
     }
 }
 
-impl fmt::Display for NotASocket {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Scheme => "it is no ws: or wss: URL",
-            Self::User => "it names a user, and a credential goes in a header",
-            Self::Host => "its host cannot be read",
-            Self::Port => "its port cannot be read",
-            Self::Target => "its path or query cannot be sent as it is written",
-        })
+impl NotASocket {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Scheme => messages::url_scheme(),
+            Self::User => messages::url_user(),
+            Self::Host => messages::url_host(),
+            Self::Port => messages::url_port(),
+            Self::Target => messages::url_target(),
+        }
     }
 }
+
+lunarlight_said::says!(NotASocket);
 
 impl std::error::Error for NotASocket {}
 

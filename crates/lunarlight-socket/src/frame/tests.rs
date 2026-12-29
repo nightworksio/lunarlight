@@ -2,6 +2,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 /// How long reading a test's bytes may take. It takes milliseconds: frames
@@ -68,7 +70,7 @@ fn served(first: u8, payload: &[u8]) -> Vec<u8> {
     frame
 }
 
-fn protocol(why: &'static str) -> Result<Arrived, Fault> {
+fn protocol(why: Broken) -> Result<Arrived, Fault> {
     let fault = Fault::Protocol { why };
     Err(fault)
 }
@@ -179,15 +181,9 @@ fn a_close_is_read_with_its_code_and_ends_the_socket() {
 #[test]
 fn a_close_that_cannot_be_read_is_a_fault() {
     for (payload, fault) in [
-        (vec![0x03], protocol("a close's code is cut short")),
-        (
-            vec![0x03, 0xED],
-            protocol("a close carries a code that is never sent"),
-        ),
-        (
-            vec![0x03, 0xE7],
-            protocol("a close carries a code that is never sent"),
-        ),
+        (vec![0x03], protocol(Broken::CutCode)),
+        (vec![0x03, 0xED], protocol(Broken::UnsentCode)),
+        (vec![0x03, 0xE7], protocol(Broken::UnsentCode)),
         (vec![0x03, 0xE8, 0xFF], Err(Fault::NotText)),
     ] {
         assert_eq!(read(&served(0x88, &payload), MOST), [fault], "{payload:?}");
@@ -197,35 +193,17 @@ fn a_close_that_cannot_be_read_is_a_fault() {
 #[test]
 fn a_frame_a_client_may_not_take_is_a_fault_as_soon_as_it_is_seen() {
     for (bytes, why) in [
-        (
-            vec![0xC1, 0x00],
-            "a frame has a bit set that no extension agreed on",
-        ),
-        (
-            vec![0xA1, 0x00],
-            "a frame has a bit set that no extension agreed on",
-        ),
-        (
-            vec![0x91, 0x00],
-            "a frame has a bit set that no extension agreed on",
-        ),
-        (vec![0x81, 0x81], "a frame from the server is masked"),
-        (vec![0x83, 0x00], "a frame's opcode is one kept for later"),
-        (vec![0x8B, 0x00], "a frame's opcode is one kept for later"),
-        (vec![0x09, 0x00], "a control frame is cut into fragments"),
-        (vec![0x89, 0x7E], "a control frame is longer than 125 bytes"),
-        (
-            vec![0x80, 0x00],
-            "a frame goes on with a message that was never begun",
-        ),
-        (
-            vec![0x01, 0x01, b'a', 0x81, 0x00],
-            "a message is begun before the one going on has ended",
-        ),
-        (
-            vec![0x01, 0x01, b'a', 0x02, 0x00],
-            "a message is begun before the one going on has ended",
-        ),
+        (vec![0xC1, 0x00], Broken::Extended),
+        (vec![0xA1, 0x00], Broken::Extended),
+        (vec![0x91, 0x00], Broken::Extended),
+        (vec![0x81, 0x81], Broken::Masked),
+        (vec![0x83, 0x00], Broken::Opcode),
+        (vec![0x8B, 0x00], Broken::Opcode),
+        (vec![0x09, 0x00], Broken::Fragmented),
+        (vec![0x89, 0x7E], Broken::LongControl),
+        (vec![0x80, 0x00], Broken::Unbegun),
+        (vec![0x01, 0x01, b'a', 0x81, 0x00], Broken::Unfinished),
+        (vec![0x01, 0x01, b'a', 0x02, 0x00], Broken::Unfinished),
     ] {
         assert_eq!(read(&bytes, MOST), [protocol(why)], "{bytes:x?}");
     }
@@ -281,7 +259,7 @@ fn a_message_grows_its_buffer_by_doubling_and_only_when_it_is_full() {
 
 #[test]
 fn a_length_is_written_in_as_few_bytes_as_hold_it_and_fits_63_bits() {
-    let longer = "a frame's length is written longer than it needs";
+    let longer = Broken::LongLength;
     for (bytes, fault) in [
         (vec![0x82, 126, 0, 125], protocol(longer)),
         (
@@ -290,7 +268,7 @@ fn a_length_is_written_in_as_few_bytes_as_hold_it_and_fits_63_bits() {
         ),
         (
             vec![0x82, 127, 0x80, 0, 0, 0, 0, 0, 0, 0],
-            protocol("a frame's length has its highest bit set"),
+            protocol(Broken::HighBit),
         ),
     ] {
         assert_eq!(read(&bytes, MOST), [fault], "{bytes:x?}");
@@ -455,7 +433,7 @@ fn each_fault_says_its_code_its_kind_and_why() {
     for (fault, code, kind, said) in [
         (
             Fault::Protocol {
-                why: "a frame from the server is masked",
+                why: Broken::Masked,
             },
             1002,
             "protocol",
@@ -560,7 +538,7 @@ fn a_server_reads_every_length_and_fragment_a_client_masked() {
 fn a_server_refuses_a_frame_the_client_did_not_mask() {
     assert_eq!(
         heard(&served(0x81, b"hi"), MOST),
-        [protocol("a frame from the client is not masked")]
+        [protocol(Broken::Unmasked)]
     );
 }
 
@@ -569,10 +547,7 @@ fn a_server_holds_a_client_to_the_same_rules_as_a_client_holds_a_server() {
     let long = frame(Opcode::Binary, &[0; 17], KEY).unwrap();
     assert_eq!(heard(&long, 16), [Err(Fault::TooLong)]);
     let close = frame(Opcode::Close, &1005_u16.to_be_bytes(), KEY).unwrap();
-    assert_eq!(
-        heard(&close, MOST),
-        [protocol("a close carries a code that is never sent")]
-    );
+    assert_eq!(heard(&close, MOST), [protocol(Broken::UnsentCode)]);
     let broken = frame(Opcode::Text, &[0xFF], KEY).unwrap();
     assert_eq!(heard(&broken, MOST), [Err(Fault::NotText)]);
     let closed = frame(Opcode::Close, &closing(1001), KEY).unwrap();
@@ -592,4 +567,76 @@ fn a_client_reads_what_a_server_wrote_unmasked() {
         &*unmasked(Opcode::Close, &closing(1000)).unwrap(),
         &[0x88, 0x02, 0x03, 0xE8]
     );
+}
+
+#[test]
+fn each_broken_rule_has_a_kind_and_a_sentence_of_its_own() {
+    for (broken, kind, said) in [
+        (
+            Broken::Extended,
+            "extended",
+            "a frame has a bit set that no extension agreed on",
+        ),
+        (
+            Broken::Unmasked,
+            "unmasked",
+            "a frame from the client is not masked",
+        ),
+        (
+            Broken::Masked,
+            "masked",
+            "a frame from the server is masked",
+        ),
+        (
+            Broken::Unbegun,
+            "unbegun",
+            "a frame goes on with a message that was never begun",
+        ),
+        (
+            Broken::Opcode,
+            "opcode",
+            "a frame's opcode is one kept for later",
+        ),
+        (
+            Broken::Fragmented,
+            "fragmented",
+            "a control frame is cut into fragments",
+        ),
+        (
+            Broken::LongControl,
+            "long_control",
+            "a control frame is longer than 125 bytes",
+        ),
+        (
+            Broken::Unfinished,
+            "unfinished",
+            "a message is begun before the one going on has ended",
+        ),
+        (
+            Broken::LongLength,
+            "long_length",
+            "a frame's length is written longer than it needs",
+        ),
+        (
+            Broken::HighBit,
+            "high_bit",
+            "a frame's length has its highest bit set",
+        ),
+        (Broken::CutCode, "cut_code", "a close's code is cut short"),
+        (
+            Broken::UnsentCode,
+            "unsent_code",
+            "a close carries a code that is never sent",
+        ),
+    ] {
+        assert_eq!(broken.kind(), kind);
+        assert_eq!(broken.to_string(), said);
+        assert_eq!(broken.said().id(), format!("socket.broken.{kind}"));
+        assert_eq!(
+            Fault::Protocol { why: broken }.said().json(),
+            format!(
+                r#"{{"id":"socket.fault.protocol","arguments":{{"reason":{{"id":"socket.broken.{kind}","arguments":{{}}}}}}}}"#
+            )
+        );
+    }
 }

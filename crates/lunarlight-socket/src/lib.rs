@@ -62,6 +62,9 @@ mod dial;
 pub mod frame;
 mod guard;
 mod handshake;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod place;
 mod port;
 #[cfg(feature = "problem")]
@@ -78,3 +81,13 @@ pub use port::{
     Boxed, Dialer, DynDialer, DynStream, DynWebSocket, DynWebSockets, Stream, WebSocket, WebSockets,
 };
 pub use received::Received;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why no
+/// connection is made, or what arrived over one is not read, into its
+/// reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

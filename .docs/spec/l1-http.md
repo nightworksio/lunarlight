@@ -590,6 +590,8 @@ request opens. The other values are in [L1 values](l1.md).
   125 bytes; `sendable` and `closing` say which codes a close carries.
   Every buffer that held a message is wiped as it is done with, a growing
   one included, and a frame written is wiped when dropped.
+- What each refusal says is a message of the crate's catalog, and what is wrong
+  with a frame that breaks the protocol, `frame::Broken`, one within it.
 - The TypeScript package carries the values: `Frames` (a client's reader
   and, with `Frames.fromClient`, a server's), `frame`, `unmasked`,
   `sendable`, `closing`, `Handshake`, `Place` and `Dial`. A Worker's

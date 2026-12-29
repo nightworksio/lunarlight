@@ -1970,6 +1970,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "zeroize",
 ]

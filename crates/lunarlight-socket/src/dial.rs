@@ -1,11 +1,13 @@
 //! Where a connection goes, and how it is secured as it opens.
 
-use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
 use lunarlight_http::base::bracketed;
 use lunarlight_http::{HostName, HostNameError};
+use lunarlight_said::Message;
 use lunarlight_secret::{Carried, Misdirected, Secret, SecretText};
+
+use crate::messages;
 use zeroize::Zeroize;
 
 /// The host of a dial: a name a resolver is asked for, or an address.
@@ -250,14 +252,16 @@ impl NotADial {
     }
 }
 
-impl fmt::Display for NotADial {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl NotADial {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Host(why) => write!(f, "the host is neither an address nor a host name: {why}"),
-            Self::Port => f.write_str("port 0 is no port a connection is made to"),
+            Self::Host(why) => messages::dial_host(why),
+            Self::Port => messages::dial_port(),
         }
     }
 }
+
+lunarlight_said::says!(NotADial);
 
 impl std::error::Error for NotADial {}
 

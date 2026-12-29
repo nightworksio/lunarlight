@@ -1,0 +1,181 @@
+# Why no connection can be made to a host and a port.
+
+[dial.host]
+note = "The host and the port are those of a connection the program makes. The reason is a message of its own."
+message = "the host is neither an address nor a host name: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[dial.port]
+note = "The host and the port are those of a connection the program makes."
+message = "port 0 is no port a connection is made to"
+
+# Why a URL is no WebSocket's.
+
+[url.scheme]
+note = "It is said of the address of a WebSocket, a connection that stays open. ws: and wss: are what one begins with, and stay as they are."
+message = "it is no ws: or wss: URL"
+
+[url.user]
+note = "It is said of the address of a WebSocket, a connection that stays open. A header is a line at the head of a request."
+message = "it names a user, and a credential goes in a header"
+
+[url.host]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "its host cannot be read"
+
+[url.port]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "its port cannot be read"
+
+[url.target]
+note = "It is said of the address of a WebSocket, a connection that stays open. A query is what follows its question mark."
+message = "its path or query cannot be sent as it is written"
+
+# Why what the other side of a WebSocket sent cannot be read.
+
+[fault.protocol]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. The reason is one of the messages under `broken`."
+message = "the other side broke the WebSocket protocol: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[fault.not_text]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. UTF-8 is how text is written in bytes."
+message = "the other side sent text that is not UTF-8"
+
+[fault.too_long]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it."
+message = "the other side sent a message longer than is taken"
+
+[broken.extended]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame has a bit set that no extension agreed on"
+
+[broken.unmasked]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame from the client is not masked"
+
+[broken.masked]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame from the server is masked"
+
+[broken.unbegun]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame goes on with a message that was never begun"
+
+[broken.opcode]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame's opcode is one kept for later"
+
+[broken.fragmented]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a control frame is cut into fragments"
+
+[broken.long_control]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a control frame is longer than 125 bytes"
+
+[broken.unfinished]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a message is begun before the one going on has ended"
+
+[broken.long_length]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame's length is written longer than it needs"
+
+[broken.high_bit]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a frame's length has its highest bit set"
+
+[broken.cut_code]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a close's code is cut short"
+
+[broken.unsent_code]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. It ends the message `fault.protocol`."
+message = "a close carries a code that is never sent"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unconnected]
+note = "It is said where a connection could not be made."
+message = "No connection was made, so nothing was sent."
+
+[explained.dial.host.what]
+note = "The host and the port are those of a connection the program makes."
+message = "The host to connect to is neither an address nor a host name."
+
+[explained.dial.host.todo]
+note = "The host and the port are those of a connection the program makes. A-labels are how a name in another script than the Latin one is written, such as xn--bcher-kva."
+message = "Check the host in the settings: a name in another script is written as its A-labels."
+
+[explained.dial.port.what]
+note = "The host and the port are those of a connection the program makes."
+message = "The port to connect to is 0."
+
+[explained.dial.port.todo]
+note = "The host and the port are those of a connection the program makes."
+message = "Check the port in the settings."
+
+[explained.url.scheme.what]
+note = "It is said of the address of a WebSocket, a connection that stays open. ws: and wss: are what one begins with, and stay as they are."
+message = "The address of the WebSocket is no ws: or wss: URL."
+
+[explained.url.scheme.todo]
+note = "It is said of the address of a WebSocket, a connection that stays open. wss:// and ws:// are what one begins with, and stay as they are."
+message = "Check the address in the settings: it begins with wss:// or ws://."
+
+[explained.url.user.what]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "The address of the WebSocket names a user."
+
+[explained.url.user.todo]
+note = "It is said of the address of a WebSocket, a connection that stays open. A credential is a text the program proves itself by, and a header a line at the head of a request."
+message = "Take the user out of the address, and send the credential in a header."
+
+[explained.url.host.what]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "The address of the WebSocket names no host that can be read."
+
+[explained.url.host.todo]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "Check the host in the address: an IPv6 address is written in brackets."
+
+[explained.url.port.what]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "The port in the address of the WebSocket cannot be read."
+
+[explained.url.port.todo]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "Check the port in the address: it is a number no larger than 65535."
+
+[explained.url.target.what]
+note = "It is said of the address of a WebSocket, a connection that stays open. A query is what follows its question mark."
+message = "The path or query of the WebSocket's address cannot be sent as it is written."
+
+[explained.url.target.todo]
+note = "It is said of the address of a WebSocket, a connection that stays open. To percent-encode is to write a character as %20, and ASCII the set of plain Latin letters."
+message = "Percent-encode spaces and characters that are not ASCII in the address."
+
+[explained.fault.protocol.what]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it."
+message = "The service sent a WebSocket frame the protocol does not allow."
+
+[explained.fault.not_text.what]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. UTF-8 is how text is written in bytes."
+message = "The service sent text that is not UTF-8 over a WebSocket."
+
+[explained.fault.too_long.what]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it."
+message = "The service sent a WebSocket message longer than is taken."
+
+[explained.fault.too_long.todo]
+note = "The handshake is how a WebSocket is opened, and says how long a message may be."
+message = "Allow longer messages in the handshake if the service sends them, or ask it for less."
+
+[explained.fault.todo]
+note = "It is said of the address of a WebSocket, a connection that stays open."
+message = "Check that the address is the service's WebSocket, and tell its owner if it is."
+
+[explained.fault.means]
+note = "A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it."
+message = "The socket was closed, and what it was sending was lost."

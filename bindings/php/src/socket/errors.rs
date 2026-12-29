@@ -39,9 +39,9 @@ refusal!(
         /// What RFC 6455 does not allow of the frame, for
         /// `FrameFault::Protocol` alone.
         #[php(getter)]
-        pub fn get_why(&self) -> Option<&'static str> {
+        pub fn get_why(&self) -> Option<String> {
             match self.refusal {
-                Some(lunarlight_socket::frame::Fault::Protocol { why }) => Some(why),
+                Some(lunarlight_socket::frame::Fault::Protocol { why }) => Some(why.to_string()),
                 _ => None,
             }
         }

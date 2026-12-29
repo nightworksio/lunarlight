@@ -157,9 +157,9 @@ mod runner {
         }
     }
 
-    fn fault(fault: &Fault) -> Json {
+    fn fault(fault: Fault) -> Json {
         let why = match fault {
-            Fault::Protocol { why } => Some(*why),
+            Fault::Protocol { why } => Some(why.to_string()),
             _ => None,
         };
         json!({ "kind": fault.kind(), "code": fault.code(), "why": why })
@@ -186,7 +186,7 @@ mod runner {
                     match next {
                         Ok(next) => arrived.push(arrival(&next)),
                         Err(refused) => {
-                            return json!({ "ok": { "arrived": arrived, "fault": fault(&refused) } });
+                            return json!({ "ok": { "arrived": arrived, "fault": fault(refused) } });
                         }
                     }
                 }

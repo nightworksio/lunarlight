@@ -23,6 +23,8 @@ lunarlight-bytes.workspace = true
 lunarlight-http.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # What a WebSocket's frames held is wiped when they are done with.
 zeroize.workspace = true

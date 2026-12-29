@@ -22,7 +22,10 @@ use std::fmt;
 use std::mem;
 
 use lunarlight_bytes::Reader;
+use lunarlight_said::Message;
 use zeroize::{Zeroize, Zeroizing};
+
+use crate::messages;
 
 /// The most bytes of a control frame's payload (RFC 6455 §5.5): a close, a
 /// ping and a pong carry no more.
@@ -213,6 +216,77 @@ pub(crate) fn by_length(f: &mut fmt::Formatter<'_>, kind: &str, length: usize) -
     write!(f, "{kind}({length} {unit})")
 }
 
+/// What is wrong with a frame that breaks the protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Broken {
+    /// A bit is set that belongs to an extension, and none was agreed on.
+    Extended,
+    /// A client did not mask it, as every client does.
+    Unmasked,
+    /// A server masked it, as none does.
+    Masked,
+    /// It goes on with a message, and none was begun.
+    Unbegun,
+    /// Its opcode is one RFC 6455 keeps for later.
+    Opcode,
+    /// It is a control frame, and says that more of it follows.
+    Fragmented,
+    /// It is a control frame of more than [`CONTROL`] bytes.
+    LongControl,
+    /// It begins a message where another goes on.
+    Unfinished,
+    /// Its length is written in more bytes than hold it.
+    LongLength,
+    /// The highest bit of a length of eight bytes is set.
+    HighBit,
+    /// It is a close with one byte of a code.
+    CutCode,
+    /// It is a close with a code no frame carries, as [`sendable`] says.
+    UnsentCode,
+}
+
+impl Broken {
+    /// The reason's name, in `snake_case`, whatever the message is worded
+    /// as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Extended => "extended",
+            Self::Unmasked => "unmasked",
+            Self::Masked => "masked",
+            Self::Unbegun => "unbegun",
+            Self::Opcode => "opcode",
+            Self::Fragmented => "fragmented",
+            Self::LongControl => "long_control",
+            Self::Unfinished => "unfinished",
+            Self::LongLength => "long_length",
+            Self::HighBit => "high_bit",
+            Self::CutCode => "cut_code",
+            Self::UnsentCode => "unsent_code",
+        }
+    }
+
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Extended => messages::broken_extended(),
+            Self::Unmasked => messages::broken_unmasked(),
+            Self::Masked => messages::broken_masked(),
+            Self::Unbegun => messages::broken_unbegun(),
+            Self::Opcode => messages::broken_opcode(),
+            Self::Fragmented => messages::broken_fragmented(),
+            Self::LongControl => messages::broken_long_control(),
+            Self::Unfinished => messages::broken_unfinished(),
+            Self::LongLength => messages::broken_long_length(),
+            Self::HighBit => messages::broken_high_bit(),
+            Self::CutCode => messages::broken_cut_code(),
+            Self::UnsentCode => messages::broken_unsent_code(),
+        }
+    }
+}
+
+lunarlight_said::says!(Broken);
+
 /// Why what the other side sent cannot be read, which ends the socket: it is
 /// closed with [`code`](Self::code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,7 +295,7 @@ pub enum Fault {
     /// A frame RFC 6455 does not allow, closed with `1002`.
     Protocol {
         /// What is wrong with it.
-        why: &'static str,
+        why: Broken,
     },
     /// A text message, or a close's reason, that is not UTF-8, closed with
     /// `1007`.
@@ -254,17 +328,17 @@ impl Fault {
     }
 }
 
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Fault {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Protocol { why } => {
-                write!(f, "the other side broke the WebSocket protocol: {why}")
-            }
-            Self::NotText => f.write_str("the other side sent text that is not UTF-8"),
-            Self::TooLong => f.write_str("the other side sent a message longer than is taken"),
+            Self::Protocol { why } => messages::fault_protocol(why),
+            Self::NotText => messages::fault_not_text(),
+            Self::TooLong => messages::fault_too_long(),
         }
     }
 }
+
+lunarlight_said::says!(Fault);
 
 impl std::error::Error for Fault {}
 
@@ -583,33 +657,29 @@ impl Frames {
     /// send the other where they agreed no extension, as soon as they are
     /// read.
     fn judged(&self) -> Result<(), Fault> {
-        let refused = |why: &'static str| Err(Fault::Protocol { why });
+        let refused = |why: Broken| Err(Fault::Protocol { why });
         let (first, second) = self.pair();
         if first & RESERVED != 0 {
-            return refused("a frame has a bit set that no extension agreed on");
+            return refused(Broken::Extended);
         }
         if self.from_client && second & MASKED == 0 {
-            return refused("a frame from the client is not masked");
+            return refused(Broken::Unmasked);
         }
         if !self.from_client && second & MASKED != 0 {
-            return refused("a frame from the server is masked");
+            return refused(Broken::Masked);
         }
         let fin = first & FIN != 0;
         match first & 0x0F {
-            CONTINUATION if self.text.is_none() => {
-                refused("a frame goes on with a message that was never begun")
-            }
+            CONTINUATION if self.text.is_none() => refused(Broken::Unbegun),
             CONTINUATION => Ok(()),
             bits => match Opcode::of(bits) {
-                None => refused("a frame's opcode is one kept for later"),
-                Some(opcode) if opcode.controls() && !fin => {
-                    refused("a control frame is cut into fragments")
-                }
+                None => refused(Broken::Opcode),
+                Some(opcode) if opcode.controls() && !fin => refused(Broken::Fragmented),
                 Some(opcode) if opcode.controls() && usize::from(second & 0x7F) > CONTROL => {
-                    refused("a control frame is longer than 125 bytes")
+                    refused(Broken::LongControl)
                 }
                 Some(opcode) if !opcode.controls() && self.text.is_some() => {
-                    refused("a message is begun before the one going on has ended")
+                    refused(Broken::Unfinished)
                 }
                 Some(_) => Ok(()),
             },
@@ -619,7 +689,7 @@ impl Frames {
     /// The length the head gives the frame's payload, written in as few
     /// bytes as hold it (RFC 6455 §5.2).
     fn length(&self) -> Result<u64, Fault> {
-        let refused = |why: &'static str| Err(Fault::Protocol { why });
+        let refused = |why: Broken| Err(Fault::Protocol { why });
         let (_, second) = self.pair();
         match second & 0x7F {
             126 => {
@@ -627,7 +697,7 @@ impl Frames {
                 bytes.copy_from_slice(self.head.get(2..4).unwrap_or(&[0; 2]));
                 let length = u16::from_be_bytes(bytes);
                 if length < 126 {
-                    return refused("a frame's length is written longer than it needs");
+                    return refused(Broken::LongLength);
                 }
                 Ok(u64::from(length))
             }
@@ -636,10 +706,10 @@ impl Frames {
                 bytes.copy_from_slice(self.head.get(2..10).unwrap_or(&[0; 8]));
                 let length = u64::from_be_bytes(bytes);
                 if length >> 63 != 0 {
-                    return refused("a frame's length has its highest bit set");
+                    return refused(Broken::HighBit);
                 }
                 if u16::try_from(length).is_ok() {
-                    return refused("a frame's length is written longer than it needs");
+                    return refused(Broken::LongLength);
                 }
                 Ok(length)
             }
@@ -684,7 +754,7 @@ impl Frames {
     /// A close's payload read: nothing, or a code a close may carry and a
     /// reason that is UTF-8.
     fn closed(&mut self) -> Result<Step, Fault> {
-        let refused = |why: &'static str| Err(Fault::Protocol { why });
+        let refused = |why: Broken| Err(Fault::Protocol { why });
         let payload = mem::take(&mut *self.control);
         let payload = Zeroizing::new(payload);
         let mut reader = Reader::new(&payload);
@@ -692,11 +762,11 @@ impl Frames {
             if payload.is_empty() {
                 return Ok(Step::Arrived(Arrived::Close(None)));
             }
-            return refused("a close's code is cut short");
+            return refused(Broken::CutCode);
         };
         let reason = reader.left();
         if !sendable(code) {
-            return refused("a close carries a code that is never sent");
+            return refused(Broken::UnsentCode);
         }
         if std::str::from_utf8(reason).is_err() {
             return Err(Fault::NotText);
