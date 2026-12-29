@@ -9,6 +9,7 @@ import {
     classOf,
     cut,
     isWhite,
+    isWhole,
     points,
     stepIndex,
     trimmed,
@@ -160,6 +161,15 @@ test("the code points of a text are each character's, half a character its own u
     expect(points('aé\u{1f600}')).toEqual([0x61, 0xe9, 0x1f600]);
     expect(points('a\udc00')).toEqual([0x61, 0xdc00]);
     expect(points('')).toEqual([]);
+});
+
+test('a whole number is ASCII digits alone, with no zero before them', () => {
+    for (const whole of ['0', '7', '10', '18446744073709551616']) {
+        expect(isWhole(whole), whole).toBe(true);
+    }
+    for (const none of ['', '00', '01', '-1', '+1', ' 1', '1 ', '1\n', '1.0', '1e3', '\u0661']) {
+        expect(isWhole(none), none).toBe(false);
+    }
 });
 
 test('a step names an index by its digits alone, with no zero before them', () => {

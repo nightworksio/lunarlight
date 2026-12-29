@@ -253,11 +253,19 @@ export function lossy(bytes: Uint8Array): string {
 }
 
 /**
+ * Whether `text` is a whole number from 0 written in decimal: ASCII digits alone, with no zero
+ * before them, as an index of a path, a count or a status is written.
+ */
+export function isWhole(text: string): boolean {
+    return /^(?:0|[1-9]\d*)$/u.test(text);
+}
+
+/**
  * The index `step`, a step of a path, names: decimal digits without a leading zero. A number past the
  * largest that is held exactly is that one, as no list has an item at either.
  */
 export function stepIndex(step: string): number | undefined {
-    return /^(?:0|[1-9]\d*)$/u.test(step)
+    return isWhole(step)
         ? Math.min(Number(step), Number.MAX_SAFE_INTEGER)
         : undefined;
 }
