@@ -105,7 +105,7 @@ fn held(tools: &Tools, kit: &Kit, coverage: &Coverage) -> Finding {
             "the suite runs at least {}% of the lines",
             coverage.floor
         ))
-        .shown("output", said.output().trim().to_owned()),
+        .shown("output", said.output().to_owned()),
         Some(said) => failed(
             Finding::fail(
                 format!("the suite runs less than {}% of the lines", coverage.floor),

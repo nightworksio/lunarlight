@@ -69,7 +69,7 @@ pub(crate) fn unfit(tools: &Tools, manifest: &Manifest, tool: &Tool) -> Option<F
              is what is compared",
             format!("install the {} the manifest pins", tool.name),
         )
-        .shown("said", said.output().trim().to_owned())
+        .shown("said", said.output().to_owned())
     })
 }
 
@@ -101,5 +101,5 @@ pub(crate) fn missing(program: &str, title: &str) -> Finding {
 
 /// A failure, with what the tool said.
 pub(crate) fn failed(finding: Finding, ran: &Ran) -> Finding {
-    finding.shown("output", ran.output().trim().to_owned())
+    finding.shown("output", ran.output().to_owned())
 }

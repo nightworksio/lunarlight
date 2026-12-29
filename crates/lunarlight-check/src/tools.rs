@@ -6,6 +6,8 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::Command;
 
+use crate::output::shown;
+
 /// Where the checks find their tools, and the directory they run them in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tools {
@@ -15,6 +17,10 @@ pub struct Tools {
 }
 
 /// How a tool ended: whether it passed, and what it said.
+///
+/// What it said is kept as a report shows it, the end of it with every
+/// credential withheld, and what it answered on its standard output whole,
+/// for the check that reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ran {
     passed: bool,
@@ -80,13 +86,16 @@ impl Tools {
                 let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
                 Ran {
                     passed: output.status.success(),
-                    output: format!("{stdout}{}", String::from_utf8_lossy(&output.stderr)),
+                    output: shown(&stdout, &String::from_utf8_lossy(&output.stderr)),
                     stdout,
                 }
             }
             Err(error) => Ran {
                 passed: false,
-                output: format!("{} could not be started: {error}", file.display()),
+                output: shown(
+                    &format!("{} could not be started: {error}", file.display()),
+                    "",
+                ),
                 stdout: String::new(),
             },
         })
@@ -101,7 +110,9 @@ impl Ran {
     }
 
     /// What the tool wrote, its standard output and then its standard
-    /// error.
+    /// error, as a report shows it: at most the last
+    /// [`MOST_OUTPUT`](crate::MOST_OUTPUT) characters, every credential
+    /// withheld, trimmed.
     #[must_use]
     pub fn output(&self) -> &str {
         &self.output
