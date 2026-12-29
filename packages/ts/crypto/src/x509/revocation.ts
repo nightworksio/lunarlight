@@ -180,7 +180,9 @@ function read(der: Bytes): Parts {
             return unread();
         }
         if (!entry.empty()) {
-            extensions.push(...extensionsOf(entry.any()?.encoded ?? unread()));
+            for (const extension of extensionsOf(entry.any()?.encoded ?? unread())) {
+                extensions.push(extension);
+            }
         }
         ended(entry);
     }
