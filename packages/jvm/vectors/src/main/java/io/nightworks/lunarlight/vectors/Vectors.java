@@ -201,8 +201,7 @@ final class Vectors {
         }
         Map<String, @Nullable Object> given = Json.object(written);
         Bound bound = Bound.to(Json.texts(given.get("hosts")).toArray(new String[0]));
-        return Secret.of(value)
-                .named(Json.text(given.get("name")))
+        return Secret.named(Json.text(given.get("name")), value)
                 .boundTo(holds(given.get("plain")) ? bound.overPlain() : bound);
     }
 

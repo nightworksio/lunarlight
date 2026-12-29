@@ -127,7 +127,7 @@ class StatedTest {
         Request signed =
                 NOTE.header(
                         "Authorization",
-                        SecretText.of(Secret.of("tulip-window-9").named("API_TOKEN")));
+                        SecretText.of(Secret.named("API_TOKEN", "tulip-window-9")));
         try (Recorder recorder =
                 new Recorder(slow, Recording.STANDARD.timing().naming(), clock)) {
             recorder.send(signed);

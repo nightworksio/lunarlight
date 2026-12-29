@@ -63,12 +63,27 @@ public final class Secret {
     }
 
     /**
+     * The secret {@code name}, whose value is the text {@code value}: what a configuration calls it,
+     * which is shown wherever its value would be.
+     */
+    public static Secret named(String name, String value) {
+        Given.here(name, "name");
+        return of(value).withName(name);
+    }
+
+    /** The same, of {@code value}, which is copied and is the caller's to wipe. */
+    public static Secret named(String name, byte[] value) {
+        Given.here(name, "name");
+        return of(value).withName(name);
+    }
+
+    /**
      * A stand-in for the secret {@code name}, for what writes a request it never sends, such as a
      * preview: a header written from it is written as one from the secret itself would be.
      */
     public static Secret standIn(String name) {
         Given.here(name, "name");
-        return of(STAND_IN).named(name);
+        return named(name, STAND_IN);
     }
 
     /** How a secret named {@code name} is shown. */
@@ -81,13 +96,13 @@ public final class Secret {
      * The same secret, named {@code name}: what a configuration calls it, which is shown wherever
      * its value would be, so it is no part of the secret.
      */
-    public Secret named(String name) {
+    public Secret withName(String name) {
         Given.here(name, "name");
         return new Secret(value, Objects.requireNonNull(name), expires, bound);
     }
 
     /** The same secret, good until {@code at} and not from then on, as a token for an hour is. */
-    public Secret expires(Instant at) {
+    public Secret withExpires(Instant at) {
         Given.here(at, "at");
         return new Secret(value, name, Objects.requireNonNull(at), bound);
     }
@@ -266,20 +281,25 @@ public final class Secret {
         return -1;
     }
 
-    /** Whether the other has the same name, expiry, hosts and value, compared as matches does. */
+    /**
+     * Whether {@code other} has the same name, expiry, hosts and value, the value compared as
+     * {@link #matches} does: the name every language has for {@link #equals}.
+     */
+    public boolean sameAs(Secret other) {
+        Given.here(other, "other");
+        // Both are compared before either is asked, so how long it takes says nothing of the value.
+        boolean sameValue = matches(other.value.get());
+        boolean sameRest =
+                Objects.equals(name, other.name)
+                        && Objects.equals(expires, other.expires)
+                        && Objects.equals(bound, other.bound);
+        return sameValue && sameRest;
+    }
+
+    /** Whether the other is a secret {@link #sameAs} this one. */
     @Override
     public boolean equals(@Nullable Object other) {
-        if (!(other instanceof Secret)) {
-            return false;
-        }
-        Secret against = (Secret) other;
-        // Both are compared before either is asked, so how long it takes says nothing of the value.
-        boolean sameValue = matches(against.value.get());
-        boolean sameRest =
-                Objects.equals(name, against.name)
-                        && Objects.equals(expires, against.expires)
-                        && Objects.equals(bound, against.bound);
-        return sameValue && sameRest;
+        return other instanceof Secret && sameAs((Secret) other);
     }
 
     /** The same for every secret, as a hash of the value would tell something of it. */

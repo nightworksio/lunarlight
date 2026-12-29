@@ -85,7 +85,7 @@ final class Doctors {
             } else {
                 Secret secret = Secret.of(Json.text(piece.get("secret")));
                 Object name = piece.get("name");
-                text = text.and(name == null ? secret : secret.named(Json.text(name)));
+                text = text.and(name == null ? secret : secret.withName(Json.text(name)));
             }
         }
         return text;

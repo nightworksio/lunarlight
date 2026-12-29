@@ -79,6 +79,6 @@ public final class Spellings {
     private static Secret madeFrom(Secret secret, byte[] value) {
         Secret made = secret.derived(value);
         Instant expires = secret.expires();
-        return expires == null ? made : made.expires(expires);
+        return expires == null ? made : made.withExpires(expires);
     }
 }

@@ -61,10 +61,9 @@ class CallsTest {
     @Test
     void aSpellingGoesWhereItsSecretMayForAsLongAsItMay() {
         Secret held =
-                Secret.of("a b")
-                        .named("PIN")
+                Secret.named("PIN", "a b")
                         .onlyTo("api.example.com")
-                        .expires(Instant.parse("2027-01-01T00:00:00Z"));
+                        .withExpires(Instant.parse("2027-01-01T00:00:00Z"));
         List<Secret> spelled = new ArrayList<>(Spellings.of(held));
         spelled.addAll(Spellings.inEitherCase(held));
         assertFalse(spelled.isEmpty());
@@ -79,7 +78,7 @@ class CallsTest {
     @Test
     void nothingPrintsASecret() {
         Secret bare = Secret.of(VALUE);
-        Secret named = bare.named("cdn");
+        Secret named = bare.withName("cdn");
         assertEquals("[REDACTED]", bare.toString());
         assertEquals("[REDACTED:cdn]", String.valueOf(named));
         SecretText address = SecretText.of("https://media.example/a.m3u8?sig=").and(named);
@@ -97,12 +96,31 @@ class CallsTest {
     void aSecretIsEqualOnlyToOneThatExpiresAndGoesWhereItDoes() {
         Secret bare = Secret.of(VALUE);
         Instant at = Instant.parse("2027-01-15T08:00:00Z");
-        assertEquals(bare.expires(at), Secret.of(VALUE).expires(at));
-        assertNotEquals(bare, bare.expires(at));
-        assertNotEquals(bare.expires(at), bare);
-        assertNotEquals(bare.expires(at), bare.expires(at.plusSeconds(1)));
+        assertEquals(bare.withExpires(at), Secret.of(VALUE).withExpires(at));
+        assertNotEquals(bare, bare.withExpires(at));
+        assertNotEquals(bare.withExpires(at), bare);
+        assertNotEquals(bare.withExpires(at), bare.withExpires(at.plusSeconds(1)));
         assertNotEquals(bare, bare.onlyTo("a.example"));
         assertNotEquals(bare.onlyTo("a.example"), bare);
+    }
+
+    @Test
+    void aSecretIsNamedAndComparedByTheNamesEveryLanguageHas() {
+        Secret named = Secret.named("cdn", VALUE);
+        assertEquals("[REDACTED:cdn]", named.toString());
+        assertTrue(named.sameAs(Secret.of(VALUE).withName("cdn")));
+        assertTrue(named.sameAs(Secret.named("cdn", VALUE.getBytes(StandardCharsets.UTF_8))));
+        assertEquals("[REDACTED:cdn]", Secret.named("cdn", new byte[] {1}).toString());
+        assertFalse(named.sameAs(Secret.named("cdn", "hunter3")));
+        assertFalse(named.sameAs(Secret.named("other", VALUE)));
+        assertFalse(named.sameAs(Secret.named("cdn", VALUE).onlyTo("media.example")));
+        Instant at = Instant.parse("2026-01-01T00:00:00Z");
+        Secret expiring = named.withExpires(at);
+        assertEquals(at, expiring.expires());
+        assertFalse(named.sameAs(expiring));
+        assertTrue(expiring.sameAs(Secret.named("cdn", VALUE).withExpires(at)));
+        assertEquals(expiring, Secret.named("cdn", VALUE).withExpires(at));
+        assertNotEquals(named, VALUE);
     }
 
     @Test
