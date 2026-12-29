@@ -546,6 +546,12 @@ in the list of secrets a call is lent beside its request, whose JSON names
 each by its place there: `{ "secret": 0 }`, or a text in pieces,
 `[{ "plain": … }, { "secret": 0 }]`.
 
+A credential an operation makes or takes out leaves the same way: a
+minted token, a one-time code, a session id, what a redactor takes out of
+a text and a value's spellings are each a `Secret` handle beside the
+answer's JSON, which names it by its place. A spelling is made from the
+secret it spells, so it keeps its name, its hosts and its expiry.
+
 A host that holds the bridge's handles lends them, as C
 does; one that has none of its own, JavaScript's and Python's, hands each
 value in a list beside the request, and the glue holds it as a handle from
