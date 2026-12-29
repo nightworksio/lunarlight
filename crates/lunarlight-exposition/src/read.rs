@@ -512,7 +512,8 @@ impl<'t> Reader<'t> {
     }
 
     /// The moment after a value, in milliseconds since 1970, where there is
-    /// one.
+    /// one. `OpenMetrics` writes seconds, which are read from their digits
+    /// and not as a double, so that a moment written is read back as itself.
     fn moment(&mut self) -> Result<Option<i64>, Fault> {
         match self.format {
             Format::Text => {
@@ -531,8 +532,7 @@ impl<'t> Reader<'t> {
                     return Ok(None);
                 }
                 let start = self.at;
-                number::read(self.token())
-                    .and_then(number::milliseconds)
+                number::moment(self.token())
                     .map(Some)
                     .ok_or((Kind::Timestamp, start))
             }
