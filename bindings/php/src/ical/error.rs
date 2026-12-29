@@ -61,11 +61,14 @@ pub enum Reason {
     Name,
     /// A value to be written as it is holds a control character.
     Control,
+    /// An event to be written has a rule but no start, or a time it recurs
+    /// at that is not of its start's kind.
+    Recurrence,
 }
 
 impl Reason {
     /// Every case, in the order they are declared.
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 21] = [
         Self::TooLarge,
         Self::LineTooLong,
         Self::TooManyComponents,
@@ -86,6 +89,7 @@ impl Reason {
         Self::Year,
         Self::Name,
         Self::Control,
+        Self::Recurrence,
     ];
 
     /// The name of the case, the crate's kind.
@@ -111,6 +115,7 @@ impl Reason {
             Self::Year => "year",
             Self::Name => "name",
             Self::Control => "control",
+            Self::Recurrence => "recurrence",
         }
     }
 }
@@ -148,6 +153,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Ical\\Reason", [
     Year = "Year": "year",
     Name = "Name": "name",
     Control = "Control": "control",
+    Recurrence = "Recurrence": "recurrence",
 ]);
 
 /// Why a calendar is not read or not written: the reason, the line it is on

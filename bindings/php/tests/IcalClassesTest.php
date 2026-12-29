@@ -79,6 +79,7 @@ final class IcalClassesTest extends TestCase
         self::assertSame($crate['MOST_OCCURRENCES'], Expansion::MOST_OCCURRENCES);
         self::assertSame($crate['MOST_FIRINGS'], Alarms::MOST_FIRINGS);
         self::assertSame($crate['MOST_LINE_OCTETS'], Text::MOST_LINE_OCTETS);
+        self::assertSame($crate['MOST_VALUES_OF_A_PROPERTY'], Text::MOST_VALUES_OF_A_PROPERTY);
         self::assertIsArray($crate['KINDS']);
         self::assertSame(array_column($crate['KINDS'], 0), array_column(Reason::cases(), 'value'));
     }
@@ -419,6 +420,24 @@ final class IcalClassesTest extends TestCase
         $refused = Printing::thrown(static fn(): mixed => Component::timeZone('UTC', 2026, 70_000));
         self::assertInstanceOf(IcalError::class, $refused);
         self::assertSame(Reason::Year, $refused->reason);
+    }
+
+    public function testARecurrenceItsReaderRefusesIsRefusedWhenWritten(): void
+    {
+        $unstarted = new Event('1@x', new DateTimeImmutable('2026-01-01T00:00:00Z'))
+            ->withRule(new Rule('FREQ=DAILY;COUNT=3'));
+        $mixed = self::event(When::date(2026, 7, 1))->withRdate(When::floating(2026, 7, 2, 9, 0));
+        foreach ([$unstarted, $mixed] as $event) {
+            $refused = Printing::thrown(static fn(): mixed => $event->toComponent());
+            self::assertInstanceOf(IcalError::class, $refused);
+            self::assertSame(
+                [Reason::Recurrence, 'recurrence', null],
+                [$refused->reason, $refused->kind(), $refused->fileLine],
+            );
+            $written = Printing::thrown(static fn(): mixed => new Calendar(self::PRODUCT)->withEvent($event));
+            self::assertInstanceOf(IcalError::class, $written);
+            self::assertSame(Reason::Recurrence, $written->reason);
+        }
     }
 
     /** @return list<int> */

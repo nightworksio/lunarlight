@@ -211,7 +211,9 @@ namespace Lunarlight\Ical {
         /**
          * The same calendar holding `event` after the components it holds.
          *
-         * @throws IcalError of {@see Reason::Year} where a time is outside the years 0 to 9999
+         * @throws IcalError of {@see Reason::Recurrence} where it has a rule but no start, or a time
+         *                   it recurs at that is not of its start's kind, which a reader refuses;
+         *                   and of {@see Reason::Year} where a time is outside the years 0 to 9999
          */
         public function withEvent(Event $event): self
         {
@@ -328,6 +330,12 @@ namespace Lunarlight\Ical {
     {
         /** The most octets of UTF-8 a piece of a folded line has. */
         public const int MOST_LINE_OCTETS = 75;
+
+        /**
+         * The most values a written `FREEBUSY`, or a zone's `RDATE`, holds; a longer list is written
+         * as several properties, so that no line passes the one a reader reads.
+         */
+        public const int MOST_VALUES_OF_A_PROPERTY = 50;
 
         private function __construct()
         {

@@ -83,6 +83,12 @@ namespace Lunarlight\Ical {
 
         /** A value to be written as it is holds a control character. */
         case Control = 'control';
+
+        /**
+         * An event to be written has a rule but no start, or a time it recurs at that is not of its
+         * start's kind.
+         */
+        case Recurrence = 'recurrence';
     }
 
     /**

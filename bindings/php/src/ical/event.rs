@@ -291,8 +291,10 @@ impl Event {
     ///
     /// # Errors
     ///
-    /// An `IcalError` of `Reason::Year` where a time is outside the years 0
-    /// to 9999.
+    /// An `IcalError` of `Reason::Recurrence` where it has a rule but no
+    /// start, or a time it recurs at that is not of its start's kind, which
+    /// a reader refuses; and of `Reason::Year` where a time is outside the
+    /// years 0 to 9999.
     pub fn to_component(&self) -> Result<Component, PhpException> {
         written(self.0.to_component())
     }
