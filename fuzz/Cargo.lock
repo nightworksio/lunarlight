@@ -1881,6 +1881,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-locale",
  "lunarlight-named",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-vendors",
  "serde",

@@ -1,11 +1,13 @@
 //! Why a request could not be written, or a service's answer is no
 //! translation.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -85,56 +87,34 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The kind's name and its sentence, told in one place so that no kind
-    /// can have the one without the other.
-    const fn words(self) -> (&'static str, &'static str) {
+    /// The kind's name and the message of its sentence, told in one place
+    /// so that no kind can have the one without the other.
+    const fn words(self) -> (&'static str, fn() -> Message<'static>) {
         match self {
-            Self::BadUrl => (
-                "bad_url",
-                "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own",
-            ),
-            Self::BadKey => ("bad_key", Credential::REFUSED),
-            Self::BadProject => (
-                "bad_project",
-                "the project or the location is not one Google names",
-            ),
-            Self::BadRegion => ("bad_region", "the region is not one Azure names"),
-            Self::BadGlossary => ("bad_glossary", "the glossary is not one the service takes"),
-            Self::BadLanguage => ("bad_language", "the tag names no language"),
-            Self::NoTexts => ("no_texts", "there is no text to translate"),
-            Self::Unsupported => (
-                "unsupported",
-                "the service takes nothing of the kind asked for",
-            ),
-            Self::TooMany => (
-                "too_many",
-                "there are more texts than the service takes at once",
-            ),
-            Self::TooLarge => (
-                "too_large",
-                "the texts are longer than the service takes at once",
-            ),
-            Self::Unauthorized => ("unauthorized", "the service refused the key"),
-            Self::RateLimited => ("rate_limited", "the service's rate limit was reached"),
-            Self::Quota => ("quota", "the account has spent what it may"),
-            Self::Overloaded => ("overloaded", "the service cannot answer now"),
-            Self::UnsupportedLanguage => (
-                "unsupported_language",
-                "the service does not translate between these languages",
-            ),
-            Self::NotFound => ("not_found", "what the request names is not there"),
-            Self::Rejected => (
-                "rejected",
-                "the service refused the request as it is written",
-            ),
-            Self::ServerError => ("server_error", "the service failed on its side"),
-            Self::TooLong => ("too_long", "the service's answer is longer than is read"),
-            Self::TooDeep => ("too_deep", "the service's answer nests deeper than is read"),
-            Self::Malformed => (
-                "malformed",
-                "the service's answer is not the JSON its API writes",
-            ),
-            Self::Unanswered(_) => ("unanswered", "nothing answered"),
+            Self::BadUrl => ("bad_url", messages::kind_bad_url),
+            Self::BadKey => ("bad_key", Credential::refused),
+            Self::BadProject => ("bad_project", messages::kind_bad_project),
+            Self::BadRegion => ("bad_region", messages::kind_bad_region),
+            Self::BadGlossary => ("bad_glossary", messages::kind_bad_glossary),
+            Self::BadLanguage => ("bad_language", messages::kind_bad_language),
+            Self::NoTexts => ("no_texts", messages::kind_no_texts),
+            Self::Unsupported => ("unsupported", messages::kind_unsupported),
+            Self::TooMany => ("too_many", messages::kind_too_many),
+            Self::TooLarge => ("too_large", messages::kind_too_large),
+            Self::Unauthorized => ("unauthorized", messages::kind_unauthorized),
+            Self::RateLimited => ("rate_limited", messages::kind_rate_limited),
+            Self::Quota => ("quota", messages::kind_quota),
+            Self::Overloaded => ("overloaded", messages::kind_overloaded),
+            Self::UnsupportedLanguage => {
+                ("unsupported_language", messages::kind_unsupported_language)
+            }
+            Self::NotFound => ("not_found", messages::kind_not_found),
+            Self::Rejected => ("rejected", messages::kind_rejected),
+            Self::ServerError => ("server_error", messages::kind_server_error),
+            Self::TooLong => ("too_long", messages::kind_too_long),
+            Self::TooDeep => ("too_deep", messages::kind_too_deep),
+            Self::Malformed => ("malformed", messages::kind_malformed),
+            Self::Unanswered(_) => ("unanswered", messages::kind_unanswered),
         }
     }
 
@@ -156,12 +136,14 @@ impl Kind {
     }
 }
 
-/// The kind's sentence: what a person reads, which no caller matches on.
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.words().1)
+impl Kind {
+    /// The kind's sentence: what a person reads, which no caller matches on.
+    fn message(self) -> Message<'static> {
+        (self.words().1)()
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why something was refused, with what is known of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -238,26 +220,28 @@ impl Error {
     }
 }
 
-/// The reason, then the status, the text, the wait and what was said,
-/// where there are any.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.answered.fmt_after(&self.kind, f)?;
+impl Error {
+    /// The reason, then the status, the text, the wait and what was said,
+    /// where there are any.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.answered.around(&self.kind);
         if self.answered.unanswered_by().is_some() {
-            return Ok(());
+            return said;
         }
         if let Some(text) = self.text {
-            write!(f, ", text {text}")?;
+            said = messages::part_text(&said, text).into_owned();
         }
         if let Some(wait) = self.answered.retry_after() {
-            write!(f, "; wait {}s", wait.as_secs())?;
+            said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }
-        if let Some(said) = self.answered.said() {
-            write!(f, ": {said}")?;
+        match self.answered.said() {
+            Some(words) => messages::part_words(&said, words.as_str()).into_owned(),
+            None => said,
         }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     status,

@@ -546,6 +546,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   language; then its status and headers, as `lunarlight-http`'s `Refusal`
   reads them. `Error::retry_after` is the wait it asked for and
   `Error::said` what it said, withheld and bounded.
+- What a refusal says, and why a translation lost the parts it keeps, is
+  a message of the crate's catalog: the client's account of the answer
+  around it, then the text it is about, the wait and the service's words,
+  private, around those. `said()` is its id with its arguments.
 - An answer is read within `Limits`: its bytes (`Error::most` names the
   limit that held), the depth of its JSON, and a key written twice is
   refused. Errors explain themselves through `problem` behind a feature.

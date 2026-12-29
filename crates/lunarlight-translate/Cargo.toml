@@ -28,6 +28,8 @@ lunarlight-locale.workspace = true
 # closed set is.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # What Google's words for a refusal mean, read as every client of Google's
 # reads them.

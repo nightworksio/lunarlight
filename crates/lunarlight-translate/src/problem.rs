@@ -4,88 +4,84 @@
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, Lost};
-
-/// What it means that the caller's own input was refused: nothing was
-/// asked of the service.
-const UNASKED: &str = "Nothing was asked of the service.";
-
-/// What it means that the service was asked and nothing it answered is
-/// used.
-const UNUSED: &str = "Nothing the service answered was used.";
+use crate::{Error, Kind, Lost, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        // Nothing was asked of the service where the caller's own input was
+        // refused, and nothing it answered is used where it was asked.
+        let unasked = messages::explained_unasked();
+        let unused = messages::explained_unused();
         let (what, means, todo) = match self.reason() {
             Kind::BadUrl | Kind::BadProject | Kind::BadRegion | Kind::BadLanguage => (
-                "The service, or the language asked for, is not written as the service reads it.",
-                UNASKED,
-                "Name the API by its HTTPS URL, Google's project and location and Azure's region as each names them, and each language by a tag that names one.",
+                messages::explained_written_what(),
+                unasked,
+                messages::explained_written_todo(),
             ),
             // A key is refused as every component refuses a credential.
-            Kind::BadKey => Credential::EXPLAINED,
+            Kind::BadKey => Credential::explained(),
             Kind::BadGlossary => (
-                "The glossary is not one the service takes.",
-                UNASKED,
-                "Name a glossary by its id, and give one to create a name, at least one dictionary of each pair of languages once, and terms without control characters or spaces at their ends.",
+                messages::explained_glossary_what(),
+                unasked,
+                messages::explained_glossary_todo(),
             ),
             Kind::NoTexts => (
-                "There is no text to translate.",
-                UNASKED,
-                "Give at least one text.",
+                messages::explained_no_texts_what(),
+                unasked,
+                messages::explained_no_texts_todo(),
             ),
             Kind::Unsupported => (
-                "The service takes nothing of the kind asked for.",
-                UNASKED,
-                "Leave it out for this service, such as a formality it cannot hold to or a glossary it reads none of, or ask a service that takes it.",
+                messages::explained_unsupported_what(),
+                unasked,
+                messages::explained_unsupported_todo(),
             ),
             Kind::TooMany | Kind::TooLarge => (
-                "The texts are more, or longer, than the service takes in one request.",
-                UNUSED,
-                "Split them into batches as the service's bounds allow, and a text that is too long on its own into parts.",
+                messages::explained_too_much_what(),
+                unused,
+                messages::explained_too_much_todo(),
             ),
             Kind::Unauthorized => (
-                "The service refused the key.",
-                UNUSED,
-                "Give a key or a token the service issued, with access to translation.",
+                messages::explained_unauthorized_what(),
+                unused,
+                messages::explained_unauthorized_todo(),
             ),
             Kind::RateLimited | Kind::Overloaded => (
-                "The service asks to be left alone for a while.",
-                UNUSED,
-                "Wait as long as it asked, then ask again.",
+                messages::explained_wait_what(),
+                unused,
+                messages::explained_wait_todo(),
             ),
             Kind::Quota => (
-                "The account has spent what it may.",
-                UNUSED,
-                "Raise the account's limit, add credit or turn its billing on; waiting does not help.",
+                messages::explained_quota_what(),
+                unused,
+                messages::explained_quota_todo(),
             ),
             Kind::UnsupportedLanguage => (
-                "The service does not translate between these languages.",
-                UNUSED,
-                "Ask another service, or translate through a language both are translated to and from.",
+                messages::explained_language_what(),
+                unused,
+                messages::explained_language_todo(),
             ),
             Kind::NotFound => (
-                "What the request names is not there.",
-                UNUSED,
-                "Name a glossary the service holds.",
+                messages::explained_not_found_what(),
+                unused,
+                messages::explained_not_found_todo(),
             ),
             Kind::Rejected => (
-                "The service refused the request as it is written.",
-                UNUSED,
-                "Read what the service said and change the request.",
+                messages::explained_rejected_what(),
+                unused,
+                messages::explained_rejected_todo(),
             ),
             Kind::Unanswered(_) => (
-                "The service did not answer.",
-                "The request may or may not have reached it.",
-                "Check that the service can be reached from here, then try again.",
+                messages::explained_unanswered_what(),
+                messages::explained_unanswered_means(),
+                messages::explained_unanswered_todo(),
             ),
             _ => (
-                "The service's answer cannot be read.",
-                UNUSED,
-                "Try again later, and report the service if it answers the same.",
+                messages::explained_unread_what(),
+                unused,
+                messages::explained_unread_todo(),
             ),
         };
-        let problem = Problem::new(code, what, means, todo).with_detail(&self.to_string());
+        let problem = Problem::saying(code, &what, &means, &todo).detailed(self);
         match self.retry_after() {
             Some(wait) => problem.with_retry_after(wait),
             None => problem,
@@ -98,13 +94,13 @@ impl Explain for Error {
 /// same.
 impl Explain for Lost {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The service's translation does not hold the parts that are kept as they were sent.",
-            "The translation of this text was not used; the others of its request were.",
-            "Ask again, or send the text with fewer parts kept, and report the service if it answers the same.",
+            &messages::explained_lost_what(),
+            &messages::explained_lost_means(),
+            &messages::explained_lost_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -114,6 +110,7 @@ mod tests {
 
     use super::*;
     use lunarlight_http::UnansweredKind;
+    use lunarlight_said::{Said, Says as _};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -122,30 +119,59 @@ mod tests {
 
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
-        for (kind, what) in [
-            (Kind::BadRegion, "The service, or the language"),
-            (Kind::BadKey, "A credential could not be carried"),
-            (Kind::BadGlossary, "The glossary is not"),
-            (Kind::NoTexts, "There is no text"),
-            (Kind::Unsupported, "The service takes nothing"),
-            (Kind::TooMany, "The texts are more"),
-            (Kind::Unauthorized, "The service refused the key"),
-            (Kind::RateLimited, "The service asks to be left alone"),
-            (Kind::Quota, "The account has spent"),
-            (Kind::UnsupportedLanguage, "The service does not translate"),
-            (Kind::NotFound, "What the request names"),
-            (Kind::Rejected, "The service refused the request"),
+        let (unasked, unused) = (
+            "Nothing was asked of the service.",
+            "Nothing the service answered was used.",
+        );
+        let credential = Credential::EXPLAINED.1;
+        let unanswered = "The request may or may not have reached it.";
+        for (kind, what, means) in [
+            (Kind::BadRegion, "The service, or the language", unasked),
+            (
+                Kind::BadKey,
+                "A credential could not be carried",
+                credential,
+            ),
+            (Kind::BadGlossary, "The glossary is not", unasked),
+            (Kind::NoTexts, "There is no text", unasked),
+            (Kind::Unsupported, "The service takes nothing", unasked),
+            (Kind::TooMany, "The texts are more", unused),
+            (Kind::Unauthorized, "The service refused the key", unused),
+            (
+                Kind::RateLimited,
+                "The service asks to be left alone",
+                unused,
+            ),
+            (Kind::Quota, "The account has spent", unused),
+            (
+                Kind::UnsupportedLanguage,
+                "The service does not translate",
+                unused,
+            ),
+            (Kind::NotFound, "What the request names", unused),
+            (Kind::Rejected, "The service refused the request", unused),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The service did not answer",
+                unanswered,
             ),
-            (Kind::Malformed, "The service's answer cannot be read"),
+            (
+                Kind::Malformed,
+                "The service's answer cannot be read",
+                unused,
+            ),
         ] {
             let error = Error::answered(kind, 500);
             let problem = error.explain(TRANSLATION);
             assert_eq!(problem.code(), TRANSLATION);
             assert!(problem.what().starts_with(what), "{kind:?}");
+            assert_eq!(problem.means(), means, "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
+            assert!(problem.said().is_some(), "{kind:?}");
             assert_eq!(problem.retry_after(), None);
         }
     }
@@ -159,6 +185,10 @@ mod tests {
             assert!(problem.means().contains("this text"));
             assert!(problem.todo().starts_with("Ask again"));
             assert_eq!(problem.detail(), Some(lost.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(lost.said().json())
+            );
             assert_eq!(problem.retry_after(), None);
         }
     }

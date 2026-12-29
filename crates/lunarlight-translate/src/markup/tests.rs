@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 fn kept() -> Text {
@@ -15,6 +17,7 @@ fn every_reason_has_its_name_and_a_sentence_of_its_own() {
     let mut sentences = BTreeSet::new();
     for lost in Lost::ALL {
         assert!(sentences.insert(lost.to_string()));
+        assert_eq!(lost.said().id(), format!("translate.lost.{}", lost.kind()));
     }
     let names: Vec<_> = Lost::ALL.iter().map(|lost| lost.kind()).collect();
     assert_eq!(names, ["dropped", "repeated", "markup"]);

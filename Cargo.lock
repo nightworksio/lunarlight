@@ -4912,6 +4912,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-vendors",
