@@ -1,0 +1,19 @@
+{
+  "component": "glob",
+  "case": "begins/unicode",
+  "input": {
+    "glob": "é😀*",
+    "texts": [
+      "é",
+      "é😀",
+      "e",
+      "é😁"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "é",
+      "é😀"
+    ]
+  }
+}

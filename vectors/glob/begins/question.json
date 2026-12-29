@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "begins/question",
+  "input": {
+    "glob": "a?c",
+    "texts": [
+      "a",
+      "ab",
+      "abc",
+      "a/",
+      "abd"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "ab",
+      "abc"
+    ]
+  }
+}

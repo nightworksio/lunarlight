@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "begins/slot-longer-than-it-takes",
+  "input": {
+    "glob": "{locale}.json",
+    "slots": true,
+    "most_slot": 2,
+    "texts": [
+      "en",
+      "en.json.",
+      "abcdef"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "en",
+      "en.json.",
+      "abcdef"
+    ]
+  }
+}

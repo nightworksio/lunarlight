@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "begins/empty",
+  "input": {
+    "glob": "",
+    "texts": [
+      "",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": [
+      ""
+    ]
+  }
+}

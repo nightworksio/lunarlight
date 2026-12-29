@@ -1,0 +1,20 @@
+{
+  "component": "glob",
+  "case": "begins/over-a-name",
+  "input": {
+    "glob": "owner/action@v?*",
+    "segments": false,
+    "questions": false,
+    "texts": [
+      "owner/action@",
+      "owner/action",
+      "owner/other@"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "owner/action@",
+      "owner/action"
+    ]
+  }
+}

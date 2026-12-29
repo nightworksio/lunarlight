@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/question-off",
+  "input": {
+    "glob": "{name}?",
+    "slots": true,
+    "questions": false,
+    "path": "en?",
+    "values": {
+      "name": "nl"
+    }
+  },
+  "expect": {
+    "ok": "nl?"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "begins/class-that-takes-a-slash-alone-over-a-name",
+  "input": {
+    "glob": "a[!\u0001-.0-􏿿\u0000]",
+    "classes": true,
+    "segments": false,
+    "texts": [
+      "",
+      "a",
+      "a/",
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      "a",
+      "a/"
+    ]
+  }
+}

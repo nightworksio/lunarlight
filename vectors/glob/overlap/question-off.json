@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/question-off",
+  "input": {
+    "globs": [
+      "a?c",
+      "abc"
+    ],
+    "questions": false
+  },
+  "expect": {
+    "ok": false
+  }
+}

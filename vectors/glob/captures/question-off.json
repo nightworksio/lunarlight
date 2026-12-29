@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "captures/question-off",
+  "input": {
+    "glob": "*?",
+    "questions": false,
+    "paths": [
+      "ab?",
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ab?": [
+        {
+          "wildcard": "star",
+          "text": "ab"
+        }
+      ],
+      "ab": null
+    }
+  }
+}

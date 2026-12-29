@@ -1,0 +1,29 @@
+{
+  "component": "glob",
+  "case": "begins/deep",
+  "input": {
+    "glob": "src/**/*.rs",
+    "texts": [
+      "",
+      "s",
+      "src",
+      "src/",
+      "src/glob/",
+      "src/lib.rs",
+      "src/lib.md",
+      "tests/",
+      "srcs"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      "s",
+      "src",
+      "src/",
+      "src/glob/",
+      "src/lib.rs",
+      "src/lib.md"
+    ]
+  }
+}

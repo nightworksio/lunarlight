@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "begins/too-long",
+  "input": {
+    "glob": "abcdef",
+    "most_bytes": 5,
+    "texts": [
+      "a"
+    ]
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

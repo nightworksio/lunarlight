@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "begins/word",
+  "input": {
+    "glob": "v {to:word} x",
+    "slots": true,
+    "texts": [
+      "v ",
+      "v 1",
+      "v 1 ",
+      "w"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "v ",
+      "v 1",
+      "v 1 "
+    ]
+  }
+}

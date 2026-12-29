@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/question-off-is-literal",
+  "input": {
+    "glob": "a?c/*?",
+    "questions": false,
+    "paths": [
+      "abc/x?",
+      "a?c/x?",
+      "a?c/?",
+      "a?c/xy"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a?c",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "a?c/x?",
+        "a?c/?"
+      ]
+    }
+  }
+}

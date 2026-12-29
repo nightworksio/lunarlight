@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "begins/class-a-slash-parts-is-not-closed",
+  "input": {
+    "glob": "a[/]*",
+    "classes": true,
+    "texts": [
+      "a",
+      "a[",
+      "a[/]b",
+      "a/"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "a[",
+      "a[/]b"
+    ]
+  }
+}

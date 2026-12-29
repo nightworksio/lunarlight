@@ -1,0 +1,20 @@
+{
+  "component": "glob",
+  "case": "begins/star-within-a-segment",
+  "input": {
+    "glob": "lang/*.json",
+    "texts": [
+      "lang/en",
+      "lang/en/",
+      "lang/",
+      "lan"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "lang/en",
+      "lang/",
+      "lan"
+    ]
+  }
+}

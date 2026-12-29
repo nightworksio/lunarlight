@@ -1,0 +1,19 @@
+{
+  "component": "glob",
+  "case": "begins/not-confined",
+  "input": {
+    "glob": "**",
+    "texts": [
+      "../",
+      "/",
+      "C:"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "../",
+      "/",
+      "C:"
+    ]
+  }
+}

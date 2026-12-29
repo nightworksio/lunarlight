@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "begins/class-that-takes-nothing",
+  "input": {
+    "glob": "a*[z-a]",
+    "classes": true,
+    "texts": [
+      "",
+      "a",
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "glob",
+  "case": "begins/star-over-a-name",
+  "input": {
+    "glob": "owner/*",
+    "segments": false,
+    "texts": [
+      "owner/action/path@",
+      "owner/",
+      "other/"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "owner/action/path@",
+      "owner/"
+    ]
+  }
+}

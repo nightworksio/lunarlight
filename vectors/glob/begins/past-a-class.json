@@ -1,0 +1,19 @@
+{
+  "component": "glob",
+  "case": "begins/past-a-class",
+  "input": {
+    "glob": "[ab]*c",
+    "classes": true,
+    "texts": [
+      "",
+      "x",
+      "ax"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      "ax"
+    ]
+  }
+}

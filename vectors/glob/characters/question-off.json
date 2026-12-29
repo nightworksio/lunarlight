@@ -1,0 +1,11 @@
+{
+  "component": "glob",
+  "case": "characters/question-off",
+  "input": {
+    "glob": "a?c",
+    "questions": false
+  },
+  "expect": {
+    "ok": 3
+  }
+}

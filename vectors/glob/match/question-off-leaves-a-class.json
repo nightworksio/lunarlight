@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/question-off-leaves-a-class",
+  "input": {
+    "glob": "[?]?",
+    "classes": true,
+    "questions": false,
+    "paths": [
+      "??",
+      "a?",
+      "?a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "??"
+      ]
+    }
+  }
+}

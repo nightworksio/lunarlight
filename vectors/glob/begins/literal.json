@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "begins/literal",
+  "input": {
+    "glob": "docs/a.md",
+    "texts": [
+      "",
+      "docs/",
+      "docs/a.md",
+      "docs/a.md/",
+      "docs/b"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      "docs/",
+      "docs/a.md"
+    ]
+  }
+}
