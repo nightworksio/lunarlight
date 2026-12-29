@@ -18,21 +18,6 @@ message = "de JSON is niet heel: {$fault}"
 state = "reviewed"
 source = "0dd43ccc26887bea"
 
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
-* {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "6a94150915c2220a"
-
-[kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "reviewed"
-source = "01d405580c80a477"
-
 [kind.too_many]
 message = "de feed bevat meer dan {$limit :integer useGrouping=never} berichten"
 state = "reviewed"
