@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-a-long-string-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"const\": \"abcdefghij\"}"
+      ]
+    ],
+    "limits": {
+      "work": 11
+    },
+    "value": "\"abcdefghij\""
+  },
+  "expect": {
+    "ok": null
+  }
+}
