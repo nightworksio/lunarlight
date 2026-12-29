@@ -124,6 +124,23 @@ fn a_file_that_cannot_be_read_fails_its_catalog() {
     says(&answer, 1, &["the catalog cannot be read", "nl.toml: "]);
 }
 
+/// The check shows a project its own catalog, so the key that is wrong is
+/// named.
+#[test]
+fn a_catalog_that_cannot_be_read_names_the_key() {
+    let project = project("messages-key", DUTCH);
+    project.write("shop/messages/nl.toml", &format!("{DUTCH}stat = 1\n"));
+    let answer = project.run(&["messages"], &[]);
+    says(
+        &answer,
+        1,
+        &[
+            "the catalog cannot be read",
+            "nl.toml:5: closed.stat: nothing reads this key here",
+        ],
+    );
+}
+
 #[test]
 fn code_that_cannot_be_written_fails() {
     let project = Project::new("messages-unwritten");
@@ -285,6 +302,16 @@ fn a_catalog_that_cannot_be_read_as_it_was_fails() {
         &answer,
         1,
         &["the catalog cannot be read as it was at", "en.toml:1"],
+    );
+    project.write("shop/messages/en.toml", &format!("{ENGLISH}stat = 1\n"));
+    let keyed = project.commit("a key nothing reads");
+    project.write("shop/messages/en.toml", ENGLISH);
+    let answer = project.run(&["messages", "--since", keyed.trim()], &[]);
+    let named = "en.toml:4: closed.stat: nothing reads this key here";
+    says(
+        &answer,
+        1,
+        &["the catalog cannot be read as it was at", named],
     );
     let answer = project.run(&["messages", "--since", "no-such-tag"], &[]);
     let unanswered = "git cannot read the catalog as it was";
