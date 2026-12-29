@@ -29,7 +29,6 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
-from functools import partial
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
@@ -778,15 +777,14 @@ def spelled(value: str, spelling: str) -> str:
 
 def spellings(secret: Secret) -> list[Secret]:
     """``secret`` in every spelling, each text once, each a secret of the
-    same name to hand a redactor. A blank value has none."""
-    named = partial(Secret, name=secret.name)
-    return list(map(named, json.loads(native.redact_spellings(secret.expose(), False))))
+    same name to hand a redactor, bound to the hosts ``secret`` is bound to.
+    A blank value has none."""
+    return list(map(secret.derived, json.loads(native.redact_spellings(secret.expose(), False))))
 
 
 def spellings_in_either_case(secret: Secret) -> list[Secret]:
     """:func:`spellings`, each also in lower case and in upper case."""
-    named = partial(Secret, name=secret.name)
-    return list(map(named, json.loads(native.redact_spellings(secret.expose(), True))))
+    return list(map(secret.derived, json.loads(native.redact_spellings(secret.expose(), True))))
 
 
 def is_reference(name: str | bytes) -> bool:
