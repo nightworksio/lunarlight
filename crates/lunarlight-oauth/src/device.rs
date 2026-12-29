@@ -33,7 +33,7 @@ const SLOW_DOWN: &str = "slow_down";
 /// Standard writes a form. The client proves itself as it does at the
 /// token endpoint; a device's client is most often public (section 5.6),
 /// and names itself by its id alone. It is written as a
-/// [`Grant`](crate::Grant) is, and takes the same settings.
+/// [`Grant`] is, and takes the same settings.
 ///
 /// ```
 /// use lunarlight_oauth::{Client, DeviceAuthorization};
