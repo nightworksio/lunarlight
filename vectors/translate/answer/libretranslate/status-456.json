@@ -1,0 +1,23 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/status-456",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 456,
+      "headers": [],
+      "body": ""
+    }
+  },
+  "expect": {
+    "error": "rejected",
+    "status": 456
+  }
+}

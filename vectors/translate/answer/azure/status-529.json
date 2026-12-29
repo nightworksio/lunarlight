@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "answer/azure/status-529",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 529,
+      "headers": [],
+      "body": ""
+    }
+  },
+  "expect": {
+    "error": "server_error",
+    "status": 529
+  }
+}
