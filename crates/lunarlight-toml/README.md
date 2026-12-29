@@ -62,7 +62,8 @@ The structure is read as TOML 1.1 has it, which reads every TOML 1.0
 file as TOML 1.0 does: a header's and a key's spelling, the four kinds
 of string and their escapes, the arrays and the inline tables, a
 comment and a line end. Arrays and inline tables nest at most
-`MOST_DEPTH` deep.
+`MOST_DEPTH` deep, and a value to write whose lists and tables nest
+deeper is refused before it is written.
 
 How a number or a date is spelt is not read: no edit changes it, and
 the program that reads the file refuses it there. A float has no one

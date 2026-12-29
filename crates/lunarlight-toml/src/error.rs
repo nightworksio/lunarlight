@@ -27,6 +27,14 @@ pub enum Kind {
         /// The most lines the caller allows.
         limit: usize,
     },
+    /// Lists and tables nested deeper than [`MOST_DEPTH`](crate::MOST_DEPTH),
+    /// a list or a table in no other one deep: arrays and inline tables in
+    /// a file, at the bracket or brace one level too deep, or a value to
+    /// write, at no place.
+    TooDeep {
+        /// The deepest they may be nested.
+        limit: usize,
+    },
     /// A key the file or its table does not have, an item past the end of
     /// an array or, for an edit that needs a key of a table, the file's
     /// own table. At the first byte that names the table or the array the
@@ -57,6 +65,7 @@ impl Kind {
         match self {
             Self::TooLarge { .. } => "too_large",
             Self::TooManyLines { .. } => "too_many_lines",
+            Self::TooDeep { .. } => "too_deep",
             Self::NoPath => "no_path",
             Self::Mismatch => "mismatch",
             Self::KeyExists => "key_exists",
@@ -83,6 +92,7 @@ impl Kind {
         match self {
             Self::TooLarge { limit } => messages::kind_too_large(limit),
             Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::KeyExists => messages::kind_key_exists(),

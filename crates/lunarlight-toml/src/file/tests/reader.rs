@@ -113,10 +113,15 @@ fn arrays_and_inline_tables_are_read_as_deep_as_the_bound_and_no_deeper() {
         value = items.pop();
     }
     assert_eq!(value, Some(Value::Integer(1)));
+    let deep = Kind::TooDeep { limit: MOST_DEPTH };
     let error = Toml::read(&nested(MOST_DEPTH + 1), Limits::new()).unwrap_err();
     assert_eq!(
-        (error.reason(), error.at()),
-        (Kind::Refused(Reason::Refused), Some(4 + MOST_DEPTH))
+        (error.reason(), error.at(), error.fix()),
+        (deep, Some(4 + MOST_DEPTH), None)
+    );
+    assert_eq!(
+        error.to_string(),
+        "line 1, column 85: lists and tables are nested deeper than 80"
     );
     let tables = format!(
         "a = {}{}\n",
@@ -124,7 +129,10 @@ fn arrays_and_inline_tables_are_read_as_deep_as_the_bound_and_no_deeper() {
         "}".repeat(MOST_DEPTH + 1)
     );
     let error = Toml::read(&tables, Limits::new()).unwrap_err();
-    assert_eq!(error.reason(), Kind::Refused(Reason::Refused));
+    assert_eq!(
+        (error.reason(), error.at()),
+        (deep, Some(4 + 6 * MOST_DEPTH))
+    );
 }
 
 #[test]

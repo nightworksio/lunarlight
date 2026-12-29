@@ -16,9 +16,9 @@ fn text(said: &str) -> Value {
 }
 
 /// Where and why `text` is refused.
-fn refusal(text: &str) -> (Reason, usize) {
+fn refusal(text: &str) -> (Kind, usize) {
     let refusal = read(text).err().unwrap_or_else(|| panic!("{text:?} reads"));
-    (refusal.reason, refusal.at)
+    (refusal.kind, refusal.at)
 }
 
 #[test]
@@ -159,7 +159,11 @@ fn a_string_written_wrong_is_refused_where_it_goes_wrong() {
         ("\"a\u{1}\" = 1", 2),
         ("'a\nb' = 1", 2),
     ] {
-        assert_eq!(refusal(written), (Reason::Refused, at), "{written:?}");
+        assert_eq!(
+            refusal(written),
+            (Kind::Refused(Reason::Refused), at),
+            "{written:?}"
+        );
     }
 }
 
@@ -192,7 +196,11 @@ fn a_bare_value_is_a_boolean_or_a_word_a_number_or_a_date_starts_as() {
         ("a = #", 4),
         ("a = ,", 4),
     ] {
-        assert_eq!(refusal(written), (Reason::Refused, at), "{written:?}");
+        assert_eq!(
+            refusal(written),
+            (Kind::Refused(Reason::Refused), at),
+            "{written:?}"
+        );
     }
 }
 
@@ -206,7 +214,11 @@ fn a_comment_holds_no_control_character_but_the_tab() {
         ("a = [ # \u{1}\n 1 ]", 8),
         ("a = 1 # \u{7f}", 8),
     ] {
-        assert_eq!(refusal(written), (Reason::Refused, at), "{written:?}");
+        assert_eq!(
+            refusal(written),
+            (Kind::Refused(Reason::Refused), at),
+            "{written:?}"
+        );
     }
 }
 
@@ -247,7 +259,11 @@ fn a_header_and_a_key_are_written_as_toml_writes_them() {
         ("a = [1}", 6),
         ("a = {b = 1]", 10),
     ] {
-        assert_eq!(refusal(written), (Reason::Refused, at), "{written:?}");
+        assert_eq!(
+            refusal(written),
+            (Kind::Refused(Reason::Refused), at),
+            "{written:?}"
+        );
     }
 }
 

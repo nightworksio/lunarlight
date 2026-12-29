@@ -188,6 +188,28 @@ impl Value {
         }
     }
 
+    /// Whether its lists and tables are nested more than `most` deep, a
+    /// list or a table in no other one deep: found on a stack of its own,
+    /// and never looked for past `most`, so that no value is too deep to be
+    /// asked about.
+    pub(crate) fn nested_past(&self, most: usize) -> bool {
+        let mut open = vec![(self, 0_usize)];
+        while let Some((value, outer)) = open.pop() {
+            let depth = outer.saturating_add(1);
+            match value {
+                Self::List(items) if depth <= most => {
+                    open.extend(items.iter().map(|item| (item, depth)));
+                }
+                Self::Table(entries) | Self::Inline(entries) if depth <= most => {
+                    open.extend(entries.iter().map(|(_, item)| (item, depth)));
+                }
+                Self::List(_) | Self::Table(_) | Self::Inline(_) => return true,
+                Self::Text(_) | Self::Integer(_) | Self::Bool(_) => {}
+            }
+        }
+        false
+    }
+
     /// The key path within the value of the first key a table of it holds
     /// twice, which no TOML reader takes; an item of a list is the step of
     /// its index. Nothing where every table holds each key once.

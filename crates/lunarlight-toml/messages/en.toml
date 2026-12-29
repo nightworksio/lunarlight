@@ -23,6 +23,11 @@ message = """
 """
 arguments.limit = { kind = "whole", shown = "public" }
 
+[kind.too_deep]
+note = "A list holds values in order, and a table is a group of settings under one name."
+message = "lists and tables are nested deeper than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
 [kind.no_path]
 note = "The path names a setting in the file by the keys that lead to it."
 message = "the path names no value"

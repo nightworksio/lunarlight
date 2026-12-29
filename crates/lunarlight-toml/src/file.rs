@@ -105,8 +105,10 @@ impl Toml {
     /// whose structure a TOML reader refuses: a header, a key, a string, an
     /// array or an inline table that is not written as TOML writes one, a
     /// bare value that is no boolean and starts as no number and no date,
-    /// a control character in a string or a comment, or arrays and inline
-    /// tables nested more than [`MOST_DEPTH`](super::MOST_DEPTH) deep.
+    /// or a control character in a string or a comment.
+    /// [`Kind::TooDeep`] for arrays and inline tables nested more than
+    /// [`MOST_DEPTH`](super::MOST_DEPTH) deep, at the bracket or brace one
+    /// level too deep.
     /// [`Reason::DuplicateKey`](super::Reason::DuplicateKey) for a key or a
     /// table defined twice, an inline table a key is added to, or a table a
     /// header defines that a dotted key writes in. Either is at the byte
@@ -191,7 +193,9 @@ impl Toml {
     /// [`Reason::DuplicateKey`](super::Reason::DuplicateKey) for a value
     /// with a table that holds a key twice, about that key's path within
     /// the value at `path`, at the first byte that names what the path
-    /// reaches in the file. The bounds of the limits it was read within
+    /// reaches in the file. [`Kind::TooDeep`] at no place for a value whose
+    /// lists and tables nest more than [`MOST_DEPTH`](super::MOST_DEPTH)
+    /// deep, which no file holds where it can be read back. The bounds of the limits it was read within
     /// over the file it would make, and a refusal of what it would make
     /// as [`read`](Self::read) refuses a file, at its byte in that text.
     pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
@@ -499,6 +503,8 @@ impl Toml {
     pub fn push<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let mut steps = steps(path);
         if let Walk::Missing { .. } = self.document.walk(&steps) {
+            // Copying the value takes a call for each of its levels.
+            shallow(&steps, value)?;
             return self.put(&steps, &Value::List(vec![value.clone()]));
         }
         let node = self.found(&steps)?;
@@ -791,9 +797,11 @@ impl Toml {
         Ok(())
     }
 
-    /// Refuses `value`, to be written at `steps`, where a table of it holds
-    /// a key twice, as [`set`](Self::set) says.
+    /// Refuses `value`, to be written at `steps`, where its lists and
+    /// tables nest past [`MOST_DEPTH`](super::MOST_DEPTH), or a table of it
+    /// holds a key twice, as [`set`](Self::set) says.
     fn unique(&self, steps: &[&str], value: &Value) -> Result<(), Error> {
+        shallow(steps, value)?;
         let Some(within) = value.repeated() else {
             return Ok(());
         };
@@ -847,12 +855,38 @@ fn steps<S: AsRef<str>>(path: &[S]) -> Vec<&str> {
 /// [`Error::refused`] names one.
 fn refused(text: &str, refusal: Refusal) -> Error {
     let steps = super::path(text, refusal.at);
-    let error = Error::new(Kind::Refused(refusal.reason), text, refusal.at);
+    let error = Error::new(refusal.kind, text, refusal.at);
     if steps.is_empty() {
         error
     } else {
         error.about(&steps)
     }
+}
+
+/// Refuses `value`, to be written at `steps`, where its lists and tables
+/// nest more than [`MOST_DEPTH`](super::MOST_DEPTH) deep, a list or a
+/// table in no other one deep.
+///
+/// No file holds such a value where it can be read back: a TOML reader
+/// refuses arrays and inline tables nested so, and [`Toml::get`] answers
+/// nothing for tables nested so however they are written. Checking it for
+/// a key written twice, writing it and comparing it with the value there
+/// take a call for each level, so a value deep enough would use up the
+/// stack first. It is refused as the reader refuses what it would make,
+/// at no place, as the value is the reason and not the file.
+fn shallow(steps: &[&str], value: &Value) -> Result<(), Error> {
+    if !value.nested_past(super::MOST_DEPTH) {
+        return Ok(());
+    }
+    let error = Error::asked(Kind::TooDeep {
+        limit: super::MOST_DEPTH,
+    });
+    // The file's own table is no setting, so its refusal names none.
+    Err(if steps.is_empty() {
+        error
+    } else {
+        error.about(steps)
+    })
 }
 
 #[cfg(test)]

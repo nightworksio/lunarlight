@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut, Range};
 
 use super::value::{bare_key, control};
-use super::{Cursor, Reason};
+use super::{Cursor, Kind, Reason};
 
 mod scalar;
 mod walk;
@@ -151,7 +151,7 @@ pub(super) struct Document {
 /// Why and where the file is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Refusal {
-    pub(super) reason: Reason,
+    pub(super) kind: Kind,
     pub(super) at: usize,
 }
 
@@ -196,14 +196,23 @@ pub(super) fn read(text: &str) -> Result<Document, Refusal> {
 
 const fn refused<T>(at: usize) -> Result<T, Refusal> {
     Err(Refusal {
-        reason: Reason::Refused,
+        kind: Kind::Refused(Reason::Refused),
+        at,
+    })
+}
+
+/// The refusal of an array or an inline table that opens at `at`, one
+/// level past [`MOST_DEPTH`].
+const fn too_deep<T>(at: usize) -> Result<T, Refusal> {
+    Err(Refusal {
+        kind: Kind::TooDeep { limit: MOST_DEPTH },
         at,
     })
 }
 
 const fn twice<T>(at: usize) -> Result<T, Refusal> {
     Err(Refusal {
-        reason: Reason::DuplicateKey,
+        kind: Kind::Refused(Reason::DuplicateKey),
         at,
     })
 }
@@ -644,7 +653,10 @@ impl<'t> Reader<'t> {
                 None => return Ok(()),
             }
         }
-        refused(self.i)
+        // Every other step moves the cursor on, so the loop ends only at a
+        // bracket or a brace that would open a frame past the depth, where
+        // the cursor stands.
+        too_deep(self.i)
     }
 
     /// The value `node`, read from `start` to the cursor: its member's end

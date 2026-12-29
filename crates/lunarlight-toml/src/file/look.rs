@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use super::{Toml, refused, steps};
 use crate::document::{Refusal, Scalar, Shape};
-use crate::{Error, Reason, spelt};
+use crate::{Error, Kind, Reason, spelt};
 
 impl Toml {
     /// The keys of the table at `path`, in the order the file names them,
@@ -129,7 +129,7 @@ impl Toml {
             Some(at) => Err(refused(
                 &self.text,
                 Refusal {
-                    reason: Reason::Refused,
+                    kind: Kind::Refused(Reason::Refused),
                     at,
                 },
             )),

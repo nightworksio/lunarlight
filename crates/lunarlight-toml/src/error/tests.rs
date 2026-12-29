@@ -23,6 +23,11 @@ fn every_kind_has_its_name_and_says_what_it_means() {
             "too_many_lines",
             "the file has more than 1 line",
         ),
+        (
+            Kind::TooDeep { limit: 80 },
+            "too_deep",
+            "lists and tables are nested deeper than 80",
+        ),
         (Kind::NoPath, "no_path", "the path names no value"),
         (
             Kind::Mismatch,
@@ -51,6 +56,7 @@ fn only_a_refusal_of_a_reader_or_a_program_carries_a_fix() {
     for kind in [
         Kind::TooLarge { limit: 1 },
         Kind::TooManyLines { limit: 1 },
+        Kind::TooDeep { limit: 1 },
         Kind::NoPath,
         Kind::Mismatch,
         Kind::KeyExists,

@@ -31,6 +31,14 @@ pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
         .public("limit", limit)
 }
 
+/// A list holds values in order, and a table is a group of settings under one name.
+pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
+    let limit: Whole = limit.into();
+    let english = format!("lists and tables are nested deeper than {limit}");
+    Message::new("toml.kind.too_deep", english)
+        .public("limit", limit)
+}
+
 /// The path names a setting in the file by the keys that lead to it.
 pub(crate) const fn kind_no_path() -> Message<'static> {
     Message::plain("toml.kind.no_path", "the path names no value")

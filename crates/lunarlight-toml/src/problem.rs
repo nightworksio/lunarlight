@@ -30,7 +30,7 @@ impl Explain for Error {
 /// do.
 fn sentences(kind: Kind) -> [Sentence<'static>; 3] {
     match kind {
-        Kind::TooLarge { .. } | Kind::TooManyLines { .. } => [
+        Kind::TooLarge { .. } | Kind::TooManyLines { .. } | Kind::TooDeep { .. } => [
             messages::explained_what_larger(),
             said::larger(Held::ReadAndWritten),
             said::split(),
@@ -128,6 +128,7 @@ mod tests {
         let errors = [
             Toml::read("abc", Limits::new().bytes(2)).unwrap_err(),
             Toml::read("a = 1\nb = 2\n", Limits::new().lines(1)).unwrap_err(),
+            Toml::read(&format!("a = {}", "[".repeat(81)), Limits::new()).unwrap_err(),
             read("").set(&["a"], &Value::Bool(true)).unwrap_err(),
             read("a = 1\n")
                 .put(&["a", "b"], &Value::Bool(true))
@@ -156,6 +157,7 @@ mod tests {
         assert_eq!(
             said,
             [
+                ("The file is larger than this application takes.", LARGER),
                 ("The file is larger than this application takes.", LARGER),
                 ("The file is larger than this application takes.", LARGER),
                 ("The path names no setting the file has.", UNCHANGED),

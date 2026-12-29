@@ -34,7 +34,10 @@
 //! - `set/…` and `put/…`: `{ "text", "path", "typed" }`, `typed` a TOML
 //!   value, and the text the file is once it is set: by `set` only where
 //!   the file has a value at the path, by `put` with the keys on the way
-//!   added.
+//!   added. A case that writes a value may have `lists` too, a count:
+//!   `typed` is then within that many lists, each its one item, so that a
+//!   value as deep as the bound is written in fewer levels than a JSON
+//!   reader takes.
 //! - `insert/…`: `{ "text", "path", "key", "typed" }`, and the text the
 //!   file is once the table at the path has the key.
 //! - `insert_at/…`: `{ "text", "path", "index", "key", "typed" }`, and the
@@ -121,6 +124,8 @@ mod runner {
         index: Option<usize>,
         /// A value of a type, set, put, inserted or pushed.
         typed: Option<Json>,
+        /// How many lists, each its one item, the value is within.
+        lists: Option<usize>,
         /// The bytes a TOML reader's refusal names, `null` for none.
         span: Option<Span>,
         /// What a TOML reader said.
@@ -343,6 +348,8 @@ mod runner {
             }
             _ => {
                 let new = typed(input.typed.as_ref().expect("the case has a value"));
+                let new =
+                    (0..input.lists.unwrap_or(0)).fold(new, |item, _| Value::List(vec![item]));
                 match how {
                     "set" => file.set(&path(), &new)?,
                     "put" => file.put(&path(), &new)?,
