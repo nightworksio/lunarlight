@@ -229,7 +229,12 @@ mod tests {
     #[test]
     fn a_check_that_is_no_issue_is_named_apart_unless_a_file_is_named() {
         let report = specimen();
-        let ids = |checks: Vec<&Checked>| checks.iter().map(|checked| checked.id()).collect::<Vec<_>>();
+        let ids = |checks: Vec<&Checked>| {
+            checks
+                .iter()
+                .map(|checked| checked.id())
+                .collect::<Vec<_>>()
+        };
         let issues = report.code_quality();
         assert_eq!(ids(issues.unplaced()), ["cache.key"]);
         assert_eq!(read(issues).as_array().unwrap().len(), 2);
