@@ -47,6 +47,18 @@ test('a problem carries its code and its three explanations', () => {
     expect(problem.name).toBe('Problem');
 });
 
+test('each of the three texts has its credential withheld', () => {
+    const said = 'the relay answered: Authorization: Bearer hunter2-hunter2';
+    const problem = new Problem(ACME_E0001, said, said, said);
+    for (const text of [problem.what, problem.means, problem.todo]) {
+        expect(text).not.toContain('hunter2');
+        expect(text.startsWith('the relay answered: ')).toBe(true);
+    }
+    expect(problem.message).not.toContain('hunter2');
+    expect(problem.toString()).not.toContain('hunter2');
+    expect(JSON.stringify(problem)).not.toContain('hunter2');
+});
+
 test('a problem is written as a problem document, without its detail', () => {
     const problem = aProblem().withDetail('carrier answered 200');
     expect(problem.detail).toBe('carrier answered 200');
