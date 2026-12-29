@@ -34,9 +34,17 @@ export class Said {
     readonly id: string;
     readonly #given: readonly Given[];
 
+    /**
+     * Keeps `given` frozen, so that what a caller changes afterwards, such as an argument's
+     * marking, changes nothing a sentence was checked for. A list that is frozen to its arguments,
+     * as another `Said`'s is, is kept as it is; any other is copied.
+     */
     constructor(id: string, given: readonly Given[] = []) {
         this.id = id;
-        this.#given = given;
+        this.#given =
+            Object.isFrozen(given) && given.every((one) => Object.isFrozen(one))
+                ? given
+                : Object.freeze(given.map((one) => Object.freeze({ ...one })));
     }
 
     /** Its arguments, in the order they were given, the private ones too. */
