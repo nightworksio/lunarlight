@@ -6,13 +6,14 @@
 //! mark in a table, which a request reads back. Webhooks a request writes
 //! and a job sends, whose records a request reads. Its health: liveness,
 //! readiness over its database, and doctor's report to a bearer token of
-//! an operator's alone. And how its host shows itself, which is nothing
-//! of a secret.
+//! an operator's alone. Work a request leaves to be done after its answer,
+//! which then waits for what never comes. And how its host shows itself,
+//! which is nothing of a secret.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
     use std::fmt;
-    use std::sync::Arc;
+    use std::sync::{Arc, OnceLock};
     use std::task::Poll;
     use std::time::Duration;
 
@@ -25,12 +26,14 @@ mod component {
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        AnswerStream, App, Body, Fired, Health, Limits, Param, Parameter, Pieces, StreamBounds,
+        After, AnswerStream, App, Body, Fired, Health, Limits, Param, Parameter, Pieces,
+        StreamBounds, Then,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, Host, HostKvQueue, HostQueue, HostSql, Variables};
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
+    use lunarlight_port::Boxed;
     use lunarlight_queue::{
         Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
     };
@@ -54,6 +57,24 @@ mod component {
         queue: HostQueue,
         kv_queue: Arc<HostKvQueue>,
         shown: String,
+        left: Arc<OnceLock<String>>,
+    }
+
+    /// The work a request leaves for after its answer: a mark of the name it
+    /// left, and then a wait for what never comes, which the host cuts.
+    struct Left {
+        sql: HostSql,
+        name: Arc<OnceLock<String>>,
+    }
+
+    impl After for Left {
+        fn after(&self, _: Then) -> Option<Boxed<'static, ()>> {
+            let (sql, name) = (self.sql.clone(), self.name.get()?.clone());
+            Some(Box::pin(async move {
+                add(&sql, &name).await.ok();
+                std::future::pending().await
+            }))
+        }
     }
 
     /// Whether the database answers: what the component cannot serve
@@ -162,6 +183,12 @@ mod component {
     /// The same, to the queue kept in the key-value store.
     async fn send_kv(context: Arc<Context>, Param(name): Param<MarkName>) -> StatusCode {
         sent(&context.kv_queue, name).await
+    }
+
+    /// Leaves a mark of the name in the path to be added after the answer.
+    async fn leave(context: Arc<Context>, Param(name): Param<MarkName>) -> StatusCode {
+        context.left.set(name).ok();
+        StatusCode::ACCEPTED
     }
 
     /// Sends a mark of `name` to `queue`.
@@ -319,12 +346,18 @@ mod component {
         let every = Cron::parse("* * * * *").map_err(|_| Unbuilt("the job's schedule"))?;
         let every = Schedule::new(every, jiff::tz::TimeZone::UTC);
         let laid = sql.clone();
+        let left = Arc::new(OnceLock::new());
+        let after = Left {
+            sql: sql.clone(),
+            name: Arc::clone(&left),
+        };
         let health = Health::new("moth spin doctor").ready(Database(sql.clone()));
         let context = Context {
             sql,
             queue,
             kv_queue,
             shown: format!("{host:?}"),
+            left,
         };
         // Doctor's report opens to a bearer token of an operator's, made
         // under the key the variables hold. Without one nothing could
@@ -339,6 +372,7 @@ mod component {
                 SystemClock,
             )
             .log(host.log())
+            .after(after)
             // A few seconds, so that a client that sends or reads nothing is late
             // soon.
             .limits(
@@ -363,6 +397,7 @@ mod component {
             .and_then(|app| app.post("/queue/{name}", send))
             .and_then(|app| app.post("/kv-queue/{name}", send_kv))
             .and_then(|app| app.get("/marks/{name}", read))
+            .and_then(|app| app.post("/after/{name}", leave))
             .and_then(|app| app.post("/hooks/{name}", tell))
             .and_then(|app| app.get("/hooks/{name}", told))
             .and_then(|app| app.liveness("/livez"))

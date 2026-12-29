@@ -10,7 +10,8 @@
 // for the internet, and one addressed inside the network is never asked of Spin,
 // though the manifest lets the component reach it. It answers its liveness and its readiness as health checks, and
 // doctor's report to a bearer token of the operator's alone, whose key it never
-// prints. It shows its host by its configuration, and nothing of the database's
+// prints. Work a request leaves is done after its answer, and the component says so
+// where it is cut. It shows its host by its configuration, and nothing of the database's
 // address. With `postgres` after the directory, the database is the Postgres
 // server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the component is
 // given as its `DATABASE_URL`; otherwise it is named Spin's own SQLite,
@@ -192,10 +193,11 @@ try {
 
   // A client that reads nothing of an answer holds the component no longer than the
   // application lets one take: the component says so while the client still waits.
-  const late = () =>
+  const written = (line) =>
     readdirSync(logs)
       .filter((name) => name.includes("stderr"))
-      .some((name) => readFileSync(join(logs, name), "utf8").includes("its client did not take it in time"));
+      .some((name) => readFileSync(join(logs, name), "utf8").includes(line));
+  const late = () => written("its client did not take it in time");
   const unread = await new Promise((answered, failed) => {
     const reading = asked(`${url}/long`, { agent: false }, (answer) => {
       clearTimeout(headless);
@@ -268,6 +270,15 @@ try {
     }
     checkEqual(`the mark of the message of ${queue}, after it was consumed`, consumed, "1");
   }
+
+  // Work a request left is done after its answer, and where it then waits for what
+  // never comes, the component says that it was cut.
+  const after = `after-${name}`;
+  checkEqual("the status of a request that leaves work", (await ask(`/after/${after}`, { method: "POST" })).status, 202);
+  const cut = () => written("the work after an answer was cut: it waited for something that nothing here wakes");
+  for (let tried = 0; tried < 60 && !cut(); tried++) await race(waited(500));
+  checkEqual("whether work that was cut is told of", cut(), true);
+  checkEqual("the mark of the work done after an answer", await mark(after), "1");
 
   // A webhook is written for two subscribers of this run's own, and waits for its
   // job, which fires while the marks of the job below are waited for.
