@@ -229,18 +229,20 @@ mod tests {
     #[test]
     fn a_check_that_is_no_issue_is_named_apart_unless_a_file_is_named() {
         let report = specimen();
-        let ids = |checks: Vec<&Checked>| checks.iter().map(|checked| checked.id()).collect::<Vec<_>>();
+        let ids = |checks: Vec<&Checked>| {
+            checks
+                .iter()
+                .map(|checked| checked.id().to_owned())
+                .collect::<Vec<_>>()
+        };
         let issues = report.code_quality();
         assert_eq!(ids(issues.unplaced()), ["cache.key"]);
         assert_eq!(read(issues).as_array().unwrap().len(), 2);
-        assert_eq!(
-            ids(issues.unplaced_at("doctor.toml").unplaced()),
-            Vec::<&str>::new()
-        );
+        assert_eq!(ids(issues.unplaced_at("doctor.toml").unplaced()), [""; 0]);
         assert_eq!(ids(report.annotated().unplaced()), ids(issues.unplaced()));
         let mut held = Report::new("doctor");
         held.push("a", "A", Finding::ok("fine"));
-        assert_eq!(ids(held.code_quality().unplaced()), Vec::<&str>::new());
+        assert_eq!(ids(held.code_quality().unplaced()), [""; 0]);
     }
 
     #[test]
