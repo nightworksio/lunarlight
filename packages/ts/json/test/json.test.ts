@@ -407,11 +407,16 @@ describe('a text at its edges', () => {
     });
 
     test('is refused in the words every language says it in', () => {
+        // A text longer or deeper than is read is said as every reader says it.
+        const ids: Partial<Record<Reason, string>> = {
+            too_large: 'said.refused.text_too_long',
+            too_deep: 'said.refused.too_deep',
+        };
         const says = (kind: Reason, limit = 0): string => {
             const refused = new JsonError(kind, new Uint8Array(), 0, limit);
             expect(JSON.parse(JSON.stringify(refused.said))).toMatchObject({
                 id: 'lines.on_line',
-                arguments: { line: 1, fault: { id: `json.kind.${kind}` } },
+                arguments: { line: 1, fault: { id: ids[kind] ?? `json.kind.${kind}` } },
             });
             return refused.message;
         };

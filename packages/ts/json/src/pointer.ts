@@ -2,7 +2,7 @@
 // on the way to a value, each a key of an object or an index of an array.
 
 import { isWhole, longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-shared';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { joined, type Message, type Said, type Says } from '@nightworksio/lunarlight-said';
 
 import type { Document, Node } from './document.ts';
 import * as messages from './messages.ts';
@@ -29,7 +29,7 @@ export class PointerError extends RefusedAt<PointerKind> implements Says {
     constructor(kind: PointerKind, at: number) {
         const fault = SAYS[kind]();
         super(kind, fault.english, at);
-        this.said = messages.placedPointer(fault, at).said;
+        this.said = joined.atByte(fault, at).said;
     }
 }
 
