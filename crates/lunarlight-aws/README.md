@@ -24,7 +24,9 @@ What is here:
   read them by.
 - `Endpoint`, a service's URL in its region's partition or at a URL
   the caller names, and `configured`, which reads the variables the
-  SDKs read for one.
+  SDKs read for one. A given URL is `https://`, or plain HTTP to this
+  machine alone; `Endpoint::private` reaches a host of a private network
+  over plain HTTP, as the caller's own choice.
 - `is_region`, whether a setting names a region as AWS writes one,
   which a signer and a region's endpoint take alone.
 - `Error`, why a request cannot be signed or a service reached.

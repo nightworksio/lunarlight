@@ -267,6 +267,8 @@ mod runner {
         prefix: String,
         region: String,
         given: Option<String>,
+        #[serde(default)]
+        private: bool,
     }
 
     #[derive(Deserialize)]
@@ -749,7 +751,12 @@ mod runner {
             Input::Preview(asked) => previewed(asked).map_err(Error::kind),
             Input::Endpoint(reached) => {
                 let given = reached.given.as_deref();
-                Endpoint::resolved(&reached.prefix, &reached.region, given)
+                let resolved = if reached.private {
+                    Endpoint::resolved_private
+                } else {
+                    Endpoint::resolved
+                };
+                resolved(&reached.prefix, &reached.region, given)
                     .map(|endpoint| json!(endpoint.url()))
                     .map_err(Error::kind)
             }
