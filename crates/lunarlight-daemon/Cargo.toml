@@ -28,6 +28,8 @@ lunarlight-files.workspace = true
 # The twin and the forwards of `Commands`, written by its macro.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # What a manager said of a failure, with any credential it quoted taken out.
 lunarlight-secret.workspace = true
 # A property list and a task are XML.

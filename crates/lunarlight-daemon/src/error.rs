@@ -1,12 +1,12 @@
 //! Why a definition was not written, and why a program was not installed,
 //! asked after or taken away.
 
-use std::fmt;
-
 use lunarlight_files::FilesError;
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 
 use crate::commands::{CommandsError, Program};
+use crate::messages;
 
 /// Why a definition was not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -49,18 +49,18 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'static> {
         match self {
-            Self::Name => f.write_str("the name is not one every manager takes"),
-            Self::Unsaid { what } => write!(f, "the manager has no way to set the `{what}`"),
-            Self::Unwritable { what } => {
-                write!(f, "the definition has no spelling for the `{what}`")
-            }
-            Self::Relative { what } => write!(f, "the `{what}` is not an absolute path"),
+            Self::Name => messages::definition_name(),
+            Self::Unsaid { what } => messages::definition_unsaid(what),
+            Self::Unwritable { what } => messages::definition_unwritable(what),
+            Self::Relative { what } => messages::definition_relative(what),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -118,32 +118,34 @@ impl DaemonError {
     }
 }
 
-impl fmt::Display for DaemonError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl DaemonError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Definition(error) => error.fmt(f),
-            Self::Files(error) => error.fmt(f),
-            Self::Commands(error) => error.fmt(f),
-            Self::Foreign { place } => write!(f, "{place} is somebody else's"),
-            Self::Changed { place } => write!(f, "{place} was changed since it was written"),
+            Self::Definition(error) => error.message(),
+            Self::Files(error) => Message::of(error),
+            Self::Commands(error) => error.message(),
+            Self::Foreign { place } => messages::installed_foreign(place),
+            Self::Changed { place } => messages::installed_changed(place),
             Self::Refused {
                 program,
                 status,
                 said,
             } => {
-                write!(f, "`{program}` refused")?;
-                if let Some(status) = status {
-                    write!(f, " with {status}")?;
-                }
+                let refusal = match status {
+                    Some(status) => messages::installed_refused_with(program.name(), *status),
+                    None => messages::installed_refused(program.name()),
+                };
                 if said.as_str().is_empty() {
-                    return Ok(());
+                    return refusal;
                 }
-                write!(f, ": {said}")
+                messages::installed_words(&refusal, said.as_str()).into_owned()
             }
-            Self::Running => f.write_str("the program did not stop"),
+            Self::Running => messages::installed_running(),
         }
     }
 }
+
+lunarlight_said::says!(DaemonError);
 
 impl std::error::Error for DaemonError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -179,6 +181,7 @@ mod tests {
     use std::error::Error as _;
 
     use lunarlight_files::{Below, FilesErrorKind};
+    use lunarlight_said::Says as _;
 
     use super::*;
 
@@ -207,6 +210,7 @@ mod tests {
             ),
         ] {
             assert_eq!((error.kind(), error.to_string().as_str()), (kind, said));
+            assert_eq!(error.said().id(), format!("daemon.definition.{kind}"));
         }
     }
 
@@ -278,6 +282,35 @@ mod tests {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), said);
             assert_eq!(error.source().map(ToString::to_string), source);
+        }
+    }
+
+    #[test]
+    fn what_leaves_holds_no_path_and_no_words_of_the_system_s() {
+        let foreign = DaemonError::Foreign {
+            place: "/etc/acme.service".to_owned(),
+        };
+        let refused = DaemonError::Refused {
+            program: Program::Launchctl,
+            status: Some(5),
+            said: Quoted::new("Input/output error"),
+        };
+        let missing = CommandsError::new(Program::Systemctl, "not found");
+        for (error, json) in [
+            (
+                foreign,
+                r#"{"id":"daemon.installed.foreign","arguments":{"place":null}}"#,
+            ),
+            (
+                refused,
+                r#"{"id":"daemon.installed.words","arguments":{"refusal":{"id":"daemon.installed.refused_with","arguments":{"program":"launchctl","status":5}},"words":null}}"#,
+            ),
+            (
+                missing.into(),
+                r#"{"id":"daemon.not_run","arguments":{"program":"systemctl","reason":null}}"#,
+            ),
+        ] {
+            assert_eq!(error.said().json(), json);
         }
     }
 }

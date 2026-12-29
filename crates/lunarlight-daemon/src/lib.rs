@@ -89,6 +89,9 @@ mod error;
 mod installer;
 pub mod launchd;
 mod manager;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod ours;
 #[cfg(feature = "problem")]
 mod problem;
@@ -102,3 +105,13 @@ pub use error::{DaemonError, Error};
 pub use installer::{Installed, Installer, Known, MOST_DEFINITION_BYTES, Whose};
 pub use manager::Manager;
 pub use state::State;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// program was not installed, asked after or taken away into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

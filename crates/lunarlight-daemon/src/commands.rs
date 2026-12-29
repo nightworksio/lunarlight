@@ -2,7 +2,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// The program that speaks to a manager.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -94,16 +97,43 @@ lunarlight_port::port! {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandsError {
     program: &'static str,
-    said: Quoted,
+    why: Why,
+}
+
+/// What kept a program from its end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Why {
+    /// What the system said.
+    Said(Quoted),
+    /// It ran longer than it is waited for.
+    Late,
+    /// It wrote more than is read.
+    Long,
 }
 
 impl CommandsError {
     /// `program` was not run, for `reason`.
     #[must_use]
     pub fn new(program: Program, reason: impl fmt::Display) -> Self {
+        Self::because(program, Why::Said(Quoted::new(reason)))
+    }
+
+    /// `program` was ended, as it ran for longer than it is waited for.
+    #[must_use]
+    pub const fn late(program: Program) -> Self {
+        Self::because(program, Why::Late)
+    }
+
+    /// `program` wrote more than is read of it.
+    #[must_use]
+    pub const fn long(program: Program) -> Self {
+        Self::because(program, Why::Long)
+    }
+
+    const fn because(program: Program, why: Why) -> Self {
         Self {
             program: program.name(),
-            said: Quoted::new(reason),
+            why,
         }
     }
 
@@ -120,16 +150,28 @@ impl CommandsError {
     }
 }
 
-impl fmt::Display for CommandsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "`{}` was not run: {}", self.program, self.said)
+impl CommandsError {
+    pub(crate) fn message(&self) -> Message<'_> {
+        match &self.why {
+            Why::Said(words) => messages::not_run(self.program, words.as_str()),
+            Why::Late => {
+                messages::not_run_because(self.program, &messages::why_late()).into_owned()
+            }
+            Why::Long => {
+                messages::not_run_because(self.program, &messages::why_long()).into_owned()
+            }
+        }
     }
 }
+
+lunarlight_said::says!(CommandsError);
 
 impl std::error::Error for CommandsError {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -158,6 +200,31 @@ mod tests {
             assert_eq!(
                 error.to_string(),
                 format!("`{name}` was not run: No such file")
+            );
+        }
+    }
+
+    #[test]
+    fn a_program_ended_by_a_bound_says_which() {
+        for (error, id, said) in [
+            (
+                CommandsError::late(Program::Systemctl),
+                "daemon.why.late",
+                "`systemctl` was not run: it did not end in time",
+            ),
+            (
+                CommandsError::long(Program::Systemctl),
+                "daemon.why.long",
+                "`systemctl` was not run: it wrote more than is read",
+            ),
+        ] {
+            assert_eq!((error.kind(), error.program()), ("not_run", "systemctl"));
+            assert_eq!(error.to_string(), said);
+            assert_eq!(
+                error.said().json(),
+                format!(
+                    r#"{{"id":"daemon.not_run_because","arguments":{{"program":"systemctl","reason":{{"id":"{id}","arguments":{{}}}}}}}}"#
+                )
             );
         }
     }

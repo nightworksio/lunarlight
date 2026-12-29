@@ -4,43 +4,41 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::commands::CommandsError;
 use crate::error::{DaemonError, Error};
-
-/// What it means that a definition was not written.
-const NOT_WRITTEN: &str = "Nothing was installed or changed.";
+use crate::messages;
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Name => (
-                "The name is not one a program can be installed under.",
-                "Use letters, digits and underscores, in parts with a dot or a hyphen between them.",
+                messages::explained_name_what(),
+                messages::explained_name_todo(),
             ),
             Self::Unsaid { .. } => (
-                "This system cannot run the program as it was asked to.",
-                "Leave that out, or have the program do it itself.",
+                messages::explained_unsaid_what(),
+                messages::explained_unsaid_todo(),
             ),
             Self::Unwritable { .. } => (
-                "A value cannot be written in the program's definition.",
-                "Take the character out that has no place there, such as a line's end.",
+                messages::explained_unwritable_what(),
+                messages::explained_unwritable_todo(),
             ),
             Self::Relative { .. } => (
-                "A path is not absolute.",
-                "Write the path from the root of the disk.",
+                messages::explained_relative_what(),
+                messages::explained_relative_todo(),
             ),
         };
-        Problem::new(code, what, NOT_WRITTEN, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_not_written(), &todo).detailed(self)
     }
 }
 
 impl Explain for CommandsError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The system's own program for this could not be run.",
-            "Whether the program is installed or runs is not known.",
-            "Check that this machine has it, and that you may run it.",
+            &messages::explained_not_run_what(),
+            &messages::explained_not_run_means(),
+            &messages::explained_not_run_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -51,37 +49,41 @@ impl Explain for DaemonError {
             Self::Files(error) => return error.explain(code),
             Self::Commands(error) => return error.explain(code),
             Self::Foreign { .. } => (
-                "Something else is installed under this name.",
-                "It was left as it is.",
-                "Choose another name, or remove the other first if you know it is not needed.",
+                messages::explained_foreign_what(),
+                messages::explained_left(),
+                messages::explained_foreign_todo(),
             ),
             Self::Changed { .. } => (
-                "The definition was changed by hand since it was installed.",
-                "It was left as it is.",
-                "Keep a copy of the change, then ask for it to be replaced.",
+                messages::explained_changed_what(),
+                messages::explained_left(),
+                messages::explained_changed_todo(),
             ),
             Self::Refused { .. } => (
-                "The system refused to do it.",
-                "What was done before it refused was kept, and doing it again goes on from there.",
-                "Read why below: often it asks for an administrator, or for you to be signed in.",
+                messages::explained_refused_what(),
+                messages::explained_refused_means(),
+                messages::explained_refused_todo(),
             ),
             Self::Running => (
-                "The program was told to stop and is still running.",
-                "Its definition was left in place.",
-                "Look at what it is doing, and try again once it has ended.",
+                messages::explained_running_what(),
+                messages::explained_running_means(),
+                messages::explained_running_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_files::{Below, FilesError, FilesErrorKind};
+    use lunarlight_said::{Said, Says};
     use lunarlight_secret::withheld::Quoted;
 
     use super::*;
     use crate::commands::Program;
+
+    /// What it means that a definition was not written.
+    const NOT_WRITTEN: &str = "Nothing was installed or changed.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -89,9 +91,14 @@ mod tests {
     }
 
     /// What `error` explains, with its own words as the detail.
-    fn explained(error: &(impl Explain + ToString)) -> [String; 3] {
+    fn explained(error: &(impl Explain + Says)) -> [String; 3] {
         let problem = error.explain(NO_DAEMON);
         assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        assert!(problem.said().is_some(), "{error}");
+        assert_eq!(
+            problem.detail_said().map(Said::json),
+            Some(error.said().json())
+        );
         [problem.what(), problem.means(), problem.todo()].map(str::to_owned)
     }
 

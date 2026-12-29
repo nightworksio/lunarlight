@@ -538,6 +538,8 @@ those that come in, and signs these.
   and whoever changes that file before it is read decides what the machine
   runs. So Windows' own shell is handed the task on its input, by a command
   that uses no module, with an environment that names no library.
+- What each refusal says is a message of either crate's catalog. A path and the
+  system's words are private in it.
 - Vectors under `vectors/daemon/`, fuzz target `daemon_write`. Task
   Scheduler takes, runs and gives up a real task in CI's `windows` job;
   systemd and launchd do so in `daemon-std`'s `tests/live.rs` where a person
