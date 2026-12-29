@@ -94,13 +94,41 @@ fn an_error_answers_its_code_its_message_and_its_place() {
     };
     let error = Error {
         code: "unclosed",
-        reason: Reason::Parser("the string is not closed".to_owned()),
+        reason: Reason::parser("the string is not closed"),
         at,
     };
     assert_eq!(error.kind(), "unclosed");
     assert_eq!(error.to_string(), "the string is not closed");
     assert_eq!(error.reason().to_string(), error.to_string());
     assert_eq!(error.at(), &at);
+}
+
+#[test]
+fn a_credential_a_parser_quotes_is_withheld_wherever_its_error_is_shown() {
+    let at = Location {
+        start: 0,
+        end: 0,
+        position: lunarlight_lines::Position::new(1, 1),
+    };
+    let said = "unexpected token in postgres://app:hunter2@db/app";
+    let error = Error {
+        code: "syntax",
+        reason: Reason::parser(said),
+        at,
+    };
+    for shown in [
+        error.to_string(),
+        format!("{error:?}"),
+        error.reason().to_string(),
+        format!("{:?}", error.reason()),
+    ] {
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert!(shown.contains("unexpected token"), "{shown}");
+    }
+    let Reason::Parser(words) = error.reason() else {
+        panic!("a parser's refusal is held as one");
+    };
+    assert_eq!(words.as_str(), error.to_string());
 }
 
 #[test]

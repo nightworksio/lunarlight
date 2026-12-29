@@ -55,6 +55,10 @@ assert_eq!(found, [(Some("Cart"), 1), (Some("Pay"), 2)]);
 Source code holds passwords it should not. The `Debug` of a `Text`
 writes how long it is and never what it says, and nothing here serialises.
 
+A parser's words in an `Error` may quote the source, so they are held as
+another system's words are, in `lunarlight-secret`'s `Quoted`: what reads as
+a credential is withheld in `Debug` and `Display` alike.
+
 With the `problem` feature, which is off by default, an `Error` explains
 itself as a `lunarlight_problem::Problem`.
 

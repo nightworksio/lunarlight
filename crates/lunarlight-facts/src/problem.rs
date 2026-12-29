@@ -35,7 +35,7 @@ mod tests {
         let source = "first\nsecond {";
         let error = Error {
             code: "syntax",
-            reason: Reason::Parser("nothing closes this brace".to_owned()),
+            reason: Reason::parser("nothing closes this brace"),
             at: Lines::new(source).locate(13..14),
         };
         let problem = error.explain(UNREAD);

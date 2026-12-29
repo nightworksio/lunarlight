@@ -2805,6 +2805,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-said",
+ "lunarlight-secret",
  "lunarlight-testkit",
  "oxc_allocator",
  "oxc_ast",

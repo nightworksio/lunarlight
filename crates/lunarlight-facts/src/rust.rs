@@ -70,13 +70,12 @@ pub fn tree(source: &str) -> Result<syn::File, Error> {
     let tokens: TokenStream = plain(source)
         .parse()
         .map_err(|error: proc_macro2::LexError| {
-            wrong(TOKEN, Reason::Parser(error.to_string()), error.span())
+            wrong(TOKEN, Reason::parser(&error), error.span())
         })?;
     if let Some(span) = depth::too_deep(tokens.clone(), depth::MOST) {
         return Err(wrong(DEPTH, Reason::TooDeep, span));
     }
-    syn::parse2(tokens)
-        .map_err(|error| wrong(SYNTAX, Reason::Parser(error.to_string()), error.span()))
+    syn::parse2(tokens).map_err(|error| wrong(SYNTAX, Reason::parser(&error), error.span()))
 }
 
 /// The code of a source that is not made of tokens.

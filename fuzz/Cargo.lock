@@ -1128,6 +1128,7 @@ dependencies = [
  "lunarlight-directive",
  "lunarlight-lines",
  "lunarlight-said",
+ "lunarlight-secret",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
