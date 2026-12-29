@@ -441,7 +441,8 @@ to are set where you compile it. See the
 ## `named`
 
 A closed set of values written as one name each, the same in every
-language, and the known name a misspelt one most likely meant:
+language, the known name a misspelt one most likely meant, and a name
+held to an alphabet and a bound:
 
 <!-- from: crates/lunarlight-named/src/lib.rs -->
 
