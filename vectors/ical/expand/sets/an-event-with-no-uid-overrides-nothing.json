@@ -1,0 +1,53 @@
+{
+  "component": "ical",
+  "case": "expand/sets/an-event-with-no-uid-overrides-nothing",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:recurring\r\nDTSTART:20260101T090000Z\r\nRRULE:FREQ=DAILY;COUNT=2\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:alone\r\nRECURRENCE-ID:20260102T090000Z\r\nDTSTART:20260102T120000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-01-01T00:00:00Z",
+    "until": "2026-01-03T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "utc": "2026-01-01T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-01T09:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-01-01T09:00:00Z"
+          },
+          "summary": "recurring"
+        },
+        {
+          "start": {
+            "utc": "2026-01-02T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-02T09:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-01-02T09:00:00Z"
+          },
+          "summary": "recurring"
+        },
+        {
+          "start": {
+            "utc": "2026-01-02T12:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-02T12:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-01-02T09:00:00Z"
+          },
+          "summary": "alone"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}
