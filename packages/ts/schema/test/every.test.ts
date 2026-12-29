@@ -76,8 +76,8 @@ function spent(schema: string, value: string, work: number): number | string {
     }
 }
 
-test('a member looked up is one work spent', () => {
-    // The schema itself is one, and each name it looks up one more.
+test('a member looked up spends its key', () => {
+    // The schema itself is one, and each name it looks up its characters, at least one.
     const required = '{"required": ["a"]}';
     expect(spent(required, '{"a": 1}', 1)).toBe('too_much');
     expect(spent(required, '{"a": 1}', 2)).toBe(0);
@@ -87,6 +87,20 @@ test('a member looked up is one work spent', () => {
     const needs = '{"dependentRequired": {"a": ["b"]}}';
     expect(spent(needs, '{"a": 1, "b": 2}', 2)).toBe('too_much');
     expect(spent(needs, '{"a": 1, "b": 2}', 3)).toBe(0);
+    const long = '{"required": ["abcdefghij"]}';
+    expect(spent(long, '{}', 10)).toBe('too_much');
+    // And `/abcdefghij`.
+    expect(spent(long, '{}', 11)).toBe('too_much');
+    expect(spent(long, '{}', 22)).toBe(1);
+    // A key of the value, among the schema's names, and the schema of what is left: five, one,
+    // and `/abcde` where it is off.
+    const rest = '{"additionalProperties": false}';
+    expect(spent(rest, '{"abcde": 1}', 12)).toBe('too_much');
+    expect(spent(rest, '{"abcde": 1}', 13)).toBe(1);
+    // A number, its digits for each keyword it is held to.
+    const number = '{"multipleOf": 1, "maximum": 1e10}';
+    expect(spent(number, '1234567891', 20)).toBe('too_much');
+    expect(spent(number, '1234567891', 21)).toBe(0);
     const schemas = '{"dependentSchemas": {"a": false}}';
     expect(spent(schemas, '{}', 1)).toBe('too_much');
     expect(spent(schemas, '{}', 2)).toBe(0);

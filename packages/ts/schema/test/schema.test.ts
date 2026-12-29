@@ -19,7 +19,7 @@ import {
     PATTERN,
     SCHEMAS,
     Schema,
-    type SchemaError,
+    SchemaError,
     WORK,
 } from '../src/index.ts';
 import { held, Index, resolved, uriOf } from '../src/found.ts';
@@ -361,6 +361,94 @@ test('a value is checked within the work and the nesting the limits take, and to
             Schema.readAll('', [['', '{"items": {}}']], new Limits().nesting(1)).check('[1]'),
         ).kind,
     ).toBe('too_deep');
+});
+
+/**
+ * What `value` held to `schema` answers with `work` to spend: the keyword it is first off by, or
+ * the kind it is refused by.
+ */
+function within(schema: string, value: string, work: number): string | undefined {
+    try {
+        return Schema.readAll('', [['', schema]], new Limits().work(work)).check(value)?.keyword;
+    } catch (error) {
+        return error instanceof SchemaError ? `refused ${error.kind}` : 'another error';
+    }
+}
+
+test('a number held to a keyword spends its significant digits', () => {
+    // One for the schema, and ten for the digits `multipleOf` divides.
+    const multiple = '{"multipleOf": 1}';
+    expect(within(multiple, '1234567891', 10)).toBe('refused too_much');
+    expect(within(multiple, '1234567891', 11)).toBeUndefined();
+    expect(within('{"multipleOf": 2}', '1234567891', 11)).toBe('multipleOf');
+    // Zeros after the last digit are no digits, and zero costs one.
+    expect(within(multiple, '1000000000', 2)).toBeUndefined();
+    expect(within(multiple, '0', 2)).toBeUndefined();
+    expect(within(multiple, '0', 1)).toBe('refused too_much');
+    // Each bound asked spends them again, in the order a check asks.
+    const bounded = '{"minimum": 0, "maximum": 99999}';
+    expect(within(bounded, '12345', 10)).toBe('refused too_much');
+    expect(within(bounded, '12345', 11)).toBeUndefined();
+    expect(within(bounded, '123456', 7)).toBe('maximum');
+    expect(within(bounded, '123456', 6)).toBe('refused too_much');
+    const exclusive = '{"exclusiveMinimum": 0, "exclusiveMaximum": 100}';
+    expect(within(exclusive, '12', 4)).toBe('refused too_much');
+    expect(within(exclusive, '12', 5)).toBeUndefined();
+    expect(within(exclusive, '-12', 5)).toBe('exclusiveMinimum');
+    expect(within(exclusive, '120', 3)).toBe('exclusiveMaximum');
+    expect(within(exclusive, '120', 2)).toBe('refused too_much');
+    // A number held to no keyword of a number spends nothing for it.
+    expect(within('{"type": "number"}', '1234567891', 1)).toBeUndefined();
+});
+
+test('a string compared or looked up spends its characters', () => {
+    // `const`: the characters of the shorter of the two strings.
+    const constant = '{"const": "abcdefghij"}';
+    expect(within(constant, '"abcdefghij"', 10)).toBe('refused too_much');
+    expect(within(constant, '"abcdefghij"', 11)).toBeUndefined();
+    expect(within(constant, '"abc"', 4)).toBe('const');
+    expect(within(constant, '"abc"', 3)).toBe('refused too_much');
+    // Two kinds are one.
+    expect(within(constant, '12', 2)).toBe('const');
+    // `enum`: the characters of the string looked up among its strings, at least one.
+    const listed = '{"enum": ["abcdefghij", 1]}';
+    expect(within(listed, '"abcdefghij"', 10)).toBe('refused too_much');
+    expect(within(listed, '"abcdefghij"', 11)).toBeUndefined();
+    expect(within(listed, '""', 2)).toBe('enum');
+    // A name of the schema looked up in the value: its characters.
+    const required = '{"required": ["abcdefghij"]}';
+    expect(within(required, '{"abcdefghij": 1}', 10)).toBe('refused too_much');
+    expect(within(required, '{"abcdefghij": 1}', 11)).toBeUndefined();
+    expect(within(required, '{}', 11)).toBe('required');
+    const empty = '{"required": [""]}';
+    expect(within(empty, '{"": 1}', 1)).toBe('refused too_much');
+    expect(within(empty, '{"": 1}', 2)).toBeUndefined();
+    // A key of the value looked up among the schema's names: its characters.
+    const rest = '{"additionalProperties": {}}';
+    expect(within(rest, '{"abcde": 1}', 6)).toBe('refused too_much');
+    expect(within(rest, '{"abcde": 1}', 7)).toBeUndefined();
+    // Two objects: the pair, then each key and each pair of members.
+    const unique = '{"uniqueItems": true}';
+    const twice = '[{"abc": "xy"}, {"abc": "xy"}]';
+    expect(within(unique, twice, 6)).toBe('refused too_much');
+    expect(within(unique, twice, 7)).toBe('uniqueItems');
+    // Two numbers: the digits of the shorter; two arrays, one for the pair.
+    expect(within(unique, '[[12345, 1.5], [12345, 1.5]]', 8)).toBe('refused too_much');
+    expect(within(unique, '[[12345, 1.5], [12345, 1.5]]', 9)).toBe('uniqueItems');
+});
+
+test('a length is counted once as the value is read', () => {
+    // Neither a string's length nor a key held as a string is spent: each was counted as the value
+    // was read.
+    const long = JSON.stringify('\u{1f409}'.repeat(1000));
+    expect(within('{"maxLength": 999}', long, 1)).toBe('maxLength');
+    expect(within('{"minLength": 1000}', long, 1)).toBeUndefined();
+    const names = '{"propertyNames": {"maxLength": 999}}';
+    expect(within(names, `{${long}: 1}`, 2)).toBe('maxLength');
+    expect(within(names, `{${long}: 1}`, 1)).toBe('refused too_much');
+    // A character past the surrogates is one, as is each half of a pair counted together.
+    expect(within('{"maxLength": 1}', '"\ue000"', 1)).toBeUndefined();
+    expect(within('{"maxLength": 1}', '"\ud7ff"', 1)).toBeUndefined();
 });
 
 test('what this package hands itself is refused as its own fault, in words that say so', () => {
