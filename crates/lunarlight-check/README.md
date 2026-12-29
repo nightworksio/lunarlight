@@ -255,7 +255,8 @@ from the start of a line, with every credential in it withheld by
 The lines on the standard output start no command of a CI's log, by
 `lunarlight_ci::inert`: no line starts a workflow command of GitHub
 Actions, Forgejo or Gitea, and no `##[`, `##vso[` or `##teamcity[` in a
-line is read as one by Azure Pipelines, TeamCity or GitHub's older form.
+line is read as one by Azure Pipelines, `TeamCity` or GitHub's older
+form.
 
 It exits 1 where a check failed and 0 where none did, and 2 where it
 could not look, or could not write what it found: an argument it cannot
