@@ -43,8 +43,15 @@ CREDENTIAL_ENDINGS: Final = (
     "_private_key",
     "_secret_key",
     "_signing_key",
+    "_session_id",
+    "_encryption_key",
+    "_master_key",
+    "_hmac_key",
+    "_license_key",
 )
-"""What the name of a credential ends with, whatever it is for."""
+"""What the name of a credential ends with, whatever it is for:
+``DB_PASSWORD``, ``githubToken``, ``RAILS_MASTER_KEY``. An ending and not a
+word within, so that ``max_tokens`` and ``API_KEY_FILE`` are none."""
 
 SEGMENT_WORDS: Final = ("PASSCODE", "PASSKEY")
 """Words that name a credential where a path segment holds one whole, beside
