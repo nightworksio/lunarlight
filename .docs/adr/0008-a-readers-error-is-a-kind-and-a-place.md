@@ -65,6 +65,14 @@ line or a limit, and `schedule`'s the field of a cron expression it is
 about, or a limit, without a `Place`, since an expression is one short
 line.
 
+**`locale` is an exception to item 3: its `TagError` holds the part of
+the tag it refuses.** A subtag is what makes the refusal readable, as
+in `"nl_BE" cannot be where it is in a language tag`, and the part is
+bounded, since no tag longer than 128 bytes is read. The message escapes
+it, what the error says in no language marks it `private`, and its
+`Debug`, which is what a log takes, gives the kind and the part's length
+only.
+
 **A reader keeps its own line-end rule,** and says which in its
 documentation: a line is counted as the format's own tools count it.
 
