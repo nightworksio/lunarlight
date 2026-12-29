@@ -1,0 +1,66 @@
+{
+  "component": "toml",
+  "case": "where/put/tables-under-a-long-header-past-the-bytes",
+  "input": {
+    "text": "[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\nx = 1\n",
+    "path": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "b"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "c0",
+          "value": {
+            "table": [
+              {
+                "key": "v",
+                "value": {
+                  "bool": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "key": "c1",
+          "value": {
+            "table": [
+              {
+                "key": "v",
+                "value": {
+                  "bool": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "key": "c2",
+          "value": {
+            "table": [
+              {
+                "key": "v",
+                "value": {
+                  "bool": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "limits": {
+      "bytes": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 64,
+      "column": 25,
+      "error": "too_large",
+      "line": 4,
+      "path": null
+    }
+  }
+}
