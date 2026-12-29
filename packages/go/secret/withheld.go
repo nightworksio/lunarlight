@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Keeping a credential out of anything an operator is shown.
@@ -475,13 +476,36 @@ func (w *Withholder) WithheldText(text string) string {
 //
 // Four times as many characters, and 1024 at the least, are withheld
 // before the cut, and the cut is withheld again, which may make the excerpt
-// longer.
+// longer: what reads as a sentence whole, such as `Session: a b`, can read
+// as a credential cut short.
+//
+// A credential can still run past what is read: a JWT of a few kilobytes is
+// known by the `.` after its claims, which is not read. So where said goes
+// on past what is read, its last word, which that end cuts, is withheld
+// whole wherever the excerpt reaches into it.
 func (w *Withholder) Excerpt(said string, most uint) string {
 	read := said
 	if most <= math.MaxUint/4 {
 		read = prefix(said, max(4*most, 1024))
 	}
+	if len(read) < len(said) {
+		read = w.withoutLastWord(read)
+	}
 	return w.WithheldText(prefix(w.WithheldText(read), most))
+}
+
+// withoutLastWord is read with its last word, what follows its last white
+// space, as the marker: a word cut short is read as nothing else could be.
+func (w *Withholder) withoutLastWord(read string) string {
+	start := 0
+	if at := strings.LastIndexFunc(read, isWhite); at >= 0 {
+		_, size := utf8.DecodeRuneInString(read[at:])
+		start = at + size
+	}
+	if start < len(read) {
+		return read[:start] + w.mark()
+	}
+	return read
 }
 
 // WithheldBy is one line as it is safe to show: a setting whose name
