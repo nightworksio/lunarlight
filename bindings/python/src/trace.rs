@@ -2,7 +2,7 @@
 //! meter and logger, each a class holding the bridge's own, with its
 //! functions as `trace_<function>`. A configuration, a context and an
 //! attribute are JSON, as the bridge's module writes them; the collector's
-//! address and each of its headers are handed beside them as text, with
+//! address and each of its headers are handed beside them as bytes, with
 //! their names and the hosts each is bound to, and held as the bridge's
 //! secret handles from there.
 
@@ -16,7 +16,7 @@ use crate::secrets::{Bounds, bound, lent};
 
 /// A secret of an export as it is handed over: its value, its name, and the
 /// hosts it is bound to with whether over plain `http` too.
-type Exposed = (String, Option<String>, Option<(Vec<String>, bool)>);
+type Exposed = (Vec<u8>, Option<String>, Option<(Vec<String>, bool)>);
 
 /// Adds the classes and functions of `trace` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -67,7 +67,7 @@ pub(crate) struct TraceEndpoint(bridge::Endpoint);
 
 #[pymethods]
 impl TraceEndpoint {
-    /// The endpoint the JSON `given` writes, each secret it names the text
+    /// The endpoint the JSON `given` writes, each secret it names the bytes
     /// at its place in `values`, under the name at the same place in `names`
     /// and bound as `bounds` says there: to the hosts it lists, over plain
     /// `http` too where the flag beside them is set, or to nothing where it
@@ -75,7 +75,7 @@ impl TraceEndpoint {
     #[new]
     fn new(
         given: &str,
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> PyResult<Self> {
@@ -129,7 +129,7 @@ impl Export {
         answered(|| {
             let secrets = self.0.secrets().iter();
             let exposed = secrets.map(|secret| {
-                let value = String::from_utf8_lossy(secret.expose()).into_owned();
+                let value = secret.expose().to_vec();
                 (value, secret.name().map(str::to_owned), secret.bound())
             });
             exposed.collect()

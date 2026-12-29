@@ -38,7 +38,7 @@ impl Egress {
         &self,
         py: Python<'_>,
         dial: &str,
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> PyResult<Py<PyAny>> {
@@ -54,7 +54,7 @@ impl Egress {
         &self,
         py: Python<'_>,
         handshake: &str,
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> PyResult<Py<PyAny>> {
