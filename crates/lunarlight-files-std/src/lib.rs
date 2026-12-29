@@ -1,5 +1,5 @@
-//! Layer 3, edges: the `Files` port of `lunarlight-files` over a directory
-//! of the host's file system.
+//! Layer 3, edges, adapter: the `Files` port of `lunarlight-files` over a
+//! directory of the host's file system.
 //!
 //! [`Directory`] is rooted at a directory the caller names and trusts, and
 //! reaches nothing outside it. The root is opened as it is named, links in
