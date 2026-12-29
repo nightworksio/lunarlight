@@ -60,11 +60,6 @@ export function reasonUnsigned(): said.Message {
     return new said.Message('oauth.reason.unsigned', 'the assertion could not be signed');
 }
 
-/** A request holds random bytes, so that nobody can guess it. */
-export function reasonUnrandom(): said.Message {
-    return new said.Message('oauth.reason.unrandom', 'no random bytes could be drawn');
-}
-
 /** The request was for the keys of a provider, or about a token. */
 export function reasonUnanswered(): said.Message {
     return new said.Message('oauth.reason.unanswered', 'nothing answered the request');

@@ -1,5 +1,5 @@
 import type { BaseFault } from '@nightworksio/lunarlight-http';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { type Message, refused, type Said, type Says } from '@nightworksio/lunarlight-said';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
 import * as messages from './messages.ts';
@@ -17,7 +17,7 @@ const SAID = {
     wrong_resource: (): Message => messages.reasonWrongResource(),
     wrong_state: (): Message => messages.reasonWrongState(),
     unsigned: (): Message => messages.reasonUnsigned(),
-    unrandom: (): Message => messages.reasonUnrandom(),
+    unrandom: (): Message => refused.unrandom(),
     unanswered: (): Message => messages.reasonUnanswered(),
     unknown_key: (): Message => messages.reasonUnknownKey(),
     unfit_key: (): Message => messages.reasonUnfitKey(),
