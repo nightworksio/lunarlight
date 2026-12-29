@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/request/refused/an-empty-token",
+  "input": {
+    "endpoint": "https://gitlab.example/git/oauth/token/info",
+    "token": ""
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/read/no-longer-valid",
+  "input": {
+    "status": 401,
+    "headers": [],
+    "body": "{\"error\": \"invalid_token\", \"error_description\": \"The access token expired\"}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 401,
+        "code": "invalid_token",
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

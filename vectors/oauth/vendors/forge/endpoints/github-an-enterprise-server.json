@@ -10,7 +10,10 @@
       "base": "https://github.example",
       "authorize": "https://github.example/login/oauth/authorize",
       "token": "https://github.example/login/oauth/access_token",
-      "issuer": null
+      "issuer": null,
+      "device": "https://github.example/login/device/code",
+      "revocation": null,
+      "token_info": null
     }
   }
 }

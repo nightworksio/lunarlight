@@ -61,6 +61,8 @@ each a way a tenant could name another path of the host, or no tenant.
 | GitHub's OAuth issuing no ID token, though it publishes a discovery document | [GitHub authentication discovery endpoints](https://docs.github.com/en/apps/github-authentication-discovery-endpoints) |
 | GitLab's endpoints, PKCE by `S256`, the client's secret as a parameter or in Basic, and a token of two hours with a refresh token | [OAuth 2.0 identity provider API](https://docs.gitlab.com/api/oauth2/) |
 | GitLab's discovery document, and an installation below a path | [GitLab as an OpenID Connect identity provider](https://docs.gitlab.com/integration/openid_connect_provider/); [Install GitLab under a relative URL](https://docs.gitlab.com/install/relative_url/) |
+| GitHub's device flow, asked at `/login/device/code` | [Authorizing OAuth apps](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) |
+| GitLab's device authorization, revocation and token information endpoints, and what the last answers | [OAuth 2.0 identity provider API](https://docs.gitlab.com/api/oauth2/) |
 | Forgejo's endpoints, PKCE, its discovery document, and a token of an hour | [OAuth2 provider](https://forgejo.org/docs/latest/user/oauth2-provider/); [Configuration cheat sheet](https://forgejo.org/docs/latest/admin/config-cheat-sheet/), `ROOT_URL` and the section `oauth2` |
 
 The issuers were also read from the live discovery documents of GitLab.com

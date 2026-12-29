@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/read/a-token-of-the-application-itself",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"resource_owner_id\": null, \"scope\": [], \"expires_in\": null, \"application\": {\"uid\": \"1cb242f495280beb4291e64bee2a17f330902e499882fe8e1e2aa875519cab33\"}, \"created_at\": 1575890427}"
+  },
+  "expect": {
+    "ok": {
+      "owner": null,
+      "scopes": [],
+      "expires_in": null,
+      "application": "1cb242f495280beb4291e64bee2a17f330902e499882fe8e1e2aa875519cab33",
+      "created": "2019-12-09T11:20:27Z"
+    }
+  }
+}

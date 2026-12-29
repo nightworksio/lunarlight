@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/read/scope-twice",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"scope\":[\"api\"],\"scope\":[\"read_user\"]}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "malformed",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

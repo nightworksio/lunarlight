@@ -10,7 +10,10 @@
       "base": "https://acme.ghe.com",
       "authorize": "https://acme.ghe.com/login/oauth/authorize",
       "token": "https://acme.ghe.com/login/oauth/access_token",
-      "issuer": null
+      "issuer": null,
+      "device": "https://acme.ghe.com/login/device/code",
+      "revocation": null,
+      "token_info": null
     }
   }
 }

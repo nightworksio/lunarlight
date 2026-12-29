@@ -10,7 +10,10 @@
       "base": "https://example.com/git",
       "authorize": "https://example.com/git/login/oauth/authorize",
       "token": "https://example.com/git/login/oauth/access_token",
-      "issuer": "https://example.com/git"
+      "issuer": "https://example.com/git",
+      "device": null,
+      "revocation": null,
+      "token_info": null
     }
   }
 }

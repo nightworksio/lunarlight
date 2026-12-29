@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/read/no-scopes",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"resource_owner_id\": 1, \"expires_in\": null, \"application\": {\"uid\": \"1cb242f495280beb4291e64bee2a17f330902e499882fe8e1e2aa875519cab33\"}, \"created_at\": 1575890427}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "malformed",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

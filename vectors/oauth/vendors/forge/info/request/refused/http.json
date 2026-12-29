@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/request/refused/http",
+  "input": {
+    "endpoint": "http://gitlab.example/oauth/token/info",
+    "token": "a-token"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "plain"
+  }
+}

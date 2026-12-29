@@ -10,7 +10,10 @@
       "base": "https://example.com:8443/tools/gitlab",
       "authorize": "https://example.com:8443/tools/gitlab/oauth/authorize",
       "token": "https://example.com:8443/tools/gitlab/oauth/token",
-      "issuer": "https://example.com:8443/tools/gitlab"
+      "issuer": "https://example.com:8443/tools/gitlab",
+      "device": "https://example.com:8443/tools/gitlab/oauth/authorize_device",
+      "revocation": "https://example.com:8443/tools/gitlab/oauth/revoke",
+      "token_info": "https://example.com:8443/tools/gitlab/oauth/token/info"
     }
   }
 }

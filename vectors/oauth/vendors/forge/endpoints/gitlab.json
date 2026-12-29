@@ -9,7 +9,10 @@
       "base": "https://gitlab.com",
       "authorize": "https://gitlab.com/oauth/authorize",
       "token": "https://gitlab.com/oauth/token",
-      "issuer": "https://gitlab.com"
+      "issuer": "https://gitlab.com",
+      "device": "https://gitlab.com/oauth/authorize_device",
+      "revocation": "https://gitlab.com/oauth/revoke",
+      "token_info": "https://gitlab.com/oauth/token/info"
     }
   }
 }

@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/request/on-this-machine-over-http",
+  "input": {
+    "endpoint": "http://localhost:3000/oauth/token/info",
+    "token": "a-token"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "http://localhost:3000/oauth/token/info",
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Bearer a-token"
+        ]
+      ],
+      "body": ""
+    }
+  }
+}

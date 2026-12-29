@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/read/asked-too-often",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "60"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "busy",
+        "status": 429,
+        "code": null,
+        "number": null,
+        "retry_after": 60
+      }
+    }
+  }
+}

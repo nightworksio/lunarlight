@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/info/request/refused/a-token-holding-a-line-end",
+  "input": {
+    "endpoint": "https://gitlab.example/git/oauth/token/info",
+    "token": "a\nb"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}
