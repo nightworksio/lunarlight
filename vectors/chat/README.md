@@ -32,6 +32,11 @@ read back a message, the replies in its thread, a channel's pins or a
 forum's pinned posts, what a Slack channel is, which server a Discord
 channel is in, and what a Discord bot may do in its channel.
 
+`viewers` reads who may view a Discord channel and `standing` which roles
+its bot may give, `power_levels`, `join_rules` and `history_visibility`
+what a Matrix room's state says, and `status_limits` what a Mastodon
+server allows of a status.
+
 `crosspost` and `thread` act on a Discord message and its thread, `note`
 says one line about a message posted, in Markdown or as it is already
 written for Slack, a Discord bot or a Matrix room, and `commands` and `role`
@@ -43,7 +48,7 @@ register a Discord application's commands and act on a server's roles.
 `sync_joined` and `read_joined` read every room a Matrix bot is joined
 to, `answer_written` answers in parts already written, and
 `pressed_answer` and `read_press` read a reply to the bot's own answer
-as a press.
+as a press, from the command read or from what was kept of it.
 
 A case named `documented-…`, or `published-…`, is the example the vendor's
 own page gives. The others are the answers the vendors were seen to give,
@@ -109,6 +114,9 @@ implementation follow it together.
 | Matrix | an answer seen by the asker alone as a thread under the command, and a room read through the bot's own `/sync` | [Fallback for unthreaded clients](https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients); [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync) |
 | Matrix | a room's pinned events not read whole, a page of 15 events with its `end` for as long as there is more, an event's 65,536 bytes with what is bundled beside it, a redaction under the caller's key, and a notice already written | [m.room.pinned_events](https://spec.matrix.org/latest/client-server-api/#mroompinned_events); [Room messages](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages); [Size limits](https://spec.matrix.org/latest/client-server-api/#size-limits); [Aggregations of child events](https://spec.matrix.org/latest/client-server-api/#aggregations-of-child-events); [Redactions](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid); [m.notice](https://spec.matrix.org/latest/client-server-api/#mnotice) |
 | Matrix | a sync of every room joined, an answer's parts sent as they are written, and a reply to the bot's own answer, read back as one event, as a press | [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync); [Rich replies](https://spec.matrix.org/latest/client-server-api/#rich-replies); [Get a single event](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid) |
+| Discord | a role as it is described, the roles a bot may give, and who may view a channel, the server's onboarding among it | [Role object](https://discord.com/developers/docs/topics/permissions#role-object); [Permission hierarchy](https://discord.com/developers/docs/topics/permissions#permission-hierarchy); [Permission overwrites](https://discord.com/developers/docs/topics/permissions#permission-overwrites); [Guild onboarding](https://discord.com/developers/docs/resources/guild#guild-onboarding-object) |
+| Matrix | a room's power levels, its creators' power from room version 12 on, its join rules and its history's visibility, each with what holds where it was never set | [Get state](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidstateeventtypestatekey); [m.room.power_levels](https://spec.matrix.org/latest/client-server-api/#mroompower_levels); [m.room.create](https://spec.matrix.org/latest/client-server-api/#mroomcreate); [Room version 12](https://spec.matrix.org/latest/rooms/v12/); [m.room.join_rules](https://spec.matrix.org/latest/client-server-api/#mroomjoin_rules); [History visibility](https://spec.matrix.org/latest/client-server-api/#room-history-visibility) |
+| Mastodon | whether an account approves its followers, and what a server allows of a status | [Account](https://docs.joinmastodon.org/entities/Account/#locked); [instance](https://docs.joinmastodon.org/methods/instance/#v2) |
 | Slack | a post's answer, which repeats the message, longer than is read, and the channel it names | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
 | Slack | the app a bot belongs to, a page of history read for one app, and a token of no bot that names its scopes | [bots.info](https://docs.slack.dev/reference/methods/bots.info/); [auth.test](https://docs.slack.dev/reference/methods/auth.test/) |
 | Slack | a button's value of any text, 2000 characters at most, and the dialog that confirms it: 100 characters of a title, 300 of a text, 30 of each label | [Button element](https://docs.slack.dev/reference/block-kit/block-elements/button-element/); [Confirmation dialog object](https://docs.slack.dev/reference/block-kit/composition-objects/confirmation-dialog-object/) |

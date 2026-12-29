@@ -220,7 +220,13 @@ others are in [L2 engines](l2.md).
   Slack line with HTML is refused, as neither shows any.
 - A Discord application's commands typed as text are registered over all
   it had, in one server or in every one; a server's roles are given,
-  taken, listed and made.
+  taken, listed and made. A role says what it grants, its position, and
+  whether anyone may mention it and an integration manages it; a list with
+  one that does not say all of it is refused, never read without it.
+- `standing` asks where a Discord bot stands in a server: whether it owns
+  it, what it holds across it, and its highest role's position. `gives`
+  says whether it may give a role: with Manage Roles, one strictly below
+  its highest, or as the owner; never `@everyone` or a managed role.
 - A post carries a marker where its target reads its history back: in a
   Slack message's metadata, a Matrix event's content, or as the fragment
   of a Discord bot's or a Mastodon post's link, under a name the
@@ -260,6 +266,26 @@ others are in [L2 engines](l2.md).
   resolved from the server's roles and the channel's overwrites in the
   order Discord's permissions page gives; a bot timed out keeps only
   seeing the channel and reading its history until the timeout is over.
+- `viewers` asks who may view a Discord channel: its overwrites, its
+  server's roles and owner, and its server's onboarding. It names whether
+  `@everyone` may, each role that lets in a member who holds it alone, and
+  each member let in by an overwrite of their own. It says too whether the
+  onboarding shows the channel or gives one of those roles, and whether it
+  is on. An answer that does not say all of it is refused.
+- What a Matrix room's state says is read before a post, each event asked
+  apart: `power_levels`, `join_rules` and `history_visibility`. A state
+  never set is what the specification says it then is, and one that is not
+  read whole is refused. `in_room` asks another room of the same target.
+- A `RoomAct` takes the level its event or the act names, and a level is a
+  whole number or its text. From room version 12 on, whoever made the room
+  has power above every level, so the room's first event is read with its
+  levels.
+- A restricted room names the rooms whose members it lets in, and says
+  where it has a condition that is not read.
+- A Mastodon account says whether it is `locked`, approving each follower,
+  and its server what it allows of a status (`status_limits`): the most
+  characters, and what a web address counts as. A post is held to them
+  where the caller sets them.
 - What a chat sends in is read by an `Inbox` once `webhook` has vouched
   for the delivery, so nothing a forged one says is believed: a Slack,
   Discord or Matrix delivery verified under the scheme the inbox names,
@@ -303,7 +329,10 @@ others are in [L2 engines](l2.md).
   line and one action's id on each message, which a reply to it presses.
 - Where no homeserver pushes to an application service, a Matrix room is
   read through the bot's own sync; the first sync gives no command, as
-  each message it carries was given before anything listened.
+  each message it carries was given before anything listened. A `Syncing`
+  says since when, how long it waits, 30 seconds at most, and how many of
+  a room's messages it asks for: 20, or 1 to 100 as the caller sets. The
+  bytes read of an answer grow with what is asked past 20.
 - A Matrix bot may sync every room it is joined to, and each command
   says the room it was given in. Its first sync asks for no message. Its
   inbox knows its user by id, or by the localpart an application service
@@ -314,13 +343,16 @@ others are in [L2 engines](l2.md).
 - A Matrix answer may be parts already written, each a body with its
   HTML beside it, sent where an answer in Markdown goes and under its
   transaction ids, to a reply read or made of the room, event and thread
-  kept. Each part is held to a message's bound, and an answer to five
-  parts.
+  kept. Each part is held to a message's bound.
+- An answer is of five messages at most, or as many as `answer_parts` of
+  the target's `Limits` sets, up to 50. Slack's response URL takes five
+  whatever is set.
 - A command given in reply to a Matrix bot's answer presses the action
   that answer carries, once the answer is read back from the room. It is
   believed only where the inbox's own user sent it, by its whole id; one
   gone, redacted, another's or without an action presses nothing. Which
-  words press is the caller's to say.
+  words press is the caller's to say. A `Pressing` is made of the command
+  read, or of the reply, the answer and the member the caller kept.
 - The id read back is held to what a button may be given there, by the
   one rule: every id a Matrix answer carries presses, and a member that
   is no such id presses nothing.
