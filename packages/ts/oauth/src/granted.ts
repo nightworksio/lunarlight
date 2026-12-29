@@ -1,6 +1,7 @@
 // What an access token says, once what checked it took it: who it is of, what it may do, and until
 // when.
 
+import { wholeSecond } from '@nightworksio/lunarlight-clock';
 import { LATEST_TIMESTAMP } from '@nightworksio/lunarlight-http';
 import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json';
 import { inspectedAs, redaction } from '@nightworksio/lunarlight-secret';
@@ -152,7 +153,7 @@ export class AccessToken {
      * @internal
      */
     timely(now: number, leeway: number): void {
-        const second = Math.floor(now / 1000);
+        const second = wholeSecond(now);
         if (this.expires !== undefined && second >= secondOf(this.expires) + leeway) {
             throw new Refused('expired');
         }
