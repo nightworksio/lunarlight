@@ -119,6 +119,11 @@ describe('files on a branch', () => {
         expect(step.act === 'done' ? step.found?.content() : undefined).toEqual(
             new Uint8Array([0xff, 0]),
         );
+        // Started again, it reads the same file, at the same path.
+        flow.start();
+        flow.answer(response(200, '{"type":"file","sha":"s","size":2,"content":""}'));
+        const again = flow.answer(response(200, new Uint8Array([0xff, 0])));
+        expect(again.act === 'done' ? again.found?.path() : undefined).toBe('a');
     });
 
     test('GitHub compares each file at the head by its type and sha', () => {
