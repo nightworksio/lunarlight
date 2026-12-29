@@ -11,7 +11,10 @@
 #   vet         go vet over every package.
 #   staticcheck staticcheck, at the version .github/tools.json pins.
 #   vectors     every package's tests, which answer the vectors of each
-#               component and show that nothing prints a secret.
+#               component and show that nothing prints a secret, under the
+#               race detector, since the engine is used from several
+#               goroutines at once; it takes cgo where Go's race runtime
+#               does.
 #   cross       builds every package for each GOOS and GOARCH Go knows,
 #               with cgo off: the engine is Go and WebAssembly alone.
 #   module <dir> writes the module as it is published into <dir>: the
@@ -99,7 +102,7 @@ step() {
     vectors)
       held
       built
-      (cd "$module" && go test -count=1 ./...)
+      (cd "$module" && CGO_ENABLED=1 go test -race -count=1 ./...)
       ;;
     cross)
       held
