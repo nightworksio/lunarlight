@@ -1,5 +1,7 @@
 //! A file as its forge reads it, and the owners of a path.
 
+use std::collections::BTreeSet;
+
 use lunarlight_glob::Glob;
 use regex::RegexSet;
 
@@ -165,9 +167,12 @@ impl<'file> Ownership<'file> {
     /// them.
     #[must_use]
     pub fn owners(&self) -> Vec<&'file Owner> {
+        // A set beside the list, as on Forgejo a file anyone who can push
+        // writes may put many thousands of owners behind one path.
+        let mut seen: BTreeSet<&Owner> = BTreeSet::new();
         let mut owners: Vec<&Owner> = Vec::new();
         for owner in self.rules.iter().flat_map(|rule| &rule.owners) {
-            if !owners.contains(&owner) {
+            if seen.insert(owner) {
                 owners.push(owner);
             }
         }
