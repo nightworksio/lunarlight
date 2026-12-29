@@ -21,9 +21,10 @@ function costly({ input }: Vector): boolean {
 /** The directories of vectors/glob/, each the vectors of a test of its own. */
 const DIRECTORIES = [...new Set(all.map(({ path }) => path.slice(0, path.indexOf('/'))))];
 
-test('the vectors of match/, characters/, overlap/, below/, kept/, captures/, fill/ and word/ are read', () => {
+test('the vectors of match/, characters/, overlap/, begins/, below/, kept/, captures/, fill/ and word/ are read', () => {
     expect(all.length).toBeGreaterThanOrEqual(170);
     expect([...DIRECTORIES].sort()).toEqual([
+        'begins',
         'below',
         'captures',
         'characters',

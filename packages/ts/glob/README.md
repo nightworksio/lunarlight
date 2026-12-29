@@ -34,15 +34,19 @@ path's.
 - `Glob.new` reads a path glob, and `Glob.with` a glob as its `Options`
   say: whether `**` crosses directories, whether the glob is kept below
   its root, whether it reads classes (`[a-z]`), escapes (`\*`) and named
-  slots (`{locale}`), whether a class written wrongly, or a slot of a
-  form other than `word`, is refused, and whether it is read over a
-  name, in which `/` is a character like any other. `Limits` bound how
-  long a glob may be, how long two may be that are compared, and how
-  much of a path a slot takes, each in bytes of UTF-8.
+  slots (`{locale}`), whether `?` is a wildcard, whether a class written
+  wrongly, or a slot of a form other than `word`, is refused, and
+  whether it is read over a name, in which `/` is a character like any
+  other. `Limits` bound how long a glob may be, how long two may be that
+  are compared, and how much of a path a slot takes, each in bytes of
+  UTF-8.
 - `matches` says whether a whole path matches, `base` and `depth` where
   a walk that looks for its paths starts and stops, `isLiteral` and
   `literalCharacters` how narrow a glob is, and `overlaps` whether one
   path matches two globs, worked out exactly up to a bound.
+- `couldMatch` says whether some path that begins as a text does could
+  match, so that a walk passes over a directory that leads to none:
+  `src/**/*.rs` could match past `src/glob/`, and not past `tests/`.
 - `captures` says what each wildcard took of a path it matches, each
   taking as little as the rest of the glob lets it, the first first, and
   `capturesWith` holds each named slot to a predicate the caller gives,

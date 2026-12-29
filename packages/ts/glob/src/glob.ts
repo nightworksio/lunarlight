@@ -147,7 +147,7 @@ function stepOf(
     if (written === STAR) {
         return [STAR_TOKEN, on];
     }
-    if (written === ONE) {
+    if (written === ONE && settings.questions) {
         return [ONE_TOKEN, on];
     }
     if (written === ESCAPE && settings.escapes) {
@@ -201,6 +201,15 @@ function spelt(tokens: readonly Token[]): string[] {
  * as a place on that drive whatever follows.
  */
 const DRIVE = /^[A-Za-z]:/u;
+
+/** `text` without the dots it ends with. */
+function undotted(text: string): string {
+    let end = text.length;
+    while (text[end - 1] === '.') {
+        end -= 1;
+    }
+    return text.slice(0, end);
+}
 
 /** Why `path`, read from a directory, does not stay below it, or nothing where it does. */
 function leaves(path: string): 'absolute' | 'backslash' | 'parent' | undefined {
@@ -467,12 +476,38 @@ export class Glob {
     }
 
     /**
+     * Whether some path that begins with `beginning` could match, that text itself among them: what
+     * is left to write may still bring it there. A walk of a directory asks it of each directory
+     * with a `/` after it, and passes over one that leads to no path the glob matches; and a caller
+     * that knows a name and not yet its version asks it of `name@`.
+     *
+     * It takes the time a match takes. It judges by what the glob's wildcards and classes take, and
+     * errs towards saying that one could: a named slot is a `*`, whatever a predicate would refuse
+     * and however long its text, and so is a word, whatever follows it. A confined glob matches
+     * nothing that begins outside its root: with `/`, a `\`, a drive, or a segment `..` with a `/`
+     * after it, as a `..` that ends the text may yet be the beginning of a name.
+     */
+    couldMatch(beginning: string): boolean {
+        const { tokens, segments, confined } = this.#read;
+        // The last segment is not whole yet, so the dots it ends with say nothing.
+        if (confined && leaves(undotted(beginning)) !== undefined) {
+            return false;
+        }
+        // No path goes past a class that takes no character at all, such as `[z-a]`, and nothing
+        // leaps over a class, so a glob that holds one matches nothing, whatever a path begins with.
+        const blocked = tokens.some(
+            (token) => token.kind === 'class' && token.class.set(segments).length === 0,
+        );
+        return !blocked && this.#reached(beginning)[0].includes(1);
+    }
+
+    /**
      * Whether the whole of `path` matches, and how many steps the walk took to say so: each
      * character it read, and each place it reached, as many times as it was, every slot's text
      * accepted.
      */
     #walked(path: string): readonly [boolean, number] {
-        const { tokens, segments, confined } = this.#read;
+        const { tokens, confined } = this.#read;
         if (confined && leaves(path) !== undefined) {
             return [false, 0];
         }
@@ -481,22 +516,32 @@ export class Glob {
         if (tokens.some((token) => token.kind === 'slot' || token.kind === 'word')) {
             return walked(this.#read, wellFormed(path));
         }
-        // Every place in the glob the path so far can have reached. The place past the last token is
-        // the end.
+        const [reached, steps] = this.#reached(path);
+        return [reached[tokens.length] === 1, steps];
+    }
+
+    /**
+     * Every place in the glob that a path which begins with `text` can have reached once `text` is
+     * read, the place past the last token being the end, none where no path that begins so matches;
+     * and how many steps the walk took. A slot and a word are walked as a star is, whatever bounds
+     * them.
+     */
+    #reached(text: string): readonly [Uint8Array, number] {
+        const { tokens, segments } = this.#read;
         let steps = 0;
         let reached = new Uint8Array(tokens.length + 1);
         let next = new Uint8Array(tokens.length + 1);
         reached[0] = 1;
         skipEmpty(tokens, reached);
-        for (const character of wellFormed(path)) {
+        for (const character of wellFormed(text)) {
             steps += 1 + advance(tokens, segments, character, reached, next);
-            // A path that leaves the glob reaches nothing more, and the rest of it is not read.
-            if (!next.includes(1)) {
-                return [false, steps];
-            }
             [reached, next] = [next, reached];
+            // A path that leaves the glob reaches nothing more, and the rest of it is not read.
+            if (!reached.includes(1)) {
+                break;
+            }
         }
-        return [reached[tokens.length] === 1, steps];
+        return [reached, steps];
     }
 
     /**
@@ -592,7 +637,6 @@ function advance(
             continue;
         }
         steps += 1;
-        // A glob with a slot or a word is walked as it is captured, so neither is met here.
         if (token.kind === 'rest' || (within && isRun(token))) {
             next[at] = 1;
         }
@@ -611,9 +655,7 @@ function advance(
 
 /**
  * Adds to `reached` every place past a token that may take nothing. Each such token leads only to
- * places after it, so one pass from the first place to the last finds them all. Only `matches`
- * walks a glob this way, and never one with a slot or a word, which it walks as `captures` does:
- * the word `isRun` takes, which may not take nothing, is never met here.
+ * places after it, so one pass from the first place to the last finds them all.
  */
 function skipEmpty(tokens: readonly Token[], reached: Uint8Array): void {
     for (const [at, token] of tokens.entries()) {

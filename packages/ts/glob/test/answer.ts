@@ -22,6 +22,7 @@ const READ = [
     'deep',
     'confined',
     'classes',
+    'questions',
     'escapes',
     'segments',
     'strict',
@@ -73,6 +74,7 @@ function options(input: Fields): Options {
         .deep(flag(input['deep'], true))
         .confined(flag(input['confined'], false))
         .classes(flag(input['classes'], false))
+        .questions(flag(input['questions'], true))
         .escapes(flag(input['escapes'], false))
         .segments(flag(input['segments'], true))
         .strict(flag(input['strict'], false))
@@ -179,6 +181,10 @@ export function answer(input: Fields): unknown {
                 literal: read.isLiteral(),
                 matched: list(rest['paths']).filter((path) => read.matches(text(path))),
             };
+        }
+        case 'begins': {
+            const read = glob(fields(rest, [...READ, 'texts']));
+            return list(rest['texts']).filter((beginning) => read.couldMatch(text(beginning)));
         }
         case 'characters':
             return glob(fields(rest, READ)).literalCharacters();

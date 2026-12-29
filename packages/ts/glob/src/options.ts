@@ -104,6 +104,7 @@ export interface Settings {
     readonly confined: boolean;
     readonly segments: boolean;
     readonly classes: boolean;
+    readonly questions: boolean;
     readonly strict: boolean;
     readonly escapes: boolean;
     readonly slots: boolean;
@@ -116,6 +117,7 @@ const PATHS: Settings = {
     confined: false,
     segments: true,
     classes: false,
+    questions: true,
     strict: false,
     escapes: false,
     slots: false,
@@ -193,6 +195,15 @@ export class Options {
      */
     classes(classes: boolean): Options {
         return this.#with({ classes });
+    }
+
+    /**
+     * Whether `?` stands for any one character of a segment, or for itself: a glob over addresses,
+     * in which `?` begins a query, or of a format whose one wildcard is `*`, such as GitHub's lists
+     * of the actions a repository may run, has no such wildcard. On by default.
+     */
+    questions(questions: boolean): Options {
+        return this.#with({ questions });
     }
 
     /**

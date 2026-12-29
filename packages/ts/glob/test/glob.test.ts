@@ -832,6 +832,7 @@ test('options are made anew by each change, and the defaults read a path glob', 
         confined: false,
         segments: true,
         classes: false,
+        questions: true,
         strict: false,
         escapes: false,
         slots: false,
@@ -843,6 +844,7 @@ test('options are made anew by each change, and the defaults read a path glob', 
         .confined(true)
         .segments(false)
         .classes(true)
+        .questions(false)
         .strict(true)
         .escapes(true)
         .slots(true)
@@ -852,6 +854,7 @@ test('options are made anew by each change, and the defaults read a path glob', 
         confined: true,
         segments: false,
         classes: true,
+        questions: false,
         strict: true,
         escapes: true,
         slots: true,
