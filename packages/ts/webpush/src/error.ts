@@ -7,6 +7,7 @@ import {
     type Message,
     type Sentence,
     kindsOf,
+    joined,
     messageOf,
     saysOf,
 } from '@nightworksio/lunarlight-said';
@@ -90,7 +91,7 @@ export class WebPushError extends KindedError<Kind> implements Explain {
     ) {
         const cause = refusal.key ?? refusal.crypto;
         const what = SAID[kind]();
-        const message = cause === undefined ? what : messages.because(what, messageOf(cause));
+        const message = cause === undefined ? what : joined.because(what, messageOf(cause));
         super(kind, message, { cause });
         this.key = refusal.key;
         this.crypto = refusal.crypto;
