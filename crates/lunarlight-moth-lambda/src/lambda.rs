@@ -5,13 +5,12 @@
 use std::fmt;
 use std::sync::Arc;
 
-use http::header::{HeaderName, HeaderValue};
-use http::{Method, Uri};
 use lunarlight_aws::lambda::RequestPayload;
 use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_http::{Http, Response};
-use lunarlight_moth::{App, JobError, Peer, Runs, StartError, Unserved};
+use lunarlight_moth::handover::{Received, Target, TrustedHeaders};
+use lunarlight_moth::{App, JobError, Runs, StartError, Unserved};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 
@@ -266,27 +265,36 @@ impl<C: Send + Sync + 'static> Serve for Answering<C> {
 
 /// `request` as the `http` crate holds one: its method, a target of its
 /// path and its query, its headers in their order, each value that is a
-/// secret marked sensitive, its body, and beside it the [`Peer`] of the
-/// address Lambda says it came from, for the application's rate limits.
+/// secret marked sensitive, its body, and the client at the address Lambda
+/// says it came from, for the application's rate limits.
 /// Nothing where the `http` crate takes no part of it.
+///
+/// That address is of Lambda's event and no header's, so no header's word is
+/// taken.
 fn incoming(request: &RequestPayload) -> Option<http::Request<Vec<u8>>> {
-    let target = match request.query() {
+    let path = match request.query() {
         Some(query) => format!("{}?{query}", request.path()),
         None => request.path().to_owned(),
     };
-    let mut incoming = http::Request::new(request.body().to_vec());
-    *incoming.method_mut() = Method::from_bytes(request.method().as_bytes()).ok()?;
-    *incoming.uri_mut() = Uri::try_from(target).ok()?;
+    let target = Target::Parts {
+        scheme: None,
+        authority: None,
+        path_and_query: Some(path),
+    };
+    let mut received = Received::of(request.method(), target);
     for (name, value) in request.headers() {
-        let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
-        let mut held = HeaderValue::from_bytes(value.expose().as_bytes()).ok()?;
-        held.set_sensitive(value.holds_secret());
-        incoming.headers_mut().append(name, held);
+        let text = value.expose();
+        received = if value.holds_secret() {
+            received.secret_field(name, text.as_bytes())
+        } else {
+            received.field(name, text.as_bytes())
+        };
     }
     if let Some(address) = request.source_ip() {
-        incoming.extensions_mut().insert(Peer::new(address));
+        received = received.client_at(address);
     }
-    Some(incoming)
+    let head = received.head(&TrustedHeaders::none()).ok()?;
+    Some(http::Request::from_parts(head, request.body().to_vec()))
 }
 
 /// What a function does with each event that is no HTTP request: a batch

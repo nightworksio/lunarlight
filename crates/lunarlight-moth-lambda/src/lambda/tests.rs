@@ -2,7 +2,7 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use http::HeaderMap;
+use http::{HeaderMap, Method, Uri};
 use jiff::tz::TimeZone;
 use lunarlight_aws_lambda::{RequestId, Stopped, step};
 use lunarlight_clock::SystemClock;
@@ -11,7 +11,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_egress::{Egress, Policy};
 use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
-use lunarlight_moth::{Fired, Text};
+use lunarlight_moth::{Fired, Peer, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_moth_webhook::{AppWebhooks as _, JOB, Sending};
@@ -96,7 +96,7 @@ fn fired(rule: &str) -> String {
 /// A request of payload 2.0 to `path`, with `query`, by `method`.
 fn request(method: &str, path: &str, query: &str) -> String {
     format!(
-        r#"{{"version":"2.0","routeKey":"$default","rawPath":"{path}","rawQueryString":"{query}","cookies":["a=1","b=2"],"headers":{{"authorization":"Bearer t0ken","x-trace":"on"}},"requestContext":{{"http":{{"method":"{method}","path":"{path}","sourceIp":"192.0.2.1"}},"requestId":"r"}},"body":"hi there","isBase64Encoded":false}}"#
+        r#"{{"version":"2.0","routeKey":"$default","rawPath":"{path}","rawQueryString":"{query}","cookies":["a=1","b=2"],"headers":{{"authorization":"Bearer t0ken","date":"today","x-trace":"on"}},"requestContext":{{"http":{{"method":"{method}","path":"{path}","sourceIp":"192.0.2.1"}},"requestId":"r"}},"body":"hi there","isBase64Encoded":false}}"#
     )
 }
 
@@ -124,7 +124,11 @@ fn a_request_is_turned_into_one_of_the_http_crate_and_back() {
     let headers = incoming.headers();
     assert_eq!(headers.get("x-trace").unwrap(), "on");
     assert_eq!(headers.get("cookie").unwrap(), "a=1; b=2");
-    assert!(headers.get("authorization").unwrap().is_sensitive());
+    // What `lunarlight-http` holds as a secret of a request is marked one, and
+    // a header whose grammar has no room for a credential is not.
+    let sensitive = |name| headers.get(name).unwrap().is_sensitive();
+    assert!(sensitive("authorization") && sensitive("x-trace"));
+    assert!(!sensitive("date"));
     assert_eq!(
         Peer::of(&incoming.into_parts().0).map(Peer::address),
         Some("192.0.2.1".parse().unwrap())
