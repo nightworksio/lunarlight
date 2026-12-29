@@ -81,6 +81,10 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   `^^`, and quoted where it must be. A name that is not letters, digits and
   `-`, and a raw value with a control character, are refused rather than
   written.
+- What it writes, it reads: an event with a rule and no start, or a time it
+  recurs at of another kind than its start, is refused as `recurrence`, and
+  `FREEBUSY` and a zone's `RDATE` are written at most
+  `MOST_VALUES_OF_A_PROPERTY` values to a property.
 - Every part is held in a private field, so neither a log of a calendar, a
   component, a property, an event, an alarm or a free/busy answer nor
   `JSON.stringify` shows what a value says.

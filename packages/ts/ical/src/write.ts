@@ -10,6 +10,28 @@ import { isName } from './read.ts';
 import { controlled, fold, paramWritten } from './text.ts';
 import type { Component, Property } from './tree.ts';
 
+/**
+ * The most values a written `FREEBUSY`, or a zone's `RDATE`, holds; a longer list is written as
+ * several properties of the same name, which a reader joins. Fifty of the longest value either list
+ * holds, a `FREEBUSY` period of two moments in UTC, 33 bytes and a comma, make a line of under 2 KiB
+ * with its name and parameter, far inside the 256 KiB a reader reads by default and inside the few
+ * KiB a stricter one may set; and the most bytes read of a file, 16 MiB, then hold some ten
+ * thousand such properties, far inside the 200,000 a reader reads.
+ */
+export const MOST_VALUES_OF_A_PROPERTY = 50;
+
+/**
+ * `values` as the values of properties of one name: joined by commas, at most
+ * {@link MOST_VALUES_OF_A_PROPERTY} to a property, in order, and none where there are none.
+ */
+export function listed(values: readonly string[]): string[] {
+    const lists: string[] = [];
+    for (let first = 0; first < values.length; first += MOST_VALUES_OF_A_PROPERTY) {
+        lists.push(values.slice(first, first + MOST_VALUES_OF_A_PROPERTY).join(','));
+    }
+    return lists;
+}
+
 /** `name`, where it is letters, digits and `-`. */
 function checked(name: string): string {
     if (!isName(name)) {

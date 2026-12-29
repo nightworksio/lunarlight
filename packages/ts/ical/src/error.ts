@@ -27,7 +27,8 @@ export type Reason =
     | 'zone'
     | 'year'
     | 'name'
-    | 'control';
+    | 'control'
+    | 'recurrence';
 
 /** What each reason says, without where or how much, in the order the Rust crate declares them. */
 const SAID: Readonly<Record<Reason, () => Message>> = {
@@ -51,6 +52,7 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     year: () => messages.kindYear(),
     name: () => messages.kindName(),
     control: () => messages.kindControl(),
+    recurrence: () => messages.kindRecurrence(),
 };
 
 /** Every reason, in the order the Rust crate declares them, with what it says. */

@@ -49,6 +49,7 @@ export { MOST_LINE_OCTETS, escaped, fold, unescaped } from './text.ts';
 export { Component, Param, Property } from './tree.ts';
 export { Duration, type Form, MOST_ZONE_NAME_BYTES, Period, When } from './value.ts';
 export { timeZone } from './vtimezone.ts';
+export { MOST_VALUES_OF_A_PROPERTY } from './write.ts';
 export {
     CYCLE as MOST_DAYS_EXAMINED,
     MOST_STEPS_OF_AN_EXPANSION,

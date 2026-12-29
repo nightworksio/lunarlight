@@ -8,6 +8,7 @@ import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';
 import { Period, readWhen, writtenUtc } from './value.ts';
 import { DAY } from './walk.ts';
+import { listed } from './write.ts';
 
 /** The name of a free/busy component. */
 export const FREE_BUSY = 'VFREEBUSY';
@@ -175,9 +176,11 @@ export class FreeBusy {
     }
 
     /**
-     * The component that writes it: `UID`, `DTSTAMP`, `DTSTART` and `DTEND` first, then one
-     * `FREEBUSY` for each type of stretch it has, in the order of {@link BUSY_TYPES}, then every
-     * other property and every component it holds.
+     * The component that writes it: `UID`, `DTSTAMP`, `DTSTART` and `DTEND` first, then the
+     * `FREEBUSY` of each type of stretch it has, in the order of {@link BUSY_TYPES}, then every
+     * other property and every component it holds. A type's stretches are written at most
+     * `MOST_VALUES_OF_A_PROPERTY` to a `FREEBUSY`, so that no line passes the one a reader
+     * reads.
      *
      * @throws {IcalError} `year` where a time is outside the years 0 to 9999
      */
@@ -204,10 +207,8 @@ export class FreeBusy {
             const written = periods
                 .filter((period) => period.kind === kind)
                 .map((period) => `${moment(dateAt(period.from))}/${moment(dateAt(period.until))}`);
-            if (written.length > 0) {
-                properties.push(
-                    Property.raw('FREEBUSY', written.join(',')).withParam('FBTYPE', [kind]),
-                );
+            for (const list of listed(written)) {
+                properties.push(Property.raw('FREEBUSY', list).withParam('FBTYPE', [kind]));
             }
         }
         return new Component(

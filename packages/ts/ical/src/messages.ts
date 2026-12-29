@@ -105,6 +105,11 @@ export function kindControl(): said.Message {
     return new said.Message('ical.kind.control', 'a value holds a control character');
 }
 
+/** It is said of an event in a calendar that happens more than once. */
+export function kindRecurrence(): said.Message {
+    return new said.Message('ical.kind.recurrence', 'the times an event recurs at do not fit its start');
+}
+
 /** What is one of the messages under `kind`. The number is the most that is read. */
 export function partBytes(what: said.Message, most: number | bigint): said.Message {
     const given = [

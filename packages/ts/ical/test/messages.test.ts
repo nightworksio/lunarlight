@@ -55,6 +55,12 @@ test.each([
     [messages.kindName(), 'a name is not letters, digits and -', 'ical.kind.name', {}],
     [messages.kindControl(), 'a value holds a control character', 'ical.kind.control', {}],
     [
+        messages.kindRecurrence(),
+        'the times an event recurs at do not fit its start',
+        'ical.kind.recurrence',
+        {},
+    ],
+    [
         messages.partBytes(within, 1),
         'within, which is 1 byte',
         'ical.part.bytes',

@@ -9,6 +9,7 @@ import {
     Component,
     Duration,
     Event,
+    FreeBusy,
     IcalError,
     KINDS,
     Limits,
@@ -26,9 +27,11 @@ import {
     MOST_STEPS_OF_AN_EXPANSION,
     MOST_TIMES_OF_AN_EXPANSION,
     MOST_TIMES_OF_A_RULE,
+    MOST_VALUES_OF_A_PROPERTY,
     MOST_ZONE_NAME_BYTES,
     Period,
     Property,
+    Rule,
     When,
     fold,
     says,
@@ -66,6 +69,7 @@ test('the bounds and each kind are the crate tables', () => {
         MOST_STEPS_OF_AN_EXPANSION,
         MOST_TIMES_OF_AN_EXPANSION,
         MOST_TIMES_OF_A_RULE,
+        MOST_VALUES_OF_A_PROPERTY,
         MOST_ZONE_NAME_BYTES,
     });
     expect(KINDS).toEqual(kinds);
@@ -210,10 +214,91 @@ test('a time past four digits of years is refused when written', () => {
         Event.new('u', new Date('+010000-01-01T00:00:00Z')),
         Event.new('u', NOW).withRecurrenceId(When.date(-1, 1, 1)),
         Event.new('u', NOW).withRdate(When.date(-1, 1, 1)),
-        Event.new('u', NOW).withRdate(Period.ending(When.date(-1, 1, 1), When.date(2026, 1, 1))),
+        Event.new('u', NOW)
+            .withStart(When.floating(2026, 1, 1, 0, 0, 0))
+            .withRdate(Period.ending(When.date(-1, 1, 1), When.date(2026, 1, 1))),
         Event.new('u', NOW).withExdate(When.date(-1, 1, 1)),
     ]) {
         expect(refused(() => event.toComponent())).toEqual(['year', undefined]);
+    }
+});
+
+test('what its reader refuses of a recurrence is refused when written', () => {
+    const day = When.date(2026, 1, 5);
+    const time = When.floating(2026, 1, 5, 9, 0, 0);
+    const hour = Period.lasting(time, new Duration(false, 0, 60));
+    const event = (): Event => Event.new('u', NOW);
+    const rule = (text: string): Rule => Rule.parse(text);
+    for (const unfit of [
+        event().withRule(rule('FREQ=DAILY')),
+        event().withStart(day).withRule(rule('FREQ=HOURLY')),
+        event().withStart(day).withRule(rule('FREQ=DAILY;BYHOUR=9')),
+        event().withStart(day).withRule(rule('FREQ=DAILY;BYMINUTE=9')),
+        event().withStart(day).withRule(rule('FREQ=DAILY;BYSECOND=9')),
+        event().withStart(day).withRdate(time),
+        event().withStart(time).withRdate(day),
+        event().withStart(day).withRdate(hour),
+        event().withRdate(hour),
+        event().withStart(day).withExdate(time),
+        event().withStart(time).withExdate(day),
+        event().withStart(day).withRecurrenceId(time),
+        event().withStart(time).withRecurrenceId(day),
+        event()
+            .withStart(When.date(-1, 1, 1))
+            .withRule(rule('FREQ=HOURLY')),
+    ]) {
+        expect(refused(() => unfit.toComponent())).toEqual(['recurrence', undefined]);
+        expect(refused(() => Calendar.new('p').withEvent(unfit))).toEqual([
+            'recurrence',
+            undefined,
+        ]);
+    }
+    for (const fits of [
+        event()
+            .withStart(day)
+            .withRule(rule('FREQ=DAILY'))
+            .withRdate(day)
+            .withExdate(day)
+            .withRecurrenceId(day),
+        event()
+            .withStart(time)
+            .withRule(rule('FREQ=HOURLY;BYHOUR=9;BYMINUTE=0;BYSECOND=0'))
+            .withRdate(time)
+            .withRdate(hour)
+            .withExdate(time)
+            .withRecurrenceId(time),
+        event().withRdate(day).withExdate(time),
+    ]) {
+        const read = Event.read(fits.toComponent());
+        expect([read.rules().length, read.rdates().length, read.exdates().length]).toEqual([
+            fits.rules().length,
+            fits.rdates().length,
+            fits.exdates().length,
+        ]);
+    }
+});
+
+test('a list of many values is written as several properties of a bounded number', () => {
+    const from = BigInt(NOW.getTime()) * 1_000_000n;
+    const hour = 3_600_000_000_000n;
+    const hours = (count: number): FreeBusy => {
+        let answer = FreeBusy.new('u', NOW);
+        for (let each = 0n; each < BigInt(count); each += 1n) {
+            const start = from + 2n * hour * each;
+            answer = answer.withPeriod({ kind: 'BUSY', from: start, until: start + hour });
+        }
+        return answer;
+    };
+    for (const [count, lists] of [
+        [MOST_VALUES_OF_A_PROPERTY, [MOST_VALUES_OF_A_PROPERTY]],
+        [MOST_VALUES_OF_A_PROPERTY + 1, [MOST_VALUES_OF_A_PROPERTY, 1]],
+    ] as const) {
+        const answer = hours(count);
+        const component = answer.toComponent();
+        expect(
+            component.findAll('FREEBUSY').map((property) => property.value().split(',').length),
+        ).toEqual(lists);
+        expect(FreeBusy.read(component).periods()).toEqual(answer.periods());
     }
 });
 

@@ -206,7 +206,10 @@ export class Event {
             reading.take(property);
         }
         const { start, end, duration, rules, rdates, exdates, recurrenceId } = reading;
-        recurrenceFits(component, start, rules, rdates, exdates, recurrenceId?.[0]);
+        const unfit = unfitRecurrence(start, rules, rdates, exdates, recurrenceId?.[0]);
+        if (unfit !== undefined) {
+            throw new IcalError('value', component.find(unfit)?.line());
+        }
         if (end !== undefined && duration !== undefined) {
             const lines = [...component.findAll('DTEND'), ...component.findAll('DURATION')]
                 .map((property) => property.line())
@@ -243,9 +246,23 @@ export class Event {
      * The component that writes it: its identity, its times and what it says first, in that order,
      * then every other property, its alarms, and every other component it holds.
      *
-     * @throws {IcalError} `year` where a time, its alarms' among them, is outside the years 0 to 9999
+     * @throws {IcalError} `recurrence` where it has a rule but no start, or a rule, an `RDATE`, an
+     *   `EXDATE` or a `RECURRENCE-ID` not of its start's kind, which {@link Event.read} refuses; and
+     *   `year` where a time, its alarms' among them, is outside the years 0 to 9999
      */
     toComponent(): Component {
+        const { start, recurrenceId } = this.#parts;
+        if (
+            unfitRecurrence(
+                start,
+                this.rules(),
+                this.rdates(),
+                this.exdates(),
+                recurrenceId?.[0],
+            ) !== undefined
+        ) {
+            throw new IcalError('recurrence');
+        }
         return new Component(
             EVENT,
             [...this.#heading(), ...this.#timing(), ...this.#saying(), ...this.#parts.extra],
@@ -431,24 +448,19 @@ export class Event {
 }
 
 /**
- * Refuses the times an event recurs by where they are not of its start's kind, a day or a
- * date-time, as RFC 5545 asks: a rule needs a start, and a rule of a day's event names no time of
- * day. Each refusal is on the first line of the property it is about.
- *
- * @throws {IcalError} `value`
+ * The name of the first of the properties an event recurs by that is not of its start's kind, a day
+ * or a date-time, as RFC 5545 asks: a day it is not on, or a time on a day that has none, would be a
+ * guess. A rule needs a start, and a rule of a day's event names no time of day. Reading and writing
+ * ask the same, so an event written is one read.
  */
-function recurrenceFits(
-    component: Component,
+function unfitRecurrence(
     start: When | undefined,
     rules: readonly Rule[],
     rdates: readonly Rdate[],
     exdates: readonly When[],
     recurrenceId: When | undefined,
-): void {
+): string | undefined {
     const date = start === undefined ? undefined : start.form === 'date';
-    const refuse = (name: string): never => {
-        throw new IcalError('value', component.find(name)?.line());
-    };
     const ruleFits = (rule: Rule): boolean =>
         date === false ||
         (date === true &&
@@ -456,17 +468,18 @@ function recurrenceFits(
             [...rule.hours, ...rule.minutes, ...rule.seconds].length === 0);
     const fits = (when: When): boolean => date === undefined || (when.form === 'date') === date;
     if (!rules.every(ruleFits)) {
-        refuse('RRULE');
+        return 'RRULE';
     }
     if (!rdates.every((rdate) => (rdate instanceof When ? fits(rdate) : date === false))) {
-        refuse('RDATE');
+        return 'RDATE';
     }
     if (!exdates.every(fits)) {
-        refuse('EXDATE');
+        return 'EXDATE';
     }
     if (recurrenceId !== undefined && !fits(recurrenceId)) {
-        refuse('RECURRENCE-ID');
+        return 'RECURRENCE-ID';
     }
+    return undefined;
 }
 
 /** Refuses a time to be written outside the years 0 to 9999. */
