@@ -1,6 +1,17 @@
 import { describe, expect, test } from 'vitest';
 
-import { added, afterLine, alike, lineEnd } from '../src/edit.ts';
+import {
+    added,
+    afterLine,
+    alike,
+    but,
+    checked,
+    documented,
+    eventsOf,
+    holds,
+    keyed,
+    lineEnd,
+} from '../src/edit.ts';
 import { Limits, Options, put, read, type Scalar, set, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
 
@@ -496,4 +507,110 @@ test('keys added are written only until the text passes its bytes', () => {
         );
     expect(written(5)).toBe('x: 1\na:\n');
     expect(written(8)).toBe('x: 1\na:\n  b:\n');
+});
+
+describe('a written text is held to the old one event for event', () => {
+    const events = (text: string) => eventsOf(Array.from(text));
+    const between = (text: string, from: number, to: number) => events(text).slice(from, to);
+
+    test('but for what an edit writes', () => {
+        const old = events('a: 1\nb: 2\n');
+        const one = (text: string, from: number, to: number, value: bigint) =>
+            but(old, events(text), from, to, (fresh) => holds(fresh, value, 'core'));
+        // Of `a`'s value, the fifth event.
+        expect(one('a: 3\nb: 2\n', 4, 5, 3n)).toBe(true);
+        expect(one('a: 3\nb: 2\n', 4, 5, 4n)).toBe(false);
+        expect(one('a: 3\nb: 4\n', 4, 5, 3n)).toBe(false);
+        expect(one('x: 3\nb: 2\n', 4, 5, 3n)).toBe(false);
+        expect(one('a: 3\n', 4, 5, 3n)).toBe(false);
+        expect(but(old, events(''), 4, 5, () => true)).toBe(false);
+        expect(but(old, events('a: 1\nb: 2\n'), 4, 4, (fresh) => fresh.length === 0)).toBe(true);
+    });
+
+    test('a scalar written says its value with no anchor and no tag', () => {
+        const value = (text: string) => holds(between(text, 4, 5), 'x', 'core');
+        expect(value('a: x\n')).toBe(true);
+        expect(value("a: 'x'\n")).toBe(true);
+        expect(value('a: y\n')).toBe(false);
+        expect(value('a: &n x\n')).toBe(false);
+        expect(value('a: !t x\n')).toBe(false);
+        expect(value('a: [x]\n')).toBe(false);
+        expect(holds(between('[x, x]\n', 3, 5), 'x', 'core')).toBe(false);
+        expect(holds([], 'x', 'core')).toBe(false);
+    });
+
+    test('keys added are each a mapping within the one before', () => {
+        const keys = (text: string, to: number, path: string[], value = 1n) =>
+            keyed(between(text, 3, to), path, value, 'core');
+        expect(keys('a: 1\n', 5, ['a'])).toBe(true);
+        expect(keys("'a': 1\n", 5, ['a'])).toBe(true);
+        expect(keys('x: 1\n', 5, ['a'])).toBe(false);
+        expect(keys('a: 2\n', 5, ['a'])).toBe(false);
+        expect(keys('a: &n 1\n', 5, ['a'])).toBe(false);
+        expect(keys('&n a: 1\n', 5, ['a'])).toBe(false);
+        expect(keys('!t a: 1\n', 5, ['a'])).toBe(false);
+        expect(keys('a: 1\nb: 2\n', 6, ['a'])).toBe(false);
+        expect(keys('a: 1\n', 4, ['a'])).toBe(false);
+        const nested = 'a:\n  b: 1\n';
+        expect(keys(nested, 8, ['a', 'b'])).toBe(true);
+        expect(keys(nested, 7, ['a', 'b'])).toBe(false);
+        expect(keys(nested, 8, ['a', 'c'])).toBe(false);
+        expect(keys(nested, 8, ['a'])).toBe(false);
+        expect(keys('a: !m\n  b: 1\n', 8, ['a', 'b'])).toBe(false);
+        expect(keys('a: &m\n  b: 1\n', 8, ['a', 'b'])).toBe(false);
+        expect(keys('a: [b, 1]\n', 8, ['a', 'b'])).toBe(false);
+        expect(keys('a:\n  b: 1\nc: 2\n', 10, ['a', 'b'])).toBe(false);
+        const deeper = 'a:\n  b:\n    c: 1\n';
+        expect(keys(deeper, 11, ['a', 'b', 'c'])).toBe(true);
+        expect(keys(deeper, 10, ['a', 'b', 'c'])).toBe(false);
+    });
+
+    test('a document added holds the keys in a mapping', () => {
+        const document = (text: string, path = ['c']) =>
+            documented(between(text, 1, -1), path, 3n, 'core');
+        expect(document('c: 3\n')).toBe(true);
+        expect(document('c: 4\n')).toBe(false);
+        expect(document('&m\nc: 3\n')).toBe(false);
+        expect(document('!m\nc: 3\n')).toBe(false);
+        expect(document('- c\n')).toBe(false);
+        expect(document('[c, 3]\n')).toBe(false);
+        expect(document('c: 3\n', ['d'])).toBe(false);
+        expect(documented([], ['c'], 3n, 'core')).toBe(false);
+    });
+
+    test('and refused as layout where the edit was asked', () => {
+        const where = (run: () => string): readonly [string, number] | string => {
+            try {
+                return run();
+            } catch (error) {
+                return error instanceof YamlError ? [error.kind, error.at] : String(error);
+            }
+        };
+        const text = Array.from('a: 1\nb: 2\n');
+        const scalar = {
+            from: 4,
+            to: 5,
+            at: 3,
+            fresh: (fresh: readonly unknown[]) => fresh.length === 1,
+        };
+        expect(where(() => checked(text, 'a: 3\nb: 2\n', scalar))).toBe('a: 3\nb: 2\n');
+        expect(where(() => checked(text, 'a: 3\nb: 4\n', scalar))).toEqual(['layout', 3]);
+        const none = Array.from('# none\n');
+        const document = {
+            from: -1,
+            to: -1,
+            at: 7,
+            fresh: (fresh: readonly unknown[]) => fresh.length > 0,
+        };
+        expect(where(() => checked(none, '# none\nc: 3\n', document))).toBe('# none\nc: 3\n');
+        expect(where(() => checked(none, '# none\n', document))).toEqual(['layout', 7]);
+    });
+});
+
+describe('set and put hand back no text that says more than the edit', () => {
+    test('a set and a put that write what they are asked are made', () => {
+        expect(set('a: 1 # one\nb: 2\n', ['a'], 3n)).toBe('a: 3 # one\nb: 2\n');
+        expect(put('a: 1\n', ['b', 'c'], 'x')).toBe('a: 1\nb:\n  c: x\n');
+        expect(put('# none\n', ['b'], 'x')).toBe('# none\nb: x\n');
+    });
 });

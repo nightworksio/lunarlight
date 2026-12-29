@@ -23,6 +23,7 @@ import {
     opensFlow,
     parsed,
     refusal,
+    said,
     scalarEnd,
     unindented,
 } from './edit.ts';
@@ -92,7 +93,7 @@ export function removeAt(
     if (shared !== undefined) {
         throw refusal('shared', list.chars, shared.start);
     }
-    const kept = said(list.events).toSpliced(item.first, item.past - item.first);
+    const kept = told(list.events).toSpliced(item.first, item.past - item.first);
     return list.written(list.without(index), kept);
 }
 
@@ -122,7 +123,7 @@ function added(
     };
     // It comes before the next item's first event, or the sequence's end.
     const place = list.items[at]?.first ?? list.end;
-    const wanted = said(list.events).toSpliced(place, 0, JSON.stringify(fresh));
+    const wanted = told(list.events).toSpliced(place, 0, JSON.stringify(fresh));
     return list.written(list.with(at, spelled), wanted);
 }
 
@@ -153,9 +154,8 @@ interface Read {
 }
 
 /** What each of `events` says, wherever it is. */
-function said(events: readonly Read[]): string[] {
-    // Every event of a kind is made with its fields in one order.
-    return events.map(({ event }) => JSON.stringify(event));
+function told(events: readonly Read[]): string[] {
+    return said(events.map(({ event }) => event));
 }
 
 /** Where what a text says ends, and the same past the blank lines a block may read as its own. */
@@ -343,11 +343,11 @@ class List {
         return refusal(reason, this.chars, this.#value.start);
     }
 
-    /** The text with `cuts` made, where it says what `wanted` does, as {@link said} has it. */
+    /** The text with `cuts` made, where it says what `wanted` does, as {@link told} has it. */
     written(cuts: readonly Cut[], wanted: readonly string[]): string {
         const text = applied(this.chars, cuts);
         const [events] = tree(Array.from(text));
-        if (JSON.stringify(said(events)) !== JSON.stringify(wanted)) {
+        if (JSON.stringify(told(events)) !== JSON.stringify(wanted)) {
             throw this.refused('layout');
         }
         read(text, this.#options);
@@ -383,9 +383,9 @@ class List {
      */
     #ends(item: Value, least: number): Reach {
         const [last, tail] = item.reach;
-        const said = Math.max(last, least);
-        const next = blanks(this.chars, said);
-        const end = this.chars[next] === ':' ? next + 1 : said;
+        const stop = Math.max(last, least);
+        const next = blanks(this.chars, stop);
+        const end = this.chars[next] === ':' ? next + 1 : stop;
         return [end, Math.max(tail, end)];
     }
 
