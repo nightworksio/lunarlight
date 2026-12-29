@@ -44,7 +44,11 @@ export class Layout {
 
     /** The space the line `at` is on starts with. */
     indent(at: number): string {
-        const start = this.lineStart(at);
+        return this.#indentOfLine(this.lineStart(at));
+    }
+
+    /** The space the line that starts at `start` starts with. */
+    #indentOfLine(start: number): string {
         let end = start;
         while (this.text[end] === ' ' || this.text[end] === '\t') {
             end += 1;
@@ -54,8 +58,13 @@ export class Layout {
 
     /** Whether nothing but space and comments is before `at` on its line. */
     heads(at: number): boolean {
+        return this.#spaceOnly(this.lineStart(at), at);
+    }
+
+    /** Whether nothing but space and comments is from `start` to `at`. */
+    #spaceOnly(start: number, at: number): boolean {
         try {
-            return this.scan.space(this.lineStart(at)) === at;
+            return this.scan.space(start) === at;
         } catch {
             return false;
         }
@@ -213,12 +222,28 @@ export class Layout {
         };
     }
 
-    /** What the first element of `array` on a line of its own is indented by, past the array's line. */
+    /**
+     * What the first element of `array` on a line of its own is indented by, past the array's line.
+     *
+     * An element heads its line only where a line ends between it and what is before it, and that
+     * line starts in the space between the two. Where none ends there, a comma is in that space,
+     * and it does not: a line ends before the first element of an array on lines of its own.
+     * Reading only that space, and never back over a line other elements share, keeps this linear
+     * in the file: a file of many elements on one line would be read back over for each of them.
+     */
     #unit(array: PhpArray): string | undefined {
-        const outer = this.indent(array.start);
+        let outer: string | undefined;
+        let gap = array.open;
         for (const item of array.items) {
-            const inner = this.indent(item.start);
-            if (this.heads(item.start) && inner.startsWith(outer) && inner.length > outer.length) {
+            const from = gap;
+            gap = item.end;
+            const start = from + this.text.slice(from, item.start).lastIndexOf('\n') + 1;
+            if (!this.#spaceOnly(start, item.start)) {
+                continue;
+            }
+            outer ??= this.indent(array.start);
+            const inner = this.#indentOfLine(start);
+            if (inner.startsWith(outer) && inner.length > outer.length) {
                 return inner.slice(outer.length);
             }
         }
