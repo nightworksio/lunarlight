@@ -311,3 +311,139 @@ fn a_member_put_first_or_between_takes_the_space_of_its_place() {
         .expect("it is added");
     assert_eq!(edited.text(), "{\"x\": 0, \"a\": 1, \"y\": 3, \"b\": 2}");
 }
+
+/// Each run the compacted session keeps is the fewest: no two in a row
+/// were written by an edit, and none goes on in the text as it was given
+/// where the one before it ends.
+fn fewest_runs(session: &Session) {
+    let runs = &session.given.as_ref().expect("it compacted").runs;
+    assert_eq!(runs.first().map(|(start, _)| *start), Some(0));
+    for pair in runs.windows(2) {
+        let [(start, was), (next, then)] = pair else {
+            unreachable!("a window is two");
+        };
+        assert!(next > start, "{runs:?}");
+        match (was, then) {
+            (None, None) => panic!("two written runs in a row: {runs:?}"),
+            (Some(was), Some(then)) => assert_ne!(was + (next - start), *then, "{runs:?}"),
+            _ => {}
+        }
+    }
+}
+
+/// A key's value written over many times: what the session holds stays
+/// near what the text is, and the changes are still those of the text as
+/// it was given, a value an edit wrote kept as a change through each
+/// compaction.
+#[test]
+fn a_long_run_of_edits_holds_about_the_text_and_answers_its_changes() {
+    let given = "{\n  \"a\": 1,\n  \"secret\": \"s\",\n  \"b\": 2\n}\n";
+    let mut edited = session(given);
+    edited
+        .set(&keys(&["b"]), &New::String("kept"))
+        .expect("it is set");
+    let long = "x".repeat(1024);
+    for _ in 0..500 {
+        edited
+            .set(&keys(&["secret"]), &New::String(&long))
+            .expect("it is set");
+        assert!(edited.live.held() <= edited.live.size() * COMPACTS_PAST);
+        edited
+            .set(&keys(&["secret"]), &New::String("s"))
+            .expect("it is set");
+        assert!(edited.live.held() <= edited.live.size() * COMPACTS_PAST);
+    }
+    assert!(edited.live.held() < 1024, "{}", edited.live.held());
+    fewest_runs(&edited);
+    assert_eq!(edited.original(), given);
+    assert_eq!(
+        edited.text(),
+        "{\n  \"a\": 1,\n  \"secret\": \"s\",\n  \"b\": \"kept\"\n}\n"
+    );
+    assert_eq!(changes(&edited), [(36..37, "\"kept\"".to_owned())]);
+    edited
+        .set(&keys(&["a"]), &New::from(3_u8))
+        .expect("it is set");
+    assert_eq!(
+        changes(&edited),
+        [(9..10, "3".to_owned()), (36..37, "\"kept\"".to_owned())]
+    );
+    edited
+        .set(&keys(&["b"]), &New::from(2_u8))
+        .expect("it is set");
+    assert_eq!(changes(&edited), [(9..10, "3".to_owned())]);
+}
+
+/// A member added, and a value written long and short again: the text the
+/// session reads again is runs of the text as it was given and of what the
+/// edits wrote, the fewest there can be.
+#[test]
+fn a_compacted_session_keeps_where_each_byte_was_given() {
+    let mut edited = session("{\"a\":\"s\"}");
+    edited
+        .insert(&[], "b", &New::String("t"))
+        .expect("it is added");
+    edited
+        .set(&keys(&["a"]), &New::String(&"x".repeat(60)))
+        .expect("it is set");
+    assert!(edited.given.is_none());
+    edited
+        .set(&keys(&["a"]), &New::String("s"))
+        .expect("it is set");
+    fewest_runs(&edited);
+    assert_eq!(edited.original(), "{\"a\":\"s\"}");
+    assert_eq!(edited.text(), "{\"a\":\"s\",\"b\":\"t\"}");
+    assert_eq!(changes(&edited), [(8..8, ",\"b\":\"t\"".to_owned())]);
+    edited.remove(&keys(&["b"])).expect("it is taken out");
+    assert!(edited.edits().is_empty());
+    assert_eq!(
+        format!("{edited:?}"),
+        "Session { bytes: 9, changed: false, .. }"
+    );
+}
+
+/// Elements taken out one by one, which write nothing: the session
+/// compacts once it holds more than four times what the text is, and not
+/// at four times.
+#[test]
+fn a_session_compacts_past_four_times_its_text() {
+    let given = format!("[{}1 ]", "1,".repeat(18));
+    assert_eq!(given.len(), 40);
+    let mut edited = session(&given);
+    for size in [38, 36, 34, 32, 30, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10] {
+        edited.remove(&[Step::Index(0)]).expect("it is there");
+        assert_eq!((edited.text().len(), edited.live.held()), (size, 40));
+        assert!(edited.given.is_none(), "compacted at {size}");
+    }
+    edited.remove(&[Step::Index(0)]).expect("it is there");
+    assert_eq!((edited.text().len(), edited.live.held()), (8, 8));
+    fewest_runs(&edited);
+    assert_eq!(edited.text(), "[1,1,1 ]");
+    assert_eq!(changes(&edited), [(1..33, String::new())]);
+}
+
+/// A session told not to compact holds every byte each edit wrote, and
+/// answers as one that compacts does.
+#[test]
+fn a_session_that_does_not_compact_holds_what_each_edit_wrote() {
+    let given = "{\"secret\": \"s\"}";
+    let options = Options::new().compaction(false);
+    let mut kept = Session::new(given, &options).expect("it is JSON");
+    let mut compacted = session(given);
+    let long = "x".repeat(1024);
+    for edited in [&mut kept, &mut compacted] {
+        for _ in 0..100 {
+            for value in [long.as_str(), "t"] {
+                edited
+                    .set(&keys(&["secret"]), &New::String(value))
+                    .expect("it is set");
+            }
+        }
+    }
+    assert!(kept.given.is_none());
+    assert!(kept.live.held() > 100 * 1024);
+    assert!(compacted.live.held() < 1024);
+    assert_eq!(kept.text(), compacted.text());
+    assert_eq!(kept.edits(), compacted.edits());
+    assert_eq!(changes(&kept), [(12..13, "t".to_owned())]);
+}

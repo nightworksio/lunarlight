@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
+fn the_default_is_a_mebibyte_128_deep_two_spaces_lf_and_compacting() {
     let options = Options::new();
     assert_eq!(options, Options::default());
     assert_eq!(
@@ -15,6 +15,7 @@ fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
     assert_eq!(options.indent, Indent::spaces(2).unwrap());
     assert_eq!(options.indent.width(), Some(2));
     assert_eq!(options.line_end, LineEnd::Lf);
+    assert!(options.compacts);
 }
 
 #[test]
@@ -32,6 +33,14 @@ fn each_option_changes_its_own_and_keeps_the_rest() {
         (options.limits, options.indent, options.line_end),
         (limits, Indent::TAB, LineEnd::CrLf)
     );
+    assert!(options.compacts);
+    let options = options.compaction(false);
+    assert_eq!(
+        (options.limits, options.indent, options.line_end),
+        (limits, Indent::TAB, LineEnd::CrLf)
+    );
+    assert!(!options.compacts);
+    assert!(options.compaction(true).compacts);
 }
 
 #[test]

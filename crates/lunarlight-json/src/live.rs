@@ -74,6 +74,12 @@ impl Live {
         live
     }
 
+    /// How many bytes it holds: the text as it was given, and each text an
+    /// edit added.
+    pub(crate) fn held(&self) -> usize {
+        self.store.len()
+    }
+
     /// The text as it was given.
     pub(crate) fn given(&self) -> &str {
         self.store.get(..self.given).unwrap_or_default()

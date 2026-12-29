@@ -51,7 +51,9 @@ assert_eq!(
 
 A `Session` makes several edits on one text, each planned on what the
 one before left. It reads the text once, so a long run of edits takes
-time in proportion to the text and the edits:
+time in proportion to the text and the edits. It holds about what the
+text is: past four times as many bytes, it reads its text again and
+wipes the rest, which a caller may turn off:
 
 <!-- from: bindings/php/tests/JsonClassesTest.php -->
 

@@ -1,4 +1,5 @@
 {
+  "COMPACTS_PAST": 4,
   "LIMITS": {
     "bytes": 1048576,
     "depth": 128

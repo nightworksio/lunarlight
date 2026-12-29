@@ -286,10 +286,17 @@ fn long(count: usize) -> String {
     format!("{{\n{}\n}}\n", members.join(",\n"))
 }
 
+/// A session that does not compact, whose work is the edits' own: one
+/// that compacts reads its text again now and then, and starts counting
+/// again.
+fn uncompacted(text: &str) -> Session {
+    Session::new(text, &Options::new().compaction(false)).expect("it is JSON")
+}
+
 /// How often a value was looked at while `count` edits of each kind were
 /// made on a text of as many members.
 fn work(count: usize) -> usize {
-    let mut edited = session(&long(count));
+    let mut edited = uncompacted(&long(count));
     let before = edited.live.looked();
     for at in 0..count {
         let old = format!("key{at:06}");
@@ -337,7 +344,7 @@ fn a_run_of_edits_takes_work_in_proportion_to_the_text_and_the_edits() {
 #[test]
 fn a_text_all_of_one_kind_is_edited_in_proportion() {
     let looked = |text: &str, edit: fn(&mut Session)| {
-        let mut edited = session(text);
+        let mut edited = uncompacted(text);
         let before = edited.live.looked();
         edit(&mut edited);
         edited.live.looked().saturating_sub(before)

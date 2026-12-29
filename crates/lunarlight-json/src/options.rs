@@ -131,20 +131,35 @@ impl LineEnd {
     }
 }
 
-/// What a document is read within, and the layout of what is added to one
-/// that shows none.
+/// What a document is read within, the layout of what is added to one
+/// that shows none, and whether a [`Session`](crate::Session) compacts what
+/// it holds.
 ///
 /// A document's own layout always wins: these are used only where it has
 /// nothing to follow, such as an object added to a file that is `{}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
     pub(crate) limits: Limits,
     pub(crate) indent: Indent,
     pub(crate) line_end: LineEnd,
+    pub(crate) compacts: bool,
+}
+
+/// The default [`Limits`], two spaces, `\n`, and a session that compacts.
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            limits: Limits::default(),
+            indent: Indent::default(),
+            line_end: LineEnd::default(),
+            compacts: true,
+        }
+    }
 }
 
 impl Options {
-    /// The default [`Limits`], two spaces and `\n`.
+    /// The default [`Limits`], two spaces, `\n`, and a session that
+    /// compacts.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -166,6 +181,21 @@ impl Options {
     #[must_use]
     pub const fn line_end(self, line_end: LineEnd) -> Self {
         Self { line_end, ..self }
+    }
+
+    /// Whether a [`Session`](crate::Session) compacts what it holds, which
+    /// it does unless told not to.
+    ///
+    /// A session keeps the text it was given and each text an edit wrote.
+    /// One that compacts writes its text out once it holds more than
+    /// [`COMPACTS_PAST`](crate::COMPACTS_PAST) times as many bytes as the
+    /// text is, reads that again, and wipes the rest, so what it holds is
+    /// bounded by the text and not by how many edits were made. One that
+    /// does not keeps every byte any edit wrote until it is let go of, and
+    /// spends no time on reading its text again.
+    #[must_use]
+    pub const fn compaction(self, compacts: bool) -> Self {
+        Self { compacts, ..self }
     }
 }
 
