@@ -22,6 +22,16 @@ message = """
 """
 arguments.limit = { kind = "whole", shown = "public" }
 
+[kind.too_deep]
+note = "The file holds settings, as an application or a person writes them, some within others. A level is one setting within another."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file is nested more than {$limit :integer useGrouping=never} level deep}}
+* {{the file is nested more than {$limit :integer useGrouping=never} levels deep}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
 [kind.line_break]
 note = "The file holds settings, as an application or a person writes them."
 message = "what is written into one line holds a line end"
@@ -72,10 +82,6 @@ message = "a list within a list has no place in an INI file"
 note = "PHP is a language, and the file one of its programs that returns settings."
 message = "the file is not PHP as it is read here"
 
-[php.too_deep]
-note = "PHP is a language, and the file one of its programs that returns settings."
-message = "arrays are nested too deep"
-
 [php.no_array]
 note = "PHP is a language, and the file one of its programs that returns settings."
 message = "the file returns no array written in it"
@@ -93,10 +99,6 @@ message = "a document type is not read"
 [xml.entity]
 note = "XML is a way to write settings as text, in elements within each other. An entity is a name for a character, such as `&amp;`."
 message = "an entity is not one of the five XML defines"
-
-[xml.too_deep]
-note = "XML is a way to write settings as text, in elements within each other."
-message = "elements are nested too deep"
 
 [xml.no_root]
 note = "XML is a way to write settings as text, in elements within each other."
@@ -138,6 +140,14 @@ arguments.fault = { kind = "message", shown = "public" }
 [explained.larger]
 note = "The file holds settings, as an application or a person writes them."
 message = "The file is larger than this application takes."
+
+[explained.too_deep.what]
+note = "The file holds settings, as an application or a person writes them, some within others."
+message = "The file's settings are nested deeper than this application reads or writes."
+
+[explained.too_deep.todo]
+note = "The file holds settings, as an application or a person writes them, some within others."
+message = "Move the deepest settings nearer to the top of the file."
 
 [explained.line_break.what]
 note = "The file holds settings, as an application or a person writes them."
@@ -243,14 +253,6 @@ message = "The file returns no array that is written in it."
 note = "PHP is a language, and the file one of its programs that returns settings."
 message = "Write the settings as an array the file returns."
 
-[explained.php.too_deep.what]
-note = "PHP is a language, and the file one of its programs that returns settings."
-message = "The file's arrays are nested deeper than this application reads."
-
-[explained.php.too_deep.todo]
-note = "PHP is a language, and the file one of its programs that returns settings."
-message = "Move the deepest settings into an array of their own."
-
 [explained.php.refused.what]
 note = "PHP is a language, and the file one of its programs that returns settings."
 message = "The file is not PHP as this application reads it."
@@ -274,14 +276,6 @@ message = "The file names a character by a name XML does not define."
 [explained.xml.entity.todo]
 note = "XML is a way to write settings as text, in elements within each other."
 message = "Write the character itself, or as a number such as &#160;."
-
-[explained.xml.too_deep.what]
-note = "XML is a way to write settings as text, in elements within each other."
-message = "The file's elements are nested deeper than this application reads."
-
-[explained.xml.too_deep.todo]
-note = "The file holds settings, as an application or a person writes them."
-message = "Move the deepest settings nearer to the top of the file."
 
 [explained.xml.malformed.what]
 note = "XML is a way to write settings as text, in elements within each other."

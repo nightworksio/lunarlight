@@ -63,13 +63,14 @@
 //! read or, for a change past the bounds or one the text it would make is
 //! refused for, in the text it would make, and
 //! `null` for both where what was asked is the reason or a TOML reader
-//! named no place. The kinds are `too_large`, `too_many_lines`,
-//! `line_break`, `key`, `path`, `no_path`, `mismatch`, `not_scalar`,
-//! `key_exists`, `marks`, `body`, `unclosed`, `nested`,
-//! those `lunarlight-yaml` names, those `lunarlight-toml` names, those
-//! `lunarlight-json` names, for a PHP file `php`, `php_too_deep`,
-//! `php_no_array` and `php_expression`, and for an XML file `xml`,
-//! `doctype`, `entity`, `too_deep`, `no_root` and `unwritable`. A
+//! named no place. The kinds are `too_large`, `too_many_lines` and
+//! `too_deep` for a bound of any format, `line_break`, `key`, `path`,
+//! `no_path`, `mismatch`, `not_scalar`, `key_exists`, `marks`, `body`,
+//! `unclosed`, `nested`, those `lunarlight-yaml` names, those
+//! `lunarlight-toml` names, those `lunarlight-json` names, but their
+//! bounds, for a PHP file `php`, `php_no_array` and `php_expression`, and
+//! for an XML file `xml`, `xml_doctype`, `xml_entity`, `xml_no_root` and
+//! `xml_unwritable`. A
 //! refusal a TOML reader would give answers `fix` too: the sentence that
 //! says how to put it right, as `lunarlight-toml` words it.
 //!

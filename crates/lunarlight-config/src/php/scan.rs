@@ -47,6 +47,12 @@ impl Scan<'_> {
         Error::new(Kind::Php(reason), self.text, at)
     }
 
+    /// The refusal of arrays, or code within strings, nested past
+    /// [`MOST_DEPTH`], at the byte `at` that opens one level too many.
+    pub(super) fn too_deep(self, at: usize) -> Error {
+        Error::new(Kind::TooDeep { limit: MOST_DEPTH }, self.text, at)
+    }
+
     /// The byte after the space and the comments at `at`. A comment that
     /// starts `#[` is none: it is an attribute.
     pub(super) fn space(self, at: usize) -> Result<usize, Error> {
@@ -121,7 +127,7 @@ impl Scan<'_> {
     /// it.
     fn double(self, at: usize, quote: u8) -> Result<usize, Error> {
         if self.depth >= MOST_DEPTH {
-            return Err(self.refused(Reason::TooDeep, at));
+            return Err(self.too_deep(at));
         }
         let within = Self {
             depth: self.depth.saturating_add(1),
@@ -234,7 +240,7 @@ impl Scan<'_> {
                 _ => {}
             }
             if open.len().saturating_add(self.depth) > MOST_DEPTH {
-                return Err(self.refused(Reason::TooDeep, next));
+                return Err(self.too_deep(next));
             }
             end = self.token(next)?;
             next = self.space(end)?;

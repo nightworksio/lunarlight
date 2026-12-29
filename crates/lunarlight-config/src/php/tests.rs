@@ -15,6 +15,9 @@ const NONE: &[&str] = &[];
 
 const CONFIG: &str = "<?php\n\nuse App\\Support\\Str;\n\nreturn [\n\n    /*\n    |----\n    | Name\n    |----\n    */\n\n    'name' => env('APP_NAME', 'Shop'),\n\n    'env'      => 'production',\n    'debug'    => (bool) env('APP_DEBUG', false),\n    'url'      => \"http://localhost\",\n\n    'providers' => [\n        App\\Providers\\AppServiceProvider::class,\n    ],\n\n    // The locale.\n    'locale' => 'en',\n\n];\n";
 
+/// The refusal of arrays nested past the depth, in a file or a value.
+const DEEP: Kind = Kind::TooDeep { limit: MOST_DEPTH };
+
 #[test]
 fn a_file_of_settings_is_edited_as_its_author_writes_it() {
     let mut file = read(CONFIG);
@@ -64,12 +67,7 @@ fn nothing_says_what_the_file_holds() {
 
 #[test]
 fn each_reason_has_a_name_and_says_what_is_wrong() {
-    let reasons = [
-        Reason::Refused,
-        Reason::TooDeep,
-        Reason::NoArray,
-        Reason::Expression,
-    ];
+    let reasons = [Reason::Refused, Reason::NoArray, Reason::Expression];
     let said: Vec<(&str, String)> = reasons
         .iter()
         .map(|reason| (Kind::Php(*reason).name(), Kind::Php(*reason).to_string()))
@@ -78,7 +76,6 @@ fn each_reason_has_a_name_and_says_what_is_wrong() {
         said,
         [
             ("php", "the file is not PHP as it is read here".to_owned()),
-            ("php_too_deep", "arrays are nested too deep".to_owned()),
             (
                 "php_no_array",
                 "the file returns no array written in it".to_owned()
@@ -92,7 +89,7 @@ fn each_reason_has_a_name_and_says_what_is_wrong() {
     let ids = reasons.map(|reason| lunarlight_said::Says::said(&reason).id().to_owned());
     assert_eq!(
         ids,
-        ["refused", "too_deep", "no_array", "expression"].map(|id| format!("config.php.{id}"))
+        ["refused", "no_array", "expression"].map(|id| format!("config.php.{id}"))
     );
 }
 
@@ -222,7 +219,7 @@ fn a_path_far_past_the_depth_is_refused_before_anything_is_written() {
     let mut file = read("<?php return ['a' => 'b'];");
     let path = vec!["k"; 100_000];
     let error = file.put(&path, &text("v")).unwrap_err();
-    assert_eq!(error.reason(), Kind::Php(Reason::TooDeep));
+    assert_eq!(error.reason(), DEEP);
     assert_eq!(
         (error.at(), error.path().map(<[String]>::len)),
         (None, Some(100_000))
@@ -251,7 +248,7 @@ fn a_value_far_past_the_depth_is_refused_before_anything_is_written() {
             )
         })
         .collect();
-    let deep = (Kind::Php(Reason::TooDeep), None, Some(1));
+    let deep = (DEEP, None, Some(1));
     assert_eq!(seen, [deep; 4]);
     assert_eq!(file.text(), "<?php return ['a' => 'b'];");
 }
@@ -267,7 +264,7 @@ fn the_path_and_the_value_are_counted_together_against_the_depth() {
     assert_eq!(file.get(&deepest), Some(text("v")));
     let mut file = read(start);
     let error = file.put(&vec!["k"; MOST_DEPTH + 1], &text("v"));
-    assert_eq!(error.unwrap_err().reason(), Kind::Php(Reason::TooDeep));
+    assert_eq!(error.unwrap_err().reason(), DEEP);
     // A key inserted is a step of the path, and an empty array is as deep
     // as any other.
     let mut file = read(start);
@@ -277,16 +274,13 @@ fn the_path_and_the_value_are_counted_together_against_the_depth() {
     let error = file.insert(NONE, "k", &nested(1, value)).unwrap_err();
     assert_eq!(
         (error.reason(), error.path()),
-        (Kind::Php(Reason::TooDeep), Some(&["k".to_owned()][..]))
+        (DEEP, Some(&["k".to_owned()][..]))
     );
     // The file's own array names no setting.
     let error = read(start)
         .set::<&str>(&[], &nested(MOST_DEPTH + 1, text("v")))
         .unwrap_err();
-    assert_eq!(
-        (error.reason(), error.path()),
-        (Kind::Php(Reason::TooDeep), None)
-    );
+    assert_eq!((error.reason(), error.path()), (DEEP, None));
 }
 
 #[test]
@@ -302,7 +296,7 @@ fn a_value_is_within_the_depth_where_its_arrays_are_no_deeper_than_a_file_s() {
     let error = past.within_depth().unwrap_err();
     assert_eq!(
         (error.reason(), error.at(), error.path()),
-        (Kind::Php(Reason::TooDeep), None, None)
+        (DEEP, None, None)
     );
     assert_eq!(read("<?php return [];").set(NONE, &past), Err(error));
     // A text or an expression holds no array.
@@ -311,7 +305,7 @@ fn a_value_is_within_the_depth_where_its_arrays_are_no_deeper_than_a_file_s() {
     let far = nested(100_000, text("v"));
     let refused = far.within_depth().map_err(|error| error.reason());
     dismantle(far);
-    assert_eq!(refused, Err(Kind::Php(Reason::TooDeep)));
+    assert_eq!(refused, Err(DEEP));
 }
 
 #[test]

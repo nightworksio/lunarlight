@@ -18,6 +18,16 @@ message = """
 state = "reviewed"
 source = "3d3d43369a59dc99"
 
+[kind.too_deep]
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{het bestand is meer dan {$limit :integer useGrouping=never} niveau diep genest}}
+* {{het bestand is meer dan {$limit :integer useGrouping=never} niveaus diep genest}}
+"""
+state = "draft"
+source = "b9034c22c1c9724d"
+
 [kind.line_break]
 message = "wat op één regel wordt geschreven, bevat een regeleinde"
 state = "reviewed"
@@ -78,11 +88,6 @@ message = "het bestand is geen PHP zoals het hier wordt gelezen"
 state = "reviewed"
 source = "e4342a9e6d098b89"
 
-[php.too_deep]
-message = "arrays zijn te diep genest"
-state = "reviewed"
-source = "3b6e9555ef01af9f"
-
 [php.no_array]
 message = "het bestand geeft geen array terug die erin is geschreven"
 state = "reviewed"
@@ -102,11 +107,6 @@ source = "fd85b5ee3e849d91"
 message = "een entiteit is niet een van de vijf die XML definieert"
 state = "reviewed"
 source = "49b42f55ba6f68e5"
-
-[xml.too_deep]
-message = "elementen zijn te diep genest"
-state = "reviewed"
-source = "29a631a0cb729e11"
 
 [xml.no_root]
 message = "het bestand heeft geen element"
@@ -142,6 +142,16 @@ source = "bd8c693d6a4f7363"
 message = "Het bestand is groter dan deze toepassing aanneemt."
 state = "reviewed"
 source = "4bdb4a478a176641"
+
+[explained.too_deep.what]
+message = "De instellingen van het bestand zijn dieper genest dan deze toepassing leest of schrijft."
+state = "draft"
+source = "319251740e4f828d"
+
+[explained.too_deep.todo]
+message = "Verplaats de diepste instellingen dichter naar het begin van het bestand."
+state = "draft"
+source = "ae3010054b3829d1"
 
 [explained.line_break.what]
 message = "Een waarde bevat een regeleinde, en in het bestand staat elke waarde op één regel."
@@ -273,16 +283,6 @@ message = "Schrijf de instellingen als een array die het bestand teruggeeft."
 state = "reviewed"
 source = "7bdc5146cb5ee1d9"
 
-[explained.php.too_deep.what]
-message = "De arrays van het bestand zijn dieper genest dan deze toepassing leest."
-state = "reviewed"
-source = "569324254b028a4e"
-
-[explained.php.too_deep.todo]
-message = "Verplaats de diepste instellingen naar een eigen array."
-state = "reviewed"
-source = "5429bc433c0114ed"
-
 [explained.php.refused.what]
 message = "Het bestand is geen PHP zoals deze toepassing het leest."
 state = "reviewed"
@@ -312,16 +312,6 @@ source = "6b93c76bd98b4f4a"
 message = "Schrijf het teken zelf, of als een getal zoals &#160;."
 state = "reviewed"
 source = "3eaa9e0f1c93613b"
-
-[explained.xml.too_deep.what]
-message = "De elementen van het bestand zijn dieper genest dan deze toepassing leest."
-state = "reviewed"
-source = "6620933e82173d3c"
-
-[explained.xml.too_deep.todo]
-message = "Verplaats de diepste instellingen dichter naar het begin van het bestand."
-state = "reviewed"
-source = "ae3010054b3829d1"
 
 [explained.xml.malformed.what]
 message = "Het bestand is geen XML."

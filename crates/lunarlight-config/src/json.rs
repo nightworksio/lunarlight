@@ -60,14 +60,10 @@ fn options(limits: Limits) -> Options {
 }
 
 /// The JSON reader's refusal of `text`, or of an edit of it: an edit past
-/// the bytes is refused as a file past them is, where the edit is, on the
-/// lines JSON has.
+/// the bytes or the depth is refused as a file past them is, where the
+/// edit is, on the lines JSON has.
 fn refused(error: &lunarlight_json::Error, text: &str) -> Error {
-    let kind = match error.reason() {
-        lunarlight_json::Kind::TooLarge { limit } => Kind::TooLarge { limit },
-        reason => Kind::Json(reason),
-    };
-    Error::placed(kind, text, Ends::All, error.at())
+    Error::placed(Kind::json(error.reason()), text, Ends::All, error.at())
 }
 
 /// The steps of `path` from `root`, each an index where it has reached an

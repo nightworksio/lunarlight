@@ -309,7 +309,7 @@ fn array(scan: Scan<'_>, at: usize, open: usize, long: bool) -> Result<Array, Er
         if let Some((open, long)) = opening(scan, value)? {
             // The arrays open are those within and the one on top.
             if within.len().saturating_add(2) > MOST_DEPTH {
-                return Err(scan.refused(Reason::TooDeep, value));
+                return Err(scan.too_deep(value));
             }
             let outer = std::mem::replace(&mut top, Open::new(value, open, long));
             within.push((outer, Pending { start, key }));

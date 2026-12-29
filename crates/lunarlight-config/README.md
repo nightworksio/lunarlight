@@ -82,6 +82,9 @@ refused as `Kind::Php`. Every other byte stays as it was.
   put it right.
 - `Limits` bound the bytes and the lines of a file a reader reads,
   and what a YAML file is read within.
+- A file of any format past its bytes, its lines or its depth is
+  refused as `too_large`, `too_many_lines` or `too_deep`, with the
+  limit it passed, and `Kind::is_bound` tells a bound from a fault.
 - An `Error` says what is wrong and, where the file is the reason,
   where: the byte, and the line and the column an editor shows, the
   column in characters on the lines the format reads. Where it is about
