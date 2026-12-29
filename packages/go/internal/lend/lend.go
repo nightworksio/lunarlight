@@ -1,5 +1,6 @@
 // Package lend lends a secret to the engine: as the library's handle, made
-// for one call and freed when the call ends, and never as text.
+// for one call and freed when the call ends, and never as text. It takes
+// back the secrets the engine hands over the same way, as handles.
 //
 // The engine's own package knows nothing of a secret, so the secret
 // package can ask the engine what a list of hosts says. What hands a
@@ -111,4 +112,55 @@ func Pieces(text secret.Text, secrets *[]secret.Secret) []map[string]any {
 		}
 	}
 	return written
+}
+
+// Taken is the value of each secret of the list the call wrote to
+// [native.Frame.OutHandle], in its order: what the engine hands back as a
+// list of handles, each exposed here and freed, and the list freed with it.
+// A credential the engine makes never crosses as JSON.
+func Taken(f *native.Frame) ([]string, error) {
+	list, err := f.TakeHandle("lunarlight_secret_list_free")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Free(list)
+	if _, err := f.Call("lunarlight_secret_list_len", f.Handle(list), f.OutSize()); err != nil {
+		return nil, err
+	}
+	count, err := f.ReadSize()
+	if err != nil {
+		return nil, err
+	}
+	values := make([]string, 0, count)
+	for place := range count {
+		if _, err := f.Call("lunarlight_secret_list_secret", f.Handle(list), f.U32(place), f.OutHandle()); err != nil {
+			return nil, err
+		}
+		value, err := exposed(f)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
+// One is the value of the secret the call wrote to
+// [native.Frame.OutHandle], exposed here and freed.
+func One(f *native.Frame) (string, error) {
+	return exposed(f)
+}
+
+// exposed is the value of the secret handle the call wrote to
+// [native.Frame.OutHandle], which is freed.
+func exposed(f *native.Frame) (string, error) {
+	held, err := f.TakeHandle(free)
+	if err != nil {
+		return "", err
+	}
+	defer f.Free(held)
+	if _, err := f.Call("lunarlight_secret_expose", f.Handle(held), f.OutBuffer()); err != nil {
+		return "", err
+	}
+	return f.TakeText()
 }

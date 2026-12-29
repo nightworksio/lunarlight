@@ -99,11 +99,10 @@ func (r *Redactor) Texts(texts []string, report Report) ([]string, error) {
 // writes stands for, in their order, each held as a secret.
 func (r *Redactor) Taken(text string) ([]secret.Secret, error) {
 	values, err := native.Run(component, func(f *native.Frame) ([]string, error) {
-		var values []string
-		if _, err := f.Call("lunarlight_redactor_taken", f.Handle(r.handle), f.Text(text), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_redactor_taken", f.Handle(r.handle), f.Text(text), f.OutHandle()); err != nil {
 			return nil, err
 		}
-		return values, f.TakeJSON(&values)
+		return lend.Taken(f)
 	})
 	if err != nil {
 		return nil, raised(err)
