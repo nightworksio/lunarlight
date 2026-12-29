@@ -36,6 +36,16 @@
 //! or the one day, and a rule of hours, minutes or seconds examines each day
 //! that holds a period it counts. A rule that names a day there is none
 //! of, as the 30th of February, is walked to that bound and no further.
+//!
+//! A file holds as many rules as it has properties, so the bounds of one
+//! walk are no bound of all of them. The walks of one expansion, its
+//! zones' among them, share a [`Budget`]: [`MOST_TIMES_OF_AN_EXPANSION`]
+//! times named and [`MOST_STEPS_OF_AN_EXPANSION`] steps taken, a step
+//! being a day examined or a time of day a rule lays out before its first
+//! day, as both cost about the same. A walk that would spend past what is
+//! left is cut short there, and each walk after it at once. An expansion
+//! takes a time for each `RDATE` and a step for each `EXDATE` from the same
+//! budget, as a file may name a million of either.
 
 use jiff::civil::DateTime;
 use lunarlight_calendar as calendar;
@@ -45,6 +55,65 @@ use crate::rule::{Frequency, Rule};
 
 /// The most times one walk names before it is cut short.
 pub(crate) const MOST_TIMES: usize = 10_000;
+
+/// The most times the walks of one expansion name together.
+///
+/// Twenty thousand rules of every second would each name [`MOST_TIMES`],
+/// two hundred million in all, so the walks share this bound. It is twenty
+/// walks' worth: an expansion walks each rule no further than the latest
+/// time it may still answer, so a calendar of thousands of recurring
+/// events names a few times [`MOST_TIMES`] in all, and only a file made to
+/// spin comes near it.
+pub(crate) const MOST_TIMES_OF_AN_EXPANSION: usize = 200_000;
+
+/// The most steps the walks of one expansion take together: each day a
+/// walk examines, and each time of day a rule lays out, a rule of every
+/// second laying out the 86,400 of a day.
+///
+/// A rule that names a day there is none of examines a whole 400-year
+/// cycle before it ends, and a file may hold tens of thousands of them, so
+/// the walks share this bound: as many steps as 32 such walks take, which
+/// is past what thousands of recurring events take over years of a window.
+pub(crate) const MOST_STEPS_OF_AN_EXPANSION: i64 = CYCLE.saturating_mul(32);
+
+/// What the walks of one expansion may still do together: the times they
+/// may name, and the steps they may take. Each walk is handed what is left
+/// and takes its own work from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Budget {
+    times: usize,
+    steps: i64,
+}
+
+impl Budget {
+    /// The whole budget of one expansion.
+    pub(crate) const fn new() -> Self {
+        Self {
+            times: MOST_TIMES_OF_AN_EXPANSION,
+            steps: MOST_STEPS_OF_AN_EXPANSION,
+        }
+    }
+
+    /// Takes one time to name and says so, or, where none is left, says
+    /// not.
+    pub(crate) const fn names(&mut self) -> bool {
+        if self.times == 0 {
+            return false;
+        }
+        self.times = self.times.saturating_sub(1);
+        true
+    }
+
+    /// Takes `steps` and says so, or, where fewer are left, takes none and
+    /// says not.
+    pub(crate) const fn takes(&mut self, steps: i64) -> bool {
+        if steps > self.steps {
+            return false;
+        }
+        self.steps = self.steps.saturating_sub(steps);
+        true
+    }
+}
 
 /// What a walk found: the times in order, from the start on, and whether a
 /// bound of work ended it before its rule or its window did.
@@ -81,15 +150,16 @@ enum Step {
 }
 
 /// The times `rule` names from `start`, a day's start being one at
-/// midnight, within `ends`. The start is the first time of the recurrence
-/// whether the rule names it or not, and counts toward its `COUNT`; it is
-/// not among the times answered.
-pub(crate) fn walk(rule: &Rule, start: DateTime, ends: &Ends<'_>) -> Walked {
-    let mut walk = Walk::new(rule, start, ends);
+/// midnight, within `ends`, its work taken from `budget`. The start is the
+/// first time of the recurrence whether the rule names it or not, and
+/// counts toward its `COUNT`; it is not among the times answered.
+pub(crate) fn walk(rule: &Rule, start: DateTime, ends: &Ends<'_>, budget: &mut Budget) -> Walked {
+    let mut walk = Walk::new(rule, start, ends, *budget);
     match rule.frequency() {
         Frequency::Secondly | Frequency::Minutely | Frequency::Hourly => walk.within_days(),
         _ => walk.periods(),
     }
+    *budget = walk.budget;
     walk.walked
 }
 
@@ -106,6 +176,9 @@ struct Walk<'a> {
     examined: i64,
     /// The rule's days, its defaults set.
     filter: Filter,
+    /// What the walks of its expansion may still do, this one's work
+    /// taken from it as it goes.
+    budget: Budget,
     walked: Walked,
 }
 
@@ -395,7 +468,7 @@ impl Places {
 }
 
 impl<'a> Walk<'a> {
-    fn new(rule: &'a Rule, start: DateTime, ends: &'a Ends<'a>) -> Self {
+    fn new(rule: &'a Rule, start: DateTime, ends: &'a Ends<'a>, budget: Budget) -> Self {
         let start = of_wall(start);
         let start_day = start.div_euclid(DAY);
         Self {
@@ -406,6 +479,7 @@ impl<'a> Walk<'a> {
             counted: 1,
             examined: 0,
             filter: Filter::new(rule, start_day),
+            budget,
             walked: Walked::default(),
         }
     }
@@ -438,7 +512,7 @@ impl<'a> Walk<'a> {
         {
             return Step::Done;
         }
-        if self.walked.times.len() >= MOST_TIMES {
+        if self.walked.times.len() >= MOST_TIMES || !self.budget.names() {
             return Step::CutShort;
         }
         self.walked.times.push(wall);
@@ -502,7 +576,7 @@ impl<'a> Walk<'a> {
             return true;
         }
         let examined = self.examined.saturating_add(length);
-        if examined > CYCLE {
+        if examined > CYCLE || !self.budget.takes(length) {
             self.walked.cut_short = true;
             return true;
         }
@@ -510,13 +584,32 @@ impl<'a> Walk<'a> {
         false
     }
 
+    /// Takes a step for each time of day `hours`, `minutes` and `seconds`
+    /// lay out together, before they are laid out, and says whether there
+    /// were as many; where there were not, the walk is cut short.
+    fn lays_out(&mut self, hours: &[i64], minutes: &[i64], seconds: &[i64]) -> bool {
+        let count = hours
+            .len()
+            .saturating_mul(minutes.len())
+            .saturating_mul(seconds.len());
+        if self.budget.takes(i64::try_from(count).unwrap_or(i64::MAX)) {
+            return true;
+        }
+        self.walked.cut_short = true;
+        false
+    }
+
     /// The times of day of a rule of days, weeks, months or years, as
-    /// seconds from midnight, in order: midnight alone for a day's start.
-    fn times_of_day(&self) -> Vec<i64> {
+    /// seconds from midnight, in order: midnight alone for a day's start;
+    /// nothing where the budget cannot lay them out.
+    fn times_of_day(&mut self) -> Option<Vec<i64>> {
         let start = self.start.rem_euclid(DAY);
         let hours = or_else(self.rule.hours(), [start.div_euclid(3600)]);
         let minutes = or_else(self.rule.minutes(), [start.rem_euclid(3600).div_euclid(60)]);
         let seconds = or_else(self.rule.seconds(), [start.rem_euclid(60)]);
+        if !self.lays_out(&hours, &minutes, &seconds) {
+            return None;
+        }
         let mut times = Vec::new();
         for hour in &hours {
             for minute in &minutes {
@@ -529,7 +622,7 @@ impl<'a> Walk<'a> {
                 }
             }
         }
-        times
+        Some(times)
     }
 
     /// The first day of the `index`-th period from 1970's, how many days
@@ -586,7 +679,9 @@ impl<'a> Walk<'a> {
     /// out of them by place.
     fn periods(&mut self) {
         let rule = self.rule;
-        let times = self.times_of_day();
+        let Some(times) = self.times_of_day() else {
+            return;
+        };
         let interval = i64::from(self.rule.interval());
         let first = self.index_of(self.start_day);
         let mut index = first;
@@ -618,8 +713,9 @@ impl<'a> Walk<'a> {
 
     /// The periods of a day a rule of hours, minutes or seconds names, by
     /// their place in the day, in order, and the times within a period it
-    /// takes, as seconds from the period's start, `BYSETPOS` applied.
-    fn day_periods(&self, unit: i64) -> (Vec<i64>, Vec<i64>) {
+    /// takes, as seconds from the period's start, `BYSETPOS` applied;
+    /// nothing where the budget cannot lay them out.
+    fn day_periods(&mut self, unit: i64) -> Option<(Vec<i64>, Vec<i64>)> {
         let start = self.start.rem_euclid(DAY);
         let every = |to: i64| 0..to;
         let hours = or_else(self.rule.hours(), every(24));
@@ -633,6 +729,9 @@ impl<'a> Walk<'a> {
         } else {
             or_else(self.rule.seconds(), [start.rem_euclid(60)])
         };
+        if !self.lays_out(&hours, &minutes, &seconds) {
+            return None;
+        }
         // The periods of a day the rule names, by their place in the day,
         // and the times within one, as seconds from its start.
         let mut periods = Vec::new();
@@ -656,13 +755,13 @@ impl<'a> Walk<'a> {
         within.dedup();
         let positions = self.rule.positions();
         if positions.is_empty() {
-            return (periods, within);
+            return Some((periods, within));
         }
         let picked = positioned(positions, within.len())
             .into_iter()
             .filter_map(|place| within.get(place).copied())
             .collect();
-        (periods, picked)
+        Some((periods, picked))
     }
 
     /// The walk of a rule of hours, minutes or seconds: day by day, each day
@@ -676,7 +775,9 @@ impl<'a> Walk<'a> {
             _ => 3600,
         };
         let per_day = DAY.div_euclid(unit);
-        let (periods, picked) = self.day_periods(unit);
+        let Some((periods, picked)) = self.day_periods(unit) else {
+            return;
+        };
         let interval = i64::from(self.rule.interval());
         let first_place = self.start.div_euclid(unit);
         // The periods of a day by their remainder over the interval, so that

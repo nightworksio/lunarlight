@@ -1,9 +1,18 @@
 use jiff::civil::{DateTime, date};
 use lunarlight_calendar as calendar;
 
-use super::{Ends, MOST_TIMES, walk};
+use super::{
+    Budget, Ends, MOST_STEPS_OF_AN_EXPANSION, MOST_TIMES, MOST_TIMES_OF_AN_EXPANSION, Walked,
+    walk as walk_within,
+};
 use crate::days::{CYCLE, DAY, of_wall};
 use crate::rule::Rule;
+
+/// The walk of `rule` from `start` within `ends`, with the whole budget of
+/// an expansion.
+fn walk(rule: &Rule, start: DateTime, ends: &Ends<'_>) -> Walked {
+    walk_within(rule, start, ends, &mut Budget::new())
+}
 
 fn never(_: DateTime) -> bool {
     false
@@ -515,4 +524,161 @@ fn a_set_position_counts_across_the_days_and_the_times_of_a_period() {
             date(2026, 2, 23).at(9, 0, 0, 0)
         ]
     );
+}
+
+#[test]
+fn a_walk_takes_a_step_for_each_day_it_examines_and_stops_where_none_are_left() {
+    let start = date(2026, 1, 1).at(9, 0, 0, 0);
+    let mut budget = Budget {
+        times: 100,
+        steps: 3,
+    };
+    // A step lays out the one time of day, one examines the start's day,
+    // and one the 2nd; the 3rd has none left.
+    let walked = walk_within(
+        &rule("FREQ=DAILY"),
+        start,
+        &ends((2026, 1, 10), None),
+        &mut budget,
+    );
+    assert_eq!(walked.times, [date(2026, 1, 2).at(9, 0, 0, 0)]);
+    assert!(walked.cut_short);
+    assert_eq!(
+        budget,
+        Budget {
+            times: 99,
+            steps: 0
+        }
+    );
+    // A walk after it is cut short before it names any.
+    let after = walk_within(
+        &rule("FREQ=WEEKLY"),
+        start,
+        &ends((2026, 1, 10), None),
+        &mut budget,
+    );
+    assert_eq!(after.times, []);
+    assert!(after.cut_short);
+}
+
+#[test]
+fn a_walk_names_no_more_times_than_its_expansion_has_left() {
+    let start = date(2026, 1, 1).at(9, 0, 0, 0);
+    let mut budget = Budget {
+        times: 2,
+        steps: CYCLE,
+    };
+    let walked = walk_within(
+        &rule("FREQ=DAILY"),
+        start,
+        &ends((2026, 1, 10), None),
+        &mut budget,
+    );
+    assert_eq!(
+        walked.times,
+        [
+            date(2026, 1, 2).at(9, 0, 0, 0),
+            date(2026, 1, 3).at(9, 0, 0, 0)
+        ]
+    );
+    assert!(walked.cut_short);
+    // The start's day, the 2nd, the 3rd, and the 4th, whose time is the
+    // one there were none left for; and the one time of day.
+    assert_eq!(budget.times, 0);
+    assert_eq!(budget.steps, CYCLE - 5);
+    let after = walk_within(
+        &rule("FREQ=DAILY"),
+        start,
+        &ends((2026, 1, 10), None),
+        &mut budget,
+    );
+    assert_eq!(after.times, []);
+    assert!(after.cut_short);
+}
+
+#[test]
+fn a_rule_of_every_second_lays_out_the_seconds_of_a_day_before_it_walks() {
+    let start = date(2026, 1, 1).at(0, 0, 0, 0);
+    let ends = ends((2026, 1, 1), None);
+    // Every second of a day is laid out, and then the day has no step.
+    let mut budget = Budget {
+        times: 100,
+        steps: DAY,
+    };
+    let none = walk_within(&rule("FREQ=SECONDLY"), start, &ends, &mut budget);
+    assert_eq!(none.times, []);
+    assert!(none.cut_short);
+    assert_eq!(budget.steps, 0);
+    // One step short of laying them out, none is laid out at all.
+    let mut short = Budget {
+        times: 100,
+        steps: DAY - 1,
+    };
+    let unlaid = walk_within(&rule("FREQ=SECONDLY"), start, &ends, &mut short);
+    assert!(unlaid.cut_short);
+    assert_eq!(unlaid.offered, 0);
+    assert_eq!(short.steps, DAY - 1);
+    // With one more, the day is examined and its times named.
+    let mut enough = Budget {
+        times: 3,
+        steps: DAY + 1,
+    };
+    let walked = walk_within(&rule("FREQ=SECONDLY"), start, &ends, &mut enough);
+    assert_eq!(
+        walked.times,
+        [
+            date(2026, 1, 1).at(0, 0, 1, 0),
+            date(2026, 1, 1).at(0, 0, 2, 0),
+            date(2026, 1, 1).at(0, 0, 3, 0)
+        ]
+    );
+    assert!(walked.cut_short);
+    // A rule of days lays out each time of day it names: 2 hours by 3
+    // minutes by 1 second.
+    let mut days = Budget::new();
+    walk_within(
+        &rule("FREQ=DAILY;BYHOUR=9,10;BYMINUTE=0,1,2;COUNT=1"),
+        date(2026, 1, 1).at(9, 0, 0, 0),
+        &ends,
+        &mut days,
+    );
+    assert_eq!(days.steps, MOST_STEPS_OF_AN_EXPANSION - 6 - 1);
+    // One step short of its six, none is laid out and no day examined.
+    let mut five = Budget {
+        times: 100,
+        steps: 5,
+    };
+    let unlaid = walk_within(
+        &rule("FREQ=DAILY;BYHOUR=9,10;BYMINUTE=0,1,2;COUNT=1"),
+        date(2026, 1, 1).at(9, 0, 0, 0),
+        &ends,
+        &mut five,
+    );
+    assert!(unlaid.cut_short);
+    assert_eq!(unlaid.offered, 0);
+    assert_eq!(five.steps, 5);
+}
+
+#[test]
+fn the_budget_of_an_expansion_is_its_two_bounds() {
+    assert_eq!(
+        Budget::new(),
+        Budget {
+            times: MOST_TIMES_OF_AN_EXPANSION,
+            steps: MOST_STEPS_OF_AN_EXPANSION
+        }
+    );
+    assert_eq!(MOST_STEPS_OF_AN_EXPANSION, CYCLE * 32);
+}
+
+#[test]
+fn a_budget_gives_a_time_or_steps_while_it_has_them() {
+    let mut budget = Budget { times: 1, steps: 2 };
+    assert!(budget.names());
+    assert!(!budget.names());
+    assert!(!budget.takes(3));
+    assert!(budget.takes(2));
+    assert!(!budget.takes(1));
+    assert!(budget.takes(0));
+    assert_eq!(budget, Budget { times: 0, steps: 0 });
 }

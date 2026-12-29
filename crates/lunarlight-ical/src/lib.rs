@@ -87,11 +87,15 @@
 //! the window counted by their number, and one without from the period the
 //! window needs first.
 //!
-//! A rule names at most 10,000 times, and examines at most a 400-year cycle
-//! of the calendar's days, so a rule of the 30th of February ends rather
-//! than spins. An expansion answers at most [`MOST_OCCURRENCES`]. A bound
-//! met cuts the answer short rather than failing it, and
-//! [`Expansion::cut_short`] says so.
+//! A rule names at most 10,000 times, and examines at most a 400-year cycle of
+//! the calendar's days, so a rule of the 30th of February ends rather than
+//! spins. A file may hold thousands of rules, so the walks of one expansion,
+//! its zones' among them, also share one bound of times named and one of days
+//! examined and times of day laid out, each `RDATE` a time named and each
+//! `EXDATE` a step. An expansion answers at most [`MOST_OCCURRENCES`], the
+//! earliest, and holds no more than one past them at once; once it holds that
+//! many, no rule is walked past the latest of them. A bound met cuts the answer
+//! short rather than failing it, and [`Expansion::cut_short`] says so.
 //!
 //! A `TZID` of more than [`MOST_ZONE_NAME_BYTES`] is a value that cannot be
 //! read, as each occurrence holds the name of its zone.

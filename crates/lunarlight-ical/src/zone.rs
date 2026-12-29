@@ -22,7 +22,7 @@ use crate::error::{Error, Kind};
 use crate::rule::Rule;
 use crate::tree::{Component, Param, Property};
 use crate::value::{Period, When, number};
-use crate::walk::{Ends, walk};
+use crate::walk::{Budget, Ends, walk};
 
 /// Three days, in seconds: past any offset, and past the most two offsets
 /// differ by, which is the longest the clocks skip.
@@ -234,17 +234,18 @@ impl<'a> Zones<'a> {
     }
 
     /// The zone `name` names, or nothing where neither the file nor the
-    /// caller knows it.
+    /// caller knows it, the walks of a defined zone's rules taken from
+    /// `budget`, which the expansion's own walks share.
     ///
     /// # Errors
     ///
     /// [`Kind::Value`] where the file defines it and a part of the
     /// definition cannot be read, on the line of that part.
-    pub(crate) fn get(&mut self, name: &str) -> Result<Option<&Zone>, Error> {
+    pub(crate) fn get(&mut self, name: &str, budget: &mut Budget) -> Result<Option<&Zone>, Error> {
         if !self.read.contains_key(name) {
             let zone = match self.defined.get(name) {
                 Some(component) => {
-                    let (transitions, cut_short) = defined(component, self.days)?;
+                    let (transitions, cut_short) = defined(component, self.days, budget)?;
                     self.cut_short |= cut_short;
                     Zone::Defined(transitions.into())
                 }
@@ -262,9 +263,13 @@ impl<'a> Zones<'a> {
 /// The changes of offset a `VTIMEZONE` defines: each `STANDARD` and
 /// `DAYLIGHT` observance's onsets, its `DTSTART`, its `RDATE`s and the
 /// times its rules name from the day `days.0` to the day `days.1`, as
-/// instants, sorted. An onset is a wall clock read with the offset before
-/// it, `TZOFFSETFROM`.
-fn defined(component: &Component, days: (i64, i64)) -> Result<(Vec<Transition>, bool), Error> {
+/// instants, sorted, its rules walked within `budget`. An onset is a wall
+/// clock read with the offset before it, `TZOFFSETFROM`.
+fn defined(
+    component: &Component,
+    days: (i64, i64),
+    budget: &mut Budget,
+) -> Result<(Vec<Transition>, bool), Error> {
     let mut transitions = Vec::new();
     let mut cut_short = false;
     for observance in component.components() {
@@ -334,7 +339,7 @@ fn defined(component: &Component, days: (i64, i64)) -> Result<(Vec<Transition>, 
                     .saturating_sub(1),
                 past_until: &past_until,
             };
-            let walked = walk(&rule, begins, &ends);
+            let walked = walk(&rule, begins, &ends, budget);
             cut_short |= walked.cut_short;
             transitions.extend(walked.times.into_iter().map(onset));
         }

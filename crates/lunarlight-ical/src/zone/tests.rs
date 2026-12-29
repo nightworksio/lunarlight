@@ -5,6 +5,7 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 
 use super::{Transition, Zone, Zones, offset};
+use crate::walk::Budget;
 use crate::{Calendar, Limits};
 
 fn at(text: &str) -> Timestamp {
@@ -282,13 +283,20 @@ fn a_zone_is_the_file_s_then_the_caller_s_then_none() {
     let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
     let lookup = |name: &str| (name == "There").then_some(TimeZone::UTC);
     let mut zones = Zones::new(calendar.component(), &lookup, 0, 30_000);
-    let here = zones.get("Here").unwrap().unwrap().clone();
+    let here = zones
+        .get("Here", &mut Budget::new())
+        .unwrap()
+        .unwrap()
+        .clone();
     assert_eq!(
         here.instant(date(2026, 1, 1).at(3, 0, 0, 0)),
         Some(at("2026-01-01T00:00:00Z"))
     );
-    assert!(matches!(zones.get("There"), Ok(Some(Zone::Database(_)))));
-    assert!(matches!(zones.get("Nowhere"), Ok(None)));
+    assert!(matches!(
+        zones.get("There", &mut Budget::new()),
+        Ok(Some(Zone::Database(_)))
+    ));
+    assert!(matches!(zones.get("Nowhere", &mut Budget::new()), Ok(None)));
     assert!(!zones.cut_short);
 }
 
@@ -328,7 +336,7 @@ fn a_definition_that_cannot_be_read_is_refused_on_its_line() {
         let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
         let lookup = |_: &str| None;
         let mut zones = Zones::new(calendar.component(), &lookup, 0, 30_000);
-        let error = zones.get("Here").unwrap_err();
+        let error = zones.get("Here", &mut Budget::new()).unwrap_err();
         assert_eq!(
             (error.kind(), error.line()),
             ("value", Some(line)),
@@ -354,7 +362,11 @@ fn a_rule_of_a_zone_walked_past_a_cycle_says_so() {
         today,
         today.saturating_add(30),
     );
-    let here = zones.get("Here").unwrap().unwrap().clone();
+    let here = zones
+        .get("Here", &mut Budget::new())
+        .unwrap()
+        .unwrap()
+        .clone();
     assert!(zones.cut_short);
     // Its changes are those of the 400 years walked: the last in March 2000.
     assert_eq!(
@@ -379,7 +391,11 @@ fn a_rule_of_a_zone_ends_at_an_until_written_as_a_wall_clock() {
         lunarlight_calendar::days(2004, 1, 1),
         lunarlight_calendar::days(2016, 1, 1),
     );
-    let here = zones.get("Here").unwrap().unwrap().clone();
+    let here = zones
+        .get("Here", &mut Budget::new())
+        .unwrap()
+        .unwrap()
+        .clone();
     assert_eq!(
         here.instant(date(2009, 6, 1).at(0, 0, 0, 0)),
         Some(at("2009-05-31T22:00:00Z"))
@@ -409,7 +425,11 @@ fn a_rule_of_a_zone_ends_at_an_until_in_utc_and_makes_the_change_it_names() {
         lunarlight_calendar::days(2004, 1, 1),
         lunarlight_calendar::days(2016, 1, 1),
     );
-    let here = zones.get("Here").unwrap().unwrap().clone();
+    let here = zones
+        .get("Here", &mut Budget::new())
+        .unwrap()
+        .unwrap()
+        .clone();
     for (year, utc) in [
         (2008, "2008-05-31T22:00:00Z"),
         (2009, "2009-05-31T22:00:00Z"),
@@ -462,7 +482,11 @@ fn a_rule_of_a_zone_makes_the_change_at_an_until_written_as_its_wall_clock() {
         lunarlight_calendar::days(2004, 1, 1),
         lunarlight_calendar::days(2016, 1, 1),
     );
-    let here = zones.get("Here").unwrap().unwrap().clone();
+    let here = zones
+        .get("Here", &mut Budget::new())
+        .unwrap()
+        .unwrap()
+        .clone();
     for (year, utc) in [
         (2009, "2009-05-31T22:00:00Z"),
         (2010, "2010-05-31T23:00:00Z"),

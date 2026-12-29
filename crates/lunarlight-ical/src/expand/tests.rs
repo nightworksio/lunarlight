@@ -170,6 +170,43 @@ fn an_override_of_an_event_that_does_not_recur_is_answered_beside_it() {
 }
 
 #[test]
+fn a_time_whose_length_ends_past_the_last_instant_is_none() {
+    // Twenty-three hours from midnight on the 30th of December 9999 end
+    // past the last instant, 22:00 that day, so that time is none: the one
+    // time of an event that does not recur, and an `RDATE` of one that does,
+    // whose start a day earlier ends in time.
+    let window = Window::new(at("9999-12-29T00:00:00Z"), Timestamp::MAX);
+    let single = event(&["DTSTART:99991230T000000", "DURATION:PT23H"]);
+    let expansion = single.occurrences(&window, database).unwrap();
+    assert_eq!(expansion.occurrences(), []);
+    assert!(!expansion.cut_short());
+    let recurring = event(&[
+        "DTSTART:99991229T000000",
+        "RDATE:99991230T000000",
+        "DURATION:PT23H",
+    ]);
+    let expansion = recurring.occurrences(&window, database).unwrap();
+    let times: Vec<(String, String)> = expansion
+        .occurrences()
+        .iter()
+        .map(|occurrence| {
+            (
+                occurrence.starts().to_string(),
+                occurrence.ends().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        times,
+        [(
+            "9999-12-29T00:00:00Z".to_owned(),
+            "9999-12-29T23:00:00Z".to_owned()
+        )]
+    );
+    assert!(!expansion.cut_short());
+}
+
+#[test]
 fn an_rdate_or_an_override_past_the_last_instant_is_passed_over() {
     let calendar = calendar(&[
         "BEGIN:VEVENT",
@@ -305,4 +342,251 @@ fn a_rule_ends_at_the_end_of_the_day_of_an_until_that_is_a_date() {
             "2026-01-03T12:00:00Z"
         ]
     );
+}
+
+/// A calendar of `count` events, each `lines` with a `UID` and a `SUMMARY`
+/// of its place, from 0.
+fn events(count: usize, lines: &[&str]) -> Calendar {
+    let mut all = Vec::new();
+    for place in 0..count {
+        all.push("BEGIN:VEVENT".to_owned());
+        all.push(format!("UID:{place}"));
+        all.push(format!("SUMMARY:{place}"));
+        all.extend(lines.iter().map(|line| (*line).to_owned()));
+        all.push("END:VEVENT".to_owned());
+    }
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    calendar(&all)
+}
+
+#[test]
+fn the_earliest_of_many_rules_are_answered_each_walked_no_further_than_the_latest_held() {
+    let calendar = events(25, &["DTSTART:20260101T000000Z", "RRULE:FREQ=SECONDLY"]);
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    // Each of the first 400 seconds, once for each event, in their order.
+    assert_eq!(expansion.occurrences().len(), MOST_OCCURRENCES);
+    assert!(expansion.cut_short());
+    let last = expansion.occurrences().last().unwrap();
+    assert_eq!(last.starts(), at("2026-01-01T00:06:39Z"));
+    assert_eq!(last.event().summary(), Some("24"));
+    // The rules name 250,000 times. Each walk after the first ends at the
+    // latest of those held, so 47,778 are found, and no more than one past
+    // the most answered are held at once.
+    assert!(expansion.found < 50_000, "{}", expansion.found);
+}
+
+#[test]
+fn a_time_past_the_most_in_a_later_event_still_cuts_the_answer_short() {
+    // The first event fills the answer to its last; the second's time in
+    // June is one more, which its walk must reach for the answer to say it
+    // is cut short.
+    let rule = format!("RRULE:FREQ=MINUTELY;COUNT={MOST_OCCURRENCES}");
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20260101T000000Z",
+        &rule,
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:b",
+        "DTSTART:20250601T000000Z",
+        "RRULE:FREQ=YEARLY",
+        "END:VEVENT",
+    ]);
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z"));
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    assert_eq!(expansion.occurrences().len(), MOST_OCCURRENCES);
+    assert!(expansion.cut_short());
+    let last = expansion.occurrences().last().unwrap();
+    assert_eq!(last.starts(), at("2026-01-07T22:39:00Z"));
+}
+
+#[test]
+fn the_rules_of_one_expansion_name_no_more_times_than_it_may_in_all() {
+    // Twenty rules each name 10,000 times, the first half of each minute,
+    // the same times: the 200,000 an expansion may name. The last rule's
+    // times, the 30th second of each minute, are then not named.
+    let first_half: Vec<String> = (0..30_u8).map(|second| second.to_string()).collect();
+    let rule = format!("RRULE:FREQ=SECONDLY;BYSECOND={}", first_half.join(","));
+    let mut lines = vec!["DTSTART:20260101T000000Z"];
+    lines.extend([rule.as_str(); 20]);
+    lines.push("RRULE:FREQ=MINUTELY;BYSECOND=30");
+    let calendar = events(1, &lines);
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    assert_eq!(expansion.occurrences().len(), MOST_OCCURRENCES);
+    assert!(expansion.cut_short());
+    let thirtieth = expansion
+        .occurrences()
+        .iter()
+        .filter(|occurrence| occurrence.starts().as_second() % 60 == 30)
+        .count();
+    assert_eq!(thirtieth, 0);
+    let last = expansion.occurrences().last().unwrap();
+    assert_eq!(last.starts(), at("2026-01-01T05:33:09Z"));
+}
+
+#[test]
+fn the_rules_of_one_expansion_take_no_more_steps_than_it_may_in_all() {
+    // Each rule of every second lays out the 86,400 seconds of a day and
+    // examines the one day: 54 of them are 4,665,654 steps, and the 55th
+    // has not the 86,400 it needs left, so it names none.
+    let calendar = events(55, &["DTSTART:20260101T000000Z", "RRULE:FREQ=SECONDLY"]);
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-01T00:00:10Z"));
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    assert!(expansion.cut_short());
+    assert_eq!(expansion.occurrences().len(), 54 * 10 + 1);
+    let of_last: Vec<String> = expansion
+        .occurrences()
+        .iter()
+        .filter(|occurrence| occurrence.event().summary() == Some("54"))
+        .map(|occurrence| occurrence.starts().to_string())
+        .collect();
+    assert_eq!(of_last, ["2026-01-01T00:00:00Z"]);
+    let last = expansion.occurrences().last().unwrap();
+    assert_eq!(last.starts(), at("2026-01-01T00:00:09Z"));
+    assert_eq!(last.event().summary(), Some("53"));
+}
+
+#[test]
+fn exceptions_and_overrides_are_found_in_any_order_they_are_written() {
+    // The EXDATEs are out of order and one is given twice, and two
+    // overrides of this and the future replace the same time: the later
+    // in the file moves the times after it.
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20260101T090000Z",
+        "RRULE:FREQ=DAILY;COUNT=8",
+        "EXDATE:20260105T090000Z,20260102T090000Z",
+        "EXDATE:20260102T090000Z",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID:20260104T090000Z",
+        "DTSTART:20260104T100000Z",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID;RANGE=THISANDFUTURE:20260106T090000Z",
+        "DTSTART:20260106T110000Z",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID;RANGE=THISANDFUTURE:20260106T090000Z",
+        "DTSTART:20260106T120000Z",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID:20260103T090000Z",
+        "DTSTART:20260103T080000Z",
+        "END:VEVENT",
+    ]);
+    assert_eq!(
+        starts(&calendar, "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"),
+        [
+            "2026-01-01T09:00:00Z",
+            "2026-01-03T08:00:00Z",
+            "2026-01-04T10:00:00Z",
+            "2026-01-06T11:00:00Z",
+            "2026-01-06T12:00:00Z",
+            "2026-01-07T12:00:00Z",
+            "2026-01-08T12:00:00Z"
+        ]
+    );
+}
+
+#[test]
+fn an_rdate_is_a_time_named_from_what_the_expansion_may_name() {
+    // The first event's twenty rules name the 200,000 times an expansion
+    // may; the second's `RDATE` is one more, and is not named.
+    let first_half: Vec<String> = (0..30_u8).map(|second| second.to_string()).collect();
+    let rule = format!("RRULE:FREQ=SECONDLY;BYSECOND={}", first_half.join(","));
+    let mut lines = vec![
+        "BEGIN:VEVENT",
+        "UID:a",
+        "SUMMARY:a",
+        "DTSTART:20260101T000000Z",
+    ];
+    lines.extend([rule.as_str(); 20]);
+    lines.extend([
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:r",
+        "SUMMARY:r",
+        "DTSTART:20260101T000000Z",
+        "RDATE:20260101T000030Z",
+        "END:VEVENT",
+    ]);
+    let calendar = calendar(&lines);
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    assert!(expansion.cut_short());
+    let of_r: Vec<String> = expansion
+        .occurrences()
+        .iter()
+        .filter(|occurrence| occurrence.event().summary() == Some("r"))
+        .map(|occurrence| occurrence.starts().to_string())
+        .collect();
+    assert_eq!(of_r, ["2026-01-01T00:00:00Z"]);
+}
+
+#[test]
+fn past_the_times_an_expansion_may_name_an_rdate_cuts_it_short() {
+    // The `RDATE`s alone name times: as many as an expansion may are
+    // named, and one more cuts the answer short. All are the start, so the
+    // answer is that one time either way.
+    let named = |rdates: usize| {
+        let all = vec!["20260101T000000Z"; rdates];
+        let mut lines = vec!["DTSTART:20260101T000000Z".to_owned()];
+        lines.extend(
+            all.chunks(10_000)
+                .map(|line| format!("RDATE:{}", line.join(","))),
+        );
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
+        let expansion = event(&lines).occurrences(&window, database).unwrap();
+        (expansion.occurrences().len(), expansion.cut_short())
+    };
+    assert_eq!(named(200_000), (1, false));
+    assert_eq!(named(200_001), (1, true));
+}
+
+#[test]
+fn each_exdate_is_a_step_and_past_the_last_none_of_its_recurrence_is_answered() {
+    // 54 rules of every second leave 9,450 of the steps an expansion may
+    // take: as many `EXDATE`s are taken, and one more is past them.
+    let answered = |exdates: usize| {
+        let mut lines = Vec::new();
+        for place in 0..54 {
+            lines.extend([
+                "BEGIN:VEVENT".to_owned(),
+                format!("UID:{place}"),
+                "DTSTART:20260101T000000Z".to_owned(),
+                "RRULE:FREQ=SECONDLY".to_owned(),
+                "END:VEVENT".to_owned(),
+            ]);
+        }
+        lines.extend([
+            "BEGIN:VEVENT".to_owned(),
+            "UID:x".to_owned(),
+            "SUMMARY:x".to_owned(),
+            "DTSTART:20260101T000005Z".to_owned(),
+            "RDATE:20260101T000006Z".to_owned(),
+            format!("EXDATE:{}", vec!["20250101T000000Z"; exdates].join(",")),
+            "END:VEVENT".to_owned(),
+        ]);
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-01T00:00:10Z"));
+        let expansion = calendar(&lines).occurrences(&window, database).unwrap();
+        let of_x = expansion
+            .occurrences()
+            .iter()
+            .filter(|occurrence| occurrence.event().summary() == Some("x"))
+            .count();
+        (of_x, expansion.cut_short())
+    };
+    assert_eq!(answered(9_450), (2, false));
+    assert_eq!(answered(9_451), (0, true));
 }

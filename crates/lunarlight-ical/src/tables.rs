@@ -6,7 +6,7 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::days::CYCLE;
-use crate::walk::MOST_TIMES;
+use crate::walk::{MOST_STEPS_OF_AN_EXPANSION, MOST_TIMES, MOST_TIMES_OF_AN_EXPANSION};
 use crate::{
     Kind, Limits, MOST_FIRINGS, MOST_FIRINGS_TRIED, MOST_LINE_OCTETS, MOST_OCCURRENCES,
     MOST_ZONE_NAME_BYTES,
@@ -52,6 +52,8 @@ fn the_tables_are_the_constants() {
             "MOST_OCCURRENCES": MOST_OCCURRENCES,
             "MOST_PARAMS": limits.most_params(),
             "MOST_PROPERTIES": limits.most_properties(),
+            "MOST_STEPS_OF_AN_EXPANSION": MOST_STEPS_OF_AN_EXPANSION,
+            "MOST_TIMES_OF_AN_EXPANSION": MOST_TIMES_OF_AN_EXPANSION,
             "MOST_TIMES_OF_A_RULE": MOST_TIMES,
             "MOST_ZONE_NAME_BYTES": MOST_ZONE_NAME_BYTES,
         }))
