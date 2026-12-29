@@ -46,14 +46,14 @@ public final class Endpoint implements AutoCloseable {
         }
         String written = Json.write(given);
         kept =
-                Carried.ENGINE.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_trace_endpoint_new")
                                         .text(written)
                                         .pointers(lent.handles(frame))
                                         .made("lunarlight_trace_endpoint_free"));
         host =
-                Carried.ENGINE.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_trace_endpoint_host")
                                         .handle(in(frame))

@@ -38,7 +38,7 @@ public final class Histogram implements AutoCloseable {
      */
     public void measure(double value, Attributes attributes) {
         Given.here(attributes, "attributes");
-        Carried.ENGINE.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_trace_histogram_record")
                             .handle(kept.in(frame))

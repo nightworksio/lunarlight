@@ -15,7 +15,7 @@ public final class PluralRules implements AutoCloseable {
 
     private PluralRules(String function, String locale) {
         kept =
-                Carried.ENGINE.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call(function)
                                         .text(locale)
@@ -51,7 +51,7 @@ public final class PluralRules implements AutoCloseable {
      */
     public String category(String number) {
         Given.here(number, "number");
-        return Carried.ENGINE.run(
+        return PackageEngine.ENGINE.run(
                 frame -> call(frame, "lunarlight_plural_rules_category").text(number).word());
     }
 
@@ -59,7 +59,7 @@ public final class PluralRules implements AutoCloseable {
     public Map<String, String> categories() {
         Map<String, String> categories = new LinkedHashMap<>();
         Json.object(
-                        Carried.ENGINE.run(
+                        PackageEngine.ENGINE.run(
                                 frame ->
                                         call(frame, "lunarlight_plural_rules_categories").read()))
                 .forEach((name, rule) -> categories.put(name, Json.text(rule)));
@@ -72,7 +72,8 @@ public final class PluralRules implements AutoCloseable {
      */
     public Map<String, @Nullable Object> samples() {
         return Json.object(
-                Carried.ENGINE.run(frame -> call(frame, "lunarlight_plural_rules_samples").read()));
+                PackageEngine.ENGINE.run(
+                        frame -> call(frame, "lunarlight_plural_rules_samples").read()));
     }
 
     /** Frees what the engine holds of it. */
