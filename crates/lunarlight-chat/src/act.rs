@@ -47,9 +47,20 @@ const SLACK_UNPINNED: &str = "no_pin";
 /// Message`
 /// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>).
 const DISCORD_NO_MESSAGE: &str = "10008";
+/// Discord's code of a channel that is not there, a thread among them,
+/// `10003`, `Unknown Channel` (same page).
+const DISCORD_NO_CHANNEL: &str = "10003";
+/// The Bot Framework's code of a conversation that does not exist or is
+/// deleted
+/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability#status-codes-from-bot-conversational-apis>).
+const TEAMS_NO_CONVERSATION: &str = "ConversationNotFound";
 /// Matrix's code of what is not there
 /// (<https://spec.matrix.org/latest/client-server-api/#common-error-codes>).
 const MATRIX_NOT_FOUND: &str = "M_NOT_FOUND";
+/// Matrix's code of an error it has no other for, whose HTTP status says
+/// what it is
+/// (<https://spec.matrix.org/latest/client-server-api/#standard-error-response>).
+const MATRIX_UNKNOWN: &str = "M_UNKNOWN";
 /// The status of a message that is not there.
 const NOT_FOUND: u16 = 404;
 /// What a Discord webhook's edit asks with so that Discord takes the
@@ -497,6 +508,29 @@ impl Target {
     /// that is not found; and on every vendor a message to delete that is
     /// answered `410`, which says it is gone for good.
     ///
+    /// A message to delete is gone with what it was in, too: a Discord
+    /// channel or thread that is not there (`10003`), and a Teams
+    /// conversation (`ConversationNotFound`). A Discord webhook that is not
+    /// there (`10015`) is a refusal, [`Kind::Gone`]: what it posted stays in
+    /// the channel, and a bot that may manage messages deletes it.
+    ///
+    /// A `404` is also what a proxy answers, or a server at a base that is
+    /// not the vendor's, and a post told as deleted that still stands is
+    /// not looked for again. So Discord and Matrix are believed by their
+    /// code alone, and a caller is told a refusal with the status `404`:
+    ///
+    /// - on Discord, of an answer that names no code, or `0`, its general
+    ///   error, which says nothing of the message;
+    /// - on Matrix, of one that names none, as a homeserver names one with
+    ///   each error, or `M_UNRECOGNIZED`, which says the homeserver has no
+    ///   such endpoint. `M_UNKNOWN` leaves the status to say what is wrong,
+    ///   so with a `404` the event is not there.
+    ///
+    /// Mastodon names no code, and a Teams `404` may come with none, so
+    /// either's is taken as the message not there, whoever answered it: a
+    /// caller whose requests pass through a proxy of its own reads the
+    /// message back where it has to be sure.
+    ///
     /// # Errors
     ///
     /// As [`read`](Self::read).
@@ -521,13 +555,21 @@ impl Target {
             (Vendor::Slack, Act::Delete) => code == SLACK_GONE,
             (Vendor::Slack, Act::Pin) => code == SLACK_PINNED,
             (Vendor::Slack, Act::Unpin) => code == SLACK_UNPINNED || code == SLACK_GONE,
-            (Vendor::Discord, Act::Delete | Act::Unpin) => code == DISCORD_NO_MESSAGE,
+            (Vendor::Discord, Act::Delete) => {
+                code == DISCORD_NO_MESSAGE || code == DISCORD_NO_CHANNEL
+            }
+            (Vendor::Discord, Act::Unpin) => code == DISCORD_NO_MESSAGE,
             (Vendor::Discord, Act::Crosspost) => code == DISCORD_CROSSPOSTED,
             (Vendor::Discord, Act::OpenThread) => code == DISCORD_OPENED,
-            (Vendor::Matrix, Act::Delete) => matrix_absent(error),
-            (Vendor::Teams | Vendor::Mastodon, Act::Delete) => {
-                missing && error.reason() != Kind::Gone
+            (Vendor::Matrix, Act::Delete) => {
+                matrix_absent(error) || missing && code == MATRIX_UNKNOWN
             }
+            // The codes of a conversation the bot may not reach, one it was
+            // taken out of, say nothing of the message.
+            (Vendor::Teams, Act::Delete) => {
+                missing && (code == TEAMS_NO_CONVERSATION || error.reason() != Kind::Gone)
+            }
+            (Vendor::Mastodon, Act::Delete) => missing,
             _ => false,
         }
     }

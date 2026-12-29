@@ -633,25 +633,9 @@ fn an_act_already_done_is_read_as_done() {
         ),
         (
             discord(),
-            Act::Delete,
-            discord_error(404, 10003),
-            Kind::Gone,
-        ),
-        (
-            discord(),
             Act::Unpin,
             discord_error(403, 50013),
             Kind::AuthFailed,
-        ),
-        (
-            teams(),
-            Act::Delete,
-            answer(
-                404,
-                &[],
-                r#"{"error":{"code":"ConversationNotFound","message":"x"}}"#,
-            ),
-            Kind::Gone,
         ),
         (
             matrix(),
@@ -719,23 +703,6 @@ fn a_delete_answered_gone_for_good_is_done_on_every_vendor() {
             (Kind::Refused, Some(status))
         );
     }
-}
-
-#[test]
-fn a_matrix_delete_is_done_already_where_the_event_is_missing_and_not_found() {
-    let refused = |status: u16, code: &str| {
-        let response = answer(
-            status,
-            &[],
-            format!(r#"{{"errcode":"{code}","error":"x"}}"#),
-        );
-        matrix().read_act(Act::Delete, &response)
-    };
-    assert_eq!(refused(404, "M_NOT_FOUND"), Ok(()));
-    assert_eq!(
-        refused(404, "M_UNRECOGNIZED").unwrap_err().reason(),
-        Kind::Refused
-    );
 }
 
 #[test]
@@ -950,3 +917,5 @@ fn only_a_matrix_room_deletes_its_own_message_under_a_key() {
         (Kind::BadId, Some(Vendor::Matrix))
     );
 }
+
+mod gone;
