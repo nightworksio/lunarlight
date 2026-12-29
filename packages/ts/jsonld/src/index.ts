@@ -37,9 +37,8 @@
  * expands, and no `@context` is fetched or applied.
  *
  * Nothing here fails on a page: a block that is not JSON is skipped and named, and a page cut
- * short keeps what came before the cut. Time and memory are linear in the page, times the depth of
- * its HTML, and the limits bound both. Nothing a block says is shown when a page, a block, its data
- * or a node is logged.
+ * short keeps what came before the cut. Time and memory are linear in the page, and the limits
+ * bound both. Nothing a block says is shown when a page, a block, its data or a node is logged.
  */
 
 export { Data, Node } from './data.ts';
