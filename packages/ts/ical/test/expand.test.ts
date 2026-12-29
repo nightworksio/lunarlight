@@ -833,3 +833,45 @@ test('each EXDATE is a step, and past the last none of its recurrence is answere
     expect(answered(9_450)).toEqual([2, false]);
     expect(answered(9_451)).toEqual([0, true]);
 });
+
+test('the overrides of a UID are answered once however many events share it', () => {
+    const shared = (summary: string, ...lines: string[]): string[] =>
+        Array.from({ length: 200 }, () => [
+            'BEGIN:VEVENT',
+            'UID:a',
+            'DTSTAMP:20260101T000000Z',
+            `SUMMARY:${summary}`,
+            ...lines,
+            'END:VEVENT',
+        ]).flat();
+    const expansion = calendar(
+        ...shared('m', 'DTSTART:20260101T000000Z'),
+        ...shared('o', 'RECURRENCE-ID:20260101T000000Z', 'DTSTART:20260101T010000Z'),
+    ).occurrences(window('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), database);
+    // Each event once, the overrides with the first of their `UID` alone, where 200 for each event
+    // would be 40,200.
+    expect(expansion.occurrences).toHaveLength(400);
+    expect(expansion.cutShort).toBe(false);
+});
+
+test('an event with no UID is overridden by nothing and overrides nothing', () => {
+    const file = calendar(
+        'BEGIN:VEVENT',
+        'DTSTAMP:20260101T000000Z',
+        'SUMMARY:m',
+        'DTSTART:20260101T090000Z',
+        'RRULE:FREQ=DAILY;COUNT=2',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'DTSTAMP:20260101T000000Z',
+        'SUMMARY:o',
+        'RECURRENCE-ID:20260102T090000Z',
+        'DTSTART:20260102T120000Z',
+        'END:VEVENT',
+    );
+    expect(starts(file, '2026-01-01T00:00:00Z', '2026-01-03T00:00:00Z')).toEqual([
+        '2026-01-01T09:00:00.000Z',
+        '2026-01-02T09:00:00.000Z',
+        '2026-01-02T12:00:00.000Z',
+    ]);
+});
