@@ -44,7 +44,7 @@ pub enum Kind {
     TooLarge,
     /// A check applies more schemas within each other than the limits take.
     TooDeep,
-    /// A check does more work than the limits take.
+    /// A check, or reading a model, does more work than the limits take.
     TooMuch,
     /// A schema uses a keyword or a shape that has no place in a model of
     /// types: `not`, a condition, a pattern of property names, the
