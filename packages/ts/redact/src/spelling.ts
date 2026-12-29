@@ -72,7 +72,7 @@ export function spellingsInEitherCase(secret: Secret): Secret[] {
 function each(secret: Secret, eitherCase: boolean): Secret[] {
     const value = secret.expose();
     const spelled =
-        (isWellFormed(value) ? spellingsBy(value, eitherCase) : undefined) ??
+        (isWellFormed(value) ? spellingsBy(value, secret.name, eitherCase) : undefined) ??
         (isBlank(value) ? [] : texts(value, eitherCase));
     return spelled.map((text) => secret.derived(text));
 }

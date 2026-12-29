@@ -27,8 +27,8 @@ interface Module {
     readonly Redactor: new (rules: string, values: string[], names: Named) => Made;
     readonly Gate: new (values: string[]) => Finds;
     readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
-    readonly spelled: (spelling: string, value: string) => string;
-    readonly spellings: (value: string, eitherCase: boolean) => string;
+    readonly spelled: (spelling: string, value: string, name: string | undefined) => string;
+    readonly spellings: (value: string, name: string | undefined, eitherCase: boolean) => string[];
     readonly holdsKey: (keys: string, name: string) => boolean;
     readonly isReference: (name: Uint8Array) => boolean;
 }
@@ -41,10 +41,13 @@ export interface Compares {
     difference(held: string, taken: string): string;
 }
 
-/** A redactor of the module, whose answers are JSON. */
+/**
+ * A redactor of the module, whose answers are JSON, but for what it takes out of a text: each is a
+ * credential, handed as a text of its own, never inside JSON.
+ */
 interface Made {
     text(text: string): string;
-    taken(text: string): string;
+    taken(text: string): string[];
     scan(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): Running;
@@ -124,18 +127,28 @@ export function alikeOf(
         : new module.Alike(uuids, Uint32Array.from(lengths), moments);
 }
 
-/** `value` as the module writes it in `spelling`, where a module is in use. */
+/**
+ * `value` as the module writes it in `spelling`, where a module is in use. The module holds the
+ * value as a secret while it spells it, and hands the spelling back as a text of its own.
+ */
 export function spelledBy(value: string, spelling: string): string | undefined {
-    const module = taken.module();
-    return module === undefined ? undefined : through(() => module.spelled(spelling, value));
-}
-
-/** Every spelling the module writes of `value`, where a module is in use. */
-export function spellingsBy(value: string, eitherCase: boolean): string[] | undefined {
     const module = taken.module();
     return module === undefined
         ? undefined
-        : (JSON.parse(module.spellings(value, eitherCase)) as string[]);
+        : through(() => module.spelled(spelling, value, undefined));
+}
+
+/**
+ * Every spelling the module writes of `value`, a secret under `name` where it has one, where a
+ * module is in use: each handed back as a text of its own, never inside JSON.
+ */
+export function spellingsBy(
+    value: string,
+    name: string | undefined,
+    eitherCase: boolean,
+): string[] | undefined {
+    const module = taken.module();
+    return module === undefined ? undefined : module.spellings(value, name, eitherCase);
 }
 
 /** Whether the module holds one of `keys` to be `name`, where one is in use. */
@@ -172,7 +185,7 @@ class Wasm implements Engine {
     }
 
     taken(given: string): string[] {
-        return JSON.parse(this.#made.taken(given)) as string[];
+        return this.#made.taken(given);
     }
 
     scan(given: string): Sighting[] {
