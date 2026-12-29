@@ -581,10 +581,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         #[cfg(feature = "idempotency")]
         let (wiring, handler) = self.scope.repeated(&method, wiring, handler);
         let pieces = wiring.reads_pieces();
-        let wiring = self.scope.wired(wiring).of_method(&method);
+        let route = format!("{method} {written}");
+        let wiring = self.scope.wired(wiring);
+        self.changes.route(&route, !method.is_safe(), &wiring);
+        let wiring = wiring.of_method(&method);
         let asks = wiring.asks();
         let Wiring { needs, kept, .. } = self.scope.given(wiring).settled();
-        let route = format!("{method} {written}");
         let handler = self.scope.guarded(keeping(kept, handler));
         let answers = Answers { handler, asks };
         let template = self.router.add(method.clone(), &written, answers)?;

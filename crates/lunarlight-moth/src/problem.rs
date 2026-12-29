@@ -423,6 +423,10 @@ impl Explain for StartError {
                 "Name the refusal in the contract, once the application says whom it admits first.",
                 self.to_string(),
             ),
+            Self::Unlistened { .. } => (
+                "Say where the application listens, so that the origin of each connection is checked, or say that any origin may open them.",
+                self.to_string(),
+            ),
             Self::Failed { fault, .. } => (
                 "Mend what the step that failed needs, as the detail says, and start it again.",
                 format!("{self}: {fault}"),

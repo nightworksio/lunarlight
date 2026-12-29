@@ -70,6 +70,16 @@ pub enum StartError {
         /// Each route, as `GET /notes/{id}`, in the order they were described.
         routes: Vec<String>,
     },
+    /// It holds a connection open, a stream or a socket, and checks no
+    /// `Origin` by [`App::listening`](crate::App::listening), nor says by
+    /// [`App::any_origin`](crate::App::any_origin) that a page of any site may
+    /// open one: a browser opens a socket to any site a page asks it to, with
+    /// that site's cookies. No step was run.
+    Unlistened {
+        /// Each route, as `GET /feed`, or the connection its host holds, in
+        /// the order they were added.
+        routes: Vec<String>,
+    },
     /// A step failed, and those after it were not run. The step's own error
     /// is the source.
     Failed {
@@ -88,6 +98,7 @@ impl StartError {
             Self::Unwired { .. } => "unwired",
             Self::Unrun { .. } => "unrun",
             Self::Unnamed { .. } => "unnamed",
+            Self::Unlistened { .. } => "unlistened",
             Self::Failed { .. } => "failed",
         }
     }
@@ -97,7 +108,10 @@ impl StartError {
     pub fn step(&self) -> Option<&str> {
         match self {
             Self::Failed { step, .. } => Some(step),
-            Self::Unwired { .. } | Self::Unrun { .. } | Self::Unnamed { .. } => None,
+            Self::Unwired { .. }
+            | Self::Unrun { .. }
+            | Self::Unnamed { .. }
+            | Self::Unlistened { .. } => None,
         }
     }
 }
@@ -126,6 +140,11 @@ impl fmt::Display for StartError {
                 "the application's contract does not name the refusal of whom it admits first: {}",
                 routes.join(", ")
             ),
+            Self::Unlistened { routes } => write!(
+                f,
+                "the application holds connections a page of any site may open, and checks no origin: {}",
+                routes.join(", ")
+            ),
             Self::Failed { step, .. } => write!(f, "the start step `{step}` failed"),
         }
     }
@@ -144,7 +163,10 @@ impl fmt::Debug for StartError {
 impl Error for StartError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Unwired { .. } | Self::Unrun { .. } | Self::Unnamed { .. } => None,
+            Self::Unwired { .. }
+            | Self::Unrun { .. }
+            | Self::Unnamed { .. }
+            | Self::Unlistened { .. } => None,
             Self::Failed { fault, .. } => Some(&**fault),
         }
     }

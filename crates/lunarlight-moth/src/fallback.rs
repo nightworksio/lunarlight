@@ -67,7 +67,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         if self.has_fallback() {
             return Err(RouteError::FallbackRepeated);
         }
-        let wiring = H::wiring().changes(true);
+        let wiring = H::wiring();
+        self.changes.route("the fallback", true, &wiring);
+        let wiring = wiring.changes(true);
         self.pipeline.pieces.fallback = wiring.reads_pieces();
         let asks = wiring.asks();
         let Wiring { needs, kept, .. } = wiring.settled();

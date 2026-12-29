@@ -370,7 +370,13 @@ on for each part below):
   carries its id and what its CORS says. A page of another site that
   opens a socket is refused `cross_origin` before the upgrade, as a
   browser sends the page's `Origin` with a WebSocket's handshake and no
-  preflight. A host that hands a request past the router, to a Durable
+  preflight. That check is `App::listening`'s, so an application that
+  holds a connection, by a route or past the router with `App::connecting`,
+  and says no `listening` does not start, refused `unlistened`, unless
+  `App::any_origin` says that a page of any site may open one. A
+  connection that reads what a change needs, a session, is held to the
+  `Origin` alone, as its `GET` is a safe request no token is asked of:
+  under `any_origin` it is refused `unwired`. A host that hands a request past the router, to a Durable
   Object, runs the guards first with `App::admit`, which answers the
   headers its answer carries or the refusal in its place; where the
   guards let the request past, it runs the admissions too that

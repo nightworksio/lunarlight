@@ -63,7 +63,12 @@ pub(crate) fn unwired<C: Send + Sync + 'static, K: Hold>(app: App<C, K>) -> Vec<
         .expect("an application whose steps answer at once starts when first polled");
     match started {
         Err(StartError::Unwired { unwired }) => unwired.iter().map(ToString::to_string).collect(),
-        Err(StartError::Unrun { .. } | StartError::Unnamed { .. } | StartError::Failed { .. })
+        Err(
+            StartError::Unrun { .. }
+            | StartError::Unnamed { .. }
+            | StartError::Unlistened { .. }
+            | StartError::Failed { .. },
+        )
         | Ok(_) => Vec::new(),
     }
 }
