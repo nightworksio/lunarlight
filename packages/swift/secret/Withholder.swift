@@ -129,7 +129,7 @@ public struct Withholder: Sendable, Hashable {
         shown.append(0x20)
         shown += mark
         if hidesTheLine(named) { return shown }
-        let reads = readsAsName(named) && (namesAField(named) || words(value).count == 1)
+        let reads = readsAsName(named) && readsAsSetting(named, value)
         return reads && !vouched(named) ? shown : withheldWithin(line)
     }
 

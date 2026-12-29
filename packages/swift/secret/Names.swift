@@ -162,3 +162,17 @@ func readsAsName(_ text: [UInt8]) -> Bool {
 func namesAField(_ word: [UInt8]) -> Bool {
     scalars(word).contains { at, value in !isAlphabetic(value) || at > 0 && !isLowercase(value) }
 }
+
+/// Whether a name and what follows it read as a setting rather than as the
+/// front of a sentence. A credential's name, whole and in small letters, is
+/// one whatever follows it: `password: correct horse battery` is a
+/// passphrase, and nobody opens a sentence with a small letter.
+func readsAsSetting(_ name: [UInt8], _ value: [UInt8]) -> Bool {
+    namesAField(name) || words(value).count == 1 || isASmallKeyName(name)
+}
+
+/// Whether `name` is, whole, a credential's name and opens with a small
+/// letter.
+private func isASmallKeyName(_ name: [UInt8]) -> Bool {
+    !name.isEmpty && isLowercase(scalar(name, 0).value) && isAKeyName(name)
+}
