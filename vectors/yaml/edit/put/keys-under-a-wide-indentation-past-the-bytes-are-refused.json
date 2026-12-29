@@ -1,0 +1,22 @@
+{
+  "component": "yaml",
+  "case": "edit/put/keys-under-a-wide-indentation-past-the-bytes-are-refused",
+  "input": {
+    "text": "a:\n                    b: 1\n",
+    "limits": {
+      "bytes": 64,
+      "depth": 64,
+      "values": 100000
+    },
+    "path": [
+      "a",
+      "c",
+      "d",
+      "e"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}
