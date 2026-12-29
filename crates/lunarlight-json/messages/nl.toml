@@ -33,21 +33,6 @@ message = "er volgt iets op de waarde"
 state = "reviewed"
 source = "e01aaa44b92bd6eb"
 
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan 1 byte}}
-* {{de tekst is langer dan {$limit} bytes}}
-"""
-state = "reviewed"
-source = "30b673c346f8f182"
-
-[kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "reviewed"
-source = "01d405580c80a477"
-
 [kind.too_wide]
 message = "een inspringing is breder dan {$limit :integer useGrouping=never} spaties"
 state = "draft"
@@ -167,11 +152,6 @@ source = "690c803775fb92bc"
 message = "ze is een reeks van niets"
 state = "reviewed"
 source = "c33306aca3fa6e08"
-
-[placed.pointer]
-message = "{$fault}, op byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "3f5ee63487c81bfc"
 
 [placed.envelope]
 message = "de envelop is er geen van JSON-RPC: {$flaw}, op byte {$at :integer useGrouping=never}"

@@ -135,7 +135,7 @@ fn an_error_says_where_and_never_what() {
     assert!(!format!("{refused:?}").contains("s3cr3t"));
     assert_eq!(
         refused.said().json(),
-        r#"{"id":"json.placed.pointer","arguments":{"fault":{"id":"json.pointer.escape","arguments":{}},"at":6}}"#
+        r#"{"id":"said.joined.at_byte","arguments":{"what":{"id":"json.pointer.escape","arguments":{}},"at":6}}"#
     );
     for (kind, english) in [
         (PointerKind::TooLong, "the pointer is longer than is read"),
