@@ -11,6 +11,7 @@ import {
     type Item,
     type Node,
     nodeAt,
+    Numbers,
     type PhpArray,
 } from './php-read.ts';
 import { MOST_DEPTH } from './php-scan.ts';
@@ -497,7 +498,38 @@ export class Edit {
         } else {
             all.push([spot.start, spot.end, `${spot.before}${element}${spot.after}`]);
         }
+        all.push(...this.#kept(items.slice(0, index), key, items.slice(index)));
         return spliced(this.#layout.text, all);
+    }
+
+    /**
+     * The key PHP gave each of the elements `after` that is written with none, written before it
+     * where PHP would number it otherwise once an edit leaves `before` ahead of them and, where it
+     * writes one, the key `edited` after those: an edit moves no key but its own. A key PHP gives
+     * is an integer, written as one; one after a key PHP works out when it runs is not known, so
+     * none is written for it.
+     */
+    #kept(before: readonly Item[], edited: string | undefined, after: readonly Item[]): Splice[] {
+        const numbers = new Numbers();
+        for (const item of before) {
+            numbers.take(item.name);
+        }
+        if (edited !== undefined) {
+            numbers.take(edited);
+        }
+        const splices: Splice[] = [];
+        for (const item of after) {
+            if (
+                item.key === undefined &&
+                item.name !== undefined &&
+                numbers.given() !== item.name
+            ) {
+                const key = this.#key(item.name, this.#style.quote);
+                splices.push([item.start, item.start, `${key} => `]);
+            }
+            numbers.take(item.name);
+        }
+        return splices;
     }
 
     /** Where an element added to `array` at `index` goes. */
@@ -640,6 +672,11 @@ export class Edit {
         // What is left holds the other elements, where there are any.
         const empty = blank(left);
         splices.push(empty ? [array.open, closeOf(array), ''] : [range[0], range[1], '']);
+        // An element written with no key is taken out of a list, which closes up behind it as PHP
+        // numbers a list; the elements after one written with a key keep theirs.
+        if (item.key !== undefined) {
+            splices.push(...this.#kept(items.slice(0, index), undefined, items.slice(index + 1)));
+        }
         return spliced(text, splices);
     }
 
@@ -677,6 +714,7 @@ export class Edit {
         } else {
             splices.push([item.key.start, item.key.end, written]);
         }
+        splices.push(...this.#kept(array.items.slice(0, index), key, array.items.slice(index + 1)));
         return spliced(text, splices);
     }
 }

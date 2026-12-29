@@ -79,12 +79,40 @@ interface Key {
     readonly name: string | undefined;
 }
 
+/** @internal The keys PHP gives an array's elements that have none. */
+export class Numbers {
+    /** One past the highest integer key so far. */
+    #next: bigint | undefined = undefined;
+    /** Whether a key PHP works out when it runs came before, which may be any integer. */
+    #unknown = false;
+
+    /**
+     * The key PHP gives the next element written with none: one past the highest integer key, `0`
+     * where there is none, and nothing known after a key PHP works out when it runs.
+     */
+    given(): string | undefined {
+        if (this.#unknown) {
+            return undefined;
+        }
+        const next = this.#next ?? 0n;
+        return next < 2n ** 63n ? next.toString() : undefined;
+    }
+
+    /** Counts an element PHP reads by `name`, `undefined` where it works the name out when it runs. */
+    take(name: string | undefined): void {
+        const number = name === undefined ? undefined : integer(name);
+        if (name === undefined) {
+            this.#unknown = true;
+        } else if (number !== undefined && (this.#next === undefined || number >= this.#next)) {
+            this.#next = number + 1n;
+        }
+    }
+}
+
 /** An array being read, the keys PHP gives its elements with none, and whether one may come next. */
 class Open {
     readonly array: PhpArray;
-    /** The key PHP gives an element with none, where an integer key before it says it: one past the highest. */
-    next: bigint | undefined = undefined;
-    unknown = false;
+    readonly numbers = new Numbers();
     ready = true;
 
     constructor(start: number, open: number, long: boolean) {
@@ -97,19 +125,8 @@ class Open {
 
     /** Adds the element at `start` with `key` and `value`, ending at `end`, with the key PHP gives it. */
     push(start: number, key: Key | undefined, value: Node, end: number): void {
-        let name: string | undefined;
-        if (key !== undefined) {
-            name = key.name;
-        } else if (!this.unknown) {
-            const next = this.next ?? 0n;
-            name = next < 2n ** 63n ? next.toString() : undefined;
-        }
-        const number = name === undefined ? undefined : integer(name);
-        if (name === undefined) {
-            this.unknown = true;
-        } else if (number !== undefined && (this.next === undefined || number >= this.next)) {
-            this.next = number + 1n;
-        }
+        const name = key === undefined ? this.numbers.given() : key.name;
+        this.numbers.take(name);
         this.array.items.push({
             start,
             end,
