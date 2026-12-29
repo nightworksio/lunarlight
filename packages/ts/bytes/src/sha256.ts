@@ -75,8 +75,9 @@ export class Sha256 {
         tail.set(this.#block.subarray(0, this.#filled));
         tail[this.#filled] = 0x80;
         const view = new DataView(tail.buffer);
+        // A `DataView` sets a word modulo 2^32, which leaves the low one the length's low 32 bits.
         view.setUint32(tail.length - 8, Math.floor(this.#length / 0x20_00_00_00));
-        view.setUint32(tail.length - 4, (this.#length * 8) >>> 0);
+        view.setUint32(tail.length - 4, this.#length * 8);
         const digest = new Uint8Array(this.#hash.buffer.slice(0));
         const hash = new DataView(digest.buffer);
         for (let block = 0; block < tail.length; block += 64) {
@@ -93,8 +94,10 @@ export class Sha256 {
 const SCHEDULE = new DataView(new ArrayBuffer(64 * 4));
 
 /**
- * The block of `bytes` at `block` worked into `hash`, every word written taken modulo 2^32. Each
- * turn right by `n` bits FIPS 180-4 writes, ROTR^n, is a turn left by `32 - n`.
+ * The block of `bytes` at `block` worked into `hash`, every word written taken modulo 2^32. A
+ * word worked on is held as a signed 32-bit number, `| 0`, which has the same bits; a `DataView`
+ * writes it back as they are. Each turn right by `n` bits FIPS 180-4 writes, ROTR^n, is a turn left
+ * by `32 - n`.
  */
 function compress(hash: DataView, bytes: Uint8Array, block: number): void {
     const view = new DataView(bytes.buffer, bytes.byteOffset + block, 64);
@@ -116,18 +119,18 @@ function compress(hash: DataView, bytes: Uint8Array, block: number): void {
     for (const [t, k] of K.entries()) {
         const s1 = turned32(e, 32 - 6) ^ turned32(e, 32 - 11) ^ turned32(e, 32 - 25);
         const choice = (e & f) ^ (~e & g);
-        const first = (h + s1 + choice + k + word(t)) >>> 0;
+        const first = (h + s1 + choice + k + word(t)) | 0;
         const s0 = turned32(a, 32 - 2) ^ turned32(a, 32 - 13) ^ turned32(a, 32 - 22);
         const majority = (a & b) ^ (a & c) ^ (b & c);
         [h, g, f, e, d, c, b, a] = [
             g,
             f,
             e,
-            (d + first) >>> 0,
+            (d + first) | 0,
             c,
             b,
             a,
-            (first + s0 + majority) >>> 0,
+            (first + s0 + majority) | 0,
         ];
     }
     [a, b, c, d, e, f, g, h].forEach((added, at) => {
