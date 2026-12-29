@@ -36,22 +36,6 @@ export function partSaid(what: said.Message, answer: string): said.Message {
     ]);
 }
 
-/** What says that an address is refused, and the fault why. */
-export function partFault(what: said.Message, fault: said.Message): said.Message {
-    return new said.Message('ci.part.fault', `${what.english}: ${fault.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('fault', said.nested(fault.said)),
-    ]);
-}
-
-/** What says that nothing answered a request, and the reason how far it got. */
-export function partUnanswered(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('ci.part.unanswered', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('reason', said.nested(reason.said)),
-    ]);
-}
-
 /** What says that an answer is longer than is read. */
 export function partLimit(what: said.Message, most: number | bigint): said.Message {
     const given = [

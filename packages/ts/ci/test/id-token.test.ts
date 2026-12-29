@@ -420,7 +420,7 @@ test('github is asked with a URL and a token the caller holds', () => {
 test('a refusal carries the id and the arguments of what it says', () => {
     const down = new HttpError('unconnected', 'https://token.example/', 'down');
     expect(JSON.stringify(new IdTokenError('unreachable', undefined, down).said)).toBe(
-        '{"id":"ci.part.unanswered","arguments":{"what":{"id":"ci.id_token.unreachable","arguments":{}},"reason":{"id":"http.unanswered.unconnected","arguments":{"url":null,"reason":null}}}}',
+        '{"id":"said.joined.because","arguments":{"what":{"id":"ci.id_token.unreachable","arguments":{}},"reason":{"id":"http.unanswered.unconnected","arguments":{"url":null,"reason":null}}}}',
     );
     expect(JSON.stringify(new IdTokenError('address', 'gitlab_ci').said)).toBe(
         '{"id":"ci.id_token.address","arguments":{"ci":"GitLab CI"}}',
