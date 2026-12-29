@@ -12,7 +12,7 @@ is built, what it holds and what a package over it adds.
   `locale`, `messageformat`, `csv`, `http`, `ident`, `json`, `problem`,
   `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`,
   `crawl`, `jsonld`, `merge`, `cloudevents`, `cassette`, `doctor`,
-  `codeowners`, `ical`, `config`, `ci`) and the parts of one
+  `codeowners`, `ical`, `config`, `ci`, `token`) and the parts of one
   (`webhook-sign`), with one per layer (`base`, `values`, `engines`,
   `edges`, `proof`) that turns on the core components of that layer it
   carries; the adapter `crypto-rustcrypto` is in none. The default is all

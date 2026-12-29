@@ -321,7 +321,7 @@ impl Compact {
 /// # Errors
 ///
 /// The refusal the future answers.
-pub(super) fn at_once<T, E>(
+pub(crate) fn at_once<T, E>(
     future: impl Future<Output = Result<T, E>>,
     waiting: E,
 ) -> Result<T, E> {

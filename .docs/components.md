@@ -26,8 +26,8 @@ how the extension, the module and the packages carry them.
 
 | Component | PHP | TypeScript |
 |---|---|---|
-| `redact` · `webhook` · `statement` | extension | package, module |
-| `token` · `webauthn` · `session` | | package, module |
+| `redact` · `webhook` · `statement` · `token` | extension | package, module |
+| `webauthn` · `session` | | package, module |
 | `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` · `merge` · `prose` · `cloudevents` · `cassette` · `doctor` · `ical` · `config` · `ci` | extension | package |
 | `codeowners` · `egress` · `egress-tokio` (its WebSocket) | extension | |
 | `activitypub` · `toml` · `forge` (+ its six families of calls) · `gateway` · `mail` · `said` · `textmark` · `oauth` · `webpush` · `version` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `shortcuts` · `parts` · `bytes` and `encoding` (which the other packages share) | | package |

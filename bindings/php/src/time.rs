@@ -12,6 +12,7 @@ use crate::{failure, php};
     feature = "http",
     feature = "redact",
     feature = "schedule",
+    feature = "token",
     feature = "webhook"
 ))]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20

@@ -80,7 +80,12 @@ mod unmade;
 pub(crate) use unmade::made_by_factories;
 // What reads an object only the extension makes: `schedule`, and `secret`
 // with every component that turns it on.
-#[cfg(any(feature = "config", feature = "ical", feature = "schedule"))]
+#[cfg(any(
+    feature = "config",
+    feature = "ical",
+    feature = "schedule",
+    feature = "token"
+))]
 pub(crate) use unmade::never_made;
 // What tells that an object only the extension makes was not made by it:
 // `secret` with every component that turns it on, and the explanation of
@@ -93,7 +98,8 @@ pub(crate) use unmade::never_made;
             feature = "ci",
             feature = "codeowners",
             feature = "config",
-            feature = "ical"
+            feature = "ical",
+            feature = "token"
         )
     )
 ))]

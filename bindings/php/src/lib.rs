@@ -68,6 +68,8 @@
 //! - `sse`: Server-Sent Events read from a connection's chunks within
 //!   bounds, written so that nothing in an event starts a field, and the
 //!   state a reconnection resumes from;
+//! - `token`: short signed tokens for a purpose, with an expiry, tokens kept
+//!   as their hash, one-time codes, and the codes of an authenticator app;
 //! - `units`: sizes in bytes in decimal and binary units, and lengths of
 //!   time and rates in words, each unit by its own symbol;
 //! - `yaml`: YAML a stranger wrote, read within bounds into the values the
@@ -359,6 +361,8 @@ mod thrown;
     feature = "webhook"
 ))]
 mod time;
+#[cfg(feature = "token")]
+mod token;
 #[cfg(feature = "trace")]
 mod trace;
 #[cfg(feature = "units")]

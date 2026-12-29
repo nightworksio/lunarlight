@@ -31,6 +31,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::config::register(module);
     #[cfg(feature = "ci")]
     let module = crate::ci::register(module);
+    #[cfg(feature = "token")]
+    let module = crate::token::register(module);
     #[cfg(feature = "crawl")]
     let module = crate::crawl::register(module);
     #[cfg(feature = "crypto")]

@@ -13,7 +13,8 @@ A component the extension alone carries, as `secret`, `clock`, `cbor`,
 `named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
 `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
 `jsonld`, `prose`, `http`, `socket`, `merge`, `cloudevents`, `codeowners`,
-`ical`, `config`, `ci` or `egress`, is glue over its crate instead.
+`ical`, `config`, `ci`, `token` or `egress`, is glue over its crate
+instead.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
@@ -32,7 +33,7 @@ Each layer is one that turns on the components of that layer it carries:
   `json`, `locale`, `merge`, `problem`, `schedule`, `socket`, `sse`,
   `trace` and `yaml`;
 - `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`,
-  `jsonld`, `prose`, `codeowners`, `ical`, `config` and `ci`;
+  `jsonld`, `prose`, `codeowners`, `ical`, `config`, `ci` and `token`;
 - `edges` is `egress`;
 - `proof` is `cassette` and `doctor`.
 
@@ -89,6 +90,7 @@ is behind a method.
 | `ical` | `Calendar`, `Component` (`$name`, `$line`), `Property` (`$name`, `$line`), `Param` (`$name`), `When` (`$form`, `$year`, `$month`, `$day`, `$hour`, `$minute`, `$second`), `Duration` (`$negative`, `$days`, `$seconds`), `Period`, `Rule` (`$frequency`, `$interval`, `$count`, `$until`, `$weekStart`), `ByDay` (`$weekday`, `$ordinal`), `Event`, `Rdate`, `Alarm`, `Trigger` (`$offset`, `$related`, `$moment`), `FreeBusy`, `BusyPeriod` (`$kind`, `$from`, `$until`), `Busy`, `Window` (`$from`, `$until`), `Expansion`, `Occurrence`, `Alarms`, `Firing` (`$at`, `$index`, `$repeat`), `Text`, of static members alone, `Limits`, each value of a calendar behind a method, `IcalError` (`$reason`, `$fileLine`, `$most`), which implements `Problem\Explain` where the build carries `problem`, and the enums of the words RFC 5545 writes | |
 | `config` | `Dotenv`, `DotenvValue` (`$refers`), `Ini`, `IniValue` (`$kind`), `Php`, `PhpValue` (`$kind`), each value of a file behind a method, `Path`, of static members alone, `Regions`, `Marker`, `Checked` (`$standing`), `Limits`, `ConfigError` (`$kind`, `$at`, `$fileLine`, `$column`, `$fix`), whose setting is behind a method and which implements `Problem\Explain` where the build carries `problem`, the enums `Format`, `IniKind`, `PhpKind` and `Standing` | `yaml` |
 | `ci` | `IdToken` and `Log`, of static members alone, `Ask` (`$audience`, `$variable`, `$serviceConnection`), `Asking` (`$ci`), whose address and token are the `Secret`s of its `Http\Request`, `IdTokenError` (`$reason`, `$ci`, `$status`, `$most`, `$fault`), whose `answered()` is what the CI said and which implements `Problem\Explain` where the build carries `problem`, the enums `Ci` and `IdTokenReason` | `http`, `json` |
+| `token` | `Signing` (`$id`) and `Keys` (`$size`), which show none of their keys, `Mint` (`$purpose`, `$lasts`, `$subject`, `$issuer`, `$audience`), `Minted` (`$hash`, `$issued`, `$expires`) and `Token` (`$hash`), whose token leaves through `expose()` alone, `Expect` (`$purpose`, `$leeway`, `$issuer`, `$audience`), `Claims` (`$keyId`, `$purpose`, `$issued`, `$expires`, `$subject`, `$issuer`, `$hash`, `$spend`), `Spend` (`$hash`, `$until`), `Hash` (`$hex`), `Codes` (`$length`), `Code`, whose digits leave through `expose()` alone, `MintedCode` (`$kept`), `KeptCode`, `Totp` (`$length`), whose secret leaves through `base32()` and `uri()` as a `Secret`, `TokenError` (`$reason`, `$refused`, `$failure`), which implements `Problem\Explain` where the build carries `problem`, and the enum `Reason` | `crypto` |
 | `crawl` | `Robots` (`$availability`, `$sitemaps`, `$cut`, `$skipped`), `Agent` (`$named`, `$crawlDelay`), `Verdict` (`$allowed`, `$by`, `$rule`), `Rule` (`$allows`, `$pattern`, `$line`), `Limits`, `Sitemap` (`$isIndex`, `$entries`, `$skipped`), `Entry` (`$loc`, `$lastmod`, `$changefreq`, `$priority`, `$images`), `SitemapError` (`$reason`, `$at`, `$sitemapLine`, `$limit`), `WriteError` (`$reason`, `$entry`, `$limit`), each of which implements `Problem\Explain` where the build carries `problem`, the enums `Availability`, `Grouping`, `By`, `Reason` and `WriteReason` | |
 | `jsonld` | `Page` (`$blocks`, `$stop`), `Block` (`$start`, `$end`), `Skipped` (`$block`, `$reason`, `$at`, `$textLine`, `$limit`), `Stop` (`$at`, `$pageLine`), which implements `Problem\Explain` where the build carries `problem`, `Node` (`$block`, `$depth`, `$start`, `$end`), `Limits`, `Options`, `Duration` (`$seconds`, `$nanoseconds`), `Script`, `DurationError` (`$reason`), which implements `Problem\Explain` too, the enum `DurationReason`; a text that is not JSON is refused with `json`'s `JsonError` | |
 

@@ -12,7 +12,7 @@ The others are in [L2 engines](l2.md),
 [L2 engines that read the web](l2-web.md) and
 [L2 engines that read what people write](l2-text.md).
 
-## L2 `lunarlight-token` (Rust + TS, wasm)
+## L2 `lunarlight-token` (Rust + TS, ext + wasm)
 
 - Short signed tokens for a purpose, with an expiry, for a magic link, an
   invite or a consent value: a JWT (RFC 7519) held to RFC 8725, which
@@ -71,6 +71,10 @@ The others are in [L2 engines](l2.md),
 - The TypeScript package makes and reads the same tokens with its own
   code: HMAC-SHA-256 and Ed25519 through the `crypto-rustcrypto` package,
   which asks WebCrypto, and the time from `clock`.
+- In PHP `Lunarlight\Token\` is the extension's, over the crate: it signs
+  and checks with aws-lc, draws from a `Random\Randomizer` or
+  `random_bytes()`, and is told the time by a clock it is handed or by
+  PHP's own.
 
 ## L2 `lunarlight-session` (Rust + TS, wasm)
 

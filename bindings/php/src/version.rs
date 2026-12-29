@@ -31,6 +31,8 @@ const COMPONENTS: &[&str] = &[
     "CONFIG",
     #[cfg(feature = "ci")]
     "CI",
+    #[cfg(feature = "token")]
+    "TOKEN",
     #[cfg(feature = "crawl")]
     "CRAWL",
     #[cfg(feature = "crypto")]

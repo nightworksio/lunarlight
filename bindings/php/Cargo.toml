@@ -56,6 +56,7 @@ lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
 lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
+lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
 
@@ -107,7 +108,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
-engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
+engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "token", "webhook"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -251,6 +252,7 @@ problem = [
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
+  "lunarlight-token?/problem",
   "lunarlight-yaml?/problem",
 ]
 prose = ["dep:lunarlight-prose"]
@@ -272,6 +274,9 @@ socket = ["dep:lunarlight-socket", "dep:zeroize", "http"]
 # its bounds.
 sse = ["dep:lunarlight-sse"]
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
+# Tokens signed and checked with aws-lc, under keys of `crypto`, drawn from
+# PHP's random bytes and timed by its clock.
+token = ["dep:lunarlight-token", "dep:lunarlight-clock", "dep:jiff", "crypto"]
 # Traces, metrics and logs over the bridge, each text through a redactor
 # of `redact`.
 trace = ["lunarlight-bridge/trace", "redact", "dep:jiff", "dep:serde", "dep:serde_json"]
@@ -349,6 +354,7 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
+lunarlight-token = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

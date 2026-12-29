@@ -8,7 +8,7 @@ Sigstore's signatures and the files a TUF repository hands out.
 |---|---|---|---|---|
 | [`crypto`](#crypto) | the ports a signature is made and checked through, and the keys they take | yes | yes | yes |
 | [`crypto-rustcrypto`, `-native`, `-webcrypto`](#the-adapters) | the libraries behind the ports | yes | `rustcrypto` | `rustcrypto` |
-| [`token`](#token) | short signed tokens for a purpose, with an expiry | yes | | yes |
+| [`token`](#token) | short signed tokens for a purpose, with an expiry | yes | yes | yes |
 | [`webauthn`](#webauthn) | passkeys on the server | yes | | yes |
 | [`webpush`](#webpush) | a Web Push message as the request a push service takes | yes | | yes |
 | [`sigstore`](#sigstore) | a release's or an image's keyless signature, verified | yes | | |
@@ -152,6 +152,26 @@ const claims = await Keys.none()
     .read(clock(), minted.token.expose(), { purpose: 'invite' });
 expect(signing.algorithm()).toBe('Ed25519');
 expect(claims.hash().equals(minted.hash)).toBe(true);
+```
+
+In PHP the extension signs, reads and keeps tokens the same way:
+
+<!-- from: bindings/php/tests/TokenClassesTest.php -->
+
+```php
+$clock = new StoppedClock(new DateTimeImmutable('2026-12-01T10:00:00Z'));
+$key = new SharedKey(random_bytes(32));
+$signing = Signing::hmac('2026-12', $key);
+$invite = new Mint('invite', 86_400, 'project-7', 'acme', 'shop');
+$minted = $signing->mint($invite, clock: $clock);
+// The link carries the token; the issuer keeps its hash, never the token.
+$link = 'https://acme.example/join?token=' . $minted->token()->expose();
+$kept = (string) $minted->hash;
+
+$presented = substr($link, \strlen('https://acme.example/join?token='));
+$claims = new Keys()->hmac('2026-12', $key)
+    ->read($presented, new Expect('invite', issuer: 'acme', audience: 'shop'), $clock);
+self::assertSame([$kept, 'project-7'], [(string) $claims->hash, $claims->subject]);
 ```
 
 A token is a JWT held to RFC 8725: its type names its purpose, and its

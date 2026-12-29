@@ -765,6 +765,7 @@ final class NothingPrintsTest extends TestCase
             ...IcalPrintsNothingTest::made(),
             ...IdentPrintsNothingTest::made(),
             ...SocketPrintsNothingTest::made(),
+            ...TokenPrintsNothingTest::made(),
             ...EgressPrintsNothingTest::made(),
             ...CassettePrintsNothingTest::made(),
             ...CloudEventsPrintsNothingTest::made(),
