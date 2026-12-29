@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-ends-at-a-short-last-page",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "d"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": true, \"total_count\": 3, \"tree\": [{\"path\": \"x\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"x\"}, {\"path\": \"y\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"y\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": true, \"total_count\": 3, \"tree\": [{\"path\": \"z\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"z\"}]}"
+      }
+    ],
+    "page": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "d/x",
+          "sha": "x",
+          "kind": "file"
+        },
+        {
+          "path": "d/y",
+          "sha": "y",
+          "kind": "file"
+        },
+        {
+          "path": "d/z",
+          "sha": "z",
+          "kind": "file"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:d?recursive=true&per_page=2",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:d?recursive=true&per_page=2&page=2"
+      ]
+    }
+  }
+}

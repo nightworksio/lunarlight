@@ -21,10 +21,6 @@
       {
         "status": 200,
         "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"other\", \"mode\": \"040000\", \"type\": \"tree\", \"sha\": \"1\"}]}"
-      },
-      {
-        "status": 200,
-        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": []}"
       }
     ]
   },
@@ -35,8 +31,7 @@
       "asked": [
         "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps/state/kv?recursive=true&per_page=50",
         "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps/state?per_page=50",
-        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps?per_page=50",
-        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps?per_page=50&page=2"
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps?per_page=50"
       ]
     }
   }

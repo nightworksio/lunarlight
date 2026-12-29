@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-of-no-entries",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"total_count\": 0, \"tree\": null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main?recursive=true&per_page=50"
+      ]
+    }
+  }
+}

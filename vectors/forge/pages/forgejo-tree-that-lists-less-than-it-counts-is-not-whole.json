@@ -1,0 +1,45 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-that-lists-less-than-it-counts-is-not-whole",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "d"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": true, \"total_count\": 3, \"tree\": [{\"path\": \"x\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"x\"}, {\"path\": \"y\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"y\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"total_count\": 3, \"tree\": []}"
+      }
+    ],
+    "page": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "d/x",
+          "sha": "x",
+          "kind": "file"
+        },
+        {
+          "path": "d/y",
+          "sha": "y",
+          "kind": "file"
+        }
+      ],
+      "whole": false,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:d?recursive=true&per_page=2",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:d?recursive=true&per_page=2&page=2"
+      ]
+    }
+  }
+}

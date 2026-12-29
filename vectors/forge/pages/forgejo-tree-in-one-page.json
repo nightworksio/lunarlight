@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-in-one-page",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "d"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"total_count\": 2, \"tree\": [{\"path\": \"x\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"x\"}, {\"path\": \"y\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"y\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "d/x",
+          "sha": "x",
+          "kind": "file"
+        },
+        {
+          "path": "d/y",
+          "sha": "y",
+          "kind": "file"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:d?recursive=true&per_page=50"
+      ]
+    }
+  }
+}
