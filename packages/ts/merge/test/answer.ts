@@ -135,3 +135,27 @@ function limits(set: Fields): Limits {
     const [lines, edits] = [number('lines'), number('edits')];
     return new Limits(lines ?? defaults.mostLines(), edits ?? defaults.mostEdits());
 }
+
+/** What `JSON.parse` hands a reviver beside a value: the text a primitive was written as. */
+type Reviver = (key: string, value: unknown, context: { readonly source: string }) => unknown;
+
+/**
+ * Every number in `json` that not every language reads as written, which the corpus keeps out of a
+ * case of the `equal` judge, whose numbers are compared as written: a float, which `JSON.parse`
+ * reads as the integer it equals where it is one (`1.0`), and an integer past 2^53 − 1 in size,
+ * which it reads as a neighbour. The crate's runner refuses the same.
+ */
+export function unalike(json: string): string[] {
+    const found: string[] = [];
+    const reviver: Reviver = (_key, value, context) => {
+        if (
+            typeof value === 'number' &&
+            !(Number.isSafeInteger(value) && /^-?\d+$/u.test(context.source))
+        ) {
+            found.push(context.source);
+        }
+        return value;
+    };
+    JSON.parse(json, reviver as (key: string, value: unknown) => unknown);
+    return found;
+}
