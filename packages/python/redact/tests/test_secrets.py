@@ -91,3 +91,13 @@ def test_a_spelling_of_a_bound_secret_is_bound_where_the_secret_is() -> None:
     for one in spelled_out:
         assert (one.name, one.bound) == ("API_TOKEN", bound.bound)
     assert all(one.bound is None for one in spellings(KNOWN))
+
+
+def test_a_spelling_goes_where_its_secret_may_for_as_long_as_it_may() -> None:
+    held = KNOWN.only_to(["api.example.com"]).with_expires(datetime(2027, 1, 1, tzinfo=UTC))
+    spelled_all = [*spellings(held), *spellings_in_either_case(held)]
+    assert spelled_all
+    for spelling in spelled_all:
+        assert spelling.name == "API_TOKEN"
+        assert spelling.bound == held.bound
+        assert spelling.expires == held.expires
