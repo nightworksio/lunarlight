@@ -44,7 +44,7 @@ state = "reviewed"
 source = "ac3c7b4b70603871"
 
 [reason.wrong_state]
-message = "de browser kwam terug met een andere state dan waarmee die is weggestuurd"
+message = "de browser kwam terug met een andere state dan waarmee die was weggestuurd"
 state = "reviewed"
 source = "505af263800518d6"
 
