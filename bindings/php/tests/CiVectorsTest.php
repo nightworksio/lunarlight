@@ -22,21 +22,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 /**
- * The vectors of `vectors/ci/` the extension carries, `id-token/` and `json/`, answered by its
- * classes. What each holds is at the head of `crates/lunarlight-ci/tests/vectors.rs`.
+ * Every vector of `vectors/ci/` a twin answers, `id-token/` and `json/`, answered by the extension's
+ * classes; the rest are the crate's alone, each directory marked so. What each holds is at the head
+ * of `crates/lunarlight-ci/tests/vectors.rs`.
  */
 final class CiVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'ci';
-
-    /**
-     * What a job's variables say of its run, what it writes to its log and its summary, its
-     * workflow and its CI's results service, which are Rust's alone (SPEC.md 2.3).
-     */
-    protected const array PASSED_OVER = [
-        'action/', 'annotation/', 'continuing/', 'inert/', 'inline/', 'job/', 'log/', 'mask/', 'output/',
-        'results/', 'summary/', 'uses/', 'workflow/',
-    ];
 
     /** The kind of the vector being answered: the first directory of its case. */
     private string $kind = '';

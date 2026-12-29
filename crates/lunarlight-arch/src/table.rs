@@ -527,8 +527,24 @@ pub const TABLE: Table<Layer> = Table {
     // the crate's alone, as is what Laravel's translator does with a plain
     // message: no binding or twin carries them. Nor does any carry the
     // drivers that hold a protocol over a connection port, which are shapes
-    // of a Rust program.
+    // of a Rust program. What a CI job's variables say of its run, the rest
+    // of what it writes to its log and summary, its workflows and its
+    // results service are `ci`'s alone, beside the ID token and JSON on a
+    // line of a log, which the twins carry.
     crate_only: &[
+        "ci/action",
+        "ci/annotation",
+        "ci/continuing",
+        "ci/inert",
+        "ci/inline",
+        "ci/job",
+        "ci/log",
+        "ci/mask",
+        "ci/output",
+        "ci/results",
+        "ci/summary",
+        "ci/uses",
+        "ci/workflow",
         "gateway/driven",
         "mail/conversation",
         "messageformat/laravel",
