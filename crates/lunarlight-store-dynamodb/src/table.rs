@@ -5,12 +5,12 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use lunarlight_aws::protocol::{JsonVersion, json_request};
 use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
 use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
-use lunarlight_http::{Http, Method, Request, Response};
+use lunarlight_http::{Http, Response};
 use lunarlight_rand::{Random, Undrawn};
-use lunarlight_secret::SecretText;
 use lunarlight_store::{
     Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Together, Versionstamp, Write,
 };
@@ -126,7 +126,7 @@ impl Table {
 /// given, so that it needs none.
 pub struct DynamoDb<H, C, R> {
     table: String,
-    url: String,
+    endpoint: Endpoint,
     signer: Signer,
     http: H,
     clock: C,
@@ -194,7 +194,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         let signer = Signer::new(credentials, &table.region, SERVICE);
         Ok(Self {
             table: table.name,
-            url: endpoint.at("/"),
+            endpoint,
             signer: signer.map_err(StoreError::refused)?,
             http,
             clock,
@@ -234,14 +234,9 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     /// of several items names the table in each.
     async fn sent(&self, action: &str, body: Value) -> Result<Response, StoreError> {
         let target = format!("DynamoDB_20120810.{action}");
-        // What is kept may be a credential, so it is in no log of requests.
-        let request = Request::new(Method::Post, SecretText::plain(self.url.as_str()))
-            .header(
-                "Content-Type",
-                SecretText::plain("application/x-amz-json-1.0"),
-            )
-            .header("X-Amz-Target", SecretText::plain(target))
-            .sealed_body(body.to_string());
+        // What is kept may be a credential, and the protocol's body is in no log of
+        // requests.
+        let request = json_request(&self.endpoint, JsonVersion::V1_0, &target, body.to_string());
         let request = self.signer.sign(request, self.clock.now());
         match self.http.send(request.map_err(StoreError::refused)?).await {
             Ok(response) => Ok(response),
