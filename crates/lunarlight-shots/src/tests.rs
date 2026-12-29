@@ -8,7 +8,7 @@ use lunarlight_browser::{ACT, CLOSE, FIND, Frame, HIGHLIGHT, Plan, Step};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::Received;
-use lunarlight_testkit::{Scratch, ScriptedWebSocket, ScriptedWebSockets};
+use lunarlight_testkit::{Program, Scratch, ScriptedWebSocket, ScriptedWebSockets};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -360,10 +360,10 @@ fn ran(arguments: &[&str], temp: &Path) -> (u8, String) {
 fn a_browser_the_path_does_not_hold_is_started_as_its_app() {
     let scratch = Scratch::new("shots-app").unwrap();
     let applications = [scratch.path().join("Applications")];
-    // A program that is no program, so that it is found and fails to start.
+    // A program whose shell is none, so that it is found and fails to start.
     let program = applications[0].join(Kind::Chrome.bundle());
     std::fs::create_dir_all(program.parent().unwrap()).unwrap();
-    std::fs::write(&program, "").unwrap();
+    Program::written(&program, "#!/no/such/shell\n").unwrap();
     let out = scratch.path().join("out");
     let arguments = ["--out".to_owned(), out.to_str().unwrap().to_owned()];
     let arguments = [&arguments[..], &["https://a.example/".to_owned()]].concat();

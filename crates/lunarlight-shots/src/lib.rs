@@ -165,7 +165,9 @@ use lunarlight_socket::WebSockets;
 pub use browser::{ACTIVE_PORT, Kind};
 pub use carry::{Shot, Socket, carry, open, policy};
 pub use endpoint::Endpoint;
-pub use launch::{LOOK, LOOKS, NotStarted, Running, applications, bundled, find, start};
+pub use launch::{
+    LOOK, LOOKS, MOST_LOG_BYTES, NotStarted, Running, applications, bundled, find, start,
+};
 pub use options::{Options, USAGE};
 pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file, text_file};
 pub use steps::steps;
