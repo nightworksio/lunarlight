@@ -3173,6 +3173,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-testkit",
