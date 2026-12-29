@@ -1,0 +1,22 @@
+{
+  "component": "codegen",
+  "case": "objects/a-union-is-each-object-once",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pick\": {\"oneOf\": [{\"$ref\": \"#/$defs/Same\"}, {\"$ref\": \"#/$defs/Kind\"}, {\"$ref\": \"#/$defs/Also\"}]}, \"Same\": {\"$ref\": \"#/$defs/Note\"}, \"Also\": {\"oneOf\": [{\"$ref\": \"#/$defs/Note\"}]}, \"Note\": {\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"a\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}}}"
+      ]
+    ],
+    "name": "Pick"
+  },
+  "expect": {
+    "ok": {
+      "objects": [
+        "Note",
+        "Kind"
+      ]
+    }
+  }
+}

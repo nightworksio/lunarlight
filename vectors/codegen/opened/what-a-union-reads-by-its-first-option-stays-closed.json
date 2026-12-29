@@ -1,0 +1,25 @@
+{
+  "component": "codegen",
+  "case": "opened/what-a-union-reads-by-its-first-option-stays-closed",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"type\": \"object\", \"properties\": {\"mode\": {\"enum\": [\"on\", \"off\"]}, \"note\": {\"type\": \"string\"}}}, \"B\": {\"type\": \"object\", \"properties\": {\"size\": {\"type\": \"integer\"}}}, \"Either\": {\"anyOf\": [{\"$ref\": \"#/$defs/A\"}, {\"$ref\": \"#/$defs/B\"}]}, \"Free\": {\"type\": \"object\", \"properties\": {\"mode\": {\"enum\": [\"on\", \"off\"]}}}, \"Both\": {\"anyOf\": [{\"$ref\": \"#/$defs/Kind\"}, {\"$ref\": \"#/$defs/B\"}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"dot\"}}, \"required\": [\"kind\"]}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"line\"}}, \"required\": [\"kind\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "open": [
+        [
+          "type",
+          "Free",
+          "field",
+          "mode"
+        ]
+      ],
+      "known": []
+    }
+  }
+}

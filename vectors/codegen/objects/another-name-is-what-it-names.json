@@ -1,0 +1,21 @@
+{
+  "component": "codegen",
+  "case": "objects/another-name-is-what-it-names",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pick\": {\"oneOf\": [{\"$ref\": \"#/$defs/Same\"}, {\"$ref\": \"#/$defs/Kind\"}, {\"$ref\": \"#/$defs/Also\"}]}, \"Same\": {\"$ref\": \"#/$defs/Note\"}, \"Also\": {\"oneOf\": [{\"$ref\": \"#/$defs/Note\"}]}, \"Note\": {\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"a\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}}}"
+      ]
+    ],
+    "name": "Same"
+  },
+  "expect": {
+    "ok": {
+      "objects": [
+        "Note"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "names/a-type-by-its-own-name-or-its-words",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-setup-answer\": {\"type\": \"object\"}, \"PanelArray_of_Downloader\": {\"type\": \"object\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "names": [
+        [
+          "PanelArray_of_Downloader",
+          "PanelArray_of_Downloader"
+        ],
+        [
+          "body-setup-answer",
+          "BodySetupAnswer"
+        ]
+      ]
+    }
+  }
+}
