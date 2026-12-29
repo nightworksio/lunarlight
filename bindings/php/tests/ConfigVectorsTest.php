@@ -196,27 +196,32 @@ final class ConfigVectorsTest extends VectorsTestCase
             : Path::set($format, $text, $path, $input->text('value'), $limits);
     }
 
+    /**
+     * Every field the case holds is read before the file is, in the order the crate's runner
+     * reads them: a file that is refused leaves none of them unread. A case that names no key or
+     * writes no value is handed one none of its edits reads.
+     */
     private static function php(string $how, Input $input): mixed
     {
-        $file = Php::read($input->text('text'), self::limits($input));
-        $path = $input->texts('path');
+        [$text, $limits, $path] = [$input->text('text'), self::limits($input), $input->texts('path')];
+        $index = $how === 'insert_at' ? $input->number('index') : 0;
+        $key = \in_array($how, ['insert', 'insert_at', 'rename'], true) ? $input->text('key') : '';
+        $typed = \in_array($how, ['set', 'put', 'insert', 'insert_at'], true)
+            ? self::phpTyped($input->object('typed'))
+            : PhpValue::expression();
+        $file = Php::read($text, $limits);
         if ($how === 'get') {
             $value = $file->get($path);
 
             return $value === null ? null : self::phpShown($value);
         }
         match ($how) {
-            'set' => $file->set($path, self::phpTyped($input->object('typed'))),
-            'put' => $file->put($path, self::phpTyped($input->object('typed'))),
-            'insert' => $file->insert($path, $input->text('key'), self::phpTyped($input->object('typed'))),
-            'insert_at' => $file->insertAt(
-                $path,
-                $input->number('index'),
-                $input->text('key'),
-                self::phpTyped($input->object('typed')),
-            ),
+            'set' => $file->set($path, $typed),
+            'put' => $file->put($path, $typed),
+            'insert' => $file->insert($path, $key, $typed),
+            'insert_at' => $file->insertAt($path, $index, $key, $typed),
             'remove' => $file->remove($path),
-            'rename' => $file->rename($path, $input->text('key')),
+            'rename' => $file->rename($path, $key),
             default => throw new RuntimeException("{$how} is no kind of PHP case"),
         };
 
@@ -253,21 +258,28 @@ final class ConfigVectorsTest extends VectorsTestCase
         };
     }
 
+    /**
+     * Every field the case holds is read before the marks are, in the order the crate's runner
+     * reads them: marks that are refused leave none of them unread.
+     */
     private static function region(string $how, Input $input): mixed
     {
-        $regions = new Regions(
-            $input->text('opens'),
-            $input->text('closes'),
-            $input->maybe('note'),
-            self::limits($input),
-        );
+        $limits = self::limits($input);
+        [$opens, $closes, $note] = [$input->text('opens'), $input->text('closes'), $input->maybe('note')];
         $text = $input->text('text');
+        $owner = \in_array($how, ['put', 'within', 'without'], true) ? $input->text('owner') : '';
+        $more = match ($how) {
+            'put' => $input->text('body'),
+            'carried' => $input->text('desired'),
+            default => '',
+        };
+        $regions = new Regions($opens, $closes, $note, $limits);
 
         return match ($how) {
-            'put' => $regions->put($text, $input->text('owner'), $input->text('body')),
-            'within' => $regions->within($text, $input->text('owner')),
-            'without' => $regions->without($text, $input->text('owner')),
-            'carried' => $regions->carried($text, $input->text('desired')),
+            'put' => $regions->put($text, $owner, $more),
+            'within' => $regions->within($text, $owner),
+            'without' => $regions->without($text, $owner),
+            'carried' => $regions->carried($text, $more),
             'owners' => ['owners' => $regions->owners($text), 'holds' => $regions->holds($text)],
             default => throw new RuntimeException("{$how} is no kind of region case"),
         };
@@ -275,11 +287,13 @@ final class ConfigVectorsTest extends VectorsTestCase
 
     private static function ours(string $how, Input $input): mixed
     {
-        $marker = new Marker($input->text('prefix'));
+        // The text is read before the marker is made, which refuses a prefix that says nothing.
+        [$prefix, $text] = [$input->text('prefix'), $input->text('text')];
+        $marker = new Marker($prefix);
         if ($how === 'mark') {
-            return $marker->mark($input->text('text'));
+            return $marker->mark($text);
         }
-        $checked = $marker->check($input->text('text'));
+        $checked = $marker->check($text);
         $answer = ['standing' => $checked->standing->value];
 
         return $checked->rest() === null ? $answer : [...$answer, 'rest' => $checked->rest()];
