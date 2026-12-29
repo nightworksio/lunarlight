@@ -1,7 +1,7 @@
 // Why bytes are not one CBOR item in deterministic form, by the name each kind has in every
 // language, and the words the Rust crate says it in.
 
-import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, joined, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -62,7 +62,7 @@ export class CborError extends KindedError<Kind> {
     /** @internal */
     constructor(kind: Kind, at?: number) {
         const what = SAID[kind]();
-        const message = at === undefined ? what : messages.at(what, at);
+        const message = at === undefined ? what : joined.atByte(what, at);
         super(kind, message);
         this.at = at;
     }

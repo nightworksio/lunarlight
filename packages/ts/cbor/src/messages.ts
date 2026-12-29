@@ -74,11 +74,3 @@ export function duplicateKey(): said.Message {
 export function trailing(): said.Message {
     return new said.Message('cbor.trailing', 'something follows the item');
 }
-
-/** What is one of the messages above, and the byte where in what was read it is, counted from 0. */
-export function at(what: said.Message, at: number | bigint): said.Message {
-    return new said.Message('cbor.at', `${what.english}, at byte ${at}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
-}
