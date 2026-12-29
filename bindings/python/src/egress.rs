@@ -8,7 +8,7 @@ use lunarlight_bridge::egress as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
-use crate::secrets::{Bounds, bound, lent};
+use crate::secrets::{Bounds, Lent, bound, lent};
 use crate::task::written;
 
 /// Adds the class and the function of `egress` to `module`.
@@ -38,7 +38,7 @@ impl Egress {
         &self,
         py: Python<'_>,
         dial: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> PyResult<Py<PyAny>> {
@@ -54,7 +54,7 @@ impl Egress {
         &self,
         py: Python<'_>,
         handshake: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> PyResult<Py<PyAny>> {

@@ -9,7 +9,7 @@ use lunarlight_bridge::webhook as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
-use crate::secrets::{held, lent};
+use crate::secrets::{Lent, held, lent};
 use crate::task::{Asked, stepped};
 
 /// Adds the classes and functions of `webhook` to `module`.
@@ -73,7 +73,7 @@ fn webhook_vendors() -> PyResult<String> {
 /// `body`, each key and each secret of a header it names the one at its
 /// place in `secrets`.
 #[pyfunction]
-fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Vec<u8>>) -> PyResult<Verified> {
+fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<Verified> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::verify(request, body, &lent(&secrets)).map(Verified))
 }
@@ -82,7 +82,7 @@ fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Vec<u8>>) -> PyResult
 /// describes, each secret of a header it names the one at its place in
 /// `secrets`.
 #[pyfunction]
-fn webhook_verify_token(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<Verified> {
+fn webhook_verify_token(request: &str, secrets: Vec<Lent>) -> PyResult<Verified> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::verify_token(request, &lent(&secrets)).map(Verified))
 }
@@ -123,7 +123,7 @@ impl IdToken {
 /// `secrets`.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_check_id_token(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<IdToken> {
+fn webhook_check_id_token(request: &str, secrets: Vec<Lent>) -> PyResult<IdToken> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::check_id_token(request, &lent(&secrets)).map(IdToken))
 }
@@ -133,7 +133,7 @@ fn webhook_check_id_token(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<IdTo
 /// place in `secrets`: `{ "issuer", "key_id" }`, as JSON.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_screen_id_token(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn webhook_screen_id_token(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::screen_id_token(request, &lent(&secrets)))
 }
@@ -144,7 +144,7 @@ fn webhook_screen_id_token(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<Str
 /// the keys of its set endorsed for its channel.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_check_bot_framework(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<IdToken> {
+fn webhook_check_bot_framework(request: &str, secrets: Vec<Lent>) -> PyResult<IdToken> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken))
 }
@@ -171,7 +171,7 @@ fn webhook_is_token_algorithm(name: &str) -> PyResult<bool> {
 /// `secrets`, as a JSON list of `[name, value]`.
 #[cfg(feature = "webhook-sign")]
 #[pyfunction]
-fn webhook_sign(request: &str, body: &[u8], secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn webhook_sign(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::sign(request, body, &lent(&secrets)))
 }

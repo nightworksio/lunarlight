@@ -9,7 +9,7 @@ use lunarlight_bridge::session as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::guarded;
-use crate::secrets::{held, lent, texts};
+use crate::secrets::{Lent, held, lent, texts};
 
 /// Adds the functions of `session` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -30,7 +30,7 @@ fn session_draw(random: &[u8]) -> PyResult<(String, Vec<String>)> {
 /// The key of the id the JSON `request` names, or of the key it writes,
 /// each secret the one at its place in `secrets`, as JSON.
 #[pyfunction]
-fn session_key(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn session_key(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::key(request, &lent(&secrets)))
 }
@@ -44,7 +44,7 @@ fn session_standing(request: &str) -> PyResult<String> {
 /// Whether the request the JSON `request` describes may change something,
 /// its form tokens the secrets at their places in `secrets`, as JSON.
 #[pyfunction]
-fn session_check(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn session_check(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::check(request, &lent(&secrets)))
 }
