@@ -13,5 +13,7 @@ test('every vector of id-token/ and json/ is answered', async () => {
 
 test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'workflow' })).toThrow('no kind of case workflow');
-    expect(() => answer({ kind: 'id-token', variables: {}, more: 1 })).toThrow();
+    expect(() => answer({ kind: 'id-token', variables: {}, more: 1 })).toThrow(
+        'this runner does not know how to answer more',
+    );
 });
