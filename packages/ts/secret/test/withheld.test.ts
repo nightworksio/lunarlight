@@ -162,6 +162,24 @@ test('an excerpt is withheld before it is cut, and the cut again', () => {
     );
 });
 
+test('a word that runs past what is read is withheld where the excerpt reaches it', () => {
+    // A JWT is known by the `.` after its claims, which is past what is read.
+    const token = `eyJhbGciOiJIUzI1NiJ9.eyJ${'x'.repeat(1100)}.c2lnbmF0dXJl`;
+    expect(excerpt(`refused ${token}`, 256)).toBe('refused [REDACTED]');
+    expect(excerpt(`refused ${token}`, 5)).toBe('refus');
+    expect(excerpt('z'.repeat(2000), 300)).toBe('[REDACTED]');
+    expect(Withholder.of('(set, not shown)')?.excerpt('z'.repeat(2000), 300)).toBe(
+        '(set, not shown)',
+    );
+    // What is read ends in a space, or is all there is: its last word is whole.
+    const read = `refused https://ana:${'x'.repeat(990)}@host.example `;
+    expect(Array.from(read)).toHaveLength(1024);
+    expect(excerpt(`${read}tail`, 256)).toBe('refused https://[REDACTED]@host.example ');
+    expect(excerpt(`refused https://ana:${'x'.repeat(900)}@host.example tail`, 256)).toBe(
+        'refused https://[REDACTED]@host.example tail',
+    );
+});
+
 test("a passphrase under a credential's name in small letters is withheld whole", () => {
     expect(withheld('password: correct horse battery staple')).toBe('password: [REDACTED]');
     expect(withheld('passphrase=correct horse battery')).toBe('passphrase= [REDACTED]');
