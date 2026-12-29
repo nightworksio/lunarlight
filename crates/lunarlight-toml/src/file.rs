@@ -206,9 +206,10 @@ impl Toml {
     /// the value at `path`, at the first byte that names what the path
     /// reaches in the file. [`Kind::TooDeep`] at no place for a value whose
     /// lists and tables nest more than [`MOST_DEPTH`](super::MOST_DEPTH)
-    /// deep, which no file holds where it can be read back. The bounds of the limits it was read within
-    /// over the file it would make, and a refusal of what it would make
-    /// as [`read`](Self::read) refuses a file, at its byte in that text.
+    /// deep, which no file holds where it can be read back. The bounds of
+    /// the limits it was read within over the file it would make, and a
+    /// refusal of what it would make as [`read`](Self::read) refuses a
+    /// file, at its byte in that text.
     pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let steps = steps(path);
         let node = self.found(&steps)?;
@@ -562,7 +563,8 @@ impl Toml {
     /// use lunarlight_toml::{Limits, Toml, Value};
     ///
     /// let mut file = Toml::read("[[routes]]\nid = \"a\"\n", Limits::new())?;
-    /// file.push(&["routes"], &Value::Table(vec![("id".to_owned(), Value::Text("b".to_owned()))]))?;
+    /// let route = Value::Table(vec![("id".to_owned(), Value::Text("b".to_owned()))]);
+    /// file.push(&["routes"], &route)?;
     /// file.comment(&["routes", "1"], "imported from a.toml")?;
     /// assert_eq!(
     ///     file.text(),

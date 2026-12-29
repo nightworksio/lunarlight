@@ -24,7 +24,8 @@ impl Toml {
     /// ```
     /// use lunarlight_toml::{Limits, Toml};
     ///
-    /// let file = Toml::read("title = \"a\"\n[hero]\nname = \"b\"\nsince = 1979-05-27\n", Limits::new())?;
+    /// let text = "title = \"a\"\n[hero]\nname = \"b\"\nsince = 1979-05-27\n";
+    /// let file = Toml::read(text, Limits::new())?;
     /// assert_eq!(file.keys(&[] as &[&str]), Some(vec!["title".to_owned(), "hero".to_owned()]));
     /// assert_eq!(file.keys(&["hero"]), Some(vec!["name".to_owned(), "since".to_owned()]));
     /// assert_eq!(file.keys(&["title"]), None);

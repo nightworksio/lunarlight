@@ -60,11 +60,13 @@ impl Toml {
     /// into a value of another kind, and [`Kind::Mismatch`] where it names a
     /// value that is neither a table a header can open nor an array of
     /// tables, or is within one, an inline table, a table dotted keys write
-    /// or an array, which no header can open. The bounds of the limits this file was read
-    /// within over the file it would make, and a refusal of what it would
-    /// make as [`read`](Self::read) refuses a file, a key the spliced table
-    /// and the file both define, or a table defined twice, among it, at its
-    /// byte in that text.
+    /// or an array, which no header can open.
+    ///
+    /// The bounds of the limits this file was read within over the file it
+    /// would make, and a refusal of what it would make as
+    /// [`read`](Self::read) refuses a file, a key the spliced table and the
+    /// file both define, or a table defined twice, among it, at its byte in
+    /// that text.
     pub fn splice<S: AsRef<str>, F: AsRef<str>>(
         &mut self,
         path: &[S],
