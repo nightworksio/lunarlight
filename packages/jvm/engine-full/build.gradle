@@ -1,4 +1,4 @@
 description = 'The engine of every other component of Lunarlight, as JVM bytecode'
 
-ext.module = 'FullModule'
+ext.module = 'io.nightworks.lunarlight.internal.full.FullModule'
 apply from: rootProject.file('gradle/compiled.gradle')

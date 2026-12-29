@@ -139,6 +139,9 @@ what is held through the application's client.
   text that carries one is `Serializable`. `expose` and `exposeText` read the
   value. It crosses to the engine as bytes that are wiped after the call; the
   array a `Secret` holds, and any `String`, last until they are collected.
+- **Modules.** Each jar is an automatic module that its manifest names, and
+  no package is in two jars, so they start on the module path as on the class
+  path. CI starts them there and calls each engine.
 - **Memory.** The engine's memory grows to what its largest document takes
   and does not shrink. A document the process has no room for is refused as
   a `fault`, and that engine's memory is given back.

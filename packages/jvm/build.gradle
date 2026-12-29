@@ -97,7 +97,7 @@ subprojects {
             def phone = ['api', 'implementation'].any { taken ->
                 configurations.getByName(taken).dependencies.any { it.name == 'engine-phone' }
             }
-            phone ? 'PhoneEngine' : 'FullEngine'
+            phone ? 'phone.PhoneEngine' : 'full.FullEngine'
         }
         def writeCarried = tasks.register('writeCarried') {
             description = 'Writes the engine the package calls, held to its version'
@@ -115,7 +115,8 @@ import io.nightworks.lunarlight.internal.${engine.get()};
 
 /** The engine this package calls, held to the version the package is released at. */
 final class Carried {
-    static final Component ENGINE = ${engine.get()}.component("${component}", "${at}");
+    static final Component ENGINE =
+            ${engine.get().tokenize('.').last()}.component("${component}", "${at}");
 
     private Carried() {}
 }
