@@ -28,7 +28,7 @@ use crate::thrown::made_by_factories;
 pub(crate) use breaker::{
     Admission, AdmissionKind, Breaker, Outcome, OutcomeKind, UnreadableBreaker,
 };
-pub(crate) use bucket::{Bucket, Rate, Taken, UnreadableBucket};
+pub(crate) use bucket::{Bucket, Rate, Taken, Turn, UnreadableBucket};
 
 /// The classes and enums of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -46,6 +46,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<UnreadableBreaker>()
         .class::<Rate>()
         .class::<Taken>()
+        .class::<Turn>()
         .class::<Bucket>()
         .class::<UnreadableBucket>()
 }

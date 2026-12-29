@@ -16,6 +16,7 @@ use Lunarlight\Backoff\Rate;
 use Lunarlight\Backoff\Taken;
 use Lunarlight\Backoff\Target;
 use Lunarlight\Backoff\Trip;
+use Lunarlight\Backoff\Turn;
 use Lunarlight\Backoff\UnreadableBreaker;
 use Lunarlight\Backoff\UnreadableBucket;
 use Lunarlight\Tests\Support\Printing;
@@ -62,6 +63,7 @@ final class BackoffPrintsNothingTest extends TestCase
             ],
             Rate::class => [static fn(): object => new Rate(1000, 2), self::SHOWN],
             Taken::class => [static fn(): object => Bucket::full()->take(new Rate(1000)), self::SHOWN],
+            Turn::class => [static fn(): object => Bucket::full()->turn(new Rate(1000)), self::SHOWN],
             Bucket::class => [static fn(): object => Bucket::fromArray(['full_at_ms' => 1]), self::SHOWN],
             UnreadableBucket::class => [
                 static fn(): object => Printing::thrown(

@@ -17,6 +17,7 @@ use Lunarlight\Backoff\Outcome;
 use Lunarlight\Backoff\OutcomeKind;
 use Lunarlight\Backoff\Rate;
 use Lunarlight\Backoff\Taken;
+use Lunarlight\Backoff\Turn;
 use Lunarlight\Backoff\Target;
 use Lunarlight\Backoff\Trip;
 use Lunarlight\Backoff\UnreadableBreaker;
@@ -419,6 +420,23 @@ final class BackoffClassesTest extends TestCase
         self::assertSame([true, 1, 0, 1000], self::taken($emptied->take($rate)));
     }
 
+    public function testATurnIsNeverRefusedAndWaitsUntilTheBucketHoldsIt(): void
+    {
+        $rate = new Rate(1000, 2);
+        $clock = self::at(self::AT);
+        $bucket = Bucket::full();
+        $waits = [];
+        foreach (range(1, 4) as $_) {
+            $turn = $bucket->turn($rate, $clock);
+            $waits[] = $turn->wait;
+            $bucket = $turn->bucket;
+        }
+        self::assertSame([0, 0, 1000, 2000], $waits);
+        self::assertSame(self::AT + 4000, $bucket->fullAt);
+        $unpaced = $bucket->turn(Rate::unpaced(), $clock);
+        self::assertSame([0, self::AT + 4000], [$unpaced->wait, $unpaced->bucket->fullAt]);
+    }
+
     public function testAKeptBucketIsReadAndWrittenAsEveryLanguageKeepsIt(): void
     {
         $bucket = Bucket::fromArray(['full_at_ms' => Breaker::MOST_INSTANT]);
@@ -454,6 +472,7 @@ final class BackoffClassesTest extends TestCase
             Breaker::class,
             UnreadableBreaker::class,
             Taken::class,
+            Turn::class,
             Bucket::class,
             UnreadableBucket::class,
         ];
