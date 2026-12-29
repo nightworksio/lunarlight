@@ -13,7 +13,7 @@ mod live {
     use lunarlight_clock::Timer;
     use lunarlight_daemon::{Daemon, Installed, Name, Restart, Scope, Whose};
     use lunarlight_daemon_std::installer;
-    use lunarlight_testkit::answered;
+    use lunarlight_testkit::waited;
 
     /// A timer that holds its thread.
     #[derive(Clone, Copy)]
@@ -59,24 +59,24 @@ mod live {
         let ours = installer(owner, scope, Sleeps).unwrap();
         let theirs = installer(other, scope, Sleeps).unwrap();
         // What a run that was cut short left.
-        answered(ours.remove(&name)).unwrap().unwrap();
+        waited(ours.remove(&name)).unwrap();
 
         let daemon = waits(name.clone()).described("Lunarlight's test, 100% \"quoted\"");
-        let installed = answered(ours.install(&daemon)).unwrap();
+        let installed = waited(ours.install(&daemon));
         // Whatever holds or does not, nothing is left on the machine.
         let known = (0..50).find_map(|_| {
-            let known = answered(ours.known(&name)).unwrap();
+            let known = waited(ours.known(&name));
             let runs = matches!(&known, Ok(known) if known.state.running == Some(true));
             std::thread::sleep(Duration::from_millis(100));
             runs.then_some(known)
         });
-        let again = answered(ours.install(&daemon)).unwrap();
-        let refused = answered(theirs.install(&daemon)).unwrap();
-        let kept = answered(theirs.remove(&name)).unwrap();
+        let again = waited(ours.install(&daemon));
+        let refused = waited(theirs.install(&daemon));
+        let kept = waited(theirs.remove(&name));
         let changed = daemon.restart(Restart::Never);
-        let replaced = answered(ours.install(&changed)).unwrap();
-        let removed = answered(ours.remove(&name)).unwrap();
-        let gone = answered(ours.known(&name)).unwrap();
+        let replaced = waited(ours.install(&changed));
+        let removed = waited(ours.remove(&name));
+        let gone = waited(ours.known(&name));
 
         assert_eq!(installed, Ok(Installed::New));
         let known = known.expect("the program runs").unwrap();
