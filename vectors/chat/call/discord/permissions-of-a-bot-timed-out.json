@@ -36,7 +36,8 @@
       "holds": [
         "view_channel",
         "read_message_history"
-      ]
+      ],
+      "timed_out": "2027-01-15T09:00:00Z"
     }
   }
 }

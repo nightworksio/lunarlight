@@ -1,0 +1,148 @@
+{
+  "component": "chat",
+  "case": "call/discord/standing-of-a-bot-whose-timeout-is-over",
+  "input": {
+    "call": "standing",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "guild": "1566180000000000001",
+    "now": "2027-01-15T08:00:00Z",
+    "roles": [
+      {
+        "id": "1566180000000000001",
+        "name": "@everyone",
+        "color": 0,
+        "colors": {
+          "primary_color": 0,
+          "secondary_color": null,
+          "tertiary_color": null
+        },
+        "hoist": false,
+        "icon": null,
+        "unicode_emoji": null,
+        "position": 0,
+        "permissions": "1024",
+        "managed": false,
+        "mentionable": false,
+        "flags": 0
+      },
+      {
+        "id": "1566180000000000101",
+        "name": "release watchers",
+        "color": 0,
+        "colors": {
+          "primary_color": 0,
+          "secondary_color": null,
+          "tertiary_color": null
+        },
+        "hoist": false,
+        "icon": null,
+        "unicode_emoji": null,
+        "position": 1,
+        "permissions": "0",
+        "managed": false,
+        "mentionable": true,
+        "flags": 0
+      },
+      {
+        "id": "1566180000000000102",
+        "name": "bot",
+        "color": 0,
+        "colors": {
+          "primary_color": 0,
+          "secondary_color": null,
+          "tertiary_color": null
+        },
+        "hoist": false,
+        "icon": null,
+        "unicode_emoji": null,
+        "position": 2,
+        "permissions": "268435456",
+        "managed": true,
+        "mentionable": false,
+        "flags": 0
+      },
+      {
+        "id": "1566180000000000103",
+        "name": "beside",
+        "color": 0,
+        "colors": {
+          "primary_color": 0,
+          "secondary_color": null,
+          "tertiary_color": null
+        },
+        "hoist": false,
+        "icon": null,
+        "unicode_emoji": null,
+        "position": 2,
+        "permissions": "0",
+        "managed": false,
+        "mentionable": false,
+        "flags": 0
+      },
+      {
+        "id": "1566180000000000104",
+        "name": "administrators",
+        "color": 0,
+        "colors": {
+          "primary_color": 0,
+          "secondary_color": null,
+          "tertiary_color": null
+        },
+        "hoist": false,
+        "icon": null,
+        "unicode_emoji": null,
+        "position": 3,
+        "permissions": "8",
+        "managed": false,
+        "mentionable": false,
+        "flags": 0
+      },
+      {
+        "id": "1566180000000000105",
+        "name": "another bot",
+        "color": 0,
+        "colors": {
+          "primary_color": 0,
+          "secondary_color": null,
+          "tertiary_color": null
+        },
+        "hoist": false,
+        "icon": null,
+        "unicode_emoji": null,
+        "position": 1,
+        "permissions": "0",
+        "managed": true,
+        "mentionable": false,
+        "flags": 0
+      }
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\":\"1566180000000000001\",\"name\":\"Example\",\"icon\":null,\"owner_id\":\"1\",\"verification_level\":1,\"roles\":[{\"id\":\"1566180000000000001\",\"name\":\"@everyone\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":0,\"permissions\":\"1024\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000101\",\"name\":\"release watchers\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"0\",\"managed\":false,\"mentionable\":true,\"flags\":0},{\"id\":\"1566180000000000102\",\"name\":\"bot\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":2,\"permissions\":\"268435456\",\"managed\":true,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000103\",\"name\":\"beside\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":2,\"permissions\":\"0\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000104\",\"name\":\"administrators\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":3,\"permissions\":\"8\",\"managed\":false,\"mentionable\":false,\"flags\":0},{\"id\":\"1566180000000000105\",\"name\":\"another bot\",\"color\":0,\"colors\":{\"primary_color\":0,\"secondary_color\":null,\"tertiary_color\":null},\"hoist\":false,\"icon\":null,\"unicode_emoji\":null,\"position\":1,\"permissions\":\"0\",\"managed\":true,\"mentionable\":false,\"flags\":0}],\"emojis\":[],\"features\":[\"COMMUNITY\"]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"user\":{\"id\":\"80351110224678912\",\"username\":\"release-bot\",\"bot\":true},\"nick\":null,\"roles\":[\"1566180000000000102\"],\"joined_at\":\"2026-10-01T12:00:00.000000+00:00\",\"deaf\":false,\"mute\":false,\"flags\":0,\"communication_disabled_until\":\"2027-01-15T08:00:00+00:00\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "owner": false,
+      "bits": "268436480",
+      "highest": 2,
+      "gives": [
+        "1566180000000000101"
+      ]
+    }
+  }
+}
