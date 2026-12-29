@@ -46,6 +46,8 @@ lunarlight-http = { workspace = true, optional = true }
 # them.
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, optional = true }

@@ -1,8 +1,10 @@
 //! Why a native adapter cannot be built for a policy.
 
 use std::error::Error;
-use std::fmt;
 
+use lunarlight_said::Message;
+
+use crate::messages;
 use crate::tls::TlsError;
 
 /// Why a native adapter cannot be built for a policy: the same reasons, in
@@ -59,29 +61,21 @@ impl BuildError {
     }
 }
 
-impl fmt::Display for BuildError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl BuildError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unchecked => {
-                f.write_str("names can be checked here, so a policy may not leave them unchecked")
-            }
-            Self::Proxied => f.write_str(
-                "a proxy asked for a name looks it up itself, so a policy that names one has to allow internal addresses",
-            ),
-            Self::Proxy { reason } => write!(f, "the proxy cannot be used: {reason}"),
-            Self::Roots { origin, reason } => {
-                write!(
-                    f,
-                    "the certificate authorities in {origin} could not be read: {reason}"
-                )
-            }
-            Self::Identity { reason } => {
-                write!(f, "the client's certificate could not be read: {reason}")
-            }
-            Self::Unmade { reason } => write!(f, "the client could not be set up: {reason}"),
+            Self::Unchecked => messages::build_unchecked(),
+            Self::Proxied => messages::build_proxied(),
+            Self::Proxy { reason } => messages::build_proxy(reason),
+            // The same reasons as TLS's own, in the same words.
+            Self::Roots { origin, reason } => messages::tls_roots(origin, reason),
+            Self::Identity { reason } => messages::tls_identity(reason),
+            Self::Unmade { reason } => messages::build_unmade(reason),
         }
     }
 }
+
+lunarlight_said::says!(BuildError);
 
 impl Error for BuildError {}
 
@@ -101,26 +95,31 @@ impl From<TlsError> for BuildError {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
     fn each_error_reads_as_a_sentence_and_names_its_kind() {
         let reason = || "it is empty".to_owned();
-        for (error, kind, said) in [
+        for (error, kind, said, id) in [
             (
                 BuildError::Unchecked,
                 "unchecked",
                 "names can be checked here, so a policy may not leave them unchecked",
+                "native.build.unchecked",
             ),
             (
                 BuildError::Proxied,
                 "proxied",
                 "a proxy asked for a name looks it up itself, so a policy that names one has to allow internal addresses",
+                "native.build.proxied",
             ),
             (
                 BuildError::Proxy { reason: reason() },
                 "proxy",
                 "the proxy cannot be used: it is empty",
+                "native.build.proxy",
             ),
             (
                 BuildError::Roots {
@@ -129,20 +128,25 @@ mod tests {
                 },
                 "roots",
                 "the certificate authorities in ca.pem could not be read: it is empty",
+                "native.tls.roots",
             ),
             (
                 BuildError::Identity { reason: reason() },
                 "identity",
                 "the client's certificate could not be read: it is empty",
+                "native.tls.identity",
             ),
             (
                 BuildError::Unmade { reason: reason() },
                 "unmade",
                 "the client could not be set up: it is empty",
+                "native.build.unmade",
             ),
         ] {
             assert_eq!(error.to_string(), said);
             assert_eq!(error.kind(), kind);
+            assert_eq!(error.said().id(), id);
+            assert!(!error.said().json().contains("empty"), "{error}");
         }
     }
 
