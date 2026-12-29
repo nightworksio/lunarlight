@@ -1,0 +1,278 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[explained.usage.means]
+message = "Er is niets aan een dienst gevraagd."
+state = "draft"
+source = "ee987de1639e1261"
+
+[explained.usage.todo]
+message = "Voer `lunarlight-ask --help` uit voor de vragen en wat elk aanneemt."
+state = "draft"
+source = "c3b439d0c1f4b5cf"
+
+[explained.usage.https]
+message = "Een dienst wordt via HTTPS bereikt, behalve een host die `--inside` noemt."
+state = "draft"
+source = "cb35560b4b86263f"
+
+[explained.usage.forge]
+message = "Een forge is `github`, `gitlab` of `forgejo`."
+state = "draft"
+source = "8189bfe5da91fe65"
+
+[explained.usage.states]
+message = "`--state` is `open` of `all`."
+state = "draft"
+source = "864de623a2d6577e"
+
+[explained.usage.number]
+message = "Een issue en een pull request worden bij hun nummer genoemd."
+state = "draft"
+source = "b2ee9c40b38687de"
+
+[explained.usage.scheme]
+message = "Een schema is `semver`, `composer`, `pep440` of `tag`."
+state = "draft"
+source = "a724ec7499478a33"
+
+[explained.usage.registry]
+message = "Een registry is `npm`, `crates-io`, `packagist`, `pypi` of `docker-hub`."
+state = "draft"
+source = "cd003d0c4418146e"
+
+[explained.usage.account]
+message = "Een image-registry neemt een credential aan met zijn account, dat `--user` noemt."
+state = "draft"
+source = "8a294c90f690eb11"
+
+[explained.credential.one_place]
+message = "Een credential komt van één plek, `--token-env` of `--token-stdin`."
+state = "draft"
+source = "52b700feeb18f372"
+
+[explained.credential.unneeded]
+message = "`--user` en `--job-token` zeggen van wie of wat een credential is, en er is er geen gegeven."
+state = "draft"
+source = "738555077d44e4f0"
+
+[explained.credential.variable]
+message = "`--token-env` neemt de naam van een variabele aan, in hoofdletters, en nooit de credential."
+state = "draft"
+source = "ab728604789c1c3f"
+
+[explained.credential.unset]
+message = "De variabele die `--token-env` noemt is niet gezet."
+state = "draft"
+source = "252fedb98357c645"
+
+[explained.credential.clashing]
+message = "De credential die `--token-env` noemt wordt op meer dan één manier gegeven."
+state = "draft"
+source = "fde3d68ed3a3851b"
+
+[explained.credential.unreadable]
+message = "Het bestand met de credential die `--token-env` noemt kan niet worden gelezen."
+state = "draft"
+source = "ced493473c06f6a1"
+
+[explained.credential.empty]
+message = "`--token-stdin` vond geen credential op de standaardinvoer."
+state = "draft"
+source = "f9f4321d896760e3"
+
+[explained.input.text]
+message = "De standaardinvoer is geen tekst."
+state = "draft"
+source = "2ef707e510c0d62a"
+
+[explained.call.question]
+message = "Zo'n vraag bestaat niet."
+state = "draft"
+source = "a77c77efcece9104"
+
+[explained.call.credential]
+message = "Een credential is nooit een argument, dat elk proces hier kan lezen: noem de variabele ervan met `--token-env`, of geef hem met `--token-stdin`."
+state = "draft"
+source = "2356c3dfbec119b6"
+
+[explained.call.option]
+message = "Een optie is er geen van deze opdracht. De waarde ervan is een eigen argument, na een spatie."
+state = "draft"
+source = "e982d8ff81a45223"
+
+[explained.credential.short]
+message = "Een credential heeft minstens {$least :integer useGrouping=never} bytes, omdat een kortere niet te onderscheiden is van een antwoord waaruit hij is weggelaten."
+state = "draft"
+source = "11e77296523ce2ba"
+
+[explained.input.long]
+message = "De standaardinvoer bevat meer dan de {$most :integer useGrouping=never} bytes die worden gelezen."
+state = "draft"
+source = "900ad77a28fdf724"
+
+[explained.call.twice]
+message = "`{$option}` wordt twee keer gegeven."
+state = "draft"
+source = "7879f32d75efc56d"
+
+[explained.call.value]
+message = "`{$option}` heeft een waarde nodig."
+state = "draft"
+source = "9785726b71a2cdfa"
+
+[explained.call.count]
+message = "`{$option}` is een getal van 1 tot en met {$most :integer useGrouping=never}."
+state = "draft"
+source = "4ca575caf139a11e"
+
+[explained.call.words]
+message = "`{$question}` neemt een ander aantal woorden aan dan het kreeg, namelijk {$words :integer useGrouping=never}."
+state = "draft"
+source = "0e62df3c1468975f"
+
+[explained.call.nearest]
+message = "Zo'n vraag bestaat niet; `{$meant}` komt het dichtst in de buurt."
+state = "draft"
+source = "d4769dd1c398edeb"
+
+[explained.call.unrelated]
+message = "`{$option}` zegt niets tegen `{$question}`."
+state = "draft"
+source = "f5c4f700cf1d315b"
+
+[explained.call.option_nearest]
+message = "Een optie is er geen van deze opdracht; `{$meant}` komt het dichtst in de buurt."
+state = "draft"
+source = "c8908bd0660d4feb"
+
+[explained.missing.repository]
+message = "Er is geen zo'n repository, of de credential mag het niet zien."
+state = "draft"
+source = "784688f8dedce4cc"
+
+[explained.missing.image]
+message = "Er is geen zo'n image, of de credential mag het niet zien."
+state = "draft"
+source = "bf40d99b5a36854d"
+
+[explained.missing.release]
+message = "Er is geen zo'n release, of de credential mag het niet zien."
+state = "draft"
+source = "516e1e2e0af0ba2d"
+
+[explained.missing.tag]
+message = "Er is geen zo'n tag, of de credential mag het niet zien."
+state = "draft"
+source = "ee9630071aa86571"
+
+[explained.missing.commit]
+message = "Er is geen zo'n commit, of de credential mag het niet zien."
+state = "draft"
+source = "7003db706cb9e024"
+
+[explained.missing.issue]
+message = "Er is geen zo'n issue, of de credential mag het niet zien."
+state = "draft"
+source = "b3645646dc8e1ac5"
+
+[explained.missing.pull]
+message = "Er is geen zo'n pull request, of de credential mag het niet zien."
+state = "draft"
+source = "e7f4d0ca3a59c5a2"
+
+[explained.missing.file]
+message = "Er is geen zo'n bestand, of de credential mag het niet zien."
+state = "draft"
+source = "8ec0a9ca6eee72ee"
+
+[explained.missing.compared]
+message = "Er is geen zo'n basis of head, of de credential mag het niet zien."
+state = "draft"
+source = "91e5c6e3d01c3233"
+
+[explained.missing.listing]
+message = "Er is geen zo'n repository of commit, of de credential mag het niet zien."
+state = "draft"
+source = "dca21b4ae7a88d31"
+
+[explained.missing.package]
+message = "Er is geen zo'n pakket, of de credential mag het niet zien."
+state = "draft"
+source = "6084bc50fe6d09df"
+
+[explained.missing.namespace]
+message = "Er is geen zo'n namespace, of de credential mag het niet zien."
+state = "draft"
+source = "5afc7ba746c708c4"
+
+[explained.missing.bump]
+message = "Er is geen zo'n verplaatsing van een afhankelijkheid in het bericht, of de credential mag het niet zien."
+state = "draft"
+source = "551f5c1156075689"
+
+[explained.missing.means]
+message = "De dienst is gevraagd en heeft niets om mee te antwoorden."
+state = "draft"
+source = "89a5259f7fe9eab5"
+
+[explained.missing.todo]
+message = "Controleer hoe het geschreven is. Een privé-exemplaar heeft een credential nodig, via `--token-env` of `--token-stdin`."
+state = "draft"
+source = "5aff6e21abe5d85d"
+
+[explained.late.what]
+message = "Het antwoord kwam niet geheel binnen de tijd die de vraag heeft."
+state = "draft"
+source = "b1871570bc38ce14"
+
+[explained.late.means]
+message = "Wat tot dan gelezen was wordt weggelaten, omdat het niet alles is."
+state = "draft"
+source = "565131f51e8c6c90"
+
+[explained.late.todo]
+message = "Geef de vraag meer tijd met `--timeout`, of vraag om minder."
+state = "draft"
+source = "83aefffc7d423263"
+
+[explained.failed.written]
+message = "Het antwoord kon niet worden geschreven."
+state = "draft"
+source = "849ce279f3b2de0a"
+
+[explained.failed.client]
+message = "Vanaf hier kan geen verzoek worden verstuurd."
+state = "draft"
+source = "4d8ce9a5de2f293d"
+
+[explained.failed.input]
+message = "De standaardinvoer kan niet worden gelezen."
+state = "draft"
+source = "949cdf4e9f03bf04"
+
+[explained.failed.means]
+message = "Er is geen antwoord om te lezen."
+state = "draft"
+source = "fcf64c0aa773f2d2"
+
+[explained.failed.todo]
+message = "Controleer wat de detail noemt op deze machine, en vraag het dan opnieuw."
+state = "draft"
+source = "15640dd57f835c45"
+
+[explained.kept_in.what]
+message = "Het verzoek zou hebben geleid naar een host die het niet mag bereiken."
+state = "draft"
+source = "4df5432e987ac898"
+
+[explained.kept_in.means]
+message = "Het is niet verstuurd."
+state = "draft"
+source = "f79ef7c00a95a1c7"
+
+[explained.kept_in.todo]
+message = "Noem de host met `--inside` waar hij van jou is, en elke andere host waar de dienst naartoe leidt."
+state = "draft"
+source = "faab2a0cc5d87006"

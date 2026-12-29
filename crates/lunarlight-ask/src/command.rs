@@ -24,6 +24,8 @@ use call::{Ask, Call, OfService};
 pub use call::USAGE;
 pub use explain::CODES;
 
+use crate::messages;
+
 /// The code of a run that wrote an answer.
 pub const ANSWERED: u8 = 0;
 
@@ -93,7 +95,7 @@ fn line(document: &str) -> String {
 fn write(out: &mut impl Write, text: &str) -> Result<(), Problem> {
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
-        .map_err(|why| explain::failed("The answer could not be written.", &why))
+        .map_err(|why| explain::failed(&messages::explained_failed_written(), &why))
 }
 
 /// What `call` is answered, its credential taken out of the answer and of
@@ -113,7 +115,7 @@ fn answer<H: Http, E: Explain>(
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|why| explain::failed("No request can be sent from here.", &why))?;
+        .map_err(|why| explain::failed(&messages::explained_failed_client(), &why))?;
     let answered = runtime.block_on(async {
         let secret = credential::read(call, secrets, input).await?;
         let secret = secret.as_ref();

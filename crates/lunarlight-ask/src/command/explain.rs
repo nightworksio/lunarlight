@@ -5,7 +5,10 @@ use std::time::Duration;
 
 use lunarlight_http::UnansweredKind;
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 use serde_json::Value;
+
+use crate::messages;
 
 lunarlight_problem::codes! {
     index: "https://github.com/nightworksio/lunarlight/blob/main/crates/lunarlight-ask/README.md",
@@ -73,54 +76,55 @@ lunarlight_problem::codes! {
 
 /// The question is not one the command can ask, for the reason `what`,
 /// which quotes no argument: one may be a credential in the wrong place.
-pub(super) fn usage(what: impl Into<String>) -> Problem {
-    Problem::new(
+pub(super) fn usage(what: &Sentence<'_>) -> Problem {
+    Problem::saying(
         ASK_USAGE,
         what,
-        "Nothing was asked of any service.",
-        "Run `lunarlight-ask --help` for the questions and what each takes.",
+        &messages::explained_usage_means(),
+        &messages::explained_usage_todo(),
     )
 }
 
-/// `what` is not there.
-pub(super) fn missing(what: &str) -> Problem {
-    Problem::new(
+/// What `what` names is not there.
+pub(super) fn missing(what: &Sentence<'_>) -> Problem {
+    Problem::saying(
         ASK_MISSING,
-        format!("There is no such {what}, or the credential may not see it."),
-        "The service was asked and has nothing to answer with.",
-        "Check how it is written. A private one needs a credential, by `--token-env` or `--token-stdin`.",
+        what,
+        &messages::explained_missing_means(),
+        &messages::explained_missing_todo(),
     )
 }
 
 /// The question took longer than it was given.
 pub(super) fn late() -> Problem {
-    Problem::new(
+    Problem::saying(
         ASK_LATE,
-        "The answer did not come whole within the time the question has.",
-        "What was read by then is left out, as it is not all there is.",
-        "Give the question longer with `--timeout`, or ask for less.",
+        &messages::explained_late_what(),
+        &messages::explained_late_means(),
+        &messages::explained_late_todo(),
     )
 }
 
-/// The command's own part failed, as `why` says.
-pub(super) fn failed(what: &str, why: &std::io::Error) -> Problem {
-    Problem::new(
+/// The command's own part failed, as `why` says: what the machine said is
+/// in its own words, and kept as the detail.
+pub(super) fn failed(what: &Sentence<'_>, why: &std::io::Error) -> Problem {
+    Problem::saying(
         ASK_FAILED,
         what,
-        "There is no answer to read.",
-        "Check what the detail names on this machine, then ask again.",
+        &messages::explained_failed_means(),
+        &messages::explained_failed_todo(),
     )
     .with_detail(&why.to_string())
 }
 
 /// A request that was not sent, as it would have led where the policy lets
-/// none go.
+/// none go: the detail is what the policy's own problem said.
 fn kept_in(why: Option<&str>) -> Problem {
-    Problem::new(
+    Problem::saying(
         ASK_KEPT_IN,
-        "The request would have led to a host it may not reach.",
-        "It was not sent.",
-        "Name the host with `--inside` where it is your own, and every other host the service leads to.",
+        &messages::explained_kept_in_what(),
+        &messages::explained_kept_in_means(),
+        &messages::explained_kept_in_todo(),
     )
     .with_detail(why.unwrap_or_default())
 }

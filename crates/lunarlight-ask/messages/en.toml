@@ -1,0 +1,236 @@
+# Why the command lunarlight-ask has no answer, in three sentences: what
+# happened, what it means and what to do. A question is what a script asks the
+# command, such as oci tags. Each word between backticks is one a script
+# writes as it is, such as an option, and stays as it is.
+
+[explained.usage.means]
+note = "It is said of the question a script asked."
+message = "Nothing was asked of any service."
+
+[explained.usage.todo]
+note = "--help lists the questions, and stays as it is."
+message = "Run `lunarlight-ask --help` for the questions and what each takes."
+
+[explained.usage.https]
+note = "HTTPS is the secured form of HTTP. --inside names the hosts of one's own."
+message = "A service is reached over HTTPS, but for a host `--inside` names."
+
+[explained.usage.forge]
+note = "A forge is a service that holds repositories; the names are written as they are."
+message = "A forge is `github`, `gitlab` or `forgejo`."
+
+[explained.usage.states]
+note = "--state says which issues or pull requests are listed."
+message = "`--state` is `open` or `all`."
+
+[explained.usage.number]
+note = "An issue and a pull request are those of a forge."
+message = "An issue and a pull request are named by their number."
+
+[explained.usage.scheme]
+note = "A scheme is the way a version is written; the names are written as they are."
+message = "A scheme is `semver`, `composer`, `pep440` or `tag`."
+
+[explained.usage.registry]
+note = "A registry is a service that holds packages; the names are written as they are."
+message = "A registry is `npm`, `crates-io`, `packagist`, `pypi` or `docker-hub`."
+
+[explained.usage.account]
+note = "An image registry holds container images; --user names the account."
+message = "An image registry takes a credential with its account, which `--user` names."
+
+[explained.credential.one_place]
+note = "A credential is a token or a password. --token-env and --token-stdin are the two ways to give one."
+message = "A credential comes from one place, `--token-env` or `--token-stdin`."
+
+[explained.credential.unneeded]
+note = "--user and --job-token are options that say whose or what a credential is."
+message = "`--user` and `--job-token` say whose or what a credential is, and none was given."
+
+[explained.credential.variable]
+note = "--token-env takes the name of an environment variable."
+message = "`--token-env` takes the name of a variable, in capitals, and never the credential."
+
+[explained.credential.unset]
+note = "--token-env takes the name of an environment variable."
+message = "The variable `--token-env` names is not set."
+
+[explained.credential.clashing]
+note = "A credential may be given in a variable or in a file a variable names, but not both."
+message = "The credential `--token-env` names is given more than one way."
+
+[explained.credential.unreadable]
+note = "A variable may name a file that holds the credential."
+message = "The file with the credential `--token-env` names cannot be read."
+
+[explained.credential.empty]
+note = "--token-stdin reads a credential from the standard input."
+message = "`--token-stdin` found no credential on the standard input."
+
+[explained.input.text]
+note = "The standard input is what a script hands the command."
+message = "The standard input is not text."
+
+[explained.call.question]
+note = "It is said of the question a script asked."
+message = "There is no such question."
+
+[explained.call.credential]
+note = "A credential is a token or a password, and an argument what follows the command's name."
+message = "A credential is never an argument, which every process here can read: name its variable with `--token-env`, or hand it over with `--token-stdin`."
+
+[explained.call.option]
+note = "An option is an argument that begins with --."
+message = "An option is none of this command's. Its value is an argument of its own, after a space."
+
+[explained.credential.short]
+note = "A credential is a token or a password; a shorter one could be part of any answer."
+message = "A credential has {$least :integer useGrouping=never} bytes at least, as a shorter one cannot be told from an answer it is kept out of."
+arguments.least = { kind = "whole", shown = "public" }
+
+[explained.input.long]
+note = "The standard input is what a script hands the command."
+message = "The standard input holds more than the {$most :integer useGrouping=never} bytes that are read."
+arguments.most = { kind = "whole", shown = "public" }
+
+[explained.call.twice]
+note = "The option is one of the command's, such as --most."
+message = "`{$option}` is given twice."
+arguments.option = { kind = "text", shown = "public", holds = "name" }
+
+[explained.call.value]
+note = "The option is one of the command's, such as --most."
+message = "`{$option}` needs a value."
+arguments.option = { kind = "text", shown = "public", holds = "name" }
+
+[explained.call.count]
+note = "The option is one of the command's that takes a count, such as --most."
+message = "`{$option}` is a number from 1 to {$most :integer useGrouping=never}."
+arguments.option = { kind = "text", shown = "public", holds = "name" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[explained.call.words]
+note = "The question is one of the command's, such as oci tags, and the words what follow it."
+message = "`{$question}` takes another number of words than it was given, which is {$words :integer useGrouping=never}."
+arguments.question = { kind = "text", shown = "public", holds = "name" }
+arguments.words = { kind = "whole", shown = "public" }
+
+[explained.call.nearest]
+note = "The nearest is the question of the command written most like the one asked."
+message = "There is no such question; `{$meant}` is the nearest."
+arguments.meant = { kind = "text", shown = "public", holds = "name" }
+
+[explained.call.unrelated]
+note = "The option and the question are the command's own, such as --most and oci tags."
+message = "`{$option}` says nothing to `{$question}`."
+arguments.option = { kind = "text", shown = "public", holds = "name" }
+arguments.question = { kind = "text", shown = "public", holds = "name" }
+
+[explained.call.option_nearest]
+note = "The nearest is the option of the command written most like the one given."
+message = "An option is none of this command's; `{$meant}` is the nearest."
+arguments.meant = { kind = "text", shown = "public", holds = "name" }
+
+[explained.missing.repository]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such repository, or the credential may not see it."
+
+[explained.missing.image]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such image, or the credential may not see it."
+
+[explained.missing.release]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such release, or the credential may not see it."
+
+[explained.missing.tag]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such tag, or the credential may not see it."
+
+[explained.missing.commit]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such commit, or the credential may not see it."
+
+[explained.missing.issue]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such issue, or the credential may not see it."
+
+[explained.missing.pull]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such pull request, or the credential may not see it."
+
+[explained.missing.file]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such file, or the credential may not see it."
+
+[explained.missing.compared]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such base or head, or the credential may not see it."
+
+[explained.missing.listing]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such repository or commit, or the credential may not see it."
+
+[explained.missing.package]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such package, or the credential may not see it."
+
+[explained.missing.namespace]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such namespace, or the credential may not see it."
+
+[explained.missing.bump]
+note = "It is said of what a script asked a service for, which was not there. A credential is a token or a password."
+message = "There is no such move of a dependency in the message, or the credential may not see it."
+
+[explained.missing.means]
+note = "The service is the one asked."
+message = "The service was asked and has nothing to answer with."
+
+[explained.missing.todo]
+note = "--token-env and --token-stdin are the two ways to give a credential."
+message = "Check how it is written. A private one needs a credential, by `--token-env` or `--token-stdin`."
+
+[explained.late.what]
+note = "The question has the time --timeout gives it."
+message = "The answer did not come whole within the time the question has."
+
+[explained.late.means]
+note = "What was read is the part of the answer that came."
+message = "What was read by then is left out, as it is not all there is."
+
+[explained.late.todo]
+note = "--timeout gives the question its time."
+message = "Give the question longer with `--timeout`, or ask for less."
+
+[explained.failed.written]
+note = "The answer is written to the standard output."
+message = "The answer could not be written."
+
+[explained.failed.client]
+note = "A request is sent by a client the command sets up."
+message = "No request can be sent from here."
+
+[explained.failed.input]
+note = "The standard input is what a script hands the command."
+message = "The standard input cannot be read."
+
+[explained.failed.means]
+note = "It is said of the command's own part."
+message = "There is no answer to read."
+
+[explained.failed.todo]
+note = "The detail is what the machine said went wrong."
+message = "Check what the detail names on this machine, then ask again."
+
+[explained.kept_in.what]
+note = "The host is one a request may not reach under the command's policy."
+message = "The request would have led to a host it may not reach."
+
+[explained.kept_in.means]
+note = "It is the request."
+message = "It was not sent."
+
+[explained.kept_in.todo]
+note = "--inside names the hosts of one's own."
+message = "Name the host with `--inside` where it is your own, and every other host the service leads to."

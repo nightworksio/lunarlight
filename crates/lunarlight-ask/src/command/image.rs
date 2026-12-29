@@ -19,6 +19,8 @@ use super::explain::{
 };
 use super::reach::secure;
 
+use crate::messages;
+
 /// What `call` is answered by the registry its image is on.
 ///
 /// # Errors
@@ -41,7 +43,8 @@ pub(super) async fn answer<H: Http>(
             let listed = run(session.tags(), http)
                 .await
                 .map_err(|error| told(&error))?;
-            let listed = listed.ok_or_else(|| missing("repository"))?;
+            let listed =
+                listed.ok_or_else(|| missing(&messages::explained_missing_repository()))?;
             Ok(json!({
                 "image": image,
                 "whole": !listed.more(),
@@ -55,7 +58,7 @@ pub(super) async fn answer<H: Http>(
                     .image(&reference.target(), platform)
                     .map_err(|error| unasked(&error))?;
                 let found = run(resolving, http).await.map_err(|error| told(&error))?;
-                let found = found.ok_or_else(|| missing("image"))?;
+                let found = found.ok_or_else(|| missing(&messages::explained_missing_image()))?;
                 Ok(json!({
                     "image": image,
                     "digest": found.digest().to_string(),
@@ -113,11 +116,9 @@ fn registry(
             .map_err(|error| unasked(&error))?;
     }
     if let Some(secret) = secret {
-        let user = call.one(USER).ok_or_else(|| {
-            usage(format!(
-                "An image registry takes a credential with its account, which `{USER}` names."
-            ))
-        })?;
+        let user = call
+            .one(USER)
+            .ok_or_else(|| usage(&messages::explained_usage_account()))?;
         let credentials = Credentials::new(user, secret).map_err(|error| unasked(&error))?;
         registry = registry.credentials(credentials);
     }
@@ -140,7 +141,7 @@ async fn fetched<H: Http>(
         .manifest(&reference.target())
         .map_err(|error| unasked(&error))?;
     let found = run(reading, http).await.map_err(|error| told(&error))?;
-    found.ok_or_else(|| missing("image"))
+    found.ok_or_else(|| missing(&messages::explained_missing_image()))
 }
 
 /// `manifest`, in one shape whichever it is: the images an index lists, or

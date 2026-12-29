@@ -2010,6 +2010,7 @@ dependencies = [
  "lunarlight-oci",
  "lunarlight-problem",
  "lunarlight-registry",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-version",

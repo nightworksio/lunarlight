@@ -419,6 +419,9 @@ registries images and packages are published to; the others are in
   the engine's `kind`, the status `answered`, what was `said` and
   `retry_after`. Ten codes, `ASK_FAILED` to `ASK_UNREADABLE`, exit with 1
   to 10, each its own.
+- Every sentence of a problem the command writes itself is a message of
+  the crate's catalog, with its id and its arguments; an engine's problem
+  says its own.
 - A listing is read to its end or says `whole` false. One in no order of
   age, an image's tags among them, is refused past what is read and never
   cut, as nobody could tell what is missing.

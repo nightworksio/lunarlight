@@ -13,6 +13,8 @@ use super::call::{BUILD, Call, OfVersion, SCHEME};
 use super::credential;
 use super::explain::{missing, unasked, usage};
 
+use crate::messages;
+
 /// The schemes a version is read in.
 const SCHEMES: [Scheme; 4] = [
     Scheme::SemVer,
@@ -64,7 +66,7 @@ pub(super) fn answer(
                 "-" => Bumps::read(&credential::text(input, MOST_MESSAGE_BYTES)?),
                 message => Bumps::read(message),
             };
-            let bumps = bumps.ok_or_else(|| missing("move of a dependency in the message"))?;
+            let bumps = bumps.ok_or_else(|| missing(&messages::explained_missing_bump()))?;
             Ok(json!({
                 "group": bumps.group(),
                 "declared": bumps.declared(),
@@ -85,7 +87,7 @@ fn scheme(name: &str) -> Result<Scheme, Problem> {
     SCHEMES
         .into_iter()
         .find(|scheme| scheme.name() == name)
-        .ok_or_else(|| usage("A scheme is `semver`, `composer`, `pep440` or `tag`."))
+        .ok_or_else(|| usage(&messages::explained_usage_scheme()))
 }
 
 /// `text` as a version of `scheme`.
