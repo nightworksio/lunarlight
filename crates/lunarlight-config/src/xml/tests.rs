@@ -291,3 +291,37 @@ fn a_path_far_past_the_depth_is_refused_before_its_elements_are_built() {
     let written = set("<a/>", &indexed, "1", Limits::new()).unwrap();
     assert!(written.contains("<a>1</a>"));
 }
+
+#[test]
+fn elements_added_are_written_only_until_they_pass_the_bytes() {
+    let text = "<r>\n  <a/>\n</r>\n";
+    let root = read(text, Limits::new()).unwrap();
+    let written = |most| added(text, &root, &root, &["b", "c"], "<d>1</d>", most).1;
+    // An element is opened while what is written is no longer than
+    // `most`, as long as it included.
+    assert_eq!(written(2), "\n  <d>1</d>");
+    assert_eq!(written(3), "\n  <b>\n    <d>1</d>\n  </b>");
+    assert_eq!(
+        written(11),
+        "\n  <b>\n    <c>\n      <d>1</d>\n    </c>\n  </b>"
+    );
+}
+
+#[test]
+fn elements_added_under_a_wide_indentation_stop_at_the_bytes() {
+    // The file indents by half its bytes, so each element added is indented
+    // as wide as the file, and wider: what is written stops once it passes
+    // the bytes, and is refused for them at the byte the whole would be.
+    let text = format!("<r>\n{}<a/>\n</r>\n", " ".repeat(500_000));
+    let names: Vec<String> = (0..60).map(|name| format!("e{name}")).collect();
+    let mut path = vec!["r"];
+    path.extend(names.iter().map(String::as_str));
+    let error = set(&text, &path, "1", Limits::new()).unwrap_err();
+    let limit = Limits::new().most_bytes();
+    // The file's first two lines, and the first element's, end before that
+    // byte, and the second element's indentation holds it.
+    assert_eq!(
+        (error.reason(), error.at(), error.line()),
+        (Kind::TooLarge { limit }, Some(limit), Some(4))
+    );
+}

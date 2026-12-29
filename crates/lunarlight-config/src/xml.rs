@@ -159,7 +159,7 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
                 || format!("<{name}>{value}</{name}>"),
                 |attribute| format!("<{name} {attribute}=\"{value}\"/>"),
             );
-            added(text, &root, element, outer, &new)
+            added(text, &root, element, outer, &new, limits.most_bytes())
         }
     };
     let before = text.get(..at.start).unwrap_or_default();
@@ -280,12 +280,19 @@ fn opened(element: &Element<'_>) -> Range<usize> {
 /// each name in `outer`, and what is written there: on lines of its own
 /// where the elements beside it, or `element` itself, have one, and on the
 /// line of `element` otherwise.
+///
+/// Each element is indented a step deeper than the one it is in, by as
+/// much as the file indents, so the elements stop once what is written
+/// passes `most` bytes: the file is refused for its bytes once it is read
+/// back, at the same byte, as what comes before that byte is written all
+/// the same.
 fn added(
     text: &str,
     root: &Element<'_>,
     element: &Element<'_>,
     outer: &[&str],
     new: &str,
+    most: usize,
 ) -> (Range<usize>, String) {
     let end = line_end(text);
     let own = margin(text, element);
@@ -305,12 +312,19 @@ fn added(
     let (mut line, unit) =
         beside.map_or_else(|| (String::new(), ""), |own| (format!("{end}{own}"), unit));
     let mut opens = line.clone();
-    let mut closes = String::new();
+    let mut closes = Vec::with_capacity(outer.len());
     for name in outer {
-        closes = format!("{line}</{name}>{closes}");
+        if opens.len() > most {
+            break;
+        }
+        closes.push(format!("{line}</{name}>"));
         line.push_str(unit);
-        opens = format!("{opens}<{name}>{line}");
+        opens.push('<');
+        opens.push_str(name);
+        opens.push('>');
+        opens.push_str(&line);
     }
+    let closes: String = closes.iter().rev().map(String::as_str).collect();
     let new = format!("{opens}{new}{closes}");
     // The end tag of an element that held none goes on a line of its own.
     let closing = own.map(|own| format!("{end}{own}")).unwrap_or_default();
