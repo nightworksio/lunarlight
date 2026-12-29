@@ -25,8 +25,9 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 # The port an assertion is signed through, the keys handed to it, the
 # writer of its header and its claims, in the order they are given, and the
-# base64url a PKCE verifier, its challenge and a state are written in; and
-# the reader of a provider's keys and of the header a token names one in.
+# base64url a PKCE verifier, its challenge and a state are written in, the
+# SHA-256 a challenge is of, and the reader of a provider's keys and of the
+# header a token names one in.
 lunarlight-crypto.workspace = true
 # The forge an instance is of, named as every component names one.
 lunarlight-gitconfig = { workspace = true, optional = true }
@@ -46,8 +47,6 @@ lunarlight-rand.workspace = true
 lunarlight-said.workspace = true
 # Every token, secret and assertion is held as one.
 lunarlight-secret.workspace = true
-# A PKCE challenge is the SHA-256 of its verifier.
-sha2.workspace = true
 # The body a token is answered in is wiped once it is read.
 zeroize.workspace = true
 
