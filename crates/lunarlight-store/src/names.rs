@@ -29,7 +29,7 @@ use crate::error::StoreError;
 /// When `key` has no parts, which no item is at.
 pub fn name(key: &[String]) -> Result<String, StoreError> {
     if key.is_empty() {
-        return Err(StoreError::refused("a key has at least one part"));
+        return Err(StoreError::partless());
     }
     Ok(prefix(key))
 }

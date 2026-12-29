@@ -142,6 +142,14 @@ impl StoreError {
         Self::new(FailedKind::Refused, reason)
     }
 
+    /// The store refused a key of no parts, at which no item is: every
+    /// store refuses one in these words, so code that builds a key from a
+    /// list that can be empty fails alike in a test and in production.
+    #[must_use]
+    pub fn partless() -> Self {
+        Self::refused("a key has at least one part")
+    }
+
     /// The address the store was given could not be read, for `reason`,
     /// which quotes nothing of the address.
     #[must_use]
