@@ -36,7 +36,9 @@ pub struct ConfigError {
 impl ConfigError {
     /// What is wrong, such as `no_path`, `key_exists` or `too_large`: a name
     /// of this component's, or the one the reader of the file's own format,
-    /// YAML's, TOML's or JSON's, has for its refusal.
+    /// YAML's, TOML's or JSON's, has for its refusal. A file of any format
+    /// past its bytes, its lines or its depth is `too_large`,
+    /// `too_many_lines` or `too_deep`.
     #[php(getter)]
     pub fn get_kind(&self) -> &'static str {
         self.refusal.as_ref().map_or("", Error::kind)
@@ -67,6 +69,16 @@ impl ConfigError {
     #[php(getter)]
     pub fn get_fix(&self) -> Option<&'static str> {
         self.refusal.as_ref()?.fix()
+    }
+
+    /// Whether the file, or what was to be written into it, passed a bound
+    /// the caller may raise, rather than being wrong: `too_large`,
+    /// `too_many_lines` or `too_deep` in any format, or a bound of YAML's
+    /// own on how many values it holds and how long they say it is.
+    pub fn is_bound(&self) -> bool {
+        self.refusal
+            .as_ref()
+            .is_some_and(|refusal| refusal.reason().is_bound())
     }
 
     /// The key path of the setting it is about, as the steps `Path::get()`
