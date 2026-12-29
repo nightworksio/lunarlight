@@ -32,8 +32,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A binary structure's bytes read big-endian, and lower hexadecimal told.
     bytes: 700,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
-    // leap year, and the days of a month.
-    calendar: 500,
+    // leap year, and the days of a month. Raised for the grammar of RFC 3339's dates, times and
+    // moments.
+    calendar: 900,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `shared`'. Raised for
     // the id and the arguments of what each refusal says.
