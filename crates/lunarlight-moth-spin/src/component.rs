@@ -122,6 +122,10 @@ pub fn serve<C, E, F, D>(
     }
 }
 
+/// An application that answered, kept so that its work after the answer is
+/// done once that is sent, with the body it still writes piece by piece.
+type Answering<C> = (App<C>, Option<Pieces>);
+
 /// What the application answers `request`, with the application itself,
 /// whose work after an answer is done once that is sent, and the body it still
 /// writes, where it writes one piece by piece; or what the component answers
@@ -135,7 +139,7 @@ fn answered<C, E, F, D>(
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     request: &IncomingRequest,
     notes: &mut Vec<Line>,
-) -> (Sent, Option<(App<C>, Option<Pieces>)>)
+) -> (Sent, Option<Answering<C>>)
 where
     C: Send + Sync + 'static,
     E: Display,
