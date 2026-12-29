@@ -69,7 +69,7 @@ fn a_chain_and_a_verifier_say_why_they_refused() {
     let beneath = chain.source().and_then(|source| source.downcast_ref());
     assert_eq!(beneath, Some(&ChainError::OutOfDate));
 
-    assert_eq!(chain.said().id(), "sigstore.because");
+    assert_eq!(chain.said().id(), "said.joined.because");
 
     let why = CryptoError::Refused { name: None };
     let refused = Error::unverifiable(why.clone());

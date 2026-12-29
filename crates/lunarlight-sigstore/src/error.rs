@@ -244,8 +244,8 @@ impl From<Kind> for Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match (&self.chain, &self.crypto) {
-            (Some(chain), _) => messages::because(&self.kind, chain),
-            (None, Some(crypto)) => messages::because(&self.kind, crypto),
+            (Some(chain), _) => lunarlight_said::joined::because(&self.kind, chain),
+            (None, Some(crypto)) => lunarlight_said::joined::because(&self.kind, crypto),
             (None, None) => self.kind.message(),
         }
     }

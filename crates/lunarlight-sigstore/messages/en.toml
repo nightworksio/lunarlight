@@ -120,12 +120,6 @@ message = "what was signed is of another artifact"
 note = "The key may be of a kind that is not checked here."
 message = "the signature could not be checked"
 
-[because]
-note = "What is one of the messages under `kind`. The reason is a message of its own, which says why a certificate or a key was refused."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
 # In three sentences: what happened, what it means and what to do.
 
 [explained.untrusted]
