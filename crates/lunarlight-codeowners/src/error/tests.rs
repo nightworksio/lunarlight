@@ -71,3 +71,14 @@ fn every_error_says_its_counts_in_words_that_agree_with_them() {
         r#"{"id":"codeowners.too_long","arguments":{"bytes":9,"most":4}}"#
     );
 }
+
+#[test]
+fn every_error_names_the_limit_it_passed() {
+    let errors = [
+        Error::TooLong { bytes: 9, most: 4 },
+        Error::TooManyLines { lines: 9, most: 5 },
+        Error::Compiled { most: 6 },
+        Error::PathTooLong { bytes: 9, most: 7 },
+    ];
+    assert_eq!(errors.map(Error::most), [4, 5, 6, 7]);
+}

@@ -57,6 +57,20 @@ impl Error {
             Self::PathTooLong { .. } => "path_too_long",
         }
     }
+
+    /// The limit that was passed: of the file's bytes or lines, of what its
+    /// expressions compile to, or of a path's bytes. Every refusal passes
+    /// one, so a binding reads it without matching on a kind it cannot
+    /// know of.
+    #[must_use]
+    pub const fn most(self) -> usize {
+        match self {
+            Self::TooLong { most, .. }
+            | Self::TooManyLines { most, .. }
+            | Self::Compiled { most }
+            | Self::PathTooLong { most, .. } => most,
+        }
+    }
 }
 
 impl Error {
