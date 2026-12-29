@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "endpoint/given/private-over-plain-http-to-another-host",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://localstack:4566/",
+      "private": true
+    }
+  },
+  "expect": {
+    "ok": "http://localstack:4566"
+  }
+}

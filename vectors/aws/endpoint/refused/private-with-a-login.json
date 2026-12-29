@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/private-with-a-login",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://bot@localstack:4566",
+      "private": true
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}
