@@ -3,7 +3,7 @@ import { parseObject } from '@nightworksio/lunarlight-json';
 
 import { type Annotated, annotated, annotations } from './annotated.ts';
 import { type Finding, type Status, worst } from './finding.ts';
-import { STEP_SUMMARY, codeQuality, markdown, sarif } from './ci.ts';
+import { STEP_SUMMARY, codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
 import { github, text } from './render.ts';
 
 /**
@@ -207,6 +207,16 @@ export class Report {
      */
     codeQuality(unplacedAt?: string, indented = false): string {
         return codeQuality(this, unplacedAt, indented);
+    }
+
+    /**
+     * Each check that did not simply hold and that {@link Report.codeQuality} makes no issue of, as
+     * it points at no file and `unplacedAt` names none, in the order of the report: the checks
+     * {@link Report.annotated} leaves unplaced, for the caller to say elsewhere, such as in the
+     * job's log, so that none is left out unsaid.
+     */
+    codeQualityUnplaced(unplacedAt?: string): readonly Checked[] {
+        return unplacedChecks(this, unplacedAt);
     }
 
     /**
