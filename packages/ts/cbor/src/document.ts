@@ -184,8 +184,14 @@ export class Entries {
         return this.#pairs.length;
     }
 
-    /** The value of the key that is the integer `key`, where the map has one. */
+    /**
+     * The value of the key that is the integer `key`, where the map has one. A number that is no
+     * integer, `NaN` among them, is the key of nothing.
+     */
     integer(key: number | bigint): Item | undefined {
+        if (typeof key === 'number' && !Number.isInteger(key)) {
+            return undefined;
+        }
         const wanted = BigInt(key);
         return this.#pairs.find(([found]) => found.integer()?.toBigInt() === wanted)?.[1];
     }

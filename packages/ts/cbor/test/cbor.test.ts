@@ -55,6 +55,9 @@ test('a map is looked up by an integer or a text key', () => {
     expect(map?.integer(3)?.integer()?.toNumber()).toBe(-7);
     expect(map?.integer(-1n)?.integer()?.toNumber()).toBe(1);
     expect(map?.integer(2)).toBeUndefined();
+    for (const none of [1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(map?.integer(none)).toBeUndefined();
+    }
     expect(map?.text('fmt')?.text()).toBe('none');
     expect(map?.text('attStmt')).toBeUndefined();
 });
