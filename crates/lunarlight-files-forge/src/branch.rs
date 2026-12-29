@@ -594,11 +594,14 @@ fn one_name(name: &str) -> Result<String, FilesError> {
 }
 
 /// What the port says of what the forge answered of `place`: escaped where
-/// what stands at a path is no file, and refused, in the forge's own words,
+/// what stands at a path is no file; unavailable where asking again later
+/// may be answered otherwise, as where nothing answered, its rate limit was
+/// reached or it failed itself; and refused, in the forge's own words,
 /// otherwise.
 pub(crate) fn failed(place: Place<'_>, error: &ForgeError) -> FilesError {
     let reason = match error.reason() {
         Kind::NotAFile => FilesErrorKind::Escaped,
+        _ if error.transient() => FilesErrorKind::Unavailable,
         _ => FilesErrorKind::Refused,
     };
     FilesError::at(reason, place, error)
