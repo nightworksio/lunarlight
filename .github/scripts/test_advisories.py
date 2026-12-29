@@ -28,7 +28,36 @@ def tracked() -> list[str]:
     return files.stdout.splitlines()
 
 
+# The ecosystem Dependabot moves a lockfile of each reader's kind in.
+ECOSYSTEMS = {"cargo": "cargo", "composer": "composer", "uv": "uv", "npm": "npm", "pnpm": "npm"}
+
+
+def watched() -> set[tuple[str, str]]:
+    """Each ecosystem and directory .github/dependabot.yml proposes updates
+    for."""
+    found = set()
+    text = (ROOT / ".github/dependabot.yml").read_text()
+    for entry in re.split(r"(?m)^  - package-ecosystem: ", text)[1:]:
+        ecosystem = entry.split()[0]
+        directories = re.findall(r"(?m)^    directory: (\S+)$", entry)
+        if "    directories:" in entry:
+            directories += re.findall(r"(?m)^      - (/\S*)$", entry.split("    directories:")[1])
+        found.update((ecosystem, directory) for directory in directories)
+    return found
+
+
 class Lockfiles(unittest.TestCase):
+    def test_every_lockfile_and_the_gradle_build_is_watched_by_dependabot(self):
+        run = listed(ROOT)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        seen = watched()
+        self.assertIn(("gradle", "/packages/jvm"), seen)
+        for reader, path, _ in (line.split(" ") for line in run.stdout.splitlines()):
+            parent = str(pathlib.PurePosixPath(path).parent)
+            directory = "/" if parent == "." else "/" + parent
+            with self.subTest(lockfile=path):
+                self.assertIn((ECOSYSTEMS[reader], directory), seen)
+
     def test_every_lockfile_git_tracks_has_a_reader(self):
         run = listed(ROOT)
         self.assertEqual(run.returncode, 0, run.stdout)

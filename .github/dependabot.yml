@@ -18,7 +18,8 @@ version: 2
 updates:
   # The main workspace and the workspaces of their own: the fuzz targets, the
   # Fastly adapters and Moth's Fastly host, ext-lunarlight and
-  # lunarlight-native, each with a lockfile no other reads. They are one
+  # lunarlight-native, the kit's Rust project and the probe redact's
+  # TypeScript tests build, each with a lockfile no other reads. They are one
   # entry because each of its own depends on crates of the main workspace by
   # path, and so on the versions its manifest asks for: a crate moves in
   # every workspace that names it in one pull request.
@@ -31,6 +32,8 @@ updates:
       - /standalone/lunarlight-store-fastly-kv
       - /bindings/php
       - /bindings/python
+      - /examples/ci/rust
+      - /packages/ts/redact/test/rust/probe
     schedule:
       interval: weekly
       day: monday
@@ -70,12 +73,13 @@ updates:
       include: scope
 
   # The tools the extension's PHP tests are run, analysed and formatted with,
-  # and those of the kit's PHP project, which test_kit_projects.py holds to
-  # the same PHPUnit.
+  # those of the kit's PHP project, which test_kit_projects.py holds to the
+  # same PHPUnit, and the Composer package, which ships psr/clock.
   - package-ecosystem: composer
     directories:
       - /bindings/php/tests
       - /examples/ci/php
+      - /packages/php/lunarlight
     schedule:
       interval: weekly
       day: monday
@@ -119,6 +123,25 @@ updates:
       default-days: 7
     groups:
       go:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The JVM packages' runtime, the engine's compiler and the libraries
+  # libs.versions.toml names. A version moved here moves its checksums in
+  # verification-metadata.xml too, which jvm.sh refuses to build without.
+  - package-ecosystem: gradle
+    directory: /packages/jvm
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      jvm:
         patterns: ['*']
         update-types: ['minor', 'patch']
     commit-message:
