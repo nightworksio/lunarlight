@@ -147,7 +147,12 @@ impl Options {
         constructs.frontmatter = false;
         ParseOptions {
             constructs,
-            mdx_esm_parse: self.mdx.then(|| Box::new(esm::whole) as Box<_>),
+            // A guard of its own for each parse, as it keeps what it read of
+            // the statement asked about last.
+            mdx_esm_parse: self.mdx.then(|| {
+                let guard = esm::Guard::default();
+                Box::new(move |code: &str| guard.whole(code)) as Box<_>
+            }),
             ..ParseOptions::default()
         }
     }
