@@ -4,7 +4,9 @@ import { CryptoError } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
     KindedError,
+    explained as saidExplained,
     type Message,
+    refused as saidRefused,
     type Sentence,
     kindsOf,
     messageOf,
@@ -103,8 +105,8 @@ const SAID: Readonly<Record<Kind, (because?: Thrown) => Message>> = {
     crypto: (because) => (because === undefined ? messages.unmadeCrypto() : unsigned(because)),
     unrandom: (because) =>
         because === undefined
-            ? messages.unmadeUnrandom()
-            : messages.thrownUnrandom(String(because)),
+            ? saidRefused.unrandom()
+            : saidRefused.unrandomThrown(String(because)),
 };
 
 /** Every kind, in the order Rust declares them. */
@@ -150,7 +152,7 @@ function explained(kind: Kind): readonly [what: Sentence, todo: Sentence] {
         case 'crypto':
             return [messages.explainedCryptoWhat(), messages.explainedCryptoTodo()];
         default:
-            return [messages.explainedUnrandomWhat(), messages.explainedUnrandomTodo()];
+            return [saidExplained.unrandom(), messages.explainedUnrandomTodo()];
     }
 }
 

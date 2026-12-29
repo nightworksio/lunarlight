@@ -304,21 +304,28 @@ test('each kind explains what happened, what it means and what to do, as the cra
     for (const each of KINDS) {
         const { what, means, todo, said, detailSaid } = new TokenError(each).explain(code);
         expect([what, means, todo], each).toEqual(explained[each]);
-        expect(said?.todo.id, each).toBe(said?.what.id.replace(/what$/, 'todo'));
+        // Missing random bytes are said as every package says them; what to do is the token's own.
+        const group = each === 'unrandom' ? 'token.explained.unrandom.what' : said?.what.id;
+        expect(said?.todo.id, each).toBe(group?.replace(/what$/, 'todo'));
         expect(said?.means.id).toBe(
             refused(each) ? 'token.explained.refused.means' : 'token.explained.unmade',
         );
-        expect(detailSaid?.id).toBe(`token.${refused(each) ? 'refused' : 'unmade'}.${each}`);
+        expect(detailSaid?.id).toBe(
+            each === 'unrandom'
+                ? 'said.refused.unrandom'
+                : `token.${refused(each) ? 'refused' : 'unmade'}.${each}`,
+        );
     }
 });
 
 test('what a port said is private in what an error says, and a bound is a number in it', () => {
-    for (const kind of ['crypto', 'unrandom'] as const) {
+    for (const [kind, id] of [
+        ['crypto', 'token.thrown.crypto'],
+        ['unrandom', 'said.unrandom.thrown'],
+    ] as const) {
         const failed = new TokenError(kind, 'Error: it is gone');
         expect(failed.message).toBe(`${new TokenError(kind).message}: Error: it is gone`);
-        expect(JSON.stringify(failed.said)).toBe(
-            `{"id":"token.thrown.${kind}","arguments":{"reason":null}}`,
-        );
+        expect(JSON.stringify(failed.said)).toBe(`{"id":"${id}","arguments":{"reason":null}}`);
     }
     expect(JSON.stringify(new TokenError('bad_digits').said)).toBe(
         '{"id":"token.unmade.bad_digits","arguments":{"fewest":6,"most":10,"totp_fewest":6,"totp_most":8}}',
