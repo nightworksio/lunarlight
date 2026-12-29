@@ -19,8 +19,9 @@ pub enum Kind {
     /// The text holds more than one document where one was asked for.
     Documents,
     /// A value or a key is written with a tag, such as `!!str`, `!!binary`
-    /// or `!custom`. No tag is read: a value is what the core schema says it
-    /// is, and a document that asks for another type is not guessed at.
+    /// or `!custom`, and refused unless [`Options::tags`](crate::Options::tags)
+    /// takes a scalar's: a value is what the core schema says it is, and a
+    /// document that asks for another type is not guessed at.
     Tag,
     /// A mapping has a merge key, `<<` written plainly. Merging is a type of
     /// YAML 1.1 that the core schema of 1.2 does not have, and readers
