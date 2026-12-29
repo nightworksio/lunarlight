@@ -11,13 +11,12 @@ import io.nightworks.lunarlight.redact.Redactor;
 public final class Modular {
     private Modular() {}
 
-    /** Calls a component of each engine, and fails where either is not a module or answers wrong. */
+    /**
+     * Calls a component of each engine, and fails where either answers wrong. It asks no class
+     * whether it is in a module, since Android, which the jar is held to, has no such question: the
+     * task starts it as a module, which only the module path has.
+     */
     public static void main(String[] arguments) {
-        for (Class<?> taken : new Class<?>[] {Modular.class, Ranges.class, Redactor.class}) {
-            if (!taken.getModule().isNamed()) {
-                throw new IllegalStateException(taken.getName() + " is on the class path");
-            }
-        }
         if (Ranges.read("bytes=0-").size() != 1) {
             throw new IllegalStateException("the phones' engine reads no range");
         }
