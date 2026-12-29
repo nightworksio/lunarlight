@@ -52,18 +52,6 @@ pub(crate) const fn kind_overflow() -> Message<'static> {
     Message::plain("yaml.kind.overflow", "an integer is larger than 64 bits hold")
 }
 
-/// YAML is a way to write settings as text.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the text is longer than {limit} byte")
-    } else {
-        format!("the text is longer than {limit} bytes")
-    };
-    Message::new("yaml.kind.too_large", english)
-        .public("limit", limit)
-}
-
 /// An anchor names a value, and an alias stands for the value so named.
 pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
     let limit: Whole = limit.into();

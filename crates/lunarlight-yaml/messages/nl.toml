@@ -43,16 +43,6 @@ message = "een geheel getal is groter dan in 64 bits past"
 state = "reviewed"
 source = "d0580844a1fd5274"
 
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
-* {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "6a94150915c2220a"
-
 [kind.too_deep]
 message = "de tekst is dieper genest dan {$limit :integer useGrouping=never} zodra de aliassen zijn uitgeschreven"
 state = "reviewed"

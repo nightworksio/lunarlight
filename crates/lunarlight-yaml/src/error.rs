@@ -143,7 +143,7 @@ impl Kind {
             Self::DuplicateKey => messages::kind_duplicate_key(),
             Self::Alias => messages::kind_alias(),
             Self::Overflow => messages::kind_overflow(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
             Self::TooDeep { limit } => messages::kind_too_deep(limit),
             Self::TooMany { limit } => messages::kind_too_many(limit),
             Self::TooLong { limit } => messages::kind_too_long(limit),
