@@ -3,14 +3,9 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::ClaimError;
+use crate::messages;
 use crate::presence::PresenceError;
 use crate::record::Error;
-
-/// What it means that a claim was not asked for.
-const NOT_ASKED: &str = "The claim was not asked for.";
-
-/// What it means that a claim was not renewed in time.
-const STOPPED: &str = "The work was stopped, as another may hold the claim.";
 
 impl Explain for ClaimError {
     fn explain(&self, code: Code) -> Problem {
@@ -18,60 +13,67 @@ impl Explain for ClaimError {
             Self::Files(error) => return error.explain(code),
             Self::Presence(error) => return error.explain(code),
             Self::Foreign { .. } => (
-                "A file that is not a claim stands where one is kept.",
-                "Look at what the file is, and keep the claim in a directory of its own.",
+                messages::explained_foreign_what(),
+                messages::explained_foreign_todo(),
             ),
             Self::Lifetime => (
-                "The lifetime of the claim is not one a claim can have.",
-                "Choose a lifetime well above the time a write takes, such as 30 seconds.",
+                messages::explained_lifetime_what(),
+                messages::explained_lifetime_todo(),
             ),
             Self::Holder => (
-                "The holder's name is not one a claim can hold.",
-                "Use a short name of one line that says what the holder does.",
+                messages::explained_holder_what(),
+                messages::explained_holder_todo(),
             ),
             Self::Late => (
-                "The program could not show in time that it still holds the claim.",
-                "Look at what holds up the disk the claim is kept on, or choose a longer lifetime.",
+                messages::explained_late_what(),
+                messages::explained_late_todo(),
             ),
         };
         let means = match self {
-            Self::Late => STOPPED,
-            Self::Foreign { .. } => "The file was left as it is, and nobody was given the claim.",
-            _ => NOT_ASKED,
+            Self::Late => messages::explained_late_means(),
+            Self::Foreign { .. } => messages::explained_foreign_means(),
+            _ => messages::explained_not_asked(),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 impl Explain for PresenceError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The machine could not show that the program holds the claim.",
-            NOT_ASKED,
-            "Read why below, and give the program a directory of this machine's own disk to write in.",
+            &messages::explained_presence_what(),
+            &messages::explained_not_asked(),
+            &messages::explained_presence_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The file is not a claim this program can read.",
-            "Who holds the claim is not known, so nobody was given it.",
-            "Look at what wrote the file: another program, or a later version of this one.",
+            &messages::explained_record_what(),
+            &messages::explained_record_means(),
+            &messages::explained_record_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_files::{Below, FilesError, FilesErrorKind};
+    use lunarlight_said::{Said, Says as _};
 
     use super::*;
+
+    /// What it means that a claim was not asked for.
+    const NOT_ASKED: &str = "The claim was not asked for.";
+
+    /// What it means that a claim was not renewed in time.
+    const STOPPED: &str = "The work was stopped, as another may hold the claim.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -122,6 +124,11 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
         }
     }
 

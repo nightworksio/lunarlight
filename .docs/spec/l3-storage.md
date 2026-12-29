@@ -813,6 +813,8 @@ A value kept for a time over any `Kv`, worked out once however many ask.
 - On a network disk the claim is as good as the step that makes a file only
   where none is. `files-std` refuses where the file system has none, as NFS
   under Linux, so the claim is refused there and never held twice.
+- What each refusal says is a message of the crate's catalog. A file's path
+  and a host's words are private in it.
 - Vectors under `vectors/claim/`, fuzz target `claim_read`. `testkit`'s
   `FakePresence` stands in for a host. `claim-std` runs processes against
   each other on Linux and on Windows, and kills one that holds the claim.

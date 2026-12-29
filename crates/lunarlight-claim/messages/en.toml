@@ -1,0 +1,109 @@
+# Why a claim was not asked for, kept or let go of.
+
+[refused.lifetime]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The lifetime is how long it holds without being renewed."
+message = "a claim holds for a millisecond at least, and for one it can write"
+
+[refused.holder]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The holder is the program, and its name is a text the application chose."
+message = "a holder's name is one line of 1 to {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[refused.late]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "the claim was not renewed within its lifetime"
+
+[refused.foreign]
+note = "The path is that of a file, and the reason one of the messages under `record`."
+message = "{$path}: {$reason}"
+arguments.path = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "message", shown = "public" }
+
+# Why a host does not show that a program lives.
+
+[presence]
+note = "A presence is how a machine shows that the program holding a claim still runs. The reason is what the machine said, in English."
+message = "the host made no presence: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# Why a file is not a claim.
+
+[record.too_long]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "a claim holds at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[record.not_a_claim]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "the file is not a claim"
+
+[record.malformed]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The value is the name of a line in the file, such as holder."
+message = "the claim's `{$value}` is not as a claim has it"
+arguments.value = { kind = "text", shown = "public", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.not_asked]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "The claim was not asked for."
+
+[explained.foreign.what]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "A file that is not a claim stands where one is kept."
+
+[explained.foreign.means]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "The file was left as it is, and nobody was given the claim."
+
+[explained.foreign.todo]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "Look at what the file is, and keep the claim in a directory of its own."
+
+[explained.lifetime.what]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The lifetime is how long it holds without being renewed."
+message = "The lifetime of the claim is not one a claim can have."
+
+[explained.lifetime.todo]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The lifetime is how long it holds without being renewed, and a write one to the disk."
+message = "Choose a lifetime well above the time a write takes, such as 30 seconds."
+
+[explained.holder.what]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The holder is the program, and its name is a text the application chose."
+message = "The holder's name is not one a claim can hold."
+
+[explained.holder.todo]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The holder is the program, and its name is a text the application chose."
+message = "Use a short name of one line that says what the holder does."
+
+[explained.late.what]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "The program could not show in time that it still holds the claim."
+
+[explained.late.means]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "The work was stopped, as another may hold the claim."
+
+[explained.late.todo]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then. The lifetime is how long it holds without being renewed."
+message = "Look at what holds up the disk the claim is kept on, or choose a longer lifetime."
+
+[explained.presence.what]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "The machine could not show that the program holds the claim."
+
+[explained.presence.todo]
+note = "The reason is printed below this sentence. A directory is a folder."
+message = "Read why below, and give the program a directory of this machine's own disk to write in."
+
+[explained.record.what]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "The file is not a claim this program can read."
+
+[explained.record.means]
+note = "A claim is what one program holds, in a file, so that no other does the same work; whoever holds it renews it now and then."
+message = "Who holds the claim is not known, so nobody was given it."
+
+[explained.record.todo]
+note = "A version is one of the program that reads this."
+message = "Look at what wrote the file: another program, or a later version of this one."

@@ -956,6 +956,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-files",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
 ]
 

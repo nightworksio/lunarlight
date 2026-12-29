@@ -103,6 +103,9 @@
 mod claim;
 mod error;
 mod fence;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod presence;
 #[cfg(feature = "problem")]
 mod problem;
@@ -115,3 +118,12 @@ pub use fence::Fence;
 pub use presence::{DynPresence, Life, Presence, PresenceError, Present, Unasked};
 pub use record::{Error, MOST_HOLDER_BYTES, MOST_PRESENCE_BYTES, MOST_RECORD_BYTES, Record};
 pub use watch::Watch;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// claim was not asked for, kept or read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

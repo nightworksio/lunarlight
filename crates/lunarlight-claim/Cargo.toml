@@ -23,6 +23,8 @@ lunarlight-files.workspace = true
 # raced against the next renewal.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # What a host said of a failure, with any credential it quoted taken out.
 lunarlight-secret.workspace = true
 

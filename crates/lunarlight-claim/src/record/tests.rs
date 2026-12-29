@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 fn taken() -> Record {
@@ -81,5 +83,6 @@ fn each_refusal_says_what_was_wrong() {
         ),
     ] {
         assert_eq!((error.kind(), error.to_string().as_str()), (kind, said));
+        assert_eq!(error.said().id(), format!("claim.record.{kind}"));
     }
 }

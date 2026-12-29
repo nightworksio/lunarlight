@@ -2,7 +2,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// What a host says of a holder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -133,16 +136,20 @@ impl PresenceError {
     }
 }
 
-impl fmt::Display for PresenceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the host made no presence: {}", self.0)
+impl PresenceError {
+    pub(crate) fn message(&self) -> Message<'_> {
+        messages::presence(self.0.as_str())
     }
 }
+
+lunarlight_said::says!(PresenceError);
 
 impl std::error::Error for PresenceError {}
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     #[test]
@@ -163,6 +170,11 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "the host made no presence: permission denied"
+        );
+        // The host's words may name a path of the machine's.
+        assert_eq!(
+            error.said().json(),
+            r#"{"id":"claim.presence","arguments":{"reason":null}}"#
         );
     }
 }

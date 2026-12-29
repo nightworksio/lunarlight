@@ -3,7 +3,10 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_said::Message;
+
 use crate::fence::decimal;
+use crate::messages;
 
 /// The first line of every claim file, which tells one from anything else
 /// kept at its name, and its version from a later one.
@@ -249,17 +252,17 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'static> {
         match self {
-            Self::TooLong => write!(f, "a claim holds at most {MOST_RECORD_BYTES} bytes"),
-            Self::NotAClaim => f.write_str("the file is not a claim"),
-            Self::Malformed { value } => {
-                write!(f, "the claim's `{value}` is not as a claim has it")
-            }
+            Self::TooLong => messages::record_too_long(MOST_RECORD_BYTES),
+            Self::NotAClaim => messages::record_not_a_claim(),
+            Self::Malformed { value } => messages::record_malformed(value),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 

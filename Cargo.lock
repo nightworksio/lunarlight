@@ -2282,6 +2282,7 @@ dependencies = [
  "lunarlight-files",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde",
