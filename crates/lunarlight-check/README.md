@@ -219,6 +219,10 @@ commit in place of the release.
 It runs each as a branch's first push, and the mutants job as a GitLab
 merge request and a Forgejo pull request too.
 
+It runs them over the project's twins as well, each of which breaks one
+tier: that tier's job must fail with the one check meant, read from the
+report it writes, and the jobs of the tiers the twin passes must pass.
+
 ## Presets
 
 The configurations of the tools it runs, for a project to extend, are in

@@ -338,6 +338,11 @@ kit's Rust project in `examples/ci`, as a branch's first push, and the
 mutants job as a GitLab merge request and a Forgejo pull request too,
 with the command built from the commit in place of the release.
 
+It runs them over the project's twins too, each laid by `prepare.sh` as
+`kit.yml` lays it. The job of the tier a twin breaks must fail with the
+one check meant, read from the SARIF or Code Quality report it writes,
+and the jobs of the tiers it passes must pass.
+
 It runs wherever
 what the command is built from changes: the command and its wrappers,
 the scripts and pins it carries, the crates it depends on, the lockfile,
