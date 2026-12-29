@@ -63,6 +63,8 @@ of its stored form, the same whoever runs it:
 - `workflow`'s keys are below `lunarlight-workflow`;
 - `webhook-sender`'s tables are `lunarlight_webhook_delivery` and
   `lunarlight_webhook_standing`, beside `queue`'s;
+- the ledger of due jobs, which the Spin host keeps, is the table
+  `lunarlight_cron`, its layout under the history `lunarlight-cron`;
 - `signin`'s keys are below `auth` unless the program names another
   prefix, and its cookies are `__Host-session`, `__Host-sign-in`,
   `__Host-device`, `__Host-passkey` and `__Host-second-factor`. A second
