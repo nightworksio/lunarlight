@@ -1,6 +1,7 @@
 // The sending side: a delivery signed under a vendor's scheme, as that vendor would sign it.
 
 import { type Bytes, sha256 } from '@nightworksio/lunarlight-bytes';
+import { wholeSecond } from '@nightworksio/lunarlight-clock';
 import { base64, hex } from '@nightworksio/lunarlight-encoding';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
 import { ed25519Signed, mac } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -206,7 +207,7 @@ function timeOf({ time }: Row, at: Date): string {
     if (time !== undefined && millis < 0) {
         throw new Unsigned('time');
     }
-    return String(time?.unit === 'seconds' ? Math.floor(millis / 1000) : millis);
+    return String(time?.unit === 'seconds' ? wholeSecond(millis) : millis);
 }
 
 /** The id a scheme signs. One that is empty, or holds a full stop, would cover another time. */
