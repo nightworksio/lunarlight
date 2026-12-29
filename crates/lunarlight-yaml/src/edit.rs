@@ -6,18 +6,21 @@
 //! order the author chose, so a program that changes one setting in a file
 //! someone else owns changes the bytes of that one value and no others.
 //!
-//! [`set`] writes a new value over a scalar a path names. [`put`] does the
-//! same and, where the path names keys a block mapping does not have yet,
-//! adds them, each in a line of its own after the mapping's last member,
-//! at the mapping's indentation. Either reads the text with [`read`] first,
-//! so what the reader refuses is refused here, and reads the text it
-//! writes again, so an edit that would pass the bounds is refused too.
-//! That text is handed back only where it says what the old one did but
-//! for the value set and the keys added: where it would say anything else,
-//! the edit is refused as [`Kind::Layout`].
+//! [`Yaml::set`](crate::Yaml::set) writes a new value over a scalar a
+//! path names. [`Yaml::put`](crate::Yaml::put) does the same and, where
+//! the path names keys a block mapping does not have yet, adds them, each
+//! in a line of its own after the mapping's last member, at the mapping's
+//! indentation. The text was read with [`read`] when the file was, so what
+//! the reader refuses is refused there, and the text an edit writes is read
+//! again, so an edit that would pass the bounds is refused too. That text
+//! is taken only where it says what the old one did but for the value set
+//! and the keys added: where it would say anything else, the edit is
+//! refused as [`Kind::Layout`].
 //!
-//! [`push`], [`insert_at`] and [`remove_at`] add an item to a sequence and
-//! take one out.
+//! [`Yaml::push`](crate::Yaml::push),
+//! [`Yaml::insert_at`](crate::Yaml::insert_at) and
+//! [`Yaml::remove_at`](crate::Yaml::remove_at) add an item to a sequence
+//! and take one out.
 //!
 //! A path is a list of steps. A step names a key of a mapping, or, where
 //! the value is a sequence, the item at an index written in decimal digits,
@@ -61,7 +64,7 @@ use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
 use crate::read::{held, own};
-use crate::{Document, Error, Kind, Options, Quoting, Yaml, read};
+use crate::{Document, Error, Kind, Options, Quoting, read};
 
 mod block;
 mod events;
@@ -71,7 +74,6 @@ mod spell;
 use events::{Read, but, events, holds, keyed};
 
 pub(crate) use items::{added as added_item, removed as removed_item};
-pub use items::{insert_at, push, remove_at};
 
 /// A value written at a path.
 ///
@@ -110,55 +112,6 @@ impl std::fmt::Debug for Scalar<'_> {
     }
 }
 
-/// `text` with the scalar `path` names written as `value`.
-///
-/// # Errors
-///
-/// Whatever [`read`] refuses the text for. [`Kind::NoPath`] where a key or
-/// an index on the path is not there, [`Kind::Mismatch`] where the path
-/// steps into a scalar, or names a sequence's item by what is no index,
-/// [`Kind::NotScalar`] where the path names a sequence or a mapping, and
-/// [`Kind::Shared`] where it reaches its value through an alias or an
-/// anchor, which would change other values with it. The bounds of
-/// `options` over the text that would be written, as [`read`] refuses it.
-/// [`Kind::Layout`] where the text that would be written says anything else
-/// but the new value, at the old value.
-pub fn set(
-    text: &str,
-    path: &[&str],
-    value: Scalar<'_>,
-    options: &Options,
-) -> Result<String, Error> {
-    let mut yaml = Yaml::read(text, options)?;
-    yaml.set(path, value)?;
-    Ok(yaml.text().to_owned())
-}
-
-/// `text` with the scalar `path` names written as `value`, as [`set`]
-/// writes it, and with the keys on the way that a block mapping does not
-/// have added, each as a mapping within the one before. A text that holds
-/// no document, such as one of comments alone, is an empty mapping.
-///
-/// # Errors
-///
-/// As [`set`], but for a key that is not there, which is added.
-/// [`Kind::Flow`] where the key would be added to a flow mapping, such as
-/// `{a: 1}`, and [`Kind::NoPath`] where an index is not there: no item is
-/// added to a sequence. [`Kind::TooDeep`] where the path has more steps
-/// than the depth of `options`, before anything is written, at the end of
-/// the mapping the keys would be added to. [`Kind::Layout`] there where the
-/// text that would be written says anything else but the keys added.
-pub fn put(
-    text: &str,
-    path: &[&str],
-    value: Scalar<'_>,
-    options: &Options,
-) -> Result<String, Error> {
-    let mut yaml = Yaml::read(text, options)?;
-    yaml.put(path, value)?;
-    Ok(yaml.text().to_owned())
-}
-
 /// `text`, which holds a document where `document` says so, with the
 /// scalar `path` names written as `value`, and, where it `adds`, the keys
 /// on the way that a block mapping does not have added; and the document
@@ -167,7 +120,8 @@ pub fn put(
 ///
 /// # Errors
 ///
-/// As [`Yaml::set`] and [`Yaml::put`] say.
+/// As [`Yaml::set`](crate::Yaml::set) and [`Yaml::put`](crate::Yaml::put)
+/// say.
 pub(crate) fn edited(
     text: &str,
     document: bool,

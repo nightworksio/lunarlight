@@ -1,5 +1,35 @@
 use super::*;
-use crate::{Limits, Quoting};
+use crate::{Limits, Quoting, Scalar, Yaml};
+
+/// `text` with `value` pushed onto the sequence at `path`, as a file read
+/// within `options` pushes it.
+fn push(text: &str, path: &[&str], value: Scalar<'_>, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.push(path, value)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text` with `value` added at `index` of the sequence at `path`, as a
+/// file read within `options` adds it.
+fn insert_at(
+    text: &str,
+    path: &[&str],
+    index: usize,
+    value: Scalar<'_>,
+    options: &Options,
+) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.insert_at(path, index, value)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text` without the item at `index` of the sequence at `path`, as a file
+/// read within `options` takes it out.
+fn remove_at(text: &str, path: &[&str], index: usize, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.remove_at(path, index)?;
+    Ok(yaml.text().to_owned())
+}
 
 fn steps(path: &str) -> Vec<&str> {
     path.split('.').filter(|step| !step.is_empty()).collect()

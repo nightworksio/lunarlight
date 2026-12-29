@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn an_edit_that_is_refused_leaves_the_file_as_it_was() {
-        use crate::edit::{Scalar, put, set};
+        use crate::{Scalar, Yaml};
         let options = Options::new();
         let missing = "The YAML holds no setting where this application writes one.";
         let cases = [
@@ -275,8 +275,14 @@ mod tests {
         ];
         for (text, path, kind, what) in cases {
             let path: Vec<&str> = path.split('.').collect();
-            let edited = if kind == "flow" { put } else { set };
-            let error = edited(text, &path, Scalar::Null, &options).expect_err("it is refused");
+            let mut file = Yaml::read(text, &options).expect("it is read");
+            let edited = if kind == "flow" {
+                file.put(&path, Scalar::Null)
+            } else {
+                file.set(&path, Scalar::Null)
+            };
+            let error = edited.expect_err("it is refused");
+            assert_eq!(file.text(), text, "{text}");
             assert_eq!(error.kind(), kind, "{text}");
             let problem = error.explain(NO_FILE);
             assert_eq!(problem.what(), what, "{text}");
@@ -287,7 +293,8 @@ mod tests {
     #[test]
     fn an_item_that_cannot_go_alone_says_what_to_move() {
         let text = "- - a\n  # c\n  - b\n";
-        let removed = crate::edit::remove_at(text, &["0"], 0, &Options::new());
+        let mut file = crate::Yaml::read(text, &Options::new()).expect("it is read");
+        let removed = file.remove_at(&["0"], 0);
         let error = removed.expect_err("the comment has nowhere to stay");
         assert_eq!(error.kind(), "layout");
         let problem = error.explain(NO_FILE);

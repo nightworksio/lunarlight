@@ -22,7 +22,7 @@ use crate::{Document, Error, Kind, Node, Options, Value, read};
 /// with the keys on the way that a block mapping does not have added,
 /// [`push`](Self::push) and [`insert_at`](Self::insert_at) add an item to
 /// a sequence, and [`remove_at`](Self::remove_at) takes one out. What is
-/// written follows the text, as the [`edit`](crate::edit) module says.
+/// written follows the text, as [the crate says](crate#editing).
 ///
 /// ```
 /// use lunarlight_yaml::{Options, Scalar, Yaml};
@@ -179,6 +179,16 @@ impl Yaml {
     /// line of its own at the column of the others' `-`, or in the brackets
     /// they stand in.
     ///
+    /// ```
+    /// use lunarlight_yaml::{Options, Scalar, Yaml};
+    ///
+    /// let text = "hosts:\n  - a # the first\n  # The one beside it.\n  - b\nport: 80\n";
+    /// let mut yaml = Yaml::read(text, &Options::new())?;
+    /// yaml.push(&["hosts"], Scalar::Text("c"))?;
+    /// assert_eq!(yaml.text(), text.replace("  - b\n", "  - b\n  - c\n"));
+    /// # Ok::<(), lunarlight_yaml::Error>(())
+    /// ```
+    ///
     /// # Errors
     ///
     /// [`Kind::Empty`] for a file that holds no document. [`Kind::NoPath`]
@@ -221,6 +231,17 @@ impl Yaml {
     /// whatever the item is: its own lines, and a comment at the end of the
     /// last of them. Every other comment stays, and `[]` is left of a block
     /// sequence whose last item goes.
+    ///
+    /// ```
+    /// use lunarlight_yaml::{Options, Yaml};
+    ///
+    /// let mut yaml = Yaml::read("hosts:\n  # Kept.\n  - a\n  - b\n", &Options::new())?;
+    /// yaml.remove_at(&["hosts"], 0)?;
+    /// assert_eq!(yaml.text(), "hosts:\n  # Kept.\n  - b\n");
+    /// yaml.remove_at(&["hosts"], 0)?;
+    /// assert_eq!(yaml.text(), "hosts: []\n  # Kept.\n");
+    /// # Ok::<(), lunarlight_yaml::Error>(())
+    /// ```
     ///
     /// # Errors
     ///

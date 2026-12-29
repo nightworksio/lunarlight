@@ -1,5 +1,21 @@
 use super::*;
-use crate::Limits;
+use crate::{Limits, Yaml};
+
+/// `text` with the scalar `path` names set to `value`, as a file read
+/// within `options` sets it.
+fn set(text: &str, path: &[&str], value: Scalar<'_>, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.set(path, value)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text` with the scalar `path` names put as `value`, as a file read
+/// within `options` puts it.
+fn put(text: &str, path: &[&str], value: Scalar<'_>, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.put(path, value)?;
+    Ok(yaml.text().to_owned())
+}
 
 fn set_in(text: &str, path: &str, value: Scalar<'_>) -> Result<String, &'static str> {
     let path: Vec<&str> = if path.is_empty() {

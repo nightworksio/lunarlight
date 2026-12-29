@@ -20,13 +20,13 @@
 //!   and the number of values; and whether a tag is taken, what a plain
 //!   `<<` key is, as [`MergeKeys`] says, and which readers an edit quotes
 //!   a text for, as [`Quoting`] says.
-//! - [`edit::set`] writes a scalar at a path with every other byte of the
-//!   text as it was, comments and blank lines among them, and
-//!   [`edit::put`] adds the keys on the way that a block mapping does not
-//!   have.
-//! - [`edit::push`], [`edit::insert_at`] and [`edit::remove_at`] add an item
-//!   to a sequence and take one out, in a block or in brackets, with the
-//!   comments and the layout around it kept.
+//! - A [`Yaml`] is a file read once and edited a value at a time, with
+//!   every other byte of the text as it was, comments and blank lines among
+//!   them: [`Yaml::set`] writes a [`Scalar`] at a path, [`Yaml::put`] adds
+//!   the keys on the way that a block mapping does not have, and
+//!   [`Yaml::push`], [`Yaml::insert_at`] and [`Yaml::remove_at`] add an
+//!   item to a sequence and take one out, in a block or in brackets, with
+//!   the comments and the layout around it kept.
 //! - An [`Error`] says what is wrong, where, and on which line, and never
 //!   quotes the document. With the `problem` feature, which is off by
 //!   default, it explains itself as a `lunarlight_problem::Problem`.
@@ -115,9 +115,10 @@
 //! A file of settings someone else owns is changed one value at a time, and
 //! only that value's bytes change.
 //!
-//! [`edit`] reads the text as [`read`] does, finds the scalar a path names,
-//! and writes the new value in its place, in the style the old one was
-//! written in where that style holds it.
+//! [`Yaml::read`] reads the text as [`read`] does, and keeps the document
+//! between edits. [`Yaml::set`] finds the scalar a path names, and writes
+//! the new value in its place, in the style the old one was written in
+//! where that style holds it.
 //!
 //! A text written over a block, `|` or `>` and its lines, is a block of the
 //! same mark at the same column, its chomping indicator saying how the text
@@ -132,26 +133,29 @@
 //! `2001-12-14`, `=` and the rest. It quotes a plain `no` that is set to
 //! `no`, too.
 //!
-//! A key that [`edit::put`] adds goes in a line of its own after the last
+//! A key that [`Yaml::put`] adds goes in a line of its own after the last
 //! member of its block mapping, at the column of its keys, with the text's
 //! own line end.
 //!
-//! An item that [`edit::push`] or [`edit::insert_at`] adds is a line of its
+//! An item that [`Yaml::push`] or [`Yaml::insert_at`] adds is a line of its
 //! own at the column of the others' `-`, or stands in the brackets as the
-//! others do, and one that [`edit::remove_at`] takes out takes its own lines
+//! others do, and one that [`Yaml::remove_at`] takes out takes its own lines
 //! and nothing else: every comment around it stays, and `[]` is left of a
 //! sequence whose last item goes.
 //!
-//! Every edit reads the text it writes again before it hands it back, and
+//! Every edit reads the text it writes again before the file takes it, and
 //! holds it to the old one event for event, but for the value set, the keys
 //! added or the item added or taken out: one that would change any other
-//! value is refused.
+//! value is refused, and leaves the file as it was. That read is the only
+//! one an edit makes, and its document is the one the next edit starts
+//! from.
 //!
 //! What an edit refuses:
 //!
 //! | The path | Is refused as |
 //! |----------|---------------|
-//! | names a key or an index that is not there (a key, with [`edit::set`]) | [`Kind::NoPath`] |
+//! | names anything but keys to put, in a file that holds no document | [`Kind::Empty`] |
+//! | names a key or an index that is not there (a key, with [`Yaml::set`]) | [`Kind::NoPath`] |
 //! | steps into a scalar, or names an item by what is no index | [`Kind::Mismatch`] |
 //! | names a sequence or a mapping | [`Kind::NotScalar`] |
 //! | reaches its value through an alias or an anchor | [`Kind::Shared`] |
@@ -161,15 +165,14 @@
 //! | cannot be edited with every other value as it is, as where a comment left behind would be read as a block's text | [`Kind::Layout`] |
 //!
 //! ```
-//! use lunarlight_yaml::Options;
-//! use lunarlight_yaml::edit::{Scalar, put, set};
+//! use lunarlight_yaml::{Options, Scalar, Yaml};
 //!
 //! let text = "# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n";
-//! let options = Options::new();
-//! let changed = set(text, &["service", "url"], Scalar::Text("http://b:80"), &options)?;
-//! assert_eq!(changed, "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
-//! let added = put(&changed, &["service", "port"], Scalar::Integer(80), &options)?;
-//! assert!(added.ends_with("  url: http://b:80 # inside\n  port: 80\n"));
+//! let mut yaml = Yaml::read(text, &Options::new())?;
+//! yaml.set(&["service", "url"], Scalar::Text("http://b:80"))?;
+//! assert_eq!(yaml.text(), "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
+//! yaml.put(&["service", "port"], Scalar::Integer(80))?;
+//! assert!(yaml.text().ends_with("  url: http://b:80 # inside\n  port: 80\n"));
 //! # Ok::<(), lunarlight_yaml::Error>(())
 //! ```
 //!
@@ -206,7 +209,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod document;
-pub mod edit;
+mod edit;
 mod error;
 mod file;
 // Written by the generator, and laid out as it lays a file out.
