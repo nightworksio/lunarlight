@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-runs-of-a-scope",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "runs": {
+        "scope": "finished",
+        "branch": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines?per_page=100&order_by=updated_at&sort=desc&scope=finished&ref=main"
+      ]
+    }
+  }
+}

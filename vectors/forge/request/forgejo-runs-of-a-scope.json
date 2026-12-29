@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-runs-of-a-scope",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "runs": {
+        "scope": "finished"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

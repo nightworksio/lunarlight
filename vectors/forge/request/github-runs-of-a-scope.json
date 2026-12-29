@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-runs-of-a-scope",
+  "input": {
+    "forge": "github",
+    "call": {
+      "runs": {
+        "scope": "finished"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

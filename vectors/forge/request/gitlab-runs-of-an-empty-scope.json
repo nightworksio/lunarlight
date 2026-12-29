@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-runs-of-an-empty-scope",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "runs": {
+        "scope": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}
