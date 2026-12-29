@@ -69,6 +69,20 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
     }
 }
 
+/// `jar` refusing what the Public Suffix List the `psl` feature carries
+/// makes a public suffix.
+#[cfg(feature = "psl")]
+fn carried(jar: Jar<FakeClock>) -> Jar<FakeClock> {
+    jar.public_suffix_list()
+}
+
+/// Without the `psl` feature there is no list to answer a case that asks
+/// for it with.
+#[cfg(not(feature = "psl"))]
+fn carried(_: Jar<FakeClock>) -> Jar<FakeClock> {
+    panic!("a case asks for the Public Suffix List, which the `psl` feature carries");
+}
+
 /// The answer to a case of `cookie/jar/`: what each step came to.
 pub(crate) fn jar(input: &Input) -> Json {
     let clock = StoppedClock::default();
@@ -83,6 +97,9 @@ pub(crate) fn jar(input: &Input) -> Json {
             input.per_key.unwrap_or(lunarlight_http::jar::PER_KEY),
             input.total.unwrap_or(lunarlight_http::jar::TOTAL),
         );
+    }
+    if input.public_suffix_list == Some(true) {
+        jar = carried(jar);
     }
     if let Some(suffixes) = &input.public_suffixes {
         jar = jar.public_suffixes(suffixes);

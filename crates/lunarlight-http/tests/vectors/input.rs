@@ -46,6 +46,7 @@ pub(crate) struct Input {
     pub(crate) per_key: Option<std::num::NonZeroUsize>,
     pub(crate) total: Option<std::num::NonZeroUsize>,
     pub(crate) public_suffixes: Option<Vec<String>>,
+    pub(crate) public_suffix_list: Option<bool>,
     pub(crate) steps: Option<Vec<crate::cookie::JarStep>>,
     pub(crate) user: Option<String>,
     pub(crate) password: Option<String>,
