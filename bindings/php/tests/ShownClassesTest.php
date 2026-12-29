@@ -28,6 +28,12 @@ final class ShownClassesTest extends TestCase
     /** The line and paragraph separators, which are invisible and no format characters. */
     private const array SEPARATORS = [[0x2028, 0x2029]];
 
+    /** The blanks that are no format characters, which are invisible. */
+    private const array BLANK = [
+        [0x34F, 0x34F], [0x115F, 0x1160], [0x180B, 0x180D], [0x180F, 0x180F], [0x3164, 0x3164],
+        [0xFE00, 0xFE0E], [0xFFA0, 0xFFA0], [0xE0100, 0xE01EF],
+    ];
+
     /** The control characters, which are escaped and are neither. */
     private const array CONTROLS = [[0x0, 0x1F], [0x7F, 0x9F]];
 
@@ -37,7 +43,16 @@ final class ShownClassesTest extends TestCase
             'a\nb\r\nc\td\u{0}e\u{1b}[31mf\u{7f}g\u{85}h\u{202e}i',
             Shown::value("a\nb\r\nc\td\0e\u{1b}[31mf\u{7f}g\u{85}h\u{202e}i"),
         );
-        self::assertSame('naïve "café" \\ ✓', Shown::value('naïve "café" \\ ✓'));
+        self::assertSame('naïve "café" / ✓', Shown::value('naïve "café" / ✓'));
+    }
+
+    public function testABackslashIsWrittenAsTwoSoThatNoTextReadsAsAnEscape(): void
+    {
+        self::assertSame('a\nb', Shown::value("a\nb"));
+        self::assertSame('a\\\\nb', Shown::value('a\\nb'));
+        self::assertSame('C:\\\\work', Shown::value('C:\\work'));
+        self::assertSame("a\\\\\nb\\\\", Shown::lines("a\\\r\nb\\"));
+        self::assertSame('\\\\xff\\xff', Shown::bytes("\\xff\xFF"));
     }
 
     public function testTextOfSeveralLinesKeepsThemAndEscapesWhatIsInThem(): void
@@ -91,11 +106,11 @@ final class ShownClassesTest extends TestCase
     public function testTheEscapedCharactersAreTheListedOnesAndNoOthers(): void
     {
         $count = 0;
-        foreach ([...self::FORMAT, ...self::SEPARATORS, ...self::CONTROLS] as [$first, $last]) {
+        foreach ([...self::FORMAT, ...self::SEPARATORS, ...self::BLANK, ...self::CONTROLS] as [$first, $last]) {
             foreach ([$first - 1, $first, intdiv($first + $last, 2), $last, $last + 1] as $point) {
                 $character = self::character($point);
                 $format = self::in(self::FORMAT, $point);
-                $invisible = $format || self::in(self::SEPARATORS, $point);
+                $invisible = $format || self::in(self::SEPARATORS, $point) || self::in(self::BLANK, $point);
                 $listed = $invisible || self::in(self::CONTROLS, $point);
                 $expected = match (true) {
                     !$listed => $character,
@@ -111,8 +126,9 @@ final class ShownClassesTest extends TestCase
                 $count += (int) $listed;
             }
         }
-        // Three of each range, and the two separators on either side of the embeddings.
-        self::assertSame(22 * 3 + 2, $count);
+        // Three of each range, the two separators on either side of the embeddings, and the
+        // Mongolian vowel separator and the selectors on either side of it.
+        self::assertSame(30 * 3 + 2 + 4, $count);
         foreach ([0x20, 0x7E, 0xA0, 0xE9, 0x2713, 0xFE0F, 0x202F, 0x2027, 0x205F, 0x10FFFF] as $point) {
             self::assertSame(self::character($point), Shown::value(self::character($point)));
         }
@@ -131,6 +147,12 @@ final class ShownClassesTest extends TestCase
         // Each range of the Rust crate is written as the code points of its ends.
         self::assertSame(Tables::of('shown')['FORMAT'] ?? null, self::ranges(Shown::FORMAT));
         self::assertCount(19, self::ranges(Shown::FORMAT));
+    }
+
+    public function testTheBlanksAreTheRustCrates(): void
+    {
+        self::assertSame(Tables::of('shown')['BLANK'] ?? null, self::ranges(Shown::BLANK));
+        self::assertCount(8, self::ranges(Shown::BLANK));
     }
 
     public function testTheLineSeparatorsAreTheRustCrates(): void
