@@ -101,9 +101,17 @@ an application, and a program takes each with no crate of Moth, as
   `false`: a stop loses what it holds. `queue_conformance` of `testkit` holds
   each to the same promises.
 - **In a key-value store.** A message is one value under its queue and its
-  id, moved on by conditional writes alone. A store has no index by time, so a claim reads every message that
-  waits, a page of keys at a time: it is a queue for hundreds of them. A
+  id, moved on by conditional writes alone. Each message that waits has an
+  entry beside it, a key that starts with the instant it is due, so a claim
+  reads the entries up to the first that is not due and the messages it
+  claims: it costs what it claims, however long the queue. The message is
+  written first and its entry after; an entry that leads to no message
+  waiting under it is let go of by the claim that reads it, and each claim
+  looks over a batch of messages and writes an entry that is missing. A
   sending of several writes them one by one, and is safe to make again.
+- **A value that is no message.** One another program wrote among a queue's
+  messages, or one cut short, stops no claim: it is listed among those set
+  aside as `unreadable`, with no body, until it is discarded.
 - **What is done is let go of.** A message that is done leaves a mark there,
   for a day, an hour in memory, or what `KvQueue::remembering` says. A claim
   that finds messages due looks at twice as many marks as it hands messages

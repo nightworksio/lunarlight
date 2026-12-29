@@ -1,5 +1,8 @@
-use lunarlight_store::FailedKind;
-use lunarlight_testkit::{FakeClock, FakeKv, FalselyCurrent, LaggingKv};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use lunarlight_store::{FailedKind, Page};
+use lunarlight_testkit::conformance::together;
+use lunarlight_testkit::{FakeClock, FakeKv, FalselyCurrent, LaggingKv, a_turn};
 
 use super::*;
 use crate::testing::{event, id, mail, mail_queue, note, now};
@@ -33,6 +36,42 @@ fn claimed<K: Kv>(queue: &KvQueue<K, FakeClock>) -> Vec<String> {
 fn keys(kv: &FakeKv) -> Vec<String> {
     let keys = now(kv.keys(&[])).unwrap();
     keys.iter().map(|key| key.join("/")).collect()
+}
+
+/// The entries of the index of every queue of `kv`, each its key's parts
+/// joined.
+fn entries(kv: &FakeKv) -> Vec<String> {
+    let under = ["lunarlight-queue", DUE].map(str::to_owned);
+    let keys = now(kv.keys(&under)).unwrap();
+    keys.iter().map(|key| key.join("/")).collect()
+}
+
+/// The entry of the message `one` of the tests' queue, due at `at`, sent at
+/// `sent_at`, of its claim `claims`.
+fn due(one: &str, at: i64, sent_at: i64, claims: i64) -> Due {
+    Due {
+        at,
+        sent_at,
+        id: id(one),
+        claims,
+    }
+}
+
+/// The name of the key of `entry`, under the tests' queue, as [`entries`]
+/// tells it.
+fn listed(entry: &Due) -> String {
+    format!("lunarlight-queue/due/mail/{}", entry.parts().join("/"))
+}
+
+/// Writes `value` at `key` of `kv`, where nothing is.
+fn put(kv: &FakeKv, key: &[String], value: &[u8]) {
+    assert!(now(kv.set_if(key, value.to_vec(), None)).unwrap().is_some());
+}
+
+/// Lets go of `key` of `kv`, which is there.
+fn removed(kv: &FakeKv, key: &[String]) {
+    let held = now(kv.get(key)).unwrap().unwrap();
+    assert!(now(kv.delete_if(key, held.versionstamp)).unwrap());
 }
 
 fn row(state: State) -> Row {
@@ -77,15 +116,163 @@ fn what_is_no_message_is_refused_as_something_else_s() {
     ] {
         assert!(Row::read(value).is_none(), "{value:?}");
     }
+}
+
+#[test]
+fn an_instant_is_written_in_digits_whose_order_is_that_of_time() {
+    let instants = [i64::MIN, -1, 0, 1, 60_000, i64::MAX];
+    let written = instants.map(instant);
+    assert_eq!(
+        written[..4],
+        [
+            "0000000000000000",
+            "7fffffffffffffff",
+            "8000000000000000",
+            "8000000000000001"
+        ]
+    );
+    assert_eq!(written[5], "ffffffffffffffff");
+    assert!(written.is_sorted());
+    let read: Vec<Option<i64>> = written.iter().map(|digits| read_instant(digits)).collect();
+    assert_eq!(read, instants.map(Some));
+    for digits in [
+        "",
+        "800000000000000",
+        "80000000000000000",
+        "800000000000000A",
+        "+00000000000000a",
+        "-000000000000001",
+        "g000000000000000",
+    ] {
+        assert_eq!(read_instant(digits), None, "{digits}");
+    }
+}
+
+#[test]
+fn an_entry_is_read_from_its_key_alone() {
     let (kv, clock) = (FakeKv::default(), FakeClock::default());
     let queue = queue(&kv, &clock, 2);
-    let key = queue.key(HELD, &mail(), &id("a"));
-    now(kv.set_if(&key, b"{}".to_vec(), None)).unwrap();
-    let refused = now(queue.claim(&mail())).unwrap_err();
-    assert_eq!(refused.failed(), FailedKind::Refused);
-    let mark = queue.key(DONE, &mail(), &id("a"));
-    now(kv.set_if(&mark, b"lunarlight-queue-1".to_vec(), None)).unwrap();
-    assert!(now(queue.forget(&mail(), Duration::ZERO)).is_err());
+    let under = queue.of(DUE, &mail());
+    let entry = due("a", -5, 7, 9);
+    let key = queue.entry(&mail(), &entry);
+    assert_eq!(Due::read(&under, &key), Some(entry.clone()));
+    let [at, sent_at, one, claims] = entry.parts();
+    let with = |parts: [&str; 4]| {
+        let mut key = under.clone();
+        key.extend(parts.map(str::to_owned));
+        key
+    };
+    let (mut longer, mut shorter) = (key.clone(), key.clone());
+    longer.push("x".to_owned());
+    shorter.pop();
+    for refused in [
+        with([at.as_str(), sent_at.as_str(), "no id", claims.as_str()]),
+        with(["8", sent_at.as_str(), one.as_str(), claims.as_str()]),
+        with([at.as_str(), "x", one.as_str(), claims.as_str()]),
+        with([at.as_str(), sent_at.as_str(), one.as_str(), "X"]),
+        longer,
+        shorter,
+    ] {
+        assert_eq!(Due::read(&under, &refused), None, "{refused:?}");
+    }
+    let other = queue.of(DUE, &QueueName::new("other").unwrap());
+    assert_eq!(Due::read(&other, &key), None);
+    // Only a message that waits has one, of what it waits under.
+    let waiting = Row {
+        sent_at: 7,
+        claims: 9,
+        ..row(State::Waiting(-5))
+    };
+    assert_eq!(Due::of(&id("a"), &waiting), Some(entry));
+    assert_eq!(Due::of(&id("a"), &row(State::Done(-5))), None);
+    let refused = Aside::new(AsideKind::Refused, "no");
+    assert_eq!(Due::of(&id("a"), &row(State::Aside(-5, refused))), None);
+}
+
+#[test]
+fn a_value_that_is_no_message_stops_no_claim_and_is_set_aside_until_let_go_of() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 2);
+    // Another program's value under the id `z`, with an entry that leads to it,
+    // and a key in the index that is no entry.
+    put(&kv, &queue.key(HELD, &mail(), &id("z")), b"{}");
+    put(
+        &kv,
+        &queue.entry(&mail(), &due("z", 0, 0, 0)),
+        MARK.as_bytes(),
+    );
+    let mut foreign = queue.of(DUE, &mail());
+    foreign.push("0".to_owned());
+    put(&kv, &foreign, b"x");
+    sent(&queue, &["b"]);
+    let claim = now(queue.claim(&mail())).unwrap().remove(0).claim();
+    assert_eq!(entries(&kv), [listed(&due("b", 60_000, 0, 1))]);
+    let refused = Verdict::Aside(Aside::new(AsideKind::Refused, "no"));
+    assert_eq!(now(queue.settle(&mail(), &claim, &refused)), Ok(true));
+    // It is told of first, with no body, as nothing can take it up.
+    let letters = now(queue.aside(&mail(), 10)).unwrap();
+    let told: Vec<(&str, bool, u32, AsideKind)> = letters
+        .iter()
+        .map(|letter| {
+            let (body, kind) = (letter.body().is_some(), letter.aside().kind());
+            (letter.id().as_str(), body, letter.attempts(), kind)
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("z", false, 0, AsideKind::Unreadable),
+            ("b", true, 1, AsideKind::Refused)
+        ]
+    );
+    let reason = letters.first().map(|letter| letter.aside().reason());
+    assert_eq!(reason, Some(UNREADABLE));
+    assert_eq!(now(queue.revive(&mail(), &id("z"))), Ok(false));
+    assert_eq!(now(queue.revive_all(&mail())), Ok(1));
+    let claim = now(queue.claim(&mail())).unwrap().remove(0).claim();
+    // A message another program wrote over is no longer its claim's.
+    let key = queue.key(HELD, &mail(), &id("b"));
+    let held = now(kv.get(&key)).unwrap().unwrap();
+    let over = now(kv.set_if(&key, b"{}".to_vec(), Some(held.versionstamp)));
+    assert!(over.unwrap().is_some());
+    assert_eq!(
+        now(queue.settle(&mail(), &claim, &Verdict::Done)),
+        Ok(false)
+    );
+    for one in ["z", "b"] {
+        assert_eq!(now(queue.discard(&mail(), &id(one))), Ok(true), "{one}");
+    }
+    assert_eq!(now(queue.aside(&mail(), 10)), Ok(Vec::new()));
+    assert_eq!(claimed(&queue), Vec::<String>::new());
+}
+
+#[test]
+fn a_key_among_the_messages_or_their_marks_that_is_no_message_s_is_passed_over() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 2);
+    let mut deeper = queue.key(HELD, &mail(), &id("a"));
+    deeper.push("b".to_owned());
+    let mut spaced = queue.of(HELD, &mail());
+    spaced.push("no id".to_owned());
+    for key in [&deeper, &spaced] {
+        put(&kv, key, b"{}");
+    }
+    put(&kv, &queue.key(DONE, &mail(), &id("x")), MARK.as_bytes());
+    done(&queue, &["y"]);
+    assert_eq!(now(queue.aside(&mail(), 10)), Ok(Vec::new()));
+    assert_eq!(now(queue.revive_all(&mail())), Ok(0));
+    assert_eq!(now(queue.discard(&mail(), &id("a"))), Ok(false));
+    clock.advance(Duration::from_millis(1));
+    assert_eq!(now(queue.forget(&mail(), Duration::ZERO)), Ok(1));
+    assert_eq!(claimed(&queue), Vec::<String>::new());
+    let left = keys(&kv);
+    for kept in [
+        "lunarlight-queue/done/mail/x",
+        "lunarlight-queue/held/mail/a/b",
+        "lunarlight-queue/held/mail/no id",
+    ] {
+        assert!(left.contains(&kept.to_owned()), "{left:?}");
+    }
 }
 
 #[test]
@@ -134,7 +321,9 @@ fn one_done_leaves_its_mark_alone_until_it_is_forgotten() {
     let (kv, clock) = (FakeKv::default(), FakeClock::default());
     let queue = queue(&kv, &clock, 2).under(vec!["notes".to_owned()]);
     sent(&queue, &["a"]);
-    assert_eq!(keys(&kv), ["notes/held/mail/a"]);
+    // Its entry: due at the epoch, sent then, and of the claim it was sent with.
+    let entry = "notes/due/mail/8000000000000000/8000000000000000/a/8000000000000000";
+    assert_eq!(keys(&kv), [entry, "notes/held/mail/a"]);
     let delivery = now(queue.claim(&mail())).unwrap().remove(0);
     assert!(now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done)).unwrap());
     assert_eq!(keys(&kv), ["notes/done/mail/a"]);
@@ -147,10 +336,10 @@ fn one_done_leaves_its_mark_alone_until_it_is_forgotten() {
     assert_eq!(keys(&kv), Vec::<String>::new());
 }
 
-/// Leaves the message `a` as a consumer that stopped once it had written that
+/// Leaves the message `one` as a consumer that stopped once it had written that
 /// its work was done does.
-fn stopped(kv: &FakeKv, queue: &KvQueue<&FakeKv, FakeClock>) {
-    let key = queue.key(HELD, &mail(), &id("a"));
+fn stopped(kv: &FakeKv, queue: &KvQueue<&FakeKv, FakeClock>, one: &str) {
+    let key = queue.key(HELD, &mail(), &id(one));
     let held = now(kv.get(&key)).unwrap().unwrap();
     let mut row = Row::read(&held.value).unwrap();
     row.state = State::Done(5);
@@ -164,7 +353,7 @@ fn one_done_whose_consumer_stopped_is_tidied_by_the_next_claim() {
     let (kv, clock) = (FakeKv::default(), FakeClock::default());
     let queue = queue(&kv, &clock, 2);
     sent(&queue, &["a"]);
-    stopped(&kv, &queue);
+    stopped(&kv, &queue, "a");
     // It is sent again before anybody tidied it, and is known all the same.
     sent(&queue, &["a"]);
     assert_eq!(claimed(&queue), Vec::<String>::new());
@@ -186,7 +375,7 @@ fn one_sent_again_beside_its_mark_is_let_go_of_by_whoever_claims_it() {
 }
 
 /// Reads `key` of `kv` until what it answers is what is there: a store that lags
-/// lists a key as it answers it.
+/// lists a key as it answers it, an entry of the index among them.
 fn caught_up(kv: &FalselyCurrent, key: &[String], late: usize) {
     for _ in 0..late {
         now(kv.get(key)).unwrap();
@@ -201,12 +390,18 @@ fn over_a_store_that_lags_work_that_was_done_is_handed_over_again() {
         let (kv, clock) = (FalselyCurrent(LaggingKv::new(late)), FakeClock::default());
         let queue = KvQueue::new(&kv, clock.clone(), HELD_FOR).unwrap();
         let held = queue.key(HELD, &mail(), &id("a"));
+        let sent_one = queue.entry(&mail(), &due("a", 0, 0, 0));
+        let claimed_one = queue.entry(&mail(), &due("a", 60_000, 0, 1));
         sent(&queue, &["a"]);
-        caught_up(&kv, &held, late);
+        for key in [&held, &sent_one] {
+            caught_up(&kv, key, late);
+        }
         let delivery = now(queue.claim(&mail())).unwrap().remove(0);
         let told = now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done));
         assert_eq!(told, Ok(settled), "{late}");
-        caught_up(&kv, &held, late);
+        for key in [&held, &sent_one, &claimed_one] {
+            caught_up(&kv, key, late);
+        }
         clock.advance(HELD_FOR);
         assert_eq!(claimed(&queue).len(), again, "{late}");
     }
@@ -219,14 +414,22 @@ fn over_a_store_that_lags_an_id_sent_twice_is_done_twice() {
         let (kv, clock) = (FalselyCurrent(LaggingKv::new(late)), FakeClock::default());
         let queue = KvQueue::new(&kv, clock, HELD_FOR).unwrap();
         let held = queue.key(HELD, &mail(), &id("a"));
+        let sent_one = queue.entry(&mail(), &due("a", 0, 0, 0));
+        let claimed_one = queue.entry(&mail(), &due("a", 60_000, 0, 1));
         sent(&queue, &["a"]);
-        caught_up(&kv, &held, late);
+        for key in [&held, &sent_one] {
+            caught_up(&kv, key, late);
+        }
         let delivery = now(queue.claim(&mail())).unwrap().remove(0);
-        caught_up(&kv, &held, late);
+        for key in [&held, &sent_one, &claimed_one] {
+            caught_up(&kv, key, late);
+        }
         let told = now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done));
         assert_eq!(told, Ok(true), "{late}");
         sent(&queue, &["a"]);
-        caught_up(&kv, &held, late);
+        for key in [&held, &sent_one] {
+            caught_up(&kv, key, late);
+        }
         assert_eq!(claimed(&queue).len(), again, "{late}");
     }
 }
@@ -299,14 +502,20 @@ fn a_message_is_held_for_its_whole_while_however_long_the_queue_took_to_read() {
     let (kv, clock) = (FakeKv::default(), FakeClock::default());
     let quick = queue(&kv, &clock, 2);
     sent(&quick, &["a", "b"]);
-    // Two values are read and the place among the marks, and a mark looked for
-    // as each is claimed: the first is claimed at sixty seconds, and the second
-    // at eighty.
+    // Each read takes twenty seconds: the two messages, the place among them
+    // and each of them again as they are looked over, and the place among the
+    // marks, so `a` is claimed at two minutes. Its old entry and its mark are
+    // read before `b` is claimed, forty seconds later.
     let slow = failing(&kv, &clock, Duration::from_secs(20), "");
     assert_eq!(claimed(&slow), ["a", "b"]);
-    assert_eq!(claimed(&quick), Vec::<String>::new());
-    clock.advance(Duration::from_secs(20));
-    assert_eq!(claimed(&quick), ["a"]);
+    let due_at = |one: &str| {
+        let held = now(kv.get(&quick.key(HELD, &mail(), &id(one)))).unwrap();
+        Row::read(&held.unwrap().value).unwrap().state
+    };
+    assert_eq!(
+        [due_at("a"), due_at("b")],
+        [State::Waiting(180_000), State::Waiting(220_000)]
+    );
 }
 
 #[test]
@@ -336,7 +545,7 @@ fn a_verdict_that_could_not_be_tidied_after_is_written_all_the_same() {
 }
 
 #[test]
-fn a_queue_longer_than_a_page_is_read_whole_and_a_batch_of_it_handed_over() {
+fn a_queue_longer_than_a_page_hands_over_the_first_due_of_it() {
     let (kv, clock) = (FakeKv::default(), FakeClock::default());
     let queue = queue(&kv, &clock, 3);
     let ids: Vec<String> = (0..=PAGE).map(|n| format!("n{n:03}")).collect();
@@ -344,7 +553,7 @@ fn a_queue_longer_than_a_page_is_read_whole_and_a_batch_of_it_handed_over() {
         sent(&queue, &[one]);
         clock.advance(Duration::from_millis(1));
     }
-    // The first sent is the last key of the last page.
+    // The first sent is due first, though its id is the last of them.
     assert_eq!(claimed(&queue), ["n100", "n099", "n098"]);
 }
 
@@ -626,4 +835,315 @@ fn a_message_is_kept_as_the_event_it_was_sent_as() {
     sent(&queue, &["a"]);
     let delivery = now(queue.claim(&mail())).unwrap().remove(0);
     assert_eq!(delivery.body(), event("a", r#"{"text":"a","count":1}"#));
+}
+
+#[test]
+fn an_entry_that_leads_to_no_message_waiting_under_it_is_let_go_of() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 5);
+    sent(&queue, &["a", "b"]);
+    // Left behind: of a claim of `a` before its last, and of a message that is
+    // there no longer. And `b` is done, its consumer stopped before the rest.
+    for entry in [due("a", -1, 0, -1), due("gone", -1, 0, 0)] {
+        put(&kv, &queue.entry(&mail(), &entry), MARK.as_bytes());
+    }
+    stopped(&kv, &queue, "b");
+    assert_eq!(claimed(&queue), ["a"]);
+    let claimed_a = listed(&due("a", 60_000, 0, 1));
+    assert_eq!(
+        keys(&kv),
+        [
+            "lunarlight-queue/done/mail/b",
+            claimed_a.as_str(),
+            "lunarlight-queue/held/mail/a"
+        ]
+    );
+}
+
+#[test]
+fn a_message_whose_writer_stopped_before_its_entry_is_found_as_its_queue_is_looked_over() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 2);
+    sent(&queue, &["a", "b"]);
+    // The sender of `a` stopped once it was written, and the consumer of `b`
+    // once its claim was.
+    removed(&kv, &queue.entry(&mail(), &due("a", 0, 0, 0)));
+    let key = queue.key(HELD, &mail(), &id("b"));
+    let held = now(kv.get(&key)).unwrap().unwrap();
+    let mut row = Row::read(&held.value).unwrap();
+    (row.state, row.attempts, row.claims) = (State::Waiting(60_000), 1, 1);
+    let written = now(kv.set_if(&key, row.written(), Some(held.versionstamp)));
+    assert!(written.unwrap().is_some());
+    assert_eq!(claimed(&queue), Vec::<String>::new());
+    assert_eq!(
+        entries(&kv),
+        [listed(&due("a", 0, 0, 0)), listed(&due("b", 60_000, 0, 1))]
+    );
+    assert_eq!(claimed(&queue), ["a"]);
+    clock.advance(HELD_FOR);
+    let again = now(queue.claim(&mail())).unwrap();
+    assert_eq!(ids_and_tries(&again), [("a", 2), ("b", 2)]);
+}
+
+/// The id and the try of each delivery.
+fn ids_and_tries(claimed: &[Delivery]) -> Vec<(&str, u32)> {
+    let told = claimed.iter().map(|one| (one.id().as_str(), one.attempt()));
+    told.collect()
+}
+
+#[test]
+fn each_claim_looks_over_the_messages_after_those_the_last_one_looked_over() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 1);
+    let hour = Duration::from_hours(1);
+    let late = ["a", "b", "c"].map(|one| {
+        let outgoing = mail_queue().outgoing(id(one), &note(one)).unwrap();
+        outgoing.after(hour)
+    });
+    now(queue.send(&mail(), late.to_vec())).unwrap();
+    removed(&kv, &queue.entry(&mail(), &due("c", 3_600_000, 0, 0)));
+    let place = "lunarlight-queue/looked/mail".to_owned();
+    // One message is looked over by each claim, the place moved on past it,
+    // and the place is let go of once the last was.
+    for looked in [true, true, false] {
+        assert_eq!(claimed(&queue), Vec::<String>::new());
+        assert_eq!(keys(&kv).contains(&place), looked);
+    }
+    assert_eq!(entries(&kv).len(), 3);
+    clock.advance(hour);
+    for one in ["a", "b", "c"] {
+        assert_eq!(claimed(&queue), [one]);
+    }
+}
+
+/// A store that counts what it is asked, and the pages of the index among it.
+struct Counting<'a> {
+    kv: &'a FakeKv,
+    asked: AtomicUsize,
+    /// Where it answers each page of an index with no key, and a cursor, as a
+    /// store that reads past what is no key of a listing may.
+    empty: bool,
+    pages: AtomicUsize,
+}
+
+impl<'a> Counting<'a> {
+    fn new(kv: &'a FakeKv, empty: bool) -> Self {
+        Self {
+            kv,
+            asked: AtomicUsize::new(0),
+            empty,
+            pages: AtomicUsize::new(0),
+        }
+    }
+
+    fn asked(&self) {
+        self.asked.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+impl Current for Counting<'_> {}
+
+impl Kv for Counting<'_> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.asked();
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.asked();
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.asked();
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        self.asked();
+        self.kv.list(prefix).await
+    }
+
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        self.asked();
+        if !prefix.iter().any(|part| part == DUE) {
+            return self.kv.page(prefix, after, size).await;
+        }
+        self.pages.fetch_add(1, Ordering::Relaxed);
+        if !self.empty {
+            return self.kv.page(prefix, after, size).await;
+        }
+        let mut past = prefix.to_vec();
+        past.push("x".to_owned());
+        let next = Cursor::after(prefix, &past)?;
+        Ok(Page {
+            keys: Vec::new(),
+            next: Some(next),
+        })
+    }
+}
+
+#[test]
+fn a_claim_asks_as_much_of_its_store_however_many_messages_wait_or_are_set_aside() {
+    let asked = |held: usize| {
+        let (kv, clock) = (FakeKv::default(), FakeClock::default());
+        let quick = queue(&kv, &clock, 2);
+        let aside = row(State::Aside(0, Aside::new(AsideKind::Spent, "spent")));
+        for n in 0..held {
+            let one = format!("n{n:04}");
+            sent(&quick, &[one.as_str()]);
+            let set_aside = quick.key(HELD, &mail(), &id(&format!("a{n:04}")));
+            put(&kv, &set_aside, &aside.written());
+        }
+        let counting = Counting::new(&kv, false);
+        let queue = KvQueue::new(&counting, clock, HELD_FOR).unwrap().batch(2);
+        assert_eq!(claimed(&queue).len(), 2);
+        assert_eq!(counting.pages.load(Ordering::Relaxed), 1);
+        counting.asked.load(Ordering::Relaxed)
+    };
+    // The entries and the two that are due; the place among the messages, a
+    // page of them and the two looked over; the place among the marks and a
+    // page of them; and the write of each claim, its entry made and its old
+    // one read and let go of, and its mark looked for.
+    let few = asked(4);
+    assert_eq!(few, 3 + 5 + 2 + 2 * 5);
+    assert_eq!(asked(400), few);
+}
+
+#[test]
+fn a_claim_lets_go_of_no_more_than_twice_a_batch_of_entries_left_behind() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 2);
+    for n in 0..5 {
+        let gone = due(&format!("gone{n}"), -1, 0, 0);
+        put(&kv, &queue.entry(&mail(), &gone), MARK.as_bytes());
+    }
+    sent(&queue, &["a"]);
+    assert_eq!(claimed(&queue), Vec::<String>::new());
+    assert_eq!(entries(&kv).len(), 2);
+    assert_eq!(claimed(&queue), ["a"]);
+    assert_eq!(entries(&kv), [listed(&due("a", 60_000, 0, 1))]);
+}
+
+#[test]
+fn a_store_that_answers_pages_with_no_key_is_asked_for_no_more_than_a_claim_looks_at() {
+    let kv = FakeKv::default();
+    let store = Counting::new(&kv, true);
+    let queue = KvQueue::new(&store, FakeClock::default(), HELD_FOR).unwrap();
+    assert_eq!(claimed(&queue.batch(2)), Vec::<String>::new());
+    assert_eq!(store.pages.load(Ordering::Relaxed), 4);
+}
+
+/// A store that lets every other caller take a turn before it answers, so that
+/// consumers that ask at once each read before any of them writes.
+struct Turns<'a>(&'a FakeKv);
+
+impl Current for Turns<'_> {}
+
+impl Kv for Turns<'_> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        a_turn().await;
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        a_turn().await;
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        a_turn().await;
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        a_turn().await;
+        self.0.list(prefix).await
+    }
+
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        a_turn().await;
+        self.0.page(prefix, after, size).await
+    }
+}
+
+#[tokio::test]
+async fn consumers_that_claim_at_once_hand_each_message_over_once_and_keep_one_entry_of_each() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let store = Turns(&kv);
+    let queue = KvQueue::new(&store, clock, HELD_FOR).unwrap().batch(2);
+    for one in ["a", "b", "c"] {
+        mail_queue()
+            .send(&queue, id(one), &note(one))
+            .await
+            .unwrap();
+    }
+    // Each finds `a` and `b` due, and of those that claim each at once, one
+    // has it.
+    let asked = (0..4).map(|_| queue.claim(&mail()));
+    let mut handed = Vec::new();
+    for claimed in together(asked).await {
+        let ids = claimed
+            .unwrap()
+            .into_iter()
+            .map(|one| one.id().as_str().to_owned());
+        handed.extend(ids);
+    }
+    handed.sort();
+    assert_eq!(handed, ["a", "b"]);
+    let rest = queue.claim(&mail()).await.unwrap();
+    assert_eq!(ids_and_tries(&rest), [("c", 1)]);
+    let each = ["a", "b", "c"].map(|one| listed(&due(one, 60_000, 0, 1)));
+    assert_eq!(entries(&kv), each);
+    assert!(queue.claim(&mail()).await.unwrap().is_empty());
+}
+
+#[test]
+fn a_verdict_moves_its_message_s_entry_to_where_it_is_due_or_lets_go_of_it() {
+    let (kv, clock) = (FakeKv::default(), FakeClock::default());
+    let queue = queue(&kv, &clock, 5);
+    sent(&queue, &["a", "b", "c", "d"]);
+    let verdicts = [
+        Verdict::Done,
+        Verdict::Again {
+            after: Duration::from_secs(30),
+        },
+        Verdict::Aside(Aside::new(AsideKind::Refused, "no")),
+        // Due again where its claim ends, under the entry it has.
+        Verdict::Again { after: HELD_FOR },
+    ];
+    let deliveries = now(queue.claim(&mail())).unwrap();
+    for (delivery, verdict) in deliveries.iter().zip(&verdicts) {
+        let settled = now(queue.settle(&mail(), &delivery.claim(), verdict));
+        assert_eq!(settled, Ok(true), "{verdict:?}");
+    }
+    assert_eq!(
+        entries(&kv),
+        [
+            listed(&due("b", 30_000, 0, 1)),
+            listed(&due("d", 60_000, 0, 1))
+        ]
+    );
+    clock.advance(HELD_FOR);
+    assert_eq!(claimed(&queue), ["b", "d"]);
 }

@@ -262,8 +262,9 @@ assert!(!shared.is_one_consumer_s());
 A store whose reads may be old, such as Fastly's, does not compile there: a
 message that is done could be handed over again. `KvQueue::shared` takes it.
 
-Each poll reads every message that waits, so it is a queue for hundreds of
-them. A database keeps thousands.
+Each poll reads the entries of the messages that are due and the messages it
+claims, however many wait or are set aside: a message that waits has an
+entry by the instant it is due.
 
 `KvQueue::in_memory` keeps one in the process's memory, for work that may be
 lost. **A stop loses every message it holds.** The host says so as it starts,
