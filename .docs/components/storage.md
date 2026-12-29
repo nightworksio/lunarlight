@@ -35,6 +35,11 @@ A `Kv` that can makes several writes together or none of them with
 `together` how many it makes at once; one whose host cannot says none,
 and refuses every batch.
 
+A transaction keeps all of its statements or none, but they may see
+what another transaction kept between them, as Postgres at its default
+level does. So a read that a write depends on belongs in the write's own
+statement, in its `WHERE` or its `SET`: that holds on every database.
+
 On them stand `SqlKv` (a `Kv` in one table of any `Sql`), `Records`
 (typed values, each change made at the version it read, and tried again
 where another writer came first), and `migrate`, which brings a

@@ -280,6 +280,14 @@ lunarlight_port::port! {
     /// an earlier one found says so in its `WHERE`, and the count of what it changed
     /// tells whether it did: that is a compare-and-set.
     ///
+    /// The statements of one transaction may see what another transaction kept
+    /// between them, as Postgres at its default level does; a SQLite database,
+    /// which takes its write lock first, sees nothing of the kind. So the floor
+    /// every database holds is this: a read that a write depends on belongs in
+    /// the write's own statement, in its `WHERE` or its `SET`, where the database
+    /// reads it again under the row's lock. A value read by one statement and
+    /// written back by the next may have been changed by another between them.
+    ///
     /// A reference to a database, a `Box` of one and an `Arc` of one are each a
     /// database, and so is a `dyn DynSql`, so code generic over `Sql` takes any
     /// of them with no wrapper type between.
