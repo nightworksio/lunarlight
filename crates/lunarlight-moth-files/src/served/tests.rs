@@ -239,7 +239,8 @@ fn a_path_that_names_no_file_is_not_found_whatever_it_carries() {
         let answer = bench.asked(Method::GET, path, "", b"");
         assert_eq!(refused(&answer), not_found, "{path}");
     }
-    let deep = vec!["a"; 16].join("/");
+    let deep = vec!["a"; crate::MOST_DEPTH].join("/");
+    assert_eq!(crate::MOST_DEPTH, 16);
     assert_eq!(refused(&bench.get(&deep)), not_found);
     let ungranted = bench.asked(Method::GET, &deep, "", b"");
     assert_eq!(refused(&ungranted), kind(403, "file_ungranted"));

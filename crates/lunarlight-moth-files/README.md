@@ -75,7 +75,8 @@ The path of a request is decoded a segment at a time and read as a `Below`
 that every platform takes: no `..`, no drive, no device, no control
 character, encoded or not. One that is none is `404`. The grant is for one
 path, so a request reaches the file it names and no other. The name written
-in `Content-Disposition` is one segment, escaped as RFC 6266 has it.
+in `Content-Disposition` is one segment, escaped as RFC 6266 has it. A path
+of more than `MOST_DEPTH` segments, 16, names no file either.
 
 ## What is refused
 
