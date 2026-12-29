@@ -125,10 +125,11 @@ The others are in [L2 engines](l2.md),
   the like) is no block. A block ends where a browser ends it, at its
   first `</script` but for one that closes a `<script` written after a
   `<!--` in it, so a `</script` in one of its strings breaks it, and it is
-  skipped; a block the page ends in runs to its end. Its text has HTML's
-  references read, as between tags, and a raw carriage return, line feed
-  or tab inside one of its strings taken as its escape, as careless
-  writers leave them there. What a caller bounds is a `Limits`: the
+  skipped; a block the page ends in runs to its end. Its text is read as
+  a browser reads it, and has HTML's references read, as between tags,
+  only where it is not JSON as written, so a `&quot;` in a string stays
+  in it. A raw carriage return, line feed or tab inside one of its
+  strings is taken as its escape, as careless writers leave them there. What a caller bounds is a `Limits`: the
   page's bytes (10 MiB by default), the depth of its elements (512), the
   depth of the walk (6) and `json`'s limits for each block. A page past
   its bytes is not read, since reading costs its bytes times the depth of
@@ -160,8 +161,9 @@ The others are in [L2 engines](l2.md),
   and `PT0S` for none.
 - `script_text` and `script` write a JSON text, held to `json`'s limits
   and read first, into a script element with every `<` written as
-  `\u003c`, so nothing in the data closes the element or opens a comment
-  in it, and a byte order mark left out. With the `problem` feature a
+  `\u003c` and every `&` as `\u0026`, so nothing in the data closes the
+  element, opens a comment in it or reads as a reference, and a byte
+  order mark left out. With the `problem` feature a
   duration's refusal and a page's stop explain themselves. Vectors under
   `vectors/jsonld/`.
 - What each refusal says is a message of the crate's catalog, and
