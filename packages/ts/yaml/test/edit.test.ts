@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { afterLine, alike, lineEnd } from '../src/edit.ts';
+import { added, afterLine, alike, lineEnd } from '../src/edit.ts';
 import { Limits, Options, put, read, type Scalar, set, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
 
@@ -461,4 +461,39 @@ describe('keys put past the depth', () => {
             expect([error.kind, error.limit]).toEqual(['too_deep', limit]);
         }
     });
+
+    test('under a wide indentation stop at the bytes', () => {
+        // The text indents by half its bytes, so each key added is indented as wide as the text,
+        // and wider: what is written stops once it passes the bytes, and is refused for them at the
+        // byte the whole would be.
+        const text = `a:\n${' '.repeat(500_000)}b: 1\n`;
+        const path = ['a', ...Array.from({ length: 60 }, (_, key) => `k${key}`)].join('.');
+        const error = refused(text, path, true, null);
+        const limit = new Limits().mostBytes();
+        // The text's two lines, and the first key's, end before that byte, and the second key's
+        // indentation holds it.
+        expect([error.kind, error.limit, error.at, error.line]).toEqual([
+            'too_large',
+            limit,
+            limit,
+            4,
+        ]);
+    });
+});
+
+test('keys added are written only until the text passes its bytes', () => {
+    // What the text has before them counts: a line is written while the whole is no longer than
+    // the bytes, as long as them included.
+    const text = 'x: 1\n';
+    const place = { column: 0, step: 2, end: text.length };
+    const written = (bytes: number): string =>
+        added(
+            Array.from(text),
+            place,
+            ['a', 'b', 'c'],
+            null,
+            new Options({ limits: new Limits().bytes(bytes) }),
+        );
+    expect(written(5)).toBe('x: 1\na:\n');
+    expect(written(8)).toBe('x: 1\na:\n  b:\n');
 });

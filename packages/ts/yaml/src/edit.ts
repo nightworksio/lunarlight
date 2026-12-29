@@ -89,7 +89,7 @@ function edit(
             written = replaced(chars, found, value, options.quoting());
         } else if (adds && found.place) {
             within(chars, path, found, options);
-            written = added(chars, found, path.slice(found.depth), value, options.quoting());
+            written = added(chars, found, path.slice(found.depth), value, options);
         } else {
             throw refusal(adds && found.mapping ? 'flow' : 'no_path', chars, found.start);
         }
@@ -99,7 +99,7 @@ function edit(
         }
         const empty = { column: 0, step: STEP, end: chars.length };
         within(chars, path, empty, options);
-        written = added(chars, empty, path, value, options.quoting());
+        written = added(chars, empty, path, value, options);
     }
     read(written, options);
     return written;
@@ -179,8 +179,8 @@ type Found =
           readonly end: number;
       };
 
-/** Where a block mapping is added a key. */
-interface Place {
+/** @internal Where a block mapping is added a key. */
+export interface Place {
     readonly column: number;
     readonly step: number;
     readonly end: number;
@@ -634,27 +634,40 @@ function says(target: Found & { scalar: true }, value: Scalar, quoting: Quoting)
 }
 
 /**
- * The text with the keys of `path` added after the line `end` is on, at the place's column, each a
- * mapping within the one before but the last, which holds `value`.
+ * @internal The text with the keys of `path` added after the line `end` is on, at the place's
+ * column, each a mapping within the one before but the last, which holds `value`.
+ *
+ * Each line is indented a step deeper than the one before, by as much as the text indents, so the
+ * lines stop once the text passes its bytes: it is refused for them once it is read back, at the
+ * same byte, as what comes before that byte is written all the same.
  */
-function added(
+export function added(
     chars: readonly string[],
     place: Place,
     path: readonly string[],
     value: Scalar,
-    quoting: Quoting,
+    options: Options,
 ): string {
+    const quoting = options.quoting();
     const end = lineEnd(chars);
     const [from, to, lead] = opening(chars, place.end);
+    const before = chars.slice(0, from).join('');
+    const room = options.limits().mostBytes() - utf8(before).length;
     let lines = lead;
-    path.forEach((name, number) => {
-        lines += `${' '.repeat(place.column + number * place.step)}${key(name, quoting)}:`;
-        if (number === path.length - 1) {
-            lines += ` ${scalar(value, undefined, false, quoting)}`;
+    let size = utf8(lead).length;
+    for (const [number, name] of path.entries()) {
+        if (size > room) {
+            break;
         }
-        lines += end;
-    });
-    return [...chars.slice(0, from), lines, ...chars.slice(to)].join('');
+        let line = `${' '.repeat(place.column + number * place.step)}${key(name, quoting)}:`;
+        if (number === path.length - 1) {
+            line += ` ${scalar(value, undefined, false, quoting)}`;
+        }
+        line += end;
+        lines += line;
+        size += utf8(line).length;
+    }
+    return [before, lines, ...chars.slice(to)].join('');
 }
 
 /**
