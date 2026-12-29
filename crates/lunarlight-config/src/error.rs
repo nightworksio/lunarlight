@@ -14,6 +14,12 @@ use crate::messages;
 /// None of them holds a part of the file or of what was to be written: a
 /// file of settings holds credentials, and an error is the thing most
 /// often printed.
+///
+/// A file past a bound is refused as this crate's [`TooLarge`](Self::TooLarge),
+/// [`TooManyLines`](Self::TooManyLines) or [`TooDeep`](Self::TooDeep),
+/// whichever format's reader found it, so that one match catches each in
+/// every format; [`is_bound`](Self::is_bound) says whether a kind is one.
+/// A format's own kind is held where no other format shares it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -25,6 +31,15 @@ pub enum Kind {
     /// The file has more lines than the caller allows.
     TooManyLines {
         /// The most lines the caller allows.
+        limit: usize,
+    },
+    /// What the file holds is nested deeper than its format's reader
+    /// reads: JSON's arrays and objects, YAML's sequences and mappings,
+    /// TOML's lists and tables, PHP's arrays, or the code within PHP's
+    /// strings, and XML's elements; or a value to write, or a path, would
+    /// nest them so.
+    TooDeep {
+        /// The deepest they may be nested.
         limit: usize,
     },
     /// A region's owner holds a line end, which would end the line of its
@@ -75,11 +90,13 @@ pub enum Kind {
     /// the value written would close it, so that setting, and the ones
     /// after it, would read otherwise. Compose refuses such a file.
     Unclosed,
-    /// The YAML is refused, for the reason `lunarlight-yaml` names.
+    /// The YAML is refused, for the reason `lunarlight-yaml` names, but
+    /// its bytes and its depth: its count of values and the length they
+    /// say are bounds YAML alone has.
     Yaml(lunarlight_yaml::Kind),
     /// The TOML is refused, or an edit of it, for the reason
-    /// `lunarlight-toml` names: a file past its bounds, a path that names
-    /// nothing in it, or what a TOML reader or the program refuses it for,
+    /// `lunarlight-toml` names, but its bounds: a path that names nothing
+    /// in it, or what a TOML reader or the program refuses it for,
     /// a [`Refused`](lunarlight_toml::Kind::Refused), as [`Error::toml`]
     /// and [`Error::toml_setting`] read one.
     Toml(lunarlight_toml::Kind),
@@ -87,7 +104,7 @@ pub enum Kind {
     /// reason it names.
     Php(crate::php::Reason),
     /// The JSON is refused, or an edit of it, for the reason
-    /// `lunarlight-json` names.
+    /// `lunarlight-json` names, but its bounds.
     Json(lunarlight_json::Kind),
     /// An XML file is refused, or a value to write into one, for the reason
     /// it names.
@@ -105,6 +122,7 @@ impl Kind {
         match self {
             Self::TooLarge { .. } => "too_large",
             Self::TooManyLines { .. } => "too_many_lines",
+            Self::TooDeep { .. } => "too_deep",
             Self::LineBreak => "line_break",
             Self::Key => "key",
             Self::Path => "path",
@@ -132,6 +150,7 @@ impl Kind {
         match self {
             Self::TooLarge { limit } => messages::kind_too_large(limit),
             Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
             Self::LineBreak => messages::kind_line_break(),
             Self::Key => messages::kind_key(),
             Self::Path => messages::kind_path(),
@@ -148,6 +167,54 @@ impl Kind {
             Self::Php(reason) => reason.message(),
             Self::Json(kind) => Message::of(&kind).into_owned(),
             Self::Xml(reason) => reason.message(),
+        }
+    }
+}
+
+impl Kind {
+    /// Whether the file, or what was to be written into it, passed a bound
+    /// that the caller may raise, rather than being wrong: its bytes, its
+    /// lines or its depth, or a bound of YAML's own on how many values it
+    /// holds and how long they say it is.
+    #[must_use]
+    pub const fn is_bound(self) -> bool {
+        matches!(
+            self,
+            Self::TooLarge { .. }
+                | Self::TooManyLines { .. }
+                | Self::TooDeep { .. }
+                | Self::Yaml(
+                    lunarlight_yaml::Kind::TooMany { .. } | lunarlight_yaml::Kind::TooLong { .. }
+                )
+        )
+    }
+
+    /// The JSON reader's `kind`, a bound as this crate's own.
+    pub(crate) const fn json(kind: lunarlight_json::Kind) -> Self {
+        match kind {
+            lunarlight_json::Kind::TooLarge { limit } => Self::TooLarge { limit },
+            lunarlight_json::Kind::TooDeep { limit } => Self::TooDeep { limit },
+            other => Self::Json(other),
+        }
+    }
+
+    /// The YAML reader's `kind`, a bound it shares with other formats as
+    /// this crate's own.
+    pub(crate) const fn yaml(kind: lunarlight_yaml::Kind) -> Self {
+        match kind {
+            lunarlight_yaml::Kind::TooLarge { limit } => Self::TooLarge { limit },
+            lunarlight_yaml::Kind::TooDeep { limit } => Self::TooDeep { limit },
+            other => Self::Yaml(other),
+        }
+    }
+
+    /// The TOML reader's `kind`, a bound as this crate's own.
+    pub(crate) const fn toml(kind: lunarlight_toml::Kind) -> Self {
+        match kind {
+            lunarlight_toml::Kind::TooLarge { limit } => Self::TooLarge { limit },
+            lunarlight_toml::Kind::TooManyLines { limit } => Self::TooManyLines { limit },
+            lunarlight_toml::Kind::TooDeep { limit } => Self::TooDeep { limit },
+            other => Self::Toml(other),
         }
     }
 }
@@ -205,7 +272,7 @@ impl Error {
     /// The refusal of the YAML `text`, whose lines end at `\n`, `\r\n` and a
     /// lone `\r`, as YAML's do.
     pub(crate) fn yaml(error: &lunarlight_yaml::Error, text: &str) -> Self {
-        Self::placed(Kind::Yaml(error.reason()), text, Ends::All, error.at())
+        Self::placed(Kind::yaml(error.reason()), text, Ends::All, error.at())
     }
 
     /// A TOML reader's refusal of `text`, read at the byte its `span`
@@ -429,7 +496,7 @@ impl std::error::Error for Error {}
 impl From<lunarlight_toml::Error> for Error {
     fn from(error: lunarlight_toml::Error) -> Self {
         Self {
-            kind: Kind::Toml(error.reason()),
+            kind: Kind::toml(error.reason()),
             place: error
                 .at()
                 .zip(error.line())
@@ -459,7 +526,9 @@ mod tests {
             };
             let said = Says::said(&kind);
             assert!(said.id().starts_with(crates), "{name}: {said:?}");
-            assert!(said.id().ends_with(name), "{name}: {said:?}");
+            // An XML file's own reason is named with its format first.
+            let id = name.strip_prefix("xml_").unwrap_or(name);
+            assert!(said.id().ends_with(id), "{name}: {said:?}");
         }
     }
 
@@ -485,6 +554,16 @@ mod tests {
                 Kind::TooManyLines { limit: 1 },
                 "too_many_lines",
                 "the file has more than 1 line",
+            ),
+            (
+                Kind::TooDeep { limit: 2 },
+                "too_deep",
+                "the file is nested more than 2 levels deep",
+            ),
+            (
+                Kind::TooDeep { limit: 1 },
+                "too_deep",
+                "the file is nested more than 1 level deep",
             ),
             (
                 Kind::LineBreak,
@@ -515,7 +594,7 @@ mod tests {
             ),
             (
                 Kind::Xml(crate::xml::Reason::NoRoot),
-                "no_root",
+                "xml_no_root",
                 "the file has no element",
             ),
             (
@@ -562,6 +641,63 @@ mod tests {
             ),
         ];
         named_and_said(&kinds);
+    }
+
+    #[test]
+    fn a_bound_of_any_format_is_this_crate_s_own_kind() {
+        use lunarlight_json::Kind as Json;
+        use lunarlight_toml::Kind as Toml;
+        use lunarlight_yaml::Kind as Yaml;
+        let limit = 7;
+        let mapped = [
+            (
+                Kind::json(Json::TooLarge { limit }),
+                Kind::TooLarge { limit },
+            ),
+            (Kind::json(Json::TooDeep { limit }), Kind::TooDeep { limit }),
+            (Kind::json(Json::Trailing), Kind::Json(Json::Trailing)),
+            (
+                Kind::yaml(Yaml::TooLarge { limit }),
+                Kind::TooLarge { limit },
+            ),
+            (Kind::yaml(Yaml::TooDeep { limit }), Kind::TooDeep { limit }),
+            (
+                Kind::yaml(Yaml::TooMany { limit }),
+                Kind::Yaml(Yaml::TooMany { limit }),
+            ),
+            (Kind::yaml(Yaml::NoPath), Kind::Yaml(Yaml::NoPath)),
+            (
+                Kind::toml(Toml::TooLarge { limit }),
+                Kind::TooLarge { limit },
+            ),
+            (
+                Kind::toml(Toml::TooManyLines { limit }),
+                Kind::TooManyLines { limit },
+            ),
+            (Kind::toml(Toml::TooDeep { limit }), Kind::TooDeep { limit }),
+            (Kind::toml(Toml::NoPath), Kind::Toml(Toml::NoPath)),
+        ];
+        for (made, kind) in mapped {
+            assert_eq!(made, kind);
+        }
+        let bounds = [
+            Kind::TooLarge { limit },
+            Kind::TooManyLines { limit },
+            Kind::TooDeep { limit },
+            Kind::Yaml(Yaml::TooMany { limit }),
+            Kind::Yaml(Yaml::TooLong { limit }),
+        ];
+        assert!(bounds.iter().all(|kind| kind.is_bound()));
+        let faults = [
+            Kind::Key,
+            Kind::NoPath,
+            Kind::Yaml(Yaml::Syntax),
+            Kind::Json(Json::Trailing),
+            Kind::Toml(Toml::NoPath),
+            Kind::Php(crate::php::Reason::Refused),
+            Kind::Xml(crate::xml::Reason::Malformed),
+        ];
+        assert!(faults.iter().all(|kind| !kind.is_bound()));
     }
 
     #[test]

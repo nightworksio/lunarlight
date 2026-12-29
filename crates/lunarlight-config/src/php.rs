@@ -51,10 +51,6 @@ pub enum Reason {
     /// another's, an element or a key that is nothing, or an element of an
     /// array followed by what is neither a comma nor its closing bracket.
     Refused,
-    /// Arrays, or code within strings, are nested more than
-    /// [`MOST_DEPTH`] deep; or a value to write would nest them so, with
-    /// the arrays its path goes through.
-    TooDeep,
     /// The file returns no array that is written in it: it has no `<?php`,
     /// no `return` outside every bracket, or it returns something else.
     NoArray,
@@ -70,7 +66,6 @@ impl Reason {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Refused => "php",
-            Self::TooDeep => "php_too_deep",
             Self::NoArray => "php_no_array",
             Self::Expression => "php_expression",
         }
@@ -81,7 +76,6 @@ impl Reason {
     pub(crate) const fn message(self) -> Message<'static> {
         match self {
             Self::Refused => messages::php_refused(),
-            Self::TooDeep => messages::php_too_deep(),
             Self::NoArray => messages::php_no_array(),
             Self::Expression => messages::php_expression(),
         }
@@ -119,11 +113,12 @@ impl Value {
     ///
     /// # Errors
     ///
-    /// [`Reason::TooDeep`] at no place and about no setting, as an edit of
-    /// the file's own array refuses it.
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep) with [`MOST_DEPTH`], at no
+    /// place and about no setting, as an edit of the file's own array
+    /// refuses it.
     ///
     /// ```
-    /// use lunarlight_config::php::{MOST_DEPTH, Reason, Value};
+    /// use lunarlight_config::php::{MOST_DEPTH, Value};
     /// use lunarlight_config::Kind;
     ///
     /// let mut value = Value::Text("v".to_owned());
@@ -132,7 +127,7 @@ impl Value {
     /// }
     /// assert!(value.within_depth().is_ok());
     /// let deeper = Value::Array(vec![(None, value)]);
-    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::Php(Reason::TooDeep));
+    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::TooDeep { limit: MOST_DEPTH });
     /// ```
     pub fn within_depth(&self) -> Result<(), Error> {
         edit::Edit::within(0, self, &[])
@@ -190,8 +185,9 @@ impl Php {
     /// [`Kind::TooLarge`](crate::Kind::TooLarge) and [`Kind::TooManyLines`](crate::Kind::TooManyLines) for a file past
     /// `limits`, and a [`Kind::Php`](crate::Kind::Php) for one that is refused, at the byte
     /// the reader stops at: [`Reason::NoArray`] where it returns no array
-    /// written in it, [`Reason::TooDeep`] for one nested past
-    /// [`MOST_DEPTH`], and [`Reason::Refused`] where it is not PHP.
+    /// written in it and [`Reason::Refused`] where it is not PHP; and
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep) for one nested past
+    /// [`MOST_DEPTH`], at the bracket or the string one level too deep.
     pub fn read(text: &str, limits: Limits) -> Result<Self, Error> {
         lines(text, limits)?;
         let root = read::read(text)?;
@@ -252,7 +248,7 @@ impl Php {
     /// path among them, at the first byte of the array the path stops in;
     /// [`Kind::Mismatch`](crate::Kind::Mismatch) where it steps into a value that is no array, at
     /// that value. [`Reason::Expression`] for a value that holds an
-    /// expression, [`Reason::TooDeep`] at no place for one whose arrays
+    /// expression, [`Kind::TooDeep`](crate::Kind::TooDeep) at no place for one whose arrays
     /// go past [`MOST_DEPTH`] with one for each step of the path, and the
     /// bounds of the limits the file was read within over the file it
     /// would make.

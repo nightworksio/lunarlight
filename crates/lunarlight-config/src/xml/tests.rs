@@ -206,22 +206,16 @@ fn a_file_that_does_not_read_is_refused_by_why() {
         (
             "<!DOCTYPE a><a/>",
             Reason::Doctype,
-            "doctype",
+            "xml_doctype",
             "a document type is not read",
         ),
         (
             "<a>&e;</a>",
             Reason::Entity,
-            "entity",
+            "xml_entity",
             "an entity is not one of the five XML defines",
         ),
-        (
-            deeper.as_str(),
-            Reason::TooDeep,
-            "too_deep",
-            "elements are nested too deep",
-        ),
-        ("", Reason::NoRoot, "no_root", "the file has no element"),
+        ("", Reason::NoRoot, "xml_no_root", "the file has no element"),
         ("<a/><b/>", Reason::Malformed, "xml", "the file is not XML"),
     ] {
         for read in [
@@ -233,7 +227,18 @@ fn a_file_that_does_not_read_is_refused_by_why() {
             assert_eq!(reason.to_string(), says);
         }
     }
-    assert_eq!(Reason::Unwritable.name(), "unwritable");
+    // Elements nested past the depth are a bound, as in every format.
+    for read in [
+        get(&deeper, &["a"], Limits::new()).unwrap_err(),
+        set(&deeper, &["a"], "x", Limits::new()).unwrap_err(),
+    ] {
+        let limit = MOST_DEPTH;
+        assert_eq!(read.reason(), Kind::TooDeep { limit });
+        assert_eq!((read.kind(), read.path()), ("too_deep", None));
+        assert_eq!(read.at(), Some(3 * MOST_DEPTH));
+        assert!(read.reason().is_bound());
+    }
+    assert_eq!(Reason::Unwritable.name(), "xml_unwritable");
     assert_eq!(
         Reason::Unwritable.to_string(),
         "the value holds a character XML cannot hold"
@@ -241,7 +246,6 @@ fn a_file_that_does_not_read_is_refused_by_why() {
     let ids = [
         (Reason::Doctype, "config.xml.doctype"),
         (Reason::Entity, "config.xml.entity"),
-        (Reason::TooDeep, "config.xml.too_deep"),
         (Reason::NoRoot, "config.xml.no_root"),
         (Reason::Malformed, "config.xml.malformed"),
         (Reason::Unwritable, "config.xml.unwritable"),
@@ -280,7 +284,7 @@ fn a_file_is_held_to_the_limits_as_it_is_read_and_as_it_is_written() {
 fn a_path_far_past_the_depth_is_refused_before_its_elements_are_built() {
     let path = vec!["a"; 100_000];
     let error = set("<a/>", &path, "1", Limits::new()).unwrap_err();
-    assert_eq!(error.reason(), Kind::Xml(Reason::TooDeep));
+    assert_eq!(error.reason(), Kind::TooDeep { limit: MOST_DEPTH });
     assert_eq!(
         (error.at(), error.path().map(<[String]>::len)),
         (None, Some(100_000))
