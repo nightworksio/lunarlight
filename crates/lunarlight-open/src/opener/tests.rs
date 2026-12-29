@@ -151,10 +151,13 @@ mod run {
 
     #[test]
     fn an_opener_that_became_the_browser_is_not_waited_for() {
+        // Time is the point: an opener waited for answers as well. The one
+        // left running sleeps twice the bound held to, which no busy runner
+        // comes near.
         let began = Instant::now();
-        let opened = shell("exec sleep 5", Duration::from_millis(50));
+        let opened = shell("exec sleep 60", Duration::from_millis(50));
         assert_eq!(opened, Ok(()));
-        assert!(began.elapsed() < Duration::from_secs(4));
+        assert!(began.elapsed() < Duration::from_secs(30));
     }
 }
 
