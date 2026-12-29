@@ -22,7 +22,9 @@
 //!   that a double does not hold. `expect` is `{ "ok": <the text> }`.
 //!
 //! An error is its kind, and for `read/` the line it is on:
-//! `{ "error": "syntax", "line": 3 }`.
+//! `{ "error": "syntax", "line": 3 }`; for `write/` the place of the family
+//! refused among those handed over, counted from 0:
+//! `{ "error": "written_alike", "family": 2 }`.
 //!
 //! # Where the cases come from
 //!
@@ -265,7 +267,10 @@ mod runner {
             writing = writing.utf8();
         }
         let families: Vec<Family> = written.families.iter().map(FamilyCase::built).collect();
-        json!({ "ok": writing.write(&families) })
+        match writing.write(&families) {
+            Ok(text) => json!({ "ok": text }),
+            Err(error) => json!({ "error": error.kind(), "family": error.family() }),
+        }
     }
 
     fn format_case(input: Json) -> Json {

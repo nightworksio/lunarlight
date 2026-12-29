@@ -1,10 +1,12 @@
 //! Families written as text.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use crate::family::{Exemplar, Family, MetricType, Part, Sample, Value};
-use crate::{Format, name, number};
+use crate::read::NAME;
+use crate::{Format, WriteError, WriteKind, name, number};
 
 /// The most characters the names and values of one exemplar's labels have
 /// together, which `OpenMetrics` sets: an exemplar with more is left out.
@@ -77,25 +79,42 @@ impl Writing {
     /// format allows. In the text format each part a type of `OpenMetrics`
     /// adds is a gauge of its own, and units and exemplars are left out, as
     /// is a moment before 1970, for which its readers refuse the whole text.
-    #[must_use]
-    pub fn write(self, families: &[Family]) -> String {
+    ///
+    /// # Errors
+    ///
+    /// [`WriteError`], with the place of the first family that Prometheus'
+    /// readers would refuse as it is written: one with no name, one written
+    /// as an earlier one is, one with a label written `__name__` or with no
+    /// name, or one with a sample of a part its type has not. A reader takes
+    /// nothing of a text with one such family, so nothing is answered, and
+    /// the program that serves it learns of it at its first scrape.
+    pub fn write(self, families: &[Family]) -> Result<String, WriteError> {
         let mut out = String::new();
-        for family in families {
-            match self.format {
-                Format::Text => self.text_family(&mut out, family),
-                Format::OpenMetrics => self.open_family(&mut out, family),
-            }
+        let mut heads = BTreeSet::new();
+        for (place, family) in families.iter().enumerate() {
+            let written = match self.format {
+                Format::Text => self.text_family(&mut out, &mut heads, family),
+                Format::OpenMetrics => self.open_family(&mut out, &mut heads, family),
+            };
+            written.map_err(|kind| WriteError::new(kind, place))?;
         }
         if self.format == Format::OpenMetrics {
             out.push_str("# EOF\n");
         }
-        out
+        Ok(out)
     }
 
     /// `family` in the text format: the samples of the type the format has,
-    /// and then those of each part it has no type for, as gauges.
-    fn text_family(self, out: &mut String, family: &Family) {
+    /// and then those of each part it has no type for, as gauges. `heads`
+    /// are the names every family before it is written under.
+    fn text_family(
+        self,
+        out: &mut String,
+        heads: &mut BTreeSet<String>,
+        family: &Family,
+    ) -> Result<(), WriteKind> {
         let name = self.metric(&family.name);
+        fits(&name, family)?;
         let word = match family.kind {
             MetricType::Counter => "counter",
             MetricType::Histogram | MetricType::GaugeHistogram => "histogram",
@@ -112,23 +131,30 @@ impl Writing {
         let has = |part| family.samples.iter().any(|sample| sample.part == part);
         let main = |sample: &&Sample| !aside.contains(&sample.part);
         if family.samples.is_empty() || family.samples.iter().any(|sample| main(&sample)) {
-            self.head(out, family, &with_suffix(&name, own), word);
+            self.head(out, heads, family, &with_suffix(&name, own), word)?;
             for sample in family.samples.iter().filter(main) {
-                self.sample(out, &name, sample);
+                self.sample(out, &name, sample)?;
             }
         }
         for part in aside {
             if has(part) {
-                self.head(out, family, &with_suffix(&name, part), "gauge");
+                self.head(out, heads, family, &with_suffix(&name, part), "gauge")?;
                 for sample in family.samples.iter().filter(|sample| sample.part == part) {
-                    self.sample(out, &name, sample);
+                    self.sample(out, &name, sample)?;
                 }
             }
         }
+        Ok(())
     }
 
-    /// `family` in `OpenMetrics`.
-    fn open_family(self, out: &mut String, family: &Family) {
+    /// `family` in `OpenMetrics`, `heads` as for
+    /// [`text_family`](Self::text_family).
+    fn open_family(
+        self,
+        out: &mut String,
+        heads: &mut BTreeSet<String>,
+        family: &Family,
+    ) -> Result<(), WriteKind> {
         let whole = self.metric(&family.name);
         let (suffix, own) = match family.kind {
             MetricType::Counter => ("_total", Part::Total),
@@ -136,7 +162,8 @@ impl Writing {
             _ => ("", Part::Value),
         };
         let name = whole.strip_suffix(suffix).unwrap_or(&whole);
-        self.head(out, family, name, family.kind.name());
+        fits(name, family)?;
+        self.head(out, heads, family, name, family.kind.name())?;
         if let Some(unit) = &family.unit
             && name
                 .strip_suffix(unit.as_str())
@@ -150,16 +177,28 @@ impl Writing {
                     part: own,
                     ..sample.clone()
                 };
-                self.sample(out, name, &sample);
+                self.sample(out, name, &sample)?;
             } else {
-                self.sample(out, name, sample);
+                self.sample(out, name, sample)?;
             }
         }
+        Ok(())
     }
 
     /// The lines that say what `family` is: its help, where it has any, and
-    /// its type, by the word the format has for it.
-    fn head(self, out: &mut String, family: &Family, name: &str, word: &str) {
+    /// its type, by the word the format has for it. A name among `heads` is
+    /// an earlier family's, and a reader takes no second `# TYPE` of it.
+    fn head(
+        self,
+        out: &mut String,
+        heads: &mut BTreeSet<String>,
+        family: &Family,
+        name: &str,
+        word: &str,
+    ) -> Result<(), WriteKind> {
+        if !heads.insert(name.to_owned()) {
+            return Err(WriteKind::WrittenAlike);
+        }
         let name = self.quoted_name(name);
         if let Some(help) = family.help.as_deref().filter(|help| !help.is_empty()) {
             let _ = write!(out, "# HELP {name} ");
@@ -167,16 +206,18 @@ impl Writing {
             out.push('\n');
         }
         let _ = writeln!(out, "# TYPE {name} {word}");
+        Ok(())
     }
 
     /// One line: `sample` of the family `base`.
-    fn sample(self, out: &mut String, base: &str, sample: &Sample) {
+    fn sample(self, out: &mut String, base: &str, sample: &Sample) -> Result<(), WriteKind> {
         let name = with_suffix(base, sample.part);
+        let labels = self.joined(&sample.labels);
+        named(&labels)?;
         let plain = name::is_metric(&name);
         if plain {
             out.push_str(&name);
         }
-        let labels = self.joined(&sample.labels);
         if !plain || !labels.is_empty() {
             out.push('{');
             if !plain {
@@ -203,16 +244,17 @@ impl Writing {
                 if let Some(exemplar) = &sample.exemplar
                     && matches!(sample.part, Part::Total | Part::Bucket)
                 {
-                    self.exemplar(out, exemplar);
+                    self.exemplar(out, exemplar)?;
                 }
             }
         }
         out.push('\n');
+        Ok(())
     }
 
     /// ` # {…} value` and the moment, where the labels are no longer than
-    /// the format allows.
-    fn exemplar(self, out: &mut String, exemplar: &Exemplar) {
+    /// the format allows. Their names are checked only where it is written.
+    fn exemplar(self, out: &mut String, exemplar: &Exemplar) -> Result<(), WriteKind> {
         let labels = self.joined(&exemplar.labels);
         let long = labels
             .iter()
@@ -220,8 +262,9 @@ impl Writing {
             .nth(MOST_EXEMPLAR_CHARS)
             .is_some();
         if long {
-            return;
+            return Ok(());
         }
+        named(&labels)?;
         out.push_str(" # {");
         self.labels(out, &labels);
         out.push_str("} ");
@@ -229,6 +272,7 @@ impl Writing {
         if let Some(at) = exemplar.at {
             let _ = write!(out, " {}", number::seconds(at));
         }
+        Ok(())
     }
 
     /// `labels` with each name as it is written, and those written alike
@@ -292,6 +336,38 @@ impl Writing {
         quote(&mut out, name);
         out
     }
+}
+
+/// Refuses `family`, whose name is written `name`, where no reader takes it
+/// whatever its samples' labels: it has no name, or a sample of a part its
+/// type has not. A part is judged as `OpenMetrics` has it, since the text
+/// format writes each part it has no type for as a gauge of its own.
+fn fits(name: &str, family: &Family) -> Result<(), WriteKind> {
+    if name.is_empty() {
+        return Err(WriteKind::EmptyName);
+    }
+    let foreign = family
+        .samples
+        .iter()
+        .any(|sample| !sample.part.is_of(family.kind, Format::OpenMetrics));
+    if foreign {
+        return Err(WriteKind::ForeignPart);
+    }
+    Ok(())
+}
+
+/// Refuses `labels`, each name as it is written, where a reader takes one
+/// of their names for none: one that is empty, or `__name__`, which holds
+/// the metric's own name.
+fn named(labels: &[(Cow<'_, str>, Cow<'_, str>)]) -> Result<(), WriteKind> {
+    for (name, _) in labels {
+        match &**name {
+            "" => return Err(WriteKind::EmptyLabel),
+            NAME => return Err(WriteKind::NameLabel),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// `name` with the suffix of `part`, unless a counter's has it already.

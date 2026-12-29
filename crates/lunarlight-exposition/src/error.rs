@@ -1,4 +1,4 @@
-//! Why a text of metrics is not read.
+//! Why a text of metrics is not read, and why families are not written.
 
 use lunarlight_lines::{Ends, Reason, Refusal};
 use lunarlight_said::Message;
@@ -131,6 +131,103 @@ impl Kind {
 
 lunarlight_said::says!(Kind);
 
+/// Why families are not written, and which. Each is a family Prometheus'
+/// readers refuse, and one refused family makes them take nothing of the
+/// whole text, so the program that serves it learns at the first scrape of
+/// a test, and not from a server that stopped reading it.
+///
+/// It holds no name and no label: a label may hold anything the program
+/// wrote, and an error is the thing most often printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WriteError {
+    kind: WriteKind,
+    family: usize,
+}
+
+impl WriteError {
+    pub(crate) const fn new(kind: WriteKind, family: usize) -> Self {
+        Self { kind, family }
+    }
+
+    /// What is wrong with the family.
+    #[must_use]
+    pub const fn reason(self) -> WriteKind {
+        self.kind
+    }
+
+    /// The kind's name, as [`WriteKind::name`] gives it.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The family's place in the slice handed to
+    /// [`Writing::write`](crate::Writing::write), counted from 0 as the
+    /// slice is.
+    #[must_use]
+    pub const fn family(self) -> usize {
+        self.family
+    }
+
+    fn message(&self) -> Message<'_> {
+        messages::in_family(self.family, &self.kind)
+    }
+}
+
+lunarlight_said::says!(WriteError);
+
+impl std::error::Error for WriteError {}
+
+/// What is wrong with a family that is not written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum WriteKind {
+    /// Its name, as the format writes it, is empty: no reader takes a
+    /// metric with no name, and in `OpenMetrics` a counter named `_total`
+    /// or an info named `_info` has none once its suffix is taken off.
+    EmptyName,
+    /// A label of a sample or an exemplar is written `__name__`, the label
+    /// Prometheus holds a metric's name in, which a reader refuses beside
+    /// the name.
+    NameLabel,
+    /// The family's name is written as an earlier family's, as `a.b` and
+    /// `a_b` both are `a_b`: a reader refuses a second `# TYPE` of one
+    /// name.
+    WrittenAlike,
+    /// A label of a sample or an exemplar has no name.
+    EmptyLabel,
+    /// A sample is a [`Part`](crate::Part) the family's type does not
+    /// have, such as a bucket of a gauge.
+    ForeignPart,
+}
+
+impl WriteKind {
+    /// The kind's name, in `snake_case`: what a caller matches on, whatever
+    /// the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::EmptyName => "empty_name",
+            Self::NameLabel => "name_label",
+            Self::WrittenAlike => "written_alike",
+            Self::EmptyLabel => "empty_label",
+            Self::ForeignPart => "foreign_part",
+        }
+    }
+
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::EmptyName => messages::write_kind_empty_name(),
+            Self::NameLabel => messages::write_kind_name_label(),
+            Self::WrittenAlike => messages::write_kind_written_alike(),
+            Self::EmptyLabel => messages::write_kind_empty_label(),
+            Self::ForeignPart => messages::write_kind_foreign_part(),
+        }
+    }
+}
+
+lunarlight_said::says!(WriteKind);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,6 +299,44 @@ mod tests {
             assert_eq!(
                 lunarlight_said::Says::said(&kind).id(),
                 format!("exposition.kind.{name}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_family_not_written_names_its_kind_and_its_place() {
+        let kinds = [
+            (WriteKind::EmptyName, "empty_name", "the family has no name"),
+            (
+                WriteKind::NameLabel,
+                "name_label",
+                "a label is written __name__, which holds the metric's name",
+            ),
+            (
+                WriteKind::WrittenAlike,
+                "written_alike",
+                "the family's name is written as an earlier family's",
+            ),
+            (WriteKind::EmptyLabel, "empty_label", "a label has no name"),
+            (
+                WriteKind::ForeignPart,
+                "foreign_part",
+                "a sample is a part the family's type does not have",
+            ),
+        ];
+        for (kind, name, sentence) in kinds {
+            let error = WriteError::new(kind, 3);
+            assert_eq!((error.reason(), error.family()), (kind, 3));
+            assert_eq!((error.kind(), kind.name()), (name, name));
+            assert_eq!(kind.to_string(), sentence);
+            assert_eq!(error.to_string(), format!("family 3: {sentence}"));
+            assert_eq!(
+                lunarlight_said::Says::said(&kind).id(),
+                format!("exposition.write_kind.{name}")
+            );
+            assert_eq!(
+                lunarlight_said::Says::said(&error).id(),
+                "exposition.in_family"
             );
         }
     }
