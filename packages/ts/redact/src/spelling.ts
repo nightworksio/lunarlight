@@ -7,8 +7,10 @@
 // beside the value.
 //
 // Where the wasm module is in use, the module spells a value, unless it holds half of a pair of
-// surrogates.
+// surrogates: the module reads a text as UTF-8, where such a half is U+FFFD, so the package's own
+// code writes it as it is where a spelling keeps it.
 
+import { isWellFormed } from '@nightworksio/lunarlight-bytes';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
@@ -35,7 +37,9 @@ export { SPELLINGS } from './spelled.ts';
  * @throws TypeError for a spelling there is not.
  */
 export function spelled(value: string, spelling: Spelling): string {
-    return (wellFormed(value) ? spelledBy(value, spelling) : undefined) ?? written(value, spelling);
+    return (
+        (isWellFormed(value) ? spelledBy(value, spelling) : undefined) ?? written(value, spelling)
+    );
 }
 
 /**
@@ -68,15 +72,7 @@ export function spellingsInEitherCase(secret: Secret): Secret[] {
 function each(secret: Secret, eitherCase: boolean): Secret[] {
     const value = secret.expose();
     const spelled =
-        (wellFormed(value) ? spellingsBy(value, eitherCase) : undefined) ??
+        (isWellFormed(value) ? spellingsBy(value, eitherCase) : undefined) ??
         (isBlank(value) ? [] : texts(value, eitherCase));
     return spelled.map((text) => secret.derived(text));
-}
-
-/**
- * Whether `value` holds no half of a pair of surrogates. The module reads a text as UTF-8, where
- * such a half is U+FFFD, and the package's own code writes it as it is where a spelling keeps it.
- */
-function wellFormed(value: string): boolean {
-    return !/\p{Cs}/u.test(value);
 }

@@ -7,7 +7,7 @@
 // moment. The same holds inside a string that holds JSON, which a service writes where it stores a
 // document of its own.
 
-import { JSON_DEPTH } from '@nightworksio/lunarlight-bytes';
+import { JSON_DEPTH, isWellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { Comparison } from './comparison.ts';
 import { type Compares, alikeOf } from './wasm.ts';
@@ -132,7 +132,7 @@ export class Difference {
  */
 function plain(value: unknown, room: number): boolean {
     if (typeof value === 'string') {
-        return !/\p{Cs}/u.test(value);
+        return isWellFormed(value);
     }
     if (typeof value === 'number') {
         return Number.isFinite(value);

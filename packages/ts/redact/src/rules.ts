@@ -1,6 +1,6 @@
 // Where in a text the rules match, and writing it without what they matched.
 
-import { debugQuoted, joined, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, isWellFormed, joined, same, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import {
     type Open,
@@ -1255,7 +1255,7 @@ function standsAlone(marker: string): boolean {
     const bytes = utf8(marker);
     return (
         bytes.length >= SHORTEST_MARKER &&
-        !/\p{Surrogate}/u.test(marker) &&
+        isWellFormed(marker) &&
         !isBlank(marker) &&
         !/[\n\r]/.test(marker) &&
         !beginsWithin(bytes, bytes)
