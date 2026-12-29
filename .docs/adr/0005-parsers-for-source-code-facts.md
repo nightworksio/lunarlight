@@ -25,7 +25,7 @@ not.
 | Mago, `mago-syntax` 1.29.0 | its dependencies build | refuses it: two `strum`, three `syn`, `notify` under CC0-1.0, and `paste`, which is unmaintained |
 | `tree-sitter` 0.27.2, for PHP and TypeScript | do not build: the C sources need a compiler for wasm and a C library | accepts it |
 | `php-rs-parser` 0.30.1 | build | accepts it |
-| oxc, `oxc_parser` 0.162.0 | build | accepts it, with exceptions for a second `syn` and a second `phf` |
+| oxc, `oxc_parser` 0.163.0 | build | accepts it, with exceptions for a second `syn` and a second `phf` |
 | `swc_ecma_parser` 48.1.1 | not built | would need the same exception: it is on the same `phf` macros as oxc |
 | `biome_js_parser` 0.7.3 | not built | refuses it: eight duplicates and a licence |
 | `syn` 3 | build | accepts it |
@@ -57,6 +57,9 @@ not.
 
 5. **The versions are pinned exactly.** The component hands a caller the
    parser's tree, so another version of the parser is another type to them.
+   `syn` and `proc-macro2` are held to their major version alone: they are
+   beneath `serde`'s derive, and the graph takes one of each, so a minor
+   release of them adds and breaks nothing a caller is handed.
 
 6. **The component bounds the depth, not the parser.** Each parser calls itself
    once for each level of a source. `php-rs-parser` stops at a depth that can
