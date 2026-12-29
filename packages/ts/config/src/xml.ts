@@ -416,5 +416,5 @@ export function nested(
         opens += open;
         size += utf8(open).length;
     }
-    return opens + leaf + closes.reverse().join('');
+    return opens + leaf + closes.toReversed().join('');
 }

@@ -398,12 +398,7 @@ export class Edit {
         const listed = entries.every(([key], index) => key === String(index));
         const keyOf = (key: string | undefined): string | undefined => (listed ? undefined : key);
         if (!place.lined) {
-            // An array on one line is written with no indentation, so its place is the one it is
-            // in, and it is no longer than the value.
-            for (const [index, [key, held]] of entries.entries()) {
-                out.text += `${index > 0 ? ', ' : ''}${this.#keyed(keyOf(key), 0, undefined)}`;
-                this.#write(held, place, out);
-            }
+            this.#writeLine(entries, keyOf, place, out);
             out.text += close;
             return;
         }
@@ -411,14 +406,7 @@ export class Edit {
         out.text += end;
         const inner: Place = { ...place, indent: `${place.indent}${this.#style.unit}` };
         const width = chars(inner.indent);
-        let column: number | undefined;
-        if (place.aligned) {
-            const widths = entries.flatMap(([key]) => {
-                const shown = keyOf(key);
-                return shown === undefined ? [] : [chars(this.#key(shown, this.#style.quote))];
-            });
-            column = width + Math.max(0, ...widths) + 1;
-        }
+        const column = place.aligned ? this.#column(entries, keyOf, width) : undefined;
         for (const [index, [key, held]] of entries.entries()) {
             if (out.text.length > this.#most) {
                 return;
@@ -429,6 +417,39 @@ export class Edit {
             out.text += `${comma}${end}`;
         }
         out.text += `${place.indent}${close}`;
+    }
+
+    /**
+     * The `entries` of an array on one line written at `place` onto `out`, each after the one before
+     * it. An array on one line is written with no indentation, so its place is the one it is in, and
+     * it is no longer than the value.
+     */
+    #writeLine(
+        entries: readonly [string | undefined, PhpValue][],
+        keyOf: (key: string | undefined) => string | undefined,
+        place: Place,
+        out: { text: string },
+    ): void {
+        for (const [index, [key, held]] of entries.entries()) {
+            out.text += `${index > 0 ? ', ' : ''}${this.#keyed(keyOf(key), 0, undefined)}`;
+            this.#write(held, place, out);
+        }
+    }
+
+    /**
+     * The column the values of an aligned array's `entries` start at: one past the widest key
+     * `keyOf` shows, the keys starting at `width`.
+     */
+    #column(
+        entries: readonly [string | undefined, PhpValue][],
+        keyOf: (key: string | undefined) => string | undefined,
+        width: number,
+    ): number {
+        const widths = entries.flatMap(([key]) => {
+            const shown = keyOf(key);
+            return shown === undefined ? [] : [chars(this.#key(shown, this.#style.quote))];
+        });
+        return width + Math.max(0, ...widths) + 1;
     }
 
     /** The text with the key `key` and `value` added to `array` at `index` among its elements. */
