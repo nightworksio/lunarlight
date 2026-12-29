@@ -7,11 +7,6 @@ use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
-/// CSV is a table written as text: a row on each line, its cells split by commas.
-pub(crate) const fn kind_too_large() -> Message<'static> {
-    Message::plain("csv.kind.too_large", "the file is larger than is read")
-}
-
 /// CSV is a table written as text: a row on each line, its cells split by commas. An encoding is a way to write characters as bytes.
 pub(crate) const fn kind_not_text() -> Message<'static> {
     Message::plain("csv.kind.not_text", "a byte is not text in an encoding that is read")

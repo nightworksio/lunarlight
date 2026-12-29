@@ -3,10 +3,6 @@
 
 # What is wrong, without where or how much.
 
-[kind.too_large]
-note = "CSV is a table written as text: a row on each line, its cells split by commas."
-message = "the file is larger than is read"
-
 [kind.not_text]
 note = "CSV is a table written as text: a row on each line, its cells split by commas. An encoding is a way to write characters as bytes."
 message = "a byte is not text in an encoding that is read"
