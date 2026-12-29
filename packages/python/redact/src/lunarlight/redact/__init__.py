@@ -430,7 +430,7 @@ class Redactor:
     def taken(self, text: str) -> list[Secret]:
         """What :meth:`text` takes out of ``text``: what each marker it writes
         stands for, in their order, each held as a secret."""
-        return list(map(Secret, json.loads(self._native.taken(whole(text)))))
+        return list(map(Secret, self._native.taken(whole(text))))
 
     def scan(self, text: str) -> list[Sighting]:
         """Every secret the rules find in ``text``, in the order they stand:
@@ -776,15 +776,31 @@ def spelled(value: str, spelling: str) -> str:
 
 
 def spellings(secret: Secret) -> list[Secret]:
-    """``secret`` in every spelling, each text once, each a secret of the
-    same name to hand a redactor, bound to the hosts ``secret`` is bound to.
-    A blank value has none."""
-    return list(map(secret.derived, json.loads(native.redact_spellings(secret.expose(), False))))
+    """``secret`` in every spelling, each text once, each a secret made from
+    it to hand a redactor: of the same name, bound to the same hosts and
+    expiring when it does. A blank value has none."""
+    return _spelled_from(secret, either_case=False)
 
 
 def spellings_in_either_case(secret: Secret) -> list[Secret]:
     """:func:`spellings`, each also in lower case and in upper case."""
-    return list(map(secret.derived, json.loads(native.redact_spellings(secret.expose(), True))))
+    return _spelled_from(secret, either_case=True)
+
+
+def _spelled_from(secret: Secret, *, either_case: bool) -> list[Secret]:
+    """Each spelling of ``secret`` the engine writes, which hands each back as
+    a text of its own, made from ``secret`` so it goes where ``secret`` may,
+    for as long as it may."""
+    texts = native.redact_spellings(secret.expose(), either_case, secret.name)
+    return [_made_from(secret, text) for text in texts]
+
+
+def _made_from(secret: Secret, value: str) -> Secret:
+    """A secret of ``value`` made from ``secret``: its name, its hosts and
+    when it expires."""
+    made = secret.derived(value)
+    expires = secret.expires
+    return made if expires is None else made.with_expires(expires)
 
 
 def is_reference(name: str | bytes) -> bool:
