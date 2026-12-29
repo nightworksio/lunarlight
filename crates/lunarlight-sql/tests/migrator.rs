@@ -118,10 +118,7 @@ mod migrator {
     fn applied(migrations: &[(i64, &str)]) -> Vec<Applied> {
         migrations
             .iter()
-            .map(|(version, name)| Applied {
-                version: *version,
-                name: (*name).to_owned(),
-            })
+            .map(|(version, name)| Applied::new(*version, *name))
             .collect()
     }
 
@@ -173,10 +170,7 @@ mod migrator {
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
         assert_eq!(
             runner.run(&list(&[NOTES])).await,
-            Ok(Migrated {
-                ran: applied(&[(1, "notes")]),
-                lapses: 0
-            })
+            Ok(Migrated::new(applied(&[(1, "notes")]), 0))
         );
         assert_eq!(tables(&sqlite).await, ["notes"]);
         let all = list(&[NOTES, TAGS, LINKS]);
