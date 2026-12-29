@@ -4,13 +4,7 @@
 bytes. It is published because they depend on it, and it promises nothing to
 anyone else: its exports change with them, without notice.
 
-Those packages are `@nightworksio/lunarlight-` followed by each of these:
-
-- `activitypub`, `backoff`, `cassette`, `cbor`, `ci`, `cloudevents`, `codegen`,
-  `config`, `crawl`, `crypto`, `crypto-rustcrypto`, `csv`, `doctor`, `forge`, `gateway`, `http`,
-  `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `merge`, `messageformat`, `named`,
-  `oauth`, `problem`, `redact`, `said`, `schedule`, `secret`, `sse`, `statement`, `token`,
-  `units`, `version`, `webauthn`, `webhook`, `webpush` and `yaml`.
+Those packages are each one that lists it among its dependencies.
 
 It holds the one copy of the helpers those packages share, each answering as
 the Rust crates do:
