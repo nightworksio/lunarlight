@@ -203,6 +203,15 @@ namespace Lunarlight\Glob {
         {
         }
 
+        /**
+         * Whether `?` stands for any one character of a segment, or for itself: a glob over addresses,
+         * in which `?` begins a query, or of a format whose one wildcard is `*` has no such wildcard.
+         * On by default.
+         */
+        public function questions(bool $questions): self
+        {
+        }
+
         /** Whether a `\` takes the character after it as itself. Off by default. */
         public function escapes(bool $escapes): self
         {
@@ -235,6 +244,15 @@ namespace Lunarlight\Glob {
 
         /** Whether the whole of `path` matches. A confined glob matches no path that leaves its root. */
         public function matches(string $path): bool
+        {
+        }
+
+        /**
+         * Whether a path that begins with `beginning`, or is it, could match. A walk of a directory asks
+         * it of each directory with a `/` after it, and passes over one that leads to no path the glob
+         * matches. It errs towards saying that one could.
+         */
+        public function couldMatch(string $beginning): bool
         {
         }
 

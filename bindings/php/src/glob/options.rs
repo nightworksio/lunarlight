@@ -142,6 +142,13 @@ impl Options {
         Self(self.0.classes(classes))
     }
 
+    /// Whether `?` stands for any one character of a segment, or for
+    /// itself: a glob over addresses, in which `?` begins a query, or of a
+    /// format whose one wildcard is `*` has no such wildcard. On by default.
+    pub fn questions(&self, questions: bool) -> Self {
+        Self(self.0.questions(questions))
+    }
+
     /// Whether a `\` takes the character after it as itself. Off by
     /// default.
     pub fn escapes(&self, escapes: bool) -> Self {

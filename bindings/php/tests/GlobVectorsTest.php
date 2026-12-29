@@ -32,6 +32,7 @@ final class GlobVectorsTest extends VectorsTestCase
 
         try {
             return ['ok' => match ($kind) {
+                'begins' => self::begun($input->texts('texts'), self::glob($input, $input->text('glob'))),
                 'match' => self::matched($input->texts('paths'), self::glob($input, $input->text('glob'))),
                 'characters' => self::glob($input, $input->text('glob'))->literalCharacters(),
                 'overlap' => self::overlap($input),
@@ -57,6 +58,7 @@ final class GlobVectorsTest extends VectorsTestCase
             ->deep(self::flag($input, 'deep') ?? true)
             ->confined(self::flag($input, 'confined') ?? false)
             ->classes(self::flag($input, 'classes') ?? false)
+            ->questions(self::flag($input, 'questions') ?? true)
             ->escapes(self::flag($input, 'escapes') ?? false)
             ->segments(self::flag($input, 'segments') ?? true)
             ->strict(self::flag($input, 'strict') ?? false)
@@ -76,6 +78,17 @@ final class GlobVectorsTest extends VectorsTestCase
     private static function number(Input $input, string $name): ?int
     {
         return $input->has($name) ? $input->number($name) : null;
+    }
+
+    /**
+     * Those of `texts` a path the glob matches could begin with.
+     *
+     * @param list<string> $texts
+     * @return list<string>
+     */
+    private static function begun(array $texts, Glob $glob): array
+    {
+        return array_values(array_filter($texts, $glob->couldMatch(...)));
     }
 
     /**

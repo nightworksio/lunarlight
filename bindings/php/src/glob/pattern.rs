@@ -46,6 +46,14 @@ impl Glob {
         self.0.matches(path)
     }
 
+    /// Whether a path that begins with `beginning`, or is it, could match.
+    /// A walk of a directory asks it of each directory with a `/` after it,
+    /// and passes over one that leads to no path the glob matches. It errs
+    /// towards saying that one could.
+    pub fn could_match(&self, beginning: &str) -> bool {
+        self.0.could_match(beginning)
+    }
+
     /// What each wildcard took of `path`, where the whole of it matches,
     /// each, the first first, taking as little as the rest of the glob
     /// lets it; or `null`. Where `accepts` is given, each named slot takes
