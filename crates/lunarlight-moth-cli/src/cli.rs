@@ -12,7 +12,7 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Hold, Level, Runs, Unheld, host_line};
+use lunarlight_moth::{App, Hold, Level, Runs, Then, Unheld, host_line};
 #[cfg(feature = "queue")]
 use lunarlight_moth_queue::AppQueues as _;
 #[cfg(feature = "sql")]
@@ -450,8 +450,10 @@ fn jobs<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, clock: &dyn Clock) -
 }
 
 /// `app` started, and the job `matches` name run once, for the instant
-/// they give or for `clock`'s now. Its queues and its workflows are the
-/// serving program's to run, so nothing is said of a command's leaving them.
+/// they give or for `clock`'s now, and then the work it keeps for after,
+/// as the process stops once it is done. Its queues and its workflows are
+/// the serving program's to run, so nothing is said of a command's leaving
+/// them.
 fn job<C: Send + Sync + 'static, K: Hold>(
     app: App<C, K>,
     matches: &ArgMatches,
@@ -470,14 +472,16 @@ fn job<C: Send + Sync + 'static, K: Hold>(
     };
     let ran = async move {
         let app = app.start(Runs::everything()).await?;
-        app.fire(&name, due?).await?;
+        let fired = app.fire(&name, due?).await;
+        afterwards(&app).await;
+        fired?;
         Ok::<_, Fault>(format!("the job `{name}` ran"))
     };
     said(ran, redactor)
 }
 
 /// `app` started, and its command's `run` handed its context and
-/// `matches`.
+/// `matches`, and then the work it keeps for after.
 fn owned<C: Send + Sync + 'static, K: Hold>(
     app: App<C, K>,
     run: Running<C>,
@@ -486,9 +490,20 @@ fn owned<C: Send + Sync + 'static, K: Hold>(
 ) -> Boxed<'static, Outcome> {
     let ran = async move {
         let app = app.start(Runs::everything()).await?;
-        run(Arc::clone(app.context()), matches).await
+        let ran = run(Arc::clone(app.context()), matches).await;
+        afterwards(&app).await;
+        ran
     };
     said(ran, redactor)
+}
+
+/// The work `app` keeps for after it has answered, done now, whether what
+/// came before passed or failed: a span or a mail a command kept is sent
+/// before the process ends.
+async fn afterwards<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>) {
+    if let Some(after) = app.afterwards(Then::Stops) {
+        after.await;
+    }
 }
 
 /// What `work` came to: its answer on the standard output, or why it

@@ -196,6 +196,48 @@ fn a_job_runs_once_on_the_application_started_for_the_instant_given() {
     assert_eq!(kept.notes(), ["started", "nightly 1797303600"]);
 }
 
+/// Work kept for after an answer, which notes it was done.
+struct Afterwards(Context);
+
+impl lunarlight_moth::After for Afterwards {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        let kept = Arc::clone(&self.0);
+        Some(Box::pin(async move { kept.note(format!("after {then:?}")) }))
+    }
+}
+
+#[test]
+fn a_job_and_a_command_do_the_work_kept_for_after_before_the_process_ends() {
+    let kept = Context::default();
+    let ran = run(cli(app_after(&kept)), &["job", "nightly"]);
+    assert_eq!(ran.code(), 0, "{}", ran.err());
+    let nightly = format!("nightly {NOW}");
+    assert_eq!(kept.notes(), ["started", nightly.as_str(), "after Stops"]);
+    let failing = Context::default();
+    let app = App::new(Arc::clone(&failing))
+        .after(Afterwards(Arc::clone(&failing)))
+        .schedule("nightly", utc(NIGHTLY), |_, _| async {
+            Err::<(), _>(io::Error::other("no disk left"))
+        })
+        .unwrap();
+    assert_eq!(run(cli(app), &["job", "nightly"]).code(), 1);
+    assert_eq!(failing.notes(), ["after Stops"]);
+    let commanded = Context::default();
+    let cli = cli(app_after(&commanded))
+        .command(seed(), |context: Arc<Context>, _| async move {
+            context.note("seeded");
+            Ok::<_, io::Error>(String::new())
+        })
+        .unwrap();
+    assert_eq!(run(cli, &["seed"]).code(), 0);
+    assert_eq!(commanded.notes(), ["started", "seeded", "after Stops"]);
+}
+
+/// The application over `kept`, with work kept for after.
+fn app_after(kept: &Context) -> App<Context> {
+    app(kept).after(Afterwards(Arc::clone(kept)))
+}
+
 #[test]
 fn a_job_runs_for_the_clock_s_now_where_no_instant_is_given() {
     let kept = Context::default();
