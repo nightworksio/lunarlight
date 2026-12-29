@@ -125,11 +125,12 @@ fn undone(what: Sentence<'static>, todo: Sentence<'static>) -> [Sentence<'static
 /// `problem`, its document holding each of `members` beside its own. A
 /// member the problem does not take, as one longer than it holds, is left
 /// out: the refusal is answered all the same.
-fn membered(problem: Problem, members: &[(&'static str, String)]) -> Problem {
-    members.iter().fold(problem, |problem, (name, value)| {
-        let with = problem.clone().with_member(name, value);
-        with.unwrap_or(problem)
-    })
+fn membered(mut problem: Problem, members: &[(&'static str, String)]) -> Problem {
+    for (name, value) in members {
+        // A member it does not take leaves it as it was.
+        let _ = problem.try_member(name, value);
+    }
+    problem
 }
 
 impl Refusal {
