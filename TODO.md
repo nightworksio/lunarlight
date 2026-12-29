@@ -34,9 +34,9 @@ repository (AGENTS.md).
 ## Before a push
 
 Pre-push checks: review the batch and fix every finding, then
-`just ci`, vectors-touched and `commits.sh` against origin/main, gitleaks
-over the range, the PHP width check where PHP changed, and no CI run in
-progress. Build only in Lunarlight's own targets, and nothing below
+`just before-push` (which runs vectors-touched, gitleaks over the range
+and the PHP width check in `smoke`, and builds each commit), and no CI run
+in progress. Build only in Lunarlight's own targets, and nothing below
 12 GiB free.
 
 Sonar: our check fails on any open issue and where SonarCloud's quality

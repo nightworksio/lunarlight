@@ -31,6 +31,16 @@ default:
 # Everything CI's gate holds but those, stopping at the first failure.
 ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secrets flags vectors
 
+# Every commit after BASE builds on its own, as CI's `commits` job asks.
+commits BASE='origin/main':
+    .github/scripts/commits.sh '{{BASE}}'
+
+# What a batch passes before it is pushed, once it is reviewed: the gate,
+# and each of its commits built.
+before-push BASE='origin/main':
+    just ci
+    just commits '{{BASE}}'
+
 # What can be checked in seconds and without a build, before every push:
 # formatting, spelling, the Markdown, the line cap and the paragraph cap,
 # the runners' lists of vectors, gitleaks over the commits after BASE, the
@@ -89,14 +99,16 @@ clippy:
 # `preserve_order` on, which keeps an object's keys in the order they came
 # in, so its suite runs a second time with that feature.
 
-# The suite, the architecture tests among it. markdown's runs a second
-# time with HTML alone, which its `html` feature promises reads without the
-# parser.
+# The suite, the architecture tests among it, and those again by name, so
+# a filter that ever left them out of the suite fails here. markdown's runs
+# a second time with HTML alone, which its `html` feature promises reads
+# without the parser.
 test:
     cargo nextest run --workspace --all-features --locked --profile ci
     cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
     cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
     cargo test --doc --workspace --all-features --locked
+    cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
 
 # The architecture tests alone: layering, runtimes, sources, vector format.
 arch:
