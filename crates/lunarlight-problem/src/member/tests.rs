@@ -1,5 +1,25 @@
 use super::*;
 
+impl Members {
+    /// These, with the member `name` of `value` added, for a test that
+    /// chains them.
+    fn with(mut self, name: &str, value: &str) -> Result<Self, MemberError> {
+        self.add(name, value)?;
+        Ok(self)
+    }
+}
+
+#[test]
+fn a_refused_member_leaves_the_members_as_they_were() {
+    let mut held = Members::default().with("errors", "1").unwrap();
+    for (name, value) in [("errors", "2"), ("1st", "1"), ("type", "1"), ("json", "{")] {
+        assert!(held.add(name, value).is_err(), "{name}");
+        assert_eq!(held.each().collect::<Vec<_>>(), [("errors", "1")]);
+    }
+    assert_eq!(held.add("fields", "[]"), Ok(()));
+    assert_eq!(held.each().count(), 2);
+}
+
 /// The kind of the refusal of the member `name` of `value` by `held`.
 fn refused(held: Members, name: &str, value: &str) -> &'static str {
     held.with(name, value).unwrap_err().kind()

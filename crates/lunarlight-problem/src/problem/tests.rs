@@ -280,6 +280,33 @@ fn a_member_a_problem_does_not_take_is_refused_by_its_reason() {
 }
 
 #[test]
+fn a_member_refused_in_place_leaves_the_problem_as_it_was() {
+    let mut problem = a_problem();
+    assert_eq!(
+        problem.try_member("errors", "{"),
+        Err(crate::MemberError::Json)
+    );
+    assert_eq!(problem, a_problem());
+    assert_eq!(problem.try_member("errors", "[1]"), Ok(()));
+    let taken = problem.clone();
+    assert_eq!(
+        problem.try_member("errors", "[2]"),
+        Err(crate::MemberError::Repeated)
+    );
+    assert_eq!(problem, taken);
+    assert_eq!(problem.try_member("cut", "false"), Ok(()));
+    let members: Vec<(&str, &str)> = problem.members().collect();
+    assert_eq!(members, [("errors", "[1]"), ("cut", "false")]);
+    assert_eq!(
+        problem,
+        a_problem()
+            .with_member("errors", "[1]")
+            .and_then(|problem| problem.with_member("cut", "false"))
+            .unwrap()
+    );
+}
+
+#[test]
 fn each_of_the_three_texts_has_its_credential_withheld() {
     let said = "the relay answered: Authorization: Bearer hunter2-hunter2";
     let problem = Problem::new(ACME_E0001, said, said, said);
