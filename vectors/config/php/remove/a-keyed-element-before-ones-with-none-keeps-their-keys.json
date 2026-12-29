@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/a-keyed-element-before-ones-with-none-keeps-their-keys",
+  "input": {
+    "text": "<?php\n\nreturn [5 => 'a', 'b', 9 => 'c', 'd'];\n",
+    "path": [
+      "5"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [6 => 'b', 9 => 'c', 'd'];\n"
+  }
+}
