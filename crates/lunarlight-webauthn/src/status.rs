@@ -46,8 +46,7 @@ impl StatusList {
         if json.len() > MOST_CONFIGURATION_BYTES {
             return Err(Kind::StatusList.into());
         }
-        let value: Value =
-            serde_json::from_slice(json).map_err(|_| Error::new(Kind::StatusList))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::StatusList)?;
         Self::of(&value)
     }
 

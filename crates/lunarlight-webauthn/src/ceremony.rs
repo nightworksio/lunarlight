@@ -200,7 +200,7 @@ impl Ceremony {
         if json.len() > MOST_CEREMONY_BYTES {
             return None;
         }
-        let value: Value = serde_json::from_slice(json).ok()?;
+        let value: Value = crate::encoding::json(json)?;
         let members = value.as_object()?;
         let challenge = decode_base64url(members.get("challenge")?.as_str()?)?;
         let issued = members

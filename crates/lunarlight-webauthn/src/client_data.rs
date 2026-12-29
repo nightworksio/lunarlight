@@ -34,8 +34,7 @@ impl RelyingParty {
         if bytes.len() > MOST_CLIENT_DATA_BYTES {
             return Err(Kind::ClientData.into());
         }
-        let value: Value =
-            serde_json::from_slice(bytes).map_err(|_| Error::new(Kind::ClientData))?;
+        let value: Value = crate::encoding::json(bytes).ok_or(Kind::ClientData)?;
         let members = value.as_object().ok_or(Kind::ClientData)?;
         let text = |name: &str| {
             members

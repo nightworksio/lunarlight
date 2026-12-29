@@ -483,7 +483,7 @@ impl Models {
         if json.len() > MOST_CONFIGURATION_BYTES {
             return Err(Kind::Models.into());
         }
-        let value: Value = serde_json::from_slice(json).map_err(|_| Error::new(Kind::Models))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::Models)?;
         Self::of(&value)
     }
 

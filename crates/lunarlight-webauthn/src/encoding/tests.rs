@@ -17,3 +17,26 @@ fn an_aaguid_is_written_as_a_uuid_in_lower_case() {
         assert_eq!(from_uuid(text), None, "{text}");
     }
 }
+
+/// JSON is read as a stranger's text: a name written twice is refused at
+/// any depth and however it is escaped, and so is what is no UTF-8 or no
+/// JSON, and a byte order mark.
+#[test]
+fn json_names_each_member_once() {
+    assert_eq!(
+        json(br#"{"type":"webauthn.get","origin":"https://a.example"}"#),
+        Some(serde_json::json!({"type": "webauthn.get", "origin": "https://a.example"}))
+    );
+    let refused: [&[u8]; 7] = [
+        br#"{"origin":"https://evil.example","origin":"https://a.example"}"#,
+        br#"{"origin":"https://evil.example","\u006frigin":"https://a.example"}"#,
+        br#"{"a":[{"b":1,"b":1}]}"#,
+        b"{\"a\":\"\xff\"}",
+        b"\xef\xbb\xbf{}",
+        b"{",
+        b"",
+    ];
+    for bytes in refused {
+        assert_eq!(json(bytes), None, "{bytes:?}");
+    }
+}

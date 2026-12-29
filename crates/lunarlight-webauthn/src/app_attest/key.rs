@@ -114,7 +114,7 @@ impl AppKey {
         if json.len() > MOST_RECORD_BYTES {
             return Err(Kind::AppKey.into());
         }
-        let value: Value = serde_json::from_slice(json).map_err(|_| Error::new(Kind::AppKey))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::AppKey)?;
         let members = value.as_object().ok_or(Kind::AppKey)?;
         read(members).ok_or_else(|| Kind::AppKey.into())
     }
