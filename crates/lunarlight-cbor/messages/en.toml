@@ -58,9 +58,3 @@ message = "a map's key is written twice"
 [trailing]
 note = "An item is one value of CBOR, and the bytes hold one alone."
 message = "something follows the item"
-
-[at]
-note = "What is one of the messages above, and the byte where in what was read it is, counted from 0."
-message = "{$what}, at byte {$at :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
