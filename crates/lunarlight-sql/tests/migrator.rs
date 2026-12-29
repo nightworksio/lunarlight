@@ -13,8 +13,8 @@ mod migrator {
 
     use lunarlight_clock::Timer;
     use lunarlight_sql::{
-        Applied, Database, Ddl, Migrated, Migration, MigrationError, Migrations, Migrator, Repair,
-        SetError, Sql, migrations,
+        Applied, Database, Ddl, Kept, Migrated, Migration, MigrationError, Migrations, Migrator,
+        Repair, SetError, Sql, migrations,
     };
     use lunarlight_store::{Kv as _, Leases, SqlKv, Statement, StoreError, Taken};
     use lunarlight_store_sqlite::Sqlite;
@@ -509,7 +509,7 @@ mod migrator {
         let MigrationError::Failed {
             version: 2,
             ref name,
-            rolled_back: true,
+            kept: Kept::Nothing,
             ..
         } = failed
         else {
@@ -541,7 +541,7 @@ mod migrator {
                 failed,
                 MigrationError::Failed {
                     version: 2,
-                    rolled_back: false,
+                    kept: Kept::Begun,
                     ..
                 }
             ),

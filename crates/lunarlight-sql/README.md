@@ -174,6 +174,8 @@ UPDATE lunarlight_migrations SET history = 'lunarlight-sql'
 
 A migration that fails is rolled back with its record where the
 database rolls back a change of its layout, as Postgres and SQLite do.
+The error's `Kept` says what is known of it: nothing was kept, it is
+begun, or, where the record could not be read after, it is not known.
 
 A runner told that its database keeps such a change, by `Ddl::Kept`,
 records a migration as begun before it runs it, and one that fails

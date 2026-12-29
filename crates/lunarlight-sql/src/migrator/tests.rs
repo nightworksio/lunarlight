@@ -372,7 +372,7 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
             MigrationError::Failed {
                 version,
                 name: name.clone(),
-                rolled_back: true,
+                kept: Kept::Nothing,
                 error: Box::new(away.clone()),
                 ran: Box::default(),
             },
@@ -382,14 +382,28 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
         (
             MigrationError::Failed {
                 version,
-                name,
-                rolled_back: false,
+                name: name.clone(),
+                kept: Kept::Begun,
                 error: Box::new(away.clone()),
                 ran: Box::default(),
             },
             "failed",
             format!(
                 "migration 3, \"notes\", failed, and what it changed before may be kept; it is recorded as begun: {away}"
+            ),
+        ),
+        (
+            MigrationError::Failed {
+                version,
+                name,
+                kept: Kept::Unknown(Box::new(StoreError::refused("no such table"))),
+                error: Box::new(away.clone()),
+                ran: Box::default(),
+            },
+            "failed",
+            format!(
+                "migration 3, \"notes\", failed: {away}; whether it was kept is not known, as the record of the migrations could not be read after: {}",
+                StoreError::refused("no such table")
             ),
         ),
     ] {
@@ -449,7 +463,7 @@ fn each_kind_that_stops_a_run_midway_names_what_ran_before_it() {
         MigrationError::Failed {
             version,
             name: name.clone(),
-            rolled_back: true,
+            kept: Kept::Nothing,
             error: Box::new(away),
             ran,
         },

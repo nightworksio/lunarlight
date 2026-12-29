@@ -328,6 +328,17 @@ pub(crate) fn migration_failed_begun<'m>(version: impl Into<Whole>, name: &'m st
         .public("reason", reason.said())
 }
 
+/// A migration is a change to how the database is laid out, and each runs once, in order. The reason is the store's message of why it failed, and the read the store's message of why the record of the migrations could not be read after.
+pub(crate) fn migration_failed_unknown<'m>(version: impl Into<Whole>, name: &'m str, reason: &'m dyn Says, read: &'m dyn Says) -> Message<'m> {
+    let version: Whole = version.into();
+    let english = format!("migration {version}, \"{name}\", failed: {reason}; whether it was kept is not known, as the record of the migrations could not be read after: {read}");
+    Message::new("sql.migration.failed_unknown", english)
+        .public("version", version)
+        .private("name", name)
+        .public("reason", reason.said())
+        .public("read", read.said())
+}
+
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 pub(crate) fn migration_missing(version: impl Into<Whole>) -> Message<'static> {
     let version: Whole = version.into();

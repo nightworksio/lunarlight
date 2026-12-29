@@ -1,7 +1,7 @@
 //! Runs over a database or a lease store that fails or is raced: a record
 //! that cannot be made, read or written, a lease taken over or lost in a
-//! race, and a migration recorded by another runner first or kept with its
-//! answer lost.
+//! race, a migration recorded by another runner first or kept with its
+//! answer lost, and one whose record cannot be read after it failed.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -486,4 +486,153 @@ async fn a_migration_kept_whose_answer_was_lost_is_read_from_its_record() {
     assert_eq!(recorded(&sqlite).await, [(1, "started".to_owned())]);
     assert_eq!(tables(&sqlite).await, Vec::<String>::new());
     assert!(free(&sqlite, &timer).await, "the lease was let go");
+}
+
+/// What a database whose connection broke answers after.
+#[derive(Debug, Clone, Copy)]
+enum After {
+    /// Nothing: every transaction fails.
+    Gone,
+    /// Rows of one column, which are no record of a migration.
+    Garbled,
+}
+
+/// A database whose first transaction that records a migration ends with
+/// its connection broken, the transaction kept where `keeps` says, and
+/// that answers as `after` says from then on.
+struct Broken<'a> {
+    sqlite: &'a Sqlite,
+    keeps: bool,
+    after: After,
+    severed: AtomicBool,
+}
+
+impl<'a> Broken<'a> {
+    fn new(sqlite: &'a Sqlite, keeps: bool, after: After) -> Self {
+        Self {
+            sqlite,
+            keeps,
+            after,
+            severed: AtomicBool::new(false),
+        }
+    }
+}
+
+impl Sql for Broken<'_> {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let records = statements.first().is_some_and(|statement| {
+            statement
+                .sql
+                .starts_with("INSERT INTO lunarlight_sql_migrations")
+        });
+        async move {
+            if self.severed.load(Ordering::SeqCst) {
+                return match self.after {
+                    After::Gone => Err(StoreError::unavailable("the connection is gone")),
+                    After::Garbled => Ok(vec![Answer::rows(vec![vec![Value::Integer(1)]])]),
+                };
+            }
+            if !records {
+                return self.sqlite.transaction(statements).await;
+            }
+            self.severed.store(true, Ordering::SeqCst);
+            if self.keeps {
+                self.sqlite.transaction(statements).await.unwrap();
+            }
+            Err(StoreError::unavailable("the connection broke"))
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_migration_whose_record_cannot_be_read_after_it_failed_is_not_said_to_be_undone() {
+    let broke = StoreError::unavailable("the connection broke");
+    let gone = StoreError::unavailable("the connection is gone");
+    for keeps in [true, false] {
+        let (sqlite, timer) = (database().await, Passing::default());
+        let broken = Broken::new(&sqlite, keeps, After::Gone);
+        let runner = migrator(&broken, &sqlite, &timer, "web-1");
+        let failed = runner.run(&list(&[NOTES, TAGS])).await;
+        assert_eq!(
+            failed,
+            Err(MigrationError::Failed {
+                version: 1,
+                name: "notes".to_owned(),
+                kept: Kept::Unknown(Box::new(gone.clone())),
+                error: Box::new(broke.clone()),
+                ran: Box::default(),
+            }),
+            "kept: {keeps}"
+        );
+        assert_eq!(
+            failed.err().map(|error| error.to_string()),
+            Some(format!(
+                "migration 1, \"notes\", failed: {broke}; whether it was kept is not known, as the record of the migrations could not be read after: {gone}"
+            )),
+            "kept: {keeps}"
+        );
+        assert!(
+            free(&sqlite, &timer).await,
+            "kept: {keeps}: the lease was let go"
+        );
+        // Read again over a connection that answers, the record tells
+        // which it was: done and not run again, or not there and run.
+        let again = migrator(&sqlite, &sqlite, &timer, "web-2");
+        let ran = if keeps {
+            applied(&[(2, "tags")])
+        } else {
+            applied(&[(1, "notes"), (2, "tags")])
+        };
+        assert_eq!(
+            again.run(&list(&[NOTES, TAGS])).await,
+            Ok(Migrated::new(ran, 0)),
+            "kept: {keeps}"
+        );
+        assert_eq!(tables(&sqlite).await, ["notes", "tags"], "kept: {keeps}");
+    }
+}
+
+#[tokio::test]
+async fn a_record_read_after_a_failure_as_no_record_is_said_to_be_one() {
+    let (sqlite, timer) = (database().await, Passing::default());
+    let broken = Broken::new(&sqlite, false, After::Garbled);
+    let runner = migrator(&broken, &sqlite, &timer, "web-1");
+    assert_eq!(
+        runner.run(&list(&[NOTES])).await,
+        Err(MigrationError::Foreign {
+            ran: Box::default()
+        })
+    );
+    assert!(free(&sqlite, &timer).await, "the lease was let go");
+}
+
+#[tokio::test]
+async fn a_row_begun_whose_record_cannot_be_read_after_is_unreached_by_its_write() {
+    for keeps in [true, false] {
+        let (sqlite, timer) = (database().await, Passing::default());
+        let broken = Broken::new(&sqlite, keeps, After::Gone);
+        let runner = migrator(&broken, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
+        assert_eq!(
+            runner.run(&list(&[NOTES])).await,
+            Err(MigrationError::Unreached {
+                error: StoreError::unavailable("the connection broke"),
+                ran: Box::default(),
+            }),
+            "kept: {keeps}"
+        );
+        let begun = if keeps {
+            vec![(1, "started".to_owned())]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(recorded(&sqlite).await, begun, "kept: {keeps}");
+        assert_eq!(tables(&sqlite).await, Vec::<String>::new(), "kept: {keeps}");
+    }
 }
