@@ -231,7 +231,7 @@ namespace Lunarlight\Cassette {
         /**
          * The text of its file, as every language writes it.
          *
-         * @throws ReadError where it holds what no file can, a request no client sends
+         * @throws ReadError where it is longer than `MOST_BYTES`, which one read with a higher limit may be
          */
         public function written(): string
         {

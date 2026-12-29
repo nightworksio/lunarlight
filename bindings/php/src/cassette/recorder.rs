@@ -122,11 +122,14 @@ impl Recorder {
                     went = Ok(asked);
                 }
                 Step::Done(done) => {
+                    // This one too is made before it is known to be needed:
+                    // the engine records every answer a `Response` holds.
+                    let unkept = failure::failed(UNRECORDED, "its answer was not read");
                     return match went? {
                         Went::Unanswered(_, error) => Err(failure::throw(error)),
-                        Went::Answered(response) => done
-                            .map(|_| Response(Some(response)))
-                            .map_err(|failure| failure::failed(UNRECORDED, failure)),
+                        Went::Answered(response) => {
+                            done.map(|_| Response(Some(response))).or(Err(unkept))
+                        }
                     };
                 }
             }

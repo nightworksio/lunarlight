@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Matching;
+use Lunarlight\Cassette\ReadError;
 use Lunarlight\Cassette\Recorder;
 use Lunarlight\Cassette\Refused;
 use Lunarlight\Cassette\Replay;
@@ -300,6 +301,18 @@ final class CassetteClassesTest extends TestCase
         self::assertSame('leak', $held->kind);
         // What ships scrubs one whose secrets nobody told it of.
         self::assertCount(1, $cassette->scrubbed()->exchanges());
+    }
+
+    public function testACassetteLongerThanIsReadIsNotWritten(): void
+    {
+        $body = str_repeat('x', Cassette::MOST_BYTES);
+        $text = '{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/","headers":[],'
+            . '"body":{"text":["' . $body . '"]}},"failure":"broken"}]}';
+        $cassette = new Cassette($text, 2 * Cassette::MOST_BYTES);
+        self::assertSame(Cassette::MOST_BYTES, $cassette->exchanges()[0]->request->body->length);
+        $refused = Printing::thrown($cassette->written(...));
+        self::assertInstanceOf(ReadError::class, $refused);
+        self::assertSame('too_long', $refused->kind);
     }
 
     /** @return array<string, array{class-string, string, Closure(): mixed}> */

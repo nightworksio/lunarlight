@@ -266,8 +266,9 @@ impl Cassette {
     ///
     /// # Errors
     ///
-    /// A `ReadError` where it holds what no file can, a request no client
-    /// sends.
+    /// A `ReadError` where it is longer than `MOST_BYTES`, which a file read
+    /// with a higher limit may be: no file is written that is not read again
+    /// without one.
     pub fn written(&self) -> Result<String, PhpException> {
         let written = self.0.written();
         written.map_err(|failure| ReadError::thrown(&failure))
