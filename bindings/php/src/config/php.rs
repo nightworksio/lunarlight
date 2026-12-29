@@ -243,6 +243,8 @@ impl Php {
 
     /// Adds the key `key` with `value` to the array at `path`, at `index`
     /// among its elements in the order the file writes them.
+    /// An element after it written with no key is given the key PHP gave
+    /// it where PHP would number it otherwise, so that no other key moves.
     ///
     /// # Errors
     ///
@@ -263,6 +265,8 @@ impl Php {
 
     /// Takes out the element at `path`, with the comments above it where it
     /// is on lines of its own.
+    /// One written with no key is taken out of a list, which closes up
+    /// behind it; the elements after one written with a key keep theirs.
     ///
     /// # Errors
     ///
@@ -272,6 +276,8 @@ impl Php {
     }
 
     /// Gives the element at `path` the key `key`, in its place.
+    /// An element after it written with no key is given the key PHP gave
+    /// it where PHP would number it otherwise, so that no other key moves.
     ///
     /// # Errors
     ///
