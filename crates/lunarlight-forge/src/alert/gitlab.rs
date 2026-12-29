@@ -7,13 +7,13 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{Alert, AlertState, AlertTool, Severity, weighed};
-use crate::answer::{at, at_any};
+use crate::answer::{at, at_any, hook_at, hook_at_any};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection, global_number};
 use crate::list::{Graphed, List};
 use crate::owner::Owner;
-use crate::repository::Repository;
+use crate::repository::{MOST_NUMBER, Repository};
 use crate::state::Which;
 
 /// The query of one page of the vulnerabilities of what `$holder` is,
@@ -77,6 +77,12 @@ impl AlertTool {
             .into_iter()
             .find(|tool| tool.report_types().contains(&said))
             .unwrap_or(Self::Other)
+    }
+
+    /// The tool of the report GitLab's hook names `said`, as its REST API
+    /// writes a type, in lower case.
+    fn hooked(said: &str) -> Self {
+        Self::reported(&said.to_ascii_uppercase())
     }
 }
 
@@ -155,16 +161,7 @@ impl Node {
             "DISMISSED" => AlertState::Dismissed,
             _ => AlertState::Other,
         };
-        let (path, package) = match self.location {
-            Some(location) => (
-                location.file.or(location.image).or(location.path),
-                location
-                    .dependency
-                    .and_then(|dependency| dependency.package)
-                    .and_then(|package| package.name),
-            ),
-            None => (None, None),
-        };
+        let (path, package) = found_at(self.location);
         let closed = self.resolved_at.or(self.dismissed_at);
         Ok(Alert {
             tool: self
@@ -191,6 +188,90 @@ impl Node {
             closed: at_any(closed.as_deref())?,
         })
     }
+}
+
+/// A vulnerability, as GitLab's hook describes it, its id in its page's
+/// URL alone.
+#[derive(Deserialize)]
+pub(crate) struct LabHooked {
+    url: String,
+    title: Option<String>,
+    state: String,
+    severity: Option<String>,
+    report_type: Option<String>,
+    created_at: String,
+    confirmed_at: Option<String>,
+    resolved_at: Option<String>,
+    dismissed_at: Option<String>,
+    updated_at: Option<String>,
+    #[serde(default)]
+    identifiers: Vec<Identifier>,
+    location: Option<Location>,
+}
+
+impl LabHooked {
+    /// The alert it describes.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where its URL ends with no id, or a time it names
+    /// is none.
+    pub(crate) fn read(self) -> Result<Alert, Error> {
+        let state = match self.state.as_str() {
+            "detected" | "confirmed" => AlertState::Open,
+            "resolved" => AlertState::Fixed,
+            "dismissed" => AlertState::Dismissed,
+            _ => AlertState::Other,
+        };
+        let number = self
+            .url
+            .rsplit('/')
+            .next()
+            .filter(|id| id.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|id| id.parse().ok())
+            .filter(|id| *id <= MOST_NUMBER)
+            .ok_or_else(|| Error::new(Kind::Malformed))?;
+        let (path, package) = found_at(self.location);
+        let closed = self.resolved_at.or(self.dismissed_at);
+        Ok(Alert {
+            tool: self
+                .report_type
+                .as_deref()
+                .map_or(AlertTool::Other, AlertTool::hooked),
+            number,
+            state,
+            said: self.state,
+            severity: self.severity.as_deref().and_then(Severity::named),
+            rule: self
+                .identifiers
+                .into_iter()
+                .next()
+                .and_then(|identifier| identifier.name),
+            summary: self.title,
+            package,
+            ecosystem: None,
+            path,
+            resolution: None,
+            url: self.url,
+            repository: None,
+            created: hook_at(&self.created_at)?,
+            confirmed: hook_at_any(self.confirmed_at.as_deref())?,
+            updated: hook_at_any(self.updated_at.as_deref())?,
+            closed: hook_at_any(closed.as_deref())?,
+        })
+    }
+}
+
+/// Where a vulnerability was found, and the package it is in, where
+/// `location` names them.
+fn found_at(location: Option<Location>) -> (Option<String>, Option<String>) {
+    location.map_or((None, None), |location| {
+        let package = location
+            .dependency
+            .and_then(|dependency| dependency.package)
+            .and_then(|package| package.name);
+        (location.file.or(location.image).or(location.path), package)
+    })
 }
 
 /// One page of a project's vulnerabilities, each weighed as a poll does,

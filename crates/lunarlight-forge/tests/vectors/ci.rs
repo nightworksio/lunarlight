@@ -468,7 +468,7 @@ fn job(job: &Job) -> Json {
     })
 }
 
-fn suite(suite: &CheckSuite) -> Json {
+pub(crate) fn suite(suite: &CheckSuite) -> Json {
     json!({
         "id": suite.id(), "app": suite.app(), "app_name": suite.app_name(),
         "reference": suite.reference(), "sha": suite.sha(), "state": suite.state().name(),
@@ -495,7 +495,7 @@ fn check_run(run: &CheckRun) -> Json {
 }
 
 /// A check, as `checks` writes one, with its id beside.
-fn identified(found: &Check) -> Json {
+pub(crate) fn identified(found: &Check) -> Json {
     let mut written = check(found);
     if let Some(fields) = written.as_object_mut() {
         fields.insert("id".to_owned(), json!(found.id()));

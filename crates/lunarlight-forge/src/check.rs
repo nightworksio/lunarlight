@@ -145,7 +145,7 @@ const PASSING_RUN: [&str; 3] = ["success", "neutral", "skipped"];
 
 /// A check run, as GitHub describes one.
 #[derive(Deserialize)]
-struct HubRun {
+pub(crate) struct HubRun {
     id: Option<Counted>,
     name: String,
     status: String,
@@ -168,7 +168,7 @@ struct HubRuns {
 /// A commit status, as GitHub describes one, and Forgejo but for the name
 /// of its state.
 #[derive(Deserialize)]
-struct HubStatus {
+pub(crate) struct HubStatus {
     id: Option<Counted>,
     context: String,
     #[serde(alias = "status")]
@@ -194,6 +194,30 @@ struct LabStatus {
     allow_failure: bool,
     description: Option<String>,
     target_url: Option<String>,
+}
+
+impl HubRun {
+    /// The check it describes.
+    pub(crate) fn read(self) -> Check {
+        Check {
+            id: self.id.map(|id| id.0),
+            name: self.name,
+            kind: CheckKind::Run,
+            state: run_state(&self.status, self.conclusion.as_deref()),
+            said: self.conclusion.unwrap_or(self.status),
+            url: self.html_url,
+            description: self.output.and_then(|output| output.title),
+            allowed_to_fail: false,
+        }
+    }
+}
+
+impl HubStatus {
+    /// The check it describes, as `forge` wrote it.
+    pub(crate) fn read(self, forge: Forge) -> Check {
+        let about = (self.description, self.target_url);
+        status(forge, (self.id, self.context), self.state, false, about)
+    }
 }
 
 /// The state of a check run that is `status`, and `conclusion` where it is
@@ -236,23 +260,7 @@ pub(crate) fn ran_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
 fn runs(_forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
     let page: HubRuns = json(body)?;
     let listed = page.check_runs.len();
-    let checks = page
-        .check_runs
-        .into_iter()
-        .map(|run| {
-            let state = run_state(&run.status, run.conclusion.as_deref());
-            Check {
-                id: run.id.map(|id| id.0),
-                name: run.name,
-                kind: CheckKind::Run,
-                state,
-                said: run.conclusion.unwrap_or(run.status),
-                url: run.html_url,
-                description: run.output.and_then(|output| output.title),
-                allowed_to_fail: false,
-            }
-        })
-        .collect();
+    let checks = page.check_runs.into_iter().map(HubRun::read).collect();
     Ok((checks, listed))
 }
 
@@ -292,10 +300,7 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
             .statuses
             .unwrap_or_default()
             .into_iter()
-            .map(|set| {
-                let about = (set.description, set.target_url);
-                status(forge, (set.id, set.context), set.state, false, about)
-            })
+            .map(|set| set.read(forge))
             .collect(),
     };
     let listed = checks.len();

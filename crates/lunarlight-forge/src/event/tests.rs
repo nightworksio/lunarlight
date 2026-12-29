@@ -153,7 +153,6 @@ fn each_forge_s_event_names_are_read_as_their_kind() {
         (Forge::GitLab, "Confidential Issue Hook", EventKind::Issue),
         (Forge::GitHub, "issue", EventKind::Other),
         (Forge::GitHub, "Issue Hook", EventKind::Other),
-        (Forge::Forgejo, "issue_comment", EventKind::Other),
         (Forge::GitLab, "issues", EventKind::Other),
         (Forge::GitHub, "create", EventKind::Create),
         (Forge::Forgejo, "create", EventKind::Create),
@@ -191,6 +190,14 @@ fn each_forge_s_event_names_are_read_as_their_kind() {
             "package",
             "repository",
             "installation_repositories",
+            "milestone",
+            "deployment",
+            "alert",
+            "check",
+            "check_suite",
+            "review",
+            "comment",
+            "merge_group",
             "other"
         ]
     );
@@ -647,6 +654,59 @@ fn a_pull_request_event_s_action_is_read_as_each_forge_names_it() {
             "opened", "reopened", "pushed", "closed", "merged", "ready", "drafted", "other"
         ]
     );
+}
+
+#[test]
+fn an_event_only_one_forge_sends_is_read_of_no_other() {
+    use EventKind::{Alert, Check, CheckSuite, Comment, Deployment, MergeGroup, Milestone, Review};
+    let github = [
+        ("milestone", Milestone),
+        ("deployment", Deployment),
+        ("deployment_status", Deployment),
+        ("code_scanning_alert", Alert),
+        ("dependabot_alert", Alert),
+        ("secret_scanning_alert", Alert),
+        ("check_run", Check),
+        ("check_suite", CheckSuite),
+        ("pull_request_review", Review),
+        ("pull_request_review_comment", Comment),
+        ("commit_comment", Comment),
+        ("merge_group", MergeGroup),
+    ];
+    let gitlab = [
+        ("Milestone Hook", Milestone),
+        ("Deployment Hook", Deployment),
+        ("Vulnerability Hook", Alert),
+        ("Note Hook", Comment),
+        ("Confidential Note Hook", Comment),
+    ];
+    let forgejo = [
+        ("pull_request_approved", Review),
+        ("pull_request_rejected", Review),
+        ("pull_request_comment", Review),
+    ];
+    let senders: [(Forge, &[(&str, EventKind)]); 3] = [
+        (Forge::GitHub, &github),
+        (Forge::GitLab, &gitlab),
+        (Forge::Forgejo, &forgejo),
+    ];
+    for (sender, names) in senders {
+        for (name, kind) in names {
+            for forge in [Forge::GitHub, Forge::GitLab, Forge::Forgejo] {
+                let read = if forge == sender {
+                    *kind
+                } else {
+                    EventKind::Other
+                };
+                assert_eq!(EventKind::named(forge, name), read, "{forge:?} {name}");
+            }
+        }
+    }
+    for (name, kind) in [("status", Check), ("issue_comment", Comment)] {
+        assert_eq!(EventKind::named(Forge::GitHub, name), kind);
+        assert_eq!(EventKind::named(Forge::Forgejo, name), kind);
+        assert_eq!(EventKind::named(Forge::GitLab, name), EventKind::Other);
+    }
 }
 
 #[test]

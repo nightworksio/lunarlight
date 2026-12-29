@@ -126,18 +126,28 @@ const GITLAB_UTC: &str = " UTC";
 
 /// The moment `text` writes, as RFC 3339 does, with any offset, or as
 /// GitLab writes most of the times in its webhooks, a date and a time of
-/// day in UTC parted by a space and followed by ` UTC`.
+/// day in UTC parted by a space and followed by ` UTC`, or as an older one
+/// writes when a deployment changed, with an offset that has no colon in the
+/// place of `UTC`: `2021-04-28 21:50:00 +0200`.
 ///
 /// # Errors
 ///
-/// [`Kind::Malformed`] where it writes neither.
+/// [`Kind::Malformed`] where it writes none of them.
 pub(crate) fn hook_at(text: &str) -> Result<Timestamp, Error> {
-    match text
+    if let Some((date, time)) = text
         .strip_suffix(GITLAB_UTC)
         .and_then(|civil| civil.split_once(' '))
     {
-        Some((date, time)) => at(&format!("{date}T{time}Z")),
-        None => at(text),
+        return at(&format!("{date}T{time}Z"));
+    }
+    let offset = text
+        .rsplit_once(' ')
+        .and_then(|(civil, offset)| Some((civil.split_once(' ')?, offset.split_at_checked(3)?)));
+    match offset {
+        Some(((date, time), (hours, minutes))) if minutes.len() == 2 => {
+            at(&format!("{date}T{time}{hours}:{minutes}"))
+        }
+        _ => at(text),
     }
 }
 
@@ -368,9 +378,17 @@ mod tests {
             hook_at("2011-12-12T14:27:31+02:00").unwrap().to_string(),
             "2011-12-12T12:27:31Z"
         );
+        assert_eq!(
+            hook_at("2021-04-28 21:50:00 +0200").unwrap().to_string(),
+            "2021-04-28T19:50:00Z"
+        );
         for written in [
             "2026-10-28T21:42:40Z UTC",
             "2026-10-28 21:42:40 +02:00 UTC",
+            "2026-10-28 21:42:40 +02:00",
+            "2026-10-28 21:42:40 +020",
+            "2026-10-28 21:42:40 0200",
+            "2026-10-28 +0200",
             " UTC",
         ] {
             assert_eq!(hook_at(written).unwrap_err().reason(), Kind::Malformed);

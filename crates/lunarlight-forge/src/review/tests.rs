@@ -29,7 +29,9 @@ fn each_review_state_is_named_as_each_language_writes_it() {
         ("DISMISSED", ReviewState::Dismissed),
         ("PENDING", ReviewState::Pending),
         ("REQUEST_REVIEW", ReviewState::Other),
-        ("approved", ReviewState::Other),
+        // As the webhook writes it.
+        ("approved", ReviewState::Approved),
+        ("approve", ReviewState::Other),
     ] {
         assert_eq!(ReviewState::said(said), state, "{said}");
     }

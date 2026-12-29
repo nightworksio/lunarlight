@@ -95,7 +95,7 @@ struct HubApp {
 
 /// A check suite, as GitHub describes it.
 #[derive(Deserialize)]
-struct HubSuite {
+pub(crate) struct HubSuite {
     #[serde(deserialize_with = "number")]
     id: u64,
     head_branch: Option<String>,
@@ -108,7 +108,7 @@ struct HubSuite {
 }
 
 impl HubSuite {
-    fn read(self) -> Result<CheckSuite, Error> {
+    pub(crate) fn read(self) -> Result<CheckSuite, Error> {
         // GitHub may write a suite's status as `null`, which says nothing
         // of it having ended: it reads as queued.
         let status = self.status.unwrap_or_else(|| "queued".to_owned());

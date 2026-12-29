@@ -217,6 +217,12 @@
 //!   version published, a [`RepositoryEvent`] of a repository made or
 //!   changed, and GitHub's [`InstallationRepositoriesEvent`] of an app's
 //!   installation given repositories or losing them.
+//! - What is done to a repository's code and its plans: a
+//!   [`MilestoneEvent`], a [`DeploymentEvent`], an [`AlertEvent`], a
+//!   [`CheckEvent`] of a check run or a commit status, a
+//!   [`CheckSuiteEvent`], a [`ReviewEvent`], a [`CommentEvent`] and a
+//!   [`MergeGroupEvent`], each with who did it, the forge's own word for it
+//!   and the item as the API describes one.
 //! - A GitHub App's installation tokens: [`App`] signs the JWT the app
 //!   asserts itself with, through `lunarlight-crypto`'s
 //!   [`Signer`](lunarlight_crypto::Signer), RS256 and back-dated
@@ -392,10 +398,12 @@ pub use detail::HeadPipeline;
 pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
 pub use event::{
-    CreateEvent, Delivery, Event, EventKind, EventLimits, GITHUB_PUSHED,
+    AlertAction, AlertEvent, CheckEvent, CheckSuiteEvent, CommentAction, CommentEvent, CommentOn,
+    CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits, GITHUB_PUSHED,
     InstallationRepositoriesEvent, IssueAction, IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED,
-    PackageEvent, PullAction, PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent,
-    RepositoryEvent, WorkflowRun,
+    MergeGroupEvent, MilestoneAction, MilestoneEvent, PackageEvent, PullAction, PullEvent, Push,
+    PushedCommit, ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction, ReviewEvent,
+    WorkflowRun,
 };
 pub use file::{
     Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring, File,

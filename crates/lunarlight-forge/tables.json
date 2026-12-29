@@ -8,6 +8,12 @@
     "admin"
   ],
   "AGENT": "lunarlight-forge",
+  "ALERT_ACTIONS": [
+    "raised",
+    "closed",
+    "reopened",
+    "other"
+  ],
   "ALERT_STATES": [
     "open",
     "fixed",
@@ -46,6 +52,19 @@
   ],
   "CODEBERG_API": "https://codeberg.org/api/v1",
   "CODEBERG_HOST": "codeberg.org",
+  "COMMENT_ACTIONS": [
+    "created",
+    "edited",
+    "deleted",
+    "other"
+  ],
+  "COMMENT_ONS": [
+    "issue",
+    "pull",
+    "commit",
+    "snippet",
+    "other"
+  ],
   "COMPARE_STATUSES": [
     "ahead",
     "behind",
@@ -91,6 +110,14 @@
     "package",
     "repository",
     "installation_repositories",
+    "milestone",
+    "deployment",
+    "alert",
+    "check",
+    "check_suite",
+    "review",
+    "comment",
+    "merge_group",
     "other"
   ],
   "FILE_STATUSES": [
@@ -185,6 +212,14 @@
     "rebase",
     "fast_forward"
   ],
+  "MILESTONE_ACTIONS": [
+    "opened",
+    "edited",
+    "closed",
+    "reopened",
+    "deleted",
+    "other"
+  ],
   "MOST_ANNOTATIONS": 50,
   "MOST_ANNOTATION_DETAILS": 64000,
   "MOST_ANNOTATION_MESSAGE": 64000,
@@ -247,6 +282,12 @@
     "by_name",
     "by_creation",
     "pushed"
+  ],
+  "REVIEW_ACTIONS": [
+    "submitted",
+    "edited",
+    "dismissed",
+    "other"
   ],
   "REVIEW_STATES": [
     "approved",

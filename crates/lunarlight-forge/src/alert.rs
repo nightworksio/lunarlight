@@ -10,6 +10,8 @@
 
 mod gitlab;
 
+pub(crate) use gitlab::LabHooked;
+
 use jiff::Timestamp;
 use lunarlight_http::Stamped;
 use serde::Deserialize;
@@ -382,10 +384,10 @@ struct HubRepository {
 /// An alert, as GitHub describes it for any tool: only what is read of it,
 /// so a secret's value is never parsed.
 #[derive(Deserialize)]
-struct HubAlert {
+pub(crate) struct HubAlert {
     #[serde(deserialize_with = "number")]
     number: u64,
-    state: String,
+    state: Option<String>,
     html_url: String,
     created_at: String,
     updated_at: Option<String>,
@@ -404,8 +406,34 @@ struct HubAlert {
 }
 
 impl HubAlert {
-    /// The alert `tool` raised.
-    fn read(self, tool: AlertTool) -> Result<Alert, Error> {
+    /// The alert `tool` raised, as GitHub's API answers with it.
+    fn read(mut self, tool: AlertTool) -> Result<Alert, Error> {
+        match self.state.take() {
+            Some(said) => self.standing(tool, said),
+            None => Err(Error::new(Kind::Malformed)),
+        }
+    }
+
+    /// The alert `tool` raised, as GitHub's webhook describes it. It says no
+    /// state of a secret scanning alert, and none of a code scanning alert of
+    /// another branch than the default until it is closed: it is open, or
+    /// `resolved` where it names when it was closed.
+    pub(crate) fn hooked(mut self, tool: AlertTool) -> Result<Alert, Error> {
+        let closed = [
+            &self.fixed_at,
+            &self.dismissed_at,
+            &self.auto_dismissed_at,
+            &self.resolved_at,
+        ]
+        .into_iter()
+        .any(Option::is_some);
+        let otherwise = if closed { "resolved" } else { "open" };
+        let said = self.state.take().unwrap_or_else(|| otherwise.to_owned());
+        self.standing(tool, said)
+    }
+
+    /// The alert `tool` raised, which GitHub says is `said`.
+    fn standing(self, tool: AlertTool, said: String) -> Result<Alert, Error> {
         let closed = self
             .fixed_at
             .or(self.dismissed_at)
@@ -441,8 +469,8 @@ impl HubAlert {
         Ok(Alert {
             tool,
             number: self.number,
-            state: github_state(&self.state, self.resolution.as_deref()),
-            said: self.state,
+            state: github_state(&said, self.resolution.as_deref()),
+            said,
             severity: severity.as_deref().and_then(Severity::named),
             rule,
             summary,

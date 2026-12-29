@@ -232,7 +232,7 @@
 //!   "before", "pull" }`;
 //! - a workflow run: `{ "repository", "source", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
-//!   "title" }`;
+//!   "title", "changed", "actor" }`;
 //! - an issue's: `{ "repository", "source", "action", "said", "issue" }`;
 //! - a reference made: `{ "repository", "source", "said", "branch", "tag" }`;
 //! - a package's: `{ "source", "said", "name", "kind", "version", "url" }`,
@@ -240,7 +240,22 @@
 //! - a repository's: `{ "repository", "source", "said" }`;
 //! - an installation's repositories: `{ "installation", "said", "added",
 //!   "removed" }`, `installation` written as `app/flow/…` finds one, and
-//!   each repository as a `source` is.
+//!   each repository as a `source` is;
+//! - a milestone's: `{ "source", "action", "said", "actor", "milestone" }`,
+//!   and an alert's, which adds `project` and has `alert`, `source` `null`
+//!   where the forge describes no repository;
+//! - a deployment's: `{ "repository", "source", "said", "actor",
+//!   "deployment", "status", "state", "changed" }`;
+//! - a check's: `{ "repository", "source", "said", "actor", "check", "sha",
+//!   "changed" }`, `check` with its `id`; and a check suite's, with `suite`;
+//! - a review's: `{ "repository", "source", "said", "actor", "action",
+//!   "review", "body", "url", "pull" }`;
+//! - a comment's: `{ "repository", "source", "said", "actor", "action",
+//!   "comment", "confidential", "on", "number", "title", "target_url",
+//!   "sha" }`, `comment` with when it was `updated` and whether a `system`
+//!   wrote it;
+//! - a merge group's: `{ "repository", "source", "said", "actor",
+//!   "head_sha", "head_ref", "base_sha", "base", "reason" }`.
 //!
 //! `app/…` is a GitHub App's, in three kinds, each told by its second
 //! directory:

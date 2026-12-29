@@ -218,6 +218,12 @@ What is here:
   version published, a `RepositoryEvent` of a repository made or
   changed, and GitHub's `InstallationRepositoriesEvent` of an app's
   installation given repositories or losing them.
+- What is done to a repository's code and its plans: a
+  `MilestoneEvent`, a `DeploymentEvent`, an `AlertEvent`, a
+  `CheckEvent` of a check run or a commit status, a
+  `CheckSuiteEvent`, a `ReviewEvent`, a `CommentEvent` and a
+  `MergeGroupEvent`, each with who did it, the forge's own word for it
+  and the item as the API describes one.
 - A GitHub App's installation tokens: `App` signs the JWT the app
   asserts itself with, through `lunarlight-crypto`'s
   `Signer`, RS256 and back-dated

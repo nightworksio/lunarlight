@@ -1,7 +1,8 @@
 //! A forge's webhook deliveries: which forge sent one and which event it
 //! is, told by its headers, and its push, release, pull request, workflow
 //! run or issue read from its body into one model, whichever forge wrote
-//! it; and what an owner's references, packages, repositories and app
+//! it; its milestones, deployments, security alerts, checks, reviews and
+//! comments alike; and what an owner's references, packages, repositories and app
 //! installations came to, on the forges that say so.
 //!
 //! Whether the delivery came from the forge is not told here. That is
@@ -24,12 +25,20 @@
 //! read after. A caller that takes deliveries of one forge alone names it
 //! with [`Delivery::from_forge`], and reads no other forge's headers.
 
+mod alert;
+mod check;
+mod comment;
+mod deployment;
 mod issue;
+mod milestone;
 mod owner;
 mod pull;
 mod push;
+mod queue;
 mod release;
+mod review;
 mod run;
+mod told;
 
 use jiff::Timestamp;
 use lunarlight_http::{Headers, TooLong};
@@ -39,11 +48,18 @@ use crate::answer::{Counted, hook_at, json};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 
+pub use alert::{AlertAction, AlertEvent};
+pub use check::{CheckEvent, CheckSuiteEvent};
+pub use comment::{CommentAction, CommentEvent, CommentOn};
+pub use deployment::DeploymentEvent;
 pub use issue::{IssueAction, IssueEvent};
+pub use milestone::{MilestoneAction, MilestoneEvent};
 pub use owner::{CreateEvent, InstallationRepositoriesEvent, PackageEvent, RepositoryEvent};
 pub use pull::{PullAction, PullEvent};
 pub use push::{Push, PushedCommit};
+pub use queue::MergeGroupEvent;
 pub use release::{ReleaseAction, ReleaseEvent};
+pub use review::{ReviewAction, ReviewEvent};
 pub use run::WorkflowRun;
 
 /// The most bytes of a delivery's body read, where the caller sets no
@@ -125,13 +141,40 @@ pub enum EventKind {
     /// An app's installation given repositories or losing them: GitHub's
     /// `installation_repositories`.
     InstallationRepositories,
+    /// A milestone opened, edited, closed or deleted: GitHub's `milestone`,
+    /// and GitLab's `Milestone Hook`.
+    Milestone,
+    /// A deployment made, or come to stand elsewhere: GitHub's `deployment`
+    /// and `deployment_status`, and GitLab's `Deployment Hook`.
+    Deployment,
+    /// A security alert raised, closed or raised again: GitHub's
+    /// `code_scanning_alert`, `dependabot_alert` and
+    /// `secret_scanning_alert`, and GitLab's `Vulnerability Hook`.
+    Alert,
+    /// A check run or a commit status come to stand elsewhere: GitHub's
+    /// `check_run`, and GitHub's and Gitea's `status`.
+    Check,
+    /// A check suite asked for or ended: GitHub's `check_suite`.
+    CheckSuite,
+    /// A pull request reviewed: GitHub's `pull_request_review`, and
+    /// Forgejo's and Gitea's `pull_request_approved`,
+    /// `pull_request_rejected` and `pull_request_comment`.
+    Review,
+    /// A comment written, edited or deleted: GitHub's, Forgejo's and Gitea's
+    /// `issue_comment`, GitHub's `pull_request_review_comment` and
+    /// `commit_comment`, and GitLab's `Note Hook` and `Confidential Note
+    /// Hook` alike, the event telling whether it is confidential.
+    Comment,
+    /// The checks of a merge queue's group asked for: GitHub's
+    /// `merge_group`.
+    MergeGroup,
     /// Any other event, which is not read.
     Other,
 }
 
 impl EventKind {
     /// Every kind, in this order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 18] = [
         Self::Push,
         Self::Release,
         Self::PullRequest,
@@ -141,6 +184,14 @@ impl EventKind {
         Self::Package,
         Self::Repository,
         Self::InstallationRepositories,
+        Self::Milestone,
+        Self::Deployment,
+        Self::Alert,
+        Self::Check,
+        Self::CheckSuite,
+        Self::Review,
+        Self::Comment,
+        Self::MergeGroup,
         Self::Other,
     ];
 
@@ -157,6 +208,14 @@ impl EventKind {
             Self::Package => "package",
             Self::Repository => "repository",
             Self::InstallationRepositories => "installation_repositories",
+            Self::Milestone => "milestone",
+            Self::Deployment => "deployment",
+            Self::Alert => "alert",
+            Self::Check => "check",
+            Self::CheckSuite => "check_suite",
+            Self::Review => "review",
+            Self::Comment => "comment",
+            Self::MergeGroup => "merge_group",
             Self::Other => "other",
         }
     }
@@ -183,6 +242,29 @@ impl EventKind {
             (Forge::GitHub | Forge::Forgejo, "repository") => Self::Repository,
             (Forge::GitHub, "installation_repositories") => Self::InstallationRepositories,
             (Forge::Forgejo, _) if forgejo_run(name) => Self::WorkflowRun,
+            _ => Self::of_the_rest(forge, name),
+        }
+    }
+
+    /// The kind of the event `forge` names `name`, where it is of what a
+    /// repository says of its code and its people.
+    fn of_the_rest(forge: Forge, name: &str) -> Self {
+        match (forge, name) {
+            (Forge::GitLab, "Milestone Hook") | (Forge::GitHub, "milestone") => Self::Milestone,
+            (Forge::GitLab, "Deployment Hook")
+            | (Forge::GitHub, "deployment" | "deployment_status") => Self::Deployment,
+            (Forge::GitLab, "Vulnerability Hook")
+            | (Forge::GitHub, alert::CODE | alert::DEPENDENCY | alert::SECRET) => Self::Alert,
+            (Forge::GitHub, check::RUN) | (Forge::GitHub | Forge::Forgejo, "status") => Self::Check,
+            (Forge::GitHub, "check_suite") => Self::CheckSuite,
+            (Forge::GitHub, review::REVIEW)
+            | (Forge::Forgejo, review::APPROVED | review::REJECTED | review::COMMENTED) => {
+                Self::Review
+            }
+            (Forge::GitLab, "Note Hook" | comment::CONFIDENTIAL)
+            | (Forge::GitHub | Forge::Forgejo, "issue_comment")
+            | (Forge::GitHub, "pull_request_review_comment" | "commit_comment") => Self::Comment,
+            (Forge::GitHub, "merge_group") => Self::MergeGroup,
             _ => Self::Other,
         }
     }
@@ -381,6 +463,14 @@ impl Delivery {
             EventKind::InstallationRepositories => Ok(Event::InstallationRepositories(
                 owner::installed(within()?)?,
             )),
+            EventKind::Milestone => Ok(Event::Milestone(milestone::read(forge, within()?)?)),
+            EventKind::Deployment => Ok(Event::Deployment(deployment::read(forge, within()?)?)),
+            EventKind::Alert => Ok(Event::Alert(alert::read(forge, &self.name, within()?)?)),
+            EventKind::Check => Ok(Event::Check(check::read(forge, &self.name, within()?)?)),
+            EventKind::CheckSuite => Ok(Event::CheckSuite(check::suite(forge, within()?)?)),
+            EventKind::Review => Ok(Event::Review(review::read(forge, &self.name, within()?)?)),
+            EventKind::Comment => Ok(Event::Comment(comment::read(forge, &self.name, within()?)?)),
+            EventKind::MergeGroup => Ok(Event::MergeGroup(queue::read(forge, within()?)?)),
             EventKind::Other => Ok(Event::Other),
         }
     }
@@ -408,6 +498,22 @@ pub enum Event {
     Repository(RepositoryEvent),
     /// An app's installation given repositories or losing them.
     InstallationRepositories(InstallationRepositoriesEvent),
+    /// A milestone opened, edited, closed or deleted.
+    Milestone(MilestoneEvent),
+    /// A deployment made, or come to stand elsewhere.
+    Deployment(DeploymentEvent),
+    /// A security alert raised, closed or raised again.
+    Alert(AlertEvent),
+    /// A check run or a commit status come to stand elsewhere.
+    Check(CheckEvent),
+    /// A check suite asked for or ended.
+    CheckSuite(CheckSuiteEvent),
+    /// A pull request reviewed.
+    Review(ReviewEvent),
+    /// A comment written, edited or deleted.
+    Comment(CommentEvent),
+    /// The checks of a merge queue's group asked for.
+    MergeGroup(MergeGroupEvent),
     /// An event not read here, of the [`EventKind::Other`] kind.
     Other,
 }

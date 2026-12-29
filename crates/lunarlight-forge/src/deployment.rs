@@ -5,8 +5,9 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::account::{Account, HubUser, LabUser};
-use crate::answer::{at_any, filled, json, number};
+use crate::answer::{at_any, filled, hook_at_any, json, number};
 use crate::api::Forge;
+use crate::branch::full_sha;
 use crate::error::{Error, Kind};
 use crate::list::List;
 use crate::repository::{Repository, numbered, queried};
@@ -271,7 +272,7 @@ impl DeploymentStatus {
 
 /// A deployment, as GitHub describes it.
 #[derive(Deserialize)]
-struct HubDeployment {
+pub(crate) struct HubDeployment {
     #[serde(deserialize_with = "number")]
     id: u64,
     environment: String,
@@ -290,7 +291,7 @@ struct HubDeployment {
 }
 
 impl HubDeployment {
-    fn read(self) -> Result<Deployment, Error> {
+    pub(crate) fn read(self) -> Result<Deployment, Error> {
         let production = self
             .production_environment
             .unwrap_or(self.environment == PRODUCTION);
@@ -371,7 +372,7 @@ impl LabDeployment {
 
 /// A deployment's status, as GitHub describes it.
 #[derive(Deserialize)]
-struct HubStatus {
+pub(crate) struct HubStatus {
     #[serde(deserialize_with = "number")]
     id: u64,
     state: String,
@@ -385,6 +386,72 @@ struct HubStatus {
     target_url: Option<String>,
     creator: Option<HubUser>,
     created_at: Option<String>,
+}
+
+impl HubStatus {
+    pub(crate) fn read(self) -> Result<DeploymentStatus, Error> {
+        Ok(DeploymentStatus {
+            id: self.id,
+            state: DeploymentState::named(Forge::GitHub, &self.state),
+            said: self.state,
+            description: self.description,
+            environment_url: self.environment_url,
+            log_url: self.log_url.or(self.target_url),
+            creator: self.creator.map(Account::from),
+            created: at_any(self.created_at.as_deref())?,
+        })
+    }
+}
+
+/// A deployment, as GitLab's hook describes one: the hook itself.
+#[derive(Deserialize)]
+pub(crate) struct LabHooked {
+    #[serde(deserialize_with = "number")]
+    deployment_id: u64,
+    status: String,
+    status_changed_at: Option<String>,
+    environment: String,
+    environment_tier: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
+    environment_external_url: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
+    deployable_url: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
+    commit_url: Option<String>,
+    #[serde(rename = "ref", default, deserialize_with = "filled")]
+    reference: Option<String>,
+    user: Option<LabUser>,
+}
+
+impl LabHooked {
+    /// The deployment it describes. The hook names the commit by a sha cut
+    /// short and by its page, whose URL ends with the whole of it.
+    pub(crate) fn read(self) -> Result<Deployment, Error> {
+        let sha = self
+            .commit_url
+            .as_deref()
+            .and_then(|url| url.rsplit('/').next())
+            .filter(|sha| full_sha(sha))
+            .map(str::to_owned);
+        Ok(Deployment {
+            id: self.deployment_id,
+            production: self.environment_tier.as_deref() == Some(PRODUCTION),
+            environment: self.environment,
+            reference: self.reference,
+            sha,
+            task: None,
+            description: None,
+            creator: self.user.map(Account::from),
+            state: Some((
+                DeploymentState::named(Forge::GitLab, &self.status),
+                self.status,
+            )),
+            environment_url: self.environment_external_url,
+            log_url: self.deployable_url,
+            created: None,
+            updated: hook_at_any(self.status_changed_at.as_deref())?,
+        })
+    }
 }
 
 /// The deployments one page of `forge`'s lists, and how many.
@@ -404,22 +471,11 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Deployment>, usize), Error> {
 }
 
 /// The statuses one page of GitHub's lists, and how many.
-fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<DeploymentStatus>, usize), Error> {
+fn statuses(_: Forge, body: &[u8]) -> Result<(Vec<DeploymentStatus>, usize), Error> {
     let read: Vec<DeploymentStatus> = json::<Vec<HubStatus>>(body)?
         .into_iter()
-        .map(|status| {
-            Ok(DeploymentStatus {
-                id: status.id,
-                state: DeploymentState::named(forge, &status.state),
-                said: status.state,
-                description: status.description,
-                environment_url: status.environment_url,
-                log_url: status.log_url.or(status.target_url),
-                creator: status.creator.map(Account::from),
-                created: at_any(status.created_at.as_deref())?,
-            })
-        })
-        .collect::<Result<_, Error>>()?;
+        .map(HubStatus::read)
+        .collect::<Result<_, _>>()?;
     let listed = read.len();
     Ok((read, listed))
 }

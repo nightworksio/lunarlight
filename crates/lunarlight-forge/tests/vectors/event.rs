@@ -1,11 +1,17 @@
 //! The `event/…` cases: a webhook delivery read, and its event written.
 
-use lunarlight_forge::{Delivery, Error, Event, EventLimits, Forge, Push, WorkflowRun};
+use lunarlight_forge::{
+    AlertEvent, CheckEvent, Comment, CommentEvent, Delivery, DeploymentEvent, DeploymentState,
+    Error, Event, EventLimits, Forge, MergeGroupEvent, MilestoneEvent, Push, Review, ReviewEvent,
+    WorkflowRun,
+};
 use lunarlight_http::Headers;
 use serde_json::{Value as Json, json};
 
 use crate::app::installation;
-use crate::item::{account, commit, info, issue, pull, release};
+use crate::ci::{identified, suite};
+use crate::item::{account, commit, info, issue, pull, release, time};
+use crate::rest::{alert, deployment, deployment_status, milestone};
 use crate::runner::Input;
 
 pub(crate) fn event(input: Input) -> Result<Json, Error> {
@@ -60,12 +66,101 @@ pub(crate) fn event(input: Input) -> Result<Json, Error> {
             "added": event.added().iter().map(info).collect::<Vec<_>>(),
             "removed": event.removed().iter().map(info).collect::<Vec<_>>(),
         }),
+        Event::Milestone(event) => milestoned(&event),
+        Event::Deployment(event) => deployed(&event),
+        Event::Alert(event) => alerted(&event),
+        Event::Check(event) => checked(&event),
+        Event::CheckSuite(event) => json!({
+            "repository": event.repository(), "source": info(event.source()),
+            "said": event.said(), "actor": account(event.actor()), "suite": suite(event.suite()),
+        }),
+        Event::Review(event) => reviewed(&event),
+        Event::Comment(event) => commented(&event),
+        Event::MergeGroup(event) => grouped(&event),
         _ => Json::Null,
     };
     Ok(json!({
         "forge": delivery.forge().name(), "name": delivery.name(),
         "kind": delivery.kind().name(), "event": event,
     }))
+}
+
+fn milestoned(event: &MilestoneEvent) -> Json {
+    json!({
+        "source": event.source().map(info), "action": event.action().name(),
+        "said": event.said(), "actor": account(event.actor()),
+        "milestone": milestone(event.milestone()),
+    })
+}
+
+fn deployed(event: &DeploymentEvent) -> Json {
+    json!({
+        "repository": event.repository(), "source": info(event.source()), "said": event.said(),
+        "actor": account(event.actor()), "deployment": deployment(event.deployment()),
+        "status": event.status().map(deployment_status),
+        "state": event.state().map(DeploymentState::name), "changed": time(event.changed()),
+    })
+}
+
+fn alerted(event: &AlertEvent) -> Json {
+    json!({
+        "source": event.source().map(info), "project": event.project(),
+        "action": event.action().name(), "said": event.said(), "actor": account(event.actor()),
+        "alert": alert(event.alert()),
+    })
+}
+
+fn checked(event: &CheckEvent) -> Json {
+    json!({
+        "repository": event.repository(), "source": info(event.source()), "said": event.said(),
+        "actor": account(event.actor()), "check": identified(event.check()), "sha": event.sha(),
+        "changed": time(event.changed()),
+    })
+}
+
+fn reviewed(event: &ReviewEvent) -> Json {
+    json!({
+        "repository": event.repository(), "source": info(event.source()), "said": event.said(),
+        "actor": account(event.actor()), "action": event.action().name(),
+        "review": review(event.review()), "body": event.body(), "url": event.url(),
+        "pull": pull(event.pull()),
+    })
+}
+
+fn review(review: &Review) -> Json {
+    json!({
+        "id": review.id(), "author": account(review.author()), "state": review.state().name(),
+        "said": review.said(), "commit": review.commit(), "association": review.association(),
+        "official": review.official(), "dismissed": review.dismissed(),
+        "submitted": time(review.submitted()),
+    })
+}
+
+fn commented(event: &CommentEvent) -> Json {
+    json!({
+        "repository": event.repository(), "source": info(event.source()), "said": event.said(),
+        "actor": account(event.actor()), "action": event.action().name(),
+        "comment": comment(event.comment()), "confidential": event.confidential(),
+        "on": event.on().name(), "number": event.number(), "title": event.title(),
+        "target_url": event.target_url(), "sha": event.sha(),
+    })
+}
+
+fn comment(comment: &Comment) -> Json {
+    json!({
+        "id": comment.id(), "body": comment.body(), "author": account(comment.author()),
+        "url": comment.url(), "created": time(Some(comment.created())),
+        "updated": time(comment.updated()), "system": comment.system(),
+    })
+}
+
+fn grouped(event: &MergeGroupEvent) -> Json {
+    json!({
+        "repository": event.repository(), "source": info(event.source()), "said": event.said(),
+        "actor": account(event.actor()), "head_sha": event.head_sha(),
+        "head_ref": event.head_ref(), "base_sha": event.base_sha(), "base": event.base(),
+        "reason": event.reason(),
+    })
 }
 
 pub(crate) fn pushed(push: &Push) -> Json {

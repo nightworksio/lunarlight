@@ -61,9 +61,10 @@ impl ReviewState {
         }
     }
 
-    /// The state GitHub or Forgejo names `said`.
+    /// The state GitHub or Forgejo names `said`, in any ASCII case, as
+    /// GitHub's hook writes in lower case what its API writes in upper.
     fn said(said: &str) -> Self {
-        match said {
+        match said.to_ascii_uppercase().as_str() {
             APPROVED => Self::Approved,
             "CHANGES_REQUESTED" | "REQUEST_CHANGES" => Self::ChangesRequested,
             "COMMENTED" | "COMMENT" => Self::Commented,
@@ -153,9 +154,27 @@ impl Review {
     }
 }
 
+impl Review {
+    /// The review `author` sent that stands as `state`, which the forge names
+    /// `said`: what Forgejo's hook tells of one.
+    pub(crate) fn sent(author: Option<Account>, state: ReviewState, said: &str) -> Self {
+        Self {
+            id: None,
+            author,
+            state,
+            said: said.to_owned(),
+            commit: None,
+            association: None,
+            official: None,
+            dismissed: false,
+            submitted: None,
+        }
+    }
+}
+
 /// A review, as GitHub and Forgejo list them.
 #[derive(Deserialize)]
-struct HubReview {
+pub(crate) struct HubReview {
     #[serde(deserialize_with = "number")]
     id: u64,
     user: Option<HubUser>,
@@ -169,7 +188,7 @@ struct HubReview {
 }
 
 impl HubReview {
-    fn read(self) -> Result<Review, Error> {
+    pub(crate) fn read(self) -> Result<Review, Error> {
         let state = ReviewState::said(&self.state);
         Ok(Review {
             id: Some(self.id),

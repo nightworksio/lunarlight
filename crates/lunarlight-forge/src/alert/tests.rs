@@ -177,7 +177,11 @@ fn every_severity_is_read_in_any_case() {
 
 #[test]
 fn a_github_alert_that_is_not_as_described_is_refused() {
+    let stateless = CODE_ALERT.replace("\"state\":", "\"was\":");
+    assert_ne!(stateless, CODE_ALERT);
     for body in [
+        // Its webhook alone may leave it out.
+        stateless,
         CODE_ALERT.replace("\"number\": 4,", ""),
         CODE_ALERT.replace("2026-01-01T00:00:00Z", "then"),
         CODE_ALERT.replace("2026-01-02T00:00:00Z", "then"),

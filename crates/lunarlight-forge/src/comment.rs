@@ -19,13 +19,13 @@ use crate::single::Create;
 /// A comment, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Comment {
-    id: u64,
-    body: String,
-    author: Option<Account>,
-    url: Option<String>,
-    created: Timestamp,
-    updated: Option<Timestamp>,
-    system: bool,
+    pub(crate) id: u64,
+    pub(crate) body: String,
+    pub(crate) author: Option<Account>,
+    pub(crate) url: Option<String>,
+    pub(crate) created: Timestamp,
+    pub(crate) updated: Option<Timestamp>,
+    pub(crate) system: bool,
 }
 
 impl Comment {
@@ -78,7 +78,7 @@ impl Comment {
 
 /// A comment, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
-struct HubComment {
+pub(crate) struct HubComment {
     #[serde(deserialize_with = "number")]
     id: u64,
     body: Option<String>,
@@ -103,7 +103,7 @@ struct LabNote {
 
 impl HubComment {
     /// The comment it describes.
-    fn read(self) -> Result<Comment, Error> {
+    pub(crate) fn read(self) -> Result<Comment, Error> {
         Ok(Comment {
             id: self.id,
             body: self.body.unwrap_or_default(),

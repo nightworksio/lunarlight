@@ -126,7 +126,7 @@ impl Milestone {
 /// A milestone, as GitHub describes it, and Forgejo, which numbers it by
 /// its `id`.
 #[derive(Deserialize)]
-struct HubMilestone {
+pub(crate) struct HubMilestone {
     number: Option<Counted>,
     id: Option<Counted>,
     title: String,
@@ -142,7 +142,7 @@ struct HubMilestone {
 }
 
 impl HubMilestone {
-    fn read(self, forge: Forge) -> Result<Milestone, Error> {
+    pub(crate) fn read(self, forge: Forge) -> Result<Milestone, Error> {
         let number = match forge {
             Forge::GitHub => self.number,
             Forge::GitLab | Forge::Forgejo => self.id,
@@ -174,7 +174,7 @@ impl HubMilestone {
 
 /// A milestone, as GitLab describes it.
 #[derive(Deserialize)]
-struct LabMilestone {
+pub(crate) struct LabMilestone {
     #[serde(deserialize_with = "number")]
     id: u64,
     #[serde(deserialize_with = "number")]
@@ -191,7 +191,7 @@ struct LabMilestone {
 }
 
 impl LabMilestone {
-    fn read(self) -> Result<Milestone, Error> {
+    pub(crate) fn read(self) -> Result<Milestone, Error> {
         // GitLab names the group of a group's milestone, and the project of
         // a project's.
         let group = match (self.project_id, self.group_id) {
