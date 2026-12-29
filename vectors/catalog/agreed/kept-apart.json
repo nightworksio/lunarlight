@@ -1,0 +1,21 @@
+{
+  "component": "catalog",
+  "case": "agreed/kept-apart",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"shop\"\n",
+        "en.toml": "[shut]\nnote = \"Said.\"\nmessage = 'it is closed'\n",
+        "nl.toml": "[shut]\nmessage = 'het is dicht'\nstate = \"reviewed\"\nsource = \"0\"\n"
+      },
+      {
+        "catalog.toml": "prefix = \"door\"\n\n[apart.shut]\nfrom = \"shop.shut\"\nbecause = \"A door is shut in Dutch, a shop closed.\"\n",
+        "en.toml": "[shut]\nnote = \"Said.\"\nmessage = 'it is closed'\n",
+        "nl.toml": "[shut]\nmessage = 'het is gesloten'\nstate = \"reviewed\"\nsource = \"0\"\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}
