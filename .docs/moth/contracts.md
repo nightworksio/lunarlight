@@ -318,13 +318,11 @@ pub struct NewNote {
     #[schema(minimum = 1, maximum = 5)]
     pub stars: u8,
     #[serde(default)]
-    #[schema(optional)]
     pub tags: Vec<String>,
     #[serde(default, rename = "pinnedBy")]
-    #[schema(name = "pinnedBy")]
     pub pinned: Option<Owner>,
     #[serde(default)]
-    #[schema(optional, minimum = 0, maximum = 1)]
+    #[schema(minimum = 0, maximum = 1)]
     pub weight: f64,
     pub owner: Owner,
 }
@@ -332,8 +330,11 @@ pub struct NewNote {
 
 - A field's type says its member's: a `String`, a `bool`, a number, a
   `Vec` of one, or another type that is `Typed`, which `uses` adds.
-- An `Option` and a field marked `optional` are left out of `required`.
-- `name` gives the member the name serde reads it by.
+- An `Option`, a field serde gives a default or may leave out, and a
+  field marked `optional` are left out of `required`.
+- serde's `rename` and `rename_all` name a member, and `skip` leaves it
+  out. A `name` that is not serde's is an error. A serde word that shapes
+  the body otherwise, `flatten` or `tag`, asks for a schema by hand.
 - `min_length`, `max_length` and `format` hold a `String`, and `minimum`
   and `maximum` a number.
 

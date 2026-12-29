@@ -153,6 +153,7 @@
 use proc_macro::TokenStream;
 
 mod input;
+mod mirror;
 mod row;
 mod schema;
 #[cfg(test)]
@@ -361,14 +362,30 @@ pub fn named(written: TokenStream) -> TokenStream {
 ///
 /// | The word | What it says |
 /// |---|---|
-/// | `name = "…"` | the member's name, where it is not the field's |
-/// | `optional` | the member is not `required`, as one serde gives a default is not |
+/// | `name = "…"` | the member's name, the one serde reads it by |
+/// | `optional` | the member is not `required`, where serde says nothing of it |
 /// | `min_length = 1`, `max_length = 80` | `minLength` and `maxLength`, of a `String` |
 /// | `minimum = 1`, `maximum = 5` | `minimum` and `maximum`, of a number, each a whole number |
 /// | `format = "email"` | `format`, of a `String`: one a schema asserts, which `Valid` holds a body to |
 ///
-/// A member's name is the field's own unless `name` gives it, so a field
-/// serde renames is given the same name here.
+/// serde reads the body, so the derive reads serde's words where they
+/// change a member, and the schema says what serde reads:
+///
+/// | serde's word | What the member is |
+/// |---|---|
+/// | `rename = "…"` on a field | named so |
+/// | `rename_all = "…"` on the struct | each field's name written by the rule, unless `rename` names it |
+/// | `default` on a field or the struct | not `required` |
+/// | `skip_serializing_if = "…"` | not `required`, as an answer may leave it out |
+/// | `skip` | no member, and its type is not read |
+///
+/// A `name` that is not the one serde reads is a compile error at the
+/// `name`, and so is a `rename` that writes a field by one name and reads it
+/// by another. A word that shapes the body otherwise, `flatten`, `tag`,
+/// `untagged`, `with`, `transparent`, `skip_serializing` and the like, is
+/// refused with the advice to write `impl Typed` by hand. `alias`, `bound`,
+/// `borrow`, `crate`, `expecting`, `deny_unknown_fields` and a struct's own
+/// `rename` change no member, and are passed over.
 ///
 /// The struct itself carries one word, `crate = "…"`: the path of the crate
 /// it has `Typed` from, where that is not `lunarlight-moth-contract`.
@@ -377,9 +394,10 @@ pub fn named(written: TokenStream) -> TokenStream {
 /// use lunarlight_moth_contract::{Described, Typed, Types};
 /// use lunarlight_moth_derive::Typed;
 ///
-/// #[derive(Typed)]
+/// #[derive(serde::Deserialize, Typed)]
 /// struct Owner {
-///     #[schema(name = "ownerEmail", format = "email")]
+///     #[serde(rename = "ownerEmail")]
+///     #[schema(format = "email")]
 ///     email: String,
 /// }
 ///

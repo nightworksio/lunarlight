@@ -18,6 +18,9 @@ pub(crate) struct Shape {
     pub(crate) fields: Vec<(Ident, Field)>,
     /// The crate the trait is reached by, where the struct says it.
     pub(crate) home: Option<Path>,
+    /// The attributes written on the struct itself, which another
+    /// derive's words are read from.
+    pub(crate) attrs: Vec<Attribute>,
 }
 
 /// `crate = "…"`, the one word a struct itself carries.
@@ -77,8 +80,9 @@ impl Shape {
             )
         })?;
         let ident = item.ident;
+        let attrs = item.attrs;
         let mut home = None;
-        let own = item.attrs.iter();
+        let own = attrs.iter();
         for written in own.filter(|written| written.path().is_ident(attribute)) {
             let Some(said) = Home::read(written, derive) else {
                 return Err(Error::new_spanned(
@@ -124,6 +128,7 @@ impl Shape {
             ident,
             fields,
             home,
+            attrs,
         })
     }
 }

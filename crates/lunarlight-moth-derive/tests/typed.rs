@@ -121,13 +121,11 @@ mod typed {
             #[schema(minimum = 1, maximum = 5)]
             pub stars: u8,
             #[serde(default)]
-            #[schema(optional)]
             pub tags: Vec<String>,
             #[serde(default, rename = "pinnedBy")]
-            #[schema(name = "pinnedBy")]
             pub pinned: Option<Owner>,
             #[serde(default)]
-            #[schema(optional, minimum = 0, maximum = 1)]
+            #[schema(minimum = 0, maximum = 1)]
             pub weight: f64,
             pub owner: Owner,
         }
