@@ -1,0 +1,54 @@
+{
+  "component": "url",
+  "case": "long/the-most-bytes",
+  "input": {
+    "urls": [
+      {
+        "head": "http://h/",
+        "run": "a",
+        "times": 65527,
+        "tail": ""
+      },
+      {
+        "head": "http://h/",
+        "run": "a",
+        "times": 65528,
+        "tail": ""
+      },
+      {
+        "head": " http://h/",
+        "run": "a",
+        "times": 65527,
+        "tail": ""
+      },
+      {
+        "head": "http://h/",
+        "run": "é",
+        "times": 32763,
+        "tail": "a"
+      },
+      {
+        "head": "http://h/",
+        "run": "é",
+        "times": 32763,
+        "tail": "ab"
+      },
+      {
+        "head": "no scheme",
+        "run": "",
+        "times": 0,
+        "tail": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      65536,
+      "too_long",
+      "too_long",
+      196588,
+      "too_long",
+      null
+    ]
+  }
+}
