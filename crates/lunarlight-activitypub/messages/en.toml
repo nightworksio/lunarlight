@@ -131,12 +131,6 @@ message = "{$what} ({$status :integer useGrouping=never})"
 arguments.what = { kind = "message", shown = "public" }
 arguments.status = { kind = "whole", shown = "public" }
 
-[part.signature]
-note = "What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
 # What the TypeScript package says of a signature in words of its own.
 
 [signature.crypto]

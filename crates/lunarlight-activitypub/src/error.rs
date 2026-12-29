@@ -359,7 +359,7 @@ impl From<TooLong> for Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         if let Some(signature) = &self.signature {
-            return messages::part_signature(&self.kind, signature);
+            return lunarlight_said::joined::because(&self.kind, signature);
         }
         let said = match self.most() {
             Some(most) => messages::part_limit(&self.kind, most),
@@ -478,7 +478,7 @@ mod tests {
         ));
         assert_eq!(
             refused.said().json(),
-            r#"{"id":"activitypub.part.signature","arguments":{"what":{"id":"activitypub.kind.signature","arguments":{}},"reason":{"id":"signature.draft.stale","arguments":{}}}}"#
+            r#"{"id":"said.joined.because","arguments":{"what":{"id":"activitypub.kind.signature","arguments":{}},"reason":{"id":"signature.draft.stale","arguments":{}}}}"#
         );
     }
 
