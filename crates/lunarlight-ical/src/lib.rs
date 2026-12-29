@@ -140,8 +140,9 @@
 //! A `VFREEBUSY`'s times are moments in UTC, as RFC 5545 asks, and one
 //! that is not is refused; a `FBTYPE` it does not know is `BUSY`, as RFC
 //! 5545 asks a reader to take it. Its stretches are held sorted, those of
-//! one type that overlap or touch merged into one, and written one
-//! `FREEBUSY` for each type.
+//! one type that overlap or touch merged into one, and written as one
+//! `FREEBUSY` for each type, or several where a type has more than
+//! [`MOST_VALUES_OF_A_PROPERTY`] stretches.
 //!
 //! [`Calendar::busy`] takes each time an event happens within a window, but
 //! of an event that is `TRANSPARENT` or `CANCELLED`: `BUSY-TENTATIVE` where
@@ -177,6 +178,14 @@
 //!
 //! A moment is written in UTC with `Z`, a day as `VALUE=DATE`, a wall-clock
 //! time in a zone with its `TZID`, and one in no zone as it is.
+//!
+//! What this crate writes, it reads. An event whose recurrence its reader
+//! refuses, a rule with no start or a time of another kind than the start,
+//! is refused when written, with a kind of its own, rather than read back
+//! as a fault in a file. A list of values, `FREEBUSY` and a zone's `RDATE`,
+//! is written as several properties of at most
+//! [`MOST_VALUES_OF_A_PROPERTY`] values each, so no line it writes passes
+//! the line a reader reads.
 //!
 //! # Credentials
 //!
@@ -263,6 +272,7 @@ pub use text::{escaped, unescaped};
 pub use tree::{Component, Param, Property};
 pub use value::{Duration, MOST_ZONE_NAME_BYTES, Period, When};
 pub use vtimezone::time_zone;
+pub use write::MOST_VALUES_OF_A_PROPERTY;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

@@ -159,6 +159,43 @@ fn an_answer_is_written_one_line_for_each_type() {
     assert_eq!(FreeBusy::default().to_component().unwrap().properties(), []);
 }
 
+/// An answer of `count` busy hours, an hour apart.
+fn hours(count: usize) -> FreeBusy {
+    let stamp = at("2026-12-03T10:00:00Z");
+    (0_i64..)
+        .step_by(7200)
+        .take(count)
+        .fold(FreeBusy::new("u", stamp), |answer, offset| {
+            let from = stamp.as_second().checked_add(offset).unwrap();
+            answer.with_period(BusyPeriod::new(
+                BusyType::Busy,
+                Timestamp::from_second(from).unwrap(),
+                Timestamp::from_second(from.checked_add(3600).unwrap()).unwrap(),
+            ))
+        })
+}
+
+#[test]
+fn a_type_of_many_stretches_is_written_as_several_lines_of_a_bounded_number() {
+    let most = crate::MOST_VALUES_OF_A_PROPERTY;
+    for (count, lines) in [
+        (most, vec![most]),
+        (most.checked_add(1).unwrap(), vec![most, 1]),
+    ] {
+        let answer = hours(count);
+        let component = answer.to_component().unwrap();
+        let listed: Vec<usize> = component
+            .find_all("FREEBUSY")
+            .map(|property| property.value().split(',').count())
+            .collect();
+        assert_eq!(listed, lines, "{count}");
+        assert_eq!(
+            FreeBusy::read(&component).unwrap().periods(),
+            answer.periods()
+        );
+    }
+}
+
 #[test]
 fn a_time_past_four_digits_of_years_is_refused_when_written() {
     let stamp = at("2026-12-03T10:00:00Z");

@@ -304,7 +304,10 @@ impl Event {
                 event.extra.push(property.clone());
             }
         }
-        event.recurrence_matches(component)?;
+        if let Some(name) = event.unfit_recurrence() {
+            let line = component.find_all(name).find_map(Property::line);
+            return Err(Error::at(Kind::Value, line));
+        }
         if event.end.is_some() && event.duration.is_some() {
             let line = component
                 .find_all("DTEND")
@@ -323,13 +326,13 @@ impl Event {
         Ok(event)
     }
 
-    /// Refuses the times it recurs by where they are not of its start's
-    /// kind, a day or a date-time, as RFC 5545 asks: a day it is not on, or
-    /// a time on a day that has none, would be a guess. A rule needs a
-    /// start, and a rule of a day's event names no time of day.
-    fn recurrence_matches(&self, component: &Component) -> Result<(), Error> {
+    /// The name of the first of the properties it recurs by that is not of
+    /// its start's kind, a day or a date-time, as RFC 5545 asks: a day it is
+    /// not on, or a time on a day that has none, would be a guess. A rule
+    /// needs a start, and a rule of a day's event names no time of day.
+    /// Reading and writing ask the same, so an event written is one read.
+    fn unfit_recurrence(&self) -> Option<&'static str> {
         let date = self.start.as_ref().map(When::is_date);
-        let first = |name: &str| component.find_all(name).find_map(Property::line);
         let rule_fits = |rule: &Rule| match date {
             None => false,
             Some(false) => true,
@@ -341,7 +344,7 @@ impl Event {
             }
         };
         if !self.rules.iter().all(rule_fits) {
-            return Err(Error::at(Kind::Value, first("RRULE")));
+            return Some("RRULE");
         }
         let fits = |when: &When| date.is_none_or(|date| when.is_date() == date);
         let rdates_fit = self.rdates.iter().all(|rdate| match rdate {
@@ -349,19 +352,19 @@ impl Event {
             Rdate::During(_) => date == Some(false),
         });
         if !rdates_fit {
-            return Err(Error::at(Kind::Value, first("RDATE")));
+            return Some("RDATE");
         }
         if !self.exdates.iter().all(fits) {
-            return Err(Error::at(Kind::Value, first("EXDATE")));
+            return Some("EXDATE");
         }
         if !self
             .recurrence_id
             .as_ref()
             .is_none_or(|(when, _)| fits(when))
         {
-            return Err(Error::at(Kind::Value, first("RECURRENCE-ID")));
+            return Some("RECURRENCE-ID");
         }
-        Ok(())
+        None
     }
 
     /// Reads `property` into the part it types, and answers whether it
@@ -453,9 +456,14 @@ impl Event {
     ///
     /// # Errors
     ///
-    /// [`Kind::Year`] where a time, its alarms' among them, is outside the
-    /// years 0 to 9999.
+    /// [`Kind::Recurrence`] where it has a rule but no start, or a rule,
+    /// an `RDATE`, an `EXDATE` or a `RECURRENCE-ID` not of its start's
+    /// kind, which [`read`](Self::read) refuses; and [`Kind::Year`] where a
+    /// time, its alarms' among them, is outside the years 0 to 9999.
     pub fn to_component(&self) -> Result<Component, Error> {
+        if self.unfit_recurrence().is_some() {
+            return Err(Error::whole(Kind::Recurrence));
+        }
         let refused = || Error::whole(Kind::Year);
         let mut component = Component::new(EVENT);
         let mut add = |property: Option<Property>| {

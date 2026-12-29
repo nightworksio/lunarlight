@@ -21,6 +21,7 @@ use jiff::tz::{Offset, TimeZone};
 use crate::error::{Error, Kind};
 use crate::tree::{Component, Property};
 use crate::value::When;
+use crate::write::listed;
 use crate::zone::TIME_ZONE;
 
 /// The `VTIMEZONE` of `zone`, named `name`, for the years `years`: every
@@ -90,7 +91,9 @@ pub fn time_zone(
 /// An observance: from the offset `from` to `to`, first at `onset` and
 /// again at each of `again`, each a wall clock read with `from`. A change
 /// that puts the clocks forward is `DAYLIGHT`, and any other `STANDARD`,
-/// as the offsets alone say it the same in every database.
+/// as the offsets alone say it the same in every database. The times again
+/// are written at most [`MOST_VALUES_OF_A_PROPERTY`](crate::MOST_VALUES_OF_A_PROPERTY)
+/// to an `RDATE`, so that no line passes the one a reader reads.
 fn observance(onset: DateTime, from: i64, to: i64, again: &[DateTime]) -> Result<Component, Error> {
     let refused = || Error::whole(Kind::Year);
     let name = if to > from { "DAYLIGHT" } else { "STANDARD" };
@@ -104,12 +107,12 @@ fn observance(onset: DateTime, from: i64, to: i64, again: &[DateTime]) -> Result
         .with_property(Property::raw("DTSTART", &written(onset)?))
         .with_property(Property::raw("TZOFFSETFROM", &offset_written(from)))
         .with_property(Property::raw("TZOFFSETTO", &offset_written(to)));
-    if !again.is_empty() {
-        let walls = again
-            .iter()
-            .map(|wall| written(*wall))
-            .collect::<Result<Vec<_>, _>>()?;
-        component = component.with_property(Property::raw("RDATE", &walls.join(",")));
+    let walls = again
+        .iter()
+        .map(|wall| written(*wall))
+        .collect::<Result<Vec<_>, _>>()?;
+    for list in listed(&walls) {
+        component = component.with_property(Property::raw("RDATE", &list));
     }
     Ok(component)
 }

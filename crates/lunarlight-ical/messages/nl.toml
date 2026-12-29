@@ -98,6 +98,11 @@ message = "een waarde bevat een besturingsteken"
 state = "reviewed"
 source = "30c0352603894ea4"
 
+[kind.recurrence]
+message = "de tijden waarop een afspraak terugkeert, passen niet bij het begin"
+state = "draft"
+source = "b2e6d11acd25a8f6"
+
 [part.bytes]
 message = """
 .input {$most :integer useGrouping=never}
@@ -192,3 +197,8 @@ source = "ded8312cb1491b5d"
 message = "Haal de besturingstekens uit de waarde, of schrijf die als tekst, waarin ze worden geëscapet."
 state = "reviewed"
 source = "61dbc39250247668"
+
+[explained.todo.recurrence]
+message = "Geef de afspraak een begin, en geef elke tijd waarop die terugkeert dezelfde soort als het begin: een dag, of een tijd op een dag."
+state = "draft"
+source = "36143bd3200f9a50"

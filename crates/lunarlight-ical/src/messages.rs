@@ -107,6 +107,11 @@ pub(crate) const fn kind_control() -> Message<'static> {
     Message::plain("ical.kind.control", "a value holds a control character")
 }
 
+/// It is said of an event in a calendar that happens more than once.
+pub(crate) const fn kind_recurrence() -> Message<'static> {
+    Message::plain("ical.kind.recurrence", "the times an event recurs at do not fit its start")
+}
+
 /// What is one of the messages under `kind`. The number is the most that is read.
 pub(crate) fn part_bytes(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
     let most: Whole = most.into();
@@ -224,4 +229,10 @@ pub(crate) const fn explained_todo_year() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_control() -> Sentence<'static> {
     Sentence::plain("ical.explained.todo.control", "Take the control characters out of the value, or write it as a text, which escapes them.")
+}
+
+/// A start is when an event begins: a day, or a time on a day.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_recurrence() -> Sentence<'static> {
+    Sentence::plain("ical.explained.todo.recurrence", "Give the event a start, and give each time it recurs at the same kind as the start: a day, or a time on a day.")
 }

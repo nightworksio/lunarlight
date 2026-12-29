@@ -83,6 +83,10 @@ message = "a name is not letters, digits and -"
 note = "A control character is one that is not shown."
 message = "a value holds a control character"
 
+[kind.recurrence]
+note = "It is said of an event in a calendar that happens more than once."
+message = "the times an event recurs at do not fit its start"
+
 # How much of it is read, each part a sentence that begins with the one before.
 
 [part.bytes]
@@ -177,3 +181,7 @@ message = "Give a time between the years 0 and 9999."
 [explained.todo.control]
 note = "A control character is one that is not shown, and to escape it is to write it as other characters."
 message = "Take the control characters out of the value, or write it as a text, which escapes them."
+
+[explained.todo.recurrence]
+note = "A start is when an event begins: a day, or a time on a day."
+message = "Give the event a start, and give each time it recurs at the same kind as the start: a day, or a time on a day."
