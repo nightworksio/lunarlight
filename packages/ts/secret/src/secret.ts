@@ -271,16 +271,18 @@ export function instant(at: Date): number {
  * credential that came with a request, compared with the one kept, as the Rust crate's `same`
  * compares them.
  *
- * Every byte presented is compared with a byte held, the held ones taken in turn and from the first
- * again once they run out, whatever the first difference. So the time taken follows the length
- * presented, which its sender knows already, and tells neither where the two differ nor how long
- * the held one is.
+ * Every byte presented is compared with a byte held, the held ones taken in turn by their place
+ * modulo the held length, whatever the first difference. An empty held value is read as one zero
+ * byte, so every byte presented is compared with something there too. So the time taken follows
+ * the length presented, which its sender knows already, and tells neither where the two differ, nor
+ * how long the held one is, nor whether it is empty.
  */
 export function same(held: Uint8Array, presented: Uint8Array): boolean {
+    const length = Math.max(held.length, 1);
     let differs = held.length ^ presented.length;
     presented.forEach((byte, at) => {
-        // Of no held byte, the place is no number and the byte none, which differs by the length.
-        differs |= byte ^ Number(held[at % held.length]);
+        // Of an empty held value, the one place read holds no byte, which is read as a zero.
+        differs |= byte ^ (held[at % length] ?? 0);
     });
     return differs === 0;
 }
