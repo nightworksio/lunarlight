@@ -49,6 +49,9 @@ enum Flaw {
     LooksFirst,
     /// It loses the second of two writes.
     LosesWrites,
+    /// It reads a write's condition before the write, and so takes from a
+    /// count past nought.
+    TakesPastNought,
     /// It keeps nothing of what was said of a refusal.
     SaysNothing,
     /// It names no column.
@@ -124,6 +127,7 @@ impl Flawed {
                 statement.sql = sql.replace("n + 1", "max(n, 1)");
             }
             Flaw::ReadsPastWhere => statement.sql = sql.replace(" WHERE id > 8", ""),
+            Flaw::TakesPastNought => statement.sql = sql.replace(" AND n > 0", ""),
             _ => {}
         }
         vec![statement]
@@ -343,7 +347,10 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
         ),
         (
             Flaw::LooksFirst,
-            &["of writers replacing one version one wins"],
+            &[
+                "of writers replacing one version one wins",
+                "of racers taking from one count none takes what is not there",
+            ],
         ),
         (Flaw::LosesWrites, &["no write of a race is lost"]),
         (
@@ -425,6 +432,20 @@ async fn each_flaw_of_an_answer_s_names_fails_what_its_case_says_of_it() {
     ] {
         failing_as(flaw, case, why).await;
     }
+}
+
+/// A count taken past nought and racers counted as winners who took nothing
+/// are each told by their own claim of the case.
+#[tokio::test]
+async fn each_flaw_of_a_race_on_a_count_fails_what_its_case_says_of_it() {
+    const TAKEN: &str = "of racers taking from one count none takes what is not there";
+    failing_as(
+        Flaw::TakesPastNought,
+        TAKEN,
+        "the count was taken past nought",
+    )
+    .await;
+    failing_as(Flaw::LooksFirst, TAKEN, "other than the count's racers won").await;
 }
 
 /// Two databases in memory are not one, so the transactions are seen to take

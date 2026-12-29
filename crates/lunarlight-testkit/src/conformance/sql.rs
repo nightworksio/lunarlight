@@ -15,7 +15,8 @@ crate::suite! {
     /// names the column it would not read, answers each statement as it was
     /// asked, names the columns of the rows it answers with, keeps all of a
     /// transaction or none of it, lets one of several
-    /// writers win, lets no statement end its transaction early, quotes no
+    /// writers win, holds a read that a write depends on in the write's own
+    /// statement, lets no statement end its transaction early, quotes no
     /// value in an error, and is migrated once by programs that start
     /// together.
     ///
@@ -42,6 +43,7 @@ crate::suite! {
         an_error_quotes_no_value,
         of_writers_replacing_one_version_one_wins,
         no_write_of_a_race_is_lost,
+        of_racers_taking_from_one_count_none_takes_what_is_not_there,
 }
 
 /// How many callers race for one row.
@@ -507,6 +509,35 @@ async fn no_write_of_a_race_is_lost<S: Sql>(sql: &S) -> Result<(), Failure> {
     ensure(
         integer(sql, "SELECT n FROM lunarlight_conformance").await? == Some(expected),
         "a write was lost",
+    )
+}
+
+/// What [`Sql`] promises of a race: a read that a write depends on, in the
+/// write's own `WHERE`, is read again under the row's lock. So of racers that
+/// each take one from a count of fewer than them, as many win as the count
+/// held, and it ends at nought.
+async fn of_racers_taking_from_one_count_none_takes_what_is_not_there<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    let held = RACERS / 2;
+    made(sql, "id BIGINT PRIMARY KEY, n BIGINT").await?;
+    let first = format!(
+        "INSERT INTO lunarlight_conformance (id, n) VALUES (1, {})",
+        i64::try_from(held)?
+    );
+    sql.transaction(vec![change(&first)]).await?;
+    let taken = "UPDATE lunarlight_conformance SET n = n - 1 WHERE id = 1 AND n > 0";
+    let racers = (0..RACERS).map(|_| sql.transaction(vec![change(taken)]));
+    let answers = together(racers).await;
+    let answers = answers.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let won: u64 = answers.iter().flatten().map(|answer| answer.changed).sum();
+    ensure(
+        integer(sql, "SELECT n FROM lunarlight_conformance").await? == Some(0),
+        "the count was taken past nought",
+    )?;
+    ensure(
+        won == u64::try_from(held)?,
+        "other than the count's racers won",
     )
 }
 
