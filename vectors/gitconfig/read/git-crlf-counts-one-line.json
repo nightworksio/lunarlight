@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "unclosed",
+    "at": 12,
     "line": 3
   }
 }

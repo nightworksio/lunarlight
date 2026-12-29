@@ -6,6 +6,8 @@
     "bytes": 9
   },
   "expect": {
-    "error": "too_large"
+    "error": "too_large",
+    "at": 9,
+    "line": 2
   }
 }

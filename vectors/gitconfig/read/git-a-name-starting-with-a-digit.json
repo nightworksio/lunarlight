@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "key",
+    "at": 4,
     "line": 2
   }
 }
