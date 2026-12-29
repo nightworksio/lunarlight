@@ -372,6 +372,7 @@ final class HttpVectorsTest extends VectorsTestCase
             $input->has('per_key') ? $input->number('per_key') : Jar::PER_KEY,
             $input->has('total') ? $input->number('total') : Jar::TOTAL,
             $input->texts('public_suffixes'),
+            $input->any('public_suffix_list') === true,
         );
 
         return array_map(static function (Input $step) use ($clock, $jar): mixed {
