@@ -9,8 +9,10 @@ use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKin
 use lunarlight_secret::withheld::without_credentials;
 
 use crate::cassette::{Answered, Cassette, Exchange};
+use crate::leak::listed;
 use crate::marker::marked;
 use crate::matching::Matching;
+use crate::messages;
 
 /// An [`Http`] that answers from a cassette.
 ///
@@ -71,19 +73,19 @@ impl Strayed {
     }
 }
 
-impl fmt::Display for Strayed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Strayed {
+    fn message(&self) -> lunarlight_said::Message<'static> {
         let unmatched = self.unmatched.iter();
         let unmatched = unmatched.map(|request| format!("asked, and not recorded: {request}"));
         let unused = self.unused.iter().map(|(index, request)| {
             format!("recorded, and not asked: {request} (exchange {index})")
         });
-        f.write_str("what was asked is not what the cassette holds")?;
-        unmatched
-            .chain(unused)
-            .try_for_each(|line| write!(f, "\n- {line}"))
+        let lines: Vec<String> = unmatched.chain(unused).collect();
+        messages::strayed_differs(&listed(&lines)).into_owned()
     }
 }
+
+lunarlight_said::says!(Strayed);
 
 /// The list as it reads, for the test that unwraps it.
 impl fmt::Debug for Strayed {

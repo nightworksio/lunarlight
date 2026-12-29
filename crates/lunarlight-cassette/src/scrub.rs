@@ -1,7 +1,6 @@
 //! What a recording keeps, and what it replaces.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use lunarlight_redact::{Builder, Gate, Redactor, RuleError, spellings};
 use lunarlight_secret::{REDACTED, Secret};
@@ -14,6 +13,7 @@ use crate::ids::{Given, Ids};
 use crate::json::{self, Rewrite};
 use crate::leak::{self, Leaks};
 use crate::marker::{Marked, alone, outside};
+use crate::messages;
 use crate::read::ReadError;
 
 /// The response headers that are kept: those that say something about the
@@ -105,15 +105,17 @@ impl Refused {
     }
 }
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Refused {
+    fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::Leak(leaks) => leaks.fmt(f),
-            Self::Rules(error) => error.fmt(f),
-            Self::Format(error) => error.fmt(f),
+            Self::Leak(leaks) => leaks.message(),
+            Self::Rules(error) => messages::refused_rules(&error.to_string()).into_owned(),
+            Self::Format(error) => error.message(),
         }
     }
 }
+
+lunarlight_said::says!(Refused);
 
 impl std::error::Error for Refused {}
 

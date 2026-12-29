@@ -1,0 +1,205 @@
+# What a part of a cassette has to be, where it is something else. A cassette is a
+# file of requests and their answers, which a test is run against again. Each is a
+# part of a sentence, which `read.invalid` ends.
+
+[wanted.object]
+note = "An object is one of JSON: names with values."
+message = "an object"
+
+[wanted.list]
+note = "A list is one of JSON."
+message = "a list"
+
+[wanted.time]
+note = "It is how a time is written, as in 2027-01-15T08:00:00Z."
+message = "a time in UTC and whole seconds"
+
+[wanted.failure]
+note = "The kind is the name of a way a request goes unanswered, such as `timed_out`."
+message = "a kind of failure"
+
+[wanted.answer]
+note = "A request was answered, or it failed."
+message = "a request with either a response or a failure"
+
+[wanted.method]
+note = "The method is that of a request of HTTP, such as GET."
+message = "a method"
+
+[wanted.url]
+note = "A login is a name and a password before the host of a URL, and a fragment what follows the #."
+message = "an absolute URL without a login or a fragment"
+
+[wanted.milliseconds]
+note = "It is how long a request took."
+message = "a number of milliseconds"
+
+[wanted.status]
+note = "The status is the number a service answers with, such as 200."
+message = "a status code"
+
+[wanted.final_status]
+note = "The status is the number a service answers with. A final one is 200 or higher."
+message = "a final status code"
+
+[wanted.header]
+note = "A header is a line of a request or an answer, and the words between the marks how one is written."
+message = "a header, as `Name: value`"
+
+[wanted.no_length]
+note = "`Content-Length` is the name of a header, a line of a request or an answer, and a body what follows the headers."
+message = "without `Content-Length`, which an empty body alone has"
+
+[wanted.no_encoding]
+note = "`Content-Encoding` is the name of a header, a line of a request or an answer."
+message = "without `Content-Encoding`, which a text has not"
+
+[wanted.true]
+note = "`true` is a value of JSON, and stays as it is."
+message = "`true`"
+
+[wanted.piece]
+note = "The body of a request or an answer is written as pieces of text."
+message = "a piece of text"
+
+[wanted.base64]
+note = "Base64 is a way to write bytes as text."
+message = "bytes in base64"
+
+[wanted.omitted]
+note = "A body is what a request or an answer holds after its headers."
+message = "a reason to leave a body out"
+
+[wanted.body]
+note = "A body is what a request or an answer holds after its headers. The names stay as they are."
+message = "a body in one of its forms: `text`, `base64` or `omitted`"
+
+# Why a cassette is not read.
+
+[read.too_long]
+note = "A cassette is a file of requests and their answers, which a test is run against again."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the cassette is longer than 1 byte}}
+* {{the cassette is longer than {$limit} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[read.not_json]
+note = "JSON is the format a cassette is written in."
+message = "the cassette is not JSON"
+
+[read.version]
+note = "The versions are numbers of the format, and not of a program."
+message = "the cassette is of version {$found :integer useGrouping=never}, and this reads version {$version :integer useGrouping=never} only"
+arguments.found = { kind = "whole", shown = "public" }
+arguments.version = { kind = "whole", shown = "public" }
+
+[read.no_version]
+note = "The version is a number of the format, and not of a program."
+message = "the cassette says no version that is a whole number, and this reads version {$version :integer useGrouping=never} only"
+arguments.version = { kind = "whole", shown = "public" }
+
+[read.invalid]
+note = "The place is a path in the file, such as `exchanges[0].request.url`. Wanted is one of the messages under `wanted`."
+message = "{$place} in the cassette is not {$wanted}"
+arguments.place = { kind = "text", shown = "public", holds = "name" }
+arguments.wanted = { kind = "message", shown = "public" }
+
+[read.meant]
+note = "What is the message `read.invalid`. The name is one of the format's own."
+message = "{$what}; did you mean `{$meant}`?"
+arguments.what = { kind = "message", shown = "public" }
+arguments.meant = { kind = "text", shown = "public", holds = "name" }
+
+# Why a recording is not handed over. It is what a cassette is made of: requests that
+# were sent, and their answers.
+
+[refused.leak]
+note = "A credential is a text a program proves itself by, such as a key. The places are lines, each saying where one is, in English."
+message = "the cassette would hold a credential:{$places}"
+arguments.places = { kind = "text", shown = "private", holds = "words" }
+
+[places]
+note = "The places say where in a recording a credential is, in English."
+message = "{$places}"
+arguments.places = { kind = "text", shown = "private", holds = "words" }
+
+[refused.rules]
+note = "The reason is that of the program that takes credentials out of a text, in English."
+message = "{$why}"
+arguments.why = { kind = "text", shown = "private", holds = "words" }
+
+# That a test asked something else than its cassette holds.
+
+[strayed.differs]
+note = "A cassette is a file of requests and their answers, which a test is run against again. The lines name each request that differs, in English."
+message = "what was asked is not what the cassette holds{$lines}"
+arguments.lines = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.read.what]
+note = "A cassette is a file of requests and their answers, which a test is run against again."
+message = "The cassette could not be read."
+
+[explained.read.means]
+note = "A cassette is a file of requests and their answers, which a test is run against again."
+message = "Nothing is replayed from it."
+
+[explained.read.shorter]
+note = "An exchange is a request with its answer."
+message = "Record fewer exchanges in one cassette."
+
+[explained.read.cut_off]
+note = "It is said of a file that is not whole."
+message = "Record the cassette again: it was cut off, or changed by hand."
+
+[explained.read.other_version]
+note = "The version is that of the program that wrote the file."
+message = "Record the cassette again, or read it with the version that wrote it."
+
+[explained.read.correct]
+note = "The part is the one the detail names, a sentence beside this one."
+message = "Record the cassette again, or correct that part of it."
+
+[explained.refused.means]
+note = "A recording is what a cassette is made of."
+message = "The recording was not handed over, so no file holds it."
+
+[explained.refused.leak.what]
+note = "A credential is a text a program proves itself by, such as a key."
+message = "The recording would still hold a credential."
+
+[explained.refused.leak.todo]
+note = "The scrubber takes secrets out of a recording. An exchange is a request with its answer."
+message = "Hand the scrubber the secret as it is written there, or leave that exchange out."
+
+[explained.refused.rules.what]
+note = "The rules say what is taken out of a recording."
+message = "The rules the recording is scrubbed by cannot be used."
+
+[explained.refused.rules.todo]
+note = "The detail is a sentence beside this one."
+message = "Change the rule the detail names, then record again."
+
+[explained.refused.format.what]
+note = "A reader is a program that reads a cassette."
+message = "The recording is not a cassette a reader takes."
+
+[explained.refused.format.todo]
+note = "A recorder is the program that writes a cassette, and a reader one that reads it."
+message = "Record again, and report this if it happens again: a recorder writes what a reader takes."
+
+[explained.strayed.what]
+note = "A cassette is a file of requests and their answers, which a test is run against again."
+message = "What the test asked is not what the cassette holds."
+
+[explained.strayed.means]
+note = "An exchange is a request with its answer."
+message = "The test did not run against the exchanges that were recorded."
+
+[explained.strayed.todo]
+note = "The code is that of the program under test."
+message = "Record the cassette again where the code asks something new, or correct the code where it should not."

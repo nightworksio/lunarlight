@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 /// A cassette of one exchange with `text` in place of its URL.
@@ -120,8 +122,29 @@ fn a_name_that_is_not_text_is_refused_with_no_name_it_meant() {
         error,
         ReadError::Invalid {
             at: "exchanges[0].failure".to_owned(),
-            wanted: "a kind of failure",
+            wanted: Wanted::Failure,
             meant: None,
         }
+    );
+}
+
+#[test]
+fn what_a_part_has_to_be_has_a_name_of_its_own() {
+    let mut names = Wanted::ALL.map(Wanted::name);
+    names.sort_unstable();
+    assert!(names.windows(2).all(|pair| pair[0] != pair[1]));
+    assert_eq!(Wanted::True.name(), "true");
+}
+
+#[test]
+fn where_a_file_is_wrong_stays_where_it_is_read() {
+    let error = ReadError::Invalid {
+        at: "exchanges[0].failure".to_owned(),
+        wanted: Wanted::Failure,
+        meant: Some("timed_out"),
+    };
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"cassette.read.meant","arguments":{"what":{"id":"cassette.read.invalid","arguments":{"place":"exchanges[0].failure","wanted":{"id":"cassette.wanted.failure","arguments":{}}}},"meant":"timed_out"}}"#
     );
 }

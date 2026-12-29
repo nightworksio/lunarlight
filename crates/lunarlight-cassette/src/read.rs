@@ -1,7 +1,5 @@
 //! Reading a cassette.
 
-use std::fmt;
-
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_http::base::has_login;
@@ -11,6 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange, FAILURES};
+use crate::messages;
 use crate::{Limits, VERSION};
 
 /// Why a cassette could not be read.
@@ -38,7 +37,7 @@ pub enum ReadError {
         /// What is wrong, as a path: `exchanges[0].request.url`.
         at: String,
         /// What it has to be.
-        wanted: &'static str,
+        wanted: Wanted,
         /// Where it has to be one of a set of names and is a misspelt one,
         /// the name it most likely meant. It is one of the format's own
         /// names, so it quotes nothing of the file.
@@ -69,38 +68,143 @@ impl ReadError {
     }
 }
 
-impl fmt::Display for ReadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl ReadError {
+    pub(crate) fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::TooLong { limit: 1 } => f.write_str("the cassette is longer than 1 byte"),
-            Self::TooLong { limit } => write!(f, "the cassette is longer than {limit} bytes"),
-            Self::NotJson => f.write_str("the cassette is not JSON"),
-            Self::Version { found: Some(found) } => write!(
-                f,
-                "the cassette is of version {found}, and this reads version {VERSION} only"
-            ),
-            Self::Version { found: None } => write!(
-                f,
-                "the cassette says no version that is a whole number, and this reads version {VERSION} only"
-            ),
-            Self::Invalid {
-                at,
-                wanted,
-                meant: None,
-            } => write!(f, "{at} in the cassette is not {wanted}"),
-            Self::Invalid {
-                at,
-                wanted,
-                meant: Some(meant),
-            } => write!(
-                f,
-                "{at} in the cassette is not {wanted}; did you mean `{meant}`?"
-            ),
+            Self::TooLong { limit } => messages::read_too_long(*limit),
+            Self::NotJson => messages::read_not_json(),
+            Self::Version { found: Some(found) } => messages::read_version(*found, VERSION),
+            Self::Version { found: None } => messages::read_no_version(VERSION),
+            Self::Invalid { at, wanted, meant } => {
+                let what = messages::read_invalid(at, wanted);
+                match meant {
+                    Some(meant) => messages::read_meant(&what, meant).into_owned(),
+                    None => what,
+                }
+            }
         }
     }
 }
 
+lunarlight_said::says!(ReadError);
+
 impl std::error::Error for ReadError {}
+
+/// What a part of a cassette has to be, where it is something else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Wanted {
+    /// An object.
+    Object,
+    /// A list.
+    List,
+    /// A time in UTC and whole seconds.
+    Time,
+    /// The name of a way a request goes unanswered.
+    Failure,
+    /// A request with its response or its failure, and not both.
+    Answer,
+    /// A method of HTTP.
+    Method,
+    /// A URL with a host, and with no login and no fragment.
+    Url,
+    /// A whole number of milliseconds.
+    Milliseconds,
+    /// A status code.
+    Status,
+    /// A status code from 200 on.
+    FinalStatus,
+    /// A header in one line.
+    Header,
+    /// Headers without `Content-Length`, where a body is held.
+    NoLength,
+    /// Headers without `Content-Encoding`, where the body is text.
+    NoEncoding,
+    /// `true`, and no other value.
+    True,
+    /// A text that is not empty.
+    Piece,
+    /// Bytes in base64, one at least.
+    Base64,
+    /// The name of a reason a body is left out for.
+    Omitted,
+    /// A body in one of its forms, and in no other.
+    Body,
+}
+
+impl Wanted {
+    /// Every one of them, so that a twin that names them knows each.
+    pub const ALL: [Self; 18] = [
+        Self::Object,
+        Self::List,
+        Self::Time,
+        Self::Failure,
+        Self::Answer,
+        Self::Method,
+        Self::Url,
+        Self::Milliseconds,
+        Self::Status,
+        Self::FinalStatus,
+        Self::Header,
+        Self::NoLength,
+        Self::NoEncoding,
+        Self::True,
+        Self::Piece,
+        Self::Base64,
+        Self::Omitted,
+        Self::Body,
+    ];
+
+    /// The name it has in every language, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Object => "object",
+            Self::List => "list",
+            Self::Time => "time",
+            Self::Failure => "failure",
+            Self::Answer => "answer",
+            Self::Method => "method",
+            Self::Url => "url",
+            Self::Milliseconds => "milliseconds",
+            Self::Status => "status",
+            Self::FinalStatus => "final_status",
+            Self::Header => "header",
+            Self::NoLength => "no_length",
+            Self::NoEncoding => "no_encoding",
+            Self::True => "true",
+            Self::Piece => "piece",
+            Self::Base64 => "base64",
+            Self::Omitted => "omitted",
+            Self::Body => "body",
+        }
+    }
+
+    const fn message(self) -> lunarlight_said::Message<'static> {
+        match self {
+            Self::Object => messages::wanted_object(),
+            Self::List => messages::wanted_list(),
+            Self::Time => messages::wanted_time(),
+            Self::Failure => messages::wanted_failure(),
+            Self::Answer => messages::wanted_answer(),
+            Self::Method => messages::wanted_method(),
+            Self::Url => messages::wanted_url(),
+            Self::Milliseconds => messages::wanted_milliseconds(),
+            Self::Status => messages::wanted_status(),
+            Self::FinalStatus => messages::wanted_final_status(),
+            Self::Header => messages::wanted_header(),
+            Self::NoLength => messages::wanted_no_length(),
+            Self::NoEncoding => messages::wanted_no_encoding(),
+            Self::True => messages::wanted_true(),
+            Self::Piece => messages::wanted_piece(),
+            Self::Base64 => messages::wanted_base64(),
+            Self::Omitted => messages::wanted_omitted(),
+            Self::Body => messages::wanted_body(),
+        }
+    }
+}
+
+lunarlight_said::says!(Wanted);
 
 /// A value in the file, and where it is.
 struct At<'v> {
@@ -109,15 +213,11 @@ struct At<'v> {
 }
 
 impl<'v> At<'v> {
-    fn wrong<T>(&self, wanted: &'static str) -> Result<T, ReadError> {
+    fn wrong<T>(&self, wanted: Wanted) -> Result<T, ReadError> {
         self.misspelt(wanted, None)
     }
 
-    fn misspelt<T>(
-        &self,
-        wanted: &'static str,
-        meant: Option<&'static str>,
-    ) -> Result<T, ReadError> {
+    fn misspelt<T>(&self, wanted: Wanted, meant: Option<&'static str>) -> Result<T, ReadError> {
         Err(ReadError::Invalid {
             at: self.path.clone(),
             wanted,
@@ -128,7 +228,7 @@ impl<'v> At<'v> {
     fn fields(&self) -> Result<&'v Map<String, Value>, ReadError> {
         self.value
             .as_object()
-            .map_or_else(|| self.wrong("an object"), Ok)
+            .map_or_else(|| self.wrong(Wanted::Object), Ok)
     }
 
     /// The field `name`, where there is one.
@@ -153,7 +253,7 @@ impl<'v> At<'v> {
 
     fn list<T>(&self, item: impl Fn(&Self) -> Result<T, ReadError>) -> Result<Vec<T>, ReadError> {
         let Some(values) = self.value.as_array() else {
-            return self.wrong("a list");
+            return self.wrong(Wanted::List);
         };
         let values = values.iter().enumerate().map(|(index, value)| Self {
             value,
@@ -163,11 +263,7 @@ impl<'v> At<'v> {
     }
 
     /// The text `read` makes something of.
-    fn text<T>(
-        &self,
-        wanted: &'static str,
-        read: impl Fn(&'v str) -> Option<T>,
-    ) -> Result<T, ReadError> {
+    fn text<T>(&self, wanted: Wanted, read: impl Fn(&'v str) -> Option<T>) -> Result<T, ReadError> {
         self.value
             .as_str()
             .and_then(read)
@@ -179,7 +275,7 @@ impl<'v> At<'v> {
     /// meant.
     fn name<T>(
         &self,
-        wanted: &'static str,
+        wanted: Wanted,
         read: impl Fn(&str) -> Option<T>,
         nearest: impl Fn(&str) -> Option<&'static str>,
     ) -> Result<T, ReadError> {
@@ -190,11 +286,14 @@ impl<'v> At<'v> {
     }
 
     /// A whole number. `200.0` is one: JavaScript writes no other.
-    fn number<T: std::str::FromStr>(&self, wanted: &'static str) -> Result<T, ReadError> {
-        let written = self.value.as_number().map(ToString::to_string);
-        written
-            .and_then(|number| number.strip_suffix(".0").unwrap_or(&number).parse().ok())
-            .map_or_else(|| self.wrong(wanted), Ok)
+    fn number<T: std::str::FromStr>(&self, wanted: Wanted) -> Result<T, ReadError> {
+        self.whole().map_or_else(|| self.wrong(wanted), Ok)
+    }
+
+    /// The whole number it is, where it is one that fits.
+    fn whole<T: std::str::FromStr>(&self) -> Option<T> {
+        let written = self.value.as_number()?.to_string();
+        written.strip_suffix(".0").unwrap_or(&written).parse().ok()
     }
 }
 
@@ -219,15 +318,14 @@ impl Cassette {
             value: &value,
             path: String::new(),
         };
-        let found = file.field("version").and_then(|at| at.number("a version"));
-        let found = found.ok();
+        let found = file.field("version").ok().and_then(|at| at.whole());
         if found != Some(u64::from(VERSION)) {
             return Err(ReadError::Version { found });
         }
         let recorded_at = file.optional("recorded_at")?;
         Ok(Self {
             recorded_at: recorded_at
-                .map(|at| at.text("a time in UTC and whole seconds", time))
+                .map(|at| at.text(Wanted::Time, time))
                 .transpose()?,
             exchanges: file.field("exchanges")?.list(exchange)?,
         })
@@ -256,36 +354,34 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
     let request = at.field("request")?;
     let answer = match (at.optional("response")?, at.optional("failure")?) {
         (Some(response), None) => Ok(answered(&response)?),
-        (None, Some(failure)) => Err(failure.name("a kind of failure", failed, |text| {
+        (None, Some(failure)) => Err(failure.name(Wanted::Failure, failed, |text| {
             nearest(text, FAILURES.map(UnansweredKind::name), Budget::STANDARD)
         })?),
-        _ => return at.wrong("a request with either a response or a failure"),
+        _ => return at.wrong(Wanted::Answer),
     };
     let (headers, body) = message(&request)?;
     Ok(Exchange {
         request: Asked {
-            method: request.field("method")?.text("a method", method)?,
+            method: request.field("method")?.text(Wanted::Method, method)?,
             url: request
                 .field("url")?
-                .text("an absolute URL without a login or a fragment", |url| {
-                    is_address(url).then(|| url.to_owned())
-                })?,
+                .text(Wanted::Url, |url| is_address(url).then(|| url.to_owned()))?,
             headers,
             body,
         },
         answer,
         latency_ms: at
             .optional("latency_ms")?
-            .map(|latency| latency.number("a number of milliseconds"))
+            .map(|latency| latency.number(Wanted::Milliseconds))
             .transpose()?,
     })
 }
 
 fn answered(response: &At<'_>) -> Result<Answered, ReadError> {
     let status = response.field("status")?;
-    let code = status.number("a status code")?;
+    let code = status.number(Wanted::Status)?;
     if !(200..=999).contains(&code) {
-        return status.wrong("a final status code");
+        return status.wrong(Wanted::FinalStatus);
     }
     let (headers, body) = message(response)?;
     Ok(Answered {
@@ -317,7 +413,7 @@ type Message = (Vec<(String, String)>, Body);
 /// The headers and the body of a request or a response, which have to fit.
 fn message(at: &At<'_>) -> Result<Message, ReadError> {
     let headers = at.field("headers")?;
-    let lines = headers.list(|line| line.text("a header, as `Name: value`", header))?;
+    let lines = headers.list(|line| line.text(Wanted::Header, header))?;
     let body = at.field("body")?;
     let (held, text) = read_body(&body)?;
     let has = |wanted: &str| {
@@ -325,10 +421,10 @@ fn message(at: &At<'_>) -> Result<Message, ReadError> {
         names.any(|name| name.eq_ignore_ascii_case(wanted))
     };
     if has("content-length") && held.bytes() != Some(&[]) {
-        return headers.wrong("without `Content-Length`, which an empty body alone has");
+        return headers.wrong(Wanted::NoLength);
     }
     if has("content-encoding") && text && held.bytes() != Some(&[]) {
-        return headers.wrong("without `Content-Encoding`, which a text has not");
+        return headers.wrong(Wanted::NoEncoding);
     }
     Ok((lines, held))
 }
@@ -347,7 +443,7 @@ fn header(line: &str) -> Option<(String, String)> {
 /// The body, and whether it was written as text.
 fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
     let scrubbed = match at.optional("scrubbed")? {
-        Some(flag) if *flag.value != true => return flag.wrong("`true`"),
+        Some(flag) if *flag.value != true => return flag.wrong(Wanted::True),
         flag => flag.is_some(),
     };
     let forms = (
@@ -358,22 +454,22 @@ fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
     Ok(match forms {
         (Some(text), None, None) => {
             let piece = |piece: &'_ str| (!piece.is_empty()).then(|| piece.to_owned());
-            let pieces = text.list(|at| at.text("a piece of text", piece))?;
+            let pieces = text.list(|at| at.text(Wanted::Piece, piece))?;
             let bytes = pieces.concat().into_bytes();
             (Body::Held { bytes, scrubbed }, true)
         }
         (None, Some(encoded), None) => {
             let decode = |text: &str| decode_base64(text).filter(|held| !held.is_empty());
-            let bytes = encoded.text("bytes in base64", decode)?;
+            let bytes = encoded.text(Wanted::Base64, decode)?;
             (Body::Held { bytes, scrubbed }, false)
         }
         (None, None, Some(omitted)) => {
-            let why = omitted.name("a reason to leave a body out", OmittedKind::named, |text| {
+            let why = omitted.name(Wanted::Omitted, OmittedKind::named, |text| {
                 OmittedKind::nearest(text).map(OmittedKind::name)
             })?;
             (Body::Omitted(why), false)
         }
-        _ => return at.wrong("a body in one of its forms: `text`, `base64` or `omitted`"),
+        _ => return at.wrong(Wanted::Body),
     })
 }
 

@@ -2184,6 +2184,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-redact",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "regex",

@@ -103,6 +103,9 @@ mod marker;
 mod matching;
 #[cfg(feature = "problem")]
 mod problem;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod read;
 mod recorder;
 mod replay;
@@ -119,10 +122,20 @@ pub use ids::Ids;
 pub use leak::Leaks;
 pub use limits::Limits;
 pub use matching::Matching;
-pub use read::ReadError;
+pub use read::{ReadError, Wanted};
 pub use recorder::Recorder;
 pub use replay::{Replay, Strayed};
 pub use scrub::{Refused, SHORTEST_FROM_URL, Scrub};
 
 /// The version of the format this writes, and the only one it reads.
 pub const VERSION: u32 = 1;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// cassette is not read, written or answered from into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

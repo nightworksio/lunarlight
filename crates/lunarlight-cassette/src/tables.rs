@@ -2,7 +2,7 @@
 //! into `tables.json` for their tests to read: the version of the format,
 //! the ways to go unanswered it names, the headers a recording keeps and
 //! those that carry a credential, the members of a JSON body that name a
-//! value, and the bounds of a scrub.
+//! value, the bounds of a scrub, and what each part of a file has to be.
 
 use lunarlight_http::UnansweredKind;
 use lunarlight_http::withheld::HEADERS;
@@ -14,7 +14,7 @@ use crate::credentials::TELLING;
 use crate::json::{NAMED, NAMING};
 use crate::marker::MOST_MARKER_CHARS;
 use crate::scrub::{KEPT, MOST_BODY_BYTES, SHORTEST_FROM_URL};
-use crate::{Limits, VERSION};
+use crate::{Limits, VERSION, Wanted};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -31,6 +31,7 @@ fn the_tables_are_the_constants() {
             "SHORTEST_FROM_URL": SHORTEST_FROM_URL,
             "TELLING": TELLING,
             "VERSION": VERSION,
+            "WANTED": Wanted::ALL.map(|wanted| json!([wanted.name(), wanted.to_string()])),
         }))
         .unwrap();
 }

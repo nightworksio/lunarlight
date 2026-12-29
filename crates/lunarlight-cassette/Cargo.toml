@@ -28,6 +28,8 @@ lunarlight-json.workspace = true
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-redact.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 serde_json.workspace = true
 

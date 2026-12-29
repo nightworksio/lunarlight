@@ -50,5 +50,79 @@
   ],
   "SHORTEST_FROM_URL": 8,
   "TELLING": 16,
-  "VERSION": 1
+  "VERSION": 1,
+  "WANTED": [
+    [
+      "object",
+      "an object"
+    ],
+    [
+      "list",
+      "a list"
+    ],
+    [
+      "time",
+      "a time in UTC and whole seconds"
+    ],
+    [
+      "failure",
+      "a kind of failure"
+    ],
+    [
+      "answer",
+      "a request with either a response or a failure"
+    ],
+    [
+      "method",
+      "a method"
+    ],
+    [
+      "url",
+      "an absolute URL without a login or a fragment"
+    ],
+    [
+      "milliseconds",
+      "a number of milliseconds"
+    ],
+    [
+      "status",
+      "a status code"
+    ],
+    [
+      "final_status",
+      "a final status code"
+    ],
+    [
+      "header",
+      "a header, as `Name: value`"
+    ],
+    [
+      "no_length",
+      "without `Content-Length`, which an empty body alone has"
+    ],
+    [
+      "no_encoding",
+      "without `Content-Encoding`, which a text has not"
+    ],
+    [
+      "true",
+      "`true`"
+    ],
+    [
+      "piece",
+      "a piece of text"
+    ],
+    [
+      "base64",
+      "bytes in base64"
+    ],
+    [
+      "omitted",
+      "a reason to leave a body out"
+    ],
+    [
+      "body",
+      "a body in one of its forms: `text`, `base64` or `omitted`"
+    ]
+  ]
 }

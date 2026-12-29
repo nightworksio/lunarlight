@@ -3,30 +3,28 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::messages;
 use crate::read::ReadError;
 use crate::replay::Strayed;
 use crate::scrub::Refused;
-
-/// What it means that a cassette was not read.
-const UNREAD: &str = "Nothing is replayed from it.";
-
-/// What it means that a recording was refused.
-const UNWRITTEN: &str = "The recording was not handed over, so no file holds it.";
 
 /// The error's own sentence is the detail. It says where, and never quotes
 /// the file.
 impl Explain for ReadError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLong { .. } => "Record fewer exchanges in one cassette.",
-            Self::NotJson => "Record the cassette again: it was cut off, or changed by hand.",
-            Self::Version { .. } => {
-                "Record the cassette again, or read it with the version that wrote it."
-            }
-            Self::Invalid { .. } => "Record the cassette again, or correct that part of it.",
+            Self::TooLong { .. } => messages::explained_read_shorter(),
+            Self::NotJson => messages::explained_read_cut_off(),
+            Self::Version { .. } => messages::explained_read_other_version(),
+            Self::Invalid { .. } => messages::explained_read_correct(),
         };
-        Problem::new(code, "The cassette could not be read.", UNREAD, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(
+            code,
+            &messages::explained_read_what(),
+            &messages::explained_read_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
@@ -34,28 +32,24 @@ impl Explain for ReadError {
 /// are the detail.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Leak(_) => (
+                messages::explained_refused_leak_what(),
+                messages::explained_refused_leak_todo(),
+            ),
+            Self::Rules(_) => (
+                messages::explained_refused_rules_what(),
+                messages::explained_refused_rules_todo(),
+            ),
+            Self::Format(_) => (
+                messages::explained_refused_format_what(),
+                messages::explained_refused_format_todo(),
+            ),
+        };
+        let problem = Problem::saying(code, &what, &messages::explained_refused_means(), &todo);
         match self {
-            Self::Leak(leaks) => Problem::new(
-                code,
-                "The recording would still hold a credential.",
-                UNWRITTEN,
-                "Hand the scrubber the secret as it is written there, or leave that exchange out.",
-            )
-            .with_detail(&leaks.places().join("; ")),
-            Self::Rules(error) => Problem::new(
-                code,
-                "The rules the recording is scrubbed by cannot be used.",
-                UNWRITTEN,
-                "Change the rule the detail names, then record again.",
-            )
-            .with_detail(&error.to_string()),
-            Self::Format(error) => Problem::new(
-                code,
-                "The recording is not a cassette a reader takes.",
-                UNWRITTEN,
-                "Record again, and report this if it happens again: a recorder writes what a reader takes.",
-            )
-            .with_detail(&error.to_string()),
+            Self::Leak(leaks) => problem.detailed(&messages::places(&leaks.places().join("; "))),
+            Self::Rules(_) | Self::Format(_) => problem.detailed(self),
         }
     }
 }
@@ -64,14 +58,13 @@ impl Explain for Refused {
 /// the detail: which side is out of date is the tester's to say.
 impl Explain for Strayed {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "What the test asked is not what the cassette holds.",
-            "The test did not run against the exchanges that were recorded.",
-            "Record the cassette again where the code asks something new, or correct the code \
-             where it should not.",
+            &messages::explained_strayed_what(),
+            &messages::explained_strayed_means(),
+            &messages::explained_strayed_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -80,6 +73,7 @@ mod tests {
     use lunarlight_redact::RuleError;
 
     use super::*;
+    use crate::Wanted;
     use crate::leak::Leaks;
 
     lunarlight_problem::codes! {
@@ -111,16 +105,16 @@ mod tests {
             (
                 ReadError::Invalid {
                     at: "exchanges[0].request.url".to_owned(),
-                    wanted: "a text",
+                    wanted: Wanted::Piece,
                     meant: None,
                 },
                 "Record the cassette again, or correct that part of it.",
-                "exchanges[0].request.url in the cassette is not a text".to_owned(),
+                "exchanges[0].request.url in the cassette is not a piece of text".to_owned(),
             ),
             (
                 ReadError::Invalid {
                     at: "exchanges[0].failure".to_owned(),
-                    wanted: "a kind of failure",
+                    wanted: Wanted::Failure,
                     meant: Some("timed_out"),
                 },
                 "Record the cassette again, or correct that part of it.",

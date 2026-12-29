@@ -1,12 +1,11 @@
 //! The gate a cassette passes before anyone is handed it.
 
-use std::fmt;
-
 use lunarlight_redact::Gate;
 
 use crate::cassette::{Cassette, Exchange};
 use crate::credentials;
 use crate::json::{self, Rewrite};
+use crate::messages;
 
 /// What still holds a credential after scrubbing. It says where, and never
 /// what.
@@ -21,11 +20,22 @@ impl Leaks {
     }
 }
 
-impl fmt::Display for Leaks {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the cassette would hold a credential:")?;
-        self.0.iter().try_for_each(|place| write!(f, "\n- {place}"))
+impl Leaks {
+    pub(crate) fn message(&self) -> lunarlight_said::Message<'static> {
+        messages::refused_leak(&listed(&self.0)).into_owned()
     }
+}
+
+lunarlight_said::says!(Leaks);
+
+/// Each of `lines` on a line of its own, after the sentence they follow.
+pub(crate) fn listed(lines: &[String]) -> String {
+    let mut text = String::new();
+    for line in lines {
+        text.push_str("\n- ");
+        text.push_str(line);
+    }
+    text
 }
 
 /// Nothing, where `cassette` holds none of the secrets `gate` looks for and no
