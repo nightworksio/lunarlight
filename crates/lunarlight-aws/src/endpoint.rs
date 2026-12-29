@@ -107,22 +107,46 @@ impl Endpoint {
         Ok(Self { url })
     }
 
-    /// The endpoint at `url`: a local stand-in for a service, one in a
-    /// private network, or one the platform names. A path in it is kept, and
-    /// the paths of requests are added after it.
+    /// The endpoint at `url`: a local stand-in for a service, or one the
+    /// platform names. A path in it is kept, and the paths of requests are
+    /// added after it.
     ///
     /// It is read as `lunarlight_http::Base` reads a base, with plain HTTP
-    /// allowed to any host, since a stand-in or a private network is often
-    /// reached so: byte by byte and kept as written, so that what is sent to
-    /// is what the caller wrote, and not what a URL parser made of it.
+    /// allowed to this machine's own loopback address alone: a signed
+    /// request carries its session token in a header, and a secret's answer
+    /// carries the secret in its body, so neither crosses a network in the
+    /// clear because a variable named an `http://` URL. An endpoint in a
+    /// private network reached over plain HTTP is
+    /// [`private`](Self::private). The URL is read byte by byte and kept as
+    /// written, so that what is sent to is what the caller wrote, and not
+    /// what a URL parser made of it.
     ///
     /// # Errors
     ///
-    /// [`Error::Url`] when `url` is not one of a host over `https://` or
-    /// `http://`, in lower case, or holds a byte that is not printable
-    /// ASCII, or has a login, a query or a fragment.
+    /// [`Error::Url`] when `url` is not one of a host over `https://`, or
+    /// over `http://` to `localhost`, `127.0.0.1` or `[::1]`, in lower case,
+    /// or holds a byte that is not printable ASCII, or has a login, a query
+    /// or a fragment.
     pub fn given(url: &str) -> Result<Self, Error> {
-        let base = Base::new(url, Plain::Allowed).map_err(|_| Error::Url)?;
+        Self::read(url, Plain::Loopback)
+    }
+
+    /// The endpoint at `url` in a private network, which may be reached over
+    /// plain HTTP at any host: a stand-in another container names, as
+    /// `http://localstack:4566`. What a request carries, its session token
+    /// included, crosses that network in the clear, so this is the caller's
+    /// own choice, and no variable makes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`given`](Self::given)'s, but for plain HTTP to another host.
+    pub fn private(url: &str) -> Result<Self, Error> {
+        Self::read(url, Plain::Allowed)
+    }
+
+    /// `url` read as a base, with plain HTTP where `plain` allows it.
+    fn read(url: &str, plain: Plain) -> Result<Self, Error> {
+        let base = Base::new(url, plain).map_err(|_| Error::Url)?;
         let url = base.as_str().trim_end_matches('/').to_owned();
         Ok(Self { url })
     }
@@ -136,6 +160,20 @@ impl Endpoint {
     /// As theirs.
     pub fn resolved(prefix: &str, region: &str, given: Option<&str>) -> Result<Self, Error> {
         given.map_or_else(|| Self::regional(prefix, region), Self::given)
+    }
+
+    /// The same, with `given` in a private network, as
+    /// [`private`](Self::private) reads it.
+    ///
+    /// # Errors
+    ///
+    /// As [`private`](Self::private)'s and [`regional`](Self::regional)'s.
+    pub fn resolved_private(
+        prefix: &str,
+        region: &str,
+        given: Option<&str>,
+    ) -> Result<Self, Error> {
+        given.map_or_else(|| Self::regional(prefix, region), Self::private)
     }
 
     /// Its base URL, without a `/` at the end.
@@ -266,6 +304,40 @@ mod tests {
     }
 
     #[test]
+    fn a_given_endpoint_is_reached_over_plain_http_on_this_machine_alone() {
+        for url in [
+            "http://localstack:4566",
+            "http://10.0.0.7:9000",
+            "http://minio.local",
+        ] {
+            assert_eq!(Endpoint::given(url), Err(Error::Url), "{url}");
+            let private = Endpoint::private(url).unwrap();
+            assert_eq!(private.url(), url);
+        }
+        for url in [
+            "http://LOCALHOST:4566",
+            "http://127.0.0.1:9000",
+            "http://[::1]",
+        ] {
+            assert_eq!(Endpoint::given(url).unwrap().url(), url);
+        }
+        let secure = Endpoint::given("https://minio.example").unwrap();
+        assert_eq!(secure.url(), "https://minio.example");
+    }
+
+    #[test]
+    fn a_private_endpoint_is_refused_as_a_given_one_is_but_for_its_host() {
+        for url in [
+            "https://bot@minio.local",
+            "http://minio.local/?x=1",
+            "HTTP://minio.local",
+            "ftp://minio.local",
+        ] {
+            assert_eq!(Endpoint::private(url), Err(Error::Url), "{url}");
+        }
+    }
+
+    #[test]
     fn an_endpoint_is_shown_by_its_origin_without_its_login() {
         let cases = [
             (
@@ -315,6 +387,19 @@ mod tests {
         let wrong = Endpoint::resolved("dynamodb", "eu-west-1", Some("localhost"));
         assert_eq!(wrong, Err(Error::Url));
         let unnamed = Endpoint::resolved("dynamodb", "eu west", None);
+        assert_eq!(unnamed, Err(Error::Name));
+    }
+
+    #[test]
+    fn a_private_endpoint_is_the_given_one_where_there_is_one() {
+        let compose = Some("http://dynamodb-local:8000/");
+        let refused = Endpoint::resolved("dynamodb", "eu-west-1", compose);
+        assert_eq!(refused, Err(Error::Url));
+        let private = Endpoint::resolved_private("dynamodb", "eu-west-1", compose).unwrap();
+        assert_eq!(private.url(), "http://dynamodb-local:8000");
+        let own = Endpoint::resolved_private("dynamodb", "eu-west-1", None).unwrap();
+        assert_eq!(own.url(), "https://dynamodb.eu-west-1.amazonaws.com");
+        let unnamed = Endpoint::resolved_private("dynamodb", "eu west", None);
         assert_eq!(unnamed, Err(Error::Name));
     }
 }
