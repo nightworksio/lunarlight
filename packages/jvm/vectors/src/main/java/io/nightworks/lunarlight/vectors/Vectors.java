@@ -246,7 +246,10 @@ final class Vectors {
         Arrays.sort(files);
         for (File file : files) {
             String name = below + file.getName();
-            if (new File(file, CRATE_ONLY).exists() || new File(file, PASSED_OVER).exists()) {
+            // A name that begins with a full stop is no vector, such as an editor's own file.
+            if (file.getName().startsWith(".")
+                    || new File(file, CRATE_ONLY).exists()
+                    || new File(file, PASSED_OVER).exists()) {
                 continue;
             }
             if (file.isDirectory()) {
