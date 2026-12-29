@@ -83,11 +83,30 @@ export class Listed<T> {
  * Where a listing stands after a page: `paged` where the next page is found as any listing's is;
  * `last` where it is all the forge lists, as GitHub answers a tree whole, in one page; and `cut`
  * where the forge listed only part of it and lists no more, as GitHub cuts a tree short past its
- * own limit.
+ * own limit; and a number where the listing holds that many items, as each page of a tree Forgejo
+ * pages says, so that the page at which its pages have listed that many is the last, and the next
+ * is found as any listing's is until then, and no page past the last is asked for only to list
+ * nothing.
  *
  * @internal
  */
-export type End = 'paged' | 'last' | 'cut';
+export type End = 'paged' | 'last' | 'cut' | number;
+
+/**
+ * Where a listing whose pages have listed `listed` items in all stands after a page that ends at
+ * `end`: a count of what it holds is its last page once that many are listed, and paged until then.
+ *
+ * @internal
+ */
+export function endAt(
+    end: End | { readonly after: string },
+    listed: number,
+): Exclude<End, number> | { readonly after: string } {
+    if (typeof end === 'number') {
+        return listed >= end ? 'last' : 'paged';
+    }
+    return end;
+}
 
 /**
  * What reads one page of a listing, and where the listing stands after it, `paged` where it does not
@@ -193,7 +212,8 @@ export type Next = { readonly at: SecretText } | { readonly after: string };
  * there (`Limits.stopOutside`). Where a page has no `Link` at all, as some of Forgejo's listings do not, the next is
  * asked for by its number: on GitHub and GitLab after a full page, and on Forgejo after any page
  * that lists anything, since Forgejo lists no more than its operator allows, which may be fewer
- * than were asked for. A page that lists nothing ends the listing.
+ * than were asked for. A page that lists nothing ends the listing, and so does one at which the
+ * pages have listed as many as each says the listing holds, as a tree Forgejo pages says.
  */
 export class Listing<T> implements Flow<Listed<T> | undefined> {
     readonly #api: Api;
@@ -622,13 +642,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      *   API where the limits do not stop there
      */
     after(response: HttpResponse, end: Read<T>['end'], listed: number): After<Next> {
-        if (end === 'cut') {
+        const at = endAt(end, this.#listed);
+        if (at === 'cut') {
             return 'unfollowed';
         }
-        if (typeof end === 'object') {
-            return { page: { after: end.after } };
+        if (typeof at === 'object') {
+            return { page: { after: at.after } };
         }
-        const next = end === 'last' ? undefined : this.#next(response, listed);
+        const next = at === 'last' ? undefined : this.#next(response, listed);
         if (next === undefined) {
             return this.holdsMore(this.#listed) ? 'unfollowed' : 'end';
         }

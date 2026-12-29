@@ -11,7 +11,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 
-import { type End, Listed, type Listing, type Read } from './listing.ts';
+import { Listed, type Listing, type Read, endAt } from './listing.ts';
 
 /**
  * What a listing asked again by its pages' validators found: `unchanged` where no page changed
@@ -41,8 +41,10 @@ interface Paged<T> {
  * have been added: where it lists nothing, nothing changed. At the first page that changed, or was
  * added, the pages before it, which did not change, are asked again whatever they hold, as their
  * items are needed, and every page after it the same way, until a page that is not full on GitHub
- * and GitLab, or one that lists nothing on Forgejo, ends the listing. The most items and pages of
- * the API's limits bound it as they bound any listing, and one stopped by them is not whole.
+ * and GitLab, or one that lists nothing on Forgejo, or the one at which the pages have listed as
+ * many as each page of a tree Forgejo pages says it holds, ends the listing. The most items and
+ * pages of the API's limits bound it as they bound any listing, and one stopped by them is not
+ * whole.
  */
 export class Relisting<T> implements Flow<Relisted<T> | undefined> {
     readonly #listing: Listing<T>;
@@ -118,7 +120,8 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
             this.#held = undefined;
         }
         this.#asking = this.#read.length;
-        return this.#onward();
+        // The page read last: the one that changed, where the pages before it were asked again.
+        return this.#onward(held ?? paged);
     }
 
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
@@ -141,14 +144,16 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         return this.#changed === undefined ? this.#known[number - 1] : undefined;
     }
 
-    /** The page after the changed one and those read past it, or what was found. */
-    #onward(): Step<Relisted<T> | undefined> {
+    /**
+     * The page after the changed one and those read past it, or what was found, `last` being the
+     * page last read.
+     */
+    #onward(last: Paged<T>): Step<Relisted<T> | undefined> {
         const limits = this.#listing.limits();
-        const last = this.#read.at(-1);
-        const end: End | { readonly after: string } | undefined = last?.end;
-        const goesOn = end === 'paged' && last !== undefined && this.#listing.full(last.listed);
+        const listed = this.#read.reduce((sum, page) => sum + page.listed, 0);
+        const end = endAt(last.end, listed);
+        const goesOn = end === 'paged' && this.#listing.full(last.listed);
         if (!goesOn) {
-            const listed = this.#read.reduce((sum, page) => sum + page.listed, 0);
             return this.#done(end !== 'cut' && !this.#listing.holdsMore(listed));
         }
         const items = this.#read.reduce((sum, page) => sum + page.items.length, 0);

@@ -207,6 +207,44 @@ describe('a listing asked again by its validators', () => {
         );
     });
 
+    test('a tree Forgejo pages is relisted to the page at which its pages list all it holds', () => {
+        // Each page is `truncated` and counts the whole tree; the last is full in the second case,
+        // and no page past it is asked for in either.
+        const cases: [number, string[]][] = [
+            [3, ['c']],
+            [4, ['c', 'd']],
+        ];
+        for (const [total, last] of cases) {
+            const page = (etag: string, paths: string[]): HttpResponse => {
+                const tree = paths.map((path) => ({
+                    path,
+                    mode: '100644',
+                    type: 'blob',
+                    sha: '1',
+                }));
+                const body = JSON.stringify({
+                    sha: 't',
+                    truncated: true,
+                    total_count: total,
+                    tree,
+                });
+                return { status: 200, headers: [['ETag', etag]], body };
+            };
+            const tree = Api.codeberg().repository('a/b').tree('main');
+            const ran = driven(
+                tree.relisted([new Validators('"1"')]),
+                [page('"2"', ['a', 'b']), page('"3"', last)][Symbol.iterator](),
+            );
+            expect(ran.sent).toHaveLength(2);
+            const came = ran.came as { readonly found: Relisted<unknown> } | undefined;
+            const found = came?.found;
+            expect(found !== undefined && found !== 'unchanged' && found.listed.whole()).toBe(true);
+            expect(
+                found !== undefined && found !== 'unchanged' ? found.listed.items().length : 0,
+            ).toBe(2 + last.length);
+        }
+    });
+
     test('a tree GitHub cut short is not whole', () => {
         const tree = Api.github().repository('a/b').tree('main');
         const ran = driven(

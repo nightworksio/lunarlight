@@ -107,8 +107,17 @@ export class Entry {
      * where the listing stands after it.
      *
      * GitHub answers a tree in one page, and cuts it short past its own limit, which it says;
-     * Forgejo pages it, and says by `truncated` that there are more pages, which are read as any
-     * listing's are; GitLab pages it as any listing.
+     * GitLab pages it as any listing.
+     *
+     * Forgejo pages it `per_page` entries at a time, no more than its operator's
+     * `DefaultGitTreesPerPage` whatever is asked, and gives the pages no `Link`. Its `truncated`
+     * does not say that pages remain past this one, whatever its API's description of `page` says:
+     * it is set wherever the whole tree is longer than one page, on its last page too, and each
+     * page counts every entry of the whole tree in `total_count` (`GetTreeBySHA` in
+     * `services/repository/files/tree.go` of Forgejo's source). So a page that is not `truncated`
+     * is the whole tree, and one that is ends the listing at the page at which the pages have
+     * listed that count, since the page past it lists nothing. A page that is `truncated` and
+     * counts nothing is read on as any listing is.
      *
      * @internal
      */
@@ -141,9 +150,12 @@ export class Entry {
                     maybeNumber(held, 'size'),
                 ] as const;
             });
-            const truncated = flag(found, 'truncated');
-            if (forge === 'github') {
-                end = truncated ? 'cut' : 'last';
+            if (!flag(found, 'truncated')) {
+                end = 'last';
+            } else if (forge === 'github') {
+                end = 'cut';
+            } else {
+                end = maybeNumber(found, 'total_count') ?? 'paged';
             }
         }
         const entries: Entry[] = [];
