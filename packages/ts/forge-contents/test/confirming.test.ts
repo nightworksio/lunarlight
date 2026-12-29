@@ -28,6 +28,18 @@ function tree(kind: string, ...paths: string[]): HttpResponse {
     return response(200, JSON.stringify({ sha: 't', truncated: false, tree: listed }));
 }
 
+/**
+ * A page of a tree of two entries, which lists `path` alone, of git's `kind`: Forgejo says it is
+ * `truncated` and counts both.
+ */
+function longer(kind: string, path: string): HttpResponse {
+    const listed = [{ path, mode: '040000', type: kind, sha: '1' }];
+    return response(
+        200,
+        JSON.stringify({ sha: 't', truncated: true, total_count: 2, tree: listed }),
+    );
+}
+
 const NONE = tree('tree');
 
 /** The URLs `flow` asks for, each answered by the next of `answers`, and what came of it. */
@@ -60,11 +72,8 @@ describe('a tree whose absence is confirmed', () => {
             expect(failed).toMatchObject({ kind: 'answered', status: 400 });
             expect(sent).toHaveLength(1);
         }
-        expect(asked(confirmedTree(forgejo(), 'main', 'd'), tree('tree', 'x'), NONE)).toEqual([
-            [
-                `${TREES}:d?recursive=true&per_page=50`,
-                `${TREES}:d?recursive=true&per_page=50&page=2`,
-            ],
+        expect(asked(confirmedTree(forgejo(), 'main', 'd'), tree('tree', 'x'))).toEqual([
+            [`${TREES}:d?recursive=true&per_page=50`],
             ['d/x'],
         ]);
         expect(asked(confirmedDirectory(forgejo(), 'main', 'd'), NONE)).toEqual([
@@ -76,26 +85,21 @@ describe('a tree whose absence is confirmed', () => {
     test('is nothing where the directory above names no directory there', () => {
         for (const above of [tree('tree', 'c'), tree('blob', 'b'), tree('commit', 'b')]) {
             const flow = confirmedTree(forgejo(), 'main', 'a/b');
-            expect(asked(flow, UNREAD, above, NONE)).toEqual([
-                [
-                    `${TREES}:a/b?recursive=true&per_page=50`,
-                    `${TREES}:a?per_page=50`,
-                    `${TREES}:a?per_page=50&page=2`,
-                ],
+            expect(asked(flow, UNREAD, above)).toEqual([
+                [`${TREES}:a/b?recursive=true&per_page=50`, `${TREES}:a?per_page=50`],
                 'none',
             ]);
         }
         const further = confirmedTree(forgejo(), 'main', 'a/b');
-        const [sent, found] = asked(further, UNREAD, UNREAD, tree('tree', 'b'), NONE);
+        const [sent, found] = asked(further, UNREAD, UNREAD, tree('tree', 'b'));
         expect(found).toBe('none');
         expect(sent[2]).toBe(`${TREES}?per_page=50`);
         const deep = confirmedTree(forgejo(), 'main', 'a/b/c');
-        expect(asked(deep, UNREAD, UNREAD, tree('tree', 'x'), NONE)).toEqual([
+        expect(asked(deep, UNREAD, UNREAD, tree('tree', 'x'))).toEqual([
             [
                 `${TREES}:a/b/c?recursive=true&per_page=50`,
                 `${TREES}:a/b?per_page=50`,
                 `${TREES}:a?per_page=50`,
-                `${TREES}:a?per_page=50&page=2`,
             ],
             'none',
         ]);
@@ -107,9 +111,10 @@ describe('a tree whose absence is confirmed', () => {
         const first = { kind: 'answered', status: 400, said: 'sha not found' };
         const other = response(400, '{"message":"another refusal"}');
         const answers = [
-            [UNREAD, tree('tree', 'b'), NONE],
-            [UNREAD, tree('tree', 'c'), tree('tree', 'b'), NONE],
-            [UNREAD, other, tree('tree', 'a'), NONE],
+            [UNREAD, tree('tree', 'b')],
+            // On a later page of the directory above, and by the one above that.
+            [UNREAD, longer('tree', 'c'), longer('tree', 'b')],
+            [UNREAD, other, tree('tree', 'a')],
         ];
         for (const given of answers) {
             const [sent, failed] = asked(confirmedTree(forgejo(), 'main', 'a/b'), ...given);
@@ -121,8 +126,9 @@ describe('a tree whose absence is confirmed', () => {
     test('is not confirmed by a directory longer than is read', () => {
         const repository = Api.codeberg().limits(new Limits().items(1)).repository('a/b');
         const flow = (): Confirming => confirmedDirectory(repository, 'main', 'd');
-        expect(asked(flow(), UNREAD, tree('tree', 'c'))[1]).toMatchObject({ status: 400 });
-        expect(asked(flow(), UNREAD, tree('blob', 'd'))[1]).toBe('none');
+        expect(asked(flow(), UNREAD, longer('tree', 'c'))[1]).toMatchObject({ status: 400 });
+        // What it names is said, whatever follows it.
+        expect(asked(flow(), UNREAD, longer('blob', 'd'))[1]).toBe('none');
     });
 
     test('is nothing at a root that is not read only where the commit is not there', () => {
