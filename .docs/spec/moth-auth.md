@@ -102,7 +102,10 @@ of a handler.
   `SameSite` does not hold it back. `Unchecked` checks nothing, and writes
   at the route that it goes without the check on purpose. The core holds
   it as a need of a changing route, `Wiring::changing`, which an extractor
-  of the same route meets with `Wiring::meeting`.
+  of the same route meets with `Wiring::meeting`. A route that holds a
+  connection, and a connection a host holds past the router, that takes a
+  `Session` is met by the `Origin` check of `App::listening` alone, as its
+  `GET` is a safe request no token is asked of.
 - **Past the router.** A connection a host holds past the router reads
   them from its request's extensions with `Bearer::admitted` and
   `Session::admitted`, which refuse `setting` (500) where the application
