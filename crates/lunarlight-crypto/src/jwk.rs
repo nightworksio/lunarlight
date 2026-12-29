@@ -1,5 +1,6 @@
 //! JSON Web Keys (RFC 7517), one at a time and as a set.
 
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
@@ -590,53 +591,20 @@ fn moved(mut bytes: Zeroizing<Vec<u8>>) -> Vec<u8> {
     std::mem::take(&mut *bytes)
 }
 
-/// The JSON value `bytes` hold, read as the text they are. What
-/// `serde_json` reads from bytes is UTF-8 throughout, so this reads what
-/// it reads from them; read from text, a key, a set and a token share the
-/// reader of JSON a binding carries for the text it is handed, and a build
-/// carries no second one for bytes.
+/// The JSON value `bytes` hold, read as the text they are, by `json`'s
+/// reader of a stranger's text. What `serde_json` reads from bytes is UTF-8
+/// throughout, so this reads what it reads from them; read from text, a
+/// key, a set and a token share the reader of JSON a binding carries for
+/// the text it is handed, and a build carries no second one for bytes.
 ///
-/// Nothing where an object in it names a member twice, however deep: one
-/// reader keeps the first of the two and another the last, so a key, a
-/// header or a claim would be another to each. Each member is written with
-/// one colon outside a string, so where more are written than are kept, one
-/// was written twice.
+/// Nothing where an object in it names a member twice, however deep and
+/// however the name is escaped: one reader keeps the first of the two and
+/// another the last, so a key, a header or a claim would be another to
+/// each. The text is read within as many bytes as it has, each caller
+/// having bounded them already, and as deep as `serde_json` reads.
 pub(crate) fn read_json(bytes: &[u8]) -> Option<Value> {
-    let value = serde_json::from_str(std::str::from_utf8(bytes).ok()?).ok()?;
-    (members_kept(&value) == members_written(bytes)).then_some(value)
-}
-
-/// How many members the objects of `json` are written with, which is how
-/// many colons are outside of its strings.
-fn members_written(json: &[u8]) -> usize {
-    let mut within = false;
-    let mut escaped = false;
-    json.iter()
-        .filter(|byte| {
-            if within {
-                // An escaped character is passed over, so an escaped quote
-                // ends nothing.
-                within = escaped || **byte != b'"';
-                escaped = !escaped && **byte == b'\\';
-                return false;
-            }
-            within = **byte == b'"';
-            **byte == b':'
-        })
-        .count()
-}
-
-/// How many members the objects in `value` hold, its own among them. It
-/// goes as deep as `serde_json` reads, which bounds it.
-fn members_kept(value: &Value) -> usize {
-    match value {
-        Value::Object(members) => members
-            .values()
-            .map(members_kept)
-            .fold(members.len(), usize::saturating_add),
-        Value::Array(values) => values.iter().map(members_kept).sum(),
-        _ => 0,
-    }
+    let within = lunarlight_json::Limits::new().bytes(bytes.len());
+    strict::unique(std::str::from_utf8(bytes).ok()?, within, Mark::Refused).ok()
 }
 
 #[cfg(test)]

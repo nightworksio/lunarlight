@@ -71,11 +71,14 @@ pub(super) const VALUES: &[Component] = &[
     at(2, core("lunarlight-wrangler", Layer::Values)),
     Component {
         // `crypto` converts its errors in the same way, behind the same
-        // feature. Its vectors are answered through its pure-Rust adapter,
-        // a rank above it, which only its tests can name: the adapter is
-        // built on `crypto`, and cargo takes that circle from a
-        // dev-dependency alone. It is the one sibling a row lists.
-        rank: 1,
+        // feature, and reads a JWK, a JWS's header and a token's claims
+        // through `json`'s reader of a stranger's text, a rank below it,
+        // so a key written twice is one refusal in every reader. Its
+        // vectors are answered through its pure-Rust adapter, a rank above
+        // it, which only its tests can name: the adapter is built on
+        // `crypto`, and cargo takes that circle from a dev-dependency
+        // alone. It is the one sibling a row lists.
+        rank: 2,
         siblings: &["lunarlight-crypto-rustcrypto"],
         ..core("lunarlight-crypto", Layer::Values)
     },
@@ -141,7 +144,7 @@ pub(super) const VALUES: &[Component] = &[
     // so it builds for both wasm32 targets, beneath every core crate that
     // names it. It stands a rank above `crypto`, which it adapts.
     at(
-        2,
+        3,
         Row::new(
             "lunarlight-crypto-rustcrypto",
             Layer::Values,
@@ -156,7 +159,7 @@ pub(super) const VALUES: &[Component] = &[
     // WASI's targets. What neither library carries out it hands to
     // `crypto-rustcrypto`, a rank below it.
     at(
-        3,
+        4,
         Row::new(
             "lunarlight-crypto-native",
             Layer::Values,
@@ -171,7 +174,7 @@ pub(super) const VALUES: &[Component] = &[
     // made on. What WebCrypto does not carry out it hands to
     // `crypto-rustcrypto`, a rank below it.
     at(
-        3,
+        4,
         Row::new(
             "lunarlight-crypto-webcrypto",
             Layer::Values,
