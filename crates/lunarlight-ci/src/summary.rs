@@ -34,7 +34,7 @@ pub const STEP_SUMMARY: usize = 1_048_576;
 ///   written as references leaves nothing GitHub turns into a link on its
 ///   own: an address, `www.` or an e-mail;
 /// - a control character, or one that shows as nothing, is written as its
-///   escape, as [`Shown`] writes it;
+///   escape, and a backslash as two, as [`Shown`] writes them;
 /// - text of several lines keeps them, joined by `<br>`, so no line of the
 ///   summary begins with quoted text and none can start a list, a heading
 ///   or a block of code.
@@ -230,7 +230,7 @@ mod tests {
             inert(forged),
             "&#35; heading &lt;img src=x onerror=alert(1)&gt; &#91;link&#93;(https&#58;//evil.example) \
              &#33;&#91;i&#93;(x) &#42;em&#42; &#95;em&#95; &#126;&#126;s&#126;&#126; &#96;code&#96; \
-             &#124; cell &#124; &#64;someone &#36;x&#36; &#58;smile&#58; &#92; &amp;amp; www&#46;evil.example"
+             &#124; cell &#124; &#64;someone &#36;x&#36; &#58;smile&#58; &#92;&#92; &amp;amp; www&#46;evil.example"
         );
     }
 
