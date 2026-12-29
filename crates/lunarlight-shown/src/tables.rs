@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{ELLIPSIS, FORMAT, LEAST_COLUMNS, LINE_SEPARATORS};
+use crate::{BLANK, ELLIPSIS, FORMAT, LEAST_COLUMNS, LINE_SEPARATORS};
 
 /// `range` as the code points of its ends.
 fn ends(range: &RangeInclusive<char>) -> [u32; 2] {
@@ -18,6 +18,7 @@ fn ends(range: &RangeInclusive<char>) -> [u32; 2] {
 fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "BLANK": BLANK.iter().map(ends).collect::<Vec<_>>(),
             "ELLIPSIS": ELLIPSIS,
             "FORMAT": FORMAT.iter().map(ends).collect::<Vec<_>>(),
             "LEAST_COLUMNS": LEAST_COLUMNS,
