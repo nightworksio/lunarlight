@@ -1,0 +1,45 @@
+{
+  "component": "backoff",
+  "case": "bucket/a-turn-paced-by-nothing",
+  "input": {
+    "rate": {
+      "every_ms": 0,
+      "burst": 1
+    },
+    "bucket": {
+      "full_at_ms": 1800000000000
+    },
+    "steps": [
+      {
+        "at_ms": 1799999995000,
+        "event": "turn"
+      },
+      {
+        "at_ms": 1799999995000,
+        "event": "turn"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "turn": {
+            "wait_ms": 0
+          },
+          "bucket": {
+            "full_at_ms": 1800000000000
+          }
+        },
+        {
+          "turn": {
+            "wait_ms": 0
+          },
+          "bucket": {
+            "full_at_ms": 1800000000000
+          }
+        }
+      ]
+    }
+  }
+}
