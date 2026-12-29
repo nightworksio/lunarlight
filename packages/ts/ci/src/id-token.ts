@@ -1,6 +1,6 @@
 // The run's own OIDC ID token, from what its CI hands the job, as the Rust crate has it.
 
-import { jsonObject } from '@nightworksio/lunarlight-bytes';
+import { jsonUnique } from '@nightworksio/lunarlight-bytes';
 import { Compact } from '@nightworksio/lunarlight-crypto';
 import {
     Base,
@@ -278,8 +278,9 @@ export class Asking implements Flow<Secret> {
      *
      * @throws IdTokenError `refused` where the status is no success, quoting what the CI said
      *   withheld; `too_long` where the answer is longer than is read; `unanswered` where it is not
-     *   JSON with the token as text where the CI writes it; and `unreadable` or `audience` as the
-     *   token is checked
+     *   JSON with the token as text where the CI writes it, or names a member twice, as another
+     *   reader could keep the other of the two; and `unreadable` or `audience` as the token is
+     *   checked
      */
     read(response: HttpResponse): Secret {
         let body: Uint8Array | string;
@@ -288,7 +289,7 @@ export class Asking implements Flow<Secret> {
         } catch (error) {
             throw new IdTokenError(called(error as CallError), this.ci, error as CallError);
         }
-        const token = member(jsonObject(body), this.#field);
+        const token = member(jsonUnique(body), this.#field);
         if (typeof token !== 'string' || token === '') {
             throw new IdTokenError('unanswered', this.ci);
         }
