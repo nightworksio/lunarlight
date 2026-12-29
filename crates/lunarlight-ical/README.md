@@ -91,13 +91,17 @@ window needs first.
 
 A rule names at most 10,000 times, and examines at most a 400-year cycle of
 the calendar's days, so a rule of the 30th of February ends rather than
-spins. A file may hold thousands of rules, so the walks of one expansion,
-its zones' among them, also share one bound of times named and one of days
+spins.
+
+A file may hold thousands of rules, so the walks of one expansion, its
+zones' among them, also share one bound of times named and one of days
 examined and times of day laid out, each `RDATE` a time named and each
-`EXDATE` a step. An expansion answers at most `MOST_OCCURRENCES`, the
-earliest, and holds no more than one past them at once; once it holds that
-many, no rule is walked past the latest of them. A bound met cuts the answer
-short rather than failing it, and `Expansion::cut_short` says so.
+`EXDATE` a step.
+
+An expansion answers at most `MOST_OCCURRENCES`, the earliest, and holds no
+more than one past them at once; once it holds that many, no rule is walked
+past the latest of them. A bound met cuts the answer short rather than
+failing it, and `Expansion::cut_short` says so.
 
 A `TZID` of more than `MOST_ZONE_NAME_BYTES` is a value that cannot be
 read, as each occurrence holds the name of its zone.
@@ -123,9 +127,10 @@ alarms do not fire, as it does not happen.
 An alarm may fire in a window for a time outside it, so the events are
 expanded in the window widened by the furthest any alarm reaches, and
 each firing is then kept where it is in the window. The repeats before
-the window are counted past rather than walked, and at most
-`MOST_FIRINGS` are answered, the first found time by time, after at
-most `MOST_FIRINGS_TRIED` instants worked out, in the window or not,
+the window are counted past rather than walked.
+
+At most `MOST_FIRINGS` are answered, the first found time by time, after
+at most `MOST_FIRINGS_TRIED` instants worked out, in the window or not,
 `Alarms::cut_short` saying where a bound cut the answer short. Every
 firing shares its alarm, which may be large, rather than copying it.
 
