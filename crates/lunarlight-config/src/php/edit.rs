@@ -116,7 +116,7 @@ impl<'t> Edit<'t> {
     /// and comparing it with the one there, take a call for each level, so
     /// a value or a path deep enough would use up the stack first. The
     /// value is the reason, not the file, so the refusal is at no place.
-    fn within(deep: usize, value: &Value, steps: &[&str]) -> Result<(), Error> {
+    pub(super) fn within(deep: usize, value: &Value, steps: &[&str]) -> Result<(), Error> {
         match MOST_DEPTH.checked_sub(deep) {
             Some(left) if !nested_past(value, left) => Ok(()),
             _ => {

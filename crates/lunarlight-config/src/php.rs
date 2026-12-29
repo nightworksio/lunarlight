@@ -106,6 +106,39 @@ pub enum Value {
     Expression,
 }
 
+impl Value {
+    /// Refuses a value whose arrays nest past [`MOST_DEPTH`], an array in
+    /// no other one deep: no file may hold it, and every edit refuses it
+    /// so.
+    ///
+    /// A program that builds a value a level at a time asks it at each, so
+    /// that what it builds stays within the depth: copying a value, and
+    /// dropping it, take a call for each level, and a value deep enough
+    /// would use up the stack first. The arrays are counted on a stack of
+    /// their own and never past the bound, so no value is too deep to ask.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::TooDeep`] at no place and about no setting, as an edit of
+    /// the file's own array refuses it.
+    ///
+    /// ```
+    /// use lunarlight_config::php::{MOST_DEPTH, Reason, Value};
+    /// use lunarlight_config::Kind;
+    ///
+    /// let mut value = Value::Text("v".to_owned());
+    /// for _ in 0..MOST_DEPTH {
+    ///     value = Value::Array(vec![(None, value)]);
+    /// }
+    /// assert!(value.within_depth().is_ok());
+    /// let deeper = Value::Array(vec![(None, value)]);
+    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::Php(Reason::TooDeep));
+    /// ```
+    pub fn within_depth(&self) -> Result<(), Error> {
+        edit::Edit::within(0, self, &[])
+    }
+}
+
 impl fmt::Debug for Value {
     /// Which kind of value it is, and not what it says: a setting may be a
     /// credential.

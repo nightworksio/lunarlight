@@ -228,6 +228,31 @@ fn the_path_and_the_value_are_counted_together_against_the_depth() {
 }
 
 #[test]
+fn a_value_is_within_the_depth_where_its_arrays_are_no_deeper_than_a_file_s() {
+    let deepest = nested(MOST_DEPTH - 1, Value::Array(Vec::new()));
+    assert_eq!(deepest.within_depth(), Ok(()));
+    // The file's own array is set to no value, but not for its depth.
+    let error = read("<?php return [];").set(NONE, &deepest);
+    assert_eq!(error.unwrap_err().reason(), Kind::NoPath);
+    // One past, it is refused as an edit of the file's own array refuses
+    // it, about no setting.
+    let past = nested(1, deepest);
+    let error = past.within_depth().unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.path()),
+        (Kind::Php(Reason::TooDeep), None, None)
+    );
+    assert_eq!(read("<?php return [];").set(NONE, &past), Err(error));
+    // A text or an expression holds no array.
+    assert_eq!(text("v").within_depth(), Ok(()));
+    assert_eq!(Value::Expression.within_depth(), Ok(()));
+    let far = nested(100_000, text("v"));
+    let refused = far.within_depth().map_err(|error| error.reason());
+    dismantle(far);
+    assert_eq!(refused, Err(Kind::Php(Reason::TooDeep)));
+}
+
+#[test]
 fn an_element_with_no_key_is_written_with_none() {
     let mut file = read("<?php return [];");
     let value = Value::Array(vec![(None, text("x")), (Some("k".to_owned()), text("y"))]);
