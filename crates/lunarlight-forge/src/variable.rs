@@ -309,7 +309,7 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadName`](crate::Kind::BadName) where `name` is empty, `.`
+    /// [`Kind::BadName`] where `name` is empty, `.`
     /// or `..`, or longer than is read.
     pub(crate) fn variable_at(&self, name: &str) -> Result<String, Error> {
         Ok(format!("{}/{}", self.variables_at(), segment(name)?))
@@ -339,7 +339,7 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadName`](crate::Kind::BadName) where `name` is empty, `.`
+    /// [`Kind::BadName`] where `name` is empty, `.`
     /// or `..`, or longer than is read.
     pub fn variable(&self, name: &str) -> Result<Get<Variable>, Error> {
         let tail = self.variable_at(name)?;

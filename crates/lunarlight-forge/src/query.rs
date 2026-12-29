@@ -361,7 +361,7 @@ pub enum PathPart {
     /// A field, by its name or alias.
     Field(String),
     /// An item of a list, by its index from `0`: at most
-    /// [`MOST_NUMBER`](crate::MOST_NUMBER), as no list is longer, and
+    /// [`MOST_NUMBER`], as no list is longer, and
     /// JavaScript holds no larger whole number exactly.
     Index(u64),
 }

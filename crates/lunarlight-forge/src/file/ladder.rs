@@ -13,7 +13,7 @@
 //! where it is, so by itself it would undo a branch set back to an older
 //! commit while the change was made. So the branch is moved through GitHub's
 //! GraphQL API, which compares it with the head, as
-//! [`moving`](super::moving) says. Every GitHub Enterprise Server GitHub
+//! [`moving`] says. Every GitHub Enterprise Server GitHub
 //! documents has the mutation, but a token may be let in to the REST API
 //! alone, or a proxy pass no other. The read of the repository's node id,
 //! which the mutation names it by, tells: where it is refused, the reference

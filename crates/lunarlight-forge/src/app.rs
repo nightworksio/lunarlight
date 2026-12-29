@@ -449,7 +449,8 @@ impl Narrowing {
     ///
     /// [`Kind::BadName`] where a repository's name is empty, `.` or `..`,
     /// holds a `/`, or is longer than is read, an id is larger than
-    /// [`MOST_NUMBER`], or a permission or a level is empty; and
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER), or a permission or a level is
+    /// empty; and
     /// [`Kind::TooMany`] where more than [`MOST_TOKEN_REPOSITORIES`] are
     /// named, or a repository or a permission is named twice: a
     /// repository's name in either case, as GitHub reads one.
