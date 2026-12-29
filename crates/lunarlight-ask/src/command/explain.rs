@@ -227,7 +227,9 @@ pub(super) fn saying(problem: Problem) -> Problem {
 }
 
 /// `problem` with the member `name`, or as it was where it takes none.
-fn member(problem: Problem, name: &str, value: &Value) -> Problem {
-    let with = problem.clone().with_member(name, &value.to_string());
-    with.unwrap_or(problem)
+fn member(mut problem: Problem, name: &str, value: &Value) -> Problem {
+    // A member it does not take leaves it as it was, and it is answered
+    // with all the same.
+    let _ = problem.try_member(name, &value.to_string());
+    problem
 }
