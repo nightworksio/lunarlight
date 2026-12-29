@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -92,6 +93,12 @@ test('every vector is answered through the module, and each reaches it', async (
         const named = places(JSON.parse(request)).sort((one, other) => one - other);
         expect(named, request).toEqual([...(secrets as string[]).keys()]);
     }
+});
+
+test('a token the module names where it handed none is its fault, never a token', async () => {
+    const answered = { json: JSON.stringify({ token: { secret: 1 }, hash: 'x' }), secrets: ['t'] };
+    expect(await useWasm({ ...fake(), tokenRandom: () => answered })).toBe(true);
+    expect(() => Token.random()).toThrow(Fault);
 });
 
 test('the version is the one of the package', () => {

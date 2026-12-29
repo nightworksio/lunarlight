@@ -2,7 +2,8 @@
 // matches this package, and the package's own code otherwise. The two answer the same.
 //
 // Every key, token and code crosses beside the request as a secret, named in its JSON by its place,
-// so no credential is written into JSON. The random bytes a `jti`, a token or a code is drawn from
+// and every token and code the module makes comes back beside its answer the same way, so no
+// credential is written into JSON either way. The random bytes a `jti`, a token or a code is drawn from
 // are drawn here, from the caller's random or the host's, and handed beside the request, so the
 // module draws nothing of its own. A draw that fails hands nothing, and the module refuses as
 // `unrandom` at the step the package's own code would.
@@ -11,7 +12,7 @@ import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-b
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
-import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
+import { Fault, handoff, through, translated } from '@nightworksio/lunarlight-handoff';
 
 import { JTI_BYTES, RANDOM_BYTES } from './bounds.ts';
 import { DRAWN_BYTES, MOST_DRAWS } from './code.ts';
@@ -30,16 +31,29 @@ export const VERSION = '0.0.0';
 type Answer = string | Promise<string>;
 
 /**
- * What this package asks of the module. Each request and each answer is JSON, and every key, token
- * and code is handed beside the request in `secrets`. A signature is made and checked by the
+ * What the module answers where it made a credential: its JSON, which names each by its place,
+ * `{ "secret": n }`, and the credentials beside it, in `secrets`.
+ */
+export interface Holding {
+    readonly json: string;
+    readonly secrets: readonly string[];
+}
+
+/** An answer that holds credentials, at once or awaited all the same. */
+type Held = Holding | Promise<Holding>;
+
+/**
+ * What this package asks of the module. Each request and each answer is JSON, every key, token
+ * and code is handed beside the request in `secrets`, and every token and code minted beside the
+ * answer, as a {@link Holding}; a TOTP code is answered as its digits alone. A signature is made and checked by the
  * module's own code, which answers at once, and is awaited all the same.
  */
 export interface Module {
     readonly versions: () => string;
-    readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Answer;
+    readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly tokenRead: (request: string, secrets: string[]) => Answer;
-    readonly tokenRandom: (random: Uint8Array) => string;
-    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Answer;
+    readonly tokenRandom: (random: Uint8Array) => Holding;
+    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly codeKept: (request: string, secrets: string[]) => Answer;
     readonly codeHolds: (request: string, secrets: string[]) => Answer;
     readonly totpCode: (request: string, secrets: string[]) => Answer;
@@ -117,6 +131,41 @@ async function asking<T>(call: () => Answer): Promise<T> {
     } catch (error) {
         throw translated(error, refusal);
     }
+}
+
+/** What `call` answers, as it is, or the package's own refusal for what the module threw. */
+async function told<T>(call: () => T | Promise<T>): Promise<T> {
+    try {
+        return await call();
+    } catch (error) {
+        throw translated(error, refusal);
+    }
+}
+
+/**
+ * The fields of `holding`'s JSON, each credential it names by its place, `{ "secret": n }`, read
+ * from beside it as its text.
+ */
+function opened(holding: Holding): Answered {
+    const fields = JSON.parse(holding.json) as Record<string, unknown>;
+    return Object.fromEntries(
+        Object.entries(fields).map(([name, value]) => [name, placed(value, holding.secrets)]),
+    );
+}
+
+/**
+ * `value`, or the credential at the place it names among `secrets` where it names one. A place
+ * with none is the module's fault, never a credential of no text.
+ */
+function placed(value: unknown, secrets: readonly string[]): unknown {
+    if (typeof value === 'object' && value !== null && 'secret' in value) {
+        const secret = secrets[Number((value as { readonly secret: unknown }).secret)];
+        if (secret === undefined) {
+            throw new Fault();
+        }
+        return secret;
+    }
+    return value;
 }
 
 /** `count` bytes from `random`, or none where it has none to give. */
@@ -205,10 +254,8 @@ export async function minted(
         now: millis(clock),
     };
     const jti = drawn(random, JTI_BYTES);
-    // The token is read from the answer straight into its `Token`, and held nowhere else.
-    const answer = await asking<Answered>(() =>
-        asked.tokenMint(JSON.stringify(request), jti, secrets),
-    );
+    // The token is read from beside the answer straight into its `Token`, and held nowhere else.
+    const answer = opened(await told(() => asked.tokenMint(JSON.stringify(request), jti, secrets)));
     return {
         token: new Token(String(answer['token'])),
         hash: Hash.read(String(answer['hash'])),
@@ -265,9 +312,9 @@ export function read(
 /** A token of random bytes alone, through the module, as `Token.random` says. @internal */
 export function randomToken(asked: Module, random: Random = HOST_RANDOM): Token {
     const bytes = drawn(random, RANDOM_BYTES);
-    const written = through(() => asked.tokenRandom(bytes), refusal);
+    const holding = through(() => asked.tokenRandom(bytes), refusal);
     bytes.fill(0);
-    return new Token(String((JSON.parse(written) as Answered)['token']));
+    return new Token(String(opened(holding)['token']));
 }
 
 /** The request of codes under `key` of `digits` digits, for `purpose` and `subject`. */
@@ -299,7 +346,10 @@ export async function codeMinted(
     const request = coding(key, digits, purpose, subject, secrets);
     const bytes = draws(random);
     try {
-        return await asking(() => asked.codeMint(JSON.stringify(request), bytes, secrets));
+        const answer = opened(
+            await told(() => asked.codeMint(JSON.stringify(request), bytes, secrets)),
+        );
+        return { code: String(answer['code']), kept: String(answer['kept']) };
     } finally {
         bytes.fill(0);
     }
@@ -356,7 +406,7 @@ export function totpCoded(
     const secrets: string[] = [];
     // `Totp.code` refused any step that is no whole number up to `TOTP_MOST_STEP` before asking.
     const request = { ...totping(secret, digits, secrets), step };
-    return asking(() => asked.totpCode(JSON.stringify(request), secrets));
+    return told(() => asked.totpCode(JSON.stringify(request), secrets));
 }
 
 /** The step a presented TOTP code holds at, through the module, as `Totp.check` says. @internal */
