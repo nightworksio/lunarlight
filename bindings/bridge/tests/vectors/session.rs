@@ -12,6 +12,21 @@ use serde_json::{Value, json};
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/session");
 
+/// The answer of a draw, its id, which it names by its place, written as
+/// its text: what the vectors expect, where a binding hands it over as a
+/// handle.
+fn drawn(json: &str, secrets: &[Secret]) -> String {
+    let mut answer: Value = serde_json::from_str(json).unwrap();
+    let place = answer["id"]["secret"].as_u64().unwrap();
+    answer["id"] = json!(text(secrets[usize::try_from(place).unwrap()].expose()));
+    answer.to_string()
+}
+
+/// The text of `value`, a secret's bytes.
+fn text(value: impl AsRef<[u8]>) -> String {
+    String::from_utf8(value.as_ref().to_vec()).unwrap()
+}
+
 /// A secret `value`, and its place among those a call is handed.
 fn lend(value: &str, secrets: &mut Vec<Secret>) -> Value {
     secrets.push(Secret::new(value.as_bytes(), None));
@@ -21,7 +36,8 @@ fn lend(value: &str, secrets: &mut Vec<Secret>) -> Value {
 fn answer(case: &str, input: &Value) -> Value {
     let mut secrets = Vec::new();
     let answer = match case.split('/').next().unwrap() {
-        "id" => draw(&vectors::unhex(input["drawn"].as_str().unwrap()).unwrap()),
+        "id" => draw(&vectors::unhex(input["drawn"].as_str().unwrap()).unwrap())
+            .map(|answer| drawn(answer.json(), answer.secrets())),
         "key" => {
             let request = match input.get("presented") {
                 Some(presented) => {

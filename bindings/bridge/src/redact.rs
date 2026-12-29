@@ -363,14 +363,16 @@ impl Redactor {
         json!({ "text": text, "report": report })
     }
 
-    /// What [`text`](Self::text) takes out of `text`, as a JSON list of
-    /// texts: what each marker it writes stands for, in their order. A
-    /// marker that was in `text` already is none of them.
+    /// What [`text`](Self::text) takes out of `text`, each a secret: what
+    /// each marker it writes stands for, in their order. A marker that was
+    /// in `text` already is none of them. Each is a credential, so it leaves
+    /// as a handle, never as text.
     #[must_use]
-    pub fn taken(&self, text: &str) -> String {
+    pub fn taken(&self, text: &str) -> Vec<Secret> {
         let taken = self.0.taken(text).into_iter();
-        let taken: Vec<String> = taken.map(|value| value.expose().clone()).collect();
-        written(&json!(taken))
+        taken
+            .map(|value| Secret::of_text(value.expose().clone(), None))
+            .collect()
     }
 
     /// Each secret the rules find in `text`, as a JSON list of

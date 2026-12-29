@@ -457,21 +457,42 @@ fn a_value_that_is_no_json_the_engine_reads_is_refused() {
 
 #[test]
 fn a_value_is_spelled_by_the_name_of_its_spelling() {
-    assert_eq!(spelled("written", "a b/c").unwrap(), "a b/c");
-    assert_eq!(spelled("base64", "a b/c").unwrap(), "YSBiL2M=");
-    assert_eq!(spelled("base64url_unpadded", "??>").unwrap(), "Pz8-");
-    let refused = spelled("rot13", "hunter2").unwrap_err();
+    let spelled_as = |spelling: &str, value: &str| {
+        spelled(spelling, &secret(value, Some("PIN"))).map(|spelled| {
+            assert_eq!(spelled.name(), Some("PIN"));
+            crate::testing::text(&spelled).to_owned()
+        })
+    };
+    assert_eq!(spelled_as("written", "a b/c").unwrap(), "a b/c");
+    assert_eq!(spelled_as("base64", "a b/c").unwrap(), "YSBiL2M=");
+    assert_eq!(spelled_as("base64url_unpadded", "??>").unwrap(), "Pz8-");
+    let refused = spelled_as("rot13", "hunter2").unwrap_err();
     assert_eq!(refused.kind, "request");
     assert_eq!(refused.message, "there is no spelling rot13");
-    let slip = spelled("base64-url", "hunter2").unwrap_err();
+    let slip = spelled_as("base64-url", "hunter2").unwrap_err();
     assert_eq!(
         slip.message,
         "there is no spelling base64-url; did you mean base64url?"
     );
-    assert_eq!(spellings("a b", false), r#"["a b","YSBi"]"#);
-    assert_eq!(spellings(" ", true), "[]");
-    let cased: Vec<String> = serde_json::from_str(&spellings("é", true)).unwrap();
+    let bytes = Secret::new(&[0xff], None);
+    assert_eq!(spelled("base64", &bytes).unwrap_err().kind, "request");
+    let texts = |value: &str, either_case: bool| -> Vec<String> {
+        let spelled = spellings(&secret(value, Some("PIN")), either_case).unwrap();
+        assert!(
+            spelled
+                .iter()
+                .all(|spelling| spelling.name() == Some("PIN"))
+        );
+        spelled
+            .iter()
+            .map(|spelling| crate::testing::text(spelling).to_owned())
+            .collect()
+    };
+    assert_eq!(texts("a b", false), ["a b", "YSBi"]);
+    assert_eq!(texts(" ", true), [""; 0]);
+    let cased = texts("é", true);
     assert!(cased.contains(&"w6k=".to_owned()) && cased.contains(&"W6K=".to_owned()));
+    assert_eq!(spellings(&bytes, false).unwrap_err().kind, "request");
 }
 
 #[test]
@@ -749,14 +770,12 @@ fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
 }
 
 #[test]
-fn what_is_taken_is_a_list_of_texts() {
+fn what_is_taken_is_a_list_of_handles() {
     let redactor = Redactor::new(r#"{ "known": [0] }"#, &[&secret("swordfish", None)]).unwrap();
     let taken = redactor.taken("[REDACTED] swordfish password=hunter2");
-    assert_eq!(
-        serde_json::from_str::<Value>(&taken).unwrap(),
-        json!(["swordfish", "hunter2"])
-    );
-    assert_eq!(redactor.taken("an ordinary line"), "[]");
+    let texts: Vec<&str> = taken.iter().map(crate::testing::text).collect();
+    assert_eq!(texts, ["swordfish", "hunter2"]);
+    assert_eq!(redactor.taken("an ordinary line").len(), 0);
 }
 
 #[test]

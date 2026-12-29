@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::testing::shown;
 
 fn answered(written: &str) -> Value {
     serde_json::from_str(written).unwrap()
@@ -8,7 +9,10 @@ fn answered(written: &str) -> Value {
 
 #[test]
 fn an_id_is_drawn_from_the_bytes_handed_and_keyed_by_its_hash() {
-    let drawn = answered(&draw(&[0; 32]).unwrap());
+    let answer = draw(&[0; 32]).unwrap();
+    assert_eq!(answered(answer.json())["id"], json!({ "secret": 0 }));
+    assert_eq!(answer.secrets().len(), 1);
+    let drawn = shown(&answer);
     let id = drawn["id"].as_str().unwrap();
     assert_eq!(id, "A".repeat(43));
     let secret = Secret::new(id.as_bytes(), None);

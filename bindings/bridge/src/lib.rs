@@ -65,10 +65,13 @@
 //!   its file; with `zones`, a zone by its name, from a time zone database
 //!   a build may leave out;
 //! - `secret`: a secret's value held as a handle, the one way a secret
-//!   crosses into the bridge: an operation's JSON names each it is handed
-//!   by its place, so no credential crosses as text, whether it is a key,
-//!   a token, a value a redactor knows or a header that carries one; and
-//!   the hosts a secret is bound to, which are no secret, read as text;
+//!   crosses the bridge either way: an operation's JSON names each it is
+//!   handed by its place, and each credential it makes, a token or a code
+//!   minted, a session's id or a value a redactor takes out or spells, is
+//!   answered as one beside its JSON, so no credential crosses as text,
+//!   whether it is a key, a token, a value a redactor knows or a header
+//!   that carries one; and the hosts a secret is bound to, which are no
+//!   secret, read as text;
 //! - `session`: a session's id drawn from random bytes the host hands, its
 //!   key, where it stands against its idle and absolute limits, and the
 //!   check that a request which changes something came from the

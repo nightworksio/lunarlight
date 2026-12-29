@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::*;
+use crate::testing::{shown, text};
 
 const SHARED: &str = r#"{"kty":"oct","k":"g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"}"#;
 
@@ -12,7 +13,13 @@ fn answered(written: &str) -> Value {
 fn a_token_minted_is_read_back_and_its_hash_holds_it() {
     let key = Secret::new(SHARED.as_bytes(), None);
     let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "subject": "ada", "now": 1800000000500 }"#;
-    let minted = answered(&mint(request, &[7; 16], &[&key]).unwrap());
+    let answer = mint(request, &[7; 16], &[&key]).unwrap();
+    assert_eq!(
+        answered(answer.json())["token"],
+        serde_json::json!({ "secret": 0 })
+    );
+    assert_eq!(answer.secrets().len(), 1);
+    let minted = shown(&answer);
     assert_eq!(minted["issued"], 1_800_000_000);
     assert_eq!(minted["expires"], 1_800_000_060);
     let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
@@ -32,7 +39,7 @@ fn a_token_minted_is_read_back_and_its_hash_holds_it() {
 fn a_token_is_read_by_whom_it_is_for_as_made_by_its_issuer() {
     let key = Secret::new(SHARED.as_bytes(), None);
     let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "issuer": "id", "audience": "notes", "now": 1800000000000 }"#;
-    let minted = answered(&mint(request, &[7; 16], &[&key]).unwrap());
+    let minted = shown(&mint(request, &[7; 16], &[&key]).unwrap());
     let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
     let reading = |named: &str| {
         let request = format!(
@@ -45,6 +52,22 @@ fn a_token_is_read_by_whom_it_is_for_as_made_by_its_issuer() {
     let other = reading(r#""issuer": "other", "audience": "notes","#);
     assert_eq!(other.unwrap_err(), "wrong_issuer");
     assert_eq!(reading("").unwrap_err(), "wrong_audience");
+}
+
+#[test]
+fn a_random_token_leaves_as_a_handle_beside_its_hash() {
+    let answer = random(&[0; 32]).unwrap();
+    let written = answered(answer.json());
+    assert_eq!(written["token"], serde_json::json!({ "secret": 0 }));
+    assert_eq!(answer.secrets().len(), 1);
+    let drawn = shown(&answer);
+    let token = Secret::new(drawn["token"].as_str().unwrap().as_bytes(), None);
+    let holds = format!(
+        r#"{{ "token": {{ "secret": 0 }}, "written": {} }}"#,
+        written["hash"]
+    );
+    assert_eq!(answered(&hash(&holds, &[&token]).unwrap()), true);
+    assert_eq!(random(&[0; 31]).unwrap_err().kind, "unrandom");
 }
 
 #[test]
@@ -68,7 +91,12 @@ fn a_key_of_another_kind_or_no_jwk_is_the_callers_mistake() {
 fn a_code_minted_holds_for_its_purpose_and_subject() {
     let key = Secret::new(SHARED.as_bytes(), None);
     let request = r#"{ "key": { "secret": 0 }, "purpose": "sign-in", "subject": "ada" }"#;
-    let minted = answered(&code_mint(request, &[0, 0, 0, 0, 0, 0, 0, 42], &[&key]).unwrap());
+    let answer = code_mint(request, &[0, 0, 0, 0, 0, 0, 0, 42], &[&key]).unwrap();
+    assert_eq!(
+        answered(answer.json())["code"],
+        serde_json::json!({ "secret": 0 })
+    );
+    let minted = shown(&answer);
     assert_eq!(minted["code"], "000042");
     let code = Secret::new(b"000042", None);
     let holds = format!(
@@ -97,7 +125,7 @@ const PUBLIC: &str =
 fn a_token_signed_under_the_pem_of_a_private_key_is_read_under_its_public_half() {
     let pem = Secret::new(PEM.as_bytes(), None);
     let request = r#"{ "signing": { "id": "e1", "pem": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 1800000000000 }"#;
-    let minted = answered(&mint(request, &[1; 16], &[&pem]).unwrap());
+    let minted = shown(&mint(request, &[1; 16], &[&pem]).unwrap());
     let public = Secret::new(PUBLIC.as_bytes(), None);
     let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
     let request = r#"{ "keys": [{ "id": "e1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 1800000000000, "token": { "secret": 1 } }"#;
@@ -127,10 +155,7 @@ fn a_token_signed_under_the_pem_of_a_private_key_is_read_under_its_public_half()
 fn a_totp_code_holds_at_its_step_once() {
     let secret = Secret::new(b"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", None);
     let request = r#"{ "secret": { "secret": 0 }, "digits": 8, "step": 1 }"#;
-    assert_eq!(
-        answered(&totp_code(request, &[&secret]).unwrap()),
-        "94287082"
-    );
+    assert_eq!(text(&totp_code(request, &[&secret]).unwrap()), "94287082");
     let code = Secret::new(b"94287082", None);
     let check =
         r#"{ "secret": { "secret": 0 }, "digits": 8, "now": 59000, "presented": { "secret": 1 } }"#;
