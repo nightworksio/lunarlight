@@ -16,8 +16,9 @@
 //! - [`lints`] reads the lints a manifest sets, for the crates that cannot
 //!   inherit the root's: each sets every one of them as strictly.
 //! - [`source`] reads every `src/` as tokens: lint suppressions, the ways
-//!   library code may not stop the process, `unsafe`, and a derive that
-//!   would print a credential.
+//!   library code may not stop the process, `unsafe`, a derive that would
+//!   print a credential, and JSON a crate of the kit reads with
+//!   `serde_json`'s own readers, past `json`'s reader of a stranger's text.
 //! - [`shape`] reads the sources of the components for what keeps them
 //!   alike where their users meet them: a core crate's root that denies an
 //!   overflow, errors and kinds that are each shaped the same way, ports

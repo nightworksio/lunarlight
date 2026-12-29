@@ -2,8 +2,8 @@
 //!
 //! Every source of the workspace is read as tokens, the way the compiler's
 //! lexer reads it, so a comment or a string that mentions `unwrap(` is not
-//! mistaken for a call. [`scan`] judges one file and [`findings`] the whole
-//! workspace. Four rules are held here:
+//! mistaken for a call. [`scan`] judges one file, and [`findings`] and
+//! [`strangers`] the whole workspace. Five rules are held here:
 //!
 //! - no lint is suppressed: no `#[allow]`, and no `#[expect]`, which is the
 //!   same suppression under a newer name;
@@ -18,7 +18,13 @@
 //!   plain to be a credential under a name that says so: a `bool`, or a
 //!   count such as `max_tokens: u32` (the `plain` module draws that line);
 //!   nor over a URL held as a `SecretText`, whose plain text a derive
-//!   prints, a `?token=` in it too (the `address` module says which).
+//!   prints, a `?token=` in it too (the `address` module says which);
+//! - no crate of the kit reads JSON with `serde_json::from_str`,
+//!   `from_slice` or `from_reader` outside `#[cfg(test)]`, but the few that
+//!   [`READ_PAST_JSON`] lists with their reasons: what a stranger wrote is
+//!   read by `lunarlight_json::strict::unique`, which refuses a key written
+//!   twice, where `serde_json` keeps the later of the two and other readers
+//!   the first.
 //!
 //! What each rule cannot see is written on the function that holds it.
 
@@ -43,6 +49,10 @@ pub enum Rule {
     Unsafe,
     /// A derive that would print or serialise a credential.
     Leak,
+    /// JSON read with `serde_json`'s own reader of text in a crate of the
+    /// kit, past `json`'s reader of a stranger's text, held by
+    /// [`strangers`].
+    Strangers,
     /// A file the rules could not read as Rust.
     Unreadable,
     /// A core crate's root that lets an overflow through, held by
@@ -136,6 +146,47 @@ const SECRET_TYPES: &[&str] = &["Secret", "SecretText"];
 /// it has holds a type of [`SECRET_TYPES`], or the declaration is a
 /// finding, so a type cannot take the name to pass.
 const BUILT_OVER_SECRETS: &[&str] = &["Credential"];
+
+/// `serde_json`'s readers of a text or of bytes, which keep the later of
+/// two members with one key where other readers keep the first.
+const READERS: &[&str] = &["from_str", "from_slice", "from_reader"];
+
+/// A crate of the kit that may read JSON with `serde_json`'s own readers,
+/// and why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadsPastJson {
+    /// The crate's package name.
+    pub name: &'static str,
+    /// Why a text it reads that way says one thing to every reader.
+    pub why: &'static str,
+}
+
+/// The crates of the kit that read JSON with `serde_json`'s own readers.
+/// Every other crate of the kit reads a text through `lunarlight-json`, and
+/// a crate listed here that reads none that way is a finding, so the list
+/// never holds one it need not.
+pub const READ_PAST_JSON: &[ReadsPastJson] = &[
+    ReadsPastJson {
+        name: "lunarlight-json",
+        why: "it is the reader of a stranger's text: `strict` hands serde what its bounded reader let through, and asks serde alone whether a text is JSON before it names the member a type did not read",
+    },
+    ReadsPastJson {
+        name: "lunarlight-problem",
+        why: "it stands below `json`, whose errors convert into a `Problem`; it reads the index of codes it writes itself, and holds an extension member's value as the text it was given, reading nothing out of it",
+    },
+    ReadsPastJson {
+        name: "lunarlight-redact",
+        why: "it compares a recorded body with one taken again, as `cassette` replays them, and acts on neither: a text it does not read as one document is compared as a text",
+    },
+    ReadsPastJson {
+        name: "lunarlight-cassette",
+        why: "it reads the cassettes a test recorded and compares and scrubs their bodies, which a test hands back and nothing acts on",
+    },
+    ReadsPastJson {
+        name: "lunarlight-testkit",
+        why: "it reads the vectors of the workspace, which the workspace writes and the schema of `vectors/` holds",
+    },
+];
 
 /// The keywords an item starts with. `#[cfg(test)]` marks test code only on
 /// an item: on an expression or a match arm it does not say where the test
@@ -243,8 +294,76 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         found.extend(
             judge(&files, unsafe_allowed, &|path| workspace.label(path))
                 .into_iter()
+                .filter(|finding| finding.rule != Rule::Strangers)
                 .filter(|finding| !(stops_allowed && finding.rule == Rule::Stops)),
         );
+    }
+    Ok(found)
+}
+
+/// Every place a crate of `kit` reads JSON with `serde_json::from_str`,
+/// `from_slice` or `from_reader` outside test code, unless `listed` names
+/// it; and every crate `listed` names that reads none so, which is to come
+/// off the list. The workspace's own call passes [`READ_PAST_JSON`].
+///
+/// A stranger's text that names a member twice says two things: `serde_json`
+/// keeps the later of the two and other readers the first, so a browser's
+/// origin, a key or a token is another to each. `lunarlight_json::strict::unique`
+/// refuses one, within the caller's limits, before serde reads it.
+///
+/// What it reads is `serde_json::` followed by a reader, called or imported,
+/// alone or among others in braces, and `::serde_json::` alike. It does not
+/// see `serde_json` imported under another name, a reader imported in a
+/// nested brace, or `serde_json::Deserializer`, which a reader of its own
+/// is built on.
+///
+/// # Errors
+///
+/// When a source file or a directory cannot be read.
+pub fn strangers(
+    workspace: &Workspace,
+    kit: &[&str],
+    listed: &[ReadsPastJson],
+) -> Result<Vec<Finding>, ReadError> {
+    let mut found = Vec::new();
+    for package in &workspace.packages {
+        if !kit.contains(&package.name.as_str()) {
+            continue;
+        }
+        let read: Vec<Finding> =
+            judge(&read_sources(package)?, true, &|path| workspace.label(path))
+                .into_iter()
+                .filter(|finding| finding.rule == Rule::Strangers)
+                .collect();
+        let excepted = listed.iter().any(|entry| entry.name == package.name);
+        match (excepted, read.is_empty()) {
+            (false, _) => found.extend(read),
+            (true, false) => {}
+            (true, true) => found.push(Finding {
+                file: workspace.label(&package.directory.join("Cargo.toml")),
+                line: 1,
+                rule: Rule::Strangers,
+                what: format!(
+                    "is listed as reading JSON with `serde_json` itself, and reads none so; take `{}` off the list",
+                    package.name
+                ),
+            }),
+        }
+    }
+    for entry in listed {
+        let placed = kit.contains(&entry.name)
+            && workspace
+                .packages
+                .iter()
+                .any(|package| package.name == entry.name);
+        if !placed {
+            found.push(Finding {
+                file: entry.name.to_owned(),
+                line: 1,
+                rule: Rule::Strangers,
+                what: "is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list".to_owned(),
+            });
+        }
     }
     Ok(found)
 }
@@ -308,9 +427,10 @@ fn forbidding(
 
 /// Judges the files of one `src/`, given as paths and texts.
 ///
-/// The ways library code may not stop the process are allowed in test
-/// code: a module declared `#[cfg(test)] mod name;`, a file that opens with
-/// `#![cfg(test)]`, and their child modules. Every other rule holds there too.
+/// The ways library code may not stop the process, and `serde_json`'s
+/// readers of a text, are allowed in test code: a module declared
+/// `#[cfg(test)] mod name;`, a file that opens with `#![cfg(test)]`, and
+/// their child modules. Every other rule holds there too.
 ///
 /// `label` names a file in a finding. It is taken as `&dyn Fn` and not as a
 /// generic, so the function is compiled once: the coverage floor counts a
@@ -330,9 +450,9 @@ pub fn judge(
         .into_iter()
         .zip(tests)
         .flat_map(|(scan, test)| {
-            scan.findings
-                .into_iter()
-                .filter(move |finding| !(test && finding.rule == Rule::Stops))
+            scan.findings.into_iter().filter(move |finding| {
+                !(test && matches!(finding.rule, Rule::Stops | Rule::Strangers))
+            })
         })
         .collect()
 }
@@ -542,7 +662,39 @@ impl Scanner<'_> {
                 }
             }
             "unsafe" => self.unsafe_at(next, line),
+            "serde_json" if !in_test => self.read_past_json(tokens, at, line),
             _ => {}
+        }
+    }
+
+    /// Judges the path that starts at `serde_json`, at `at`: a reader of
+    /// [`READERS`] called by its path or imported, alone or among others in
+    /// braces.
+    fn read_past_json(&mut self, tokens: &[TokenTree], at: usize, line: usize) {
+        if !(is_punct(tokens.get(at + 1), ':') && is_punct(tokens.get(at + 2), ':')) {
+            return;
+        }
+        let named = match tokens.get(at + 3) {
+            Some(TokenTree::Group(inner)) if inner.delimiter() == Delimiter::Brace => {
+                trees(inner.stream())
+            }
+            Some(tree) => vec![tree.clone()],
+            None => Vec::new(),
+        };
+        for tree in &named {
+            let TokenTree::Ident(reader) = tree else {
+                continue;
+            };
+            let reader = reader.to_string();
+            if READERS.contains(&reader.as_str()) {
+                self.find(
+                    line,
+                    Rule::Strangers,
+                    format!(
+                        "`serde_json::{reader}` reads JSON past `json`'s reader of a stranger's text, which keeps one of two members with one key; read it with `lunarlight_json::strict::unique`"
+                    ),
+                );
+            }
         }
     }
 
