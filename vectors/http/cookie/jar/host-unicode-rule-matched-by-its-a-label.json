@@ -1,0 +1,34 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-unicode-rule-matched-by-its-a-label",
+  "input": {
+    "scope": "host",
+    "public_suffixes": [
+      "// rules are read as the list writes them",
+      "公司.cn"
+    ],
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://evil.xn--55qx5d.cn/",
+        "set": [
+          "a=1; Domain=xn--55qx5d.cn",
+          "b=1; Domain=evil.xn--55qx5d.cn"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://other.xn--55qx5d.cn/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "public_suffix",
+        "kept"
+      ],
+      null
+    ]
+  }
+}

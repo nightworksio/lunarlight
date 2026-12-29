@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-exception-rule-is-no-public-suffix",
+  "input": {
+    "scope": "host",
+    "public_suffixes": [
+      "*.ck",
+      "!www.ck"
+    ],
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.www.ck/",
+        "set": [
+          "a=1; Domain=www.ck"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://b.www.ck/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "a=1"
+    ]
+  }
+}
