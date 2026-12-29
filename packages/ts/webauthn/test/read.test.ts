@@ -19,6 +19,7 @@ import {
     RegistrationResponse,
     RelyingParty,
 } from '../src/index.ts';
+import { JsonObject } from '../src/object.ts';
 import { type Configuration, built } from '../src/settings.ts';
 import { KEY, cborMap, cborText } from './make.ts';
 import { answered, thrown } from './thrown.ts';
@@ -519,4 +520,16 @@ test('a configuration is read within its bound, of the members a configuration h
     expect(read(changed(PARTY, { lifetime: 601 }))).toBe('lifetime');
     expect(read(changed(PARTY, { algorithms: [-7, 2 ** 63] }))).toBe('configuration');
     expect(read(changed(PARTY, { roots: { packed: [] }, top_origins: [] }))).toBe('taken');
+});
+
+test('a member is read where the object holds it as its own, and never one it inherits', () => {
+    const object = JsonObject.of({ own: 'x' }, 'configuration');
+    expect([object.value('own'), object.value('constructor'), object.value('toString')]).toEqual([
+        'x',
+        undefined,
+        undefined,
+    ]);
+    expect(() => object.text('toString')).toThrow(
+        expect.objectContaining({ kind: 'configuration' }),
+    );
 });

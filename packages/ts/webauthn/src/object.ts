@@ -37,40 +37,48 @@ export class JsonObject {
 
     /** The member `name` as it is, `null` included, or nothing where it is not written. */
     value(name: string): unknown {
-        return this.#members[name];
+        return this.#member(name);
     }
 
     /** The member `name` as a text. */
     text(name: string): string {
-        const value = this.#members[name];
+        const value = this.#member(name);
         return typeof value === 'string' ? value : this.refuse();
     }
 
     /** The member `name` as a truth value. */
     flag(name: string): boolean {
-        const value = this.#members[name];
+        const value = this.#member(name);
         return typeof value === 'boolean' ? value : this.refuse();
     }
 
     /** The member `name` as a list. */
     list(name: string): readonly unknown[] {
-        const value = this.#members[name];
+        const value = this.#member(name);
         return Array.isArray(value) ? value : this.refuse();
     }
 
     /** The member `name` as an object. */
     object(name: string): JsonObject {
-        return JsonObject.of(this.#members[name], this.#kind);
+        return JsonObject.of(this.#member(name), this.#kind);
     }
 
     /** The member `name` as an integer from `least` to `most`, written as one. */
     integer(name: string, range: readonly [bigint, bigint]): bigint {
-        return integer(this.#members[name], range) ?? this.refuse();
+        return integer(this.#member(name), range) ?? this.refuse();
     }
 
     /** The `fewest` to `most` bytes the member `name` writes in base64url. */
     bytes(name: string, fewest?: number, most?: number): Uint8Array<ArrayBuffer> {
-        return bytesOf(this.#members[name], this.#kind, fewest, most);
+        return bytesOf(this.#member(name), this.#kind, fewest, most);
+    }
+
+    /**
+     * The member `name`, where the object holds it as its own: a name such as `constructor` reads
+     * nothing it inherits, as Rust's map of the object holds nothing it was not written.
+     */
+    #member(name: string): unknown {
+        return Object.hasOwn(this.#members, name) ? this.#members[name] : undefined;
     }
 
     /** Refuses the object, for a check of what was read. */
