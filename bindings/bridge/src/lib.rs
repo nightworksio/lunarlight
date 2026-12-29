@@ -122,9 +122,11 @@
 //! version, as JSON: `{ "redact": "0.1.0" }`. A package hands its work only
 //! to a build that carries its component at the package's own version. A
 //! TypeScript package answers with its own code otherwise; every other
-//! package refuses the build. A part of a component that is a feature of
-//! its own is named beside it, so a TypeScript package does that part with
-//! its own code where the build leaves it out.
+//! package refuses the build.
+//!
+//! A part of a component that is a feature of its own is named beside it,
+//! so a TypeScript package does that part with its own code where the
+//! build leaves it out.
 //!
 //! # The question loop
 //!
