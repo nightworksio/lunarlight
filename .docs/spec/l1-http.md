@@ -498,7 +498,12 @@ request opens. The other values are in [L1 values](l1.md).
   id the service refused, and a service that keeps the id a sign-in
   arrives with binds nothing to it. A sign-in answered with no 2xx, or
   an answer that opens no session, fails the flow as a `SessionError` of
-  the kind `refused` or `unopened`, with its status. Nothing is sent
+  the kind `refused` or `unopened`, with its status. A token is bound as
+  it is read (`only_to`) to the sign-in's host, or the host that first
+  handed it, or the hosts `for_hosts` names, over plain `http` too only
+  where it was read over it: a request a flow asks for elsewhere carries
+  it bound, so `Request::misdirected` refuses it loudly, and a refusal
+  from another host is the flow's and hands no token. Nothing is sent
   from it: it is sans-IO, as a flow is. In TypeScript too. Vectors under
   `vectors/http/session/`.
 - The extension's `Lunarlight\Http\…` carries `http`'s values over its

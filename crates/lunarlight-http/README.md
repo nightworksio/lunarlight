@@ -188,7 +188,9 @@ What is here:
   of a `409`, opened again where a request is refused for it and the
   request sent once more (`session`). A session signed in to again
   is a new one: the cookies the sign-in before it set are let go
-  first, so the refused id is never carried again.
+  first, so the refused id is never carried again. Its token goes to
+  the host it was read from, or those `Session::for_hosts` names, and
+  no client sends it elsewhere.
 - `Http`, the port a request is sent through, with `DynHttp` for the
   caller that needs it as a trait object, and `HttpError` for why
   nothing answered.
