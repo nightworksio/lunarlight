@@ -3,10 +3,14 @@
 //
 // A token can end several elements before it opens one, so the events it gives wait in a queue,
 // and the elements open are kept as they will be once the queue is given. A browser keeps an
-// insertion mode as it builds its tree; here the mode is found from the elements open, as WHATWG
-// resets it: the innermost cell, row, table section, caption, column group, table, `select` or
+// insertion mode as it builds its tree; here the mode is the one WHATWG resets it to from the
+// elements open: the innermost cell, row, table section, caption, column group, table, `select` or
 // `head` decides it, and otherwise the rules of the body apply. A rule that would move a part or
 // make one up is left out, and the tag stays where it is written.
+//
+// Every search of the elements open is a lookup of what they keep as each opens and closes
+// (`open.ts`), so no tag costs the depth: a loop here closes an element each time round, and an
+// element closes once.
 
 import { sameAscii } from '@nightworksio/lunarlight-bytes';
 
@@ -19,16 +23,15 @@ import {
     closesP,
     endsInScope,
     folded,
-    isBoundary,
     isHeadContent,
     isHeading,
     isImplied,
     isMathText,
-    isSpecial,
     isTablePart,
     isVoid,
     rawOf,
 } from './names.ts';
+import { type Open, Elements } from './open.ts';
 import { quirky } from './quirks.ts';
 
 /** One step through a page: what a caller of the reader is given. */
@@ -48,17 +51,6 @@ export type Event =
     /** A comment, a document type, a CDATA section, or a tag that is no part of the elements. */
     | { readonly kind: 'other'; readonly start: number; readonly end: number }
     | { readonly kind: 'eof' };
-
-/** An element that is open. */
-interface Open {
-    /** Its name as written, which an end tag of a name HTML does not treat apart is matched by. */
-    readonly written: string;
-    /** Its name folded. */
-    readonly name: string;
-    readonly space: Space;
-    /** Whether it is a `MathML` `annotation-xml` whose encoding is HTML, in which HTML is read. */
-    readonly point: boolean;
-}
 
 /** Whether `open` is the HTML element `name`, which is folded. */
 const is = (open: Open, name: string): boolean => open.space === 'html' && open.name === name;
@@ -81,31 +73,6 @@ type Outcome =
 /** How far a search for an open element looks before it stops. */
 type Scope = 'default' | 'list' | 'button' | 'table';
 
-/** The insertion mode the elements open put a browser in. */
-type Mode =
-    'body' | 'head' | 'table' | 'section' | 'row' | 'cell' | 'caption' | 'columns' | 'select';
-
-/**
- * The mode each HTML element that sets one puts a browser in, while it is the innermost such. The
- * `html` element, which WHATWG lists with `body`, is open only outermost, where the mode is `body`
- * with or without it.
- */
-const MODES: ReadonlyMap<string, Mode> = new Map([
-    ['select', 'select'],
-    ['td', 'cell'],
-    ['th', 'cell'],
-    ['tr', 'row'],
-    ['tbody', 'section'],
-    ['thead', 'section'],
-    ['tfoot', 'section'],
-    ['caption', 'caption'],
-    ['colgroup', 'columns'],
-    ['table', 'table'],
-    ['head', 'head'],
-    ['template', 'body'],
-    ['body', 'body'],
-]);
-
 /** What a rule does with a start tag: what it does, place it again, or leave it to the body. */
 type Step = Outcome | 'again' | 'body';
 
@@ -115,6 +82,12 @@ type Step = Outcome | 'again' | 'body';
  */
 const TABLE_SCOPE: readonly string[] = ['table', 'template'];
 
+/** The table sections, which a new one closes. */
+const SECTIONS: readonly string[] = ['tbody', 'thead', 'tfoot'];
+
+/** The headings, of which an end tag closes any. */
+const HEADINGS: readonly string[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
 /** The HTML of a page, read an event at a time within a depth of elements. */
 export class HtmlReader {
     readonly #bytes: Uint8Array;
@@ -122,7 +95,7 @@ export class HtmlReader {
     /** Where the next token starts. */
     #at: number;
     /** The elements open once the queue is given, the innermost last. */
-    readonly #open: Open[] = [];
+    readonly #open = new Elements();
     readonly #queue: Event[] = [];
     /** The element just opened whose text is raw, and how. */
     #raw: readonly [Raw, string] | undefined;
@@ -199,7 +172,7 @@ export class HtmlReader {
     }
 
     #last(): Open | undefined {
-        return this.#open.at(-1);
+        return this.#open.last();
     }
 
     /**
@@ -263,7 +236,7 @@ export class HtmlReader {
             this.#queue.push({ kind: 'end', start: tag.end, end: tag.end });
             return;
         }
-        this.#open.push({ written: tag.name, name, space, point });
+        this.#open.push(tag.name, name, space, point);
         if (space === 'html') {
             const raw = rawOf(name);
             this.#raw = raw === undefined ? undefined : [raw, name];
@@ -338,7 +311,7 @@ export class HtmlReader {
      * and the check falls short only for a fragment, which is never read here.
      */
     #rule(name: string): Step {
-        const found = this.#mode();
+        const found = this.#open.mode();
         if (found === undefined) {
             return 'body';
         }
@@ -396,25 +369,6 @@ export class HtmlReader {
             }
             this.#pop();
         }
-    }
-
-    /**
-     * The mode the elements open put a browser in, which the innermost HTML element that sets one
-     * decides, and where that element is open: nothing where none does, and the rules of the body
-     * apply.
-     */
-    #mode(): readonly [Mode, number] | undefined {
-        for (
-            let index = this.#open.length - 1, open = this.#open[index];
-            open !== undefined;
-            index -= 1, open = this.#open[index]
-        ) {
-            const mode = open.space === 'html' ? MODES.get(open.name) : undefined;
-            if (mode !== undefined) {
-                return [mode, index];
-            }
-        }
-        return undefined;
     }
 
     #inRow(name: string, at: number): Step {
@@ -501,14 +455,18 @@ export class HtmlReader {
                     return 'stray';
                 }
                 break;
-            case 'head':
-                if (this.#head || this.#open.some((open) => !is(open, 'html'))) {
+            case 'head': {
+                // An `html` opens only where nothing is open, so where the innermost element is
+                // one, it is the only one.
+                const last = this.#last();
+                if (this.#head || (last !== undefined && !is(last, 'html'))) {
                     return 'stray';
                 }
                 this.#head = true;
                 break;
+            }
             case 'body':
-                if (this.#open.some((open) => is(open, 'body'))) {
+                if (this.#open.named('html', 'body') >= 0) {
                     return 'stray';
                 }
                 break;
@@ -524,12 +482,12 @@ export class HtmlReader {
                 this.#closeP();
                 break;
             case 'li':
-                this.#closeItem((open) => is(open, 'li'));
+                this.#closeItem(['li']);
                 this.#closeP();
                 break;
             case 'dd':
             case 'dt':
-                this.#closeItem((open) => is(open, 'dd') || is(open, 'dt'));
+                this.#closeItem(['dd', 'dt']);
                 this.#closeP();
                 break;
             case 'button':
@@ -564,7 +522,7 @@ export class HtmlReader {
 
     /** Closes the element `name` names where one is open in scope: a second does not nest in it. */
     #closeOpen(name: string): void {
-        const index = this.#scope((open) => open.name === name, 'default');
+        const index = this.#scope([name], 'default');
         if (index !== undefined) {
             this.#popUntil(index);
         }
@@ -576,7 +534,7 @@ export class HtmlReader {
      * an `rt`, which an `rtc` holds.
      */
     #closeRuby(name: string): void {
-        if (this.#scope((open) => is(open, 'ruby'), 'default') !== undefined) {
+        if (this.#scope(['ruby'], 'default') !== undefined) {
             this.#implied(name === 'rp' || name === 'rt' ? 'rtc' : undefined);
         }
     }
@@ -600,33 +558,25 @@ export class HtmlReader {
 
     /** Whether a `form` is open outside a `template`, in which a second is passed over. */
     #formOpen(): boolean {
-        return (
-            this.#open.some((open) => is(open, 'form')) &&
-            !this.#open.some((open) => is(open, 'template'))
-        );
+        return this.#open.named('html', 'form') >= 0 && this.#open.named('html', 'template') < 0;
     }
 
     /** Closes an open `p`, where one is in button scope. */
     #closeP(): void {
-        const index = this.#scope((open) => is(open, 'p'), 'button');
+        const index = this.#scope(['p'], 'button');
         if (index !== undefined) {
             this.#popUntil(index);
         }
     }
 
     /**
-     * Closes the innermost list item `item` accepts, unless a special element other than
-     * `address`, `div` or `p` stands in the way.
+     * Closes the innermost list item of `items`, unless a special element other than `address`,
+     * `div` or `p` stands in the way. A list item is such an element itself, so the innermost such
+     * is it or one inside it, and it is closed where it is the innermost.
      */
-    #closeItem(item: (open: Open) => boolean): void {
-        const index = this.#open.findLastIndex(
-            (open) =>
-                item(open) ||
-                (isSpecial(open.name, open.space) &&
-                    !(is(open, 'address') || is(open, 'div') || is(open, 'p'))),
-        );
-        const found = this.#open[index];
-        if (found !== undefined && item(found)) {
+    #closeItem(items: readonly string[]): void {
+        const index = this.#open.anyNamed(items);
+        if (index >= 0 && this.#open.item() === index) {
             this.#popUntil(index);
         }
     }
@@ -642,7 +592,7 @@ export class HtmlReader {
      * the tag is passed over.
      */
     #closeTable(): Step {
-        const index = this.#scope((open) => is(open, 'table'), 'table');
+        const index = this.#scope(['table'], 'table');
         return index === undefined ? 'stray' : this.#closeMode(index);
     }
 
@@ -681,30 +631,25 @@ export class HtmlReader {
     }
 
     /**
-     * Where the innermost element `target` accepts is open, if it is in `scope`. Only an HTML
-     * element is looked for.
+     * Where the innermost HTML element of `names` is open, if it is in `scope`: if no element that
+     * bounds the scope is open inside it. An element that is both is in scope, as the search meets
+     * it first.
      */
-    #scope(target: (open: Open) => boolean, scope: Scope): number | undefined {
-        for (
-            let index = this.#open.length - 1, open = this.#open[index];
-            open !== undefined;
-            index -= 1, open = this.#open[index]
-        ) {
-            if (open.space === 'html' && target(open)) {
-                return index;
-            }
-            const boundary = isBoundary(open.name, open.space);
-            const bounded =
-                scope === 'table'
-                    ? TABLE_SCOPE.some((name) => is(open, name))
-                    : boundary ||
-                      (scope === 'list' && (is(open, 'ol') || is(open, 'ul'))) ||
-                      (scope === 'button' && is(open, 'button'));
-            if (bounded) {
-                return undefined;
-            }
+    #scope(names: readonly string[], scope: Scope): number | undefined {
+        const index = this.#open.anyNamed(names);
+        if (index < 0) {
+            return undefined;
         }
-        return undefined;
+        const open = this.#open;
+        const bound =
+            scope === 'table'
+                ? open.anyNamed(TABLE_SCOPE)
+                : Math.max(
+                      open.boundary(),
+                      scope === 'list' ? open.anyNamed(['ol', 'ul']) : -1,
+                      scope === 'button' ? open.named('html', 'button') : -1,
+                  );
+        return bound <= index ? index : undefined;
     }
 
     /**
@@ -713,9 +658,6 @@ export class HtmlReader {
      */
     #close(name: string, written: string): number | undefined {
         const foreign = this.#closeForeign(name, written);
-        if (foreign === 'none') {
-            return undefined;
-        }
         if (foreign !== 'html') {
             return foreign;
         }
@@ -723,7 +665,7 @@ export class HtmlReader {
         // which the searches below come to: what a `head` or a `colgroup` holds is special, void,
         // or in a `template`, which bounds a table's scope, and no element is named `br`, which is
         // void in HTML and breaks out of SVG and `MathML`.
-        const matching = (open: Open): boolean => open.name === name;
+        const matching = [name];
         if (name === 'p') {
             return this.#scope(matching, 'button');
         }
@@ -731,14 +673,14 @@ export class HtmlReader {
             return this.#scope(matching, 'list');
         }
         if (name === 'template') {
-            const index = this.#open.findLastIndex((open) => is(open, 'template'));
+            const index = this.#open.named('html', 'template');
             return index < 0 ? undefined : index;
         }
         if (isTablePart(name) || name === 'table') {
             return this.#scope(matching, 'table');
         }
         if (isHeading(name)) {
-            return this.#scope((open) => isHeading(open.name), 'default');
+            return this.#scope(HEADINGS, 'default');
         }
         if (endsInScope(name)) {
             return this.#scope(matching, 'default');
@@ -748,11 +690,10 @@ export class HtmlReader {
 
     /**
      * Where the element an end tag of `name`, written `written`, closes is open, where the
-     * innermost element is of SVG or `MathML`: `none` where it closes none and is passed over, and
-     * `html` where HTML's rules decide, as they do where the innermost element is HTML. A `br` or a
-     * `p` breaks out of SVG and `MathML` first.
+     * innermost element is of SVG or `MathML`: `html` where HTML's rules decide, as they do where
+     * the innermost element is HTML. A `br` or a `p` breaks out of SVG and `MathML` first.
      */
-    #closeForeign(name: string, written: string): number | 'none' | 'html' {
+    #closeForeign(name: string, written: string): number | 'html' {
         const last = this.#last();
         if (last === undefined || last.space === 'html') {
             return 'html';
@@ -762,45 +703,20 @@ export class HtmlReader {
             return 'html';
         }
         // An end tag in SVG or MathML closes the nearest element of its name, as far as the nearest
-        // HTML element; past that, HTML's rules decide.
-        for (
-            let index = this.#open.length - 1, open = this.#open[index];
-            open !== undefined;
-            index -= 1, open = this.#open[index]
-        ) {
-            if (sameAscii(open.written, written)) {
-                return index;
-            }
-            const previous = this.#open[index - 1];
-            if (previous === undefined) {
-                return 'none';
-            }
-            if (previous.space === 'html') {
-                break;
-            }
-        }
-        return 'html';
+        // HTML element; past that, HTML's rules decide, which with no HTML element open find none,
+        // so the tag is passed over.
+        const index = this.#open.foreign(written);
+        return index < 0 ? 'html' : index;
     }
 
     /**
-     * Where the element an end tag WHATWG has no rule of its own for closes: the innermost HTML
-     * element of its name, unless a special element stands in the way. Every element of SVG or
-     * `MathML` before the nearest HTML element was looked at already, and HTML is read in those
-     * past it only inside one that is special.
+     * Where the element an end tag WHATWG has no rule of its own for closes: the innermost element
+     * of its name, unless a special element stands in the way. Only an HTML element is looked for,
+     * as the `xml` crate looks: every element of SVG or `MathML` before the nearest HTML element
+     * was looked at already, and HTML is read in those past it only inside one that is special.
      */
     #anyOther(written: string): number | undefined {
-        for (
-            let index = this.#open.length - 1, open = this.#open[index];
-            open !== undefined;
-            index -= 1, open = this.#open[index]
-        ) {
-            if (sameAscii(open.written, written)) {
-                return index;
-            }
-            if (isSpecial(open.name, open.space)) {
-                return undefined;
-            }
-        }
-        return undefined;
+        const index = this.#open.named('html', written);
+        return index >= 0 && this.#open.special() <= index ? index : undefined;
     }
 }

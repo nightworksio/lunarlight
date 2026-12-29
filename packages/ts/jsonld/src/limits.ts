@@ -7,14 +7,15 @@ import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
  * How many bytes of a page's UTF-8 are read by default: 10 MiB. The HTML of a page a site serves is
  * tens or hundreds of kilobytes, and that of the largest, a long article or a shop's listing with
  * its data inline, a few megabytes; a page past this one is not read at all, since reading costs
- * time in its bytes times the depth of its elements.
+ * time in its bytes.
  */
 export const PAGE_BYTES: number = 10 * 1024 * 1024;
 
 /**
  * How deep the elements of a page are read by default: 512. A page built by a tool nests a few
- * dozen elements, and one whose tags a template left open a few hundred; reading costs time in the
- * text times this, so a page nested deeper on purpose stops there.
+ * dozen elements, and one whose tags a template left open a few hundred, so a page nested deeper on
+ * purpose stops there. What a tag ends is looked up, not searched for among the elements open, so
+ * the depth adds no time to a tag.
  */
 export const HTML_DEPTH = 512;
 
@@ -30,8 +31,8 @@ export const DEPTH = 6;
  * How much of a page is read, how deep its elements are read, how far into each block a node is
  * taken, and the limits each block's JSON is read within.
  *
- * A page is a stranger's text, and the reader of its HTML scans back over the elements that are
- * open, so a page costs time in its bytes times the depth of its elements: both are bounded, and a
+ * A page is a stranger's text, and the reader of its HTML keeps what each tag asks of the elements
+ * open, so a page costs time in its bytes: they are bounded, as the depth of its elements is, and a
  * page past its bytes is not read at all. The JSON of a block is held to the json package's own
  * limits, and the walk of it to a depth of members. Every count of bytes is of UTF-8, as in Rust.
  *
