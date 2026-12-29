@@ -13,6 +13,7 @@ use js_sys::{
     Array, ArrayBuffer, BigInt, JSON, Object as Dictionary, Promise, Reflect, Uint8Array,
 };
 use lunarlight_http::{isomorphic, isomorphic_bytes};
+use lunarlight_moth::handover::{Sent, Unreceived};
 use lunarlight_moth::{
     Accepted, BodySource, Connection, Events, Hold, Level, Log as _, Pieces, Response as Answer,
     Taken, Then,
@@ -45,9 +46,9 @@ use crate::connections::{Object, Opened, Said};
 use crate::console::{Console, said};
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
-use crate::incoming::{Unread, head, upgrades};
+use crate::incoming::{head, upgrades};
 use crate::jobs::{Firing, fire, instant};
-use crate::outgoing::Outgoing;
+use crate::outgoing::{fetched, is_packed};
 use crate::sender::sent;
 use crate::settle::{Consuming, First, Settled, letters, thrown_by};
 use crate::timer::WorkersTimer;
@@ -79,7 +80,9 @@ where
     };
     let head = match head_of(request) {
         Ok(head) => head,
-        Err(unread) => return unserved(Some(host.app.as_ref()), &Unserved::Head(unread)),
+        Err(unreceived) => {
+            return unserved(Some(host.app.as_ref()), &Unserved::Head(unreceived));
+        }
     };
     if let Some(forward) = &host.forward
         && let Some(object) = (forward.by)(&head)
@@ -408,7 +411,7 @@ async fn set_aside(
 }
 
 /// The head of `request`, as the `http` crate holds one.
-fn head_of(request: &Request) -> Result<Parts, Unread> {
+fn head_of(request: &Request) -> Result<Parts, Unreceived> {
     let headers = request
         .headers()
         .entries()
@@ -420,7 +423,7 @@ fn head_of(request: &Request) -> Result<Parts, Unread> {
             let value = pair.get(1).as_string().unwrap_or_default();
             (name, value)
         });
-    head(&request.method(), &request.url(), headers)
+    head(request.method(), request.url(), headers)
 }
 
 /// `app`'s answer to the request of `head`, its body read from `request`
@@ -453,7 +456,7 @@ async fn answered(
         let refused = app
             .answer_unread(head, lunarlight_moth::Unread::Broken)
             .await;
-        return respond(&Outgoing::from(refused));
+        return respond(&fetched(refused));
     }
     let asked = http::Request::from_parts(head, taken.into_body());
     let response = match admits {
@@ -479,7 +482,7 @@ fn carried(
         }
         Some(Connection::Socket(accepted)) => upgraded(app, accepted, &response, place),
         Some(Connection::Body(pieces)) => written(pieces, response),
-        None => respond(&Outgoing::from(response)),
+        None => respond(&fetched(response)),
     }
 }
 
@@ -557,7 +560,7 @@ fn piped(response: Answer) -> Result<(WritableStreamDefaultWriter, Response), Js
         None => TransformStream::new()?,
     };
     let writer = pipe.writable().get_writer()?;
-    let init = init(&Outgoing::from(response))?;
+    let init = init(&fetched(response))?;
     let body = pipe.readable();
     let answer = Response::new_with_opt_readable_stream_and_init(Some(&body), &init)?;
     Ok((writer, answer))
@@ -595,7 +598,7 @@ fn upgraded(
                 Some(app),
                 format_args!("a WebSocket could not be taken: {refused}"),
             );
-            return respond(&Unserved::Unheld.outgoing());
+            return respond(&Unserved::Unheld.sent());
         }
     };
     spawn_local(accepted.run(socket));
@@ -640,25 +643,25 @@ async fn read(body: &ReadableStream, taken: &mut Taken) -> Result<(), JsValue> {
     }
 }
 
-/// The `ResponseInit` of `outgoing`: its status and its headers.
-fn init(outgoing: &Outgoing) -> Result<ResponseInit, JsValue> {
+/// The `ResponseInit` of `sent`: its status and its headers.
+fn init(sent: &Sent) -> Result<ResponseInit, JsValue> {
     let headers = Headers::new()?;
-    for (name, value) in &outgoing.headers {
-        headers.append(name, value)?;
+    for (name, value) in sent.texts() {
+        headers.append(name, &value)?;
     }
     let mut init = ResponseInit::new();
-    init.set_status(outgoing.status);
+    init.set_status(sent.status);
     init.set_headers(&headers);
-    if outgoing.is_packed() {
+    if is_packed(sent) {
         init.encode_body("manual")?;
     }
     Ok(init)
 }
 
-/// The runtime's response of `outgoing`.
-fn respond(outgoing: &Outgoing) -> Answered {
-    let init = init(outgoing)?;
-    let Some(body) = &outgoing.body else {
+/// The runtime's response of `sent`.
+fn respond(sent: &Sent) -> Answered {
+    let init = init(sent)?;
+    let Some(body) = &sent.body else {
         return Response::new_with_opt_str_and_init(None, &init);
     };
     let body = Uint8Array::from(body.as_slice());
@@ -669,7 +672,7 @@ fn respond(outgoing: &Outgoing) -> Answered {
 /// through `app`'s redactor, where the isolate holds an application.
 fn unserved(app: Option<&dyn Application>, unserved: &Unserved) -> Answered {
     said(app, unserved);
-    respond(&unserved.outgoing())
+    respond(&unserved.sent())
 }
 
 /// What a handler of an event throws: an error that says why, which the
@@ -710,7 +713,7 @@ async fn forwarded(
                     Quoted::new(thrown_message(&thrown))
                 ),
             );
-            respond(&Unserved::Unforwarded.outgoing())
+            respond(&Unserved::Unforwarded.sent())
         }
     }
 }
@@ -890,7 +893,7 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
     let app = host.app.as_ref();
     let mut head = match head_of(request) {
         Ok(head) => head,
-        Err(unread) => return unserved(Some(app), &Unserved::Head(unread)),
+        Err(unreceived) => return unserved(Some(app), &Unserved::Head(unreceived)),
     };
     let connections = host.connections.as_ref();
     let opened = connections.map_or(Opened::Answer, |connections| connections.opening(&head));
@@ -909,11 +912,11 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
             // asked. Its admissions then put who opened it beside it, for
             // the connections to say whether they let it open.
             let carried = match app.admit(&mut head).await {
-                Err(refused) => return respond(&Outgoing::from(refused)),
+                Err(refused) => return respond(&fetched(refused)),
                 Ok(carried) => carried,
             };
             return match check(&head) {
-                Err(refusal) => respond(&Outgoing::from(app.refuse(&head, refusal))),
+                Err(refusal) => respond(&fetched(app.refuse(&head, refusal))),
                 Ok(()) if upgrades(&head) => accepted(object, tags, &carried),
                 Ok(()) => unserved(Some(app), &Unserved::Unupgraded),
             };

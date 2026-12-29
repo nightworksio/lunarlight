@@ -2,8 +2,7 @@
 
 use std::fmt;
 
-use crate::incoming::Unread;
-use crate::outgoing::Outgoing;
+use lunarlight_moth::handover::{Sent, Unreceived};
 
 /// Why the host answers a request itself: the application is not there to
 /// answer it, it cannot be handed the request, or the Worker's own
@@ -17,7 +16,7 @@ pub(crate) enum Unserved {
     /// was logged by the start.
     Unstarted,
     /// The request's head cannot be held as an `http` request.
-    Head(Unread),
+    Head(Unreceived),
     /// The binding a request is sent on through is not one the Worker
     /// has, by its name in the Worker's configuration.
     Unbound(String),
@@ -57,14 +56,14 @@ impl Unserved {
 
     /// The response it is answered with: its status, and no body; a `426`
     /// names the upgrade it asks for, as HTTP has it do.
-    pub(crate) fn outgoing(&self) -> Outgoing {
-        let headers = match self {
-            Self::Unupgraded => vec![("upgrade".to_owned(), "websocket".to_owned())],
+    pub(crate) fn sent(&self) -> Sent {
+        let fields = match self {
+            Self::Unupgraded => vec![("upgrade".to_owned(), b"websocket".to_vec())],
             _ => Vec::new(),
         };
-        Outgoing {
+        Sent {
             status: self.status(),
-            headers,
+            fields,
             body: None,
         }
     }
@@ -74,7 +73,7 @@ impl fmt::Display for Unserved {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unstarted => f.write_str("the application is not started"),
-            Self::Head(unread) => unread.fmt(f),
+            Self::Head(unreceived) => unreceived.fmt(f),
             Self::Unbound(name) => write!(f, "the Worker has no binding `{name}`"),
             Self::Unforwarded => {
                 f.write_str("the Durable Object the request was sent on to did not answer it")
