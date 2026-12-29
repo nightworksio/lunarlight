@@ -26,8 +26,9 @@ export const ACCOUNT_WORDS: readonly string[] = ['AUTH', 'USER', 'SESSION', 'COO
 
 /**
  * What the name of a credential ends with, whatever it is for: `DB_PASSWORD`, `githubToken`,
- * `PGPASSWORD`. An ending and not a word within, so that `max_tokens`, `csrf_token_name` and
- * `API_KEY_FILE` are none.
+ * `PGPASSWORD`, `RAILS_MASTER_KEY`. An ending and not a word within, so that `max_tokens`,
+ * `csrf_token_name` and `API_KEY_FILE` are none. Each is read without its `_`, so `_master_key` is
+ * also `MASTER_KEY` whole.
  */
 export const CREDENTIAL_ENDINGS: readonly string[] = [
     '_password',
@@ -43,6 +44,11 @@ export const CREDENTIAL_ENDINGS: readonly string[] = [
     '_private_key',
     '_secret_key',
     '_signing_key',
+    '_session_id',
+    '_encryption_key',
+    '_master_key',
+    '_hmac_key',
+    '_license_key',
 ];
 
 /**
