@@ -185,8 +185,10 @@ describe('Schedule', () => {
         expect(leap.nextAfter(utc('9997-03-01T00:00:00Z'))).toBeUndefined();
     });
 
-    test("a zone's formatter is made once", () => {
+    test("a zone's formatter is made once, and kept by the zone's name whatever its spelling", () => {
         expect(formatter('Europe/Amsterdam')).toBe(formatter('Europe/Amsterdam'));
+        expect(formatter('europe/AMSTERDAM')).toBe(formatter('Europe/Amsterdam'));
+        expect(formatter('america/new_york')).toBe(formatter('America/New_York'));
     });
 
     test('a zone Intl does not know is refused as Intl refuses it', () => {
