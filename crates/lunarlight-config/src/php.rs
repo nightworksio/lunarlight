@@ -257,7 +257,7 @@ impl Php {
     /// bounds of the limits the file was read within over the file it
     /// would make.
     pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
-        let text = edit::Edit::new(&self.text, &self.root).set(&steps(path), value)?;
+        let text = self.edit().set(&steps(path), value)?;
         self.made(text, path)
     }
 
@@ -269,7 +269,7 @@ impl Php {
     /// As [`set`](Self::set), but for [`Kind::NoPath`](crate::Kind::NoPath), which only the
     /// empty path is.
     pub fn put<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
-        let text = edit::Edit::new(&self.text, &self.root).put(&steps(path), value)?;
+        let text = self.edit().put(&steps(path), value)?;
         self.made(text, path)
     }
 
@@ -287,7 +287,7 @@ impl Php {
         key: &str,
         value: &Value,
     ) -> Result<(), Error> {
-        let edit = edit::Edit::new(&self.text, &self.root);
+        let edit = self.edit();
         let text = edit.insert(&steps(path), None, key, value)?;
         self.made(text, path)
     }
@@ -309,7 +309,7 @@ impl Php {
         key: &str,
         value: &Value,
     ) -> Result<(), Error> {
-        let edit = edit::Edit::new(&self.text, &self.root);
+        let edit = self.edit();
         let text = edit.insert(&steps(path), Some(index), key, value)?;
         self.made(text, path)
     }
@@ -324,7 +324,7 @@ impl Php {
     ///
     /// As [`set`](Self::set).
     pub fn remove<S: AsRef<str>>(&mut self, path: &[S]) -> Result<(), Error> {
-        let text = edit::Edit::new(&self.text, &self.root).remove(&steps(path))?;
+        let text = self.edit().remove(&steps(path))?;
         self.made(text, path)
     }
 
@@ -338,8 +338,14 @@ impl Php {
     /// As [`set`](Self::set), and [`Kind::KeyExists`](crate::Kind::KeyExists) where the array has
     /// `key` already, at the element that has it.
     pub fn rename<S: AsRef<str>>(&mut self, path: &[S], key: &str) -> Result<(), Error> {
-        let text = edit::Edit::new(&self.text, &self.root).rename(&steps(path), key)?;
+        let text = self.edit().rename(&steps(path), key)?;
         self.made(text, path)
+    }
+
+    /// An edit of the file, which writes no further than its bytes: what
+    /// passes them is refused once it is read back.
+    fn edit(&self) -> edit::Edit<'_> {
+        edit::Edit::new(&self.text, &self.root, self.limits.most_bytes())
     }
 
     /// Takes `text`, which an edit of the value at `path` made, as the

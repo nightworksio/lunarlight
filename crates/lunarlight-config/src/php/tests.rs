@@ -140,6 +140,68 @@ fn an_expression_in_an_array_is_refused_and_nothing_is_written() {
     );
 }
 
+#[test]
+fn a_value_is_written_only_until_it_passes_the_writer_s_bytes() {
+    let file = "<?php return [\n    'a' => 'b',\n];";
+    let root = read::read(file).unwrap();
+    let style = layout::Layout::new(file).style(&root);
+    let place = write::Place {
+        indent: String::new(),
+        lined: true,
+        long: false,
+        aligned: false,
+    };
+    let value = Value::Array(vec![
+        (Some("x".to_owned()), text("1")),
+        (Some("y".to_owned()), text("2")),
+    ]);
+    let written = |most| {
+        let writer = write::Writer {
+            style: &style,
+            most,
+        };
+        writer.value(&value, &place)
+    };
+    // An element is written while what is written is no longer than
+    // `most`, as long as it included.
+    assert_eq!(written(1).as_deref(), Some("[\n"));
+    assert_eq!(written(2).as_deref(), Some("[\n    'x' => '1',\n"));
+    assert_eq!(
+        written(18).as_deref(),
+        Some("[\n    'x' => '1',\n    'y' => '2',\n]")
+    );
+}
+
+#[test]
+fn arrays_written_under_a_wide_indentation_stop_at_the_bytes() {
+    // The file indents by half its bytes, so each array written within it
+    // is indented as wide as the file, and wider: what is written stops
+    // once it passes the bytes, and is refused for them.
+    let start = format!(
+        "<?php\n\nreturn [\n{}'a' => 'b',\n];\n",
+        " ".repeat(500_000)
+    );
+    let mut file = read(&start);
+    let limit = Limits::new().most_bytes();
+    let error = file.set(&["a"], &nested(60, text("v"))).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.path()),
+        (
+            Kind::TooLarge { limit },
+            Some(limit),
+            Some(&["a".to_owned()][..])
+        )
+    );
+    // An expression past where it would stop is refused all the same.
+    let value = Value::Array(vec![
+        (Some("k".to_owned()), nested(60, text("v"))),
+        (Some("x".to_owned()), Value::Expression),
+    ]);
+    let error = file.set(&["a"], &value).unwrap_err();
+    assert_eq!(error.reason(), Kind::Php(Reason::Expression));
+    assert_eq!(file.text(), start);
+}
+
 /// `inner` within `levels` arrays, each its one element under the key `k`.
 fn nested(levels: usize, inner: Value) -> Value {
     (0..levels).fold(inner, |inner, _| {

@@ -46,9 +46,11 @@ pub(super) struct Place {
     pub(super) aligned: bool,
 }
 
-/// What is written where, in a file's style.
+/// What is written where, in a file's style, and the bytes past which it
+/// is written no further.
 pub(super) struct Writer<'s> {
     pub(super) style: &'s Style,
+    pub(super) most: usize,
 }
 
 impl Writer<'_> {
@@ -61,37 +63,88 @@ impl Writer<'_> {
         indent: usize,
         column: Option<usize>,
     ) -> String {
+        let mut out = String::new();
+        self.keyed(key, indent, column, &mut out);
+        out.push_str(value);
+        out
+    }
+
+    /// What comes before an element's value: its key and `=>`, as
+    /// [`element`](Self::element) writes them, onto `out`; nothing where it
+    /// has no key.
+    fn keyed(&self, key: Option<&str>, indent: usize, column: Option<usize>, out: &mut String) {
         let Some(key) = key else {
-            return value.to_owned();
+            return;
         };
         let key = key_of(key, self.style.quote);
         let width = indent.saturating_add(key.chars().count());
         let pad = column.map_or(1, |column| column.saturating_sub(width).max(1));
-        format!("{key}{}=> {value}", " ".repeat(pad))
+        out.push_str(&key);
+        out.push_str(&" ".repeat(pad));
+        out.push_str("=> ");
     }
 
     /// `value` written at `place`, or nothing for one that holds an
     /// expression. An array whose keys are `0`, `1` and so on in order is
     /// written with none.
-    pub(super) fn value<'v>(&self, value: &'v Value, place: &Place) -> Option<String> {
-        let entries = match value {
-            Value::Text(said) => return Some(text(said, self.style.quote)),
-            Value::Expression => return None,
-            Value::Array(entries) => entries,
+    ///
+    /// It is written only until it passes the writer's bytes. Each level
+    /// of an array on lines of its own is indented a step deeper than the
+    /// one it is in, by as much as the file indents, so what a file of wide
+    /// indentation is given grows with the square of how deep it nests:
+    /// what passes the bytes a file may have is refused for them when it is
+    /// read back, so it is written no further. An expression is looked for
+    /// first, so that one is refused wherever it is.
+    pub(super) fn value(&self, value: &Value, place: &Place) -> Option<String> {
+        if expressed(value) {
+            return None;
+        }
+        let mut out = String::new();
+        self.write(value, place, &mut out);
+        Some(out)
+    }
+
+    /// `value`, which holds no expression, written at `place` onto `out`,
+    /// as [`value`](Self::value) writes it.
+    fn write<'v>(&self, value: &'v Value, place: &Place, out: &mut String) {
+        let Value::Array(entries) = value else {
+            // A text is written in its quotes. An expression is refused
+            // before anything is written, so it writes nothing.
+            if let Value::Text(said) = value {
+                out.push_str(&text(said, self.style.quote));
+            }
+            return;
         };
         let (open, close) = if place.long {
             ("array(", ")")
         } else {
             ("[", "]")
         };
+        out.push_str(open);
         if entries.is_empty() {
-            return Some(format!("{open}{close}"));
+            out.push_str(close);
+            return;
         }
         let listed = entries
             .iter()
             .enumerate()
             .all(|(index, (key, _))| key.as_deref() == Some(index.to_string().as_str()));
         let key = |key: &'v Option<String>| key.as_deref().filter(|_| !listed);
+        if !place.lined {
+            // An array on one line is written with no indentation, so its
+            // place is the one it is in, and it is no longer than the value.
+            for (index, (name, value)) in entries.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(", ");
+                }
+                self.keyed(key(name), 0, None, out);
+                self.write(value, place, out);
+            }
+            out.push_str(close);
+            return;
+        }
+        let end = self.style.end;
+        out.push_str(end);
         let inner = Place {
             indent: format!("{}{}", place.indent, self.style.unit),
             ..place.clone()
@@ -104,28 +157,35 @@ impl Writer<'_> {
                 .saturating_add(widest.max().unwrap_or(0))
                 .saturating_add(1)
         });
-        let mut written = Vec::with_capacity(entries.len());
-        for (name, value) in entries {
-            let value = self.value(value, &inner)?;
-            let column = column.filter(|_| place.lined);
-            written.push(self.element(key(name), &value, width, column));
-        }
-        if !place.lined {
-            return Some(format!("{open}{}{close}", written.join(", ")));
-        }
-        let end = self.style.end;
-        let count = written.len();
-        let mut out = vec![open, end];
-        for (index, element) in written.iter().enumerate() {
+        let count = entries.len();
+        for (index, (name, value)) in entries.iter().enumerate() {
+            if out.len() > self.most {
+                return;
+            }
+            out.push_str(&inner.indent);
+            self.keyed(key(name), width, column, out);
+            self.write(value, &inner, out);
             let last = index.saturating_add(1) == count;
-            let comma = if last && !self.style.trailing {
-                ""
-            } else {
-                ","
-            };
-            out.extend([inner.indent.as_str(), element, comma, end]);
+            if !last || self.style.trailing {
+                out.push(',');
+            }
+            out.push_str(end);
         }
-        out.extend([place.indent.as_str(), close]);
-        Some(out.concat())
+        out.push_str(&place.indent);
+        out.push_str(close);
     }
+}
+
+/// Whether `value` holds an expression anywhere: looked for on a stack of
+/// its own, as a value is as deep as its caller makes it.
+fn expressed(value: &Value) -> bool {
+    let mut open = vec![value];
+    while let Some(value) = open.pop() {
+        match value {
+            Value::Expression => return true,
+            Value::Array(entries) => open.extend(entries.iter().map(|(_, inner)| inner)),
+            Value::Text(_) => {}
+        }
+    }
+    false
 }

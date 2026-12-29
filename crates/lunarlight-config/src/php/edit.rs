@@ -10,11 +10,13 @@ use super::write::{Place, Writer};
 use super::{MOST_DEPTH, Reason, Value};
 use crate::{Error, Kind};
 
-/// An edit of the file `text`, whose array is `root`.
+/// An edit of the file `text`, whose array is `root`, which writes no
+/// further than the `most` bytes the file may have.
 pub(super) struct Edit<'t> {
     layout: Layout<'t>,
     root: &'t Array,
     style: Style,
+    most: usize,
 }
 
 /// Where a path leads.
@@ -52,18 +54,22 @@ enum Spot {
 }
 
 impl<'t> Edit<'t> {
-    pub(super) fn new(text: &'t str, root: &'t Array) -> Self {
+    pub(super) fn new(text: &'t str, root: &'t Array, most: usize) -> Self {
         let layout = Layout::new(text);
         let style = layout.style(root);
         Self {
             layout,
             root,
             style,
+            most,
         }
     }
 
     const fn writer(&self) -> Writer<'_> {
-        Writer { style: &self.style }
+        Writer {
+            style: &self.style,
+            most: self.most,
+        }
     }
 
     /// The error of `kind` at `at`, about `steps`.
@@ -408,6 +414,12 @@ impl<'t> Edit<'t> {
     ) -> Vec<Splice> {
         let layout = self.layout;
         let mut splices = Vec::new();
+        // The column is as far out as the caller's key is wide, and each
+        // element of the group is padded out to it, so the pads stop once
+        // they pass the bytes the file may have: the file holds each pad
+        // written, so it is refused for its bytes once it is read back, at
+        // a byte before the elements left as they were.
+        let mut padded = 0_usize;
         let items = array.items.iter().enumerate();
         for (index, item) in items.take(group.end).skip(group.start) {
             let (Some(key), Some(arrow)) = (&item.key, item.arrow) else {
@@ -416,8 +428,12 @@ impl<'t> Edit<'t> {
             if Some(index) == skip {
                 continue;
             }
+            if padded > self.most {
+                break;
+            }
             let width = layout.column(key.end);
             let pad = column.saturating_sub(width).max(1);
+            padded = padded.saturating_add(pad);
             splices.push((key.end..arrow, " ".repeat(pad)));
         }
         splices
@@ -529,14 +545,23 @@ fn blank(text: &str) -> bool {
     text.trim_matches([' ', '\t', '\n', '\r']).is_empty()
 }
 
-/// `text` with each of `splices`, which do not overlap, made.
+/// `text` with each of `splices`, which do not overlap, made: written from
+/// the first byte on, so that the text is copied once however many there
+/// are, as an aligned group of many elements makes one for each.
 fn spliced(text: &str, mut splices: Vec<Splice>) -> String {
-    splices.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
-    let mut out = text.to_owned();
+    splices.sort_by_key(|(range, _)| range.start);
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
     for (range, with) in splices {
-        if out.get(range.clone()).is_some() {
-            out.replace_range(range, &with);
+        if let (Some(kept), Some(_)) = (text.get(from..range.start), text.get(range.clone())) {
+            out.push_str(kept);
+            out.push_str(&with);
+            from = range.end;
         }
     }
+    out.push_str(text.get(from..).unwrap_or_default());
     out
 }
+
+#[cfg(test)]
+mod tests;
