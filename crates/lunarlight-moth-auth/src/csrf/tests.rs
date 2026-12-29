@@ -5,8 +5,8 @@ use lunarlight_moth::{App, BodyStream, Line};
 use lunarlight_signin::Sessions;
 
 use super::*;
-use crate::AppAuth;
 use crate::testing::{Ports, browser, run};
+use crate::{AppAuth, MaybeSession};
 
 /// The application of the tests, which holds the check of its pages.
 struct Context {
@@ -265,4 +265,55 @@ fn an_upload_is_let_in_by_its_head_alone() {
     // The application starts where its host streams.
     let runs = lunarlight_moth::Runs::nothing().streams();
     assert!(run(app.start(runs)).is_ok());
+}
+
+#[test]
+fn a_route_that_changes_something_with_a_session_and_checks_nothing_never_starts() {
+    let ports = Ports::seeded(1);
+    let started = |app: App<Context>| run(app.start(lunarlight_moth::Runs::nothing()));
+    let mine = |session: Session| async move { session.subject().to_owned() };
+    let maybe = |_: MaybeSession| async {};
+    let unchecked = app(&ports)
+        .post("/naked", mine)
+        .unwrap()
+        .route(http::Method::DELETE, "/maybe", maybe)
+        .unwrap()
+        .get("/naked", mine)
+        .unwrap();
+    let refused = started(unchecked).err().unwrap();
+    assert_eq!(refused.kind(), "unwired");
+    let takes = "takes a check that its request was not forged, \
+                 which `SameOrigin`, `SameOriginHeader` or `Unchecked` gives";
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "the application lacks what its routes take: \
+             POST /naked {takes}; DELETE /maybe {takes}"
+        )
+    );
+    let checked = app(&ports)
+        .post("/header", |_: SameOriginHeader, _: Session| async {})
+        .unwrap()
+        .post("/unchecked", |_: Unchecked, session: Session| async move {
+            session.subject().to_owned()
+        })
+        .unwrap();
+    assert!(started(checked).is_ok());
+}
+
+#[test]
+fn a_route_that_goes_without_the_check_on_purpose_is_answered_as_it_is() {
+    let ports = Ports::seeded(1);
+    let app = app(&ports)
+        .post("/unchecked", |_: Unchecked, session: Session| async move {
+            session.subject().to_owned()
+        })
+        .unwrap();
+    let started = ports.started(&Sessions::new(), "a");
+    let cross = [("sec-fetch-site", "cross-site")];
+    assert_eq!(
+        posted(&app, "/unchecked", browser(&started), &cross),
+        StatusCode::OK
+    );
+    assert_eq!(format!("{Unchecked:?}"), "Unchecked");
 }

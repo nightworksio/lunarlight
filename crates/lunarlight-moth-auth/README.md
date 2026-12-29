@@ -28,7 +28,8 @@ What is here:
   page anyone may see, a `Bearer`, an `AccessToken` with the
   `Scopes` its route needs, `SameOrigin` for a request that
   changes something and `SameOriginHeader` for one whose body is read
-  piece by piece, an `Allowed` policy, a `Callback` for the
+  piece by piece, `Unchecked` for one that goes without either on
+  purpose, an `Allowed` policy, a `Callback` for the
   browser that comes back from a provider, a `Followed` for the
   browser that followed a sign-in link, and an `Outbox` for what a
   password's work and a link's send.
@@ -70,6 +71,11 @@ an `AccessKey` or a `Session`, a `MaybeSession` and the subject of a
 policy among them, and that admits none does not start: its start names the
 route and which call of `AppAuth` it lacks. Nor does one of whose routes
 needs a scope that no challenge can name.
+
+Nor does one with a route whose method changes something, a `POST` or a
+`DELETE`, that takes a `Session` or a `MaybeSession` and none of
+`SameOrigin`, `SameOriginHeader` and `Unchecked`: a browser sends the
+session's cookie with a request another site's page makes.
 
 A connection a host holds past the router reads them from its request's
 extensions by `Bearer::admitted` and `Session::admitted`.

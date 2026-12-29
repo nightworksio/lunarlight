@@ -10,6 +10,7 @@ use lunarlight_moth::{Extract, Incoming, Need, Wiring};
 use lunarlight_signin::SignInRefusal;
 
 use crate::app::SessionAdmission;
+use crate::csrf::Checked;
 use crate::refused::AuthRefusal;
 
 /// What setting the refusal of a session nothing admitted names.
@@ -23,6 +24,13 @@ const UNADMITTED: &str = "admission of sessions";
 /// A handler takes it as an argument; a request that carries none, or one
 /// whose cookie was refused, is answered with the refusal in the handler's
 /// place, as one of an application that admits no session is.
+///
+/// A browser sends its cookie with a request another site's page makes, so
+/// a route whose method changes something takes
+/// [`SameOrigin`](crate::SameOrigin),
+/// [`SameOriginHeader`](crate::SameOriginHeader) or
+/// [`Unchecked`](crate::Unchecked) beside it: an application one of whose
+/// routes takes none of them does not start.
 ///
 /// [`AppAuth::sessions`]: crate::AppAuth::sessions
 /// [`AppAuth::irrevocable_sessions`]: crate::AppAuth::irrevocable_sessions
@@ -72,7 +80,7 @@ impl<C> Extract<C> for Session {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        Wiring::of(Self::need())
+        Wiring::of(Self::need()).and(Wiring::changing(Checked::need()))
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {

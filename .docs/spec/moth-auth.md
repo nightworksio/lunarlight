@@ -93,6 +93,16 @@ of a handler.
   of `AppAuth` it lacks. `SameOrigin` needs neither, and refuses each change
   with `csrf_token` (403) where the application admits sessions and nothing
   named the session of the request.
+- **Not checked.** A route whose method is not safe (`POST`, `PUT`, `PATCH`,
+  `DELETE`), and the fallback, which answers every method, that takes a
+  `Session`, a `MaybeSession` or an `Allowed` policy of one, and none of
+  `SameOrigin`, `SameOriginHeader` and `Unchecked`, does not start: the start
+  is refused `unwired`, naming the route and the three. A browser sends the
+  session's cookie with a request another site's page makes wherever its
+  `SameSite` does not hold it back. `Unchecked` checks nothing, and writes
+  at the route that it goes without the check on purpose. The core holds
+  it as a need of a changing route, `Wiring::changing`, which an extractor
+  of the same route meets with `Wiring::meeting`.
 - **Past the router.** A connection a host holds past the router reads
   them from its request's extensions with `Bearer::admitted` and
   `Session::admitted`, which refuse `setting` (500) where the application
