@@ -54,7 +54,7 @@ impl Redactor {
     /// `names`, where it is given one.
     #[new]
     #[pyo3(signature = (rules, values = Vec::new(), names = None))]
-    fn new(rules: &str, values: Vec<String>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
+    fn new(rules: &str, values: Vec<Vec<u8>>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
         let secrets = named(values, names)?;
         guarded(|| bridge::Redactor::new(rules, &lent(&secrets)).map(Self))
     }
@@ -141,7 +141,7 @@ pub(crate) struct Gate(bridge::Gate);
 impl Gate {
     /// A gate for the secrets `values`.
     #[new]
-    fn new(values: Vec<String>) -> PyResult<Self> {
+    fn new(values: Vec<Vec<u8>>) -> PyResult<Self> {
         let secrets = held(values, &[]);
         guarded(|| bridge::Gate::new(&lent(&secrets)).map(Self))
     }
@@ -202,7 +202,7 @@ impl Learned {
     fn new(
         rules: &str,
         shortest: u32,
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Self> {
         let secrets = named(values, names)?;
@@ -244,11 +244,11 @@ impl Learned {
     fn keep(
         &self,
         py: Python<'_>,
-        value: &str,
+        value: &[u8],
         name: Option<&str>,
         expires: Option<f64>,
     ) -> PyResult<()> {
-        let secret = Secret::new(value.as_bytes(), name).with_expires_if(expires);
+        let secret = Secret::new(value, name).with_expires_if(expires);
         guarded(|| py.detach(|| self.0.keep(&secret)))
     }
 
@@ -258,11 +258,11 @@ impl Learned {
     fn keep_until(
         &self,
         py: Python<'_>,
-        value: &str,
+        value: &[u8],
         name: Option<&str>,
         expires: f64,
     ) -> PyResult<()> {
-        let secret = Secret::new(value.as_bytes(), name);
+        let secret = Secret::new(value, name);
         guarded(|| py.detach(|| self.0.keep_until(&secret, expires)))
     }
 
@@ -277,7 +277,7 @@ impl Learned {
         &self,
         py: Python<'_>,
         text: &str,
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Option<&Bound<'_, PyList>>,
         expires: Vec<Option<f64>>,
     ) -> PyResult<()> {

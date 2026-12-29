@@ -21,7 +21,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// The playlist `data` is, read with what the JSON `options` writes, each
 /// secret of its address the one at its place in `secrets`, as JSON.
 #[pyfunction]
-fn hls_read(data: &[u8], options: &str, secrets: Vec<String>) -> PyResult<String> {
+fn hls_read(data: &[u8], options: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::read(data, options, &lent(&secrets)))
 }
@@ -34,7 +34,7 @@ fn hls_rewrite(
     data: &[u8],
     options: &str,
     replace: &str,
-    secrets: Vec<String>,
+    secrets: Vec<Vec<u8>>,
 ) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::rewrite(data, options, replace, &lent(&secrets)))

@@ -27,7 +27,11 @@ impl Report {
     /// `names`, where it is given one.
     #[new]
     #[pyo3(signature = (report, values = Vec::new(), names = None))]
-    fn new(report: &str, values: Vec<String>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
+    fn new(
+        report: &str,
+        values: Vec<Vec<u8>>,
+        names: Option<&Bound<'_, PyList>>,
+    ) -> PyResult<Self> {
         let secrets = named(values, names)?;
         guarded(|| bridge::Report::new(report, &lent(&secrets)).map(Self))
     }

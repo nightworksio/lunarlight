@@ -1,13 +1,14 @@
 //! The secrets a package hands beside a request: Python's `Secret` is a
 //! value of its own package, which no handle of this module's stands for,
-//! so its value crosses as text in a list beside the request, whose JSON
+//! so its value crosses as bytes in a list beside the request, whose JSON
 //! names it by its place, and is held as the bridge's secret handle from
-//! there. No credential is written into JSON.
+//! there. A key that is no text crosses as the bytes it is, and no
+//! credential is written into JSON.
 //!
 //! The list is the copy of each value this module made reading it from
-//! Python, and each handle takes its text's own bytes and wipes them when
-//! it is dropped: a credential is left in no memory the allocator hands
-//! out again.
+//! Python, and each handle takes those bytes and wipes them when it is
+//! dropped: a credential is left in no memory the allocator hands out
+//! again.
 
 #[cfg(any(feature = "egress", feature = "trace"))]
 pub(crate) use bounds::{Bounds, bound};
@@ -50,7 +51,7 @@ mod names {
     /// secret, so the list is read where it lies in Python, and only the
     /// bridge's handles keep a copy of each.
     pub(crate) fn named(
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Vec<Secret>> {
         let names = match names {
@@ -85,7 +86,7 @@ mod bounds {
     ///
     /// As `Secret::bound_to`'s, where what a secret is bound to is no host.
     pub(crate) fn bound(
-        values: Vec<String>,
+        values: Vec<Vec<u8>>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> Result<Vec<Secret>, Failure> {
@@ -94,7 +95,7 @@ mod bounds {
             .zip(names)
             .zip(bounds)
             .map(|((value, name), bound)| {
-                let secret = Secret::of_text(value, name.as_deref());
+                let secret = Secret::owned(value, name.as_deref());
                 match bound {
                     Some((hosts, plain)) => secret.bound_to(&hosts, plain),
                     None => Ok(secret),
