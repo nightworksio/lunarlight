@@ -191,6 +191,9 @@ fn a_count_that_is_not_an_integer_is_no_count() {
     let uncounted =
         StoreError::unavailable("the database did not answer how many rows were changed");
     let integer = Value::Integer(10);
+    for moved in [true, false] {
+        assert_eq!(changed(moved, &Value::Integer(-3)), Err(uncounted.clone()));
+    }
     for other in [
         Value::Null,
         Value::Text("10".to_owned()),
