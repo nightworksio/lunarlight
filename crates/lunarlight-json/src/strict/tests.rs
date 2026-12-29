@@ -131,13 +131,74 @@ fn a_struct_is_read_from_an_object_alone_at_any_depth() {
 }
 
 #[test]
-fn a_value_of_another_kind_is_refused_naming_what_was_asked_for() {
-    let refused = from_str::<Named>("5").unwrap_err().to_string();
+fn a_value_of_another_kind_is_refused_where_serde_json_stopped() {
+    let own = serde_json::from_str::<Named>("5").unwrap_err();
+    assert!(own.to_string().contains("expected struct Named"), "{own}");
+    let refused = from_str::<Named>("5").unwrap_err();
     assert_eq!(
         refused,
-        serde_json::from_str::<Named>("5").unwrap_err().to_string()
+        Unread::Unfit {
+            line: own.line(),
+            column: own.column(),
+            member: None,
+        }
     );
-    assert!(refused.contains("expected struct Named"), "{refused}");
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "line {}, column {}: the JSON is not what is read",
+            own.line(),
+            own.column()
+        )
+    );
+}
+
+#[test]
+fn a_refusal_names_the_place_and_the_member_and_never_quotes_the_text() {
+    #[derive(Debug, Deserialize)]
+    struct Branch {
+        #[serde(rename = "name")]
+        _name: String,
+        #[serde(rename = "commit")]
+        _commit: Named,
+    }
+    let text = r#"{"name": "main", "commit": "s3cret"}"#;
+    let own = serde_json::from_str::<Branch>(text).unwrap_err();
+    assert!(own.to_string().contains("s3cret"), "{own}");
+    let expected = Unread::Unfit {
+        line: own.line(),
+        column: own.column(),
+        member: Some("commit"),
+    };
+    assert_eq!(from_str::<Branch>(text).unwrap_err(), expected);
+    assert_eq!(from_slice::<Branch>(text.as_bytes()).unwrap_err(), expected);
+    let refused = from_str::<Branch>(text).unwrap_err();
+    assert_eq!(refused.member(), Some("commit"));
+    assert!(!format!("{refused} {refused:?}").contains("s3cret"));
+    assert!(!refused.said().json().contains("s3cret"));
+    // A value read from no text is refused at no line, by its member alone.
+    let value = json!({ "name": "main", "commit": "s3cret" });
+    let refused = from_value::<Branch>(value).unwrap_err();
+    assert_eq!(
+        refused,
+        Unread::Unfit {
+            line: 0,
+            column: 0,
+            member: Some("commit"),
+        }
+    );
+    assert!(!format!("{refused} {refused:?}").contains("s3cret"));
+    // What is no JSON, or more than one value, names no member.
+    for text in [r#"{"name": "main", "commit""#, r#"{"name": "n"} {"#] {
+        let refused = from_str::<Named>(text).unwrap_err();
+        assert_eq!(
+            (refused.kind(), refused.member()),
+            ("unfit", None),
+            "{text}"
+        );
+    }
+    let unread = from_str::<Nest>(r#"{"id": 1, "one": {"name": 1}}"#).unwrap_err();
+    assert_eq!(unread.member(), Some("name"));
 }
 
 #[test]
@@ -348,11 +409,19 @@ fn a_byte_order_mark_is_refused_or_passed_over_as_the_caller_says() {
     );
     assert_eq!(
         unique::<Named>(&marked, Limits::default(), Mark::Refused),
-        Err(Unread::Unfit { line: 1, column: 1 })
+        Err(Unread::Unfit {
+            line: 1,
+            column: 1,
+            member: None,
+        })
     );
     assert_eq!(
         unique::<Value>(&marked, Limits::default(), Mark::Refused),
-        Err(Unread::Unfit { line: 1, column: 1 })
+        Err(Unread::Unfit {
+            line: 1,
+            column: 1,
+            member: None,
+        })
     );
     // The mark is three of the bytes read, passed over or not.
     assert_eq!(marked.len(), 15);
@@ -383,14 +452,15 @@ fn what_follows_the_value_and_what_is_no_json_is_the_bounded_reader_s_to_refuse(
 #[test]
 fn what_serde_does_not_read_is_unfit_where_serde_json_stopped() {
     let text = "{\n     \"name\": 1}";
-    let own = from_str::<Named>(text).unwrap_err();
+    let own = serde_json::from_str::<Named>(text).unwrap_err();
     assert_eq!(own.line(), 2);
     assert!(own.column() > 2, "{}", own.column());
     assert_eq!(
         read::<Named>(text),
         Err(Unread::Unfit {
             line: own.line(),
-            column: own.column()
+            column: own.column(),
+            member: Some("name"),
         })
     );
     // A struct is read from an object alone.
@@ -442,7 +512,11 @@ fn why_a_text_is_unread_is_said_without_the_text() {
         json.to_string(),
         "line 1: an object has a key more than once"
     );
-    let unfit = Unread::Unfit { line: 2, column: 5 };
+    let unfit = Unread::Unfit {
+        line: 2,
+        column: 5,
+        member: Some("name"),
+    };
     assert_eq!(
         unfit.to_string(),
         "line 2, column 5: the JSON is not what is read"
@@ -473,11 +547,16 @@ fn why_a_text_is_unread_is_a_word_a_line_and_a_column() {
     );
     let long = unique::<Value>("[1]", limits.bytes(2), Mark::Refused).unwrap_err();
     assert_eq!((long.kind(), long.line()), ("too_large", 1));
-    let unfit = Unread::Unfit { line: 3, column: 7 };
+    let unfit = Unread::Unfit {
+        line: 3,
+        column: 7,
+        member: Some("name"),
+    };
     assert_eq!(
-        (unfit.kind(), unfit.line(), unfit.column()),
-        ("unfit", 3, Some(7))
+        (unfit.kind(), unfit.line(), unfit.column(), unfit.member()),
+        ("unfit", 3, Some(7), Some("name"))
     );
+    assert_eq!(twice.member(), None);
     let stopped = read::<Named>("{\n\"name\":1}").unwrap_err();
     assert_eq!((stopped.kind(), stopped.line()), ("unfit", 2));
     assert!(stopped.column().is_some_and(|column| column > 0));

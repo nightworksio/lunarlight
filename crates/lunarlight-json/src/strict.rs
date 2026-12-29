@@ -19,6 +19,12 @@
 //! with one key `serde_json` keeps the later and other readers the first,
 //! so a text that has one says two things to two readers.
 //!
+//! A refusal is this crate's own [`Unread`], which says where the reading
+//! stopped and which member of the type it stopped at, and never what the
+//! text holds there: serde's own message quotes it, and the text may be a
+//! token response or a webhook's body. A caller that wants serde's words
+//! reads with `serde_json` itself.
+//!
 //! ```
 //! use serde::Deserialize;
 //!
@@ -30,7 +36,7 @@
 //! let read: Branch = lunarlight_json::strict::from_slice(br#"{"name": "main"}"#)?;
 //! assert_eq!(read.name, "main");
 //! assert!(lunarlight_json::strict::from_slice::<Branch>(br#"["main"]"#).is_err());
-//! # Ok::<(), serde_json::Error>(())
+//! # Ok::<(), lunarlight_json::strict::Unread>(())
 //! ```
 
 use std::cell::Cell;
@@ -48,13 +54,15 @@ use crate::{Error, Limits, Options, messages, parse_unique};
 ///
 /// # Errors
 ///
-/// Where `bytes` is not JSON, holds more than one value, or is not a `T`:
-/// among them an array where `T` reads a struct.
-pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, serde_json::Error> {
+/// [`Unread::Unfit`] where `bytes` is not JSON, holds more than one value,
+/// or is not a `T`, among them an array where `T` reads a struct: at the
+/// line and column `serde_json` stopped at, with the member
+/// [`unread_member`] names, and never what the text holds there.
+pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Unread> {
     let mut read = serde_json::Deserializer::from_slice(bytes);
-    let value = T::deserialize(Strict::new(&mut read))?;
-    read.end()?;
-    Ok(value)
+    T::deserialize(Strict::new(&mut read))
+        .and_then(|value| read.end().map(|()| value))
+        .map_err(|refused| Unread::unfit(&refused, unread_member::<T>(bytes)))
 }
 
 /// `text` read whole as `T`, as [`from_slice`] reads its bytes.
@@ -62,7 +70,7 @@ pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, serde_json::Er
 /// # Errors
 ///
 /// As [`from_slice`] says.
-pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, serde_json::Error> {
+pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, Unread> {
     from_slice(text.as_bytes())
 }
 
@@ -70,10 +78,18 @@ pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, serde_json::Error>
 ///
 /// # Errors
 ///
-/// Where `value` is not a `T`: among them an array where `T` reads a
-/// struct.
-pub fn from_value<T: DeserializeOwned>(value: serde_json::Value) -> Result<T, serde_json::Error> {
-    T::deserialize(Strict::new(value))
+/// [`Unread::Unfit`] where `value` is not a `T`, among them an array where
+/// `T` reads a struct: with the member it stopped at, as [`unread_member`]
+/// names one, and a line and a column of 0, as a value read from no text
+/// has none.
+pub fn from_value<T: DeserializeOwned>(value: serde_json::Value) -> Result<T, Unread> {
+    let trail = Trail::default();
+    let told = Told {
+        trail: Some(&trail),
+        key: false,
+    };
+    T::deserialize(Strict { inner: value, told })
+        .map_err(|refused| Unread::unfit(&refused, trail.stopped(&refused.to_string())))
 }
 
 /// The member [`from_slice`] did not read `bytes` as a `T` for, by the name
@@ -147,7 +163,8 @@ pub enum Mark {
     Passed,
 }
 
-/// Why [`unique`] did not read a text. Neither holds a part of the text.
+/// Why [`unique`], [`from_slice`], [`from_str`] or [`from_value`] did not
+/// read a text. Neither holds a part of the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Unread {
@@ -155,20 +172,35 @@ pub enum Unread {
     /// longer or deeper than the limits allow, is no JSON, or has an
     /// object that names a key twice.
     Json(Error),
-    /// It is JSON within the limits, and serde did not read it: it is not
-    /// the type asked for, nests 128 arrays and objects or more, which
-    /// `serde_json` refuses, holds a number past the largest double where
-    /// a number is read, or starts with a byte order mark that is refused.
+    /// serde did not read it: it is not the type asked for, nests 128
+    /// arrays and objects or more, which `serde_json` refuses, holds a
+    /// number past the largest double where a number is read, or starts
+    /// with a byte order mark that is refused. Read by [`from_slice`] or
+    /// [`from_str`], it may also be no JSON at all.
     Unfit {
-        /// The line `serde_json` stopped on, the first being 1. A line
-        /// ends at `\n` alone.
+        /// The line `serde_json` stopped on, the first being 1, or 0 for a
+        /// value read from no text. A line ends at `\n` alone.
         line: usize,
-        /// How many bytes into that line it stopped, the first being 1.
+        /// How many bytes into that line it stopped, the first being 1, or
+        /// 0 for a value read from no text.
         column: usize,
+        /// The member of the type it stopped at, by the name the type gives
+        /// it, as [`unread_member`] names one: never a key of the text.
+        member: Option<&'static str>,
     },
 }
 
 impl Unread {
+    /// Where serde stopped, as `refused` says, at `member`. serde's own
+    /// words, which quote the text, are not kept.
+    fn unfit(refused: &serde_json::Error, member: Option<&'static str>) -> Self {
+        Self::Unfit {
+            line: refused.line(),
+            column: refused.column(),
+            member,
+        }
+    }
+
     /// Its word, in `snake_case`: what a caller logs and matches on. The
     /// word of the bounded reader's kind, as [`Kind::name`](crate::Kind::name)
     /// answers it, or `unfit` where serde did not read the text.
@@ -200,6 +232,17 @@ impl Unread {
             Self::Unfit { column, .. } => Some(*column),
         }
     }
+
+    /// The member of the type serde stopped at, by the name the type gives
+    /// it: None where the bounded reader refused the text, or where no
+    /// member of a struct is at fault.
+    #[must_use]
+    pub const fn member(&self) -> Option<&'static str> {
+        match self {
+            Self::Json(_) => None,
+            Self::Unfit { member, .. } => *member,
+        }
+    }
 }
 
 /// The bounded reader's own words, or where serde stopped: never what the
@@ -208,7 +251,7 @@ impl fmt::Display for Unread {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Json(error) => fmt::Display::fmt(error, f),
-            Self::Unfit { line, column } => {
+            Self::Unfit { line, column, .. } => {
                 fmt::Display::fmt(&messages::placed_unfit(*line, *column), f)
             }
         }
@@ -221,7 +264,7 @@ impl Says for Unread {
     fn said(&self) -> Said<'_> {
         match self {
             Self::Json(error) => error.said(),
-            Self::Unfit { line, column } => messages::placed_unfit(*line, *column).into(),
+            Self::Unfit { line, column, .. } => messages::placed_unfit(*line, *column).into(),
         }
     }
 }
@@ -256,17 +299,14 @@ impl std::error::Error for Unread {}
 ///
 /// [`Unread::Json`] where [`parse_unique`] refuses `text` within `limits`,
 /// with its error; and [`Unread::Unfit`] where serde does not read what it
-/// let through, at the line and column `serde_json` stopped at.
+/// let through, as [`from_str`] says.
 pub fn unique<T: DeserializeOwned>(text: &str, limits: Limits, mark: Mark) -> Result<T, Unread> {
     parse_unique(text, &Options::new().limits(limits)).map_err(Unread::Json)?;
     let value = match mark {
         Mark::Refused => text,
         Mark::Passed => text.strip_prefix('\u{feff}').unwrap_or(text),
     };
-    from_str(value).map_err(|unfit| Unread::Unfit {
-        line: unfit.line(),
-        column: unfit.column(),
-    })
+    from_str(value)
 }
 
 /// A deserializer that reads what the one it wraps reads, and gives a
