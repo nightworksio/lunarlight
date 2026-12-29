@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-with-a-space",
+  "input": {
+    "text": "Xk 7",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

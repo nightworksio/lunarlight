@@ -559,13 +559,22 @@ pub const TABLE: Table<Layer> = Table {
     ],
     // What one carrier has no form of, which every other one answers. PHP's
     // extension is asked a dial and a handshake where its own socket opens,
-    // holds no buffer a caller lends nor the lenient reader of base64, and
-    // its problem takes texts and says no message.
+    // holds no buffer a caller lends, nor the lenient reader of base64, nor
+    // a spelling of base64 or hexadecimal its `crypto` and `http` do not
+    // hand on, and its problem takes texts and says no message.
     passed_over: &[
         ("egress/dial", "PHP"),
         ("egress/handshake", "PHP"),
         ("encoding/base64/decode-into", "PHP"),
+        ("encoding/base64/decode/bcrypt", "PHP"),
+        ("encoding/base64/decode/unpadded", "PHP"),
+        ("encoding/base64/decode/url-padded", "PHP"),
+        ("encoding/base64/encode/bcrypt", "PHP"),
+        ("encoding/base64/encode/unpadded", "PHP"),
+        ("encoding/base64/encode/url-padded", "PHP"),
         ("encoding/base64/lenient", "PHP"),
+        ("encoding/hex/decode/lower", "PHP"),
+        ("encoding/hex/encode/upper", "PHP"),
         ("problem/told", "PHP"),
     ],
 };

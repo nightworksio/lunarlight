@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-one-byte",
+  "input": {
+    "text": "Xe",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": "66"
+  }
+}

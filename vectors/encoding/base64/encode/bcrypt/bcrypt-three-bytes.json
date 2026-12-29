@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/encode/bcrypt/bcrypt-three-bytes",
+  "input": {
+    "hex": "666f6f",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": "Xk7t"
+  }
+}

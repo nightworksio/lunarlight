@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-two-bytes",
+  "input": {
+    "text": "Xk6",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": "666f"
+  }
+}

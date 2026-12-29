@@ -6,6 +6,14 @@
 //!
 //! # The shape
 //!
+//! A case's kind is the two directories its path begins with. Below
+//! `base64/encode/` and `base64/decode/`, a spelling other than standard
+//! base64 with padding or base64url without it is in a directory of its
+//! own, `bcrypt/`, `unpadded/` or `url-padded/`; below `hex/encode/`,
+//! upper case is in `upper/`, and below `hex/decode/`, the reader of lower
+//! case alone is in `lower/`. A carrier that writes and reads only the
+//! common spellings passes over those directories by its marker.
+//!
 //! A reader that refuses a text answers `{ "ok": null }`: nothing is said
 //! of why, as nothing is said of a text that may be a secret.
 //!
@@ -138,8 +146,10 @@ mod runner {
     }
 
     fn answer(case: &str, input: Json) -> Json {
-        let kind = case.rsplit_once('/').map(|(kind, _)| kind).unwrap();
-        match kind {
+        // A case's kind is the two directories its path begins with: a third,
+        // where there is one, is the spelling it asks for.
+        let kind = case.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
+        match kind.as_str() {
             "base64/encode" => {
                 let asked: Bytes = serde_json::from_value(input).unwrap();
                 let bytes = vectors::unhex(&asked.hex).unwrap();
