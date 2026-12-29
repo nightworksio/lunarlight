@@ -5,7 +5,7 @@
 // handed is kept.
 import { vi } from 'vitest';
 
-import { VERSION } from '../src/wasm.ts';
+import { type Holding, VERSION } from '../src/wasm.ts';
 
 vi.resetModules();
 const own = await import('../src/index.ts');
@@ -15,7 +15,7 @@ vi.resetModules();
 /** What the fake was asked, each request as it was handed over. */
 export interface Fake {
     readonly versions: () => string;
-    readonly sessionDraw: (random: Uint8Array) => string;
+    readonly sessionDraw: (random: Uint8Array) => Holding;
     readonly sessionKey: (request: string, secrets: string[]) => string;
     readonly sessionStanding: (request: string) => string;
     readonly sessionCheck: (request: string, secrets: string[]) => string;
@@ -48,8 +48,9 @@ export function fake(version: string = VERSION): Fake {
     return {
         asked,
         versions: () => JSON.stringify({ session: version }),
-        sessionDraw: (random) =>
-            answering(() => {
+        sessionDraw: (random) => {
+            const key = { secrets: [] as string[] };
+            const json = answering(() => {
                 asked.push(random.length);
                 const id = own.SessionId.draw((into) => {
                     if (random.length < into.length) {
@@ -57,8 +58,11 @@ export function fake(version: string = VERSION): Fake {
                     }
                     into.set(random.subarray(0, into.length));
                 });
-                return { id: id.expose(), key: id.key().toString() };
-            }),
+                key.secrets.push(id.expose());
+                return { id: { secret: 0 }, key: id.key().toString() };
+            });
+            return { json, secrets: key.secrets };
+        },
         sessionKey: (request, secrets) =>
             answering(() => {
                 const { presented, written } = kept(request) as {

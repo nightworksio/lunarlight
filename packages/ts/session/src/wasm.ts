@@ -2,12 +2,13 @@
 // and the package's own code otherwise. The two answer the same.
 //
 // Every request and answer is JSON. A session's id and its form tokens cross beside the request as
-// secrets, named in its JSON by their place, so neither is written into JSON. The random bytes an id
+// secrets, named in its JSON by their place, and an id drawn comes back beside the answer the same
+// way, so neither is written into JSON. The random bytes an id
 // is drawn from are drawn here, from the caller's random or the host's, and handed beside the
 // request, so the module draws nothing of its own. Every call answers at once.
 
 import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
-import { handoff, through } from '@nightworksio/lunarlight-handoff';
+import { Fault, handoff, through } from '@nightworksio/lunarlight-handoff';
 
 import { KINDS, type Kind, SessionError } from './error.ts';
 import type { Standing } from './limits.ts';
@@ -19,10 +20,22 @@ import type { Carried, Sent } from './site.ts';
  */
 export const VERSION = '0.0.0';
 
-/** What this package asks of the module. Each request and each answer is JSON. */
+/**
+ * What the module answers where it drew an id: its JSON, which names the id by its place,
+ * `{ "secret": n }`, and the id beside it, in `secrets`.
+ */
+export interface Holding {
+    readonly json: string;
+    readonly secrets: readonly string[];
+}
+
+/**
+ * What this package asks of the module. Each request and each answer is JSON, and an id drawn is
+ * answered beside its JSON, as a {@link Holding}.
+ */
 export interface Module {
     readonly versions: () => string;
-    readonly sessionDraw: (random: Uint8Array) => string;
+    readonly sessionDraw: (random: Uint8Array) => Holding;
     readonly sessionKey: (request: string, secrets: string[]) => string;
     readonly sessionStanding: (request: string) => string;
     readonly sessionCheck: (request: string, secrets: string[]) => string;
@@ -104,7 +117,14 @@ export function drawn(asked: Module, count: number, random: Random = HOST_RANDOM
         bytes = new Uint8Array();
     }
     try {
-        return (asking(() => asked.sessionDraw(bytes)) as { id: string }).id;
+        const holding = through(() => asked.sessionDraw(bytes), refusal);
+        const { id } = JSON.parse(holding.json) as { readonly id: { readonly secret: number } };
+        const text = holding.secrets[id.secret];
+        // A place with nothing at it is the module's fault, never an id of no text.
+        if (text === undefined) {
+            throw new Fault();
+        }
+        return text;
     } finally {
         bytes.fill(0);
     }
