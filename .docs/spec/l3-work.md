@@ -292,7 +292,7 @@ started first.
 - **Tries.** A step's work that failed in a way that may pass is tried
   again after `backoff`'s doubling wait, spread at random, or after the
   wait it named, five times unless the step says otherwise, by the rule
-  `pace`'s `Failure::decide` holds for a queue's message as well. Each
+  `pace`'s `Tries::decide` holds for a queue's message as well. Each
   try is a step of its own, and so is each wait, so a restart between
   two tries waits the rest of the wait. A step that fails for good, at
   its last try, or naming a wait past twelve hours, the longest a

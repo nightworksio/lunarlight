@@ -79,7 +79,7 @@ let body = |steps: Steps, order: String| async move {
         let order = order.clone();
         async move { Ok::<String, Failure>(format!("charged {order}")) }
     };
-    steps.run("charge", Tries::STANDARD, charge).await?;
+    steps.run("charge", STANDARD_TRIES, charge).await?;
     Ok::<(), Stop>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;

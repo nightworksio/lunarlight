@@ -43,8 +43,8 @@ What is here:
 ```rust
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 use lunarlight_workflow::{
-    Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, Started, Status, Steps, Stop, Tries,
-    Workflow, WorkflowName, Workflows,
+    Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
+    Stop, Workflow, WorkflowName, Workflows,
 };
 
 let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
@@ -53,7 +53,7 @@ let body = |steps: Steps, order: String| async move {
         let order = order.clone();
         async move { Ok::<String, Failure>(format!("charged {order}")) }
     };
-    steps.run("charge", Tries::STANDARD, charge).await?;
+    steps.run("charge", STANDARD_TRIES, charge).await?;
     Ok::<(), Stop>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
@@ -99,8 +99,8 @@ same order on every run.
 A step whose work fails in a way that may pass is tried again after
 `lunarlight-backoff`'s doubling wait, spread at random, or after the
 wait its failure names, by the rule `pace`'s
-`Failure::decide` holds for a
-queue's message as well.
+`Tries::decide` holds for a queue's
+message as well.
 
 Each try is a step of its own, and so is each wait, so a restart between
 two tries waits the rest of the wait and no more.

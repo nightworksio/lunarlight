@@ -41,8 +41,8 @@
 //! ```
 //! use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 //! use lunarlight_workflow::{
-//!     Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, Started, Status, Steps, Stop, Tries,
-//!     Workflow, WorkflowName, Workflows,
+//!     Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
+//!     Stop, Workflow, WorkflowName, Workflows,
 //! };
 //!
 //! let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
@@ -51,7 +51,7 @@
 //!         let order = order.clone();
 //!         async move { Ok::<String, Failure>(format!("charged {order}")) }
 //!     };
-//!     steps.run("charge", Tries::STANDARD, charge).await?;
+//!     steps.run("charge", STANDARD_TRIES, charge).await?;
 //!     Ok::<(), Stop>(())
 //! };
 //! let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
@@ -98,8 +98,8 @@
 //! A step whose work fails in a way that may pass is tried again after
 //! `lunarlight-backoff`'s doubling wait, spread at random, or after the
 //! wait its failure names, by the rule `pace`'s
-//! [`Failure::decide`](lunarlight_pace::Failure::decide) holds for a
-//! queue's message as well.
+//! [`Tries::decide`](lunarlight_pace::Tries::decide) holds for a queue's
+//! message as well.
 //!
 //! Each try is a step of its own, and so is each wait, so a restart between
 //! two tries waits the rest of the wait and no more.
@@ -247,13 +247,17 @@ pub use lunarlight_backoff::Backoff;
 /// so a caller names it from the crate it configures.
 pub use lunarlight_named::HeldKind;
 pub use lunarlight_pace::Failure;
+/// How many times a step is tried and how far apart: `pace`'s, which a
+/// queue's message is tried by too, so a caller names it from the crate it
+/// configures. [`STANDARD_TRIES`] are a step's own.
+pub use lunarlight_pace::Tries;
 pub use lunarlight_store::{Record, Unfit};
 pub use name::{
     InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, WorkflowName,
 };
 pub use steps::{Attempt, Steps};
 pub use stop::{Stop, StopKind};
-pub use tries::Tries;
+pub use tries::STANDARD_TRIES;
 pub use workflow::{Body, Doubled, Flow, Running, Workflow, Workflows};
 
 /// The files of this crate's catalog, each its name and its text, for

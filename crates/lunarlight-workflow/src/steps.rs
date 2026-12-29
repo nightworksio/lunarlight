@@ -12,10 +12,11 @@ use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 use lunarlight_store::Record;
 
+use crate::Tries;
 use crate::journal::{DynJournal, Work};
 use crate::name::{InstanceId, WorkflowName, step};
 use crate::stop::{Stop, StopKind};
-use crate::tries::{Outcome, Tries};
+use crate::tries::Outcome;
 use crate::under_way::UnderWay;
 use crate::workflow::Running;
 
@@ -384,7 +385,9 @@ impl Steps {
                             |unfit| Outcome::Spent(format!("its value cannot be written: {unfit}")),
                             Outcome::Done,
                         ),
-                        Err(failure) => tries.decide(number, &failure, draw(&*inner.random)),
+                        Err(failure) => {
+                            Outcome::decided(&tries, number, &failure, draw(&*inner.random))
+                        }
                     };
                     outcome.written()
                 })

@@ -11,10 +11,10 @@ use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 
 use super::*;
 use crate::Failure;
+use crate::STANDARD_TRIES;
 use crate::engine::{Engine, LIFETIME};
 use crate::journal::{Journal, Work};
 use crate::stop::StopKind;
-use crate::tries::Tries;
 
 /// A journal that does each step's work and records nothing but the sleeps
 /// asked of it, none of which is over.
@@ -53,7 +53,7 @@ fn seeing(seen: &Arc<Mutex<Vec<String>>>) -> Workflow<String, impl Body<String> 
         let seen = Arc::clone(&seen);
         async move {
             let kept: String = steps
-                .run("see", Tries::ONCE, move |_| {
+                .run("see", STANDARD_TRIES.once(), move |_| {
                     let input = input.clone();
                     async move { Ok::<String, Failure>(input) }
                 })

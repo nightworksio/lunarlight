@@ -14,6 +14,7 @@ use lunarlight_store::{Record, Unfit};
 use lunarlight_testkit::{FakeTimer, StillWaiting, a_turn, poll_once, sendable};
 
 use super::*;
+use crate::STANDARD_TRIES;
 use crate::journal::Journal;
 use crate::stop::StopKind;
 
@@ -103,7 +104,7 @@ const TRIES: Tries = Tries {
         longest: Duration::from_mins(1),
         jitter: false,
     },
-    ..Tries::STANDARD
+    ..STANDARD_TRIES
 };
 
 /// Passes over what cannot be read, a minute apart, then two, then four.
