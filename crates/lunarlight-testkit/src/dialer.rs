@@ -109,16 +109,28 @@ impl ScriptedStream {
 
     /// The stream, whose other side next sends `bytes`, read at once, in
     /// one read or in as many as the reader's buffer takes.
+    ///
+    /// No bytes are no step: a read of none is the other side's close, which
+    /// [`closes`](Self::closes) scripts, and no stream reads on after one.
     #[must_use]
     pub fn answers(self, bytes: impl Into<Vec<u8>>) -> Self {
-        self.then(Step::Answer(bytes.into(), Arrival::Now))
+        self.answered(bytes.into(), Arrival::Now)
     }
 
     /// The stream, whose other side next sends `bytes` once `timer`'s clock
-    /// has run `at` since it began. The wait is one of the timer's.
+    /// has run `at` since it began. The wait is one of the timer's. No bytes
+    /// are no step, as with [`answers`](Self::answers).
     #[must_use]
     pub fn answers_at(self, bytes: impl Into<Vec<u8>>, at: Duration, timer: &StoppedTimer) -> Self {
-        self.then(Step::Answer(bytes.into(), Arrival::At(at, timer.clone())))
+        self.answered(bytes.into(), Arrival::At(at, timer.clone()))
+    }
+
+    /// The stream, with `bytes` sent as `arrival` has it, where there are any.
+    fn answered(self, bytes: Vec<u8>, arrival: Arrival) -> Self {
+        if bytes.is_empty() {
+            return self;
+        }
+        self.then(Step::Answer(bytes, arrival))
     }
 
     /// The stream, whose other side next says nothing, ever: a read waits
