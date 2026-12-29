@@ -37,10 +37,13 @@ Nothing prints a secret: a `Secret` is shown as `[REDACTED]` by `print`,
 does, may show one.
 
 The bytes a secret crosses into the engine as are written over with zeros
-once the engine has them, and so are the bytes of what it answers. A `String`
-of Swift's cannot be written over, so the value a `Secret` holds, and any
-text `expose()` gives, stay in memory until the system takes it for something
-else.
+once the engine has them. The engine's own buffer of an answer is written
+over as it is freed, and so is the copy a JSON answer is read from; other
+bytes it answers are not.
+
+A `String` of Swift's cannot be written over, so the value a `Secret`
+holds, and any text `expose()` gives, stay in memory until the system
+takes it for something else.
 
 ## What an application carries
 
