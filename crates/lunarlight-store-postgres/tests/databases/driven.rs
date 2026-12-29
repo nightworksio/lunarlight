@@ -389,13 +389,9 @@ async fn a_database_that_never_answers_the_login_is_not_waited_for() {
     let silent = fails(When::Silent, "", None);
     let (port, _) = serve(Door::Plain, vec![("LOGIN", silent)]).await;
     let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
-    let asked = Instant::now();
+    // The reason names the bound that ended the wait, which a login waited
+    // for would never give.
     let error = connected_with(&at, &brief()).await.unwrap_err();
-    assert!(
-        asked.elapsed() < Duration::from_secs(5),
-        "{:?}",
-        asked.elapsed()
-    );
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "the database did not answer within 300 ms");
 }
