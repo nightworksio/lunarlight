@@ -309,8 +309,15 @@ request opens. The other values are in [L1 values](l1.md).
   (a `Domain` that would widen it keeps it, held to that origin), or by
   host as RFC 6265 does. Either way a cookie is checked as RFC 6265bis
   §5.7 checks one, and each refusal names its kind; a `Domain` the host is
-  not within, or a public suffix, is refused in both. The caller names the
-  public suffixes beyond any one-label domain. Expiry is read on a
+  not within, or a public suffix, is refused in both. A one-label domain is
+  always one; beyond it the jar reads the rules it is handed as the Public
+  Suffix List's file writes them (`*.` wildcards, `!` exceptions, comments
+  skipped, a Unicode name matched by its A-label through `idna`), held in
+  sets. The `psl` feature carries the list, recorded by its day and
+  refreshed by `data/regenerate.py`, which the pins run names when it is
+  behind; the TypeScript package carries the same file as
+  `publicSuffixList()`, and the PHP extension takes it with
+  `public_suffix_list: true`. Expiry is read on a
   `Clock`, never past 400 days. It holds 50 cookies per origin or domain
   and 3000 in all, RFC 6265's minimums, and the one used longest ago goes
   first. Values are secrets. The TypeScript package answers
