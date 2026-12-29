@@ -15,12 +15,25 @@ const V_COUNT = 21;
 const T_BASE = 0x11a7;
 const T_COUNT = 28;
 
+/**
+ * The text of the code points `codes`, each written in turn. A label is a stranger's, and no rule
+ * of DNS's lengths bounds one here: spread into one call, a long enough label is more arguments
+ * than the engine takes, and throws a `RangeError` where the crate answers.
+ */
+export function textOf(codes: readonly number[]): string {
+    let text = '';
+    for (const code of codes) {
+        text += String.fromCodePoint(code);
+    }
+    return text;
+}
+
 /** Whether `label` is in Normalization Form C: written as NFC writes it. */
 export function normalized(tables: Tables, label: readonly number[]): boolean {
     const composed = composedOf(tables, ordered(tables, decomposedOf(tables, label)));
     return (
         !label.some((code, at) => syllable(code, Number(label[at + 1]))) &&
-        String.fromCodePoint(...composed) === String.fromCodePoint(...label)
+        textOf(composed) === textOf(label)
     );
 }
 

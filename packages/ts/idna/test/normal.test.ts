@@ -66,3 +66,11 @@ test('a mark out of its order and a pair that composes are not in NFC', () => {
     // Fewer characters once composed.
     expect(normalized(tables, [0x61, 0x301, 0x62])).toBe(false);
 });
+
+test('a label of any length is compared, past what one call takes as arguments', () => {
+    // 200 000 characters are more than about 124 000, which V8 takes as one call's arguments.
+    const tables = Tables.get();
+    const long = Array.from({ length: 200_000 }, () => 0x61);
+    expect(normalized(tables, long)).toBe(true);
+    expect(normalized(tables, [...long, 0x75, 0x308])).toBe(false);
+});
