@@ -21,17 +21,27 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What {@code egress} answers its vectors: the dials, the handshakes and the internal ranges. A
- * tunnel, a proxy and a list of pins are for a host that speaks to one itself, and no part of what
- * the engine carries.
+ * proxy and a list of pins are for a host that speaks to one itself, and are marked as the bridge's
+ * to pass over; a tunnel and a request through the policy are marked as the crate's alone.
  */
 final class Outside {
     private Outside() {}
 
     static int all(Vectors vectors) {
-        return vectors.answer("egress", "dial/", Outside::judged)
-                + vectors.answer("egress", "handshake/", Outside::judged)
-                + vectors.answer(
-                        "egress", "ranges/", one -> Vectors.field("ok", Egress.internalRanges()));
+        return vectors.answer("egress", "", Outside::answered);
+    }
+
+    /** What the package answers {@code one}, by its kind. */
+    private static Object answered(Case one) {
+        switch (one.part(0)) {
+            case "dial":
+            case "handshake":
+                return judged(one);
+            case "ranges":
+                return Vectors.field("ok", Egress.internalRanges());
+            default:
+                throw new IllegalArgumentException("no such kind of case");
+        }
     }
 
     private static Object judged(Case one) {
