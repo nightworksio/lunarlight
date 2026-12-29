@@ -5,6 +5,8 @@
 //! It compiles for `wasm32-unknown-unknown` alone, where there is a host to
 //! hand a value to. `vectors.sh` runs every vector through it.
 
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+use js_sys::Array;
 use js_sys::{Error, JSON, Object, Reflect};
 use lunarlight_bridge::Failure;
 #[cfg(any(
@@ -78,6 +80,31 @@ fn held(values: Vec<String>, names: Vec<JsValue>) -> Vec<Secret> {
             .map(|name| name.as_string())
             .collect::<Vec<_>>(),
     )
+}
+
+/// Each of `secrets`, a credential the module made, as the text it holds,
+/// in a list: a JavaScript host holds no handle of the module's, so it
+/// takes each as a text beside the JSON, never written into it, and the
+/// module's own copy is wiped when it is dropped.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+fn texts(secrets: &[Secret]) -> Array {
+    secrets
+        .iter()
+        .map(|secret| JsValue::from_str(&String::from_utf8_lossy(secret.expose())))
+        .collect()
+}
+
+/// `answer` as what the host takes: `{ json, secrets }`, its JSON, which
+/// names each secret by its place, `{ "secret": n }`, and the secrets, as
+/// [`texts`] hands them.
+#[cfg(any(feature = "session", feature = "token"))]
+fn answered(answer: &secret::Answer) -> JsValue {
+    let made = Object::new();
+    // A property set on an object just made, which nothing else can see
+    // yet, is set: `Reflect.set` fails only on a frozen object or a proxy.
+    let _kept = Reflect::set(&made, &"json".into(), &answer.json().into());
+    let _kept = Reflect::set(&made, &"secrets".into(), &texts(answer.secrets()).into());
+    made.into()
 }
 
 /// The secret `value`, under `name` where it is given one: what a
