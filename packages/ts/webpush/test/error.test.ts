@@ -51,7 +51,7 @@ test('a refusal of a key or a port says its own reason', () => {
         key,
         `${says('keys')}: ${key.message}`,
     ]);
-    expect(keys.said.id).toBe('webpush.because');
+    expect(keys.said.id).toBe('said.joined.because');
     const refused = new CryptoError('refused');
     const signing = new WebPushError('signing', { crypto: refused });
     expect([signing.crypto, signing.cause, signing.message]).toEqual([

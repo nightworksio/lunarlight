@@ -65,14 +65,6 @@ export function kindSigning(): said.Message {
     return new said.Message('webpush.kind.signing', 'the VAPID token could not be signed with the key');
 }
 
-/** What is one of the messages under `kind`. The reason is a message of its own, which says why a key was refused. */
-export function because(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('webpush.because', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('reason', said.nested(reason.said)),
-    ]);
-}
-
 /** A push service sends a site's messages on to a browser. */
 export function explainedUnsent(): said.Sentence {
     return new said.Sentence('webpush.explained.unsent', 'Nothing was sent to the push service.');
