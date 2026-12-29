@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use PHPUnit\Framework\TestCase;
 use ReflectionExtension;
 
@@ -23,7 +24,14 @@ final class NothingPrintsTest extends TestCase
     /** The test of each component, by the name its file ends in. */
     private const string TESTS = '/*PrintsNothingTest.php';
 
-    public function testEveryClassTheExtensionRegistersIsMadeOrIsAnEnumOrAnInterface(): void
+    /**
+     * Every class the extension registers objects of, as the tests of the components make them: an
+     * enum and an interface are left out. Each row is a table's: what makes an object of the class,
+     * or `null` for a class of static methods alone, then the texts it holds.
+     *
+     * @return array<string, non-empty-list<(Closure(): object)|string|null>>
+     */
+    public static function everyClass(): array
     {
         $tests = glob(__DIR__ . self::TESTS);
         self::assertIsArray($tests);
@@ -31,11 +39,17 @@ final class NothingPrintsTest extends TestCase
         foreach ($tests as $test) {
             $class = __NAMESPACE__ . '\\' . basename($test, '.php');
             self::assertTrue(method_exists($class, 'made'), $class);
+            /** @var array<string, non-empty-list<(Closure(): object)|string|null>> $made */
             $made = $class::made();
-            self::assertIsArray($made);
             $all = [...$all, ...$made];
         }
-        $made = array_keys($all);
+
+        return $all;
+    }
+
+    public function testEveryClassTheExtensionRegistersIsMadeOrIsAnEnumOrAnInterface(): void
+    {
+        $made = array_keys(self::everyClass());
         sort($made);
         $registered = array_values(array_filter(
             (new ReflectionExtension('lunarlight'))->getClassNames(),
