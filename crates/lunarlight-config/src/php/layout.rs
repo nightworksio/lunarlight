@@ -62,7 +62,11 @@ impl<'t> Layout<'t> {
 
     /// The space the line `at` is on starts with.
     pub(super) fn indent(self, at: usize) -> &'t str {
-        let start = self.line_start(at);
+        self.indent_of_line(self.line_start(at))
+    }
+
+    /// The space the line that starts at `start` starts with.
+    fn indent_of_line(self, start: usize) -> &'t str {
         let line = self.slice(start, self.text().len());
         let length = line
             .len()
@@ -224,7 +228,12 @@ impl<'t> Layout<'t> {
                     without = without.saturating_add(1);
                 }
             }
-            let outer = self.indent(array.at.start);
+            // The array's own indent, read once and only where an element
+            // of it is on a line of its own.
+            let mut outer = None;
+            // Where the space before the next element starts: after the
+            // element before it, or the array's opening bracket.
+            let mut gap = array.open;
             for item in &array.items {
                 let quoted = item.key.iter().map(|key| key.start);
                 let text = match &item.value {
@@ -243,10 +252,30 @@ impl<'t> Layout<'t> {
                         _ => {}
                     }
                 }
-                let inner = self.indent(item.at.start);
-                if unit.is_none() && lined && self.heads(item.at.start) {
-                    unit = inner.strip_prefix(outer).filter(|unit| !unit.is_empty());
+                let from = std::mem::replace(&mut gap, item.at.end);
+                if unit.is_some() || !lined {
+                    continue;
                 }
+                // An element heads its line only where a line ends between it
+                // and what is before it, and that line starts in the space
+                // between the two. Where none ends there, a comma is in that
+                // space, and it does not: a line ends before the first
+                // element of an array on lines of its own. Reading only that space, and never back over a line other
+                // elements share, keeps the whole of this linear in the
+                // file: a file of many elements on one line would be read
+                // back over for each of them.
+                let start = self
+                    .slice(from, item.at.start)
+                    .rfind('\n')
+                    .map_or(from, |feed| from.saturating_add(feed).saturating_add(1));
+                if self.scan.space(start).ok() != Some(item.at.start) {
+                    continue;
+                }
+                let outer = *outer.get_or_insert_with(|| self.indent(array.at.start));
+                unit = self
+                    .indent_of_line(start)
+                    .strip_prefix(outer)
+                    .filter(|unit| !unit.is_empty());
             }
         }
         Style {

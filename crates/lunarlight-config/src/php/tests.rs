@@ -354,3 +354,60 @@ fn a_spread_is_stepped_past_and_named_by_nothing() {
     let error = file.rename(&["0"], "x").unwrap_err();
     assert_eq!(error.reason(), Kind::NoPath);
 }
+
+/// The indent the file `text` writes an element on a line of its own by.
+fn unit(text: &str) -> String {
+    let root = read::read(text).unwrap();
+    layout::Layout::new(text).style(&root).unit
+}
+
+#[test]
+fn the_indent_is_of_the_first_element_on_a_line_of_its_own() {
+    assert_eq!(unit("<?php return [\n  1,\n      2,\n];"), "  ");
+    assert_eq!(
+        unit("<?php return [\n\n  1,\n];"),
+        "  ",
+        "a blank line before it"
+    );
+    assert_eq!(
+        unit("<?php return [\n  /* a */ 1,\n];"),
+        "  ",
+        "a comment before it"
+    );
+    assert_eq!(
+        unit("<?php return [1,\n  2];"),
+        "    ",
+        "the array's elements are not on lines of their own"
+    );
+    assert_eq!(
+        unit("<?php return [\n1\n  , 2,\n];"),
+        "    ",
+        "a comma heads the line, not the element"
+    );
+    assert_eq!(
+        unit("<?php return [1,\n    'a' => [\n        'b',\n    ]];"),
+        "    ",
+        "past the indent of the array's own line"
+    );
+}
+
+#[test]
+fn an_edit_of_many_elements_on_one_line_reads_the_line_once() {
+    // Each element on a line shared by many, under a long indent: read back
+    // over for each element, this is some 10^11 bytes of work.
+    let text = format!(
+        "<?php return [\n{}{}];",
+        " ".repeat(400_000),
+        "1,".repeat(300_000)
+    );
+    let mut file = read(&text);
+    file.set(&["0"], &self::text("x")).unwrap();
+    assert_eq!(
+        file.text(),
+        text.replacen(
+            &format!("{}1,", " ".repeat(400_000)),
+            &format!("{}'x',", " ".repeat(400_000)),
+            1
+        )
+    );
+}
