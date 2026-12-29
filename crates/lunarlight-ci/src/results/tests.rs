@@ -76,8 +76,8 @@ fn the_service_is_the_origin_of_its_url_asked_with_the_runtime_token() {
     );
     assert_eq!(header(&request, "content-type"), "application/json");
     assert_eq!(header(&request, "accept"), "application/json");
-    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
-    assert_eq!(MOST_ANSWER_BYTES, 1_048_576, "a mebibyte");
+    assert_eq!(request.most, Some(MOST_RESULTS_ANSWER_BYTES));
+    assert_eq!(MOST_RESULTS_ANSWER_BYTES, 1_048_576, "a mebibyte");
     assert!(request.repeats());
     assert_eq!(
         body(&request),

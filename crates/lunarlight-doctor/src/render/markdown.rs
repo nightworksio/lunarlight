@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Write as _};
 
-use lunarlight_ci::{Inline, STEP_SUMMARY, Summary};
+use lunarlight_ci::{Inline, MOST_STEP_SUMMARY_BYTES, Summary};
 
 use crate::report::{Checked, Report};
 use crate::status::Status;
@@ -70,7 +70,7 @@ pub struct Markdown<'a> {
 
 impl<'a> Markdown<'a> {
     /// The most bytes one step's summary may hold on GitHub Actions.
-    pub const STEP_SUMMARY: usize = STEP_SUMMARY;
+    pub const STEP_SUMMARY: usize = MOST_STEP_SUMMARY_BYTES;
 
     pub(crate) const fn of(report: &'a Report) -> Self {
         Self {

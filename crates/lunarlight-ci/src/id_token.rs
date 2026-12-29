@@ -42,7 +42,7 @@ pub const MOST_ID_TOKEN_BYTES: usize = 16 * 1024;
 
 /// The most bytes of a CI's answer to a request for a token that are read:
 /// the token, twice over for the JSON around it.
-pub(crate) const MOST_ANSWER_BYTES: usize = MOST_ID_TOKEN_BYTES * 2;
+pub(crate) const MOST_ID_TOKEN_ANSWER_BYTES: usize = MOST_ID_TOKEN_BYTES * 2;
 
 /// Where GitHub Actions takes a job's requests for ID tokens. It is set
 /// only where the job is granted `id-token: write`.
@@ -237,7 +237,7 @@ fn asked_of_github(
     let request = Request::new(Method::Get, url.into())
         .accepting(media::JSON)
         .bearer(&token)
-        .at_most(MOST_ANSWER_BYTES);
+        .at_most(MOST_ID_TOKEN_ANSWER_BYTES);
     Ok(Asking {
         request,
         field: GITHUB_FIELD,
@@ -269,7 +269,7 @@ fn azure(variables: &Variables<'_>, ask: &Ask) -> Result<Found, IdTokenError> {
         .replacing("Content-Type", SecretText::plain(media::JSON))
         .accepting(media::JSON)
         .bearer(&token)
-        .at_most(MOST_ANSWER_BYTES);
+        .at_most(MOST_ID_TOKEN_ANSWER_BYTES);
     Ok(Found::Asked(Asking {
         request,
         field: AZURE_FIELD,
@@ -411,7 +411,7 @@ impl Asking {
         // answer is read to: of two tokens under one name `serde_json` keeps
         // the later and other readers the first.
         let text = std::str::from_utf8(body).map_err(|_| unanswered())?;
-        let within = lunarlight_json::Limits::new().bytes(MOST_ANSWER_BYTES);
+        let within = lunarlight_json::Limits::new().bytes(MOST_ID_TOKEN_ANSWER_BYTES);
         let answer: Value =
             strict::unique(text, within, Mark::Refused).map_err(|_| unanswered())?;
         let token = answer

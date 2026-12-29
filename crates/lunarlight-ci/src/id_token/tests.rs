@@ -89,7 +89,7 @@ fn github_is_asked_for_the_audience_with_its_request_token() {
         header(&request, "accept").as_deref(),
         Some("application/json")
     );
-    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
+    assert_eq!(request.most, Some(MOST_ID_TOKEN_ANSWER_BYTES));
 }
 
 #[test]
@@ -345,11 +345,12 @@ fn an_answer_with_no_token_is_unanswered() {
 #[test]
 fn an_answer_longer_than_is_read_is_too_long() {
     let asking = asked(&github(&[]), &Ask::new());
-    let long = answer(200, &"x".repeat(MOST_ANSWER_BYTES + 1)).within(MOST_ANSWER_BYTES);
+    let long =
+        answer(200, &"x".repeat(MOST_ID_TOKEN_ANSWER_BYTES + 1)).within(MOST_ID_TOKEN_ANSWER_BYTES);
     let refused = asking.read(&long).unwrap_err();
     assert_eq!(
         (refused.reason(), refused.most()),
-        (IdTokenKind::TooLong, Some(MOST_ANSWER_BYTES))
+        (IdTokenKind::TooLong, Some(MOST_ID_TOKEN_ANSWER_BYTES))
     );
     // An answer cut shorter than the request asked, as an egress policy
     // cuts it, names the limit that held.

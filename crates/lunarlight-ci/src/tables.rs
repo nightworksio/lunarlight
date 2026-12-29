@@ -7,7 +7,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::id_token::{IdTokenKind, MOST_ANSWER_BYTES};
+use crate::id_token::{IdTokenKind, MOST_ID_TOKEN_ANSWER_BYTES};
 use crate::workflow::{UsesError, UsesKind};
 use crate::{
     AZURE_ACCESS_TOKEN, AZURE_API_VERSION, AZURE_REQUEST_URL, AZURE_SERVICE_CONNECTION,
@@ -54,7 +54,7 @@ fn the_tables_are_the_constants() {
             "GITHUB_REQUEST_TOKEN": GITHUB_REQUEST_TOKEN,
             "GITHUB_REQUEST_URL": GITHUB_REQUEST_URL,
             "ID_TOKEN_KINDS": ID_TOKEN_KINDS.map(IdTokenKind::name),
-            "MOST_ID_TOKEN_ANSWER_BYTES": MOST_ANSWER_BYTES,
+            "MOST_ID_TOKEN_ANSWER_BYTES": MOST_ID_TOKEN_ANSWER_BYTES,
             "MOST_ID_TOKEN_BYTES": MOST_ID_TOKEN_BYTES,
             "USES_KINDS": USES_KINDS.map(|kind| json!([kind.name(), UsesError::of(kind).to_string()])),
         }))

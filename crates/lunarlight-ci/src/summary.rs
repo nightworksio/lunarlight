@@ -7,7 +7,7 @@ use lunarlight_shown::{Shown, ShownLines};
 
 /// The most bytes one step's summary may hold on GitHub Actions. A runner
 /// refuses a summary over it, and then shows none of it.
-pub const STEP_SUMMARY: usize = 1_048_576;
+pub const MOST_STEP_SUMMARY_BYTES: usize = 1_048_576;
 
 /// Text quoted in Markdown, such as a step's summary, that shows what it is
 /// and does nothing else.
@@ -108,7 +108,7 @@ pub struct LeftOut {
 
 /// A summary of a head and sections, never longer than its limit.
 ///
-/// A runner refuses a step's summary over a size, [`STEP_SUMMARY`] on
+/// A runner refuses a step's summary over a size, [`MOST_STEP_SUMMARY_BYTES`] on
 /// GitHub Actions, and then shows none of it. So the summary is never
 /// longer than its limit, in bytes of UTF-8: it keeps the head and as many
 /// sections as fit, in their order, and ends with a line that says how many
@@ -135,13 +135,13 @@ pub struct Summary<'a, S> {
 }
 
 impl<'a, S: AsRef<str>> Summary<'a, S> {
-    /// `head`, then `sections`, within [`STEP_SUMMARY`].
+    /// `head`, then `sections`, within [`MOST_STEP_SUMMARY_BYTES`].
     #[must_use]
     pub const fn new(head: &'a str, sections: &'a [S]) -> Self {
         Self {
             head,
             sections,
-            within: STEP_SUMMARY,
+            within: MOST_STEP_SUMMARY_BYTES,
         }
     }
 
@@ -328,11 +328,11 @@ mod tests {
 
     #[test]
     fn the_limit_of_a_step_summary_is_a_mebibyte() {
-        assert_eq!(STEP_SUMMARY, 1024 * 1024);
+        assert_eq!(MOST_STEP_SUMMARY_BYTES, 1024 * 1024);
         let long = "x".repeat(100_000);
         let sections = vec![long; 20];
         let written = Summary::new("", &sections).written(counted);
-        assert!(written.len() <= STEP_SUMMARY);
+        assert!(written.len() <= MOST_STEP_SUMMARY_BYTES);
         assert!(written.ends_with("\nLeft out to fit in 1048576 bytes: 10 of 20 sections.\n"));
     }
 
