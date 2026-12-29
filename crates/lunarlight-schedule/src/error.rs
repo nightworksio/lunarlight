@@ -197,7 +197,7 @@ impl Field {
 impl Error {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::TooLong { limit } => lunarlight_said::refused::text_too_long(limit).into(),
             Self::Fields { found } => messages::kind_fields(found),
             Self::Shortcut => messages::kind_shortcut(),
             Self::Name { field } => messages::kind_name(&field.said()).into_owned(),
@@ -230,6 +230,22 @@ impl std::error::Error for Error {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Holds each of `errors` to its kind, its sentence and its message's id.
+    fn each_says(errors: &[(Error, &str, &str)]) {
+        for (error, kind, message) in errors {
+            assert_eq!(
+                (error.kind(), error.to_string().as_str()),
+                (*kind, *message)
+            );
+            // A text longer than is read is said as every reader says it.
+            let id = match *kind {
+                "too_long" => "said.refused.text_too_long".to_owned(),
+                _ => format!("schedule.kind.{kind}"),
+            };
+            assert_eq!(lunarlight_said::Says::said(error).id(), id);
+        }
+    }
 
     #[test]
     fn each_error_has_a_kind_and_a_message_without_the_text() {
@@ -297,6 +313,13 @@ mod tests {
                 "never",
                 "the expression names only days its months never have",
             ),
+        ];
+        each_says(&errors);
+    }
+
+    #[test]
+    fn each_error_of_a_window_or_an_interval_has_a_kind_and_a_message() {
+        let errors = [
             (
                 Error::Window,
                 "window",
@@ -328,18 +351,14 @@ mod tests {
                 "the interval is not 1 to 525600 minutes",
             ),
         ];
-        for (error, kind, message) in errors {
-            assert_eq!((error.kind(), error.to_string().as_str()), (kind, message));
-            let id = format!("schedule.kind.{kind}");
-            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
-        }
+        each_says(&errors);
     }
 
     #[test]
     fn a_refusal_holds_its_field_as_a_message_and_its_bounds() {
         assert_eq!(
             lunarlight_said::Says::said(&Error::TooLong { limit: 9 }).json(),
-            r#"{"id":"schedule.kind.too_long","arguments":{"limit":9}}"#
+            r#"{"id":"said.refused.text_too_long","arguments":{"limit":9}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&Error::Fields { found: 4 }).json(),
