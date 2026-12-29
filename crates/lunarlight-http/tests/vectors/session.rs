@@ -2,7 +2,7 @@
 //! of `vectors.rs` describes them.
 
 use lunarlight_http::{Headers, Jar, Method, Request, Response, Session, SessionError};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Bound, SecretText};
 use lunarlight_testkit::StoppedClock;
 use lunarlight_testkit::exchange::{self, Each};
 use serde::Deserialize;
@@ -18,6 +18,7 @@ pub(crate) struct Setup {
     pub(crate) sign_in: Option<String>,
     pub(crate) header: Option<String>,
     pub(crate) refused_with: Option<u16>,
+    pub(crate) hosts: Option<Vec<String>>,
 }
 
 /// One answer of a case, to whichever request is sent next.
@@ -29,12 +30,14 @@ pub(crate) struct Answered {
 }
 
 /// A request sent, as a vector holds it: its method and URL, its `Cookie`,
-/// and the header the session rides in.
+/// the header the session rides in, and the kind of refusal of the token
+/// it carries where no client sends it for that.
 fn seen(request: &Request, header: Option<&str>) -> Json {
     json!({
         "request": format!("{} {}", request.method.as_str(), &*request.url.expose()),
         "cookie": exchange::header(request, "Cookie"),
         "header": header.and_then(|name| exchange::header(request, name)),
+        "misdirected": request.misdirected().map(|refused| refused.kind()),
     })
 }
 
@@ -61,6 +64,9 @@ pub(crate) fn answer(input: &Input) -> Json {
     };
     if let Some(status) = setup.refused_with {
         session = session.refused_with(status);
+    }
+    if let Some(hosts) = &setup.hosts {
+        session = session.for_hosts(Bound::new(hosts).expect("the vector names hosts"));
     }
     let mut answers = input
         .answers

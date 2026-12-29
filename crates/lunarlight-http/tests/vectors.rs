@@ -399,17 +399,21 @@
 //!
 //! A case of `session/signed/` is flows sent one after another through one
 //! session: `input` has `session`, `{ "opening", "sign_in", "header",
-//! "refused_with" }`, how it is opened, `sign_in` where a `POST` to the URL
-//! `sign_in` signs in and `handed` where the answer that refuses a request
-//! hands it in the header `header`, the header it rides in, or `null`
-//! where it rides in cookies, and the status that refuses it, or `null`
-//! for `401` where it is signed in to and `409` where it is handed;
+//! "refused_with", "hosts"? }`, how it is opened, `sign_in` where a `POST`
+//! to the URL `sign_in` signs in and `handed` where the answer that refuses
+//! a request hands it in the header `header`, the header it rides in, or
+//! `null` where it rides in cookies, the status that refuses it, or `null`
+//! for `401` where it is signed in to and `409` where it is handed, and,
+//! where it has them, the hosts its token goes to and is taken from, over
+//! `https` alone, in place of the sign-in's or the first that handed it;
 //! `runs`, the URLs each flow asks for in turn with `GET`; and `answers`,
 //! `{ "status", "headers" }`, which answer the requests sent in the order
 //! they are sent, each of them. `expect` is `{ "ok": { "sent", "runs" }
-//! }`: each request sent, `{ "request", "cookie", "header" }`, its method
-//! and URL, its `Cookie` and the header the session rides in, each `null`
-//! where it carries none, and what each flow came to, `{ "found" }`, the
+//! }`: each request sent, `{ "request", "cookie", "header", "misdirected"
+//! }`, its method and URL, its `Cookie` and the header the session rides
+//! in, each `null` where it carries none, and the kind of refusal of a
+//! token it carries where no client sends it, `unlisted` or `plain`, or
+//! `null`, and what each flow came to, `{ "found" }`, the
 //! status each of its URLs was answered with, or `{ "error", "status" }`,
 //! `refused` or `unopened` and the status of the answer that opened no
 //! session.
