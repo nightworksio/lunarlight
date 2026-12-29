@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says};
+use lunarlight_said::Message;
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -150,14 +150,6 @@ pub(crate) const fn kind_artifact() -> Message<'static> {
 /// The key may be of a kind that is not checked here.
 pub(crate) const fn kind_unverifiable() -> Message<'static> {
     Message::plain("sigstore.kind.unverifiable", "the signature could not be checked")
-}
-
-/// What is one of the messages under `kind`. The reason is a message of its own, which says why a certificate or a key was refused.
-pub(crate) fn because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("sigstore.because", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
 }
 
 /// It is said where the signature of a program or a file is not taken.

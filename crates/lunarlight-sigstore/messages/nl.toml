@@ -143,11 +143,6 @@ message = "de handtekening kon niet worden gecontroleerd"
 state = "reviewed"
 source = "39958bd8b4a2dcf6"
 
-[because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [explained.untrusted]
 message = "Wat is ondertekend, is niet te vertrouwen."
 state = "reviewed"
