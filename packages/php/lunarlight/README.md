@@ -20,7 +20,7 @@ They are `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`,
 `json`, `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`,
 `crypto`, `crawl`, `jsonld`, `trace`, `http`, `ident`, `merge`, `prose`,
 `cloudevents`, `cassette`, `doctor`, `codeowners`, `ical`, `config`, `ci`,
-`token` and `webpush`.
+`token`, `toml` and `webpush`.
 
 A component too large for one file, or with a part a build may leave out,
 has a file for each of its parts, `<component>-<part>.stub.php`:

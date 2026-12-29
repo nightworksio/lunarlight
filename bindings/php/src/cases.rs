@@ -58,6 +58,7 @@ use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
     feature = "ip",
     feature = "schedule",
     feature = "secret",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -80,6 +81,7 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     feature = "ical",
     feature = "schedule",
     feature = "secret",
+    feature = "toml",
     feature = "yaml"
 ))]
 /// Registers the enum `T`, with its cases and no method: an enum whose

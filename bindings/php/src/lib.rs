@@ -70,6 +70,8 @@
 //!   state a reconnection resumes from;
 //! - `token`: short signed tokens for a purpose, with an expiry, tokens kept
 //!   as their hash, one-time codes, and the codes of an authenticator app;
+//! - `toml`: a TOML file read within bounds, and edited a value at a time
+//!   with every other byte of it as it was;
 //! - `units`: sizes in bytes in decimal and binary units, and lengths of
 //!   time and rates in words, each unit by its own symbol;
 //! - `yaml`: YAML a stranger wrote, read within bounds into the values the
@@ -160,6 +162,7 @@ mod bridged;
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -209,6 +212,7 @@ mod egress;
     feature = "secret",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -223,6 +227,7 @@ mod entries;
     feature = "ip",
     feature = "schedule",
     feature = "secret",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
@@ -255,6 +260,7 @@ mod explanation;
     feature = "shown",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -336,7 +342,7 @@ mod socket;
 mod sse;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(feature = "config")]
+#[cfg(any(feature = "config", feature = "toml"))]
 mod steps;
 #[cfg(any(
     feature = "backoff",
@@ -356,6 +362,7 @@ mod steps;
     feature = "secret",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -372,6 +379,8 @@ mod thrown;
 mod time;
 #[cfg(feature = "token")]
 mod token;
+#[cfg(feature = "toml")]
+mod toml;
 #[cfg(feature = "trace")]
 mod trace;
 #[cfg(feature = "units")]

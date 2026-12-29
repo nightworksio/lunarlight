@@ -48,6 +48,7 @@ use crate::property;
     feature = "secret",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
@@ -74,6 +75,7 @@ mod unmade;
     feature = "secret",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
@@ -85,6 +87,7 @@ pub(crate) use unmade::made_by_factories;
     feature = "ical",
     feature = "schedule",
     feature = "token",
+    feature = "toml",
     feature = "webpush"
 ))]
 pub(crate) use unmade::never_made;
@@ -101,6 +104,7 @@ pub(crate) use unmade::never_made;
             feature = "config",
             feature = "ical",
             feature = "token",
+            feature = "toml",
             feature = "webpush"
         )
     )
@@ -155,6 +159,7 @@ impl<T: RegisteredClass> Made<T> {
     feature = "secret",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"

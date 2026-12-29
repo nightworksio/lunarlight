@@ -172,6 +172,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "secret",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
@@ -200,6 +201,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "schedule",
     feature = "secret",
     feature = "sse",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
@@ -254,6 +256,7 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "redact",
     feature = "schedule",
     feature = "secret",
+    feature = "toml",
     feature = "webhook",
     feature = "yaml"
 ))]
@@ -301,6 +304,7 @@ pub(crate) fn randomizer(
     feature = "shown",
     feature = "sse",
     feature = "statement",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"

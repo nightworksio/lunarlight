@@ -65,6 +65,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::socket::register(module);
     #[cfg(feature = "sse")]
     let module = crate::sse::register(module);
+    #[cfg(feature = "toml")]
+    let module = crate::toml::register(module);
     #[cfg(feature = "units")]
     let module = crate::units::register(module);
     #[cfg(feature = "cloudevents")]
@@ -182,6 +184,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         // `statement`'s `Format` has static methods that name a format.
         #[cfg(feature = "statement")]
         crate::statement::startup,
+        // `toml`'s `ValueKind` and `Spelt` have a case named `Bool`.
+        #[cfg(feature = "toml")]
+        crate::toml::startup,
         #[cfg(feature = "units")]
         crate::units::startup,
         #[cfg(feature = "webhook")]

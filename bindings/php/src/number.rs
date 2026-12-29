@@ -19,6 +19,7 @@
     feature = "secret",
     feature = "shown",
     feature = "sse",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
@@ -43,6 +44,7 @@ use crate::failure;
     feature = "secret",
     feature = "shown",
     feature = "sse",
+    feature = "toml",
     feature = "yaml"
 ))]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
@@ -77,6 +79,7 @@ pub(crate) fn ms(wait: std::time::Duration) -> i64 {
     feature = "secret",
     feature = "shown",
     feature = "sse",
+    feature = "toml",
     feature = "units",
     feature = "yaml"
 ))]
@@ -116,6 +119,7 @@ pub(crate) fn held(given: i64) -> u32 {
     feature = "jsonld",
     feature = "merge",
     feature = "sse",
+    feature = "toml",
     feature = "yaml"
 ))]
 /// `given`, a limit on what is read that PHP set, as the count it is: every

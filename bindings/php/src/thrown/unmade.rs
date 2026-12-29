@@ -34,6 +34,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     feature = "ical",
     feature = "schedule",
     feature = "token",
+    feature = "toml",
     feature = "webpush"
 ))]
 /// What the private constructor of a class whose fields have no default

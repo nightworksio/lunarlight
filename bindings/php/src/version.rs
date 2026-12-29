@@ -87,6 +87,8 @@ const COMPONENTS: &[&str] = &[
     "SSE",
     #[cfg(feature = "statement")]
     "STATEMENT",
+    #[cfg(feature = "toml")]
+    "TOML",
     #[cfg(feature = "trace")]
     "TRACE",
     #[cfg(feature = "units")]

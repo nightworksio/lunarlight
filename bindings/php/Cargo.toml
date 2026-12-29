@@ -57,6 +57,7 @@ lunarlight-shown = { path = "../../crates/lunarlight-shown" }
 lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
+lunarlight-toml = { path = "../../crates/lunarlight-toml" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
@@ -108,7 +109,7 @@ doctest = false
 [features]
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
+values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "toml", "trace", "yaml"]
 engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "token", "webhook", "webpush"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
@@ -254,6 +255,7 @@ problem = [
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-token?/problem",
+  "lunarlight-toml?/problem",
   "lunarlight-webpush?/problem",
   "lunarlight-yaml?/problem",
 ]
@@ -279,6 +281,9 @@ statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 # Tokens signed and checked with aws-lc, under keys of `crypto`, drawn from
 # PHP's random bytes and timed by its clock.
 token = ["dep:lunarlight-token", "dep:lunarlight-clock", "dep:jiff", "crypto"]
+# A TOML file read within its bounds and edited a value at a time, with
+# every other byte as it was.
+toml = ["dep:lunarlight-toml"]
 # Traces, metrics and logs over the bridge, each text through a redactor
 # of `redact`.
 trace = ["lunarlight-bridge/trace", "redact", "dep:jiff", "dep:serde", "dep:serde_json"]
@@ -362,6 +367,7 @@ lunarlight-shown = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
+lunarlight-toml = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }

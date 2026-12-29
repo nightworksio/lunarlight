@@ -47,6 +47,7 @@ use Lunarlight\Statement;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Sending;
 use Lunarlight\Token;
+use Lunarlight\Toml;
 use Lunarlight\Units\Duration;
 use Lunarlight\Units\Rate as TimeRate;
 use Lunarlight\Units\Size;
@@ -129,6 +130,18 @@ final class NoTraceShowsTest extends TestCase
                     ->kept('sign-in', 'ada', self::SECRET),
             ],
             'an app\'s secret that is no base32' => [static fn(): mixed => Token\Totp::fromBase32(self::SECRET)],
+            'a TOML file that is none' => [static fn(): mixed => Toml\Toml::read('a = "' . self::SECRET)],
+            'a TOML value set where there is none' => [
+                static fn(): mixed => Toml\Toml::read('')->set([self::SECRET], Toml\Value::text(self::SECRET)),
+            ],
+            'a TOML key inserted twice' => [
+                static fn(): mixed => Toml\Toml::read('a = 1')->insert([], 'a', Toml\Value::text(self::SECRET)),
+            ],
+            'a TOML setting a program refuses' => [
+                static function (): void {
+                    throw Toml\TomlError::setting('a = "' . self::SECRET . '"', ['a']);
+                },
+            ],
             'an endpoint that is no URL' => [static fn(): mixed => WebPush\Endpoint::of(self::SECRET)],
             'an endpoint of another scheme' => [
                 static fn(): mixed => WebPush\Endpoint::of('http://push.example.net/' . self::SECRET),

@@ -268,7 +268,7 @@ in [L1 names](l1-names.md), the readers of archives in
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments.
 
-## L1 `lunarlight-toml` (Rust + TS)
+## L1 `lunarlight-toml` (Rust + TS, ext)
 
 - A TOML file another program owns, read and edited a value at a time with every
   other byte as it was. `Toml::read` reads the file's structure as TOML 1.1 has
@@ -311,6 +311,9 @@ in [L1 names](l1-names.md), the readers of archives in
   Behind the `problem` feature it explains itself as a `Problem`.
 - The TypeScript package is pure, and reads, edits, writes and refuses as the
   crate does. Vectors under `vectors/toml/`.
+- PHP's extension carries it under `Lunarlight\Toml\`: a `Toml` edited in
+  place, a `Value` built and read back, and a `TomlError` whose key path is
+  behind `path()`, as the crate's is.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments, the path of a setting private.
 

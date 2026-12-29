@@ -9,7 +9,7 @@ never what.
 |---|---|---|---|---|
 | [`json`](#json) | JSON read with spans, edited in place, canonical, JSON Pointer, JSON-RPC | yes | yes | yes |
 | [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
-| [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | | yes |
+| [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | yes | yes |
 | [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | yes | yes |
@@ -125,6 +125,16 @@ assert_eq!(
 const file = Toml.read(FILE);
 file.set(['title'], Value.text('abc'));
 expect(file.span(['title'])).toEqual({ start: 8, end: 13 });
+```
+
+In PHP the extension edits it under `Lunarlight\Toml\`:
+
+<!-- from: bindings/php/tests/TomlClassesTest.php -->
+
+```php
+$file = Toml::read(self::FILE);
+$file->set(['server', 'port'], Value::integer(81));
+$file->put(['server', 'host'], Value::text('h'));
 ```
 
 See the [crate README](../../crates/lunarlight-toml/README.md),

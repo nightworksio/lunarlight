@@ -145,10 +145,10 @@ Not now, with what would change that:
       beside the others, and Windows has none. NativePHP is not served.
 
       In the tree: all of that, the suite as a cargo test, its coverage
-      and mutants held on every change, and `webpush`'s classes. Left: the
-      classes of `activitypub`, `forge`, `gateway`, `mail`, `oauth` and
-      `toml`, each a part of its own, in the order PHP applications ask for
-      them.
+      and mutants held on every change, and the classes of `webpush` and
+      `toml`. Left: the classes of `activitypub`, `forge`, `gateway`,
+      `mail` and `oauth`, each a part of its own, in the order PHP
+      applications ask for them.
 
 - [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package

@@ -1836,6 +1836,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-token",
+ "lunarlight-toml",
  "lunarlight-units",
  "lunarlight-webpush",
  "lunarlight-yaml",

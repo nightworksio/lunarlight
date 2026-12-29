@@ -27,6 +27,7 @@ use ext_php_rs::zend::ClassEntry;
     feature = "schedule",
     feature = "secret",
     feature = "sse",
+    feature = "toml",
     feature = "units",
     feature = "webhook",
     feature = "yaml"
