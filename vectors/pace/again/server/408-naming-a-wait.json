@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/server/408-naming-a-wait",
+  "input": {
+    "sent": 1,
+    "answer": {
+      "status": 408,
+      "headers": [
+        [
+          "Retry-After",
+          "5"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000
+    }
+  }
+}
