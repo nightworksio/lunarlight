@@ -535,6 +535,9 @@ fn past_the_most_firings_the_first_are_answered_and_it_says_so() {
     assert_eq!(alarms.fired().len(), MOST_FIRINGS);
     assert!(alarms.cut_short());
     assert_eq!(alarms.fired().last().unwrap().repeat(), 9_999);
+    // One past the most found, no more is worked out: the alarm of the one
+    // time, and each repeat up to one past the most.
+    assert_eq!(alarms.tried, MOST_FIRINGS + 2);
     let exactly = alarmed(
         "DTSTART:20261224T090000Z",
         &[
@@ -593,4 +596,105 @@ fn a_repeat_past_the_last_instant_is_never_reached() {
     let (fired, cut_short) = fired_at(&calendar, "9999-11-01T00:00:00Z", "9999-12-30T22:00:00Z");
     assert_eq!(fired, ["9999-12-01T00:00:00Z"]);
     assert!(!cut_short);
+}
+
+#[test]
+fn every_firing_of_an_alarm_shares_it() {
+    let description = format!("DESCRIPTION:{}", "d".repeat(100_000));
+    let calendar = alarmed(
+        "DTSTART:20260101T090000Z\r\nRRULE:FREQ=DAILY",
+        &["ACTION:DISPLAY", "TRIGGER:-PT15M", description.as_str()],
+    );
+    let alarms = calendar
+        .alarms(
+            &Window::new(at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z")),
+            |_| None,
+        )
+        .unwrap();
+    assert_eq!(alarms.fired().len(), 365);
+    // One alarm of 100,000 bytes is held for the 365, and nothing else
+    // holds it.
+    let first = &alarms.fired()[0].alarm;
+    assert!(
+        alarms
+            .fired()
+            .iter()
+            .all(|firing| Arc::ptr_eq(&firing.alarm, first))
+    );
+    assert_eq!(Arc::strong_count(first), 365);
+}
+
+/// An event on the 1st of January 2026 with `before` alarms a day before
+/// it, which fire before the window; a daily event from the 2nd with an
+/// alarm 5,000 days before each time and `more` alarms at each time; and an
+/// event with an alarm at noon on the 1st.
+fn many_alarms(before: usize, more: usize) -> Calendar {
+    let mut lines = vec!["BEGIN:VEVENT", "UID:c", "DTSTART:20260101T000000Z"];
+    for _ in 0..before {
+        lines.extend(["BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:-P1D", "END:VALARM"]);
+    }
+    lines.extend([
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20260102T000000Z",
+        "RRULE:FREQ=DAILY",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER:-P5000D",
+        "END:VALARM",
+    ]);
+    for _ in 0..more {
+        lines.extend(["BEGIN:VALARM", "ACTION:AUDIO", "TRIGGER:PT0S", "END:VALARM"]);
+    }
+    lines.extend([
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:b",
+        "DTSTART:20260601T000000Z",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER;VALUE=DATE-TIME:20260101T120000Z",
+        "END:VALARM",
+        "END:VEVENT",
+    ]);
+    calendar(&lines)
+}
+
+#[test]
+fn the_instants_worked_out_for_alarms_are_bounded_in_the_window_or_not() {
+    // The 5,003 times from the 2nd up to 5,003 days on are expanded, and
+    // the one 5,000 days on is the one whose alarm fires on the 1st.
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
+    let some = many_alarms(0, 50).alarms(&window, |_| None).unwrap();
+    let at_once: Vec<String> = some
+        .fired()
+        .iter()
+        .map(|firing| firing.at().to_string())
+        .collect();
+    assert_eq!(at_once, ["2026-01-01T00:00:00Z", "2026-01-01T12:00:00Z"]);
+    assert!(!some.cut_short());
+    // Each time's 51 alarms are two instants each: the first and the one
+    // repeat looked at. The alarm at noon is one.
+    assert_eq!(some.tried, 5_003 * 51 * 2 + 1);
+    // With 101 alarms to each time, the 4,999 times before that one take
+    // more than may be worked out, so it is never reached, nor is noon:
+    // the one past the most stops the times, and noon is asked for alone.
+    let many = many_alarms(0, 100).alarms(&window, |_| None).unwrap();
+    assert_eq!(many.fired(), []);
+    assert!(many.cut_short());
+    assert_eq!(many.tried, MOST_FIRINGS_TRIED + 2);
+    // The tries go in pairs, an alarm and its repeat, so the last that may
+    // be worked out is placed on the one that fires: 99 alarms a day
+    // before the 1st and 4,999 times of 100 alarms take 999,998, and the
+    // alarm of the next time and its repeat are the last two.
+    let last = many_alarms(99, 99).alarms(&window, |_| None).unwrap();
+    let at_last: Vec<String> = last
+        .fired()
+        .iter()
+        .map(|firing| firing.at().to_string())
+        .collect();
+    assert_eq!(at_last, ["2026-01-01T00:00:00Z"]);
+    assert!(last.cut_short());
+    assert_eq!(last.tried, MOST_FIRINGS_TRIED + 2);
 }

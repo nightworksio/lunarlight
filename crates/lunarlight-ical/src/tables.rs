@@ -7,7 +7,10 @@ use serde_json::json;
 
 use crate::days::CYCLE;
 use crate::walk::MOST_TIMES;
-use crate::{Kind, Limits, MOST_FIRINGS, MOST_LINE_OCTETS, MOST_OCCURRENCES, MOST_ZONE_NAME_BYTES};
+use crate::{
+    Kind, Limits, MOST_FIRINGS, MOST_FIRINGS_TRIED, MOST_LINE_OCTETS, MOST_OCCURRENCES,
+    MOST_ZONE_NAME_BYTES,
+};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -43,6 +46,7 @@ fn the_tables_are_the_constants() {
             "MOST_DAYS_EXAMINED": CYCLE,
             "MOST_DEPTH": limits.most_depth(),
             "MOST_FIRINGS": MOST_FIRINGS,
+            "MOST_FIRINGS_TRIED": MOST_FIRINGS_TRIED,
             "MOST_LINE_BYTES": limits.most_line_bytes(),
             "MOST_LINE_OCTETS": MOST_LINE_OCTETS,
             "MOST_OCCURRENCES": MOST_OCCURRENCES,

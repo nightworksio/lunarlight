@@ -118,8 +118,10 @@
 //! expanded in the window widened by the furthest any alarm reaches, and
 //! each firing is then kept where it is in the window. The repeats before
 //! the window are counted past rather than walked, and at most
-//! [`MOST_FIRINGS`] are answered, the first found time by time,
-//! [`Alarms::cut_short`] saying where a bound cut the answer short.
+//! [`MOST_FIRINGS`] are answered, the first found time by time, after at
+//! most [`MOST_FIRINGS_TRIED`] instants worked out, in the window or not,
+//! [`Alarms::cut_short`] saying where a bound cut the answer short. Every
+//! firing shares its alarm, which may be large, rather than copying it.
 //!
 //! # Free and busy
 //!
@@ -233,7 +235,9 @@ mod walk;
 mod write;
 mod zone;
 
-pub use alarm::{Action, Alarm, Alarms, Firing, MOST_FIRINGS, Related, Trigger};
+pub use alarm::{
+    Action, Alarm, Alarms, Firing, MOST_FIRINGS, MOST_FIRINGS_TRIED, Related, Trigger,
+};
 pub use busy::{Busy, BusyPeriod, BusyType};
 pub use calendar::Calendar;
 pub use error::{Error, Kind};

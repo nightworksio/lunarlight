@@ -1,6 +1,7 @@
 //! A `VALARM`: a reminder an event holds, read into its parts and written
 //! from them, and the instants it fires at within a window.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -20,6 +21,17 @@ pub(crate) const ALARM: &str = "VALARM";
 
 /// The most firings one answer lists; past them it is cut short.
 pub const MOST_FIRINGS: usize = 10_000;
+
+/// The most instants one answer works out for its alarms, in the window or
+/// not, before it is cut short: each alarm of each time of its events, and
+/// each repeat of one looked at.
+///
+/// The times expanded are bounded, but each may have as many alarms as the
+/// file has components, and those that fire outside the window are worked
+/// out all the same: ten thousand times of fifty thousand alarms would be
+/// half a billion. A calendar's few alarms to each of its times are a few
+/// tens of thousands at the most.
+pub const MOST_FIRINGS_TRIED: usize = 1_000_000;
 
 /// Three days, in seconds: past the most two offsets of a zone can differ
 /// by, so that a length of days counted on a zone's clock is never further
@@ -391,12 +403,15 @@ impl fmt::Debug for Alarm {
 
 /// An instant an alarm fires at: which alarm of which event, for which time
 /// the event happens, and which of its repeats it is.
+///
+/// Its alarm is shared with every other firing of it, as an alarm may hold
+/// a long text and many attachments and fire thousands of times.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Firing {
     event: Arc<Event>,
     occurrence: Option<Occurrence>,
     index: usize,
-    alarm: Alarm,
+    alarm: Arc<Alarm>,
     repeat: u32,
     at: Timestamp,
 }
@@ -424,7 +439,7 @@ impl Firing {
 
     /// The alarm that fires.
     #[must_use]
-    pub const fn alarm(&self) -> &Alarm {
+    pub fn alarm(&self) -> &Alarm {
         &self.alarm
     }
 
@@ -449,6 +464,10 @@ impl Firing {
 pub struct Alarms {
     fired: Vec<Firing>,
     cut_short: bool,
+    /// How many instants were worked out: the work of the answer, which
+    /// the tests bound.
+    #[cfg(test)]
+    pub(crate) tried: usize,
 }
 
 impl Alarms {
@@ -462,10 +481,10 @@ impl Alarms {
     }
 
     /// Whether a bound of work stopped it: the expansion of the events was
-    /// cut short, or more than [`MOST_FIRINGS`] were found. They are looked
-    /// for time by time, in the order the times start, so those answered
-    /// are the first found. What is answered is right, but there may be
-    /// more.
+    /// cut short, more than [`MOST_FIRINGS`] were found, or
+    /// [`MOST_FIRINGS_TRIED`] instants were worked out. They are looked for
+    /// time by time, in the order the times start, so those answered are
+    /// the first found. What is answered is right, but there may be more.
     #[must_use]
     pub const fn cut_short(&self) -> bool {
         self.cut_short
@@ -510,6 +529,10 @@ fn shifted(zone: &Zone, base: Timestamp, length: Duration, times: i64) -> Option
 struct Found<'a> {
     window: &'a Window,
     fired: Vec<Firing>,
+    /// How many instants were worked out.
+    tried: usize,
+    /// Whether [`MOST_FIRINGS_TRIED`] were, after which none is.
+    spent: bool,
 }
 
 impl Found<'_> {
@@ -519,13 +542,29 @@ impl Found<'_> {
         self.fired.len() > MOST_FIRINGS
     }
 
+    /// Counts one more instant to work out and says whether to: not once
+    /// one past the most have been found, nor past the most that are worked
+    /// out, which cuts the answer short. One asked for past them is counted
+    /// too, so that the count says where the asking stopped.
+    fn tries(&mut self) -> bool {
+        if self.full() {
+            return false;
+        }
+        self.tried = self.tried.saturating_add(1);
+        if self.tried > MOST_FIRINGS_TRIED {
+            self.spent = true;
+            return false;
+        }
+        true
+    }
+
     /// Each time `alarm`, the `index`th of `event`, fires within the
     /// window, from `first` on and every repeat after it, read on `zone`'s
     /// clock; the repeats before the window are counted past, not walked.
     fn repeats(
         &mut self,
         (event, occurrence): (&Arc<Event>, Option<&Occurrence>),
-        (index, alarm): (usize, &Alarm),
+        (index, alarm): (usize, &Arc<Alarm>),
         first: Timestamp,
         zone: &Zone,
     ) {
@@ -551,7 +590,7 @@ impl Found<'_> {
             return;
         };
         for repeat in skipped..=count {
-            if self.full() {
+            if !self.tries() {
                 return;
             }
             let Some(at) = shifted(zone, first, every, i64::from(repeat)) else {
@@ -565,7 +604,7 @@ impl Found<'_> {
                     event: Arc::clone(event),
                     occurrence: occurrence.cloned(),
                     index,
-                    alarm: alarm.clone(),
+                    alarm: Arc::clone(alarm),
                     repeat,
                     at,
                 });
@@ -574,6 +613,20 @@ impl Found<'_> {
                 return;
             }
         }
+    }
+}
+
+/// Each event's alarms, shared, by the event they are of: copied once for
+/// all the times of the event and all their firings.
+#[derive(Default)]
+struct Shared(BTreeMap<*const Event, Vec<Arc<Alarm>>>);
+
+impl Shared {
+    /// The alarms of `event`, shared.
+    fn of(&mut self, event: &Arc<Event>) -> &[Arc<Alarm>] {
+        self.0
+            .entry(Arc::as_ptr(event))
+            .or_insert_with(|| event.alarms().iter().cloned().map(Arc::new).collect())
     }
 }
 
@@ -614,15 +667,21 @@ pub(crate) fn fired(
     let mut found = Found {
         window,
         fired: Vec::new(),
+        tried: 0,
+        spent: false,
     };
+    let mut shared = Shared::default();
     let cancelled = |event: &Event| event.status() == Some(Status::Cancelled);
-    for occurrence in expansion.occurrences() {
+    'times: for occurrence in expansion.occurrences() {
         let event = occurrence.shared();
         if cancelled(event) {
             continue;
         }
-        for (index, alarm) in event.alarms().iter().enumerate() {
+        for (index, alarm) in shared.of(event).iter().enumerate() {
             if let Trigger::Relative { offset, related } = alarm.trigger() {
+                if !found.tries() {
+                    break 'times;
+                }
                 let base = match related {
                     Related::Start => occurrence.starts(),
                     Related::End => occurrence.ends(),
@@ -634,9 +693,12 @@ pub(crate) fn fired(
             }
         }
     }
+    // An alarm at an instant fires from it alone, whatever the times of its
+    // event, so these are as many as the alarms in the file, and only the
+    // repeats each looks at are tried.
     let utc = Zone::Database(TimeZone::UTC);
     for event in events.iter().filter(|event| !cancelled(event)) {
-        for (index, alarm) in event.alarms().iter().enumerate() {
+        for (index, alarm) in shared.of(event).iter().enumerate() {
             if let Trigger::At(at) = alarm.trigger() {
                 found.repeats((event, None), (index, alarm), *at, &utc);
             }
@@ -644,9 +706,14 @@ pub(crate) fn fired(
     }
     let mut fired = found.fired;
     fired.sort_by_key(Firing::at);
-    let cut_short = expansion.cut_short() || fired.len() > MOST_FIRINGS;
+    let cut_short = expansion.cut_short() || fired.len() > MOST_FIRINGS || found.spent;
     fired.truncate(MOST_FIRINGS);
-    Ok(Alarms { fired, cut_short })
+    Ok(Alarms {
+        fired,
+        cut_short,
+        #[cfg(test)]
+        tried: found.tried,
+    })
 }
 
 #[cfg(test)]
