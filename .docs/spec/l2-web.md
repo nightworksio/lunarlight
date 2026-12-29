@@ -309,7 +309,7 @@ The others are in [L2 engines](l2.md),
   browser is killed and its profile removed on every return; a signal
   that ends the command ends it first.
 
-## L2 `lunarlight-activitypub` (Rust + TS)
+## L2 `lunarlight-activitypub` (Rust + TS, ext)
 
 - ActivityPub without a runtime: the documents a server is found and known
   by, read within bounds; what an inbox checks of a delivery before
@@ -368,5 +368,11 @@ The others are in [L2 engines](l2.md),
 - The TypeScript package is pure, and reads JSON, URLs and keys with the
   `json`, `http` and `crypto` packages. Vectors under
   `vectors/activitypub/`.
+- PHP's extension carries it under `Lunarlight\ActivityPub\`, with
+  `WebFinger\` and `NodeInfo\` beneath: a signature checked and made with
+  aws-lc under `crypto`'s keys, at the time the caller's clock tells, each
+  request `http`'s `Request` and each answer its `Response`. A wait is in
+  milliseconds. A `Signed` delivery holds its own copy of what came, so it
+  is verified at the time it was checked.
 - What each refusal says is a message of the crate's catalog, with the
   signature's own as an argument, and `said()` its id with its arguments.

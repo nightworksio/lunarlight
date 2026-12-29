@@ -20,6 +20,7 @@ publish = false
 # the components by their path, and the rest as the main workspace declares
 # them, so the two lockfiles agree on every crate they share.
 [workspace.dependencies]
+lunarlight-activitypub = { path = "../../crates/lunarlight-activitypub" }
 lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
@@ -110,9 +111,15 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "toml", "trace", "yaml"]
-engines = ["ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "token", "webhook", "webpush"]
+engines = ["activitypub", "ci", "codeowners", "config", "crawl", "ical", "jsonld", "messageformat", "prose", "redact", "statement", "token", "webhook", "webpush"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
+# ActivityPub's documents read within bounds, an inbox's checks of a
+# delivery and a delivery signed, each request and answer `http`'s: a
+# signature checked and made with aws-lc under a key of `crypto`, at the
+# time the caller's clock tells; and NodeInfo's metadata written as
+# `lunarlight-json` writes a value.
+activitypub = ["dep:lunarlight-activitypub", "dep:lunarlight-clock", "dep:lunarlight-json", "dep:jiff", "crypto", "http"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
 backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
@@ -235,6 +242,7 @@ problem = [
   "dep:lunarlight-problem",
   "backoff",
   "lunarlight-bridge/explain",
+  "lunarlight-activitypub?/problem",
   "lunarlight-ci?/problem",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
@@ -322,6 +330,7 @@ jiff = { workspace = true, optional = true }
 # The surface every engine is reached through, with the components each
 # feature turns on.
 lunarlight-bridge.workspace = true
+lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }

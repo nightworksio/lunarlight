@@ -11,6 +11,8 @@ use crate::module::{FAILURE, SUCCESS};
 
 /// The components this build carries, by the name in their constant.
 const COMPONENTS: &[&str] = &[
+    #[cfg(feature = "activitypub")]
+    "ACTIVITYPUB",
     #[cfg(feature = "backoff")]
     "BACKOFF",
     #[cfg(feature = "cassette")]

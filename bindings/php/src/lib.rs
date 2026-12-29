@@ -2,6 +2,9 @@
 //!
 //! Each component is behind a feature of its own name (SPEC 2.3):
 //!
+//! - `activitypub`: the documents a server is found and known by, read
+//!   within bounds, what an inbox checks of a delivery, a delivery signed,
+//!   and WebFinger and NodeInfo asked, read and written;
 //! - `backoff`: how long to wait before trying again, a circuit breaker,
 //!   and a token bucket, each a value a store keeps;
 //! - `cassette`: recorded HTTP exchanges, read, scrubbed of every credential,
@@ -131,6 +134,8 @@
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
 
+#[cfg(feature = "activitypub")]
+mod activitypub;
 #[cfg(any(
     feature = "codegen",
     feature = "glob",
@@ -138,7 +143,7 @@
     feature = "secret"
 ))]
 mod asked;
-#[cfg(any(feature = "token", feature = "webpush"))]
+#[cfg(any(feature = "activitypub", feature = "token", feature = "webpush"))]
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;

@@ -88,12 +88,13 @@ discovered, so requiring the package changes no log on its own.
 
 ## What the extension carries
 
-`secret`, `clock`, `redact`, `webhook`, `statement`, `locale`,
-`messageformat`, `json`, `yaml`, `csv`, `cbor`, `problem`, `sse`,
-`schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`,
-`trace`, `ip`, `glob`, `units`, `named`, `shown`, `backoff`, `socket`,
-`merge`, `prose`, `cloudevents`, `cassette`, `doctor`, `codeowners`,
-`ical`, `config`, `ci`, `token`, `toml`, `webpush` and `egress`.
+`secret`, `clock`, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
+`json`, `yaml`, `csv`, `cbor`, `problem`, `sse`, `schedule`, `codegen`,
+`crypto`, `crawl`, `jsonld`, `http`, `ident`, `trace`, `ip`, `glob`, `units`,
+`named`, `shown`, `backoff`, `socket`, `merge`, `prose`, `cloudevents`,
+`cassette`, `doctor`, `codeowners`, `ical`, `config`, `ci`, `token`, `toml`,
+`webpush`, `activitypub` and `egress`. Each [component
+page](../components/README.md) shows its PHP beside its Rust. and `egress`.
 
 Each [component page](../components/README.md) shows its PHP beside its
 Rust.

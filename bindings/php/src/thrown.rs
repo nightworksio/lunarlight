@@ -83,6 +83,7 @@ pub(crate) use unmade::made_by_factories;
 // What reads an object only the extension makes: `schedule`, and `secret`
 // with every component that turns it on.
 #[cfg(any(
+    feature = "activitypub",
     feature = "config",
     feature = "ical",
     feature = "schedule",
@@ -99,6 +100,7 @@ pub(crate) use unmade::never_made;
     all(
         feature = "problem",
         any(
+            feature = "activitypub",
             feature = "ci",
             feature = "codeowners",
             feature = "config",

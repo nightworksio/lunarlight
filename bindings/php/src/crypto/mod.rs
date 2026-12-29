@@ -72,13 +72,13 @@ pub(crate) use cose_key::CoseKey;
 pub(crate) use der::{Der, DerElement, DerReader, Tag, TagClass};
 pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
-#[cfg(any(feature = "token", feature = "webpush"))]
+#[cfg(any(feature = "activitypub", feature = "token", feature = "webpush"))]
 pub(crate) use drawn::drawing_or;
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use jwk_set::{JwkSet, Limits};
-#[cfg(any(feature = "token", feature = "webpush"))]
+#[cfg(any(feature = "activitypub", feature = "token", feature = "webpush"))]
 pub(crate) use jws::at_once;
 pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};

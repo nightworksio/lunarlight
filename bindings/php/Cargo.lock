@@ -1331,6 +1331,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-activitypub"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "lunarlight-signature",
+ "lunarlight-url",
+]
+
+[[package]]
 name = "lunarlight-backoff"
 version = "0.0.0"
 dependencies = [
@@ -1799,6 +1816,7 @@ version = "0.0.0"
 dependencies = [
  "ext-php-rs",
  "jiff",
+ "lunarlight-activitypub",
  "lunarlight-backoff",
  "lunarlight-bridge",
  "lunarlight-cbor",
@@ -1962,6 +1980,22 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-unicode",
+]
+
+[[package]]
+name = "lunarlight-signature"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-said",
+ "lunarlight-secret",
+ "lunarlight-url",
 ]
 
 [[package]]

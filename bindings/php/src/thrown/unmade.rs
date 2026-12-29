@@ -30,6 +30,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
 }
 
 #[cfg(any(
+    feature = "activitypub",
     feature = "config",
     feature = "ical",
     feature = "schedule",

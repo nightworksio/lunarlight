@@ -8,6 +8,7 @@ use jiff::Timestamp;
 use crate::{failure, php};
 
 #[cfg(any(
+    feature = "activitypub",
     feature = "backoff",
     feature = "http",
     feature = "redact",

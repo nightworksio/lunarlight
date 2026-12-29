@@ -11,6 +11,7 @@
 mod beside;
 mod code;
 #[cfg(any(
+    feature = "activitypub",
     feature = "ci",
     feature = "codeowners",
     feature = "config",

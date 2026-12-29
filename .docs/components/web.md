@@ -10,7 +10,7 @@ nothing fetched that the caller did not send.
 | [`crawl`](#crawl) | `robots.txt` as RFC 9309 reads it, and sitemaps | yes | yes | yes |
 | [`jsonld`](#jsonld) | the JSON-LD blocks of a page, as a browser finds them | yes | yes | yes |
 | [`hls`](#hls) | HLS playlists read, with every address resolved | yes | | yes |
-| [`activitypub`](#activitypub) | an inbox's checks, and deliveries and fetches as requests | yes | | yes |
+| [`activitypub`](#activitypub) | an inbox's checks, and deliveries and fetches as requests | yes | yes | yes |
 | [`browser`](#browser) | a browser driven over its WebSocket, and screenshots of marked elements | yes | | yes |
 | [`open`](#open) | a page of this machine, opened in the person's browser | yes | | |
 
@@ -144,9 +144,29 @@ assert!(written.starts_with(
 ```
 
 Sorted is RFC 8785's form, so numbers are written as ECMAScript writes
-them. See the
+them.
+
+In PHP the extension carries it under `Lunarlight\ActivityPub\`. A
+delivery is `http`'s `Request`, for your own client to send, and an inbox
+checks one before it fetches the sender's key:
+
+<!-- from: bindings/php/tests/ActivityPubClassesTest.php -->
+
+```php
+$request = Outbox::delivery(Federated::INBOX, Federated::FOLLOW, new Ids(), 'app/1.0');
+$request = Outbox::sign($request, Federated::KEY_ID, Federated::key());
+$headers = Federated::received($request);
+$signed = (new Inbox('inbox.example'))->check('POST', '/inbox', $headers, $request->payload()->expose());
+$owner = Key::read(Federated::actor(), $signed->keyId);
+self::assertInstanceOf(Owned::class, $owner);
+$verified = $signed->verify($owner);
+```
+
+See the
 [crate README](../../crates/lunarlight-activitypub/README.md),
-[the spec](../spec/l2-web.md) and [`vectors/activitypub`](../../vectors/activitypub).
+[the spec](../spec/l2-web.md), the
+[TypeScript package](../../packages/ts/activitypub/README.md) and
+[`vectors/activitypub`](../../vectors/activitypub).
 
 ## `browser`
 

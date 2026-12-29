@@ -15,6 +15,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .name("lunarlight")
         .startup_function(startup)
         .request_startup_function(crate::fault::request_started);
+    #[cfg(feature = "activitypub")]
+    let module = crate::activitypub::register(module);
     #[cfg(feature = "backoff")]
     let module = crate::backoff::register(module);
     #[cfg(feature = "cassette")]
@@ -128,6 +130,10 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
 fn started(kind: i32, module_number: i32) -> i32 {
     crate::fault::startup();
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
+        // `activitypub`'s `Context` is made as `http`'s enums are, as a case
+        // of it is the default of a parameter.
+        #[cfg(feature = "activitypub")]
+        crate::activitypub::startup,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
         // `cloudevents`' enums are made as `http`'s are.

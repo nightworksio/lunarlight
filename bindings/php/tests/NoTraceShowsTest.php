@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use DateTimeImmutable;
+use Lunarlight\ActivityPub;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
 use Lunarlight\Cassette;
@@ -165,6 +166,14 @@ final class NoTraceShowsTest extends TestCase
                         new Secret('BTBZMqHH6r4Tts7J_aSIgg', 'auth'),
                     ),
                     WebPush\Message::of(str_repeat(self::SECRET, 400), 60),
+                ),
+            ],
+            'a delivery whose signature cannot be read' => [
+                static fn(): mixed => new ActivityPub\Inbox('inbox.example')->check(
+                    'POST',
+                    '/inbox?token=' . self::SECRET,
+                    Http\Headers::received([['Signature', self::SECRET]]),
+                    self::SECRET,
                 ),
             ],
             'a text that is no GTIN' => [static fn(): mixed => Ident\Gtin::read(self::SECRET)],

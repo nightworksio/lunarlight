@@ -771,6 +771,7 @@ final class NothingPrintsTest extends TestCase
             ...CloudEventsPrintsNothingTest::made(),
             ...WebPushPrintsNothingTest::made(),
             ...TomlPrintsNothingTest::made(),
+            ...ActivityPubPrintsNothingTest::made(),
         ]);
         sort($made);
         $registered = array_values(array_filter(
