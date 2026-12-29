@@ -25,6 +25,12 @@ in constant time, and `matches(presented)` whether what a request
 presented, such as a token, is the value, in time that tells neither where
 the two differ nor how long the value is.
 
+A value is a text or bytes. A raw key that is no text, such as a signing
+key a vendor hands as bytes, is held as it is: `Secret(raw)` takes the
+`bytes`, `expose_bytes()` answers them, and `expose()` refuses with a
+`ValueError` that says nothing of them. A text is held as its UTF-8, so
+`Secret(b"abc")` and `Secret("abc")` are the same secret.
+
 A class of your own that is made from a secret, such as a key read from one,
 extends `HoldsSecret`: it is shown as the secret's redaction, is not
 pickled, and lets the secret out only through a method of its own that

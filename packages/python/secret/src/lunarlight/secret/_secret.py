@@ -54,7 +54,7 @@ def instant(moment: datetime) -> datetime:
     return moment
 
 
-def _held(value: str) -> Callable[[], str]:
+def _held(value: bytes) -> Callable[[], bytes]:
     """``value`` held in a function's closure rather than in an attribute,
     so nothing that walks an object's attributes, ``vars``, ``dir`` or
     ``inspect.getmembers``, shows it."""
@@ -106,36 +106,52 @@ class Secret(_Redacted):
     """A secret's value, with the name its configuration gives it where it
     has one, and when it stops being good where it is issued for a time.
 
-    The value leaves through :meth:`expose` and nothing else. Where the
-    code that reads it says which hosts it is for (:meth:`only_to`), it
-    carries them, and :meth:`misdirected` says why a request to any other
-    is not sent.
+    The value is a text or bytes: a raw key, such as a vendor's signing key
+    that is no text, is held as the bytes it is, and a text as its UTF-8. It
+    leaves through :meth:`expose`, as text, and :meth:`expose_bytes`, as
+    bytes, and nothing else. Where the code that reads it says which hosts
+    it is for (:meth:`only_to`), it carries them, and :meth:`misdirected`
+    says why a request to any other is not sent.
 
-    :raises ValueError: where the value holds half of a character, as an
+    :raises ValueError: where a text holds half of a character, as an
         environment variable that is no UTF-8 reads in Python. No engine is
         handed such a text, and Python's own error of it carries all of it.
+        A key that is no text is handed as ``bytes``.
     """
 
-    __slots__ = ("_bound", "_expires", "_name", "_value")
+    __slots__ = ("_bound", "_expires", "_name", "_text", "_value")
 
     _bound: Bound | None
     _expires: datetime | None
     _name: str | None
-    _value: Callable[[], str]
+    _text: bool
+    _value: Callable[[], bytes]
 
-    def __init__(self, value: str, name: str | None = None) -> None:
+    def __init__(self, value: str | bytes, name: str | None = None) -> None:
         # The value is let go of before each refusal, so the frame a reporter
         # shows the locals of holds nothing of it.
-        if not isinstance(value, str):
+        if not isinstance(value, str | bytes):
             del value
-            raise TypeError("a secret's value is a str")
+            raise TypeError("a secret's value is a str or bytes")
         if name is not None and not isinstance(name, str):
             del value
             raise TypeError("a secret's name is a str")
-        if whole(value) != value:
-            del value
-            raise ValueError("a secret's value holds half of a character, which is no text in UTF-8")
-        object.__setattr__(self, "_value", _held(value))
+        if isinstance(value, str):
+            if whole(value) != value:
+                del value
+                raise ValueError("a secret's value holds half of a character, which is no text in UTF-8")
+            object.__setattr__(self, "_value", _held(value.encode()))
+            object.__setattr__(self, "_text", True)
+        else:
+            # Whether the bytes are a text is asked once, here, so that
+            # nothing after it decodes a value only to learn that it is none.
+            try:
+                value.decode()
+            except UnicodeDecodeError:
+                object.__setattr__(self, "_text", False)
+            else:
+                object.__setattr__(self, "_text", True)
+            object.__setattr__(self, "_value", _held(bytes(value)))
         object.__setattr__(self, "_name", name)
         object.__setattr__(self, "_expires", None)
         object.__setattr__(self, "_bound", None)
@@ -150,12 +166,12 @@ class Secret(_Redacted):
         raise AttributeError("a Secret is not changed")
 
     @classmethod
-    def of(cls, value: str) -> Secret:
+    def of(cls, value: str | bytes) -> Secret:
         """A secret with no name."""
         return cls(value)
 
     @classmethod
-    def named(cls, name: str, value: str) -> Secret:
+    def named(cls, name: str, value: str | bytes) -> Secret:
         """The secret ``name``, whose value is ``value``."""
         return cls(value, name)
 
@@ -215,7 +231,7 @@ class Secret(_Redacted):
         bound to none may be sent anywhere."""
         return self._bound
 
-    def derived(self, value: str) -> Secret:
+    def derived(self, value: str | bytes) -> Secret:
         """A secret whose value is ``value``, made from this one: its
         encoding, a signature made with it or the text it is written into.
         It keeps this secret's name, so whatever shows the value names the
@@ -258,7 +274,19 @@ class Secret(_Redacted):
         return self._expires is not None and at >= self._expires
 
     def expose(self) -> str:
-        """The value, for the code that sends it and nothing else."""
+        """The value as text, for the code that sends it and nothing else.
+
+        :raises ValueError: where the value is bytes that are no text in
+            UTF-8, which :meth:`expose_bytes` answers. The error says nothing
+            of them.
+        """
+        if not self._text:
+            raise ValueError("a secret's value is no text in UTF-8: expose_bytes() answers it")
+        return self._value().decode()
+
+    def expose_bytes(self) -> bytes:
+        """The value as bytes, a text's as its UTF-8, for the code that sends
+        it and nothing else: what a key that is no text is read by."""
         return self._value()
 
     def redacted(self) -> str:
@@ -272,14 +300,14 @@ class Secret(_Redacted):
         whatever the first difference, so the time taken tells neither where
         the two differ nor how long either is."""
         # No frame of Python's own holds a value as the digests are made.
-        mine = hashlib.sha256(self._value().encode()).digest()
-        theirs = hashlib.sha256(other._value().encode()).digest()
+        mine = hashlib.sha256(self._value()).digest()
+        theirs = hashlib.sha256(other._value()).digest()
         same = hmac.compare_digest(mine, theirs)
         return same and self._name == other._name and self._expires == other._expires and self._bound == other._bound
 
     def matches(self, presented: str | bytes) -> bool:
         """Whether ``presented``, such as a token that came with a request,
-        is the value, text compared as its UTF-8. The SHA-256 of each is
+        is the value, a text compared as its UTF-8. The SHA-256 of each is
         compared, every byte whatever the first difference, so the time
         taken tells neither where the two differ nor how long the value is.
 
@@ -288,7 +316,7 @@ class Secret(_Redacted):
         to say."""
         # Half of a character is in no secret, and is compared all the same.
         given = presented.encode(errors="surrogatepass") if isinstance(presented, str) else bytes(presented)
-        return hmac.compare_digest(hashlib.sha256(self._value().encode()).digest(), hashlib.sha256(given).digest())
+        return hmac.compare_digest(hashlib.sha256(self._value()).digest(), hashlib.sha256(given).digest())
 
 
 Segment = str | Secret
@@ -348,7 +376,11 @@ class SecretText(_Redacted):
 
     def expose(self) -> str:
         """The text with every secret's value, for the code that sends it and
-        nothing else."""
+        nothing else.
+
+        :raises ValueError: where a secret of it holds bytes that are no
+            text, as :meth:`Secret.expose` does.
+        """
         return "".join(segment.expose() if isinstance(segment, Secret) else segment for segment in self._segments)
 
     def redacted(self) -> str:
@@ -409,7 +441,7 @@ class SecretText(_Redacted):
         shown, such as an address whose path is a credential too."""
         return self.derived(self.expose())
 
-    def derived(self, value: str) -> Secret:
+    def derived(self, value: str | bytes) -> Secret:
         """A secret whose value is ``value``, made from the whole text, such
         as a URL spelled again. It is held to the hosts every bound secret of
         the text may go to, so what is made from the text goes where the text
@@ -474,7 +506,8 @@ class HoldsSecret(_Redacted):
 def without_secrets(text: str, secrets: Iterable[Secret], stand_in: Callable[[Secret], str]) -> str:
     """``text`` with the value of each of ``secrets`` replaced by what
     ``stand_in`` answers for it, wherever it stands. A secret whose value is
-    empty is passed over.
+    empty is passed over, and so is one whose value is no text, which no
+    text holds.
 
     Where values overlap in the text, two secrets or one secret twice, the
     run they cover together is taken out whole as one stand-in, so no end of
@@ -483,8 +516,8 @@ def without_secrets(text: str, secrets: Iterable[Secret], stand_in: Callable[[Se
     Values that only touch are each taken out on their own. The text is read
     once, and a stand-in is never read again.
     """
-    held = [secret for secret in secrets if secret.expose() != ""]
-    held.sort(key=lambda secret: len(secret.expose().encode()), reverse=True)
+    held = [secret for secret in secrets if secret._text and secret.expose_bytes() != b""]
+    held.sort(key=lambda secret: len(secret.expose_bytes()), reverse=True)
     said: list[str] = []
     # The run being taken out: the place it ends before, or None where there
     # is none, and the place in ``held`` of the secret it is written as.
