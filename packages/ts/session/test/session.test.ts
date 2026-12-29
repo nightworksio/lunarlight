@@ -217,10 +217,14 @@ test('each kind explains itself as the crate does', () => {
         expect(problem.detail).toBe(says(kind));
         expect(problem.detailSaid?.id, kind).toBe(new SessionError(kind).said.id);
         const group = refused(kind) ? 'refused' : 'unmade';
-        expect(problem.detailSaid?.id).toBe(`session.${group}.${kind}`);
+        // Missing random bytes are said as every package says them.
+        const unrandom = kind === 'unrandom';
+        expect(problem.detailSaid?.id).toBe(
+            unrandom ? 'said.refused.unrandom' : `session.${group}.${kind}`,
+        );
         const ids = [problem.said?.what.id, problem.said?.means.id, problem.said?.todo.id];
         expect(ids, kind).toEqual([
-            `session.explained.${kind}.what`,
+            unrandom ? 'said.explained.unrandom' : `session.explained.${kind}.what`,
             `session.explained.${group}`,
             `session.explained.${kind}.todo`,
         ]);
@@ -233,6 +237,6 @@ test('an error is named, and says its kind and what caused it', () => {
     const caused = new SessionError('unrandom', 'Error: no entropy');
     expect(caused.message).toBe(`${says('unrandom')}: Error: no entropy`);
     expect(JSON.stringify(caused.said)).toBe(
-        '{"id":"session.thrown.unrandom","arguments":{"reason":null}}',
+        '{"id":"said.unrandom.thrown","arguments":{"reason":null}}',
     );
 });

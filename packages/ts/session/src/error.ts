@@ -6,7 +6,9 @@ import {
     KindedError,
     type Message,
     type Sentence,
+    explained as saidExplained,
     kindsOf,
+    refused as saidRefused,
     saysOf,
 } from '@nightworksio/lunarlight-said';
 
@@ -25,7 +27,7 @@ const SAID: Readonly<Record<Kind, (because?: string) => Message>> = {
     bad_key: () => messages.unmadeBadKey(),
     bad_origin: () => messages.unmadeBadOrigin(),
     unrandom: (because) =>
-        because === undefined ? messages.unmadeUnrandom() : messages.thrownUnrandom(because),
+        because === undefined ? saidRefused.unrandom() : saidRefused.unrandomThrown(because),
 };
 
 /** Every kind, in the order Rust declares them. */
@@ -37,7 +39,7 @@ const EXPLAINED: Readonly<Record<Kind, () => readonly [what: Sentence, todo: Sen
     form_token: () => [messages.explainedFormTokenWhat(), messages.explainedFormTokenTodo()],
     bad_key: () => [messages.explainedBadKeyWhat(), messages.explainedBadKeyTodo()],
     bad_origin: () => [messages.explainedBadOriginWhat(), messages.explainedBadOriginTodo()],
-    unrandom: () => [messages.explainedUnrandomWhat(), messages.explainedUnrandomTodo()],
+    unrandom: () => [saidExplained.unrandom(), messages.explainedUnrandomTodo()],
 };
 
 /** What `kind` means, as a sentence without its full stop. */

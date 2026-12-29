@@ -25,18 +25,6 @@ export function unmadeBadOrigin(): said.Message {
     return new said.Message('session.unmade.bad_origin', 'an origin is no URL of https or http with a host');
 }
 
-/** A session's id is made of random bytes, so that nobody can guess it. */
-export function unmadeUnrandom(): said.Message {
-    return new said.Message('session.unmade.unrandom', 'no random bytes could be drawn');
-}
-
-/** The reason is what the source of the random bytes threw, in English. */
-export function thrownUnrandom(reason: string): said.Message {
-    return new said.Message('session.thrown.unrandom', `no random bytes could be drawn: ${reason}`, [
-        said.privately('reason', said.text(reason)),
-    ]);
-}
-
 /** It follows what happened to the request. */
 export function explainedRefused(): said.Sentence {
     return new said.Sentence('session.explained.refused', 'Nothing the request asked for was done.');
@@ -85,11 +73,6 @@ export function explainedBadOriginWhat(): said.Sentence {
 /** What is in backquotes is an example of an origin and stays as it is. */
 export function explainedBadOriginTodo(): said.Sentence {
     return new said.Sentence('session.explained.bad_origin.todo', 'Name each origin as a browser does, such as `https://notes.example`.');
-}
-
-/** A session's id is made of random bytes, so that nobody can guess it. */
-export function explainedUnrandomWhat(): said.Sentence {
-    return new said.Sentence('session.explained.unrandom.what', 'No random bytes could be drawn.');
 }
 
 /** The host is the machine or the platform the application runs on. */
