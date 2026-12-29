@@ -521,3 +521,28 @@ twins and its docs, as a pull request of its own or a stack of them.
       share. A token that may not write is refused after a few requests, as
       `forge` makes a blob before it compares the files, in Rust and
       TypeScript, with vectors. `NoBranch` tells a branch that is not there.
+- [ ] **P9.250 `chat`: more of what a Matrix bot reads and answers.** (agent:
+      `lunarlight-extractor`, M) A press is read from a reply the caller
+      kept, a sync asks for as many of a room's messages as the caller sets,
+      and an answer is of as many messages, each within a most of its own.
+      Slack's response URL takes five whatever is set. Rust, with vectors.
+- [ ] **P9.251 `chat`: a Discord role, and who may view a channel.** (agent:
+      `lunarlight-extractor`, M) A role says what it grants, where it stands,
+      and who may mention and give it; a bot's standing says which roles it
+      may give. A channel's viewers follow from its overwrites, its server's
+      roles and its server's onboarding, and an answer that does not say all
+      of it is refused. Rust, with vectors.
+- [ ] **P9.252 `chat`: what a Matrix room's state says.** (agent:
+      `lunarlight-extractor`, M) Its power levels, with the power its
+      creators have from room version 12 on, its join rules and its history's
+      visibility, each as the specification has it where it was never set.
+      Rust, with vectors.
+- [ ] **P9.253 `chat`: what a Mastodon server allows.** (agent:
+      `lunarlight-extractor`, S) The most characters of a status, what a web
+      address counts as, and whether the account approves its followers.
+      Rust, with vectors.
+- [ ] **P9.254 `glob`: `?` read as itself, and what could still match.**
+      (agent: `lunarlight-extractor`, S) A format whose one wildcard is `*`
+      reads `?` as a character, and a walk passes over a directory that leads
+      to no path a glob matches. Rust, TypeScript and the PHP extension, with
+      vectors.
