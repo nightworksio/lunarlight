@@ -1,0 +1,26 @@
+{
+  "component": "shown",
+  "case": "value/backslash",
+  "input": {
+    "shown": [
+      "\\",
+      "a\\nb",
+      "a\nb",
+      "C:\\work\\acme",
+      "\\u{1b}",
+      "\\\\",
+      "\\x41"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "\\": "\\\\",
+      "a\\nb": "a\\\\nb",
+      "a\nb": "a\\nb",
+      "C:\\work\\acme": "C:\\\\work\\\\acme",
+      "\\u{1b}": "\\\\u{1b}",
+      "\\\\": "\\\\\\\\",
+      "\\x41": "\\\\x41"
+    }
+  }
+}

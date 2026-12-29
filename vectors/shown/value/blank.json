@@ -1,0 +1,32 @@
+{
+  "component": "shown",
+  "case": "value/blank",
+  "input": {
+    "shown": [
+      "grapheme\u034fjoiner",
+      "choseong\u115ffiller",
+      "jungseong\u1160filler",
+      "mongolian\u180bselector",
+      "mongolian\u180fselector",
+      "hangul\u3164filler",
+      "selector\ufe00",
+      "text\ufe0eselector",
+      "halfwidth\uffa0filler",
+      "supplement\udb40\udd00\udb40\uddef"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "grapheme\u034fjoiner": "grapheme\\u{34f}joiner",
+      "choseong\u115ffiller": "choseong\\u{115f}filler",
+      "jungseong\u1160filler": "jungseong\\u{1160}filler",
+      "mongolian\u180bselector": "mongolian\\u{180b}selector",
+      "mongolian\u180fselector": "mongolian\\u{180f}selector",
+      "hangul\u3164filler": "hangul\\u{3164}filler",
+      "selector\ufe00": "selector\\u{fe00}",
+      "text\ufe0eselector": "text\\u{fe0e}selector",
+      "halfwidth\uffa0filler": "halfwidth\\u{ffa0}filler",
+      "supplement\udb40\udd00\udb40\uddef": "supplement\\u{e0100}\\u{e01ef}"
+    }
+  }
+}

@@ -11,7 +11,8 @@
         "\u202egnp.exe",
         "\u001b\u001b",
         "a\nb\nc\nd\ne",
-        "\ufeff\ufeffa"
+        "\ufeff\ufeffa",
+        "a\\b\\c\\d"
       ]
     }
   },
@@ -23,7 +24,8 @@
       "\u202egnp.exe": "\\u{202e}\u2026",
       "\u001b\u001b": "\\u{1b}\u2026",
       "a\nb\nc\nd\ne": "a\\nb\\nc\u2026",
-      "\ufeff\ufeffa": "\\u{feff}\u2026"
+      "\ufeff\ufeffa": "\\u{feff}\u2026",
+      "a\\b\\c\\d": "a\\\\b\\\\c\u2026"
     }
   }
 }
