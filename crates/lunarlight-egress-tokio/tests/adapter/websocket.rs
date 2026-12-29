@@ -175,6 +175,10 @@ async fn a_frame_the_server_may_not_send_closes_with_its_code_and_says_why() {
 #[tokio::test]
 async fn an_acceptance_that_is_no_websocket_s_is_refused_with_why() {
     let wrong_key = |_: &str| accepting("another key", "");
+    let accepted_twice = |key: &str| {
+        let other = derive_accept_key(b"another key");
+        accepting(key, &format!("Sec-WebSocket-Accept: {other}\r\n"))
+    };
     let unoffered = |key: &str| accepting(key, "Sec-WebSocket-Protocol: v3.chat\r\n");
     let none_chosen = |key: &str| accepting(key, "");
     let extended = |key: &str| {
@@ -190,8 +194,12 @@ async fn an_acceptance_that_is_no_websocket_s_is_refused_with_why() {
              Sec-WebSocket-Accept: {accept}\r\n\r\n"
         )
     };
-    let cases: [(Answer, &str); 5] = [
+    let cases: [(Answer, &str); 6] = [
         (Box::new(wrong_key), "did not answer the handshake's key"),
+        (
+            Box::new(accepted_twice),
+            "did not answer the handshake's key",
+        ),
         (
             Box::new(unoffered),
             "chose a sub-protocol that was not offered",

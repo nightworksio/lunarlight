@@ -116,7 +116,10 @@ fn unaccepted(answer: &Head, key: &str, handshake: &Handshake) -> Option<&'stati
     if !upgraded || !connection {
         return Some("it did not upgrade the connection to a WebSocket");
     }
-    if answer.values("sec-websocket-accept").next() != Some(accepted(key).as_str()) {
+    // Exactly one, as two sub-protocols are refused: an answer no server
+    // writes is not read as the first of its fields.
+    let accepts: Vec<&str> = answer.values("sec-websocket-accept").collect();
+    if accepts != [accepted(key).as_str()] {
         return Some("it did not answer the handshake's key");
     }
     let chosen: Vec<&str> = answer.values("sec-websocket-protocol").collect();
