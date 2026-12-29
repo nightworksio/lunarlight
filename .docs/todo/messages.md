@@ -62,9 +62,9 @@ A box is ticked once its batch passes.
     `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar` and
     `gzip` have theirs, and so have `crawl`, `hls`, `jsonld` and
     `exposition`, so every reader's `Refusal` is a message. So have
-    `version`, `re2`, `promql`, `merge` and `sse`, and `ip`, `units`,
-    `textmark` and `cbor`, whose errors `problem` explains. Left are
-    `messageformat`, `cassette`, `facts` and `ci`;
+    `version`, `re2`, `promql`, `merge`, `sse`, `messageformat`, `cassette`,
+    `facts` and `ci`, and `ip`, `units`, `textmark` and `cbor`, whose errors
+    `problem` explains;
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
     `files`, `queue`, `workflow`, `schedule`, `mailer` and `cache` have
     theirs, and so have `egress`, `glob` and `mail`, whose words some of
