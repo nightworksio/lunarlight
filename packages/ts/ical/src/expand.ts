@@ -562,30 +562,42 @@ export function expand(
     const expanding = new Expanding(window, zones);
     // Each override by the `UID` it shares with its event, in the order of the file, and each `UID`
     // of an event that is none, so that each is found at once and not by a pass over every event.
-    const overridesOf = new Map<string | undefined, Override[]>();
-    const masters = new Set<string | undefined>();
+    // An event with no `UID` shares it with none: it overrides nothing and nothing overrides it.
+    const overridesOf = new Map<string, Override[]>();
+    const masters = new Set<string>();
     for (const [component, event] of events) {
+        const uid = event.uid();
         const id = event.recurrenceId();
+        if (uid === undefined) {
+            continue;
+        }
         if (id === undefined) {
-            masters.add(event.uid());
+            masters.add(uid);
         } else {
-            const all = overridesOf.get(event.uid()) ?? [];
+            const all = overridesOf.get(uid) ?? [];
             all.push([component, event, ...id]);
-            overridesOf.set(event.uid(), all);
+            overridesOf.set(uid, all);
         }
     }
     for (const [component, event] of events) {
+        const uid = event.uid();
         const id = event.recurrenceId();
         if (id !== undefined) {
             // An override is answered with the event it overrides, or on its own where the file
             // has no such event.
-            if (!masters.has(event.uid())) {
+            if (uid === undefined || !masters.has(uid)) {
                 expanding.single(component, event, event.start() ?? id[0]);
             }
             continue;
         }
-        // The event itself, which has no `RECURRENCE-ID`, is none of its overrides.
-        expanding.recurring(component, event, overridesOf.get(event.uid()) ?? []);
+        // The event itself, which has no `RECURRENCE-ID`, is none of its overrides. They are
+        // answered once, with the first event of their `UID`, so that a file of many events of one
+        // `UID` costs each override once and answers none twice.
+        const overrides = uid === undefined ? undefined : overridesOf.get(uid);
+        if (uid !== undefined) {
+            overridesOf.delete(uid);
+        }
+        expanding.recurring(component, event, overrides ?? []);
     }
     const found = expanding.kept.occurrences();
     const cutShort = expanding.cutShort || zones.cutShort || found.length > MOST_OCCURRENCES;
