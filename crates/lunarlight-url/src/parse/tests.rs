@@ -107,3 +107,23 @@ fn an_opaque_path_ends_where_its_query_its_fragment_or_the_text_does() {
         assert_eq!(path(input), Ok(Path::Opaque(written.to_owned())), "{input}");
     }
 }
+
+#[test]
+fn each_at_sign_of_a_login_but_the_last_is_written_into_the_password() {
+    let input = format!("http://:{}h/", "@".repeat(4096));
+    let url = parse(&input, None).unwrap();
+    assert_eq!(url.password.expose(), &"%40".repeat(4095));
+    assert_eq!(url.username, "");
+    let url = parse("http://a@b:c@d:e@h/", None).unwrap();
+    assert_eq!(url.username, "a%40b");
+    assert_eq!(url.password.expose(), "c%40d%3Ae");
+}
+
+#[test]
+fn a_password_is_the_url_s_whether_its_host_follows_or_not() {
+    let url = parse("http://u:p@h/", None).unwrap();
+    assert_eq!(url.password.expose(), "p");
+    assert_eq!(parse("http://u:p@/", None), Err(Error::HostMissing));
+    let url = parse("http://h/", None).unwrap();
+    assert_eq!(url.password.expose(), "");
+}
