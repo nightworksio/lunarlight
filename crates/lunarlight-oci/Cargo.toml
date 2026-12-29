@@ -27,6 +27,8 @@ lunarlight-http.workspace = true
 # each struct from an object alone.
 lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # Where a challenge, a page and an upload lead, read as the client that
 # follows them reads a URL, and the origin each is matched by.

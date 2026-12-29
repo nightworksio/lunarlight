@@ -1,8 +1,9 @@
 //! Why a reference, a manifest or a registry's answer was refused.
 
-use std::fmt;
-
 use lunarlight_http::{ServiceAnswer, UnansweredKind};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -136,51 +137,43 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Empty => "it is empty",
-            Self::TooLong => "it is longer than is read",
-            Self::BadRegistry => "the registry is not a host name or an address, with any port",
-            Self::BadRepository => {
-                "the repository is not lower-case names joined by `/`, each of letters and digits parted by `.`, `_`, `__` or dashes"
-            }
-            Self::BadTag => "the tag is not one a registry takes",
-            Self::BadDigest => "the digest is not an algorithm, `:` and its encoded value",
-            Self::UnsupportedAlgorithm => {
-                "the digest is of an algorithm other than SHA-256 and SHA-512, so it cannot be checked"
-            }
-            Self::BadPlatform => "the platform is not `os/architecture` with any variant",
-            Self::BadUrl => "the URL is not the address of a host over HTTP or HTTPS on its own",
-            Self::BadCredentials => {
-                "the username holds a `:`, or the username or the password a control character, which HTTP Basic cannot carry"
-            }
-            Self::Malformed => "the registry's answer is not the JSON it should be",
-            Self::UnknownMediaType => "the manifest is of a media type that is not read",
-            Self::WrongForm => "the manifest is an index where an image was asked for, or an image where an index was",
-            Self::NoPlatform => "the index lists no image for the platform",
-            Self::WrongDigest => "the content's digest is not the one it was asked for by",
-            Self::WrongSize => "the content is not as long as its descriptor says",
-            Self::TooMany => "the registry lists more tags or repositories than are read",
-            Self::Repeated => "the registry's listing names a tag or a repository twice",
-            Self::Elsewhere => "the registry leads to another origin than its own",
-            Self::NoLocation => "the registry began an upload without saying where to send it",
-            Self::Redirected => "the blob was redirected to an origin the registry was not given",
-            Self::BadLink => "the listing's links are not written as RFC 8288 says",
-            Self::Unauthorized => {
-                "the credential was refused, or is asked for in a way this does not answer"
-            }
-            Self::NoCredentials => "the registry asks for credentials by HTTP Basic, and none were given",
-            Self::UntrustedRealm => {
-                "the registry sends its tokens from an origin that is neither its own nor one it was given"
-            }
-            Self::BadChallenge => "the registry's challenge cannot be read",
-            Self::NoToken => "the token service answered without a token",
-            Self::Answered => "the registry answered with a status that is no answer to what was asked",
-            Self::Unanswered(_) => "nothing answered",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::kind_empty(),
+            Self::TooLong => messages::kind_too_long(),
+            Self::BadRegistry => messages::kind_bad_registry(),
+            Self::BadRepository => messages::kind_bad_repository(),
+            Self::BadTag => messages::kind_bad_tag(),
+            Self::BadDigest => messages::kind_bad_digest(),
+            Self::UnsupportedAlgorithm => messages::kind_unsupported_algorithm(),
+            Self::BadPlatform => messages::kind_bad_platform(),
+            Self::BadUrl => messages::kind_bad_url(),
+            Self::BadCredentials => messages::kind_bad_credentials(),
+            Self::Malformed => messages::kind_malformed(),
+            Self::UnknownMediaType => messages::kind_unknown_media_type(),
+            Self::WrongForm => messages::kind_wrong_form(),
+            Self::NoPlatform => messages::kind_no_platform(),
+            Self::WrongDigest => messages::kind_wrong_digest(),
+            Self::WrongSize => messages::kind_wrong_size(),
+            Self::TooMany => messages::kind_too_many(),
+            Self::Repeated => messages::kind_repeated(),
+            Self::Elsewhere => messages::kind_elsewhere(),
+            Self::NoLocation => messages::kind_no_location(),
+            Self::Redirected => messages::kind_redirected(),
+            Self::BadLink => messages::kind_bad_link(),
+            Self::Unauthorized => messages::kind_unauthorized(),
+            Self::NoCredentials => messages::kind_no_credentials(),
+            Self::UntrustedRealm => messages::kind_untrusted_realm(),
+            Self::BadChallenge => messages::kind_bad_challenge(),
+            Self::NoToken => messages::kind_no_token(),
+            Self::Answered => messages::kind_answered(),
+            Self::Unanswered(_) => messages::kind_unanswered(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why something was refused, with the status the registry answered and
 /// the origin it led to, where either is part of the reason.
@@ -253,20 +246,22 @@ impl Error {
     }
 }
 
-/// The reason, then the most bytes read of a body too long, the status and
-/// the origin where there are any.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.answered.fmt_after(&self.kind, f)?;
+impl Error {
+    /// The reason, then the most bytes read of a body too long, the status
+    /// and the origin where there are any.
+    fn message(&self) -> Message<'static> {
+        let said = self.answered.around(&self.kind);
         if self.answered.unanswered_by().is_some() {
-            return Ok(());
+            return said;
         }
-        if let Some(origin) = &self.origin {
-            write!(f, " at {origin}")?;
+        match &self.origin {
+            Some(origin) => messages::part_origin(&said, origin).into_owned(),
+            None => said,
         }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     /// The registry's, or its token service's.
@@ -290,6 +285,7 @@ impl std::error::Error for Error {}
 mod tests {
     use super::*;
     use lunarlight_http::HttpError;
+    use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
     #[test]
@@ -334,6 +330,7 @@ mod tests {
                 sentences.insert(kind.to_string()),
                 "{name} says what another says"
             );
+            assert_eq!(error.said().id(), format!("oci.kind.{name}"));
         }
     }
 
@@ -358,6 +355,8 @@ mod tests {
                 .to_string()
                 .ends_with(" (401) at https://auth.example")
         );
+        assert_eq!(error.said().id(), "oci.part.origin");
+        assert!(!error.said().json().contains("auth.example"));
         assert_eq!(Error::new(Kind::Empty).to_string(), "it is empty");
     }
 
@@ -372,6 +371,7 @@ mod tests {
         );
         assert_eq!(error.unanswered_by(), Some(&http));
         assert_eq!(error.to_string(), format!("nothing answered: {http}"));
+        assert_eq!(error.said().id(), "http.answer.unanswered");
         assert_eq!(Error::from(http.clone()).unanswered_by(), Some(&http));
         assert_eq!(Error::new(Kind::Empty).unanswered_by(), None);
     }
