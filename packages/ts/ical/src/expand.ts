@@ -9,10 +9,13 @@ import { EVENT, Event, type Range, type Rdate } from './event.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
 import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
-import { DAY, walk } from './walk.ts';
+import { Budget, DAY, search, walk } from './walk.ts';
 import { UTC, type Zone, Zones, database } from './zone.ts';
 
-/** The most occurrences one expansion answers; past them it is cut short. */
+/**
+ * The most occurrences one expansion answers; past them it is cut short. Those answered are the
+ * earliest, and an expansion holds no more than one past them at once.
+ */
 export const MOST_OCCURRENCES = 10_000;
 
 /**
@@ -154,12 +157,54 @@ type Future = readonly [number, number, Length, Frame, Event];
 /** An override of a recurring event: its component, the event it is, the time it replaces, and which times from there. */
 type Override = readonly [Component, Event, When, Range];
 
+/**
+ * The earliest occurrences found, at most one past {@link MOST_OCCURRENCES}, by the instant each
+ * starts and then the order each was found in, which is the order of those that start at once.
+ */
+class Earliest {
+    readonly #held: [number, Occurrence][] = [];
+
+    /** How many are held. */
+    get size(): number {
+        return this.#held.length;
+    }
+
+    /** The instant the latest held starts at. */
+    latest(): number | undefined {
+        return this.#held.at(-1)?.[0];
+    }
+
+    /**
+     * Holds `occurrence`, starting at `start`, after every one held that starts at or before it, and
+     * lets the latest go where that is more than one past the most.
+     */
+    offer(start: number, occurrence: Occurrence): void {
+        const held = this.#held;
+        held.splice(
+            search(held.length, (place) => Number(held[place]?.[0]) <= start),
+            0,
+            [start, occurrence],
+        );
+        if (held.length > MOST_OCCURRENCES + 1) {
+            held.pop();
+        }
+    }
+
+    /** Every one held, earliest first. */
+    occurrences(): Occurrence[] {
+        return this.#held.map(([, occurrence]) => occurrence);
+    }
+}
+
 /** An expansion under way. */
 class Expanding {
     readonly #window: Window;
     readonly #zones: Zones;
     readonly #floating: Zone;
-    readonly found: [number, number, Occurrence][] = [];
+    /** What the walks of the expansion, its zones' among them, may still do. */
+    readonly #budget = new Budget();
+    /** The earliest occurrences found, at most one past the most answered. */
+    readonly kept = new Earliest();
     cutShort = false;
 
     constructor(window: Window, zones: Zones) {
@@ -170,7 +215,7 @@ class Expanding {
 
     /** The zone `name` names, refused on the line of `component` that names it. */
     #zone(component: Component, name: string): Zone {
-        const zone = this.#zones.get(name);
+        const zone = this.#zones.get(name, this.#budget);
         if (zone === undefined) {
             const line = component
                 .properties()
@@ -263,11 +308,19 @@ class Expanding {
         return [starts, ends, new Occurrence(event, both, [starts, ends], id, frame.zone)];
     }
 
-    /** Answers `occurrence` where it is in the window. */
+    /** Answers `occurrence` where it is in the window and among the earliest found. */
     keep(occurrence: [number, number, Occurrence] | undefined): void {
         if (occurrence !== undefined && this.#window.holds(occurrence[0], occurrence[1])) {
-            this.found.push(occurrence);
+            this.kept.offer(occurrence[0], occurrence[2]);
         }
+    }
+
+    /**
+     * The instant the latest occurrence held starts at, once one past the most answered are held:
+     * one found later is not answered, so no walk need go past it.
+     */
+    #latestHeld(): number | undefined {
+        return this.kept.size > MOST_OCCURRENCES ? this.kept.latest() : undefined;
     }
 
     /**
@@ -292,8 +345,8 @@ class Expanding {
      * Answers each override, and says the times those of one time replace, and the overrides of this
      * and the future, which replace theirs and move the later ones.
      */
-    #overrides(overrides: readonly Override[], frame: Frame): [number[], Future[]] {
-        const replaced: number[] = [];
+    #overrides(overrides: readonly Override[], frame: Frame): [Set<number>, Future[]] {
+        const replaced = new Set<number>();
         const futures: Future[] = [];
         for (const [component, each, id, range] of overrides) {
             const at = this.place(component, id, frame);
@@ -302,7 +355,7 @@ class Expanding {
             }
             const start = each.start() ?? id;
             if (range !== 'THISANDFUTURE') {
-                replaced.push(at);
+                replaced.add(at);
             } else {
                 const own = this.frame(component, start);
                 const starts = this.place(component, start, own);
@@ -335,6 +388,7 @@ class Expanding {
         const frame = this.frame(component, start);
         const length = this.length(component, event, frame);
         const [replaced, futures] = this.#overrides(overrides, frame);
+        // The sort is stable: overrides of one time stay in the order of the file.
         futures.sort((a, b) => a[0] - b[0]);
         const lasts = Math.max(longest(length), ...futures.map((future) => longest(future[2])));
         const later = Math.max(0, ...futures.map((future) => future[1]));
@@ -342,27 +396,41 @@ class Expanding {
         // A time matters where it starts before the window ends and ends after it starts: it starts
         // at an instant from the window's start less the longest a time lasts and the furthest an
         // override moves one later, to the last whole second before the window's end less the
-        // furthest one moves one earlier. On the wall clock it is walked on, that is from the
-        // earliest with the least offset near it to the latest with the greatest.
+        // furthest one moves one earlier. Where one past the most answered are held already, one
+        // that starts after the latest of them is not answered, so it ends there instead. On the
+        // wall clock it is walked on, that is from the earliest with the least offset near it to
+        // the latest with the greatest.
         const earliest = asSecond(this.#window.from) - lasts - later;
-        const latest = secondBefore(this.#window.until) - earlier;
+        const beforeEnd = secondBefore(this.#window.until);
+        const latestHeld = this.#latestHeld();
+        const latest =
+            (latestHeld === undefined ? beforeEnd : Math.min(beforeEnd, latestHeld)) - earlier;
         const ends = {
             from: earliest + frame.zone.offsets(earliest)[0],
             last: latest + frame.zone.offsets(latest)[1],
         };
         const times = this.#times(component, event, start, frame, ends);
-        const excluded = new Set(
-            event.exdates().map((exdate) => this.place(component, exdate, frame)),
-        );
+        const excluded = new Set<number | undefined>();
+        for (const exdate of event.exdates()) {
+            // Each is a step. Past what the expansion may take, a time it excludes would be
+            // answered, so none of this recurrence is.
+            if (!this.#budget.takes(1)) {
+                this.cutShort = true;
+                return;
+            }
+            excluded.add(this.place(component, exdate, frame));
+        }
         times.sort((a, b) => a[0] - b[0]);
         // The first has none before it, and is kept.
         for (const [at, own] of times.filter((each, index) => times[index - 1]?.[0] !== each[0])) {
-            if (excluded.has(at) || replaced.includes(at)) {
+            if (excluded.has(at) || replaced.has(at)) {
                 continue;
             }
             // The last override of this and the future at or before the time moves it, and the
-            // time it names is answered by the override itself.
-            const mover = futures.findLast((future) => future[0] <= at);
+            // time it names is answered by the override itself: found by halves, as a file may
+            // hold tens of thousands.
+            const mover =
+                futures[search(futures.length, (place) => Number(futures[place]?.[0]) <= at) - 1];
             if (mover?.[0] === at) {
                 continue;
             }
@@ -402,6 +470,12 @@ class Expanding {
             }
         }
         for (const rdate of event.rdates()) {
+            // Each is a time named, as a rule's are: past what the expansion may name, the rest
+            // are not.
+            if (!this.#budget.names()) {
+                this.cutShort = true;
+                break;
+            }
             const at = this.place(component, rdate instanceof When ? rdate : rdate.start, frame);
             if (at !== undefined) {
                 times.push([at, this.#own(component, rdate, at, frame)]);
@@ -447,7 +521,7 @@ class Expanding {
                 ? Math.floor(wall / DAY) > Math.floor(untilWall / DAY)
                 : wall > untilWall;
         };
-        const walked = walk(rule, start, { ...ends, pastUntil });
+        const walked = walk(rule, start, { ...ends, pastUntil }, this.#budget);
         this.cutShort ||= walked.cutShort;
         return walked.times;
     }
@@ -471,30 +545,34 @@ export function expand(
     const earliest = Math.min(byDays(window.from), ...starts) - 2;
     const zones = new Zones(calendar, lookup, earliest, byDays(window.until) + 3);
     const expanding = new Expanding(window, zones);
-    events.forEach(([component, event]) => {
+    // Each override by the `UID` it shares with its event, in the order of the file, and each `UID`
+    // of an event that is none, so that each is found at once and not by a pass over every event.
+    const overridesOf = new Map<string | undefined, Override[]>();
+    const masters = new Set<string | undefined>();
+    for (const [component, event] of events) {
+        const id = event.recurrenceId();
+        if (id === undefined) {
+            masters.add(event.uid());
+        } else {
+            const all = overridesOf.get(event.uid()) ?? [];
+            all.push([component, event, ...id]);
+            overridesOf.set(event.uid(), all);
+        }
+    }
+    for (const [component, event] of events) {
         const id = event.recurrenceId();
         if (id !== undefined) {
             // An override is answered with the event it overrides, or on its own where the file
             // has no such event.
-            const master = events.some(
-                ([, each]) => each.recurrenceId() === undefined && each.uid() === event.uid(),
-            );
-            if (!master) {
+            if (!masters.has(event.uid())) {
                 expanding.single(component, event, event.start() ?? id[0]);
             }
-            return;
+            continue;
         }
         // The event itself, which has no `RECURRENCE-ID`, is none of its overrides.
-        const overrides = events.flatMap(([each, override]): Override[] => {
-            const id = override.recurrenceId();
-            return id !== undefined && override.uid() === event.uid()
-                ? [[each, override, ...id]]
-                : [];
-        });
-        expanding.recurring(component, event, overrides);
-    });
-    // The sort is stable: those that start at the same instant stay in the order they were found.
-    const found = expanding.found.toSorted((a, b) => a[0] - b[0]).map((each) => each[2]);
+        expanding.recurring(component, event, overridesOf.get(event.uid()) ?? []);
+    }
+    const found = expanding.kept.occurrences();
     const cutShort = expanding.cutShort || zones.cutShort || found.length > MOST_OCCURRENCES;
     return { occurrences: found.slice(0, MOST_OCCURRENCES), cutShort };
 }

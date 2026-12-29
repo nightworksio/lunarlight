@@ -20,6 +20,14 @@ import { UTC, type Zone } from './zone.ts';
 export const MOST_FIRINGS = 10_000;
 
 /**
+ * The most instants one answer works out for its alarms, in the window or not, before it is cut
+ * short: each alarm of each time of its events, and each repeat of one looked at. Each time may
+ * have as many alarms as the file has components, and those that fire outside the window are
+ * worked out all the same, so ten thousand times of fifty thousand alarms would be half a billion.
+ */
+export const MOST_FIRINGS_TRIED = 1_000_000;
+
+/**
  * Three days, in seconds: past the most two offsets of a zone can differ by, so that a length of
  * days counted on a zone's clock is never further from the same length in seconds.
  */
@@ -64,13 +72,42 @@ function shifted(zone: Zone, base: number, length: Duration, times: number): num
     return held(Number(moved) + length.seconds * scale);
 }
 
-/** The firings found so far, at most one past {@link MOST_FIRINGS}. */
-class Found {
+/**
+ * The firings found so far, at most one past {@link MOST_FIRINGS}: once that many are found, no more
+ * is worked out. The package exports it to its tests alone.
+ */
+export class Found {
     readonly #window: Window;
     readonly fired: [number, Firing][] = [];
+    /** How many instants were asked for: those worked out, and one past the most of them. */
+    #tried = 0;
+    /** Whether {@link MOST_FIRINGS_TRIED} were, after which none is. */
+    spent = false;
 
     constructor(window: Window) {
         this.#window = window;
+    }
+
+    /** How many instants were asked for, so that a test can tell where the asking stopped. */
+    get tried(): number {
+        return this.#tried;
+    }
+
+    /**
+     * Counts one more instant to work out and says whether to: not once one past the most have been
+     * found, nor past the most that are worked out, which cuts the answer short. One asked for past
+     * them is counted too, so that the count says where the asking stopped.
+     */
+    tries(): boolean {
+        if (this.fired.length > MOST_FIRINGS) {
+            return false;
+        }
+        this.#tried += 1;
+        if (this.#tried > MOST_FIRINGS_TRIED) {
+            this.spent = true;
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -87,7 +124,9 @@ class Found {
         const firing = { event, occurrence, alarm, index };
         const repeat = alarm.repeat();
         if (repeat === undefined) {
-            this.#keep(first, { ...firing, repeat: 0 });
+            if (this.tries()) {
+                this.#keep(first, { ...firing, repeat: 0 });
+            }
             return;
         }
         const [count, every] = repeat;
@@ -101,6 +140,9 @@ class Found {
             skipped = every.days === 0 ? Math.ceil(gap / step) : Math.floor((gap - SLACK) / step);
         }
         for (let each = Math.max(skipped, 0); each <= count; each += 1) {
+            if (!this.tries()) {
+                return;
+            }
             const where = this.#keep(shifted(zone, first, every, each), {
                 ...firing,
                 repeat: each,
@@ -114,10 +156,11 @@ class Found {
 
     /**
      * Keeps the firing at `at` where it is in the window, and says where it is: `before` the window,
-     * `in` it, or `past` its end or the most that are kept, which every later one is too.
+     * `in` it, or `past` its end, which every later one is too. It is tried first, so no more than one
+     * past the most are kept.
      */
     #keep(at: number | undefined, firing: Omit<Firing, 'at'>): 'before' | 'in' | 'past' {
-        if (this.fired.length > MOST_FIRINGS || at === undefined) {
+        if (at === undefined) {
             return 'past';
         }
         const nanos = nanosAt(at);
@@ -135,13 +178,15 @@ class Found {
 /**
  * The instants the alarms of the events `calendar` holds fire at within `window`: the events are
  * expanded in the window widened by the furthest any alarm reaches either way, and three days more,
- * and each firing is kept where it is in the window. A cancelled event's alarms do not fire.
+ * and each firing is kept where it is in the window. A cancelled event's alarms do not fire. They
+ * are kept in `found`, which a test gives to read how many instants were asked for.
  */
 export function fired(
     calendar: Component,
     events: readonly Event[],
     window: Window,
     lookup: (name: string) => string | undefined,
+    found: Found = new Found(window),
 ): Alarms {
     let [back, ahead] = [0, 0];
     for (const alarm of events.flatMap((event) => event.alarms())) {
@@ -162,15 +207,17 @@ export function fired(
         window.floating,
     );
     const expansion = expand(calendar, widened, lookup);
-    const found = new Found(window);
-    for (const occurrence of expansion.occurrences) {
+    times: for (const occurrence of expansion.occurrences) {
         const event = occurrence.event;
         if (event.status() === 'CANCELLED') {
             continue;
         }
-        event.alarms().forEach((alarm, index) => {
+        for (const [index, alarm] of event.alarms().entries()) {
             const trigger = alarm.trigger();
             if ('offset' in trigger) {
+                if (!found.tries()) {
+                    break times;
+                }
                 const base = trigger.related === 'END' ? occurrence.ends : occurrence.starts;
                 const zone = occurrence.zone();
                 const first = shifted(zone, base.getTime() / 1000, trigger.offset, 1);
@@ -178,20 +225,22 @@ export function fired(
                     found.repeats(event, occurrence, [index, alarm], first, zone);
                 }
             }
-        });
+        }
     }
+    // An alarm at an instant fires from it alone, whatever the times of its event, so these are as
+    // many as the alarms in the file, and only the repeats each looks at are tried.
     for (const event of events.filter((each) => each.status() !== 'CANCELLED')) {
-        event.alarms().forEach((alarm, index) => {
+        for (const [index, alarm] of event.alarms().entries()) {
             const trigger = alarm.trigger();
             if ('at' in trigger) {
                 found.repeats(event, undefined, [index, alarm], trigger.at.getTime() / 1000, UTC);
             }
-        });
+        }
     }
     // The sort is stable: firings at the same instant stay in the order they were found.
     const all = found.fired.toSorted((a, b) => a[0] - b[0]).map(([, each]) => each);
     return {
         fired: all.slice(0, MOST_FIRINGS),
-        cutShort: expansion.cutShort || all.length > MOST_FIRINGS,
+        cutShort: expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
     };
 }

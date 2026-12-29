@@ -17,6 +17,12 @@
 // time before it is reached. A walk ends once it has named `MOST_TIMES` times, or once the days of
 // the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
 // short.
+//
+// A file holds as many rules as it has properties, so the bounds of one walk are no bound of all of
+// them. The walks of one expansion, its zones' among them, share a `Budget`: times named and steps
+// taken, a step being a day examined or a time of day a rule lays out before its first day. A walk
+// that would spend past what is left is cut short there, and each walk after it at once. An
+// expansion takes a time for each `RDATE` and a step for each `EXDATE` from the same budget.
 
 import {
     civil,
@@ -37,6 +43,53 @@ export const CYCLE: number = ERA;
 
 /** The most times one walk names before it is cut short. */
 export const MOST_TIMES = 10_000;
+
+/**
+ * The most times the walks of one expansion name together: twenty walks' worth. An expansion walks
+ * each rule no further than the latest time it may still answer, so only a file made to spin comes
+ * near it, as twenty thousand rules of every second would name two hundred million.
+ */
+export const MOST_TIMES_OF_AN_EXPANSION = 200_000;
+
+/**
+ * The most steps the walks of one expansion take together, each day examined and each time of day a
+ * rule lays out: as many as 32 walks through a whole 400-year cycle, as a rule of a day there is
+ * none of takes, of which a file may hold tens of thousands.
+ */
+export const MOST_STEPS_OF_AN_EXPANSION: number = CYCLE * 32;
+
+/** What the walks of one expansion may still do together: the times they name, and their steps. */
+export class Budget {
+    times: number;
+    steps: number;
+
+    /** The whole budget of one expansion, or as much as is given. */
+    constructor(
+        times: number = MOST_TIMES_OF_AN_EXPANSION,
+        steps: number = MOST_STEPS_OF_AN_EXPANSION,
+    ) {
+        this.times = times;
+        this.steps = steps;
+    }
+
+    /** Takes one time to name and says so, or, where none is left, says not. */
+    names(): boolean {
+        if (this.times === 0) {
+            return false;
+        }
+        this.times -= 1;
+        return true;
+    }
+
+    /** Takes `steps` and says so, or, where fewer are left, takes none and says not. */
+    takes(steps: number): boolean {
+        if (steps > this.steps) {
+            return false;
+        }
+        this.steps -= steps;
+        return true;
+    }
+}
 
 /** The last day `jiff` holds a wall clock on, from 1970. */
 const LAST_DAY = 2_932_896;
@@ -210,7 +263,7 @@ function taken(positions: readonly number[], all: Placed): Placed {
 }
 
 /** How many of the places from 0 to `length` `before` holds of, it holding of each up to one and none after. */
-function search(length: number, before: (place: number) => boolean): number {
+export function search(length: number, before: (place: number) => boolean): number {
     let [low, high] = [0, length];
     while (low < high) {
         const middle = Math.floor((low + high) / 2);
@@ -229,10 +282,11 @@ function upTo(to: number): number[] {
 }
 
 /**
- * The times `rule` names from `start`, within `ends`. The start is the first time whether the rule
- * names it or not, and counts toward its `COUNT`; it is not among the times answered.
+ * The times `rule` names from `start`, within `ends`, its work taken from `budget`. The start is
+ * the first time whether the rule names it or not, and counts toward its `COUNT`; it is not among
+ * the times answered.
  */
-export function walk(rule: Rule, start: number, ends: Ends): Walked {
+export function walk(rule: Rule, start: number, ends: Ends, budget: Budget): Walked {
     const startDay = Math.floor(start / DAY);
     const filter = new Filter(rule, startDay);
     const walked: Walked = { times: [], cutShort: false, offered: 0 };
@@ -253,19 +307,27 @@ export function walk(rule: Rule, start: number, ends: Ends): Walked {
         if (rule.count !== undefined && counted >= rule.count) {
             return 'done';
         }
-        if (walked.times.length >= MOST_TIMES) {
+        if (walked.times.length >= MOST_TIMES || !budget.names()) {
             return 'cut';
         }
         walked.times.push(seconds);
         counted += 1;
         return 'go';
     };
+    /** Takes a step for each of `count` times of day before they are laid out, or cuts the walk. */
+    const laysOut = (count: number): boolean => {
+        if (budget.takes(count)) {
+            return true;
+        }
+        walked.cutShort = true;
+        return false;
+    };
     /** Whether to stop before a period from `firstDay`, `length` days long. */
     const stops = (firstDay: number, length: number): boolean => {
         if (firstDay * DAY > ends.last) {
             return true;
         }
-        if (examined + length > CYCLE) {
+        if (examined + length > CYCLE || !budget.takes(length)) {
             walked.cutShort = true;
             return true;
         }
@@ -302,12 +364,22 @@ export function walk(rule: Rule, start: number, ends: Ends): Walked {
         return false;
     };
     const from = rule.count === undefined ? ends.from : undefined;
+    const steps = { stops, laysOut };
     if (rule.withinADay()) {
-        withinDays(rule, start, filter, from, stops, offerAll);
+        withinDays(rule, start, filter, from, steps, offerAll);
     } else {
-        periods(rule, start, filter, from, stops, offerAll);
+        periods(rule, start, filter, from, steps, offerAll);
     }
     return walked;
+}
+
+/**
+ * Whether to stop before a period from `firstDay`, `length` days long, and whether the budget lays
+ * out `count` times of day, each step taken where it is.
+ */
+interface Steps {
+    readonly stops: (firstDay: number, length: number) => boolean;
+    readonly laysOut: (count: number) => boolean;
 }
 
 /** The walk of a rule of days, weeks, months or years. */
@@ -316,7 +388,7 @@ function periods(
     start: number,
     filter: Filter,
     from: number | undefined,
-    stops: (firstDay: number, length: number) => boolean,
+    { stops, laysOut }: Steps,
     offerAll: (times: Placed) => boolean,
 ): void {
     const startDay = Math.floor(start / DAY);
@@ -324,6 +396,9 @@ function periods(
     const hours = orElse(rule.hours, [Math.floor(of / 3600)]);
     const minutes = orElse(rule.minutes, [Math.floor((of % 3600) / 60)]);
     const seconds = orElse(rule.seconds, [of % 60]);
+    if (!laysOut(hours.length * minutes.length * seconds.length)) {
+        return;
+    }
     const times = hours.flatMap((hour) =>
         minutes.flatMap((minute) => seconds.map((second) => hour * 3600 + minute * 60 + second)),
     );
@@ -433,7 +508,7 @@ function withinDays(
     start: number,
     filter: Filter,
     from: number | undefined,
-    stops: (firstDay: number, length: number) => boolean,
+    { stops, laysOut }: Steps,
     offerAll: (times: Placed) => boolean,
 ): void {
     const unit = UNIT_SECONDS[rule.frequency] ?? 3600;
@@ -443,6 +518,9 @@ function withinDays(
     const hours = orElse(rule.hours, upTo(24));
     const minutes = orElse(rule.minutes, unit <= 60 ? upTo(60) : [Math.floor((of % 3600) / 60)]);
     const seconds = orElse(rule.seconds, unit === 1 ? upTo(60) : [of % 60]);
+    if (!laysOut(hours.length * minutes.length * seconds.length)) {
+        return;
+    }
     const [periods, within] = dayParts(hours, minutes, seconds, unit);
     const inner = [...within];
     const picks = taken(rule.positions, {

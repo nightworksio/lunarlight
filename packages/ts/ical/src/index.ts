@@ -33,7 +33,7 @@ export {
     type Transparency,
 } from './event.ts';
 export { type Expansion, MOST_OCCURRENCES, Occurrence, Window } from './expand.ts';
-export { type Alarms, type Firing, MOST_FIRINGS } from './fired.ts';
+export { type Alarms, type Firing, MOST_FIRINGS, MOST_FIRINGS_TRIED } from './fired.ts';
 export { FreeBusy } from './freebusy.ts';
 export {
     Limits,
@@ -47,6 +47,11 @@ export {
 export { type ByDay, FREQUENCIES, type Frequency, Rule, WEEKDAYS } from './rule.ts';
 export { MOST_LINE_OCTETS, escaped, fold, unescaped } from './text.ts';
 export { Component, Param, Property } from './tree.ts';
-export { Duration, type Form, Period, When } from './value.ts';
+export { Duration, type Form, MOST_ZONE_NAME_BYTES, Period, When } from './value.ts';
 export { timeZone } from './vtimezone.ts';
-export { CYCLE as MOST_DAYS_EXAMINED, MOST_TIMES as MOST_TIMES_OF_A_RULE } from './walk.ts';
+export {
+    CYCLE as MOST_DAYS_EXAMINED,
+    MOST_STEPS_OF_AN_EXPANSION,
+    MOST_TIMES_OF_AN_EXPANSION,
+    MOST_TIMES as MOST_TIMES_OF_A_RULE,
+} from './walk.ts';

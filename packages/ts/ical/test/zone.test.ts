@@ -4,6 +4,7 @@ import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';
+import { Budget } from '../src/walk.ts';
 import { Database, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
 
 /** The seconds from 1970 of the moment `text` writes in UTC. */
@@ -33,7 +34,7 @@ function here(parts: readonly string[], first?: number, last?: number) {
         first,
         last,
     );
-    const zone = read.get('Here');
+    const zone = read.get('Here', new Budget());
     if (zone === undefined) {
         throw new TypeError('the calendar defines Here');
     }
@@ -246,14 +247,14 @@ test('a zone is the file’s, then the caller’s, then none', () => {
     };
     const read = new Zones(calendar.component(), lookup, 0, 30_000);
     // The first definition of a name is the one read, and it is read once.
-    const zone = read.get('Here');
+    const zone = read.get('Here', new Budget());
     expect(zone?.instant(wall(2026, 1, 1, 3))).toBe(at('2026-01-01T00:00:00Z'));
-    expect(read.get('Here')).toBe(zone);
-    expect(read.get('There')).toBe(UTC);
-    expect(read.get('There')).toBe(UTC);
+    expect(read.get('Here', new Budget())).toBe(zone);
+    expect(read.get('There', new Budget())).toBe(UTC);
+    expect(read.get('There', new Budget())).toBe(UTC);
     // A component that is no `VTIMEZONE` defines no zone, whatever it names.
-    expect(read.get('Other')).toBeInstanceOf(Database);
-    expect(read.get('Nowhere')).toBeUndefined();
+    expect(read.get('Other', new Budget())).toBeInstanceOf(Database);
+    expect(read.get('Nowhere', new Budget())).toBeUndefined();
     expect(asked).toEqual(['There', 'Other', 'Nowhere']);
     expect(read.cutShort).toBe(false);
 });
@@ -316,7 +317,7 @@ test('a definition that cannot be read is refused on its line', () => {
             'END:VTIMEZONE',
             'END:VCALENDAR',
         ]);
-        expect(() => read.get('Here')).toThrow(
+        expect(() => read.get('Here', new Budget())).toThrow(
             expect.objectContaining({ name: 'IcalError', kind: 'value', line }),
         );
     }
@@ -330,7 +331,7 @@ test('a definition that cannot be read is refused on its line', () => {
             'END:VTIMEZONE',
             'END:VCALENDAR',
         ]);
-        expect(() => read.get('Here')).toThrow(
+        expect(() => read.get('Here', new Budget())).toThrow(
             expect.objectContaining({ name: 'IcalError', kind: 'value', line: 2 }),
         );
     }

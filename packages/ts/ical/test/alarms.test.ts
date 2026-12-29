@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
+import { type Alarms, Found, fired } from '../src/fired.ts';
 import {
     Alarm,
     BUSY_TYPES,
@@ -10,10 +11,12 @@ import {
     Duration,
     FreeBusy,
     MOST_FIRINGS,
+    MOST_FIRINGS_TRIED,
     Property,
     Window,
     busyTypeOf,
 } from '../src/index.ts';
+import { UTC } from '../src/zone.ts';
 
 const NOW = new Date('2026-12-03T10:00:00Z');
 
@@ -441,4 +444,116 @@ test('as many firings as are answered at most are every one there is', () => {
         'DURATION:PT0S',
     ).alarms(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
     expect([fired.fired.length, fired.cutShort]).toEqual([MOST_FIRINGS, false]);
+});
+
+test('a repeat past the last instant is never reached', () => {
+    const repeated = alarmed(
+        'DTSTART:99991201T000000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:PT0S',
+        'REPEAT:1',
+        'DURATION:P1000W',
+    ).alarms(window('9999-11-01T00:00:00Z', '9999-12-30T22:00:00Z'), () => undefined);
+    expect([repeated.fired.map((firing) => firing.at.toISOString()), repeated.cutShort]).toEqual([
+        ['9999-12-01T00:00:00.000Z'],
+        false,
+    ]);
+});
+
+/**
+ * An event on 1 January 2026 with `before` alarms a day before it, which fire before the window; a
+ * daily event from the 2nd with an alarm 5,000 days before each time and `more` at it; and an event
+ * with an alarm at noon on the 1st.
+ */
+function manyAlarms(before: number, more: number): Calendar {
+    const alarms = (count: number, trigger: string): string[] =>
+        Array.from({ length: count }, () => [
+            'BEGIN:VALARM',
+            'ACTION:AUDIO',
+            trigger,
+            'END:VALARM',
+        ]).flat();
+    return calendar(
+        'BEGIN:VEVENT',
+        'UID:c',
+        'DTSTART:20260101T000000Z',
+        ...alarms(before, 'TRIGGER:-P1D'),
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20260102T000000Z',
+        'RRULE:FREQ=DAILY',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:-P5000D',
+        'END:VALARM',
+        ...alarms(more, 'TRIGGER:PT0S'),
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:b',
+        'DTSTART:20260601T000000Z',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20260101T120000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    );
+}
+
+test('the instants worked out for alarms are bounded, in the window or not', () => {
+    // The 5,003 times from the 2nd are expanded, and the one 5,000 days on is the one whose alarm
+    // fires on the 1st: 51 alarms to each time, two instants each, are within the bound.
+    const on = window('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z');
+    const tried = (before: number, more: number): [Alarms, number] => {
+        const many = manyAlarms(before, more);
+        const found = new Found(on);
+        const alarms = fired(many.component(), many.events(), on, () => undefined, found);
+        return [alarms, found.tried];
+    };
+    const [some, someTried] = tried(0, 50);
+    expect(some.fired.map((firing) => firing.at.toISOString())).toEqual([
+        '2026-01-01T00:00:00.000Z',
+        '2026-01-01T12:00:00.000Z',
+    ]);
+    expect(some.cutShort).toBe(false);
+    // Each time's 51 alarms are two instants each: the first and the one repeat looked at. The
+    // alarm at noon is one.
+    expect(someTried).toBe(5_003 * 51 * 2 + 1);
+    // With 101 alarms to each time, the 4,999 times before that one take more than may be worked
+    // out, so it is never reached, nor is the alarm at noon on the 1st.
+    // The one past the most stops the times, and noon is asked for alone.
+    const [many, manyTried] = tried(0, 100);
+    expect([many.fired, many.cutShort, manyTried]).toEqual([[], true, MOST_FIRINGS_TRIED + 2]);
+    // The tries go in pairs, an alarm and its repeat, so the last that may be worked out is placed
+    // on the one that fires: 99 alarms a day before the 1st and 4,999 times of 100 alarms take
+    // 999,998, and the alarm of the next time and its repeat are the last two.
+    const [last, lastTried] = tried(99, 99);
+    expect(last.fired.map((firing) => firing.at.toISOString())).toEqual([
+        '2026-01-01T00:00:00.000Z',
+    ]);
+    expect([last.cutShort, lastTried]).toEqual([true, MOST_FIRINGS_TRIED + 2]);
+});
+
+test('once one past the most firings are found, no more is worked out', () => {
+    // Its every repeat is at the same instant in the window, as many as a REPEAT may name.
+    const once = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
+    const events = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT5M',
+        'REPEAT:4294967295',
+        'DURATION:PT0S',
+    ).events();
+    const found = new Found(once);
+    for (const event of events) {
+        for (const [index, alarm] of event.alarms().entries()) {
+            const first = new Date('2026-12-24T08:55:00Z').getTime() / 1000;
+            found.repeats(event, undefined, [index, alarm], first, UTC);
+        }
+    }
+    expect([found.fired.length, found.tried, found.spent]).toEqual([
+        MOST_FIRINGS + 1,
+        MOST_FIRINGS + 1,
+        false,
+    ]);
 });

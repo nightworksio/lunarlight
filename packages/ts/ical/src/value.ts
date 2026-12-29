@@ -5,10 +5,19 @@ import {
     LATEST_TIMESTAMP,
     secondInDate,
     upper,
+    utf8,
     wholeWithin,
 } from '@nightworksio/lunarlight-bytes';
 
 import { Property } from './tree.ts';
+
+/**
+ * The most bytes of UTF-8 of the zone a `TZID` names that a time is read with. Each occurrence
+ * holds its start, its end and which time of its recurrence it is, each with its zone's name, so a
+ * name as long as a line would be held thousands of times over in the Rust crate. The longest name
+ * of the IANA database is 32 bytes, and those Windows and other programs write are under a hundred.
+ */
+export const MOST_ZONE_NAME_BYTES = 256;
 
 /**
  * The instant `at`, in seconds from 1970, or nothing where it is past the instants the Rust crate's
@@ -183,7 +192,8 @@ function numbers(found: RegExpExecArray): number[] {
 
 /**
  * The time `property` holds, or nothing where it is not one of the four forms: a `VALUE` other than
- * `DATE` or `DATE-TIME`, a day that does not exist, a second past 59, or a `TZID` with no name.
+ * `DATE` or `DATE-TIME`, a day that does not exist, a second past 59, or a `TZID` with no name or a
+ * name of more than {@link MOST_ZONE_NAME_BYTES}.
  *
  * Two things writers do that RFC 5545 does not ask are read as they mean: a day written without
  * `VALUE=DATE` is a day, and a `TZID` on a time in UTC is passed over, as the `Z` already says which
@@ -209,6 +219,9 @@ export function readValue(value: string, kind?: string, zone?: string): When | u
     const when = value.length === 8 ? undefined : bareWhen(value);
     if (when?.form !== 'floating' || zone === undefined) {
         return when;
+    }
+    if (utf8(zone).length > MOST_ZONE_NAME_BYTES) {
+        return undefined;
     }
     try {
         return When.zoned(

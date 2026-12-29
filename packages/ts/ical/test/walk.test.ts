@@ -3,7 +3,17 @@ import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Rule } from '../src/rule.ts';
-import { CYCLE, DAY, type Ends, MOST_TIMES, walk } from '../src/walk.ts';
+import {
+    Budget,
+    CYCLE,
+    DAY,
+    type Ends,
+    MOST_STEPS_OF_AN_EXPANSION,
+    MOST_TIMES,
+    MOST_TIMES_OF_AN_EXPANSION,
+    type Walked,
+    walk as walkWithin,
+} from '../src/walk.ts';
 
 /** The wall clock of the day and time given, as seconds from 1970 as if it were UTC's. */
 const wall = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0): number =>
@@ -13,6 +23,10 @@ const wall = (year: number, month: number, day: number, hour = 0, minute = 0, se
 function ends(last: readonly [number, number, number], from?: number): Ends {
     return { from, last: (days(...last) + 1) * DAY - 1, pastUntil: () => false };
 }
+
+/** The walk of `rule` from `start` within `ends`, with the whole budget of an expansion. */
+const walk = (rule: Rule, start: number, within: Ends): Walked =>
+    walkWithin(rule, start, within, new Budget());
 
 /** A wall clock as ISO 8601 text. */
 const iso = (time: number): string => new Date(time * 1000).toISOString().slice(0, 19);
@@ -512,4 +526,92 @@ test('a period’s times before the start are not offered', () => {
         );
         expect([walked.times.map(iso), walked.offered]).toEqual([['2027-01-01T00:00:00'], 3]);
     }
+});
+
+test('a walk takes a step for each day it examines and stops where none are left', () => {
+    const start = wall(2026, 1, 1, 9);
+    const budget = new Budget(100, 3);
+    // A step lays out the one time of day, one examines the start's day, and one the 2nd; the 3rd
+    // has none left.
+    const walked = walkWithin(Rule.parse('FREQ=DAILY'), start, ends([2026, 1, 10]), budget);
+    expect(walked.times.map(iso)).toEqual(['2026-01-02T09:00:00']);
+    expect(walked.cutShort).toBe(true);
+    expect([budget.times, budget.steps]).toEqual([99, 0]);
+    // A walk after it is cut short before it names any.
+    const after = walkWithin(Rule.parse('FREQ=WEEKLY'), start, ends([2026, 1, 10]), budget);
+    expect([after.times, after.cutShort]).toEqual([[], true]);
+});
+
+test('a walk names no more times than its expansion has left', () => {
+    const start = wall(2026, 1, 1, 9);
+    const budget = new Budget(2, CYCLE);
+    const walked = walkWithin(Rule.parse('FREQ=DAILY'), start, ends([2026, 1, 10]), budget);
+    expect(walked.times.map(iso)).toEqual(['2026-01-02T09:00:00', '2026-01-03T09:00:00']);
+    expect(walked.cutShort).toBe(true);
+    // The start's day, the 2nd, the 3rd, and the 4th, whose time is the one there were none left
+    // for; and the one time of day.
+    expect([budget.times, budget.steps]).toEqual([0, CYCLE - 5]);
+    const after = walkWithin(Rule.parse('FREQ=DAILY'), start, ends([2026, 1, 10]), budget);
+    expect([after.times, after.cutShort]).toEqual([[], true]);
+});
+
+test('a rule of every second lays out the seconds of a day before it walks', () => {
+    const start = wall(2026, 1, 1);
+    const within = ends([2026, 1, 1]);
+    // Every second of a day is laid out, and then the day has no step.
+    const budget = new Budget(100, DAY);
+    const none = walkWithin(Rule.parse('FREQ=SECONDLY'), start, within, budget);
+    expect([none.times, none.cutShort, budget.steps]).toEqual([[], true, 0]);
+    // One step short of laying them out, none is laid out at all.
+    const short = new Budget(100, DAY - 1);
+    const unlaid = walkWithin(Rule.parse('FREQ=SECONDLY'), start, within, short);
+    expect([unlaid.cutShort, unlaid.offered, short.steps]).toEqual([true, 0, DAY - 1]);
+    // With one more, the day is examined and its times named.
+    const enough = new Budget(3, DAY + 1);
+    const walked = walkWithin(Rule.parse('FREQ=SECONDLY'), start, within, enough);
+    expect(walked.times.map(iso)).toEqual([
+        '2026-01-01T00:00:01',
+        '2026-01-01T00:00:02',
+        '2026-01-01T00:00:03',
+    ]);
+    expect(walked.cutShort).toBe(true);
+    // A rule of days lays out each time of day it names: 2 hours by 3 minutes by 1 second.
+    const daily = new Budget();
+    walkWithin(
+        Rule.parse('FREQ=DAILY;BYHOUR=9,10;BYMINUTE=0,1,2;COUNT=1'),
+        wall(2026, 1, 1, 9),
+        within,
+        daily,
+    );
+    expect(daily.steps).toBe(MOST_STEPS_OF_AN_EXPANSION - 6 - 1);
+    // One step short of its six, none is laid out and no day examined.
+    const five = new Budget(100, 5);
+    const unlaidDays = walkWithin(
+        Rule.parse('FREQ=DAILY;BYHOUR=9,10;BYMINUTE=0,1,2;COUNT=1'),
+        wall(2026, 1, 1, 9),
+        within,
+        five,
+    );
+    expect([unlaidDays.cutShort, unlaidDays.offered, five.steps]).toEqual([true, 0, 5]);
+});
+
+test('the budget of an expansion is its two bounds', () => {
+    const budget = new Budget();
+    expect([budget.times, budget.steps]).toEqual([
+        MOST_TIMES_OF_AN_EXPANSION,
+        MOST_STEPS_OF_AN_EXPANSION,
+    ]);
+    expect(MOST_STEPS_OF_AN_EXPANSION).toBe(CYCLE * 32);
+});
+
+test('a budget gives a time or steps while it has them', () => {
+    const budget = new Budget(1, 2);
+    expect([budget.names(), budget.names()]).toEqual([true, false]);
+    expect([budget.takes(3), budget.takes(2), budget.takes(1), budget.takes(0)]).toEqual([
+        false,
+        true,
+        false,
+        true,
+    ]);
+    expect([budget.times, budget.steps]).toEqual([0, 0]);
 });

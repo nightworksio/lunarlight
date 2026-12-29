@@ -157,6 +157,27 @@ test('a time past the last instant is none, and an end there ends it at its star
     expect(starts(startsPast, '9999-12-29T00:00:00Z', '9999-12-30T22:00:00Z')).toEqual([]);
 });
 
+test('a time whose length ends past the last instant is none', () => {
+    // Twenty-three hours from midnight on 30 December 9999 end past the last instant, 22:00 that
+    // day, so that time is none: the one time of an event that does not recur, and an RDATE of one
+    // that does, whose start a day earlier ends in time.
+    const within = new Window(new Date('9999-12-29T00:00:00Z'), new Date(8.64e15));
+    const single = event('DTSTART:99991230T000000', 'DURATION:PT23H').occurrences(within, database);
+    expect([single.occurrences, single.cutShort]).toEqual([[], false]);
+    const recurring = event(
+        'DTSTART:99991229T000000',
+        'RDATE:99991230T000000',
+        'DURATION:PT23H',
+    ).occurrences(within, database);
+    expect(
+        recurring.occurrences.map((occurrence) => [
+            occurrence.starts.toISOString(),
+            occurrence.ends.toISOString(),
+        ]),
+    ).toEqual([['9999-12-29T00:00:00.000Z', '9999-12-29T23:00:00.000Z']]);
+    expect(recurring.cutShort).toBe(false);
+});
+
 test('a time a rule walks to past the last instant is none', () => {
     const daily = event('DTSTART:99991229T000000', 'RRULE:FREQ=DAILY');
     const expansion = daily.occurrences(
@@ -611,4 +632,204 @@ test('a day to a day is days on the wall clock, whatever change of the clocks th
         ['2026-03-20T23:00:00.000Z', '2026-03-22T23:00:00.000Z'],
         ['2026-03-27T23:00:00.000Z', '2026-03-29T22:00:00.000Z'],
     ]);
+});
+
+/** A calendar of `count` events, each `lines` with a `UID` and a `SUMMARY` of its place, from 0. */
+function events(count: number, ...lines: string[]): Calendar {
+    return calendar(
+        ...Array.from({ length: count }, (_, place) => [
+            'BEGIN:VEVENT',
+            `UID:${String(place)}`,
+            `SUMMARY:${String(place)}`,
+            ...lines,
+            'END:VEVENT',
+        ]).flat(),
+    );
+}
+
+test('the earliest of many rules are answered, each walked no further than the latest held', () => {
+    const expansion = events(25, 'DTSTART:20260101T000000Z', 'RRULE:FREQ=SECONDLY').occurrences(
+        window('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'),
+        database,
+    );
+    // Each of the first 400 seconds, once for each event, in their order: walked to the end, the
+    // rules' 250,000 times would spend the times an expansion may name before the last of them.
+    expect([expansion.occurrences.length, expansion.cutShort]).toEqual([MOST_OCCURRENCES, true]);
+    const last = expansion.occurrences.at(-1);
+    expect([last?.starts.toISOString(), last?.event.summary()]).toEqual([
+        '2026-01-01T00:06:39.000Z',
+        '24',
+    ]);
+});
+
+test('a time past the most in a later event still cuts the answer short', () => {
+    const expansion = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20260101T000000Z',
+        `RRULE:FREQ=MINUTELY;COUNT=${String(MOST_OCCURRENCES)}`,
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:b',
+        'DTSTART:20250601T000000Z',
+        'RRULE:FREQ=YEARLY',
+        'END:VEVENT',
+    ).occurrences(window('2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z'), database);
+    expect([expansion.occurrences.length, expansion.cutShort]).toEqual([MOST_OCCURRENCES, true]);
+    expect(expansion.occurrences.at(-1)?.starts.toISOString()).toBe('2026-01-07T22:39:00.000Z');
+});
+
+test('the rules of one expansion name no more times than it may in all', () => {
+    // Twenty rules each name 10,000 times, the first half of each minute, the same times: the
+    // 200,000 an expansion may name. The last rule's times, the 30th second of each minute, are
+    // then not named.
+    const firstHalf = Array.from({ length: 30 }, (_, second) => String(second)).join(',');
+    const rules = Array.from({ length: 20 }, () => `RRULE:FREQ=SECONDLY;BYSECOND=${firstHalf}`);
+    const expansion = events(
+        1,
+        'DTSTART:20260101T000000Z',
+        ...rules,
+        'RRULE:FREQ=MINUTELY;BYSECOND=30',
+    ).occurrences(window('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), database);
+    expect([expansion.occurrences.length, expansion.cutShort]).toEqual([MOST_OCCURRENCES, true]);
+    const thirtieth = expansion.occurrences.filter(
+        (occurrence) => occurrence.starts.getUTCSeconds() === 30,
+    );
+    expect(thirtieth).toEqual([]);
+    expect(expansion.occurrences.at(-1)?.starts.toISOString()).toBe('2026-01-01T05:33:09.000Z');
+});
+
+test('the rules of one expansion take no more steps than it may in all', () => {
+    // Each rule of every second lays out the 86,400 seconds of a day and examines the one day: 54
+    // of them are 4,665,654 steps, and the 55th has not the 86,400 it needs left.
+    const expansion = events(55, 'DTSTART:20260101T000000Z', 'RRULE:FREQ=SECONDLY').occurrences(
+        window('2026-01-01T00:00:00Z', '2026-01-01T00:00:10Z'),
+        database,
+    );
+    expect([expansion.occurrences.length, expansion.cutShort]).toEqual([54 * 10 + 1, true]);
+    const ofLast = expansion.occurrences
+        .filter((occurrence) => occurrence.event.summary() === '54')
+        .map((occurrence) => occurrence.starts.toISOString());
+    expect(ofLast).toEqual(['2026-01-01T00:00:00.000Z']);
+    const last = expansion.occurrences.at(-1);
+    expect([last?.starts.toISOString(), last?.event.summary()]).toEqual([
+        '2026-01-01T00:00:09.000Z',
+        '53',
+    ]);
+});
+
+test('exceptions and overrides are found in any order they are written', () => {
+    // The EXDATEs are out of order and one is given twice, and two overrides of this and the
+    // future replace the same time: the later in the file moves the times after it.
+    const file = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20260101T090000Z',
+        'RRULE:FREQ=DAILY;COUNT=8',
+        'EXDATE:20260105T090000Z,20260102T090000Z',
+        'EXDATE:20260102T090000Z',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:a',
+        'RECURRENCE-ID:20260104T090000Z',
+        'DTSTART:20260104T100000Z',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:a',
+        'RECURRENCE-ID;RANGE=THISANDFUTURE:20260106T090000Z',
+        'DTSTART:20260106T110000Z',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:a',
+        'RECURRENCE-ID;RANGE=THISANDFUTURE:20260106T090000Z',
+        'DTSTART:20260106T120000Z',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:a',
+        'RECURRENCE-ID:20260103T090000Z',
+        'DTSTART:20260103T080000Z',
+        'END:VEVENT',
+    );
+    expect(starts(file, '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z')).toEqual([
+        '2026-01-01T09:00:00.000Z',
+        '2026-01-03T08:00:00.000Z',
+        '2026-01-04T10:00:00.000Z',
+        '2026-01-06T11:00:00.000Z',
+        '2026-01-06T12:00:00.000Z',
+        '2026-01-07T12:00:00.000Z',
+        '2026-01-08T12:00:00.000Z',
+    ]);
+});
+
+test('an RDATE is a time named from what the expansion may name', () => {
+    // The first event's twenty rules name the 200,000 times an expansion may; the second's RDATE
+    // is one more, and is not named.
+    const firstHalf = Array.from({ length: 30 }, (_, second) => String(second)).join(',');
+    const rules = Array.from({ length: 20 }, () => `RRULE:FREQ=SECONDLY;BYSECOND=${firstHalf}`);
+    const expansion = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'SUMMARY:a',
+        'DTSTART:20260101T000000Z',
+        ...rules,
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:r',
+        'SUMMARY:r',
+        'DTSTART:20260101T000000Z',
+        'RDATE:20260101T000030Z',
+        'END:VEVENT',
+    ).occurrences(window('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), database);
+    expect(expansion.cutShort).toBe(true);
+    const ofR = expansion.occurrences
+        .filter((occurrence) => occurrence.event.summary() === 'r')
+        .map((occurrence) => occurrence.starts.toISOString());
+    expect(ofR).toEqual(['2026-01-01T00:00:00.000Z']);
+});
+
+test('past the times an expansion may name, an RDATE cuts it short', () => {
+    // The RDATEs alone name times: as many as an expansion may are named, and one more cuts the
+    // answer short. All are the start, so the answer is that one time either way.
+    const named = (rdates: number): [number, boolean] => {
+        const lines = ['DTSTART:20260101T000000Z'];
+        for (let left = rdates; left > 0; left -= 10_000) {
+            const line = Math.min(left, 10_000);
+            lines.push(`RDATE:${Array.from({ length: line }, () => '20260101T000000Z').join(',')}`);
+        }
+        const expansion = event(...lines).occurrences(
+            window('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'),
+            database,
+        );
+        return [expansion.occurrences.length, expansion.cutShort];
+    };
+    expect(named(200_000)).toEqual([1, false]);
+    expect(named(200_001)).toEqual([1, true]);
+});
+
+test('each EXDATE is a step, and past the last none of its recurrence is answered', () => {
+    // 54 rules of every second leave 9,450 of the steps an expansion may take: as many EXDATEs are
+    // taken, and one more is past them.
+    const answered = (exdates: number): [number, boolean] => {
+        const rules = Array.from({ length: 54 }, (_, place) => [
+            'BEGIN:VEVENT',
+            `UID:${String(place)}`,
+            'DTSTART:20260101T000000Z',
+            'RRULE:FREQ=SECONDLY',
+            'END:VEVENT',
+        ]).flat();
+        const expansion = calendar(
+            ...rules,
+            'BEGIN:VEVENT',
+            'UID:x',
+            'SUMMARY:x',
+            'DTSTART:20260101T000005Z',
+            'RDATE:20260101T000006Z',
+            `EXDATE:${Array.from({ length: exdates }, () => '20250101T000000Z').join(',')}`,
+            'END:VEVENT',
+        ).occurrences(window('2026-01-01T00:00:00Z', '2026-01-01T00:00:10Z'), database);
+        const ofX = expansion.occurrences.filter((each) => each.event.summary() === 'x');
+        return [ofX.length, expansion.cutShort];
+    };
+    expect(answered(9_450)).toEqual([2, false]);
+    expect(answered(9_451)).toEqual([0, true]);
 });

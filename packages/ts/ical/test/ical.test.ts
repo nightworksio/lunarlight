@@ -17,12 +17,16 @@ import {
     MOST_DAYS_EXAMINED,
     MOST_DEPTH,
     MOST_FIRINGS,
+    MOST_FIRINGS_TRIED,
     MOST_LINE_BYTES,
     MOST_LINE_OCTETS,
     MOST_OCCURRENCES,
     MOST_PARAMS,
     MOST_PROPERTIES,
+    MOST_STEPS_OF_AN_EXPANSION,
+    MOST_TIMES_OF_AN_EXPANSION,
     MOST_TIMES_OF_A_RULE,
+    MOST_ZONE_NAME_BYTES,
     Period,
     Property,
     When,
@@ -53,12 +57,16 @@ test('the bounds and each kind are the crate tables', () => {
         MOST_DAYS_EXAMINED,
         MOST_DEPTH,
         MOST_FIRINGS,
+        MOST_FIRINGS_TRIED,
         MOST_LINE_BYTES,
         MOST_LINE_OCTETS,
         MOST_OCCURRENCES,
         MOST_PARAMS,
         MOST_PROPERTIES,
+        MOST_STEPS_OF_AN_EXPANSION,
+        MOST_TIMES_OF_AN_EXPANSION,
         MOST_TIMES_OF_A_RULE,
+        MOST_ZONE_NAME_BYTES,
     });
     expect(KINDS).toEqual(kinds);
     expect(says('name')).toBe('a name is not letters, digits and -');
@@ -547,4 +555,26 @@ test('lines are folded at 75 octets and never inside a character', () => {
     expect(fold('a'.repeat(100))).toBe(`${'a'.repeat(75)}\r\n ${'a'.repeat(25)}`);
     expect(fold(`${'a'.repeat(73)}😀`)).toBe(`${'a'.repeat(73)}\r\n 😀`);
     expect(fold(`${'a'.repeat(72)}ß`)).toBe(`${'a'.repeat(72)}ß`);
+});
+
+test('a zone name is read up to its most bytes, counted in UTF-8', () => {
+    const at = (zone: string) =>
+        Calendar.read(
+            [
+                'BEGIN:VCALENDAR',
+                'BEGIN:VEVENT',
+                'UID:a',
+                `DTSTART;TZID=${zone}:20261224T090000`,
+                'END:VEVENT',
+                'END:VCALENDAR',
+                '',
+            ].join('\r\n'),
+        )
+            .events()[0]
+            ?.start();
+    // Four bytes a character, so the bound is counted in bytes.
+    const most = '\u{1F30D}'.repeat(MOST_ZONE_NAME_BYTES / 4);
+    expect(at(most)?.zone()).toBe(most);
+    expect(refused(() => at(`${most}x`))).toEqual(['value', 4]);
+    expect(MOST_ZONE_NAME_BYTES).toBe(256);
 });

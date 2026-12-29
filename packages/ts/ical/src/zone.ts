@@ -9,7 +9,7 @@ import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import type { Component, Property } from './tree.ts';
 import { Period, held, readValue, readWhen, wallSeconds } from './value.ts';
-import { DAY, walk } from './walk.ts';
+import { type Budget, DAY, walk } from './walk.ts';
 
 /** The name of a zone's component. */
 export const TIME_ZONE = 'VTIMEZONE';
@@ -220,17 +220,18 @@ export class Zones {
     }
 
     /**
-     * The zone `name` names, or nothing where neither the file nor the caller knows it.
+     * The zone `name` names, or nothing where neither the file nor the caller knows it, the walks
+     * of a defined zone's rules taken from `budget`, which the expansion's own walks share.
      *
      * @throws {IcalError} `value` where the file defines it and its definition cannot be read
      */
-    get(name: string): Zone | undefined {
+    get(name: string, budget: Budget): Zone | undefined {
         let zone = this.#read.get(name);
         if (zone === undefined) {
             const component = this.#defined.get(name);
             const known = component === undefined ? this.#lookup(name) : undefined;
             if (component !== undefined) {
-                zone = new Defined(this.#transitions(component));
+                zone = new Defined(this.#transitions(component, budget));
             } else if (known !== undefined) {
                 zone = database(known);
             } else {
@@ -242,11 +243,11 @@ export class Zones {
     }
 
     /** The changes of offset `component` defines, sorted, each instant once: at least one. */
-    #transitions(component: Component): [Transition, ...Transition[]] {
+    #transitions(component: Component, budget: Budget): [Transition, ...Transition[]] {
         const transitions: Transition[] = [];
         for (const observance of component.components()) {
             if (observance.name() === 'STANDARD' || observance.name() === 'DAYLIGHT') {
-                transitions.push(...this.#observed(observance));
+                transitions.push(...this.#observed(observance, budget));
             }
         }
         if (transitions.length === 0) {
@@ -264,7 +265,7 @@ export class Zones {
      * The changes the observance `observance` names: at its `DTSTART`, at each of its `RDATE`s, and
      * at each time its `RRULE`s walk to within the years asked for.
      */
-    #observed(observance: Component): Transition[] {
+    #observed(observance: Component, budget: Budget): Transition[] {
         const refused = (property?: Property): never => {
             throw new IcalError('value', property?.line() ?? observance.line());
         };
@@ -288,14 +289,15 @@ export class Zones {
             const pastUntil = (wall: number): boolean =>
                 until !== undefined &&
                 (until.form === 'utc' ? wall - from : wall) > wallSeconds(until);
-            const walked = walk(rule, first, {
+            const ends = {
                 // From a year before the first day, so that the offset in force on it is among
                 // them. A rule of a count may have ended long before, and its last change is the
                 // one in force, so each of its changes is named.
                 from: rule.count === undefined ? (this.#days[0] - 366) * DAY : undefined,
                 last: (this.#days[1] + 1) * DAY - 1,
                 pastUntil,
-            });
+            };
+            const walked = walk(rule, first, ends, budget);
             this.cutShort ||= walked.cutShort;
             transitions.push(...walked.times.map(onset));
         }
