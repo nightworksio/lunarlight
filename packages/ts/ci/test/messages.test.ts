@@ -22,21 +22,6 @@ test.each([
         { what: { id: 'acme.within', arguments: {} }, answer: null },
     ],
     [
-        messages.partFault(within, within),
-        'within: within',
-        'ci.part.fault',
-        { what: { id: 'acme.within', arguments: {} }, fault: { id: 'acme.within', arguments: {} } },
-    ],
-    [
-        messages.partUnanswered(within, within),
-        'within: within',
-        'ci.part.unanswered',
-        {
-            what: { id: 'acme.within', arguments: {} },
-            reason: { id: 'acme.within', arguments: {} },
-        },
-    ],
-    [
         messages.partLimit(within, 1),
         'within, which is 1 byte',
         'ci.part.limit',

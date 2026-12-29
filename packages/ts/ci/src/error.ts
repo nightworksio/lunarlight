@@ -8,7 +8,13 @@ import {
     HttpError,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
-import { KindedError, type Message, messageOf, type Sentence } from '@nightworksio/lunarlight-said';
+import {
+    KindedError,
+    type Message,
+    type Sentence,
+    joined,
+    messageOf,
+} from '@nightworksio/lunarlight-said';
 
 import {
     AZURE_ACCESS_TOKEN,
@@ -150,7 +156,7 @@ function says(
             return messages.idTokenBadToken(Credential.refused(), named);
         case 'address': {
             const what = messages.idTokenAddress(named);
-            return cause instanceof BaseError ? messages.partFault(what, messageOf(cause)) : what;
+            return cause instanceof BaseError ? joined.because(what, messageOf(cause)) : what;
         }
         case 'refused':
             return answeredWith(messages.idTokenRefused(named), call);
@@ -167,9 +173,7 @@ function says(
             return messages.idTokenAudience(named);
         case 'unreachable': {
             const what = messages.idTokenUnreachable();
-            return cause instanceof HttpError
-                ? messages.partUnanswered(what, messageOf(cause))
-                : what;
+            return cause instanceof HttpError ? joined.because(what, messageOf(cause)) : what;
         }
     }
 }
