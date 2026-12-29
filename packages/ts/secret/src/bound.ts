@@ -49,7 +49,7 @@ import * as messages from './messages.ts';
  */
 export type HostFault = HostNameFault | 'address' | 'unreached';
 
-/** What each fault of a host's name says. */
+/** What each fault of a host's name says, in the host name's own words. */
 const NAMES: Readonly<Record<HostNameFault, () => Message>> = {
     empty: hostName.hostEmpty,
     too_long: hostName.hostTooLong,
@@ -57,9 +57,16 @@ const NAMES: Readonly<Record<HostNameFault, () => Message>> = {
     label_too_long: hostName.hostLabelTooLong,
     character: hostName.hostCharacter,
     hyphen: hostName.hostHyphen,
-    // One that ends in a number is read as an address, and is none.
-    numeric: messages.hostAddress,
+    numeric: hostName.hostNumeric,
 };
+
+/**
+ * What is wrong with a text refused as a host's name for `fault`, without the byte it is at: what
+ * every package that refuses one says of it, as a message.
+ */
+export function hostNameMessage(fault: HostNameFault): Message {
+    return NAMES[fault]();
+}
 
 /**
  * What is wrong with a text refused for `fault`, as a sentence without its full stop and without
@@ -68,11 +75,13 @@ const NAMES: Readonly<Record<HostNameFault, () => Message>> = {
 function says(fault: HostFault): Message {
     switch (fault) {
         case 'address':
+        // One that ends in a number is read as an address, and is none.
+        case 'numeric':
             return messages.hostAddress();
         case 'unreached':
             return messages.hostUnreached();
         default:
-            return NAMES[fault]();
+            return hostNameMessage(fault);
     }
 }
 

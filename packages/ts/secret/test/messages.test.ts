@@ -3,6 +3,7 @@
 import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
+import { hostNameMessage } from '../src/bound.ts';
 import * as names from '../src/host-name.ts';
 import * as messages from '../src/messages.ts';
 
@@ -68,7 +69,27 @@ test.each([
         'idna.host.hyphen',
         {},
     ],
+    [
+        names.hostNumeric(),
+        'the host name ends in a number, which is read as an address',
+        'idna.host.numeric',
+        {},
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
+});
+
+test("each fault of a host's name is the message of its own name", () => {
+    for (const fault of [
+        'empty',
+        'too_long',
+        'empty_label',
+        'label_too_long',
+        'character',
+        'hyphen',
+        'numeric',
+    ] as const) {
+        expect(hostNameMessage(fault).said.id).toBe(`idna.host.${fault}`);
+    }
 });

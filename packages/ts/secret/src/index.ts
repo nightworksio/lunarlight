@@ -47,6 +47,7 @@ export {
     type HostFault,
     Misdirected,
     type MisdirectedKind,
+    hostNameMessage,
 } from './bound.ts';
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { JWT } from './jwt.ts';

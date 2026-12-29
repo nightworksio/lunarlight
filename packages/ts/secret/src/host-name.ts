@@ -34,3 +34,8 @@ export function hostCharacter(): said.Message {
 export function hostHyphen(): said.Message {
     return new said.Message('idna.host.hyphen', 'the host name has a label that begins or ends with a hyphen');
 }
+
+/** The name is that of a host, such as example.org; a label is a part of it between two dots. */
+export function hostNumeric(): said.Message {
+    return new said.Message('idna.host.numeric', 'the host name ends in a number, which is read as an address');
+}
