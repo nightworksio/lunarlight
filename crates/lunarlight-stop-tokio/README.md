@@ -5,10 +5,12 @@ on tokio.
 
 A program that serves goes on until somebody tells it to stop: a
 container's orchestrator or a service manager by `SIGTERM`, a person at a
-terminal by ctrl-c, which is `SIGINT`. Where nobody listens, the operating
-system ends it there and then, with a request half answered.
+terminal by ctrl-c, which is `SIGINT`. On Windows these are ctrl-c and
+ctrl-break, a console that is closed and a system that shuts down. Where
+nobody listens, the operating system ends it there and then, with a
+request half answered.
 
-`signalled` listens for both and answers a future, which whoever serves
+`signalled` listens for each and answers a future, which whoever serves
 waits for beside its work, and then lets that work finish.
 
 ```rust
