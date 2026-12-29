@@ -22,9 +22,11 @@ import {
     unsendable,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import { type Said, type Says, type Sentence, messageOf } from '@nightworksio/lunarlight-said';
 
 import type { Hint } from './hint.ts';
 import { type Kept, KeptError, same } from './kept.ts';
+import * as messages from './messages.ts';
 import { type Answer, hintedWait } from './retry.ts';
 import { answerOf, handedBack } from './sent.ts';
 
@@ -280,8 +282,10 @@ export type TrippedKind = 'open' | 'trying' | 'unkept';
  * kept in could not read or write it. It says nothing of the request, so it can be shown and logged
  * as it is.
  */
-export class Tripped extends Error implements Explain {
+export class Tripped extends Error implements Explain, Says {
     override readonly name = 'Tripped';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Which it is, the same in every language. */
     readonly kind: TrippedKind;
     /** Where the breaker is open or half-open, when its pause or the trial's hold ends. */
@@ -296,14 +300,17 @@ export class Tripped extends Error implements Explain {
         if (typeof at === 'number') {
             // A breaker holds instants past the latest a date holds, which is the time it is open to.
             const until = new Date(Math.min(at, LATEST_TIMESTAMP_MILLIS));
-            super(
+            const message =
                 kind === 'open'
-                    ? `the breaker is open until ${written(until)}`
-                    : `the breaker is half-open, and another request is its trial until ${written(until)}`,
-            );
+                    ? messages.breakerOpen(written(until))
+                    : messages.breakerTrying(written(until));
+            super(message.english);
+            this.said = message.said;
             this.until = until;
         } else {
-            super(`the breaker's state could not be kept: ${at.message}`, { cause: at });
+            const message = messages.breakerUnkept(messageOf(at));
+            super(message.english, { cause: at });
+            this.said = message.said;
             this.until = undefined;
         }
         this.kind = kind;
@@ -320,31 +327,18 @@ export class Tripped extends Error implements Explain {
      * through it.
      */
     explain(code: Code): Problem {
-        const [what, todo] = EXPLAINED[this.kind];
-        return new Problem(
-            code,
-            what,
-            'Nothing was sent, so nothing was changed there.',
-            todo,
-            this.message,
+        const [what, todo] = EXPLAINED[this.kind]();
+        return Problem.saying(code, what, messages.explainedBreakerMeans(), todo).withDetail(
+            messageOf(this),
         );
     }
 }
 
 /** What each kind of refusal is, and what to do about it. */
-const EXPLAINED: Readonly<Record<TrippedKind, readonly [string, string]>> = {
-    open: [
-        'The request was not sent: the service failed too often, and is not asked for a while.',
-        'Wait until the pause is over; a request then is let through to try the service.',
-    ],
-    trying: [
-        'The request was not sent: another request is trying whether the service is back.',
-        "Wait for that request's answer, and ask again.",
-    ],
-    unkept: [
-        "The request was not sent: the breaker's state could not be read or written.",
-        'Check the store the breaker is kept in: until it answers, no request goes through it.',
-    ],
+const EXPLAINED: Readonly<Record<TrippedKind, () => readonly [what: Sentence, todo: Sentence]>> = {
+    open: () => [messages.explainedOpenWhat(), messages.explainedOpenTodo()],
+    trying: () => [messages.explainedTryingWhat(), messages.explainedTryingTodo()],
+    unkept: () => [messages.explainedUnkeptWhat(), messages.explainedUnkeptTodo()],
 };
 
 /**

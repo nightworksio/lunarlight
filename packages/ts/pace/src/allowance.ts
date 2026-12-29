@@ -1,7 +1,10 @@
 // What a run may spend in a unit the caller names.
 
-import { counted, numbered } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import type { Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * The most a count holds exactly, 2^53 − 1: a sum past it is held there, as the Rust crate holds
@@ -179,8 +182,10 @@ export class Reserved {
  * what was asked and what was left. It says nothing of the work it refused, so it can be shown and
  * logged as it is.
  */
-export class Overdrawn extends Error implements Explain {
+export class Overdrawn extends Error implements Explain, Says {
     override readonly name = 'Overdrawn';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The kind's name, the same in every language. */
     readonly kind = 'overdrawn';
     /** What the allowance counts. */
@@ -191,13 +196,20 @@ export class Overdrawn extends Error implements Explain {
     readonly asked: number;
     /** What was left when it was asked. */
     readonly left: number;
+    readonly #sentence: Sentence;
 
     /** @internal */
     constructor(unit: Unit, most: number, asked: number, left: number) {
-        super(
-            `the allowance of ${most} ${unit.of(most)} cannot pay for ${asked} more ` +
-                `${unit.of(asked)}: ${numbered(left, 'is', 'are')} left`,
+        const message = messages.allowanceOverdrawn(
+            most,
+            unit.of(most),
+            asked,
+            unit.of(asked),
+            left,
         );
+        super(message.english);
+        this.said = message.said;
+        this.#sentence = message;
         this.unit = unit;
         this.most = most;
         this.asked = asked;
@@ -209,11 +221,11 @@ export class Overdrawn extends Error implements Explain {
      * the caller set, so what to do is to look at the run before raising it.
      */
     explain(code: Code): Problem {
-        return new Problem(
+        return Problem.saying(
             code,
-            `The work was not started: ${this.message}.`,
-            'Nothing was spent on it, and what the run spent before stays spent.',
-            'Find out what spent so much, and raise the allowance if the run needs it.',
+            messages.explainedAllowanceWhat(this.#sentence),
+            messages.explainedAllowanceMeans(),
+            messages.explainedAllowanceTodo(),
         );
     }
 }

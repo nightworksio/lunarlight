@@ -2,21 +2,28 @@
 
 import { Breaker } from '@nightworksio/lunarlight-backoff';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import { type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 import { withheldText } from '@nightworksio/lunarlight-secret';
+
+import * as messages from './messages.ts';
 
 /**
  * Why a store could not read or write a breaker. It holds the store's own words with every
  * credential in them withheld, so neither it nor a refusal that carries it can print one: a store's
  * error can quote what it connects with, such as a database address with its password.
  */
-export class KeptError extends Error implements Explain {
+export class KeptError extends Error implements Explain, Says {
     override readonly name = 'KeptError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The kind's name, the same in every language, and the same as the {@link Tripped} that carries it. */
     readonly kind = 'unkept';
 
     /** A store that failed for `reason`, what reads as a credential withheld before anything keeps it. */
     constructor(reason: string) {
-        super(withheldText(reason));
+        const message = messages.breakerStore(withheldText(reason));
+        super(message.english);
+        this.said = message.said;
     }
 
     /**
@@ -24,13 +31,12 @@ export class KeptError extends Error implements Explain {
      * known; the store's own words are withheld as they were made.
      */
     explain(code: Code): Problem {
-        return new Problem(
+        return Problem.saying(
             code,
-            'The store the breaker is kept in did not answer.',
-            'Whether the service may be asked is not known, so no request goes through the breaker.',
-            'Check the store the breaker is kept in.',
-            this.message,
-        );
+            messages.explainedStoreWhat(),
+            messages.explainedStoreMeans(),
+            messages.explainedStoreTodo(),
+        ).withDetail(messageOf(this));
     }
 }
 

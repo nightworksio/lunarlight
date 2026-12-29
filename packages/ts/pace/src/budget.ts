@@ -1,7 +1,10 @@
 // How many requests a run may send, and how much it may read.
 
-import { counted, numbered } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import type { Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * What a run may spend in all. Past either limit a request is refused and not sent.
@@ -83,17 +86,23 @@ export type SpentKind = 'requests' | 'bytes';
  * Which limit of a {@link Budget} is reached, with the limit. It says nothing of the request it
  * refused, so it can be shown and logged as it is.
  */
-export class Spent extends Error implements Explain {
+export class Spent extends Error implements Explain, Says {
     override readonly name = 'Spent';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Which limit, the same in every language. */
     readonly kind: SpentKind;
     /** The limit. */
     readonly most: number;
+    readonly #sentence: Sentence;
 
     /** @internal */
     constructor(kind: SpentKind, most: number) {
-        const [one, many] = kind === 'requests' ? ['request', 'requests'] : ['byte', 'bytes'];
-        super(`the budget of ${numbered(most, one, many)} is spent`);
+        const message =
+            kind === 'requests' ? messages.budgetRequests(most) : messages.budgetBytes(most);
+        super(message.english);
+        this.said = message.said;
+        this.#sentence = message;
         this.kind = kind;
         this.most = most;
     }
@@ -105,12 +114,12 @@ export class Spent extends Error implements Explain {
     explain(code: Code): Problem {
         const todo =
             this.kind === 'requests'
-                ? 'Find out what asked for so many, and raise the budget if the run needs them.'
-                : 'Find out what read so much, and raise the budget if the run needs it.';
-        return new Problem(
+                ? messages.explainedBudgetRequestsTodo()
+                : messages.explainedBudgetBytesTodo();
+        return Problem.saying(
             code,
-            `The request was not sent: ${this.message}.`,
-            'Nothing was sent, so nothing was changed there, and no request of this run will be.',
+            messages.explainedBudgetWhat(this.#sentence),
+            messages.explainedBudgetMeans(),
             todo,
         );
     }

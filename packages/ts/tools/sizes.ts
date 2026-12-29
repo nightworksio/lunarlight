@@ -404,7 +404,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
     // given up by its signal: a wait that ends with its reason, and a turn or a place given back.
-    pace: 5_200,
+    // Raised for the id and the arguments of what each refusal says and how it is explained.
+    pace: 5_700,
     // A list with the sums of its rows' heights and what is drawn of it, tabs, a dialog, a field, a
     // notice, the plan of the focus, an answer asked for while a person types, and the guard over a
     // text that is not saved. Raised for the mark of a list: the rows that were in view read, and a
