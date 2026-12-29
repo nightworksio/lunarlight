@@ -71,7 +71,7 @@ pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error>
 ///
 /// [`Kind::Malformed`] where it is not, of the member that did not read.
 pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
-    strict::from_slice(body).map_err(|_| Error::malformed(strict::unread_member::<T>(body)))
+    strict::from_slice(body).map_err(|unread| Error::malformed(unread.member()))
 }
 
 /// A `T` read from an object alone where serde reads it from a value it
