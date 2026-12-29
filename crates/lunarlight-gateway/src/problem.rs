@@ -5,90 +5,92 @@ use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{Error, Reason};
+use crate::messages;
 
-/// What it means that a frame was not read: the session is as it was, and
-/// the next frame is read as if it had not come.
-const UNREAD: &str = "The session is as it was before the frame came, and goes on.";
-
-/// What it means that a frame was not sent: nothing of it went.
-const UNSENT: &str = "Nothing of it was sent, and the session goes on.";
-
-/// What it means that a session stopped: it connects no more.
-const STOPPED: &str = "The session stopped, and connects no more.";
-
+/// A frame that was not read leaves the session as it was; one that was not
+/// sent leaves it going on; a refusal by the platform stops it.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        let unread = messages::explained_unread();
+        let unsent = messages::explained_unsent();
+        let stopped = messages::explained_stopped();
         let (what, means, todo) = match self.reason() {
             Reason::Unreadable | Reason::Malformed | Reason::Repeated => (
-                "A frame the platform sent could not be read.",
-                UNREAD,
-                "Check that the connection is to the platform the session is for.",
+                messages::explained_frame_what(),
+                unread,
+                messages::explained_frame_todo(),
             ),
             Reason::TooLarge | Reason::TooDeep => (
-                "A frame the platform sent is larger than the session reads.",
-                UNREAD,
-                "Raise the session's limits where the platform sends frames this large.",
+                messages::explained_large_what(),
+                unread,
+                messages::explained_large_todo(),
             ),
             Reason::Closed => (
-                "Discord closed the connection for good.",
-                STOPPED,
-                "Check the bot's token, its shard and the intents the application may ask for.",
+                messages::explained_closed_what(),
+                stopped,
+                messages::explained_closed_todo(),
             ),
             Reason::Disabled => (
-                "Slack turned Socket Mode off for the app.",
-                STOPPED,
-                "Turn Socket Mode on in the app's settings, then start the session again.",
+                messages::explained_disabled_what(),
+                stopped,
+                messages::explained_disabled_todo(),
             ),
             Reason::Refused => (
-                "Slack refused the app-level token.",
-                STOPPED,
-                "Check that the token is the app's app-level token, with connections:write.",
+                messages::explained_refused_what(),
+                stopped,
+                messages::explained_refused_todo(),
             ),
             Reason::Unreachable => (
-                "The request for a connection may not reach its host.",
-                STOPPED,
-                "Allow the session's Web API host in the egress policy.",
+                messages::explained_unreachable_what(),
+                stopped,
+                messages::explained_unreachable_todo(),
             ),
             Reason::Outside => (
-                "The platform named an address outside the domains the session may reach.",
-                STOPPED,
-                "Add the address's domain to the session's domains, where it is the platform's.",
+                messages::explained_outside_what(),
+                stopped,
+                messages::explained_outside_todo(),
             ),
             Reason::Url => (
-                "The address given for the session is not a WebSocket address.",
-                UNSENT,
-                "Give a wss URL with a host and no login.",
+                messages::explained_url_what(),
+                unsent,
+                messages::explained_url_todo(),
             ),
             // A token is refused as every component refuses a credential.
-            Reason::BadToken => Credential::EXPLAINED,
+            Reason::BadToken => Credential::explained(),
             Reason::BadAgent => (
-                "The User-Agent given for the session cannot be sent as a header.",
-                "The session is not made, so nothing is sent.",
-                "Give a User-Agent of printable ASCII, such as the app's name and version.",
+                messages::explained_agent_what(),
+                messages::explained_agent_means(),
+                messages::explained_agent_todo(),
             ),
             Reason::NotReady => (
-                "There is no connection ready to send on.",
-                UNSENT,
-                "Send once the platform has taken the session up.",
+                messages::explained_not_ready_what(),
+                unsent,
+                messages::explained_not_ready_todo(),
             ),
             Reason::Payload | Reason::Oversized | Reason::Reserved => (
-                "What was to be sent cannot be sent.",
-                UNSENT,
-                "Send a JSON value within the platform's size, of an opcode the session does not send itself.",
+                messages::explained_payload_what(),
+                unsent,
+                messages::explained_payload_todo(),
             ),
             Reason::Limited => (
-                "Sending more now would pass the platform's rate limit.",
-                UNSENT,
-                "Send it again once the wait the error names is over.",
+                messages::explained_limited_what(),
+                unsent,
+                messages::explained_limited_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::{Said, Says};
+
     use super::*;
+
+    const UNREAD: &str = "The session is as it was before the frame came, and goes on.";
+    const UNSENT: &str = "Nothing of it was sent, and the session goes on.";
+    const STOPPED: &str = "The session stopped, and connects no more.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -132,6 +134,11 @@ mod tests {
             assert_eq!(problem.means(), means, "{reason:?}");
             assert!(problem.todo().starts_with(todo), "{reason:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(Says::said(&error).json())
+            );
+            assert!(problem.said().is_some(), "{reason:?}");
         }
         assert_eq!(
             Error::closed(4004).explain(NO_SESSION).what(),

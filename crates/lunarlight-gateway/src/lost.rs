@@ -1,10 +1,11 @@
 //! Why a session lost a connection, or did not have one, and waits before
 //! it connects again.
 
-use std::fmt;
-
 use lunarlight_http::HttpError;
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// Why a session lost a connection, or did not have the one it asked for,
 /// and waits before it connects again.
@@ -110,35 +111,29 @@ impl Lost {
     }
 }
 
-impl fmt::Display for Lost {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Lost {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unopened(error) => write!(f, "the connection could not be opened: {error}"),
-            Self::BrokeOff(error) => write!(f, "the connection broke off: {error}"),
-            Self::Closed(Some(code)) => write!(f, "the connection closed with code {code}"),
-            Self::Closed(None) => f.write_str("the connection ended"),
-            Self::Silent => f.write_str("the connection said nothing, even when pinged"),
-            Self::Ungreeted => f.write_str("the platform did not greet the connection in time"),
-            Self::Unacknowledged => f.write_str("Discord did not acknowledge a beat"),
-            Self::Asked => f.write_str("the platform asked the session to connect again"),
-            Self::Invalid => f.write_str("Discord said the session is invalid"),
-            Self::Unanswered(error) => {
-                write!(f, "the request for a connection went unanswered: {error}")
-            }
+            Self::Unopened(error) => messages::lost_unopened(error),
+            Self::BrokeOff(error) => messages::lost_broke_off(error),
+            Self::Closed(Some(code)) => messages::lost_closed(*code),
+            Self::Closed(None) => messages::lost_ended(),
+            Self::Silent => messages::lost_silent(),
+            Self::Ungreeted => messages::lost_ungreeted(),
+            Self::Unacknowledged => messages::lost_unacknowledged(),
+            Self::Asked => messages::lost_asked(),
+            Self::Invalid => messages::lost_invalid(),
+            Self::Unanswered(error) => messages::lost_unanswered(error),
             Self::Unaddressed {
                 status,
                 said: Some(said),
-            } => write!(
-                f,
-                "the request for a connection was answered with status {status}, saying {said}, and no address"
-            ),
-            Self::Unaddressed { status, said: None } => write!(
-                f,
-                "the request for a connection was answered with status {status} and no address"
-            ),
+            } => messages::lost_unaddressed_saying(*status, said.as_str()),
+            Self::Unaddressed { status, said: None } => messages::lost_unaddressed(*status),
         }
     }
 }
+
+lunarlight_said::says!(Lost);
 
 #[cfg(test)]
 mod tests {
@@ -175,6 +170,25 @@ mod tests {
         ];
         let kinds: Vec<&str> = all.iter().map(Lost::kind).collect();
         assert_eq!(kinds, Lost::KINDS);
+        let ids: Vec<String> = all
+            .iter()
+            .map(|lost| lunarlight_said::Says::said(lost).id().to_owned())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "gateway.lost.unopened",
+                "gateway.lost.broke_off",
+                "gateway.lost.closed",
+                "gateway.lost.silent",
+                "gateway.lost.ungreeted",
+                "gateway.lost.unacknowledged",
+                "gateway.lost.asked",
+                "gateway.lost.invalid",
+                "gateway.lost.unanswered",
+                "gateway.lost.unaddressed_saying",
+            ]
+        );
         let sayings: std::collections::BTreeSet<String> =
             all.iter().map(ToString::to_string).collect();
         assert_eq!(sayings.len(), all.len());
@@ -205,6 +219,14 @@ mod tests {
             ]
         );
         assert_eq!(Lost::Closed(None).to_string(), "the connection ended");
+        assert_eq!(
+            lunarlight_said::Says::said(&Lost::Closed(None)).id(),
+            "gateway.lost.ended"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&all[9]).json(),
+            r#"{"id":"gateway.lost.unaddressed_saying","arguments":{"status":200,"said":null}}"#
+        );
         assert_eq!(
             Lost::Unaddressed {
                 status: 503,

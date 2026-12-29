@@ -1,0 +1,274 @@
+# Why a frame of a chat platform's gateway was not read, a frame not sent, or a
+# session stopped or lost its connection. Discord and Slack are such platforms,
+# and Socket Mode is Slack's name for its gateway; the names stay as they are.
+
+[reason.unreadable]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "the frame is not JSON"
+
+[reason.too_large]
+note = "A frame is one message of the platform's gateway, a connection kept open to it. The session is what keeps the connection."
+message = "the frame is longer than the session reads"
+
+[reason.too_deep]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "the frame nests deeper than the session reads"
+
+[reason.repeated]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "the frame names a member twice"
+
+[reason.malformed]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "the frame is not written as the platform writes one"
+
+[reason.closed]
+note = "The platform is Discord or Slack, and the connection its gateway."
+message = "the platform closed the connection, and reconnecting cannot help"
+
+[reason.disabled]
+note = "Socket Mode is Slack's gateway, and the app the one the session is for."
+message = "Socket Mode is turned off for the app"
+
+[reason.refused]
+note = "The token is what says who connects."
+message = "the platform refused the token or the request for a connection"
+
+[reason.unreachable]
+note = "The host is where the platform is asked for a connection, which a policy may not let a request reach."
+message = "the request for a connection may not reach its host"
+
+[reason.outside]
+note = "The address is where the platform said to connect."
+message = "the platform named an address outside the domains the session may connect to"
+
+[reason.bad_url]
+note = "wss is the scheme of an encrypted WebSocket address, and stays as it is."
+message = "the URL is not a wss address with a host"
+
+[reason.bad_agent]
+note = "User-Agent is the name of a header, and stays as it is."
+message = "the User-Agent is empty, or holds a byte its header cannot carry"
+
+[reason.not_ready]
+note = "It is the gateway's connection."
+message = "there is no connection ready to send on"
+
+[reason.bad_payload]
+note = "It is a frame to send on the gateway."
+message = "what was to be sent is not JSON"
+
+[reason.oversized]
+note = "It is a frame to send on the gateway."
+message = "what was to be sent is longer than the platform takes"
+
+[reason.reserved]
+note = "It is a frame of a kind the session sends of its own accord."
+message = "the session sends that itself"
+
+[reason.limited]
+note = "A rate limit is how many frames a platform takes in a while."
+message = "sending more now would pass the platform's rate limit"
+
+# What more is known, after what it says.
+
+[part.at]
+note = "What is one of the messages under `reason`. The byte is where in the frame it went wrong, counted from 0."
+message = "{$what}, at byte {$at :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[part.code]
+note = "What is one of the messages under `reason`, or one around it. A close code is the number a WebSocket connection is closed with."
+message = "{$what}, with close code {$code :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.code = { kind = "whole", shown = "public" }
+
+[part.status]
+note = "What is one of the messages under `reason`, or one around it. The status is the number the platform answered with."
+message = "{$what}, with status {$status :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+[part.said]
+note = "What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is."
+message = "{$what}, saying {$said}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.said = { kind = "text", shown = "private", holds = "name" }
+
+[part.wait]
+note = "What is one of the messages under `reason`, or one around it. The milliseconds are how long until the rate limit lets one more through."
+message = "{$what}, for {$millis :integer useGrouping=never} ms more"
+arguments.what = { kind = "message", shown = "public" }
+arguments.millis = { kind = "whole", shown = "public" }
+
+# Why a session lost a connection, or did not have one.
+
+[lost.unopened]
+note = "The connection is the one to the platform's gateway. The error is the client's message of why."
+message = "the connection could not be opened: {$error}"
+arguments.error = { kind = "message", shown = "public" }
+
+[lost.broke_off]
+note = "The connection is the one to the platform's gateway. The error is the client's message of why."
+message = "the connection broke off: {$error}"
+arguments.error = { kind = "message", shown = "public" }
+
+[lost.closed]
+note = "The connection is the one to the platform's gateway. The code is the number a WebSocket connection is closed with."
+message = "the connection closed with code {$code :integer useGrouping=never}"
+arguments.code = { kind = "whole", shown = "public" }
+
+[lost.ended]
+note = "The connection is the one to the platform's gateway."
+message = "the connection ended"
+
+[lost.silent]
+note = "The connection is the one to the platform's gateway. A ping asks the other end to answer."
+message = "the connection said nothing, even when pinged"
+
+[lost.ungreeted]
+note = "The connection is the one to the platform's gateway. A platform greets a connection with its first frame."
+message = "the platform did not greet the connection in time"
+
+[lost.unacknowledged]
+note = "A beat is the frame a session sends Discord now and then to say it is there."
+message = "Discord did not acknowledge a beat"
+
+[lost.asked]
+note = "The connection is the one to the platform's gateway."
+message = "the platform asked the session to connect again"
+
+[lost.invalid]
+note = "The session is what keeps the connection to Discord's gateway."
+message = "Discord said the session is invalid"
+
+[lost.unanswered]
+note = "The request is the one that asks the platform for a connection. The error is the client's message of why."
+message = "the request for a connection went unanswered: {$error}"
+arguments.error = { kind = "message", shown = "public" }
+
+[lost.unaddressed]
+note = "The request is the one that asks the platform for a connection, and the address where to connect."
+message = "the request for a connection was answered with status {$status :integer useGrouping=never} and no address"
+arguments.status = { kind = "whole", shown = "public" }
+
+[lost.unaddressed_saying]
+note = "The request is the one that asks the platform for a connection, and the address where to connect. What was said is the platform's code for its answer, and stays as it is."
+message = "the request for a connection was answered with status {$status :integer useGrouping=never}, saying {$said}, and no address"
+arguments.status = { kind = "whole", shown = "public" }
+arguments.said = { kind = "text", shown = "private", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unread]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "The session is as it was before the frame came, and goes on."
+
+[explained.unsent]
+note = "The session is what keeps the connection to the platform's gateway."
+message = "Nothing of it was sent, and the session goes on."
+
+[explained.stopped]
+note = "The session is what keeps the connection to the platform's gateway."
+message = "The session stopped, and connects no more."
+
+[explained.frame.what]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "A frame the platform sent could not be read."
+
+[explained.frame.todo]
+note = "The connection is the one to the platform's gateway."
+message = "Check that the connection is to the platform the session is for."
+
+[explained.large.what]
+note = "A frame is one message of the platform's gateway, a connection kept open to it."
+message = "A frame the platform sent is larger than the session reads."
+
+[explained.large.todo]
+note = "The limits are those a frame is read within."
+message = "Raise the session's limits where the platform sends frames this large."
+
+[explained.closed.what]
+note = "Discord is a chat platform, and the connection its gateway."
+message = "Discord closed the connection for good."
+
+[explained.closed.todo]
+note = "A bot is an application on Discord. A shard is a part of its guilds, and the intents are the events it asks for."
+message = "Check the bot's token, its shard and the intents the application may ask for."
+
+[explained.disabled.what]
+note = "Socket Mode is Slack's gateway, and the app the one the session is for."
+message = "Slack turned Socket Mode off for the app."
+
+[explained.disabled.todo]
+note = "The app's settings are on Slack's site."
+message = "Turn Socket Mode on in the app's settings, then start the session again."
+
+[explained.refused.what]
+note = "An app-level token is the token Slack gives an app for Socket Mode."
+message = "Slack refused the app-level token."
+
+[explained.refused.todo]
+note = "connections:write is the name of a scope, and stays as it is."
+message = "Check that the token is the app's app-level token, with connections:write."
+
+[explained.unreachable.what]
+note = "The host is where the platform is asked for a connection."
+message = "The request for a connection may not reach its host."
+
+[explained.unreachable.todo]
+note = "The Web API is Slack's, and the egress policy says which hosts a request may reach."
+message = "Allow the session's Web API host in the egress policy."
+
+[explained.outside.what]
+note = "The address is where the platform said to connect."
+message = "The platform named an address outside the domains the session may reach."
+
+[explained.outside.todo]
+note = "The domains are those the session may connect to."
+message = "Add the address's domain to the session's domains, where it is the platform's."
+
+[explained.url.what]
+note = "The address is where the session connects."
+message = "The address given for the session is not a WebSocket address."
+
+[explained.url.todo]
+note = "wss is the scheme of an encrypted WebSocket address, and a login a user name and password in a URL."
+message = "Give a wss URL with a host and no login."
+
+[explained.agent.what]
+note = "User-Agent is the name of a header, and stays as it is."
+message = "The User-Agent given for the session cannot be sent as a header."
+
+[explained.agent.means]
+note = "The session is what keeps the connection to the platform's gateway."
+message = "The session is not made, so nothing is sent."
+
+[explained.agent.todo]
+note = "User-Agent is the name of a header, and stays as it is."
+message = "Give a User-Agent of printable ASCII, such as the app's name and version."
+
+[explained.not_ready.what]
+note = "It is the gateway's connection."
+message = "There is no connection ready to send on."
+
+[explained.not_ready.todo]
+note = "To take a session up is to greet and accept it."
+message = "Send once the platform has taken the session up."
+
+[explained.payload.what]
+note = "It is a frame to send on the gateway."
+message = "What was to be sent cannot be sent."
+
+[explained.payload.todo]
+note = "An opcode is the number that says what kind a frame is."
+message = "Send a JSON value within the platform's size, of an opcode the session does not send itself."
+
+[explained.limited.what]
+note = "A rate limit is how many frames a platform takes in a while."
+message = "Sending more now would pass the platform's rate limit."
+
+[explained.limited.todo]
+note = "The error names how long to wait."
+message = "Send it again once the wait the error names is over."

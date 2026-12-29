@@ -154,6 +154,9 @@ mod driven;
 mod error;
 mod frame;
 mod lost;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 pub mod slack;
@@ -168,3 +171,13 @@ pub use lunarlight_backoff::Backoff;
 
 #[cfg(test)]
 mod tables;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// gateway's frame was not read or sent, or its session stopped or lost its
+/// connection, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

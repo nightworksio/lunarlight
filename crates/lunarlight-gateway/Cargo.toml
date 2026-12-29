@@ -33,6 +33,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-backoff.workspace = true
 # The source those draws are taken from.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Every token is held as one, and every frame that carries one.
 lunarlight-secret.workspace = true
 # Which of Slack's error codes refuse the token, from the one list `chat`
