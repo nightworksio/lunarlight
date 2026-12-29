@@ -14,7 +14,7 @@ namespace Lunarlight\Cbor {
     use Stringable;
     use ValueError;
 
-    /** Why bytes are not one CBOR item in CTAP2's canonical form, by the name it has in every language. */
+    /** Why bytes are not one CBOR item in deterministic form, by the name it has in every language. */
     enum Reason: string
     {
         case TooLong = 'too_long';
@@ -51,7 +51,7 @@ namespace Lunarlight\Cbor {
     }
 
     /**
-     * Why bytes are not one CBOR item in CTAP2's canonical form, and the byte, counted from 0, the
+     * Why bytes are not one CBOR item in deterministic form, and the byte, counted from 0, the
      * fault is at. It holds nothing of the bytes, so it may be printed wherever they may not. Only
      * the extension makes one.
      */
@@ -157,13 +157,13 @@ namespace Lunarlight\Cbor {
         }
     }
 
-    /** One CBOR item, read in CTAP2's canonical form within {@see Limits}. */
+    /** One CBOR item, read in deterministic form within {@see Limits}. */
     final class Document
     {
         /**
          * The one item `bytes` hold, with nothing after it.
          *
-         * @throws CborError why the bytes are not one item in canonical form within `limits`
+         * @throws CborError why the bytes are not one item in deterministic form within `limits`
          */
         public static function read(#[SensitiveParameter] string $bytes, ?Limits $limits = null): self
         {
@@ -173,7 +173,7 @@ namespace Lunarlight\Cbor {
          * The item `bytes` begin with, whatever follows it, which {@see Document::length()} says
          * where it begins. `limits` bounds all of `bytes`.
          *
-         * @throws CborError why the bytes do not begin with an item in canonical form
+         * @throws CborError why the bytes do not begin with an item in deterministic form
          */
         public static function readPrefix(#[SensitiveParameter] string $bytes, ?Limits $limits = null): self
         {
