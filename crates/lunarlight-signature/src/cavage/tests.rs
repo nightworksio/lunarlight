@@ -276,7 +276,9 @@ fn a_name_in_parentheses_the_sender_sends_as_a_header_is_never_read() {
 
 fn meets(signature: &str, demands: &Demands<'_>, now: &str) -> Result<(), Refused> {
     let headers = sent(signature);
-    Presented::find(&headers, Bounds::new())?.meets(demands, &request(&headers), &at(now))
+    Presented::find(&headers, Bounds::new())?
+        .meets(demands, &request(&headers), &at(now))
+        .map(drop)
 }
 
 const WANTED: [&str; 4] = [REQUEST_TARGET, "host", "date", "digest"];
@@ -376,7 +378,12 @@ fn a_date_that_is_none_or_is_not_there_is_refused() {
         ("Digest", DIGEST_SENT),
         ("Signature", SIGNED),
     ]);
-    assert_eq!(presented.meets(&demands, &request(&padded), &now), Ok(()));
+    assert_eq!(
+        presented
+            .meets(&demands, &request(&padded), &now)
+            .map(|met| met.presented() == &presented),
+        Ok(true)
+    );
     let undated = Headers::received([("Signature", SIGNED)]);
     assert_eq!(
         presented.meets(&demands, &request(&undated), &now),

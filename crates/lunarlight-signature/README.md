@@ -26,6 +26,10 @@ What is here:
 - `proof`: Data Integrity proofs by `eddsa-jcs-2022`: a JSON document
   that carries its signature, made over its canonical form.
 
+A receiver checks that a signature or a proof meets what it demands,
+which answers a `Met`, and verifies that alone. A signature that does
+not hold is the error `forged`, never an answer left unread.
+
 Every reader is bounded: a field is read only up to the bytes its caller
 allows, and decoding that grows faster than the text is refused before
 it starts.

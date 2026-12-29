@@ -8,9 +8,11 @@
 //! and [signs](Input::sign) the request, which gives the header to send.
 //! A receiver reads the header with [`Presented::find`], checks that it
 //! [`meets`](Presented::meets) its [`Demands`], and
-//! [verifies](Presented::verify) it with the key its
-//! [`key_id`](Input::key_id) names. A body is covered through the `Digest`
-//! header, which [`digest`] writes and checks.
+//! [verifies](Met::verify) the [`Met`] signature that answers with the key
+//! its [`key_id`](Input::key_id) names: only a signature that meets the
+//! demands is verified, and one that does not hold is an error. A body is
+//! covered through the `Digest` header, which [`digest`] writes and
+//! checks.
 //!
 //! The draft changed between its versions, and what is read here is what
 //! any of them writes: `(created)` and `(expires)` beside
@@ -22,6 +24,8 @@
 //! The signing string holds the values of the headers it covers, an
 //! `Authorization` among them where one is covered, so it is handed out as
 //! a [`Secret`].
+
+use std::borrow::Cow;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock, whole_second};
@@ -419,10 +423,15 @@ impl Presented {
         self.input.signing_string(request)
     }
 
-    /// Whether it meets `demands` for `request` at the time `clock` tells:
-    /// it covers every name they ask for, was not made later than now and
-    /// has not expired, within the skew, and was signed no longer ago
-    /// than they allow.
+    /// The signature as it meets `demands` for `request` at the time
+    /// `clock` tells, which alone can be [verified](Met::verify): it covers
+    /// every name they ask for, was not made later than now and has not
+    /// expired, within the skew, and was signed no longer ago than they
+    /// allow.
+    ///
+    /// A signature checked before it meets what is demanded of it may hold
+    /// for a request it was never meant for, or for one long gone, so the
+    /// crate checks it through what this answers and no other way.
     ///
     /// When it was signed is its `created` where it covers `(created)`,
     /// and the request's `Date` where it covers that: a time the signature
@@ -436,7 +445,7 @@ impl Presented {
         demands: &Demands<'_>,
         request: &Request<'_>,
         clock: &impl Clock,
-    ) -> Result<(), Refused> {
+    ) -> Result<Met<'_>, Refused> {
         let input = &self.input;
         if let Some(left_out) = demands.covered.iter().find(|name| !input.covers(name)) {
             return Err(Refused::Uncovered {
@@ -468,7 +477,37 @@ impl Presented {
         if now.duration_since(signed).saturating_sub(demands.skew) > demands.longest {
             return Err(Refused::Stale);
         }
-        Ok(())
+        Ok(Met {
+            presented: Cow::Borrowed(self),
+        })
+    }
+}
+
+/// A signature that meets what its receiver demands of it, still to be
+/// [verified](Met::verify).
+///
+/// Only [`Presented::meets`] makes one, so a signature is checked only
+/// once it covers what its receiver demands and is live.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use = "a signature that meets its demands is verified before it is trusted"]
+pub struct Met<'a> {
+    presented: Cow<'a, Presented>,
+}
+
+impl Met<'_> {
+    /// The signature that meets the demands.
+    #[must_use]
+    pub fn presented(&self) -> &Presented {
+        &self.presented
+    }
+
+    /// The same, holding its own signature, for a receiver that verifies
+    /// it after the request it came with is gone, once it has fetched the
+    /// key.
+    pub fn into_owned(self) -> Met<'static> {
+        Met {
+            presented: Cow::Owned(self.presented.into_owned()),
+        }
     }
 }
 

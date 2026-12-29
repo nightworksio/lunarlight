@@ -47,7 +47,7 @@ use lunarlight_crypto::{
 };
 use lunarlight_http::{Headers, Request};
 use lunarlight_secret::withheld::{path_without_credentials, without_credentials};
-use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Presented, Refused};
+use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Met, Presented, Refused};
 use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
 
 use crate::activity::Activity;
@@ -221,7 +221,9 @@ impl Inbox {
             target: &target,
             headers: delivery.headers,
         };
-        presented.meets(&demands, &request, clock)?;
+        // Only a signature that meets the demands is verified, once its key
+        // is fetched and the delivery's request is gone.
+        let met = presented.meets(&demands, &request, clock)?.into_owned();
         let host = delivery.headers.get("host").ok_or(Refused::Missing {
             name: "host".to_owned(),
         })?;
@@ -259,7 +261,7 @@ impl Inbox {
             .part(signed.expose())
             .digest();
         Ok(Signed {
-            presented,
+            met,
             delivery,
             target,
             name,
@@ -271,7 +273,7 @@ impl Inbox {
 /// fetched and its signature checked.
 #[derive(Clone)]
 pub struct Signed<'d> {
-    presented: Presented,
+    met: Met<'static>,
     delivery: Delivery<'d>,
     target: String,
     /// Its name, which is nobody's word until its signature holds.
@@ -281,7 +283,7 @@ pub struct Signed<'d> {
 impl fmt::Debug for Signed<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Signed")
-            .field("presented", &self.presented)
+            .field("presented", self.presented())
             .field("delivery", &self.delivery)
             .field("target", &without_credentials(&self.target))
             .finish()
@@ -292,7 +294,7 @@ impl Signed<'_> {
     /// The id of the key it is signed with.
     #[must_use]
     pub fn key_id(&self) -> &str {
-        self.presented.input().key_id()
+        self.presented().input().key_id()
     }
 
     /// The signature it carries, still to be checked.
@@ -303,8 +305,8 @@ impl Signed<'_> {
     /// an actor lists one key twice. An inbox that refuses a delivery seen
     /// before keeps the [`name`](Verified::name) of the one it verified.
     #[must_use]
-    pub const fn presented(&self) -> &Presented {
-        &self.presented
+    pub fn presented(&self) -> &Presented {
+        self.met.presented()
     }
 
     /// The request for the document of the key it is signed with, as
@@ -348,8 +350,9 @@ impl Signed<'_> {
                 target: &self.target,
                 headers: self.delivery.headers,
             };
-            let holds = self
-                .presented
+            // A signature that is not the key's is a forgery, which
+            // `From<SignatureError>` names so.
+            self.met
                 .verify(
                     verifier,
                     algorithm,
@@ -357,9 +360,6 @@ impl Signed<'_> {
                     &request,
                 )
                 .await?;
-            if !holds {
-                return Err(Kind::Forged.into());
-            }
             let activity = Activity::read(self.delivery.body, rules)?;
             let actor = owned.actor();
             let own = activity

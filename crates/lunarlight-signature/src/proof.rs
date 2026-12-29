@@ -10,10 +10,11 @@
 //! A signer makes an [`Unproved`] of a document with [`unproved`] and
 //! [signs](Unproved::sign) it. A receiver reads the proof a document
 //! carries with [`shown`], checks that it [`meets`](Shown::meets) its
-//! [`Demands`], and [verifies](Shown::verify) it with the key its
-//! [`method`](Shown::method) names. Which key that is, and whether it may
-//! speak for the document, is the receiver's to find out: no key is
-//! fetched or kept here.
+//! [`Demands`], and [verifies](Met::verify) the [`Met`] proof that answers
+//! with the key its [`method`](Shown::method) names: only a proof that
+//! meets the demands is verified, and one that does not hold is an error.
+//! Which key that is, and whether it may speak for the document, is the
+//! receiver's to find out: no key is fetched or kept here.
 //!
 //! A document is read and written as text. A caller that holds it as a
 //! value sets its `proof` member to [`Unproved::proof`] instead, by its
@@ -25,6 +26,7 @@
 //! One proof is read: a document whose `proof` is a list, a set or a chain
 //! of proofs, is refused.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use jiff::{SignedDuration, Timestamp};
@@ -37,6 +39,8 @@ use crate::messages;
 use crate::multibase;
 
 mod sign;
+
+pub use sign::SignatureError;
 
 /// The member a proof travels in.
 pub const PROOF: &str = "proof";
@@ -507,14 +511,19 @@ impl Shown {
         &self.message
     }
 
-    /// Whether the proof meets `demands` at the time `clock` tells: it is
-    /// for their purpose, says when it was made where they ask, was not
-    /// made later than now and has not expired, within the skew.
+    /// The proof as it meets `demands` at the time `clock` tells, which
+    /// alone can be [verified](Met::verify): it is for their purpose, says
+    /// when it was made where they ask, was not made later than now and has
+    /// not expired, within the skew.
+    ///
+    /// A proof checked before it meets what is demanded of it may hold for
+    /// a purpose it was never made for, or long after it expired, so the
+    /// crate checks it through what this answers and no other way.
     ///
     /// # Errors
     ///
     /// The first demand it fails.
-    pub fn meets(&self, demands: &Demands<'_>, clock: &impl Clock) -> Result<(), Unproven> {
+    pub fn meets(&self, demands: &Demands<'_>, clock: &impl Clock) -> Result<Met<'_>, Unproven> {
         if self.purpose() != demands.purpose {
             return Err(Unproven::Purpose);
         }
@@ -537,7 +546,36 @@ impl Shown {
         {
             return Err(Unproven::Expired);
         }
-        Ok(())
+        Ok(Met {
+            shown: Cow::Borrowed(self),
+        })
+    }
+}
+
+/// A proof that meets what its receiver demands of it, still to be
+/// [verified](Met::verify).
+///
+/// Only [`Shown::meets`] makes one, so a proof is checked only once it is
+/// for the receiver's purpose and is live.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use = "a proof that meets its demands is verified before it is trusted"]
+pub struct Met<'a> {
+    shown: Cow<'a, Shown>,
+}
+
+impl Met<'_> {
+    /// The proof that meets the demands.
+    #[must_use]
+    pub fn shown(&self) -> &Shown {
+        &self.shown
+    }
+
+    /// The same, holding its own proof, for a receiver that verifies it
+    /// after the document it came with is gone.
+    pub fn into_owned(self) -> Met<'static> {
+        Met {
+            shown: Cow::Owned(self.shown.into_owned()),
+        }
     }
 }
 

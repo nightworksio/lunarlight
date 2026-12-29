@@ -194,7 +194,13 @@ fn a_live_signature_covering_what_is_demanded_meets_the_demands() {
             alg: Some("ed25519"),
             ..demands()
         };
-        assert_eq!(presented.meets(&alg, now()), Ok(()), "{presented:?}");
+        assert_eq!(
+            presented
+                .meets(&alg, now())
+                .map(|met| met.presented() == &presented),
+            Ok(true),
+            "{presented:?}"
+        );
     }
     let everything = Demands {
         nonce: true,
@@ -202,7 +208,9 @@ fn a_live_signature_covering_what_is_demanded_meets_the_demands() {
         ..demands()
     };
     assert_eq!(
-        shown(Some(1000), Some(1300), true, None).meets(&everything, now()),
+        shown(Some(1000), Some(1300), true, None)
+            .meets(&everything, now())
+            .map(drop),
         Ok(())
     );
     let nothing = Demands {
@@ -211,11 +219,15 @@ fn a_live_signature_covering_what_is_demanded_meets_the_demands() {
         ..Demands::new(&[])
     };
     assert_eq!(
-        shown(None, None, false, None).meets(&nothing, now()),
+        shown(None, None, false, None)
+            .meets(&nothing, now())
+            .map(drop),
         Ok(())
     );
     assert_eq!(
-        shown(Some(0), Some(999_999), false, None).meets(&nothing, now()),
+        shown(Some(0), Some(999_999), false, None)
+            .meets(&nothing, now())
+            .map(drop),
         Ok(())
     );
 }
@@ -281,7 +293,7 @@ fn each_failed_demand_is_named() {
             Refused::Lasting,
         ),
     ] {
-        assert_eq!(presented.meets(&demands, now()), Err(refused));
+        assert_eq!(presented.meets(&demands, now()).map(drop), Err(refused));
     }
 }
 
@@ -302,7 +314,7 @@ fn a_signature_with_no_expiry_is_too_old_for_the_default_demands_after_five_minu
     let demands = Demands::new(&DEMANDED);
     let made = shown(Some(1000), None, false, None);
     let at = |second| Timestamp::from_second(second).unwrap();
-    assert_eq!(made.meets(&demands, at(1360)), Ok(()));
+    assert_eq!(made.meets(&demands, at(1360)).map(drop), Ok(()));
     assert_eq!(made.meets(&demands, at(1361)), Err(Refused::Lasting));
 }
 

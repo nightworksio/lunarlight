@@ -226,6 +226,16 @@ pub(crate) fn algorithm_draft(used: &dyn Says) -> Message<'_> {
         .public("used", used.said())
 }
 
+/// The message is one sent over HTTP, and the key the one the receiver knows the sender by.
+pub(crate) const fn forged_signature() -> Message<'static> {
+    Message::plain("signature.forged.signature", "the signature is not the key's signature of the message")
+}
+
+/// A proof is a signature a JSON document carries, and the key the one the receiver found for it.
+pub(crate) const fn forged_proof() -> Message<'static> {
+    Message::plain("signature.forged.proof", "the proof is not the key's signature of the document")
+}
+
 /// The digest is of the body of a message sent over HTTP, and is sent in a header of its own, the field.
 pub(crate) fn digest_too_long(most: impl Into<Whole>) -> Message<'static> {
     let most: Whole = most.into();

@@ -630,11 +630,11 @@ fn a_proof_meets_a_purpose_and_a_time() {
         ("2023-02-24T23:41:00Z", Ok(())),
         ("2023-02-24T23:41:01Z", Err(Unproven::Expired)),
     ] {
-        assert_eq!(dated.meets(&demands, &at(now)), met, "{now}");
+        assert_eq!(dated.meets(&demands, &at(now)).map(drop), met, "{now}");
     }
     let now = at("2023-02-24T23:36:38Z");
     assert_eq!(
-        dated.meets(&Demands::new("authentication"), &now),
+        dated.meets(&Demands::new("authentication"), &now).map(drop),
         Err(Unproven::Purpose)
     );
     let exact = Demands {
@@ -642,27 +642,39 @@ fn a_proof_meets_a_purpose_and_a_time() {
         created: true,
         ..demands
     };
-    assert_eq!(dated.meets(&exact, &at("2023-02-24T23:36:38Z")), Ok(()));
     assert_eq!(
-        dated.meets(&exact, &at("2023-02-24T23:36:37Z")),
+        dated
+            .meets(&exact, &at("2023-02-24T23:36:38Z"))
+            .map(|met| met.shown() == &dated),
+        Ok(true)
+    );
+    assert_eq!(
+        dated.meets(&exact, &at("2023-02-24T23:36:37Z")).map(drop),
         Err(Unproven::Early)
     );
-    assert_eq!(dated.meets(&exact, &at("2023-02-24T23:40:00Z")), Ok(()));
     assert_eq!(
-        dated.meets(&exact, &at("2023-02-24T23:40:01Z")),
+        dated.meets(&exact, &at("2023-02-24T23:40:00Z")).map(drop),
+        Ok(())
+    );
+    assert_eq!(
+        dated.meets(&exact, &at("2023-02-24T23:40:01Z")).map(drop),
         Err(Unproven::Expired)
     );
     // A proof that says no time meets any, unless one is demanded.
     let undated = unproved("{}", &Options::new(KEY_ID, "assertionMethod"), limits());
     let undated = undated.unwrap().proved(&SIGNATURE);
     let read = shown(&undated, limits()).unwrap();
-    assert_eq!(read.meets(&demands, &now), Ok(()));
-    assert_eq!(read.meets(&exact, &now), Err(Unproven::Undated));
+    assert_eq!(read.meets(&demands, &now).map(drop), Ok(()));
+    assert_eq!(read.meets(&exact, &now).map(drop), Err(Unproven::Undated));
     // A time that is none is refused, whichever it is.
     for name in ["created", "expires"] {
         let unreadable = changed(&undated, name, Some(r#""yesterday""#));
         let read = shown(&unreadable, limits()).unwrap();
-        assert_eq!(read.meets(&demands, &now), Err(Unproven::Undated), "{name}");
+        assert_eq!(
+            read.meets(&demands, &now).map(drop),
+            Err(Unproven::Undated),
+            "{name}"
+        );
     }
 }
 

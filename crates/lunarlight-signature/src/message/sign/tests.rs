@@ -11,7 +11,7 @@ use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::message::{Component, MOST_FIELD_BYTES, Pick, Request};
+use crate::message::{Component, Demands, MOST_FIELD_BYTES, Pick, Presented, Request};
 use crate::testing::now;
 
 /// An implementation that makes and checks HMAC-SHA256 alone.
@@ -91,6 +91,18 @@ fn request(headers: &Headers) -> Message<'_> {
         target: "https://example.com/foo?param=Value&Pet=dog",
         headers,
     })
+}
+
+/// The signature as it meets demands of nothing but its components, when
+/// the RFC made it.
+fn met(presented: &Presented) -> Met<'_> {
+    let demands = Demands {
+        created: false,
+        ..Demands::new(&[])
+    };
+    presented
+        .meets(&demands, Timestamp::from_second(1_618_884_473).unwrap())
+        .unwrap()
 }
 
 fn input() -> Input {
@@ -174,13 +186,13 @@ fn a_message_without_a_base_is_neither_signed_nor_checked() {
     let headers = headers();
     let presented = Presented::find(&headers, Pick::Label("sig-b25"), MOST_FIELD_BYTES).unwrap();
     assert_eq!(
-        now(presented.verify(
+        now(met(&presented).verify(
             &Hmac,
             Algorithm::HmacSha256,
             VerifyingKey::Shared(&key),
             &request(&empty),
         )),
-        missing.map(|_: Vec<u8>| false)
+        missing.map(|_: Vec<u8>| ())
     );
 }
 
@@ -189,13 +201,17 @@ fn the_rfc_s_signature_holds_and_a_changed_message_s_does_not() {
     let headers = headers();
     let key = key();
     let presented = Presented::find(&headers, Pick::Label("sig-b25"), MOST_FIELD_BYTES).unwrap();
+    let met = met(&presented);
     let verify = |message: &Message<'_>, algorithm| {
-        now(presented.verify(&Hmac, algorithm, VerifyingKey::Shared(&key), message))
+        now(met.verify(&Hmac, algorithm, VerifyingKey::Shared(&key), message))
     };
-    assert_eq!(verify(&request(&headers), Algorithm::HmacSha256), Ok(true));
+    assert_eq!(verify(&request(&headers), Algorithm::HmacSha256), Ok(()));
     let mut changed = headers.clone();
     changed.add("Content-Type", "text/plain".into());
-    assert_eq!(verify(&request(&changed), Algorithm::HmacSha256), Ok(false));
+    assert_eq!(
+        verify(&request(&changed), Algorithm::HmacSha256),
+        Err(SignatureError::Forged)
+    );
     assert_eq!(
         verify(&request(&headers), Algorithm::HmacSha512),
         Err(SignatureError::Crypto(CryptoError::Unsupported {
@@ -214,7 +230,7 @@ fn a_presented_alg_that_names_another_algorithm_is_refused_before_checking() {
     let presented = Presented::find(&headers, Pick::Label("sig"), MOST_FIELD_BYTES).unwrap();
     let key = key();
     assert_eq!(
-        now(presented.verify(
+        now(met(&presented).verify(
             &Hmac,
             Algorithm::HmacSha256,
             VerifyingKey::Shared(&key),
@@ -234,10 +250,16 @@ fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
         used: Algorithm::Ed25519,
     };
     let crypto = SignatureError::from(CryptoError::Refused { name: None });
+    let forged = SignatureError::Forged;
     assert_eq!(
-        [base.kind(), algorithm.kind(), crypto.kind()],
-        ["target", "algorithm", "crypto"]
+        [base.kind(), algorithm.kind(), crypto.kind(), forged.kind()],
+        ["target", "algorithm", "crypto", "forged"]
     );
+    assert_eq!(
+        forged.to_string(),
+        "the signature is not the key's signature of the message"
+    );
+    assert!(forged.source().is_none());
     assert_eq!(base.to_string(), BaseError::Target.to_string());
     assert_eq!(
         algorithm.to_string(),
@@ -250,4 +272,28 @@ fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
     assert!(base.source().is_some());
     assert!(algorithm.source().is_none());
     assert!(crypto.source().is_some());
+}
+
+#[test]
+fn a_signature_that_meets_its_demands_is_verified_after_the_message_is_gone() {
+    let key = key();
+    let owned = {
+        let headers = headers();
+        let presented =
+            Presented::find(&headers, Pick::Label("sig-b25"), MOST_FIELD_BYTES).unwrap();
+        let met = met(&presented);
+        assert_eq!(met.presented(), &presented);
+        met.into_owned()
+    };
+    assert_eq!(owned.presented().label(), "sig-b25");
+    let headers = headers();
+    assert_eq!(
+        now(owned.verify(
+            &Hmac,
+            Algorithm::HmacSha256,
+            VerifyingKey::Shared(&key),
+            &request(&headers),
+        )),
+        Ok(())
+    );
 }
