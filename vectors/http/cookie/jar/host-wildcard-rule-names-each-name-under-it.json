@@ -1,0 +1,39 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-wildcard-rule-names-each-name-under-it",
+  "input": {
+    "scope": "host",
+    "public_suffixes": [
+      "*.ck",
+      "!www.ck"
+    ],
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://evil.co.ck/",
+        "set": [
+          "a=1; Domain=co.ck",
+          "b=1; Domain=evil.co.ck"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://other.co.ck/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://www.evil.co.ck/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "public_suffix",
+        "kept"
+      ],
+      null,
+      "b=1"
+    ]
+  }
+}
