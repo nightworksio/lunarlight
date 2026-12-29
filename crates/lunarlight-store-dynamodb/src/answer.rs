@@ -2,6 +2,7 @@
 
 use lunarlight_aws::protocol::{error_name, throttled};
 use lunarlight_http::Response;
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_store::StoreError;
 use serde_json::Value;
 
@@ -27,6 +28,18 @@ const CANCELLED_AGAIN: [&str; 3] = [
     "TransactionConflict",
 ];
 
+/// The body of `response`, where it is JSON.
+///
+/// It is read by `json`'s reader of a stranger's text, within as many bytes as
+/// it has, so one that names a member twice is no answer: of two items or two
+/// reasons `serde_json` keeps the later and other readers the first.
+fn body(response: &Response) -> Option<Value> {
+    let body = response.body.as_deref().unwrap_or_default();
+    let within = lunarlight_json::Limits::new().bytes(body.len());
+    let text = std::str::from_utf8(body).ok()?;
+    strict::unique(text, within, Mark::Refused).ok()
+}
+
 /// The place of the item whose condition did not hold, where `response`
 /// cancelled a transaction for it, and nothing where it cancelled none.
 ///
@@ -39,8 +52,7 @@ pub(crate) fn cancelled(response: &Response) -> Result<Option<usize>, StoreError
     if response.succeeded() || error_name(response).as_deref() != Some(CANCELLED) {
         return Ok(None);
     }
-    let body = response.body.as_deref().unwrap_or_default();
-    let body = serde_json::from_slice::<Value>(body).ok();
+    let body = body(response);
     let reasons = body
         .as_ref()
         .and_then(|body| body.get("CancellationReasons"));
@@ -77,11 +89,8 @@ pub(crate) fn cancelled(response: &Response) -> Result<Option<usize>, StoreError
 /// with.
 pub(crate) fn answered(response: &Response) -> Result<Option<Value>, StoreError> {
     if response.succeeded() {
-        let body = response.body.as_deref().unwrap_or_default();
         let unread = || StoreError::unavailable("DynamoDB's answer cannot be read");
-        return serde_json::from_slice::<Value>(body)
-            .map(Some)
-            .map_err(|_| unread());
+        return body(response).map(Some).ok_or_else(unread);
     }
     let status = response.status;
     let name = error_name(response);
@@ -118,7 +127,20 @@ mod tests {
             r#"{"__type": "com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException"}"#;
         assert_eq!(told(400, unexpected), Ok(None));
         let unread = "DynamoDB's answer cannot be read".to_owned();
-        assert_eq!(told(200, "<html>"), Err((FailedKind::Unavailable, unread)));
+        assert_eq!(
+            told(200, "<html>"),
+            Err((FailedKind::Unavailable, unread.clone()))
+        );
+        // Of two items another reader may keep the first, and of two error
+        // names the other.
+        let twice = r#"{"Item": 1, "Item": 2}"#;
+        assert_eq!(told(200, twice), Err((FailedKind::Unavailable, unread)));
+        let named_twice = r#"{"__type": "aws#ConditionalCheckFailedException", "__type": "aws#ThrottlingException"}"#;
+        let refused = (FailedKind::Refused, "DynamoDB answered 400".to_owned());
+        assert_eq!(told(400, named_twice), Err(refused));
+        let mut unreadable = Response::new(200, Headers::new(), "");
+        unreadable.body = Some(b"{\"Item\": \"\xff\"}".to_vec());
+        assert!(answered(&unreadable).is_err());
     }
 
     #[test]
