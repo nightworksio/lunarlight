@@ -177,7 +177,9 @@ export class Rechecking implements Flow<Rechecked | undefined> {
                 pages.push([]);
                 continue;
             }
-            checks.push(...found.listed.items());
+            for (const check of found.listed.items()) {
+                checks.push(check);
+            }
             whole &&= found.listed.whole();
             pages.push(found.validators);
         }
