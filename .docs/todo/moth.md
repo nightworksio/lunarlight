@@ -264,8 +264,14 @@ P9.96 and P9.100. Before P10.18: P9.97.
       fires a job by the event of the schedule of its name, as by a rule's.
 - [ ] **P10.102 A host of the application's own over Fetch or `wasi:http`.**
       (S) Which part of `moth-workers` and `moth-spin` an application needs to
-      serve itself on such a runtime, with no host crate for one. It waits for
-      the owner's choice.
+      serve itself on such a runtime, with no host crate for one. The owner's
+      choice: one shared module of the core, P10.103.
+- [ ] **P10.103 A request and an answer as plain values.** (M) `moth`'s
+      `handover`: `Received`, `TrustedHeaders`, which believe no header until
+      one is named, and `Sent`, which announces no length where it sends no
+      body. `moth-workers`, `moth-spin` and `moth-lambda` are written over it.
+      A guide's page has a host of one's own whole, which the core's tests ask
+      the hosts' suite. It adds no host crate and no dependency.
 
 ## Adoption
 
