@@ -228,6 +228,13 @@ pub struct Table<L: 'static> {
     /// over the vectors below. Such a file anywhere else is a finding, so a
     /// twin cannot hide the vectors it fails by marking them.
     pub crate_only: &'static [&'static str],
+    /// The directories below `vectors/`, each as `<component>/<path>` beside
+    /// the carrier that passes over them (`BRIDGE`, `PHP` or `TS`), that may
+    /// hold that carrier's `PASSED-OVER-BY-<carrier>.md`. The carrier alone
+    /// passes over the vectors below, where it carries no form of what they
+    /// ask; every other one answers them. Such a file anywhere else is a
+    /// finding, as a `CRATE-ONLY.md` is.
+    pub passed_over: &'static [(&'static str, &'static str)],
 }
 
 impl<L> Table<L> {
@@ -514,6 +521,7 @@ mod tests {
         optional_only: &["o"],
         unpublished: true,
         crate_only: &[],
+        passed_over: &[],
     };
 
     /// The rows are built when the crate is compiled, so the constructor is

@@ -534,6 +534,7 @@ pub const TABLE: Table<Layer> = Table {
         "messageformat/laravel",
         "messageformat/placeholder",
     ],
+    passed_over: &[],
 };
 
 /// The components that have a package in another language and whose crate

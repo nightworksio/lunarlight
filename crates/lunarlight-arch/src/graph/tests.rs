@@ -778,6 +778,7 @@ const FOREIGN: Table<Tier> = Table {
     optional_only: &[],
     unpublished: true,
     crate_only: &[],
+    passed_over: &[],
 };
 
 /// A workspace of `FOREIGN`'s crates, each with the dependencies given.

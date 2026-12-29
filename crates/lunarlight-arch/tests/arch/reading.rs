@@ -422,6 +422,7 @@ const fn listing(workspaces: &'static [&'static str]) -> Table<u8> {
         optional_only: &[],
         unpublished: false,
         crate_only: &[],
+        passed_over: &[],
     }
 }
 
