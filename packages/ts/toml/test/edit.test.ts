@@ -986,3 +986,22 @@ describe('a value nested past the depth', () => {
         ).toEqual(['too_deep', undefined, []]);
     });
 });
+
+describe('tables written under a long header', () => {
+    test('stop at the bytes', () => {
+        // The file's header is half its bytes long, and each table written within it names that
+        // header again: what is written stops once it passes the bytes, and is refused for them.
+        const long = 'a'.repeat(500_000);
+        const inner = TomlValue.table([['v', TomlValue.bool(true)]]);
+        const entries = Array.from({ length: 60 }, (_, name): [string, TomlValue] => [
+            `c${name}`,
+            inner,
+        ]);
+        const value = TomlValue.table(entries);
+        const error = thrown(() => {
+            Toml.read(`[${long}]\nx = 1\n`).put([long, 'b'], value);
+        });
+        const limit = new Limits().mostBytes();
+        expect([error.kind, error.at]).toEqual(['too_large', limit]);
+    });
+});

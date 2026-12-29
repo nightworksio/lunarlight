@@ -339,6 +339,25 @@ describe('a TOML value', () => {
         }
     });
 
+    test('are written only until they pass the bytes', () => {
+        // A table's own tables stop once what is written is longer than `most`: as long as it, the
+        // next is written still.
+        const tables = table(['b', table()], ['c', table()]);
+        expect(tables.sections(['a'], '\n', 4)).toBe('[a]\n\n[a.b]\n');
+        expect(tables.sections(['a'], '\n', 11)).toBe('[a]\n\n[a.b]\n\n[a.c]\n');
+        // A list of tables stops so between its items.
+        const items = list(table(), table(), table());
+        expect(items.sections(['a'], '\n', 0)).toBe('[[a]]\n');
+        expect(items.sections(['a'], '\n', 6)).toBe('[[a]]\n\n[[a]]\n');
+        // What a table within them writes counts towards the bytes as theirs does.
+        const within = table(['b', table(['c', table()], ['d', table()])]);
+        expect(within.sections(['a'], '\n', 19)).toBe('[a]\n\n[a.b]\n\n[a.b.c]\n');
+        expect(within.sections(['a'], '\n', 20)).toBe('[a]\n\n[a.b]\n\n[a.b.c]\n\n[a.b.d]\n');
+        const held = list(table(['c', table()]), table(['c', table()]));
+        expect(held.sections(['a'], '\n', 5)).toBe('[[a]]\n');
+        expect(held.sections(['a'], '\n', 6)).toBe('[[a]]\n\n[a.c]\n');
+    });
+
     test('a key held twice is named by its path within the value', () => {
         const one = int(1);
         expect(table(['a', one], ['b', one]).repeated()).toBeUndefined();

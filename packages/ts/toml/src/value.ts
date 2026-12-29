@@ -3,6 +3,9 @@
 
 import { LEAST_I64, MOST_I64, pairs, upperHex } from '@nightworksio/lunarlight-bytes';
 
+/** The bytes a value written for no file may take: as many as it needs. */
+const UNBOUNDED = Number.POSITIVE_INFINITY;
+
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
 export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table' | 'inline';
 
@@ -165,17 +168,30 @@ export class TomlValue {
      * lines for each item. A table's own tables and arrays of tables follow its lines, each after a
      * blank line, as TOML has every line of a section before the next header. A value that is not
      * {@link TomlValue.sectioned} writes nothing.
+     *
+     * It is written only until it is longer than `most`. Each header names its table's whole key
+     * path, which the file may write as long as it likes, so what a value of many tables is written
+     * as grows with that path for each of them: what passes the bytes a file may have is refused for
+     * them, so it is written no further. A string is no longer than its UTF-8, so one past `most` is
+     * past as many bytes.
      */
-    sections(keys: readonly string[], end: string): string {
+    sections(keys: readonly string[], end: string, most: number = UNBOUNDED): string {
         if (this.kind === 'table') {
-            return `[${dottedKey(keys)}]${end}${body(this.#entries, keys, end)}`;
+            const header = `[${dottedKey(keys)}]${end}`;
+            return header + body(this.#entries, keys, end, most - header.length);
         }
         if (!this.sectioned()) {
             return '';
         }
-        return this.items()
-            .map((item) => `[[${dottedKey(keys)}]]${end}${body(item.#entries, keys, end)}`)
-            .join(end);
+        let out = '';
+        for (const [index, item] of this.items().entries()) {
+            if (out.length > most) {
+                break;
+            }
+            out += `${index > 0 ? end : ''}[[${dottedKey(keys)}]]${end}`;
+            out += body(item.#entries, keys, end, most - out.length);
+        }
+        return out;
     }
 
     /**
@@ -257,20 +273,26 @@ export class TomlValue {
 
 /**
  * The lines of the keys of a table's `entries` at the key path `keys`, and after them the sections
- * of its own tables and arrays of tables.
+ * of its own tables and arrays of tables, written only until it is longer than `most`.
  */
 function body(
     entries: readonly (readonly [string, TomlValue])[],
     keys: readonly string[],
     end: string,
+    most: number,
 ): string {
-    const lines = entries
+    let out = entries
         .filter(([, item]) => !item.sectioned())
-        .map(([step, item]) => `${key(step)} = ${item.written(false)}${end}`);
-    const sections = entries
-        .filter(([, item]) => item.sectioned())
-        .map(([step, item]) => `${end}${item.sections([...keys, step], end)}`);
-    return [...lines, ...sections].join('');
+        .map(([step, item]) => `${key(step)} = ${item.written(false)}${end}`)
+        .join('');
+    for (const [step, item] of entries.filter(([, held]) => held.sectioned())) {
+        if (out.length > most) {
+            break;
+        }
+        out += end;
+        out += item.sections([...keys, step], end, most - out.length);
+    }
+    return out;
 }
 
 /** Whether `character` is a control character no TOML string or comment holds as it is. */

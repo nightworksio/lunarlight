@@ -900,7 +900,8 @@ export class Toml {
 
     /** The text with `value` written at `at` as the sections of the key path `keys`. */
     #sectionsAdded(at: number, keys: readonly string[], value: TomlValue): string {
-        return this.#headed(at, value.sections(keys, lineEnd(this.#text)));
+        const most = this.#limits.mostBytes();
+        return this.#headed(at, value.sections(keys, lineEnd(this.#text), most));
     }
 
     /**
