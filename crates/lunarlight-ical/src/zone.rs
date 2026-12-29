@@ -9,7 +9,8 @@
 //! name neither knows is refused, as a time placed by a guessed zone is an
 //! hour wrong for half of every year.
 
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -40,9 +41,20 @@ pub(crate) const TIME_ZONE: &str = "VTIMEZONE";
 pub(crate) enum Zone {
     /// One of the caller's database, or UTC.
     Database(TimeZone),
-    /// One a `VTIMEZONE` defines: each instant its offset changes at, with
-    /// the offsets before and after.
-    Defined(Arc<[Transition]>),
+    /// One a `VTIMEZONE` defines.
+    Defined(Arc<Defined>),
+}
+
+/// A zone a `VTIMEZONE` defines: each instant its offset changes at, with
+/// the offsets before and after, and the offset each wall clock is read
+/// with, worked out once so that a clock is placed by a search.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Defined {
+    transitions: Box<[Transition]>,
+    /// Each wall clock, in seconds from 1970, from which on to the next
+    /// one the clocks are read with one offset, and that offset; nothing
+    /// where they are on no clock of the zone.
+    reads: Box<[(i64, Option<i64>)]>,
 }
 
 /// An instant a defined zone's offset changes at, in seconds from 1970,
@@ -54,9 +66,108 @@ pub(crate) struct Transition {
     to: i64,
 }
 
-impl Zone {
+impl Defined {
+    /// The zone of `transitions`, sorted, each instant once.
+    ///
+    /// Each change's offset is in force from it to the next change, and
+    /// the first one's offset before it until it. A wall clock is read
+    /// with each offset, and holds for an instant in the time that offset
+    /// is in force; of those that hold, the first instant is taken, which
+    /// is the one of the greatest offset. One that holds for none is in a
+    /// gap, where one change's clocks before and after it both pass it by,
+    /// and is read with the offset from before the first such change.
+    ///
+    /// The clocks each offset holds for, and each gap, are a stretch of
+    /// wall clocks, so the offset a clock is read with changes only where
+    /// one of them starts or ends. Those are passed in order, each stretch
+    /// taken in where it starts and let go where it ends, so a zone of `n`
+    /// changes is worked out in `n log n` steps and a clock read by a
+    /// search, however many changes a file names.
+    pub(crate) fn new(transitions: Vec<Transition>) -> Self {
+        let first = transitions.first().map_or(0, |first| first.from);
+        // The stretch of clocks each offset holds for: from where the
+        // change it is in force from is read with it, to where the next
+        // is, the first from all clocks before and the last to all after.
+        let mut held: Vec<(i64, i64, i64)> =
+            Vec::with_capacity(transitions.len().saturating_add(1));
+        let starts = std::iter::once((i64::MIN, first)).chain(
+            transitions
+                .iter()
+                .map(|change| (change.at.saturating_add(change.to), change.to)),
+        );
+        let ends = transitions
+            .iter()
+            .map(|next| Some(next.at))
+            .chain(std::iter::once(None));
+        for ((start, offset), end) in starts.zip(ends) {
+            let end = end.map_or(i64::MAX, |end| end.saturating_add(offset));
+            held.push((start, end, offset));
+        }
+        // The gap of each change the clocks go forward at, by the order of
+        // the changes.
+        let mut gaps: Vec<(i64, i64, usize, i64)> = transitions
+            .iter()
+            .enumerate()
+            .filter(|(_, change)| change.from < change.to)
+            .map(|(rank, change)| {
+                (
+                    change.at.saturating_add(change.from),
+                    change.at.saturating_add(change.to),
+                    rank,
+                    change.from,
+                )
+            })
+            .collect();
+        let mut points: Vec<i64> = held
+            .iter()
+            .flat_map(|&(start, end, _)| [start, end])
+            .chain(gaps.iter().flat_map(|&(start, end, ..)| [start, end]))
+            .filter(|&point| point != i64::MAX)
+            .collect();
+        points.sort_unstable();
+        points.dedup();
+        held.sort_unstable_by_key(|&(start, ..)| start);
+        gaps.sort_unstable_by_key(|&(start, ..)| start);
+        let (mut held, mut gaps) = (held.into_iter().peekable(), gaps.into_iter().peekable());
+        // The offsets in force, the greatest on top, and the gaps, the
+        // first on top, each with where it ends: one that has ended is let
+        // go once it is on top.
+        let mut holding: BinaryHeap<(i64, i64)> = BinaryHeap::new();
+        let mut skipping: BinaryHeap<Reverse<(usize, i64, i64)>> = BinaryHeap::new();
+        let mut reads: Vec<(i64, Option<i64>)> = Vec::new();
+        for point in points {
+            while let Some((_, end, offset)) = held.next_if(|&(start, ..)| start <= point) {
+                holding.push((offset, end));
+            }
+            while let Some((_, end, rank, from)) = gaps.next_if(|&(start, ..)| start <= point) {
+                skipping.push(Reverse((rank, end, from)));
+            }
+            while holding.peek().is_some_and(|&(_, end)| end <= point) {
+                holding.pop();
+            }
+            while skipping
+                .peek()
+                .is_some_and(|Reverse((_, end, _))| *end <= point)
+            {
+                skipping.pop();
+            }
+            let read = holding
+                .peek()
+                .map(|&(offset, _)| offset)
+                .or_else(|| skipping.peek().map(|Reverse((_, _, from))| *from));
+            if reads.last().is_none_or(|&(_, last)| last != read) {
+                reads.push((point, read));
+            }
+        }
+        Self {
+            transitions: transitions.into(),
+            reads: reads.into(),
+        }
+    }
+
     /// The offset at the instant `at`, in seconds from 1970.
-    fn offset(transitions: &[Transition], at: i64) -> i64 {
+    fn offset(&self, at: i64) -> i64 {
+        let transitions = &self.transitions;
         let after = transitions.partition_point(|transition| transition.at <= at);
         match after.checked_sub(1).and_then(|last| transitions.get(last)) {
             Some(transition) => transition.to,
@@ -64,45 +175,29 @@ impl Zone {
         }
     }
 
+    /// The instant the wall clock `local`, in seconds from 1970, stands
+    /// for, as [`Defined::new`] works it out.
+    fn instant(&self, local: i64) -> Option<i64> {
+        let after = self.reads.partition_point(|&(from, _)| from <= local);
+        let (_, offset) = self.reads.get(after.checked_sub(1)?)?;
+        Some(local.saturating_sub((*offset)?))
+    }
+}
+
+impl Zone {
+    /// A zone of the changes `transitions`, sorted, each instant once.
+    pub(crate) fn defined(transitions: Vec<Transition>) -> Self {
+        Self::Defined(Arc::new(Defined::new(transitions)))
+    }
+
     /// The instant the wall clock `wall` stands for: the first where the
     /// clocks repeat it, and read with the offset from before the gap where
     /// they skip it, as RFC 5545 asks.
     pub(crate) fn instant(&self, wall: DateTime) -> Option<Timestamp> {
-        let transitions = match self {
-            Self::Database(zone) => return instant(zone, wall, Gap::Shift),
-            Self::Defined(transitions) => transitions,
-        };
-        // Each change's offset is in force from it to the next change, and
-        // the first one's offset before it until it. The clock is read with
-        // each offset, and holds for an instant in the time that offset is
-        // in force; one that holds for none is in a gap, where one change's
-        // clocks before and after it both pass it by. Each change is looked
-        // at once.
-        let local = of_wall(wall);
-        let first = transitions.first().map_or(0, |first| first.from);
-        let before = Transition {
-            at: i64::MIN,
-            from: first,
-            to: first,
-        };
-        let ends = transitions
-            .iter()
-            .map(|next| Some(next.at))
-            .chain(std::iter::once(None));
-        let mut found: Option<i64> = None;
-        let mut gap: Option<&Transition> = None;
-        for (change, end) in std::iter::once(&before).chain(transitions.iter()).zip(ends) {
-            let at = local.saturating_sub(change.to);
-            let after = at >= change.at;
-            if after && end.is_none_or(|end| at < end) {
-                found = Some(found.map_or(at, |found| found.min(at)));
-            }
-            if !after && local.saturating_sub(change.from) >= change.at {
-                gap = gap.or(Some(change));
-            }
+        match self {
+            Self::Database(zone) => instant(zone, wall, Gap::Shift),
+            Self::Defined(defined) => Timestamp::from_second(defined.instant(of_wall(wall))?).ok(),
         }
-        let found = found.or_else(|| gap.map(|gap| local.saturating_sub(gap.from)))?;
-        Timestamp::from_second(found).ok()
     }
 
     /// The least and the greatest offset in force at an instant from three
@@ -135,11 +230,12 @@ impl Zone {
                     .map(|offset| i64::from(offset.seconds()))
                     .collect()
             }
-            Self::Defined(transitions) => {
+            Self::Defined(defined) => {
+                let transitions = &defined.transitions;
                 let first = transitions.partition_point(|transition| transition.at <= early);
                 let last = transitions.partition_point(|transition| transition.at <= late);
                 let near = transitions.get(first..last).unwrap_or_default();
-                std::iter::once(Self::offset(transitions, early))
+                std::iter::once(defined.offset(early))
                     .chain(
                         near.iter()
                             .flat_map(|transition| [transition.from, transition.to]),
@@ -156,9 +252,9 @@ impl Zone {
     pub(crate) fn wall(&self, at: Timestamp) -> Option<DateTime> {
         match self {
             Self::Database(zone) => Some(zone.to_datetime(at)),
-            Self::Defined(transitions) => {
+            Self::Defined(defined) => {
                 let seconds = at.as_second();
-                to_wall(seconds.saturating_add(Self::offset(transitions, seconds)))
+                to_wall(seconds.saturating_add(defined.offset(seconds)))
             }
         }
     }
@@ -247,7 +343,7 @@ impl<'a> Zones<'a> {
                 Some(component) => {
                     let (transitions, cut_short) = defined(component, self.days, budget)?;
                     self.cut_short |= cut_short;
-                    Zone::Defined(transitions.into())
+                    Zone::defined(transitions)
                 }
                 None => match (self.lookup)(name) {
                     Some(zone) => Zone::Database(zone),
@@ -263,8 +359,9 @@ impl<'a> Zones<'a> {
 /// The changes of offset a `VTIMEZONE` defines: each `STANDARD` and
 /// `DAYLIGHT` observance's onsets, its `DTSTART`, its `RDATE`s and the
 /// times its rules name from the day `days.0` to the day `days.1`, as
-/// instants, sorted, its rules walked within `budget`. An onset is a wall
-/// clock read with the offset before it, `TZOFFSETFROM`.
+/// instants, sorted, each `RDATE` named and each rule walked within
+/// `budget`. An onset is a wall clock read with the offset before it,
+/// `TZOFFSETFROM`.
 fn defined(
     component: &Component,
     days: (i64, i64),
@@ -296,8 +393,15 @@ fn defined(
             return Err(refused(start));
         };
         transitions.push(onset(begins));
-        for property in observance.find_all("RDATE") {
+        'rdates: for property in observance.find_all("RDATE") {
             for value in property.value().split(',') {
+                // Each is a time named, as an event's `RDATE` is: past what
+                // the expansion may name, the rest of the observance's are
+                // not, and the zone is cut short.
+                if !budget.names() {
+                    cut_short = true;
+                    break 'rdates;
+                }
                 let kind = property.find_param("VALUE").map(Param::value);
                 let when = match kind {
                     Some(kind) if kind.eq_ignore_ascii_case("PERIOD") => {

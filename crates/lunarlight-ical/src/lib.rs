@@ -96,8 +96,8 @@
 //!
 //! A file may hold thousands of rules, so the walks of one expansion, its
 //! zones' among them, also share one bound of times named and one of days
-//! examined and times of day laid out, each `RDATE` a time named and each
-//! `EXDATE` a step.
+//! examined and times of day laid out, each `RDATE`, a zone's among them, a
+//! time named and each `EXDATE` a step.
 //!
 //! An expansion answers at most [`MOST_OCCURRENCES`], the earliest, and holds no
 //! more than one past them at once; once it holds that many, no rule is walked
