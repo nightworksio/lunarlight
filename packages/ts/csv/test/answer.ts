@@ -71,10 +71,10 @@ function read(input: Fields): unknown {
         );
     }
     const [file, hex] = [optional(input['text']), optional(input['hex'])];
-    const table =
-        file !== undefined && hex === undefined
-            ? reading.text(file)
-            : reading.read(hexBytes(hex ?? ''));
+    if ((file === undefined) === (hex === undefined)) {
+        throw new TypeError('the vector holds its file as text or as hex');
+    }
+    const table = file === undefined ? reading.read(hexBytes(hex ?? '')) : reading.text(file);
     return {
         delimiter: table.delimiter(),
         encoding: table.encoding(),
