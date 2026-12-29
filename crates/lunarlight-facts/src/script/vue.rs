@@ -225,7 +225,9 @@ impl<'source> Reader<'source, '_> {
                 self.base = bytes.start;
                 self.expression(&expression, place);
                 let value = self.value(&expression);
-                if source.contains('/') {
+                // A comment opens with `//` or `/*`: a division or a path in
+                // a string is read once.
+                if source.contains("//") || source.contains("/*") {
                     self.expression_comments(source, before);
                 }
                 value
