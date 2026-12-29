@@ -189,8 +189,16 @@ def names_a_field(word: str) -> bool:
 
 def reads_as_setting(name: str, value: str) -> bool:
     """Whether a name and what follows it read as a setting rather than as
-    the front of a sentence."""
-    return names_a_field(name) or len(words(value)) == 1
+    the front of a sentence. A credential's name, whole and in small letters,
+    is one whatever follows it: ``password: correct horse battery`` is a
+    passphrase, and nobody opens a sentence with a small letter."""
+    return names_a_field(name) or len(words(value)) == 1 or _is_a_small_key_name(name)
+
+
+def _is_a_small_key_name(name: str) -> bool:
+    """Whether ``name`` is, whole, a credential's name and opens with a
+    small letter."""
+    return name[:1] != "" and is_lowercase(name[0]) and is_a_key_name(name)
 
 
 def names_a_key(segment: str) -> bool:
