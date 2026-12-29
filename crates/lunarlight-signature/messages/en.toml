@@ -179,6 +179,16 @@ note = "An algorithm is a way to sign, and a signature names the one it was made
 message = "the signature's algorithm does not name {$used}, the algorithm its key is used with"
 arguments.used = { kind = "message", shown = "public" }
 
+# Why a signature, or a proof, does not hold: it is not the key's.
+
+[forged.signature]
+note = "The message is one sent over HTTP, and the key the one the receiver knows the sender by."
+message = "the signature is not the key's signature of the message"
+
+[forged.proof]
+note = "A proof is a signature a JSON document carries, and the key the one the receiver found for it."
+message = "the proof is not the key's signature of the document"
+
 # Why a digest does not name a body. A digest is a short value worked out from
 # all of a text, by which a change is seen.
 

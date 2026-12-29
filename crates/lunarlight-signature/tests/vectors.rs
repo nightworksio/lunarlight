@@ -59,7 +59,11 @@
 //!
 //! - `message/verify/…`: `input` is `{ "message", "pick", "algorithm",
 //!   "key" }`. `expect` is `{ "ok": true }` where the signature holds and
-//!   `{ "ok": false }` where it does not.
+//!   the error `forged` where it does not. A signature is verified only
+//!   once it meets what is demanded of it, so each is first held to
+//!   demands of nothing it could lack: no component, no time and every
+//!   skew, and of a draft signature when it was signed, which its
+//!   `(created)` or its `Date` says.
 //! - `message/sign/…`: `input` is `{ "message", "input", "label",
 //!   "algorithm", "key" }`, `input` as in `message/base/`. `expect` is
 //!   `{ "ok": { "signature-input", "signature" } }`, the two fields' values.
@@ -205,15 +209,29 @@ mod runner {
         let message = message(&input["message"], &held);
         let shown = Presented::find(message.headers(), pick(input), MOST_FIELD_BYTES)
             .map_err(|why| why.kind())?;
+        let met = shown
+            .meets(&lenient(), Timestamp::UNIX_EPOCH)
+            .map_err(|why| why.kind())?;
         let key = key(input);
-        now(shown.verify(
+        now(met.verify(
             &RustCrypto::new(FakeRandom::seeded(7)),
             algorithm(&input["algorithm"]),
             key.verifying(),
             &message,
         ))
-        .map(|holds| json!(holds))
+        .map(|()| json!(true))
         .map_err(|why| why.kind())
+    }
+
+    /// Demands of nothing a signature could lack: no component, no time,
+    /// and any skew.
+    fn lenient() -> Demands<'static> {
+        Demands {
+            created: false,
+            expires: false,
+            skew: SignedDuration::MAX,
+            ..Demands::new(&[])
+        }
     }
 
     fn sign(input: &Value) -> Result<Value, &'static str> {
@@ -264,7 +282,10 @@ mod runner {
         demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
         demands.longest = wanted.get("longest").map(seconds).or(demands.longest);
         let now = Timestamp::from_second(input["now"].as_i64().unwrap()).unwrap();
-        shown.meets(&demands, now).map_err(|why| why.kind())?;
+        shown
+            .meets(&demands, now)
+            .map(drop)
+            .map_err(|why| why.kind())?;
         let base = shown.base(&message).map_err(|error| error.kind())?;
         Ok(json!({
             "label": shown.label(),
@@ -305,6 +326,7 @@ mod runner {
             demands.longest = wanted.get("longest").map_or(demands.longest, seconds);
             shown
                 .meets(&demands, request, &StoppedClock::at(stamp(&input["now"])))
+                .map(drop)
                 .map_err(|why| why.kind())?;
         }
         let string = shown.signing_string(request).map_err(|why| why.kind())?;
@@ -358,13 +380,20 @@ mod runner {
         with_request(input, |request| {
             let shown = cavage::Presented::find(request.headers, cavage::Bounds::new())
                 .map_err(|why| why.kind())?;
-            now(shown.verify(
+            let demands = cavage::Demands {
+                skew: SignedDuration::MAX,
+                ..cavage::Demands::new(&[])
+            };
+            let met = shown
+                .meets(&demands, request, &FakeClock::at(Timestamp::UNIX_EPOCH))
+                .map_err(|why| why.kind())?;
+            now(met.verify(
                 &RustCrypto::new(FakeRandom::seeded(7)),
                 algorithm(&input["algorithm"]),
                 key.verifying(),
                 request,
             ))
-            .map(|holds| json!(holds))
+            .map(|()| json!(true))
             .map_err(|why| why.kind())
         })
     }
@@ -441,10 +470,17 @@ mod runner {
     fn proof_verify(input: &Value) -> Result<Value, &'static str> {
         let shown =
             proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.kind())?;
+        let demands = proof::Demands {
+            skew: SignedDuration::MAX,
+            ..proof::Demands::new(shown.purpose())
+        };
+        let met = shown
+            .meets(&demands, &FakeClock::at(Timestamp::UNIX_EPOCH))
+            .map_err(|why| why.kind())?;
         let key = key(input);
-        now(shown.verify(&RustCrypto::new(FakeRandom::seeded(7)), key.verifying()))
-            .map(|holds| json!(holds))
-            .map_err(|_| "crypto")
+        now(met.verify(&RustCrypto::new(FakeRandom::seeded(7)), key.verifying()))
+            .map(|()| json!(true))
+            .map_err(|why| why.kind())
     }
 
     fn shown(input: &Value) -> Result<Value, &'static str> {
@@ -458,6 +494,7 @@ mod runner {
             demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
             shown
                 .meets(&demands, &StoppedClock::at(time(&input["now"])))
+                .map(drop)
                 .map_err(|why| why.kind())?;
         }
         Ok(json!({

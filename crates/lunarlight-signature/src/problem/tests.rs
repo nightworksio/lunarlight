@@ -201,3 +201,25 @@ fn a_proof_refused_or_not_made_says_what_to_correct() {
         );
     }
 }
+
+#[test]
+fn a_signature_or_a_proof_that_does_not_hold_is_the_sender_s_to_correct() {
+    let forged = message::SignatureError::Forged;
+    assert_eq!(
+        said(&forged.explain(SIGNATURE), &forged),
+        [REFUSED, UNACTED, SENDER]
+    );
+    let forged = cavage::SignatureError::Forged;
+    assert_eq!(
+        said(&forged.explain(SIGNATURE), &forged),
+        [REFUSED, UNACTED, SENDER]
+    );
+    let forged = proof::SignatureError::Forged;
+    assert_eq!(
+        said(&forged.explain(SIGNATURE), &forged),
+        ["A document's proof was refused.", UNACTED, SENDER]
+    );
+    let crypto = CryptoError::Refused { name: None };
+    let error = proof::SignatureError::Crypto(crypto.clone());
+    assert_eq!(error.explain(SIGNATURE), crypto.explain(SIGNATURE));
+}

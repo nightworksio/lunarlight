@@ -228,11 +228,16 @@ impl From<Kind> for Error {
     }
 }
 
+/// A signature that does not hold is a forged delivery, which its kind
+/// says whole; any other reason is the signature's.
 impl From<SignatureError> for Error {
     fn from(error: SignatureError) -> Self {
-        Self {
-            signature: Some(error),
-            ..Self::new(Kind::Signature)
+        match error {
+            SignatureError::Forged => Self::new(Kind::Forged),
+            error => Self {
+                signature: Some(error),
+                ..Self::new(Kind::Signature)
+            },
         }
     }
 }
@@ -378,6 +383,16 @@ mod tests {
             refused.said().json(),
             r#"{"id":"activitypub.part.signature","arguments":{"what":{"id":"activitypub.kind.signature","arguments":{}},"reason":{"id":"signature.draft.stale","arguments":{}}}}"#
         );
+    }
+
+    #[test]
+    fn a_signature_that_does_not_hold_is_a_forged_delivery() {
+        let forged = Error::from(SignatureError::Forged);
+        assert_eq!(forged.reason(), Kind::Forged);
+        assert_eq!(forged.kind(), "forged");
+        assert_eq!(forged.signature(), None);
+        assert!(forged.source().is_none());
+        assert_eq!(forged, Error::from(Kind::Forged));
     }
 
     #[test]

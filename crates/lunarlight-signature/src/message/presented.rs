@@ -1,6 +1,8 @@
 //! A signature a message carries, found by its label or its tag, and what
 //! a receiver demands of it.
 
+use std::borrow::Cow;
+
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::Headers;
 use lunarlight_http::structured::{Bare, Item, Member, parse_dictionary};
@@ -111,14 +113,19 @@ impl Presented {
         self.input.base(message)
     }
 
-    /// Whether it meets `demands` at `now`: it covers every component they
-    /// name, carries what they ask for, and is live now, within the skew,
-    /// for no longer than they allow.
+    /// The signature as it meets `demands` at `now`, which alone can be
+    /// [verified](Met::verify): it covers every component they name,
+    /// carries what they ask for, and is live now, within the skew, for no
+    /// longer than they allow.
+    ///
+    /// A signature checked before it meets what is demanded of it may hold
+    /// for a message it was never meant for, or for one long gone, so the
+    /// crate checks it through what this answers and no other way.
     ///
     /// # Errors
     ///
     /// The first demand it fails.
-    pub fn meets(&self, demands: &Demands<'_>, now: Timestamp) -> Result<(), Refused> {
+    pub fn meets(&self, demands: &Demands<'_>, now: Timestamp) -> Result<Met<'_>, Refused> {
         let input = &self.input;
         if let Some(left_out) = demands
             .components
@@ -164,7 +171,36 @@ impl Presented {
                 return Err(Refused::Lasting);
             }
         }
-        Ok(())
+        Ok(Met {
+            presented: Cow::Borrowed(self),
+        })
+    }
+}
+
+/// A signature that meets what its receiver demands of it, still to be
+/// [verified](Met::verify).
+///
+/// Only [`Presented::meets`] makes one, so a signature is checked only
+/// once it covers what its receiver demands and is live.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use = "a signature that meets its demands is verified before it is trusted"]
+pub struct Met<'a> {
+    presented: Cow<'a, Presented>,
+}
+
+impl Met<'_> {
+    /// The signature that meets the demands.
+    #[must_use]
+    pub fn presented(&self) -> &Presented {
+        &self.presented
+    }
+
+    /// The same, holding its own signature, for a receiver that verifies
+    /// it after the message it came with is gone.
+    pub fn into_owned(self) -> Met<'static> {
+        Met {
+            presented: Cow::Owned(self.presented.into_owned()),
+        }
     }
 }
 
