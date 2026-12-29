@@ -509,6 +509,26 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
 }
 
 #[test]
+fn what_a_wide_indentation_would_nest_stops_at_the_bytes() {
+    // The document indents by half its bytes, so each level written within
+    // it is indented as wide as the document, and wider: what is written
+    // stops once it passes the bytes, and is refused for them.
+    let text = format!("{{\n{}\"a\": 1\n}}", " ".repeat(500_000));
+    let document = document(&text);
+    let limit = Limits::default().most_bytes();
+    let names: Vec<String> = (0..60).map(|name| format!("k{name}")).collect();
+    let mut path = vec![Step::Key("b")];
+    path.extend(names.iter().map(|name| Step::Key(name.as_str())));
+    let error = document.put(&path, &New::Null).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    let nested = (0..60).fold(New::Null, |inner, _| New::Array(vec![inner]));
+    let error = document.set(&keys(&["a"]), &nested).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    let error = document.insert(&[], "b", &nested).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge { limit });
+}
+
+#[test]
 fn a_raw_value_is_put_in_as_it_is_written() {
     let text = "{\n  \"a\": 1\n}";
     let raw = New::Object(vec![("b", New::Raw("{\"c\" : [1,2], \"\\u00e9\": null}"))]);

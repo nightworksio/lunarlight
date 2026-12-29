@@ -195,7 +195,7 @@ pub(crate) fn set<T: Tree>(tree: &T, path: &[Step<'_>], value: &New<'_>) -> Plan
         New::Array(_) | New::Object(_) => lead(tree, &style, path, at),
         _ => "",
     };
-    style.spell(value, lead, &mut text);
+    style.spell_within(value, lead, tree.limits().most_bytes(), &mut text);
     bounded(tree, Spot::Value(at), tree.width(at), text.len())?;
     Ok(Change::Value { at, text })
 }
@@ -224,8 +224,9 @@ pub(crate) fn put<T: Tree>(tree: &T, path: &[Step<'_>], value: &New<'_>) -> Plan
                 check(tree, value, around, at)?;
                 let index = tree.ordered(at, key);
                 let lead = path.get(..taken).unwrap_or_default();
+                let most = tree.limits().most_bytes();
                 return add(tree, lead, at, index, key, |style, lead, out| {
-                    style.chain(&keys, value, lead, out);
+                    style.chain(&keys, value, lead, most, out);
                 });
             }
             Err(kind) => return Err(tree.refuse(kind, Spot::Value(at))),
@@ -349,8 +350,9 @@ fn insert_into<T: Tree>(
     value: &New<'_>,
 ) -> Planned<T> {
     check(tree, value, path.len().saturating_add(1), object)?;
+    let most = tree.limits().most_bytes();
     add(tree, path, object, index, key, |style, lead, out| {
-        style.spell(value, lead, out);
+        style.spell_within(value, lead, most, out);
     })
 }
 

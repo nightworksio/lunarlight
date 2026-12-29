@@ -355,9 +355,24 @@ impl<'t> Style<'t> {
     /// written with a list of what is open rather than a call for each
     /// level.
     pub(crate) fn spell(&self, value: &New<'_>, lead: &str, out: &mut String) {
+        self.spell_within(value, lead, usize::MAX, out);
+    }
+
+    /// `value` written as [`spell`](Self::spell) writes it, but only until
+    /// `out` passes `most` bytes.
+    ///
+    /// Each level is indented a step deeper than the one it is in, by as
+    /// much as the document indents, so what a document of wide
+    /// indentation is given grows with the square of how deep it nests:
+    /// what passes the bytes a document may have is refused for them, so it
+    /// is written no further.
+    pub(crate) fn spell_within(&self, value: &New<'_>, lead: &str, most: usize, out: &mut String) {
         let mut open = Vec::new();
         self.start(value, lead, out, &mut open);
         while let Some(frame) = open.last_mut() {
+            if out.len() > most {
+                return;
+            }
             let next = match &mut frame.rest {
                 Rest::Members(members) => members.next().map(|(key, value)| (Some(*key), value)),
                 Rest::Items(items) => items.next().map(|value| (None, value)),
@@ -413,11 +428,23 @@ impl<'t> Style<'t> {
     }
 
     /// `value` within an object for each of `keys`, one within the other,
-    /// where `lead` is before the outermost, onto `out`.
-    pub(crate) fn chain(&self, keys: &[&str], value: &New<'_>, lead: &str, out: &mut String) {
+    /// where `lead` is before the outermost, onto `out`, written only until
+    /// `out` passes `most` bytes, as [`spell_within`](Self::spell_within)
+    /// writes it.
+    pub(crate) fn chain(
+        &self,
+        keys: &[&str],
+        value: &New<'_>,
+        lead: &str,
+        most: usize,
+        out: &mut String,
+    ) {
         let mut leads = Vec::with_capacity(keys.len());
         let mut lead = lead.to_owned();
         for key in keys {
+            if out.len() > most {
+                return;
+            }
             let inside = self.inside(&lead);
             out.push('{');
             out.push_str(&inside);
@@ -425,7 +452,7 @@ impl<'t> Style<'t> {
             out.push_str(self.colon);
             leads.push(std::mem::replace(&mut lead, inside));
         }
-        self.spell(value, &lead, out);
+        self.spell_within(value, &lead, most, out);
         for lead in leads.iter().rev() {
             out.push_str(&self.end(lead));
             out.push('}');

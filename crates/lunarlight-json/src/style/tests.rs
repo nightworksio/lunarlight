@@ -155,11 +155,48 @@ fn a_value_nested_very_deep_is_written_without_a_call_for_each_level() {
 fn a_chain_puts_each_key_within_the_one_before() {
     let pretty = style("{\n\t\"x\": 1\n}");
     let mut out = String::new();
-    pretty.chain(&["a", "b"], &New::String("c"), "\n\t", &mut out);
+    pretty.chain(&["a", "b"], &New::String("c"), "\n\t", usize::MAX, &mut out);
     assert_eq!(out, "{\n\t\t\"a\": {\n\t\t\t\"b\": \"c\"\n\t\t}\n\t}");
     let mut out = String::new();
-    pretty.chain(&[], &New::Null, "\n\t", &mut out);
+    pretty.chain(&[], &New::Null, "\n\t", usize::MAX, &mut out);
     assert_eq!(out, "null");
+}
+
+#[test]
+fn what_is_added_is_written_only_until_it_passes_the_bytes() {
+    let pretty = style("{\n\t\"x\": 1\n}");
+    // A chain stops before a key once what is written is longer than
+    // `most`: as long as it, the key is written still.
+    let chained = |most| {
+        let mut out = String::new();
+        pretty.chain(&["a", "b"], &New::String("c"), "\n\t", most, &mut out);
+        out
+    };
+    assert_eq!(chained(0), "{\n\t\t\"a\": ");
+    assert_eq!(chained(8), "{\n\t\t\"a\": ");
+    assert_eq!(
+        chained(9),
+        "{\n\t\t\"a\": {\n\t\t\t\"b\": \"c\"\n\t\t}\n\t}"
+    );
+    // What the value writes counts towards the bytes as the keys do.
+    let listed = |most| {
+        let mut out = String::new();
+        let value = New::Array(vec![New::Number("1"), New::Number("2")]);
+        pretty.chain(&["a"], &value, "\n\t", most, &mut out);
+        out
+    };
+    assert_eq!(listed(9), "{\n\t\t\"a\": [\n\t}");
+    assert_eq!(listed(10), "{\n\t\t\"a\": [\n\t\t\t1\n\t}");
+    // A value stops so before an element or a member.
+    let spelled = |most| {
+        let mut out = String::new();
+        let value = New::Array(vec![New::Number("1"), New::Number("2")]);
+        pretty.spell_within(&value, "\n\t", most, &mut out);
+        out
+    };
+    assert_eq!(spelled(0), "[");
+    assert_eq!(spelled(1), "[\n\t\t1");
+    assert_eq!(spelled(5), "[\n\t\t1,\n\t\t2");
 }
 
 #[test]
