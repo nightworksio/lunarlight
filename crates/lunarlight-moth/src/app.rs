@@ -50,7 +50,7 @@ use crate::unread::Unread;
 use crate::watch::Watch;
 #[cfg(feature = "webhook")]
 use crate::webhook::{Hooked, Webhook};
-use crate::wiring::{Unwired, Wiring};
+use crate::wiring::{Changes, Unwired, Wiring};
 
 mod answering;
 mod carrying;
@@ -113,6 +113,9 @@ pub struct App<C, K: Hold = Unheld> {
     /// What its routes take that neither they nor their groups give, which
     /// its start asks of the admissions and the middleware it took.
     pub(crate) unwired: Vec<Unwired>,
+    /// What it holds a route that changes something or holds a connection
+    /// to, which its start asks.
+    pub(crate) changes: Changes,
     /// The types whose values beside a request are read of a connection its
     /// host opens.
     connecting: Vec<TypeId>,
@@ -155,6 +158,7 @@ impl<C: Send + Sync + 'static> App<C> {
             middleware: Middleware::default(),
             scope: Scope::default(),
             unwired: Vec::new(),
+            changes: Changes::default(),
             connecting: Vec::new(),
             steps: Mutex::new(Vec::new()),
             features: Features::default(),
@@ -183,6 +187,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             middleware: self.middleware,
             scope: self.scope,
             unwired: self.unwired,
+            changes: self.changes,
             connecting: self.connecting,
             steps: self.steps,
             features: self.features,
@@ -231,7 +236,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// [`StartError::Unwired`] where a route's handler takes what nothing
     /// gives it, [`StartError::Unrun`] where the application keeps work that
     /// `runs` does not name, [`StartError::Unnamed`] where its contract leaves
-    /// a refusal out, and [`StartError::Failed`] where a step failed,
+    /// a refusal out, [`StartError::Unlistened`] where it holds a connection
+    /// and checks no `Origin`, and [`StartError::Failed`] where a step failed,
     /// its own error the source.
     pub fn start(mut self, runs: Runs) -> impl Future<Output = Result<Self, StartError>> + Send {
         let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
@@ -570,6 +576,31 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
+    /// Whether it checks where a request was sent and from which page, as
+    /// [`App::listening`] says.
+    pub(crate) const fn listens(&self) -> bool {
+        self.guards.listening.is_some()
+    }
+
+    /// The application, letting a page of any site open the connections it
+    /// holds where it says no [`App::listening`]: for a stream or a socket
+    /// that carries nothing of whoever opens it, or that a client which is
+    /// no browser opens with a token.
+    ///
+    /// An application that holds a connection, a route of `App::events`,
+    /// `App::streamed` or `App::socket`, or one its host opens past the
+    /// router, and says neither does not start, refused
+    /// [`StartError::Unlistened`]: a browser opens a socket to any site a page
+    /// asks it to, with that site's cookies, and asks no preflight. One whose
+    /// connection reads a session still does not start, refused
+    /// [`StartError::Unwired`]: the check of the `Origin` is the one that
+    /// holds a page of another site from it.
+    #[must_use]
+    pub fn any_origin(mut self) -> Self {
+        self.changes.any_origin = true;
+        self
+    }
+
     /// The application, answering as `cors` says which pages of other
     /// origins may read its answers, in place of any it was given before.
     ///
@@ -848,8 +879,17 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// A host that holds connections says it as it is handed what opens
     /// them. What the wiring keeps is its extractor's, and is not put beside
     /// a request.
+    ///
+    /// Such a connection is held as a route that holds one is: the
+    /// application does not start where it checks no `Origin`, by
+    /// [`App::listening`], unless [`App::any_origin`] says that a page of any
+    /// may open it; and where what the wiring reads needs a check of a change,
+    /// as a session does, only the `Origin`'s meets it.
     #[must_use]
     pub fn connecting(mut self, wiring: Wiring) -> Self {
+        let wiring = wiring.holding();
+        self.changes
+            .route("a connection its host holds", false, &wiring);
         self.connecting.extend(wiring.asks());
         let Wiring { needs, .. } = wiring.settled();
         let route = "a connection its host holds";

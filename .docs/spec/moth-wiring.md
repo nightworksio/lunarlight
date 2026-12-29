@@ -85,10 +85,22 @@ looked for would read as none.
 `Wiring::changing(need)` names what a route whose method is not safe needs,
 and the fallback, which answers every method; a route whose method is safe
 needs none of it. `Wiring::meeting::<T>()` meets each `Need::given` of `T`
-that another extractor of the same route names. `Session` of `moth-auth`
-needs a check that its request was not forged of such a route, and
-`SameOrigin`, `SameOriginHeader` and `Unchecked` meet it, so a changing route
-that reads a session and checks nothing is refused `unwired` at the start.
+that another extractor of the same route names.
+
+`Session` of `moth-auth` needs a check that its request was not forged of
+such a route, and `SameOrigin`, `SameOriginHeader` and `Unchecked` meet it,
+so a changing route that reads a session and checks nothing is refused
+`unwired` at the start.
+
+What middleware of the application's, `App::before`, and what is taken
+first, `App::admitting_first`, need of a change is needed of every route
+that changes something and of the fallback, whenever either was added, and
+each route's own extractors meet it.
+
+A route that holds a connection, and a connection its host holds,
+`App::connecting`, are held to what a change needs whatever their method,
+and only the `Origin` check of `App::listening` meets it: a `GET` that opens
+a socket is a safe request that no token is asked of.
 
 What nothing names is not found, so a guard that asks for a session and does
 not say so refuses everyone. `Need::is_unasked` tells an extractor that does
