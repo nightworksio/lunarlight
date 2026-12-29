@@ -68,7 +68,11 @@
 //! them by name, so its listing is read whole, with no validators, and
 //! the next cursor remembers every name the read may list, the most pages
 //! times a page's tags, as a read whole of items with no time tells what
-//! is fresh by the names alone.
+//! is fresh by the names alone. Asked for its
+//! [`tags_newest_first`](crate::Repository::tags_newest_first), it lists
+//! them by when each one's commit was committed, and the read stops at a
+//! name as the others' do: a tag of an old commit is past the page it stops
+//! at, and not found.
 //!
 //! GitHub does not say in what order it lists an owner's packages or a
 //! package's versions, so a poll reads either whole. A caller that takes
@@ -79,7 +83,9 @@
 
 use std::convert::identity;
 
-use lunarlight_http::{Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step};
+use lunarlight_http::{
+    Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, Validators,
+};
 
 use crate::activity::Activity;
 use crate::alert::Alert;
@@ -231,6 +237,12 @@ impl<T: Pollable> List<T> {
     #[must_use]
     pub fn read_back(self, cursor: Cursor, most_pages: usize) -> Poll<T> {
         let list = T::by_change(self);
+        // A query is sent by `POST`, which is asked with no validators.
+        let cursor = if list.of_graph() {
+            Cursor::new(Validators::default(), cursor.mark(), cursor.seen().to_vec())
+        } else {
+            cursor
+        };
         let by_made = T::by_made(list.forge()) && !list.is_newest_first();
         let (list, since) = match cursor.mark() {
             Some(mark) => T::since(list, mark),

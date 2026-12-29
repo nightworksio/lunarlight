@@ -131,7 +131,7 @@
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.
-//! - `tags` `{}`; `tag`: a name; `complete_tag` `{}`: the first tag of the
+//! - `tags` `{}` and `tags_newest_first` `{}`; `tag`: a name; `complete_tag` `{}`: the first tag of the
 //!   listing, completed, or as it is where nothing is missing, the
 //!   listing's requests the first asked; `confirm_tag` `{}`: the same,
 //!   confirmed; `milestones` `{ "which" }`; `milestone`:

@@ -495,8 +495,8 @@ impl HubRelease {
 
 /// A tag, as GitHub's batch answers it.
 #[derive(Deserialize)]
-struct HubRef {
-    name: String,
+pub(crate) struct HubRef {
+    pub(crate) name: String,
     target: Option<Object>,
 }
 
@@ -523,7 +523,7 @@ struct Tagger {
 
 impl HubRef {
     /// The tag, or none where GitHub names nothing it points at.
-    fn read(&self) -> Result<Option<Tag>, Error> {
+    pub(crate) fn read(&self) -> Result<Option<Tag>, Error> {
         let Some(target) = &self.target else {
             return Ok(None);
         };

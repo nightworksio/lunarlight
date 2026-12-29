@@ -357,6 +357,7 @@ pub(crate) enum Call {
     InstallationToken(Minting),
     RevokeInstallationToken {},
     Tags {},
+    TagsNewestFirst {},
     Tag(String),
     CompleteTag {},
     ConfirmTag {},

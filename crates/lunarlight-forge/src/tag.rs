@@ -9,6 +9,8 @@
 //! read; GitHub lists them by name, in no order a read can stop at, so its
 //! listing is read whole at every poll, with no validators.
 
+mod newest;
+
 use jiff::Timestamp;
 use lunarlight_http::{Flow, Request, Response, Stamped, Step, is_segment_value, status};
 use serde::Deserialize;

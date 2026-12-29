@@ -130,6 +130,7 @@ fn named_owner(repository: &Repository, owned: &Owned) -> Result<Owner, Error> {
 pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
     Ok(match call {
         Call::Tags {} => polled(repository.tags(), tag),
+        Call::TagsNewestFirst {} => polled(repository.tags_newest_first(), tag),
         Call::Tag(name) => got(repository.tag(&name)?, tag),
         Call::CompleteTag {} => got(
             Completed {
