@@ -1,0 +1,23 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/throttled-by-type",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 400,
+      "body": {
+        "__type": "com.amazon.bedrock#ThrottlingException",
+        "message": "Too many requests, please wait before trying again."
+      },
+      "headers": [
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}
