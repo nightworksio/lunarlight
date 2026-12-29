@@ -3,7 +3,6 @@ package egress_test
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,10 +15,10 @@ import (
 // Every vector of vectors/egress/ the bridge answers, through this package
 // as the bridge's own runner answers it: the dials and the WebSocket
 // handshakes a policy judges, with every name it looks up answered from
-// the vector's names, and the ranges refused as internal. A tunnel's vectors read a proxy's request head, a
-// proxy's vectors read a proxy's URL under the policy's proxy_basic, and a
-// list of pins is read for the TLS a host makes itself, none of which the
-// engine carries.
+// the vector's names, and the ranges refused as internal. A proxy's URL and
+// a list of pins are marked as the bridge's to pass over, and a client's
+// requests and a proxy's tunnel as the crate's alone, so [vectors.Shared]
+// reads none of them.
 
 // texts is the texts of value, nil where it is null.
 func texts(value any) []string {
@@ -159,14 +158,7 @@ func answer(name string, given map[string]any) (any, error) {
 }
 
 func TestEveryDialHandshakeAndRangeIsAnsweredAsItExpects(t *testing.T) {
-	var cases []vectors.Case
-	for _, one := range vectors.Read(t, "egress") {
-		kind, _, _ := strings.Cut(one.Name, "/")
-		if slices.Contains([]string{"dial", "handshake", "ranges"}, kind) {
-			cases = append(cases, one)
-		}
-	}
-	vectors.AnswerEvery(t, cases, func(one vectors.Case) (any, any, error) {
+	vectors.AnswerEvery(t, vectors.Shared(t, "egress"), func(one vectors.Case) (any, any, error) {
 		given, expected, err := vectors.Vector(one.Text, "egress", one.Name)
 		if err != nil {
 			return nil, nil, err

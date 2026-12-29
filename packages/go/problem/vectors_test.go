@@ -18,6 +18,8 @@ import (
 // answers its document as the exact text too, a member of it handed over
 // as the text the vector writes, folded/ the list of them, declared/ the
 // declaration and retry/ the retry, each written as this package's types.
+// The package takes texts and says no message, so told/ is marked as the
+// bridge's to pass over, and [vectors.Shared] does not read it.
 
 // text is what given holds under name, as a text.
 func text(given map[string]any, name string) string {
@@ -160,14 +162,10 @@ func answer(name string, given map[string]any) (any, error) {
 }
 
 func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
-	vectors.AnswerEvery(t, vectors.Read(t, "problem"), func(one vectors.Case) (any, any, error) {
+	vectors.AnswerEvery(t, vectors.Shared(t, "problem"), func(one vectors.Case) (any, any, error) {
 		given, expected, err := vectors.Vector(one.Text, "problem", one.Name)
 		if err != nil {
 			return nil, nil, err
-		}
-		// The package takes texts, and says no message.
-		if strings.HasPrefix(one.Name, "told/") {
-			return expected, expected, nil
 		}
 		answered, err := answer(one.Name, given)
 		var said *lunarlight.Error
