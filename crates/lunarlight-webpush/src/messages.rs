@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
+use lunarlight_said::{Message, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -70,14 +70,6 @@ pub(crate) const fn kind_sealing() -> Message<'static> {
 /// VAPID is the way a site says to a push service who it is, by a token it signs.
 pub(crate) const fn kind_signing() -> Message<'static> {
     Message::plain("webpush.kind.signing", "the VAPID token could not be signed with the key")
-}
-
-/// What is one of the messages under `kind`. The reason is a message of its own, which says why a key was refused.
-pub(crate) fn because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("webpush.because", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
 }
 
 /// A push service sends a site's messages on to a browser.

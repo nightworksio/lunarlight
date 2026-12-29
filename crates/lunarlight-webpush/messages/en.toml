@@ -48,12 +48,6 @@ message = "the payload could not be sealed for the browser"
 note = "VAPID is the way a site says to a push service who it is, by a token it signs."
 message = "the VAPID token could not be signed with the key"
 
-[because]
-note = "What is one of the messages under `kind`. The reason is a message of its own, which says why a key was refused."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
 # In three sentences: what happened, what it means and what to do.
 
 [explained.unsent]

@@ -154,8 +154,8 @@ impl Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match (&self.key, &self.crypto) {
-            (Some(key), _) => messages::because(&self.kind, key),
-            (None, Some(crypto)) => messages::because(&self.kind, crypto),
+            (Some(key), _) => lunarlight_said::joined::because(&self.kind, key),
+            (None, Some(crypto)) => lunarlight_said::joined::because(&self.kind, crypto),
             (None, None) => self.kind.message(),
         }
     }
