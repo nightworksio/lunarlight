@@ -557,7 +557,17 @@ pub const TABLE: Table<Layer> = Table {
         "messageformat/laravel",
         "messageformat/placeholder",
     ],
-    passed_over: &[],
+    // What one carrier has no form of, which every other one answers. PHP's
+    // extension is asked a dial and a handshake where its own socket opens,
+    // holds no buffer a caller lends nor the lenient reader of base64, and
+    // its problem takes texts and says no message.
+    passed_over: &[
+        ("egress/dial", "PHP"),
+        ("egress/handshake", "PHP"),
+        ("encoding/base64/decode-into", "PHP"),
+        ("encoding/base64/lenient", "PHP"),
+        ("problem/told", "PHP"),
+    ],
 };
 
 /// The components that have a package in another language and whose crate

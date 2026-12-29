@@ -25,13 +25,6 @@ final class EgressVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'egress';
 
-    /**
-     * A dial's and a handshake's judgment ask a resolver the policy calls, which a socket holds
-     * inside the extension and no PHP code hands over: they are answered where a socket opens, by
-     * the crate's own runner and over the bridge.
-     */
-    protected const array PASSED_OVER = ['dial/', 'handshake/'];
-
     protected function answer(Input $input): array
     {
         $case = (string) $this->dataName();
