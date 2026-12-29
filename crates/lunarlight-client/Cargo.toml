@@ -17,6 +17,9 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The request, the answer and the port one is sent through.
 lunarlight-http.workspace = true
+# An answer and a problem read as a stranger's JSON is: within bounds, with
+# each key of an object once, and each struct from an object alone.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true

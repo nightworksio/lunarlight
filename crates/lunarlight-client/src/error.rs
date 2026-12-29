@@ -138,11 +138,17 @@ impl ClientError {
     /// application's own.
     #[must_use]
     pub fn unreadable(status: u16, error: &serde_json::Error) -> Self {
+        Self::placed(status, error.line(), error.column())
+    }
+
+    /// The error of an answer of `status` that is not JSON of its type, off
+    /// at `line` and `column`, each counted from 1.
+    pub(crate) const fn placed(status: u16, line: usize, column: usize) -> Self {
         Self {
             reason: Kind::Unreadable,
             status: Some(status),
             retry_after: None,
-            cause: Cause::At(error.line(), error.column()),
+            cause: Cause::At(line, column),
         }
     }
 

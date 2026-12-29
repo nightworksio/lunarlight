@@ -2314,6 +2314,7 @@ name = "lunarlight-client"
 version = "0.0.0"
 dependencies = [
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-problem",
  "lunarlight-said",
  "lunarlight-secret",
