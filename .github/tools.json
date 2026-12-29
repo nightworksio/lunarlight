@@ -258,9 +258,9 @@
       "why": "Exactly this one: it is the Spin that lunarlight-store-spin's suite is served by, and its key-value store is the one the adapter is held to; lunarlight-llm-spin's checks hold the requests its remote_http LLM compute sends at this version."
     },
     "spin-trigger-cron": {
-      "version": "0.6.8",
+      "version": "0.6.9",
       "url": "https://github.com/spinframework/spin-trigger-plugins/releases/download/cron-v{version}/trigger-cron.json",
-      "sha256": "53504f2bbd77ab291a8467fb4e4fd0a8922d2cc9e7ae12c3eea1084e015c23ff",
+      "sha256": "cb948a9359c928bdd4676321bef084e0d34eb7b25d591ffd2afb323f7ee4b2f6",
       "member": "",
       "why": "Exactly this one: its world, spin:cron@3.0.0, is the one lunarlight-moth-spin exports, and its tick is what the crate's example is served with. The release asset is the plugin's manifest, which pins the archive of each platform by its SHA-256, and `spin plugins install --file` installs from it."
     },
