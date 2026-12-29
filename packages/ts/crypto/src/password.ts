@@ -43,6 +43,7 @@ import {
     type Random,
     byteLength,
     counts,
+    isDigit,
     isWhole,
     utf8,
     wholeWithin,
@@ -543,10 +544,14 @@ function bcryptRead(rest: string): Read {
         throw new PasswordError('unsupported');
     }
     const after = rest.slice(1);
-    // The cost is two digits between two `$`. A `$` past the first four characters is in the salt
-    // or the hash, which refuse it, so the first such digits are the cost where any are.
-    const cost = /\$(\d{2})\$/.exec(after)?.[1];
-    if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || cost === undefined) {
+    // The cost is two digits between two `$`, the first four characters, as the format writes it.
+    const cost = after.slice(1, 3);
+    const costed =
+        after.charAt(0) === '$' &&
+        after.charAt(3) === '$' &&
+        isDigit(cost.charCodeAt(0)) &&
+        isDigit(cost.charCodeAt(1));
+    if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || !costed) {
         throw new PasswordError('malformed');
     }
     return {
