@@ -19,6 +19,8 @@
 //! takes nothing then: what an element that cannot be read means is the
 //! caller's to say, as the error of the structure it reads.
 
+use std::fmt;
+
 use zeroize::Zeroizing;
 
 /// The class of a tag: whose numbering its number is in.
@@ -203,7 +205,7 @@ impl Tag {
 
 /// One element that was read: its tag, its content, and the whole of its
 /// encoding, tag and length too, which a signature over it covers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Element<'a> {
     tag: Tag,
     content: &'a [u8],
@@ -230,10 +232,43 @@ impl<'a> Element<'a> {
     }
 }
 
+/// Its tag and its lengths, and never its bytes: a private key in PKCS#8
+/// or SEC1 is read through elements, and a `dbg!` in a reader would print
+/// it.
+impl fmt::Debug for Element<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Element")
+            .field("tag", &self.tag)
+            .field("content", &Bytes(self.content.len()))
+            .field("encoded", &Bytes(self.encoded.len()))
+            .finish()
+    }
+}
+
 /// A cursor over DER, which hands out one element at a time.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Reader<'a> {
     rest: &'a [u8],
+}
+
+/// How much is left to read, and never what: a private key is read through
+/// a reader, as through an [`Element`].
+impl fmt::Debug for Reader<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reader")
+            .field("rest", &Bytes(self.rest.len()))
+            .finish()
+    }
+}
+
+/// A count of bytes, as a `Debug` shows one in place of the bytes.
+struct Bytes(usize);
+
+impl fmt::Debug for Bytes {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let unit = if self.0 == 1 { "byte" } else { "bytes" };
+        write!(f, "{} {unit}", self.0)
+    }
 }
 
 impl<'a> Reader<'a> {
