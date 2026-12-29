@@ -73,8 +73,8 @@ export const MERGE_KEYS: readonly MergeKeys[] = Object.freeze(['refused', 'plain
  * - a date and a time: `2001-12-14`, `2001-12-14 21:59:43.10 -5`;
  * - the merge key `<<` and the default value `=`.
  *
- * Where readers of YAML 1.1 differ on a form, such as `nO` or `01:30`, it is quoted. How a text is read does
- * not change: `no` written plainly is text here still.
+ * Where readers of YAML 1.1 differ on a form, such as `nO` or `01:30`, it is quoted. How a text is
+ * read does not change: `no` written plainly is text here still.
  */
 export type Quoting = 'core' | 'yaml_1_1';
 
@@ -86,8 +86,9 @@ export const QUOTING: readonly Quoting[] = Object.freeze(['core', 'yaml_1_1']);
  * and what a plain `<<` key is; and which readers an edit quotes a text for.
  *
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
- * names. By default the default limits and a hundred thousand values. The count is held to be one
- * when the options are made, so options that hold none are never handed on; and they cannot be changed once made, so one set of them is safely shared.
+ * names. By default the default limits and a hundred thousand values. The count is checked when the
+ * options are made, so no options are handed on whose count is none. Options cannot be changed once
+ * made, so one set of them is safely shared.
  */
 export class Options {
     readonly #limits: Limits;
@@ -161,13 +162,12 @@ export class Options {
 /**
  * The one document `text` holds.
  *
- * @throws {YamlError} `too_large` for a text longer in UTF-8 than the options allow, before any
- * of its characters is looked at; `syntax` for a text that is not YAML, `empty` for one that holds no document and
- * `documents` at the second document of one that holds more; `tag`, `merge_key` where the options
- * refuse a merge key, `key`, `duplicate_key`, `alias` and `overflow` at the first value or key the
- * reader does not take;
- * `too_many`, `too_long` and `too_deep` at the first value that passes a bound, each alias counted
- * as the value it names
+ * @throws {YamlError} `too_large` for a text longer in UTF-8 than the options allow, before any of
+ * its characters is looked at; `syntax` for a text that is not YAML, `empty` for one that holds no
+ * document and `documents` at the second document of one that holds more; `tag`, `merge_key` where
+ * the options refuse a merge key, `key`, `duplicate_key`, `alias` and `overflow` at the first value
+ * or key the reader does not take; `too_many`, `too_long` and `too_deep` at the first value that
+ * passes a bound, each alias counted as the value it names
  */
 export function read(text: string, options: Options = new Options()): Document {
     const reading = new Reading(text, options);
