@@ -8,7 +8,7 @@ use lunarlight_bridge::hls as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
-use crate::secrets::{held, lent};
+use crate::secrets::{Lent, held, lent};
 
 /// Adds the functions of `hls` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -21,7 +21,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// The playlist `data` is, read with what the JSON `options` writes, each
 /// secret of its address the one at its place in `secrets`, as JSON.
 #[pyfunction]
-fn hls_read(data: &[u8], options: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn hls_read(data: &[u8], options: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::read(data, options, &lent(&secrets)))
 }
@@ -30,12 +30,7 @@ fn hls_read(data: &[u8], options: &str, secrets: Vec<Vec<u8>>) -> PyResult<Strin
 /// was: the JSON list `replace` has an entry for each address reading
 /// answers, in their order, `null` for one that is kept.
 #[pyfunction]
-fn hls_rewrite(
-    data: &[u8],
-    options: &str,
-    replace: &str,
-    secrets: Vec<Vec<u8>>,
-) -> PyResult<String> {
+fn hls_rewrite(data: &[u8], options: &str, replace: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::rewrite(data, options, replace, &lent(&secrets)))
 }

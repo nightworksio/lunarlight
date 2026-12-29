@@ -14,7 +14,7 @@ use pyo3::types::{PyBytes, PyList};
 
 use crate::clock::read;
 use crate::failure::{answered, guarded};
-use crate::secrets::{held, lent, named, texts};
+use crate::secrets::{Lent, held, lent, named, texts};
 
 mod asked;
 
@@ -54,7 +54,7 @@ impl Redactor {
     /// `names`, where it is given one.
     #[new]
     #[pyo3(signature = (rules, values = Vec::new(), names = None))]
-    fn new(rules: &str, values: Vec<Vec<u8>>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
+    fn new(rules: &str, values: Vec<Lent>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
         let secrets = named(values, names)?;
         guarded(|| bridge::Redactor::new(rules, &lent(&secrets)).map(Self))
     }
@@ -141,7 +141,7 @@ pub(crate) struct Gate(bridge::Gate);
 impl Gate {
     /// A gate for the secrets `values`.
     #[new]
-    fn new(values: Vec<Vec<u8>>) -> PyResult<Self> {
+    fn new(values: Vec<Lent>) -> PyResult<Self> {
         let secrets = held(values, &[]);
         guarded(|| bridge::Gate::new(&lent(&secrets)).map(Self))
     }
@@ -202,7 +202,7 @@ impl Learned {
     fn new(
         rules: &str,
         shortest: u32,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Self> {
         let secrets = named(values, names)?;
@@ -277,7 +277,7 @@ impl Learned {
         &self,
         py: Python<'_>,
         text: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
         expires: Vec<Option<f64>>,
     ) -> PyResult<()> {

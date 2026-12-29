@@ -10,7 +10,7 @@ use pyo3::types::PyList;
 
 use crate::clock::read;
 use crate::failure::{answered, guarded};
-use crate::secrets::{lent, named};
+use crate::secrets::{Lent, lent, named};
 use crate::task::written;
 
 /// Adds the classes of `cassette` to `module`.
@@ -51,7 +51,7 @@ impl Cassette {
     fn scrubbed(
         &self,
         scrub: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Self> {
         let secrets = named(values, names)?;
@@ -77,7 +77,7 @@ impl Replay {
     fn send(
         &self,
         request: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<String> {
         let secrets = named(values, names)?;
@@ -106,7 +106,7 @@ impl Recorder {
     #[new]
     fn new(
         recording: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
         now: Py<PyAny>,
     ) -> PyResult<Self> {
@@ -122,7 +122,7 @@ impl Recorder {
         &self,
         py: Python<'_>,
         request: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Py<PyAny>> {
         let secrets = named(values, names)?;

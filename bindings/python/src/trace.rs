@@ -12,7 +12,7 @@ use pyo3::types::PyBytes;
 
 use crate::failure::{answered, guarded};
 use crate::redact::Redactor;
-use crate::secrets::{Bounds, bound, lent};
+use crate::secrets::{Bounds, Lent, bound, lent};
 
 /// A secret of an export as it is handed over: its value, its name, and the
 /// hosts it is bound to with whether over plain `http` too.
@@ -75,7 +75,7 @@ impl TraceEndpoint {
     #[new]
     fn new(
         given: &str,
-        values: Vec<Vec<u8>>,
+        values: Vec<Lent>,
         names: Vec<Option<String>>,
         bounds: Bounds,
     ) -> PyResult<Self> {

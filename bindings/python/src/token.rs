@@ -10,7 +10,7 @@ use lunarlight_bridge::token as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::guarded;
-use crate::secrets::{held, lent, text, texts};
+use crate::secrets::{Lent, held, lent, text, texts};
 
 /// Adds the functions of `token` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -36,11 +36,7 @@ fn made(answer: &Answer) -> (String, Vec<String>) {
 /// each key the secret at its place in `secrets`: the JSON, which names the
 /// token by its place, and the token beside it.
 #[pyfunction]
-fn token_mint(
-    request: &str,
-    random: &[u8],
-    secrets: Vec<Vec<u8>>,
-) -> PyResult<(String, Vec<String>)> {
+fn token_mint(request: &str, random: &[u8], secrets: Vec<Lent>) -> PyResult<(String, Vec<String>)> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::mint(request, random, &lent(&secrets))).map(|minted| made(&minted))
 }
@@ -48,7 +44,7 @@ fn token_mint(
 /// The claims of the token the JSON `request` presents, read under the keys
 /// it names, as JSON.
 #[pyfunction]
-fn token_read(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn token_read(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::read_token(request, &lent(&secrets)))
 }
@@ -63,7 +59,7 @@ fn token_random(random: &[u8]) -> PyResult<(String, Vec<String>)> {
 /// The hash of the token the JSON `request` names, or whether it is the one
 /// a kept hash is of, as JSON.
 #[pyfunction]
-fn token_hash(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn token_hash(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::hash(request, &lent(&secrets)))
 }
@@ -74,7 +70,7 @@ fn token_hash(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
 fn token_code_mint(
     request: &str,
     random: &[u8],
-    secrets: Vec<Vec<u8>>,
+    secrets: Vec<Lent>,
 ) -> PyResult<(String, Vec<String>)> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::code_mint(request, random, &lent(&secrets))).map(|minted| made(&minted))
@@ -82,21 +78,21 @@ fn token_code_mint(
 
 /// The kept form of the code the JSON `request` names, as JSON.
 #[pyfunction]
-fn token_code_kept(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn token_code_kept(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::code_kept(request, &lent(&secrets)))
 }
 
 /// Whether the code the JSON `request` presents is the one kept, as JSON.
 #[pyfunction]
-fn token_code_holds(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn token_code_holds(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::code_holds(request, &lent(&secrets)))
 }
 
 /// The TOTP code of the step the JSON `request` names, as its text alone.
 #[pyfunction]
-fn token_totp_code(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn token_totp_code(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::totp_code(request, &lent(&secrets))).map(|code| text(&code))
 }
@@ -104,7 +100,7 @@ fn token_totp_code(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
 /// The step the TOTP code the JSON `request` presents holds at, or JSON's
 /// `null`.
 #[pyfunction]
-fn token_totp_check(request: &str, secrets: Vec<Vec<u8>>) -> PyResult<String> {
+fn token_totp_check(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::totp_check(request, &lent(&secrets)))
 }
