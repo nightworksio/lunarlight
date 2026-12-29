@@ -1,7 +1,7 @@
 # lunarlight-shots
 
-Screenshots of the marked elements of web pages, taken by a browser on
-this machine, as one command, `lunarlight-shots`.
+Tools, host: screenshots of the marked elements of web pages, taken by a
+browser on this machine, as one command, `lunarlight-shots`.
 
 A design review, a visual test and a manual's pictures want the same of
 a browser: this page, whole, and each part somebody marked, cut out.
