@@ -94,6 +94,26 @@ file that was not written from a catalog.
   `catalog.toml`, with its successor, and stays there.
   `lunarlight-check messages --since <tag>` fails where one was forgotten.
 
+## To say what another crate says
+
+One English text is translated one way in every catalog, so a person reads
+one sentence for it whichever crate said it. `lunarlight-check messages`
+and the architecture tests fail where two catalogs translate it otherwise.
+
+A sentence several crates say is said by `lunarlight-said`'s own catalog,
+not copied into each. `lunarlight_said::joined` joins a message to its
+reason or its place, such as `{$what}: {$reason}`. `lunarlight_said::refused`
+holds a reader's stock refusals, such as a text longer than is read.
+
+Where a language must say the two otherwise, the catalog keeps them apart,
+and says why:
+
+```toml
+[apart."wanted.value"]
+from = "messageformat.expected.value"
+because = "It ends \"holds no\", after which Dutch takes no article."
+```
+
 ## To write dates in a wasm module
 
 A module carries numbers and lists in every language, and dates in those you
