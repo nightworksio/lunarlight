@@ -57,12 +57,21 @@ They are written once here, for `Language::Rust`,
   `Collided`,
   and `Generator::kept` keeps no file the language's own grammar does
   not read back.
+- `names` and `objects`, for what writes a client beside those
+  types: the name each type of the model is written by in a language,
+  and the objects a value of one may be, for a language that checks a
+  value's class when it runs, as PHP does.
+- `Opened`: which parts of a model `Generator::open` opens, asked of
+  the parts themselves, for what reads a value by the model rather than
+  by the types, as a client in TypeScript does.
+- `WIDTHS`: each `format` that names how wide a whole number is, with
+  the Rust type a number of it is held in, the one list of them.
 - The Rust is written as rustfmt writes it and the TypeScript as
   Prettier does, each with its defaults: `cargo fmt --check` and
   `prettier --check` pass over the files, however long a schema's names.
 
 The answers are in `vectors/codegen/`, for every implementation that
-reads them, and the TypeScript package gives the same.
+reads them, and the TypeScript package and the PHP extension give the same.
 
 The two layouts are held to `tests/fixtures/layout.json`, each case of it
 as rustfmt or Prettier itself writes it. `just codegen-layout` makes it
