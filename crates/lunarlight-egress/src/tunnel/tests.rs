@@ -504,3 +504,34 @@ fn a_tunnels_debug_shows_no_credential_it_was_handed() {
     let credential = tunnel.headers().get("proxy-authorization").unwrap();
     assert_eq!(credential.expose().as_str(), "Basic dXNlcjpodW50ZXIy");
 }
+
+#[test]
+fn a_refusal_printed_for_debugging_withholds_the_host_of_an_unlisted_port() {
+    let unlisted = Refused::UnlistedPort {
+        host: "db.corp.example".to_owned(),
+        port: 5432,
+    };
+    assert_eq!(
+        format!("{unlisted:?}"),
+        "UnlistedPort { host: [REDACTED], port: 5432 }"
+    );
+    let inward = Refused::Inward(Inward::Internal("10.0.0.1".parse().unwrap()));
+    assert_eq!(format!("{inward:?}"), "Inward(Internal([REDACTED]))");
+    for (refused, shown) in [
+        (Refused::Head, "Head"),
+        (Refused::Cut, "Cut"),
+        (Refused::Late, "Late"),
+        (Refused::TooLong, "TooLong"),
+        (Refused::Version, "Version"),
+        (Refused::Method, "Method"),
+        (Refused::Login, "Login"),
+        (Refused::Target, "Target"),
+        (Refused::Port, "Port"),
+        (Refused::HostHeader, "HostHeader"),
+        (Refused::Content, "Content"),
+        (Refused::Unreached, "Unreached"),
+        (Refused::TimedOut, "TimedOut"),
+    ] {
+        assert_eq!(format!("{refused:?}"), shown);
+    }
+}

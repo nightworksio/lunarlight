@@ -33,12 +33,13 @@
 //! wherever a special-use name is looked up, so no resolver is asked for one
 //! and none can say it stands for anywhere else.
 
+use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
 use lunarlight_said::Message;
-use lunarlight_secret::Misdirected;
+use lunarlight_secret::{Misdirected, REDACTED};
 
 use crate::destination::{Destination, has_empty_label};
 use crate::messages;
@@ -54,7 +55,7 @@ pub use literal::literal;
 pub use lunarlight_ip::Range;
 
 /// Why a host is not one to reach.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Inward {
     /// The URL is not one that names a host by a scheme it may be sent by,
@@ -133,6 +134,37 @@ impl Inward {
             Self::Cleartext => "cleartext",
             Self::Own(_) => "own",
             Self::Misdirected(_) => "misdirected",
+        }
+    }
+}
+
+/// The kind, and never the internal address, the host's own or the host
+/// that is not listed: `{error:?}` is how most applications log an error,
+/// and the message withholds these for the reason given on it. A match on
+/// the variant reads them for the application's own log.
+impl fmt::Debug for Inward {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Nameless => f.write_str("Nameless"),
+            Self::Addressed => f.write_str("Addressed"),
+            Self::Unresolved(why) => f.debug_tuple("Unresolved").field(why).finish(),
+            Self::Nowhere => f.write_str("Nowhere"),
+            Self::Internal(_) => f
+                .debug_tuple("Internal")
+                .field(&format_args!("{REDACTED}"))
+                .finish(),
+            Self::SpecialUse(name) => f.debug_tuple("SpecialUse").field(name).finish(),
+            Self::OneLabel => f.write_str("OneLabel"),
+            Self::Unlisted(_) => f
+                .debug_tuple("Unlisted")
+                .field(&format_args!("{REDACTED}"))
+                .finish(),
+            Self::Cleartext => f.write_str("Cleartext"),
+            Self::Own(_) => f
+                .debug_tuple("Own")
+                .field(&format_args!("{REDACTED}"))
+                .finish(),
+            Self::Misdirected(refused) => f.debug_tuple("Misdirected").field(refused).finish(),
         }
     }
 }

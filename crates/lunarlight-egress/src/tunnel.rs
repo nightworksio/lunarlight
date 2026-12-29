@@ -29,10 +29,12 @@
 //! its target is read, and told how to say who it is and nothing else.
 
 use std::collections::BTreeSet;
+use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, has_login, host_and_port};
 use lunarlight_http::{Headers, HostNameError, HttpError, UnansweredKind, is_token};
 use lunarlight_said::{Message, Sentence};
+use lunarlight_secret::REDACTED;
 use lunarlight_socket::{Dial, NotADial};
 
 use crate::egress::Egress;
@@ -402,7 +404,7 @@ impl<C, R: Resolver> Egress<C, R> {
 /// not look up, which may name the network's nameservers, since whoever
 /// asked for the tunnel would learn the network's layout from it one name
 /// at a time.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refused {
     /// The head is no HTTP/1 request: a line not ended by `\r\n`, a request
@@ -455,6 +457,37 @@ pub enum Refused {
     /// The host did not take the connection in time: for the caller to
     /// answer with.
     TimedOut,
+}
+
+/// The kind, and never the host a refused port was asked of: the answer
+/// does not repeat it, and `{error:?}` is how most applications log an
+/// error. A match on [`Refused::UnlistedPort`] reads it for the proxy's
+/// own log.
+impl fmt::Debug for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Head => f.write_str("Head"),
+            Self::Cut => f.write_str("Cut"),
+            Self::Late => f.write_str("Late"),
+            Self::TooLong => f.write_str("TooLong"),
+            Self::Version => f.write_str("Version"),
+            Self::Method => f.write_str("Method"),
+            Self::Login => f.write_str("Login"),
+            Self::Target => f.write_str("Target"),
+            Self::Port => f.write_str("Port"),
+            Self::Host(error) => f.debug_tuple("Host").field(error).finish(),
+            Self::HostHeader => f.write_str("HostHeader"),
+            Self::Content => f.write_str("Content"),
+            Self::UnlistedPort { port, .. } => f
+                .debug_struct("UnlistedPort")
+                .field("host", &format_args!("{REDACTED}"))
+                .field("port", port)
+                .finish(),
+            Self::Inward(inward) => f.debug_tuple("Inward").field(inward).finish(),
+            Self::Unreached => f.write_str("Unreached"),
+            Self::TimedOut => f.write_str("TimedOut"),
+        }
+    }
 }
 
 impl Refused {

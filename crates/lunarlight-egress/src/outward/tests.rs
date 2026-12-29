@@ -222,3 +222,27 @@ fn a_name_of_one_label_is_refused_unless_it_is_named() {
         Err(Inward::SpecialUse("localhost"))
     );
 }
+
+#[test]
+fn a_refusal_printed_for_debugging_withholds_what_its_message_withholds() {
+    let internal: IpAddr = "10.1.2.3".parse().unwrap();
+    let own: IpAddr = "192.168.7.7".parse().unwrap();
+    for (inward, shown) in [
+        (Inward::Internal(internal), "Internal([REDACTED])"),
+        (Inward::Own(own), "Own([REDACTED])"),
+        (
+            Inward::Unlisted("db.corp.example".to_owned()),
+            "Unlisted([REDACTED])",
+        ),
+        (Inward::Nameless, "Nameless"),
+        (Inward::Addressed, "Addressed"),
+        (Inward::Nowhere, "Nowhere"),
+        (Inward::OneLabel, "OneLabel"),
+        (Inward::Cleartext, "Cleartext"),
+        (Inward::SpecialUse("internal"), "SpecialUse(\"internal\")"),
+    ] {
+        assert_eq!(format!("{inward:?}"), shown);
+    }
+    let failed = format!("{:?}", Inward::Unresolved(Unresolved::new("no answer")));
+    assert!(failed.starts_with("Unresolved("), "{failed}");
+}
