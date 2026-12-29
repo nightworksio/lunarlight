@@ -445,6 +445,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   names is a rate limit. What an error quotes is withheld and bounded, and the place of an answer off its schema is made
   only of the schema's property names and indexes, never a key the model
   wrote.
+- What a refusal says is a message of the crate's catalog: the client's
+  account of the answer around it, then the place and the keyword, the
+  provider's word for why the model stopped, the wait and its words, each
+  private but the wait, around those. `said()` is its id with its arguments.
 - A schema is refused where one value could be tried against more than
   `MOST_TRIALS` schemas through its unions, and a check takes at most
   `Limits::steps` steps, `schema`'s work, past which the answer is

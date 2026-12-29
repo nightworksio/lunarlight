@@ -4,106 +4,100 @@
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that the caller's own input was refused: nothing was
-/// asked of the provider.
-const UNASKED: &str = "Nothing was asked of the provider.";
-
-/// What it means that the provider was asked and nothing it answered is
-/// used.
-const UNUSED: &str = "Nothing the model answered was used.";
-
-/// What it means that the model answered and was paid for, and the answer
-/// was not used.
-const PAID: &str = "The provider counts the tokens of the answer all the same.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        // Nothing was asked of the provider where the caller's own input was
+        // refused, nothing it answered is used where it was asked, and an
+        // answer the model gave is paid for though it is not used.
+        let unasked = messages::explained_unasked();
+        let unused = messages::explained_unused();
+        let paid = messages::explained_paid();
         let (what, means, todo) = match self.reason() {
             Kind::BadUrl
             | Kind::BadModel
             | Kind::BadName
             | Kind::BadMessages
             | Kind::BadSetting => (
-                "The provider, the model or what was asked of it is not written as every provider reads it.",
-                UNASKED,
-                "Name the API by its HTTPS URL and the model by its id, start and end the messages with the user's, taking turns, and keep the most tokens above none and the temperature from 0 to 2.",
+                messages::explained_written_what(),
+                unasked,
+                messages::explained_written_todo(),
             ),
             // A key is refused as every component refuses a credential.
-            Kind::BadKey => Credential::EXPLAINED,
+            Kind::BadKey => Credential::explained(),
             Kind::BadSchema => (
-                "The schema is outside the subset every provider holds an answer to.",
-                UNASKED,
-                "Make every object list each property as required and set `additionalProperties` to `false`, use `anyOf` and `[\"type\", \"null\"]` for a choice, and move bounds and formats into a `description`.",
+                messages::explained_schema_what(),
+                unasked,
+                messages::explained_schema_todo(),
             ),
             Kind::BadQuestions => (
-                "The questions are not what the provider takes.",
-                UNASKED,
-                "Ask at least one question, give each choice 1 to 255 options and each score 1 to 10 levels, nest the state no deeper than 64, and write each image's reference where the image belongs.",
+                messages::explained_questions_what(),
+                unasked,
+                messages::explained_questions_todo(),
             ),
             Kind::Unsupported => (
-                "The provider takes nothing of the kind asked for.",
-                UNASKED,
-                "Leave it out for this provider, such as the temperature for Anthropic, or ask it the way it is asked.",
+                messages::explained_unsupported_what(),
+                unasked,
+                messages::explained_unsupported_todo(),
             ),
             Kind::Unauthorized => (
-                "The provider refused the key.",
-                UNUSED,
-                "Give a key the provider issued for this API, with access to the model.",
+                messages::explained_unauthorized_what(),
+                unused,
+                messages::explained_unauthorized_todo(),
             ),
             Kind::RateLimited | Kind::Overloaded => (
-                "The provider asks to be left alone for a while.",
-                UNUSED,
-                "Wait as long as it asked, then ask again.",
+                messages::explained_wait_what(),
+                unused,
+                messages::explained_wait_todo(),
             ),
             Kind::Quota => (
-                "The account has spent what it may.",
-                UNUSED,
-                "Raise the account's limit or add credit; waiting does not help.",
+                messages::explained_quota_what(),
+                unused,
+                messages::explained_quota_todo(),
             ),
             Kind::ContextTooLong => (
-                "The prompt is longer than the model takes.",
-                UNUSED,
-                "Send less, or ask a model with a longer context.",
+                messages::explained_context_what(),
+                unused,
+                messages::explained_context_todo(),
             ),
             Kind::Rejected => (
-                "The provider refused the request as it is written.",
-                UNUSED,
-                "Read what the provider said, such as a model it does not know, and change the request.",
+                messages::explained_rejected_what(),
+                unused,
+                messages::explained_rejected_todo(),
             ),
             Kind::Refused => (
-                "The model declined to answer.",
-                PAID,
-                "Change what is asked; asking the same again is likely declined again.",
+                messages::explained_refused_what(),
+                paid,
+                messages::explained_refused_todo(),
             ),
             Kind::CutOff => (
-                "The answer was cut off at its most tokens.",
-                PAID,
-                "Ask again with more tokens, or for a shorter answer.",
+                messages::explained_cut_off_what(),
+                paid,
+                messages::explained_cut_off_todo(),
             ),
             Kind::NotJson | Kind::OffSchema => (
-                "The model wrote an answer that does not meet the schema.",
-                PAID,
-                "Ask again, or ask a provider that holds the answer to the schema strictly.",
+                messages::explained_off_schema_what(),
+                paid,
+                messages::explained_off_schema_todo(),
             ),
             Kind::TooCostly => (
-                "The model wrote an answer that takes longer to check against the schema than is taken.",
-                PAID,
-                "Give the check more steps, or give the schema fewer unions to try each value against.",
+                messages::explained_too_costly_what(),
+                paid,
+                messages::explained_too_costly_todo(),
             ),
             Kind::Unanswered(_) => (
-                "The provider did not answer.",
-                "The request may or may not have reached it.",
-                "Check that the provider can be reached from here, then try again.",
+                messages::explained_unanswered_what(),
+                messages::explained_unanswered_means(),
+                messages::explained_unanswered_todo(),
             ),
             _ => (
-                "The provider's answer cannot be read.",
-                UNUSED,
-                "Try again later, and report the provider if it answers the same.",
+                messages::explained_unread_what(),
+                unused,
+                messages::explained_unread_todo(),
             ),
         };
-        let problem = Problem::new(code, what, means, todo).with_detail(&self.to_string());
+        let problem = Problem::saying(code, &what, &means, &todo).detailed(self);
         match self.retry_after() {
             Some(wait) => problem.with_retry_after(wait),
             None => problem,
@@ -117,6 +111,7 @@ mod tests {
 
     use super::*;
     use lunarlight_http::UnansweredKind;
+    use lunarlight_said::{Said, Says as _};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -125,35 +120,60 @@ mod tests {
 
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
-        for (kind, what) in [
-            (Kind::BadModel, "The provider, the model"),
-            (Kind::BadKey, "A credential could not be carried"),
-            (Kind::BadSchema, "The schema is outside"),
-            (Kind::BadQuestions, "The questions are not"),
-            (Kind::Unsupported, "The provider takes nothing"),
-            (Kind::Unauthorized, "The provider refused the key"),
-            (Kind::RateLimited, "The provider asks to be left alone"),
-            (Kind::Quota, "The account has spent"),
-            (Kind::ContextTooLong, "The prompt is longer"),
-            (Kind::Rejected, "The provider refused the request"),
-            (Kind::Refused, "The model declined"),
-            (Kind::CutOff, "The answer was cut off"),
-            (Kind::OffSchema, "The model wrote an answer"),
+        let unasked = "Nothing was asked of the provider.";
+        let unused = "Nothing the model answered was used.";
+        let paid = "The provider counts the tokens of the answer all the same.";
+        let credential = Credential::EXPLAINED.1;
+        let unanswered = "The request may or may not have reached it.";
+        for (kind, what, means) in [
+            (Kind::BadModel, "The provider, the model", unasked),
+            (
+                Kind::BadKey,
+                "A credential could not be carried",
+                credential,
+            ),
+            (Kind::BadSchema, "The schema is outside", unasked),
+            (Kind::BadQuestions, "The questions are not", unasked),
+            (Kind::Unsupported, "The provider takes nothing", unasked),
+            (Kind::Unauthorized, "The provider refused the key", unused),
+            (
+                Kind::RateLimited,
+                "The provider asks to be left alone",
+                unused,
+            ),
+            (Kind::Quota, "The account has spent", unused),
+            (Kind::ContextTooLong, "The prompt is longer", unused),
+            (Kind::Rejected, "The provider refused the request", unused),
+            (Kind::Refused, "The model declined", paid),
+            (Kind::CutOff, "The answer was cut off", paid),
+            (Kind::OffSchema, "The model wrote an answer", paid),
             (
                 Kind::TooCostly,
                 "The model wrote an answer that takes longer",
+                paid,
             ),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The provider did not answer",
+                unanswered,
             ),
-            (Kind::Malformed, "The provider's answer cannot be read"),
+            (
+                Kind::Malformed,
+                "The provider's answer cannot be read",
+                unused,
+            ),
         ] {
             let error = Error::answered(kind, 500);
             let problem = error.explain(MODEL);
             assert_eq!(problem.code(), MODEL);
             assert!(problem.what().starts_with(what), "{kind:?}");
+            assert_eq!(problem.means(), means, "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
+            assert!(problem.said().is_some(), "{kind:?}");
             assert_eq!(problem.retry_after(), None);
         }
     }

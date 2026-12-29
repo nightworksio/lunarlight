@@ -1,0 +1,264 @@
+# Why a request to the provider of a language model could not be written, or
+# its answer is no answer. Anthropic, OpenAI, Gemini and Bedrock are such
+# providers, and their names stay as they are.
+
+[kind.bad_url]
+note = "The API is the address of the provider of a model. HTTPS is the encrypted way to ask it."
+message = "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
+
+[kind.bad_model]
+note = "A provider is a company that runs language models, such as Anthropic or OpenAI. A model's id names one of them."
+message = "the model's id is not one a provider names a model by"
+
+[kind.bad_name]
+note = "The schema is the shape an answer is to have. Its name is given to the provider. The marks in backticks stay as they are."
+message = "the schema's name is not 1 to 64 letters, digits, `_` and `-`"
+
+[kind.bad_schema]
+note = "The schema is the shape an answer is to have. A provider holds an answer to some of what a schema can say, and the subset is what all of them hold to."
+message = "the schema is outside the subset every provider holds an answer to"
+
+[kind.bad_messages]
+note = "The messages are the conversation sent to a model: the user's turns and the model's in between."
+message = "the messages do not take turns from the user's to the user's, each with something in it"
+
+[kind.bad_setting]
+note = "The most tokens is how long an answer may be. The temperature is how freely a model writes."
+message = "the most tokens or the temperature is out of its range"
+
+[kind.bad_questions]
+note = "The questions are those a model is asked about a text or an image."
+message = "the questions are not what the provider takes"
+
+[kind.unsupported]
+note = "It may be a setting the provider takes none of, such as the temperature."
+message = "the provider takes nothing of the kind asked for"
+
+[kind.unauthorized]
+note = "The key is what says who asks the provider."
+message = "the provider refused the key"
+
+[kind.rate_limited]
+note = "A rate limit is how many requests a provider takes in a while."
+message = "the provider's rate limit was reached"
+
+[kind.quota]
+note = "The account is the one the provider charges."
+message = "the account has spent what it may"
+
+[kind.overloaded]
+note = "The provider is the company that runs the model."
+message = "the provider is overloaded"
+
+[kind.context_too_long]
+note = "The prompt is what the model is sent. A model takes a prompt of a length up to its context."
+message = "the prompt is longer than the model takes"
+
+[kind.rejected]
+note = "The provider is the company that runs the model."
+message = "the provider refused the request as it is written"
+
+[kind.server_error]
+note = "The provider is the company that runs the model."
+message = "the provider failed on its side"
+
+[kind.too_long]
+note = "The answer is the provider's, read within a limit."
+message = "the provider's answer is longer than is read"
+
+[kind.too_deep]
+note = "The answer is the provider's, which is JSON read within a limit of how deep it nests."
+message = "the answer nests deeper than is read"
+
+[kind.malformed]
+note = "The answer is the provider's, which should be JSON as its API writes it."
+message = "the provider's answer is not the JSON its API writes"
+
+[kind.refused]
+note = "The model is the language model that was asked."
+message = "the model declined to answer"
+
+[kind.cut_off]
+note = "A token is a piece of a word, and the most tokens how long an answer may be."
+message = "the answer was cut off at its most tokens"
+
+[kind.not_json]
+note = "The model was asked for an answer in JSON."
+message = "what the model wrote is not one JSON value"
+
+[kind.off_schema]
+note = "The schema is the shape the model's answer is to have."
+message = "what the model wrote does not meet the schema"
+
+[kind.too_costly]
+note = "The model's answer is checked against the schema in a number of steps."
+message = "what the model wrote takes longer to check than is taken"
+
+[kind.unanswered]
+note = "It is said where a provider gave no answer, and a message of the client follows it."
+message = "nothing answered"
+
+# What more is known, after what it says.
+
+[part.place]
+note = "What is one of the messages under `kind`, with the status after it. The place is a JSON Pointer, such as /priority, in the schema or in what the model wrote, and the keyword one of the schema, such as enum. Both stay as they are."
+message = "{$what} at `{$at}`, by `{$keyword}`"
+arguments.what = { kind = "message", shown = "public" }
+arguments.at = { kind = "text", shown = "private", holds = "name" }
+arguments.keyword = { kind = "text", shown = "private", holds = "name" }
+
+[part.stop]
+note = "What is one of the messages under `kind`, or one around it. The stop is the provider's word for why the model stopped, such as max_tokens, and stays as it is."
+message = "{$what}, stopping for `{$stop}`"
+arguments.what = { kind = "message", shown = "public" }
+arguments.stop = { kind = "text", shown = "private", holds = "name" }
+
+[part.wait]
+note = "What is one of the messages under `kind`, or one around it. The seconds are how long the provider asked to be left alone."
+message = "{$what}; wait {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
+[part.words]
+note = "What is one of the messages under `kind`, or one around it. The words are what the provider or the model said, in its own language."
+message = "{$what}: {$words}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.words = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unasked]
+note = "A provider is a company that runs language models."
+message = "Nothing was asked of the provider."
+
+[explained.unused]
+note = "The model is the language model that was asked."
+message = "Nothing the model answered was used."
+
+[explained.paid]
+note = "A token is a piece of a word, which a provider charges for."
+message = "The provider counts the tokens of the answer all the same."
+
+[explained.written.what]
+note = "A provider is a company that runs language models."
+message = "The provider, the model or what was asked of it is not written as every provider reads it."
+
+[explained.written.todo]
+note = "The messages are the conversation sent to a model. The most tokens is how long an answer may be, and the temperature how freely a model writes."
+message = "Name the API by its HTTPS URL and the model by its id, start and end the messages with the user's, taking turns, and keep the most tokens above none and the temperature from 0 to 2."
+
+[explained.schema.what]
+note = "The schema is the shape an answer is to have. A provider holds an answer to some of what a schema can say."
+message = "The schema is outside the subset every provider holds an answer to."
+
+[explained.schema.todo]
+note = "The words in backticks are those of JSON Schema, and stay as they are."
+message = "Make every object list each property as required and set `additionalProperties` to `false`, use `anyOf` and `[\"type\", \"null\"]` for a choice, and move bounds and formats into a `description`."
+
+[explained.questions.what]
+note = "The questions are those a model is asked about a text or an image."
+message = "The questions are not what the provider takes."
+
+[explained.questions.todo]
+note = "A choice is a question with options, and a score one with levels. The state is what the questions are about."
+message = "Ask at least one question, give each choice 1 to 255 options and each score 1 to 10 levels, nest the state no deeper than 64, and write each image's reference where the image belongs."
+
+[explained.unsupported.what]
+note = "It may be a setting the provider takes none of, such as the temperature."
+message = "The provider takes nothing of the kind asked for."
+
+[explained.unsupported.todo]
+note = "The temperature is how freely a model writes. Anthropic is a provider, and stays as it is."
+message = "Leave it out for this provider, such as the temperature for Anthropic, or ask it the way it is asked."
+
+[explained.unauthorized.what]
+note = "The key is what says who asks the provider."
+message = "The provider refused the key."
+
+[explained.unauthorized.todo]
+note = "The key is what says who asks the provider."
+message = "Give a key the provider issued for this API, with access to the model."
+
+[explained.wait.what]
+note = "A provider is a company that runs language models."
+message = "The provider asks to be left alone for a while."
+
+[explained.wait.todo]
+note = "It is the provider that asked to be left alone."
+message = "Wait as long as it asked, then ask again."
+
+[explained.quota.what]
+note = "The account is the one the provider charges."
+message = "The account has spent what it may."
+
+[explained.quota.todo]
+note = "The account is the one the provider charges."
+message = "Raise the account's limit or add credit; waiting does not help."
+
+[explained.context.what]
+note = "The prompt is what the model is sent."
+message = "The prompt is longer than the model takes."
+
+[explained.context.todo]
+note = "A model's context is how long a prompt it takes."
+message = "Send less, or ask a model with a longer context."
+
+[explained.rejected.what]
+note = "A provider is a company that runs language models."
+message = "The provider refused the request as it is written."
+
+[explained.rejected.todo]
+note = "What the provider said follows, in its own words."
+message = "Read what the provider said, such as a model it does not know, and change the request."
+
+[explained.refused.what]
+note = "The model is the language model that was asked."
+message = "The model declined to answer."
+
+[explained.refused.todo]
+note = "It is what the model was asked."
+message = "Change what is asked; asking the same again is likely declined again."
+
+[explained.cut_off.what]
+note = "A token is a piece of a word, and the most tokens how long an answer may be."
+message = "The answer was cut off at its most tokens."
+
+[explained.cut_off.todo]
+note = "A token is a piece of a word."
+message = "Ask again with more tokens, or for a shorter answer."
+
+[explained.off_schema.what]
+note = "The schema is the shape the model's answer is to have."
+message = "The model wrote an answer that does not meet the schema."
+
+[explained.off_schema.todo]
+note = "Some providers hold a model's answer to a schema strictly."
+message = "Ask again, or ask a provider that holds the answer to the schema strictly."
+
+[explained.too_costly.what]
+note = "The model's answer is checked against the schema in a number of steps."
+message = "The model wrote an answer that takes longer to check against the schema than is taken."
+
+[explained.too_costly.todo]
+note = "The check is of the answer against the schema. A union is a choice of shapes, such as anyOf."
+message = "Give the check more steps, or give the schema fewer unions to try each value against."
+
+[explained.unanswered.what]
+note = "A provider is a company that runs language models."
+message = "The provider did not answer."
+
+[explained.unanswered.means]
+note = "The request is the one sent to the provider."
+message = "The request may or may not have reached it."
+
+[explained.unanswered.todo]
+note = "A provider is a company that runs language models."
+message = "Check that the provider can be reached from here, then try again."
+
+[explained.unread.what]
+note = "The answer is the provider's."
+message = "The provider's answer cannot be read."
+
+[explained.unread.todo]
+note = "A provider is a company that runs language models."
+message = "Try again later, and report the provider if it answers the same."
