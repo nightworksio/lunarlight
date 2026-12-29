@@ -78,6 +78,11 @@
 //! a length, where a length of 0 is nothing whatever the pointer and one no
 //! memory holds, such as a -1 without its sign, is refused; a text is UTF-8,
 //! and JSON is written as the bridge's module of the component says.
+//!
+//! A text that may be absent, such as a secret's name, is the exception:
+//! null is its absence, and a pointer that is not null with a length of 0
+//! is an empty text.
+//!
 //! What it answers is written through out-parameters, over what they hold
 //! without reading it:
 //!
@@ -112,6 +117,14 @@
 //! was there before. `wasm32-unknown-unknown` cannot unwind, so there a
 //! panic traps instead, and the host reports the trap as it would that
 //! fault.
+//!
+//! The hook is put in place at the first call, once. A program that links
+//! the static library beside Rust of its own shares one panic hook with it,
+//! so a hook that program sets after that call wraps the one in place
+//! (`take_hook` first), or a panic's payload reaches it.
+//!
+//! A `_free` function has no failure to write and catches nothing: it drops
+//! what it is handed, and no `Drop` of the library panics.
 //!
 //! A handle is used by one call at a time, from any thread. One that a call
 //! changes, a stream, is lent as `LunarlightStream *`; one it only reads as
@@ -166,8 +179,13 @@
 //! A pointer a function is handed is null or valid for what it is: lent
 //! bytes are readable for their length and not written while the call
 //! reads them, an out-parameter is writable, and a handle is one the
-//! library handed over and has not freed. A buffer, a failure and a handle
-//! are freed once, and used no more.
+//! library handed over and has not freed.
+//!
+//! The library reads an out-parameter, the failure and a handle as Rust
+//! references, so each is aligned for its type, none of them points into
+//! another or into what the call is lent, and no other call uses one while
+//! this one runs. A buffer, a failure and a handle are freed once, and
+//! used no more.
 //!
 //! A null pointer where an answer is needed is a failure of kind `request`,
 //! and never read: the call refuses it before it reads or does anything

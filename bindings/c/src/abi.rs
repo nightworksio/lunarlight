@@ -171,7 +171,9 @@ use hook::{inside, quiet};
 /// at the boundary it cannot cross, and told as a [`FAULT`], and the
 /// library's hook writes nothing of it.
 ///
-/// Every function of the library is called through it. It is public so a
+/// Every function of the library is called through it but the `_free`
+/// ones, which have no failure to write and drop what they are handed,
+/// whose `Drop` panics nowhere in the library. It is public so a
 /// crate that adds a C function of its own keeps the same boundary, and so
 /// a test of its own binary can panic inside a call, where the hook it is
 /// told of panics through is in place before the library's wraps it.
