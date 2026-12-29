@@ -107,6 +107,32 @@ public final class Lent {
     }
 
     /**
+     * The value of each secret of the list the engine hands back as {@code list}, in its order,
+     * each a copy the caller holds as a secret and wipes: a credential the engine makes, such as
+     * what a redactor takes out of a text or a value's spellings, crosses as a handle, never as
+     * JSON.
+     */
+    public static List<byte[]> values(Frame frame, Handle list) {
+        Given.here(frame, FRAME);
+        Given.here(list, "list");
+        int count = frame.call("lunarlight_secret_list_len").handle(list).counted();
+        List<byte[]> values = new ArrayList<>(count);
+        for (int place = 0; place < count; place++) {
+            Handle one = frame.call("lunarlight_secret_list_secret").handle(list).number(place).made(FREE);
+            try {
+                byte[] value = frame.call("lunarlight_secret_expose").handle(one).answeredBytes();
+                if (value == null) {
+                    throw Json.unread();
+                }
+                values.add(value);
+            } finally {
+                one.close();
+            }
+        }
+        return values;
+    }
+
+    /**
      * {@code secret} as a handle of {@code frame}, with the hosts it is bound to, so the engine
      * lets it go to no other, and with when it expires.
      */
