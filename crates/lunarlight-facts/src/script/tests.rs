@@ -145,6 +145,8 @@ fn the_name_of_a_file_says_its_language() {
         ("a.tsx", Some(Dialect::Tsx)),
         ("a.d.ts", Some(Dialect::Declarations)),
         ("a.d.mts", Some(Dialect::Declarations)),
+        ("d.ts", Some(Dialect::TypeScript)),
+        ("a/d.ts", Some(Dialect::TypeScript)),
         ("a/b.c/d.vue", Some(Dialect::Vue)),
         ("a.css", None),
         ("ts", None),
