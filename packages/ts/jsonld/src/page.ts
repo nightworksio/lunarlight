@@ -8,6 +8,7 @@ import {
     trimmed,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import { JsonError, type Limits as JsonLimits, parse } from '@nightworksio/lunarlight-json';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { Data } from './data.ts';
@@ -26,8 +27,10 @@ export class Block {
     /** The bytes of the page's UTF-8 its raw text stands at, from its first to past its last. */
     readonly span: readonly [number, number];
     /**
-     * Its raw text with HTML's references read and each raw carriage return, line feed or tab
-     * inside one of its strings written as its escape.
+     * Its text as a browser reads it, each line's end made `\n`, and each raw carriage return,
+     * line feed or tab inside one of its strings written as its escape. Only where that is not JSON
+     * and holds a `&` are HTML's references read in it, for the writers that escape JSON-LD as
+     * HTML.
      */
     readonly text: string;
 
@@ -142,7 +145,8 @@ export function read(html: string, options: Options = new Options()): Page {
             opened = undefined;
             if (event.kind === 'text') {
                 const raw = lossy(bytes.subarray(event.start, event.end));
-                blocks.push(new Block([event.start, event.end], repaired(unescape(raw))));
+                const text = blockText(raw, event.raw, limits.jsonLimits());
+                blocks.push(new Block([event.start, event.end], text));
                 continue;
             }
             blocks.push(new Block([at, at], ''));
@@ -157,4 +161,37 @@ export function read(html: string, options: Options = new Options()): Page {
         blocks.push(new Block([opened, opened], ''));
     }
     return new Page(blocks, stop, options);
+}
+
+/**
+ * What a block's JSON is read from: its text as a browser reads it, and, where that holds a `&` and
+ * is not JSON, its text with HTML's references read.
+ *
+ * A browser reads no reference in a script, so a page whose JSON is right is read as it is
+ * written: a string that holds `&quot;` keeps it, and cannot end itself and start members of its
+ * own. Only a text that is not JSON as written is read again with its references read. A text past
+ * the limits as written is refused as written, as reading it again shorter could make it JSON that
+ * says something else. `rawText` says whether the reader took the text as raw, as in an HTML
+ * `script`, or as markup, as in SVG, where a browser reads its references.
+ */
+function blockText(raw: string, rawText: boolean, limits: JsonLimits): string {
+    const said = rawText ? raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n') : unescape(raw);
+    const written = repaired(said);
+    if (said.includes('&') && notJson(written, limits)) {
+        return repaired(unescape(raw));
+    }
+    return written;
+}
+
+/** Whether `text` is refused as JSON for what it is, and not for its size or its depth. */
+function notJson(text: string, limits: JsonLimits): boolean {
+    try {
+        parse(text, limits);
+        return false;
+    } catch (error) {
+        if (!(error instanceof JsonError)) {
+            throw error;
+        }
+        return error.kind !== 'too_large' && error.kind !== 'too_deep';
+    }
 }

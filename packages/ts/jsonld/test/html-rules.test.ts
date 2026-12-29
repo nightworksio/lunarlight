@@ -767,7 +767,7 @@ describe('each rule, where it is told apart', () => {
             [0xef, 0xbb, 0x61],
         ]) {
             const reader = new HtmlReader(Uint8Array.from(bytes), 128);
-            expect(reader.next()).toEqual({ kind: 'text', start: 0, end: 3 });
+            expect(reader.next()).toEqual({ kind: 'text', start: 0, end: 3, raw: false });
         }
     });
 
