@@ -333,16 +333,6 @@ message = "de controleur wilde de handtekening niet controleren"
 state = "reviewed"
 source = "175cdfe2cc699de9"
 
-[because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
-[because_unanswered]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [metadata.unanswered]
 message = "de metadataservice heeft niet geantwoord"
 state = "reviewed"

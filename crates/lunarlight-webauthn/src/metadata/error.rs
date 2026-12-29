@@ -154,7 +154,7 @@ impl MetadataError {
     fn message(&self) -> Message<'static> {
         let mut said = self.kind.message();
         if let Some(error) = self.answer.unanswered_by() {
-            said = messages::because_unanswered(&said, &error.to_string()).into_owned();
+            said = lunarlight_said::joined::because_words(&said, &error.to_string()).into_owned();
         }
         if let Some(most) = self.answer.most() {
             said = messages::part_limit(&said, most).into_owned();
@@ -163,7 +163,7 @@ impl MetadataError {
             said = messages::part_status(&said, status).into_owned();
         }
         if let Some(chain) = self.chain {
-            said = messages::because(&said, &chain).into_owned();
+            said = lunarlight_said::joined::because_withheld(&said, &chain).into_owned();
         }
         said
     }

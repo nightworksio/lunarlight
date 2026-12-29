@@ -80,6 +80,6 @@ fn a_chain_or_a_service_that_refused_says_its_own_reason() {
     );
     assert_eq!(
         error.said().json(),
-        r#"{"id":"webauthn.because_unanswered","arguments":{"what":{"id":"webauthn.metadata.unanswered","arguments":{}},"reason":null}}"#
+        r#"{"id":"said.joined.because_words","arguments":{"what":{"id":"webauthn.metadata.unanswered","arguments":{}},"reason":null}}"#
     );
 }
