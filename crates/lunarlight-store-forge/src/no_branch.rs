@@ -11,9 +11,13 @@ use lunarlight_store::StoreError;
 /// A store's error says on which side it failed, and a write on a branch
 /// that is not there is refused as many others are. What mends this one is
 /// a branch, and not another token or value, so a caller that makes the
-/// branch, or asks its user to, tells it with [`caused`](Self::caused).
+/// branch, or asks its user to, tells it with [`caused`](Self::caused). It
+/// is what a store that makes its branch refuses with too, where the forge
+/// makes none in the repository, as [`BranchKv::making_branch`] says.
 ///
 /// A read of a branch that is not there finds nothing, and is no error.
+///
+/// [`BranchKv::making_branch`]: crate::BranchKv::making_branch
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NoBranch;
 

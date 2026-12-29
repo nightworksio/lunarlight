@@ -3,7 +3,7 @@
 
 use lunarlight_forge::{Change, Forge, Repository, Revision};
 use lunarlight_store::{FailedKind, Kv as _};
-use lunarlight_store_forge::BranchKv;
+use lunarlight_store_forge::{BranchKv, NoBranch};
 use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::conformance::kv_conformance;
 
@@ -175,6 +175,9 @@ async fn a_branch_the_forge_does_not_make_there_is_refused() {
         let kv = store(&model, repository, 7);
         let refused = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap_err();
         assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
+        // A branch made by hand mends it, but for a repository with no
+        // commit, which takes one first.
+        assert_eq!(NoBranch::caused(&refused), !empty, "{forge:?}");
         assert_eq!(model.messages(), Vec::<String>::new(), "{forge:?}");
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
     }

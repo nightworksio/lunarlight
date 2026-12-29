@@ -159,8 +159,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// reads the branch the first made, and writes on it. GitHub makes the
     /// branch in a repository that holds a commit, and GitLab and Forgejo
     /// in one that holds none, where the first write makes the repository's
-    /// first commit; a write on another of theirs is refused, as neither
-    /// makes a branch with no history there, until the branch is made by
+    /// first commit; a write on another of theirs is refused as
+    /// [`NoBranch`], as neither makes a branch with no history there, until the branch is made by
     /// hand, such as with `git switch --orphan`.
     ///
     /// # Errors
@@ -291,8 +291,9 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// # Errors
     ///
-    /// As [`NoBranch`] where it is not there and the store does not make it;
-    /// and where it cannot be made, or the forge does not answer.
+    /// As [`NoBranch`] where it is not there, and the store does not make it
+    /// or the forge makes none there; and where its make is refused, or the
+    /// forge does not answer.
     async fn found(&self) -> Result<(), StoreError> {
         if self.found.load(Ordering::Acquire) {
             return Ok(());
@@ -316,7 +317,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// # Errors
     ///
-    /// Where the forge refuses it otherwise, or does not answer; and where
+    /// As [`NoBranch`] where the forge makes no branch with no history in the
+    /// repository; where it refuses this one, or does not answer; and where
     /// it is refused as a conflict and the branch is not read there, which
     /// is unavailable, as GitHub may answer a read of a branch just made as
     /// though it were not there.
@@ -332,6 +334,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                     "another made the store's branch, which is not read there yet: {error}"
                 )))
             }
+            // The forge makes none here, so a branch made by hand mends it.
+            Err(error) if matches!(error.reason(), Kind::Unsupported) => Err(NoBranch::refused()),
             Err(error) => Err(store_error(error)),
         }
     }

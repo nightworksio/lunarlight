@@ -73,7 +73,8 @@ that could not be read back for its length is refused before it is
 written.
 
 A write on a branch that is not there is refused, and `NoBranch` tells
-it from every other refusal.
+it from every other refusal: also where the store makes its branch, and
+the forge makes none in a repository that holds other branches.
 
 What a forge refuses is a `StoreError` by
 `store_error`, which an application that asks the same forge beside its
