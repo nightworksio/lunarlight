@@ -1,7 +1,7 @@
 // A value at a path of a JSON file, read and set as the json package reads and edits one: a step is a
 // key of an object, or the index of an item where the path has reached an array.
 
-import { stepIndex } from '@nightworksio/lunarlight-bytes';
+import { columnOf, stepIndex, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Document,
     type JsonError,
@@ -46,7 +46,9 @@ export function setJson(
         // What it holds would go without a word, so it is not written over.
         throw ConfigError.json('not_scalar', text, old.span[0], path);
     }
-    const written = refusing(text, () => document.put(steps, fresh(old, value)).apply(text));
+    const written = refusing(text, limits, () =>
+        document.put(steps, fresh(old, value)).apply(text),
+    );
     linesOf(written, limits);
     return written;
 }
@@ -63,20 +65,30 @@ function fresh(old: Node | undefined, value: string): NewValue {
 
 /**
  * The JSON `text`, read. Its bytes and its lines are counted before it is read and once it is
- * written, so the reader bounds its depth alone.
+ * written, and the reader is held to the same bytes, so that an edit writes no further than they
+ * reach: what a wide indentation nests grows with the square of how deep it goes.
  */
 function read(text: string, limits: Limits): Document {
     linesOf(text, limits);
-    return refusing(text, () => parse(text, new JsonLimits(Number.MAX_SAFE_INTEGER)));
+    return refusing(text, limits, () => parse(text, new JsonLimits(limits.mostBytes())));
 }
 
-/** What `run` answers of `text`, a refusal of the json package as this package's error. */
-function refusing<T>(text: string, run: () => T): T {
+/**
+ * What `run` answers of `text`, a refusal of the json package as this package's error: an edit past
+ * the bytes of `limits` as a file past them is refused, where the edit is, on the lines JSON has.
+ */
+function refusing<T>(text: string, limits: Limits, run: () => T): T {
     try {
         return run();
     } catch (error) {
         // The json package refuses a text, and an edit of one, with nothing but a `JsonError`.
-        throw ConfigError.read('json', error as JsonError, text);
+        const refused = error as JsonError;
+        if (refused.kind === 'too_large') {
+            const { at, line } = refused;
+            const column = columnOf(utf8(text), at, true);
+            throw new ConfigError('too_large', { at, line, column, limit: limits.mostBytes() });
+        }
+        throw ConfigError.read('json', refused, text);
     }
 }
 

@@ -219,6 +219,26 @@ test('a file is held to the limits as it is read and as it is written', () => {
     expect(refusal(() => set('json', text, ['a'], 'xyz', limits)).kind).toBe('too_large');
     expect(refusal(() => get('json', text, ['a'], limits.bytes(10))).kind).toBe('too_large');
     expect(refusal(() => get('json', text, ['a'], limits.lines(0))).kind).toBe('too_many_lines');
+    // An edit past the bytes is refused as a file past them is, where the edit is.
+    const past = refusal(() => set('json', text, ['a'], 'xyz', limits));
+    expect([past.reason, past.at, past.line, past.column, past.limit]).toEqual([
+        'too_large',
+        7,
+        1,
+        8,
+        12,
+    ]);
+    // Its column is counted on the line a lone `\r` starts, as the reader counts its lines.
+    const after = refusal(() => set('json', '{\r"a": "x"}\n', ['a'], 'xy', limits));
+    expect([after.reason, after.at, after.line, after.column]).toEqual(['too_large', 8, 2, 7]);
+});
+
+test('keys added under a wide indentation stop at the bytes', () => {
+    // The file indents by half its bytes, so each key added is indented as wide as the file, and
+    // wider: what is written stops once it passes the bytes, and is refused for them.
+    const text = `{\n${' '.repeat(500_000)}"a": 1\n}\n`;
+    const path = ['b', ...Array.from({ length: 60 }, (_, name) => `k${name}`)];
+    expect(refusal(() => set('json', text, path, '1')).reason).toBe('too_large');
 });
 
 test('a number is a whole one from its first character to its last', () => {
