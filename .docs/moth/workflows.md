@@ -31,13 +31,13 @@ let body = |steps: Steps, order: String| async move {
         let order = order.clone();
         async move { Ok::<String, Failure>(format!("charged {order}")) }
     };
-    let receipt: String = steps.run("charge", Tries::STANDARD, charge).await?;
+    let receipt: String = steps.run("charge", STANDARD_TRIES, charge).await?;
     steps.sleep("cool off", Duration::from_secs(60)).await?;
     let send = move |_: Attempt| {
         let receipt = receipt.clone();
         async move { Ok::<String, Failure>(receipt) }
     };
-    steps.run("send the receipt", Tries::STANDARD, send).await?;
+    steps.run("send the receipt", STANDARD_TRIES, send).await?;
     Ok::<(), Stop>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders, body))?;

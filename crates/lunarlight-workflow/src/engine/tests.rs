@@ -20,8 +20,8 @@ use lunarlight_testkit::{
 use super::*;
 use crate::Failure;
 use crate::steps::{Attempt, Steps};
-use crate::tries::Tries;
 use crate::workflow::{Flow, Workflow};
+use crate::{STANDARD_TRIES, Tries};
 
 mod ends;
 mod leases;
@@ -40,7 +40,7 @@ const TRIES: Tries = Tries {
         longest: Duration::from_mins(5),
         jitter: false,
     },
-    ..Tries::STANDARD
+    ..STANDARD_TRIES
 };
 
 /// The store and the clock the runners of a test share.

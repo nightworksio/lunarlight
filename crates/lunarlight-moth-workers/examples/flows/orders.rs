@@ -7,7 +7,7 @@ use lunarlight_moth_workers::d1::D1;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_store::{Sql as _, Statement, Value};
 use lunarlight_workflow::{
-    Attempt, Doubled, Failure, Flow, Steps, Stop, Tries, Workflow, Workflows,
+    Attempt, Doubled, Failure, Flow, STANDARD_TRIES, Steps, Stop, Workflow, Workflows,
 };
 
 /// The bytes of the value of the charge of a `huge` order: past the
@@ -31,7 +31,7 @@ pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, Doubl
                 Ok(took) => took,
                 Err(stop) => {
                     let refund = busy_once(&db, "refunded".to_owned());
-                    let refund = steps.run::<String, _, _>("refund", Tries::STANDARD, refund);
+                    let refund = steps.run::<String, _, _>("refund", STANDARD_TRIES, refund);
                     refund.await.ok();
                     return Err(stop);
                 }
@@ -39,7 +39,7 @@ pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, Doubl
             steps.sleep("cool off", Duration::from_secs(3)).await?;
             let ship =
                 move |attempt: Attempt| written(&db, format!("{word}:{took}:{}", attempt.key()));
-            let _shipped: String = steps.run("ship", Tries::STANDARD, ship).await?;
+            let _shipped: String = steps.run("ship", STANDARD_TRIES, ship).await?;
             Ok::<(), Stop>(())
         }
     };
@@ -58,7 +58,7 @@ async fn charged(steps: &Steps, word: &str) -> Result<String, Stop> {
             took => Ok(took.to_string()),
         }
     };
-    let charging = steps.run("charge", Tries::STANDARD, charge);
+    let charging = steps.run("charge", STANDARD_TRIES, charge);
     if !beside {
         return charging.await;
     }
