@@ -18,9 +18,10 @@ use crate::together::{Together, Write};
 /// sees it. It keeps the rest of the port's promises: of several writers that
 /// expect the same, one wins, and a versionstamp is never given out twice.
 ///
-/// It holds at most so many bytes, keys and values together, and a write there
-/// is no room for is not made: a store that is filled by whoever sends to it
-/// would otherwise end the program.
+/// It holds at most so many bytes, keys and values together, each entry and
+/// each part of a key counted with what it costs besides its bytes, and a
+/// write there is no room for is not made: a store that is filled by whoever
+/// sends to it would otherwise end the program.
 pub struct MemoryKv {
     held: Mutex<Rows>,
     most: usize,
@@ -43,10 +44,22 @@ fn full(most: usize, what: &str) -> StoreError {
     ))
 }
 
-/// How many bytes `value` counts for at `key`.
+/// What an entry costs besides its bytes: its node in the map, its
+/// versionstamp and the vector of its key's parts, near enough.
+const ENTRY_BYTES: usize = 64;
+
+/// What a part of a key costs besides its bytes.
+const PART_BYTES: usize = size_of::<String>();
+
+/// How many bytes `value` counts for at `key`: its bytes, and what each
+/// entry and each part costs besides, so that a key of empty parts and an
+/// empty value is no entry for nothing.
 fn size(key: &[String], value: &[u8]) -> usize {
-    let parts = key.iter().map(String::len);
-    parts.fold(value.len(), usize::saturating_add)
+    let parts = key.iter().map(|part| part.len().saturating_add(PART_BYTES));
+    parts.fold(
+        value.len().saturating_add(ENTRY_BYTES),
+        usize::saturating_add,
+    )
 }
 
 impl Rows {
@@ -195,14 +208,24 @@ impl MemoryKv {
     }
 }
 
+/// `key`, where it has a part: one of none is refused, as every other store
+/// refuses it.
+fn parted(key: &[String]) -> Result<&[String], StoreError> {
+    if key.is_empty() {
+        Err(StoreError::partless())
+    } else {
+        Ok(key)
+    }
+}
+
 /// Nothing else keeps what it holds, so a read sees every write before it.
 impl Current for MemoryKv {}
 
 /// Every call answers at once, and does nothing until it is waited for.
 impl Kv for MemoryKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        let held = self.rows().pairs.get(key).cloned();
-        std::future::ready(Ok(held)).await
+        let held = parted(key).map(|key| self.rows().pairs.get(key).cloned());
+        std::future::ready(held).await
     }
 
     async fn set_if(
@@ -211,13 +234,14 @@ impl Kv for MemoryKv {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let set = self.rows().set_if(key, value, expected.as_ref(), self.most);
+        let set = parted(key)
+            .and_then(|key| self.rows().set_if(key, value, expected.as_ref(), self.most));
         std::future::ready(set).await
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        let deleted = self.rows().delete_if(key, &expected);
-        std::future::ready(Ok(deleted)).await
+        let deleted = parted(key).map(|key| self.rows().delete_if(key, &expected));
+        std::future::ready(deleted).await
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
@@ -293,16 +317,22 @@ mod tests {
         now(kv.set_if(&at(name), value.into(), expected)).unwrap()
     }
 
+    /// What a key of two one-byte parts costs besides its value.
+    const ONE: usize = ENTRY_BYTES + 2 * (PART_BYTES + 1);
+
     #[test]
     fn a_write_there_is_no_room_for_is_not_made_until_there_is() {
-        // Two bytes of a key and five of a value, and one more pair of two
-        // and three.
-        let kv = MemoryKv::holding(12);
+        // A pair with five bytes of a value, and one more with three.
+        let most = 2 * ONE + 8;
+        let kv = MemoryKv::holding(most);
         let first = set(&kv, "a", "12345", None).unwrap();
         assert!(set(&kv, "b", "123", None).is_some());
         let full = now(kv.set_if(&at("c"), Vec::new(), None)).unwrap_err();
         assert_eq!(full.failed(), crate::FailedKind::Unavailable);
-        assert!(full.reason().contains("at most 12 bytes"), "{full}");
+        assert!(
+            full.reason().contains(&format!("at most {most} bytes")),
+            "{full}"
+        );
         assert_eq!(now(kv.get(&at("c"))).unwrap(), None);
         // A value in place of another counts for what it adds alone.
         let grown = now(kv.set_if(&at("a"), b"123456".to_vec(), Some(first.clone())));
@@ -312,25 +342,50 @@ mod tests {
             (kept.value.as_slice(), &kept.versionstamp),
             (&b"12345"[..], &first)
         );
-        let less = set(&kv, "a", "123", Some(first)).unwrap();
-        assert!(set(&kv, "c", "", None).is_some());
+        let less = set(&kv, "a", "1234", Some(first)).unwrap();
         // What is deleted leaves its room.
         assert!(now(kv.delete_if(&at("a"), less)).unwrap());
-        assert!(set(&kv, "d", "123", None).is_some());
-        assert!(now(kv.set_if(&at("e"), Vec::new(), None)).is_err());
+        assert!(set(&kv, "c", "12345", None).is_some());
+        assert!(now(kv.set_if(&at("d"), Vec::new(), None)).is_err());
+    }
+
+    #[test]
+    fn a_key_of_no_parts_is_refused_as_every_store_refuses_it() {
+        let kv = MemoryKv::new();
+        let refused = now(kv.set_if(&[], b"1".to_vec(), None)).unwrap_err();
+        assert_eq!(refused.reason(), StoreError::partless().reason());
+        assert_eq!(refused.failed(), crate::FailedKind::Refused);
+        assert!(now(kv.get(&[])).is_err());
+        let made = set(&kv, "a", "1", None).unwrap();
+        assert!(now(kv.delete_if(&[], made)).is_err());
+        assert_eq!(now(kv.list(&[])).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_key_of_empty_parts_and_an_empty_value_counts_for_what_it_costs() {
+        let kv = MemoryKv::holding(ENTRY_BYTES + 2 * PART_BYTES);
+        let empty = |parts: usize| vec![String::new(); parts];
+        assert!(
+            now(kv.set_if(&empty(2), Vec::new(), None))
+                .unwrap()
+                .is_some()
+        );
+        assert!(now(kv.set_if(&empty(3), Vec::new(), None)).is_err());
+        assert!(now(kv.set_if(&empty(1), Vec::new(), None)).is_err());
     }
 
     #[test]
     fn a_write_that_expects_another_version_is_told_so_though_there_is_no_room() {
-        let kv = MemoryKv::holding(3);
+        let kv = MemoryKv::holding(ONE + 1);
         set(&kv, "a", "1", None).unwrap();
         assert_eq!(set(&kv, "a", "12345", None), None);
     }
 
     #[test]
     fn a_batch_there_is_no_room_for_writes_none_of_it() {
-        // Two bytes of a key and three of a value, twice.
-        let kv = MemoryKv::holding(10);
+        // Two pairs of three bytes of a value each.
+        let most = 2 * ONE + 6;
+        let kv = MemoryKv::holding(most);
         let a = set(&kv, "a", "123", None).unwrap();
         let grown = vec![
             Write::Set {
@@ -357,7 +412,7 @@ mod tests {
             },
             Write::Set {
                 key: at("b"),
-                value: b"12345678".to_vec(),
+                value: vec![b'1'; most - ONE],
                 expected: None,
             },
         ];

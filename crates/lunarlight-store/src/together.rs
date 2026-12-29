@@ -79,7 +79,7 @@ impl Write {
 
     /// Whether a store that makes at most `most` writes together takes
     /// `writes`, before anything is asked of it: no more of them than that,
-    /// and no key twice.
+    /// no key of no parts, which no store has an item at, and no key twice.
     ///
     /// Two writes of one key in one batch would each be held to what was
     /// read before either, and a store would answer them as it orders them,
@@ -98,6 +98,9 @@ impl Write {
                     writes.len()
                 )),
             });
+        }
+        if writes.iter().any(|write| write.key().is_empty()) {
+            return Err(StoreError::partless());
         }
         let mut seen = BTreeSet::new();
         if writes.iter().all(|write| seen.insert(write.key())) {
@@ -230,6 +233,13 @@ mod tests {
         let twice = Write::checked(&twice, 3).unwrap_err();
         assert_eq!(twice.failed(), FailedKind::Refused);
         assert_eq!(twice.reason(), "a batch writes each key once");
+        let partless = Write::Set {
+            key: Vec::new(),
+            value: Vec::new(),
+            expected: None,
+        };
+        let refused = Write::checked(&[set("a", None), partless], 3).unwrap_err();
+        assert_eq!(refused, StoreError::partless());
     }
 
     #[test]

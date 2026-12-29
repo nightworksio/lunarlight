@@ -386,6 +386,9 @@ impl<K: Current, R> Current for Pieced<K, R> {}
 
 impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        if key.is_empty() {
+            return Err(StoreError::partless());
+        }
         self.value(key).await
     }
 
@@ -397,6 +400,9 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        if key.is_empty() {
+            return Err(StoreError::partless());
+        }
         let at = head(key);
         let held = self.kv.get(&at).await?;
         if held.as_ref().map(|held| &held.versionstamp) != expected.as_ref() {
@@ -466,6 +472,9 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        if key.is_empty() {
+            return Err(StoreError::partless());
+        }
         let at = head(key);
         let Some(held) = self.kv.get(&at).await? else {
             return Ok(false);

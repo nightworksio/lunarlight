@@ -58,7 +58,9 @@ lunarlight_port::port! {
     /// A key-value store with versioned reads and an atomic check.
     ///
     /// A key is a list of parts, and two keys are the same where their parts are:
-    /// `["a/b"]` is not `["a", "b"]`, whatever the store joins them with.
+    /// `["a/b"]` is not `["a", "b"]`, whatever the store joins them with. A key
+    /// has at least one part: one of none is refused by every store, as
+    /// [`StoreError::partless`] is, and lists nothing as a prefix.
     ///
     /// Nothing here writes without a condition. A write that takes no account of
     /// what is there loses whatever another writer put there in between, and the
