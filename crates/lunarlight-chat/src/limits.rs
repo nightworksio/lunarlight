@@ -6,6 +6,15 @@
 /// and a Markdown text a stranger wrote is not to flood it.
 pub const MOST_PARTS: usize = 10;
 
+/// How many messages an answer to a command or a press is cut into at
+/// most, where the caller sets no other bound: the five a Slack response
+/// URL takes.
+pub const ANSWER_PARTS: usize = 5;
+/// The most messages of one answer a caller's limits allow. A member gives
+/// a command and the application answers it, so what a member asks for is
+/// what fills the room, and past this many messages no answer is read.
+pub const MOST_ANSWER_PARTS: usize = 50;
+
 /// The bounds a post is written within on a [`Target`](crate::Target).
 ///
 /// Each bound is the vendor's own, as [`Vendor`](crate::Vendor) documents
@@ -54,6 +63,7 @@ pub struct Limits {
     rest: Option<usize>,
     message: Option<usize>,
     parts: usize,
+    answer_parts: usize,
     mentions: usize,
     first_mentions: Option<usize>,
     rest_mentions: Option<usize>,
@@ -62,7 +72,8 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The vendor's own bounds, [`MOST_PARTS`] messages at most,
+    /// The vendor's own bounds, [`MOST_PARTS`] messages at most, an answer
+    /// of [`ANSWER_PARTS`] at most,
     /// [`MOST_MENTIONS`](crate::MOST_MENTIONS) mentions at most, and the
     /// Markdown read within `lunarlight_markdown`'s own limits.
     #[must_use]
@@ -73,6 +84,7 @@ impl Limits {
             rest: None,
             message: None,
             parts: MOST_PARTS,
+            answer_parts: ANSWER_PARTS,
             mentions: crate::mention::MOST_MENTIONS,
             first_mentions: None,
             rest_mentions: None,
@@ -130,6 +142,27 @@ impl Limits {
     pub const fn parts(self, most: usize) -> Self {
         Self {
             parts: most,
+            ..self
+        }
+    }
+
+    /// With an answer to a command or a press of at most `most` messages,
+    /// [`ANSWER_PARTS`] where it is not set, and [`MOST_ANSWER_PARTS`]
+    /// where `most` is more.
+    ///
+    /// Slack closes a response URL after its fifth answer, so an answer to
+    /// Slack is held to [`MOST_SLACK_ANSWERS`](crate::MOST_SLACK_ANSWERS)
+    /// whatever is set here. Discord takes five messages after the first
+    /// of an app its user installed and its server did not, and names no
+    /// bound of any other app's
+    /// (<https://discord.com/developers/docs/interactions/receiving-and-responding#create-followup-message>).
+    #[must_use]
+    pub const fn answer_parts(self, most: usize) -> Self {
+        Self {
+            answer_parts: match most {
+                0..=MOST_ANSWER_PARTS => most,
+                _ => MOST_ANSWER_PARTS,
+            },
             ..self
         }
     }
@@ -233,6 +266,13 @@ impl Limits {
     #[must_use]
     pub const fn most_parts(self) -> usize {
         self.parts
+    }
+
+    /// The most messages of an answer to a command or a press:
+    /// [`ANSWER_PARTS`] unless it is set.
+    #[must_use]
+    pub const fn most_answer_parts(self) -> usize {
+        self.answer_parts
     }
 
     /// The most mentions a post names:

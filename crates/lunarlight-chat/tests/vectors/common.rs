@@ -29,6 +29,7 @@
 //!   the first's thread.
 //!
 //! Its `limits` may also have:
+//! - `answer_parts`: the most messages of an answer;
 //! - `mentions`: the most mentions a post names;
 //! - `first_mentions`: the most of them the first message pings;
 //! - `rest_mentions`: the most of them a message of mentions alone pings;
@@ -113,6 +114,7 @@ pub(crate) struct Bounds {
     rest: Option<usize>,
     message: Option<usize>,
     parts: Option<usize>,
+    answer_parts: Option<usize>,
     mentions: Option<usize>,
     first_mentions: Option<usize>,
     rest_mentions: Option<usize>,
@@ -247,6 +249,7 @@ fn limits(bounds: Option<Bounds>) -> Limits {
         (bounds.rest, Limits::rest),
         (bounds.message, Limits::message),
         (bounds.parts, Limits::parts),
+        (bounds.answer_parts, Limits::answer_parts),
         (bounds.mentions, Limits::mentions),
         (bounds.first_mentions, Limits::first_mentions),
         (bounds.rest_mentions, Limits::rest_mentions),

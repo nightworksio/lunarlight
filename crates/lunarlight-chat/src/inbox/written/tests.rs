@@ -4,8 +4,9 @@ use serde_json::json;
 
 use super::*;
 use crate::answer::MOST_ANSWER_BYTES;
+use crate::inbox::MOST_SLACK_ANSWERS;
 use crate::testing::{bodies, matrix as room, secret, slack};
-use crate::{Limits, Style};
+use crate::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, Style};
 
 const ROOM: &str = "!asked:m.example";
 const EVENT: &str = "$cmd:m.example";
@@ -192,15 +193,12 @@ fn an_answer_written_is_held_to_the_parts_and_the_bytes_an_answer_may_be() {
     };
     assert_eq!(answer(&room(), &[]).unwrap().len(), 0);
     assert_eq!(
-        answer(&room(), &[done; MOST_ANSWER_PARTS]).unwrap().len(),
-        MOST_ANSWER_PARTS
+        answer(&room(), &[done; ANSWER_PARTS]).unwrap().len(),
+        ANSWER_PARTS
     );
     assert_eq!(
-        refused(answer(&room(), &[done; MOST_ANSWER_PARTS + 1])),
-        (
-            Kind::TooManyParts,
-            Some((MOST_ANSWER_PARTS + 1, MOST_ANSWER_PARTS))
-        )
+        refused(answer(&room(), &[done; ANSWER_PARTS + 1])),
+        (Kind::TooManyParts, Some((ANSWER_PARTS + 1, ANSWER_PARTS)))
     );
     let most = MOST_MATRIX_CONTENT_BYTES;
     let empty = answer(&room(), &[Written::new("")]).unwrap()[0].body.len();
@@ -327,13 +325,10 @@ fn a_slack_answer_written_is_held_to_what_slack_takes() {
     };
     let done = Written::new("Done");
     assert_eq!(with(&[], &[]), Ok(0));
-    assert_eq!(with(&[done; MOST_ANSWER_PARTS], &[]), Ok(MOST_ANSWER_PARTS));
+    assert_eq!(with(&[done; ANSWER_PARTS], &[]), Ok(ANSWER_PARTS));
     assert_eq!(
-        with(&[done; MOST_ANSWER_PARTS + 1], &[]),
-        Err((
-            Kind::TooManyParts,
-            Some((MOST_ANSWER_PARTS + 1, MOST_ANSWER_PARTS))
-        ))
+        with(&[done; ANSWER_PARTS + 1], &[]),
+        Err((Kind::TooManyParts, Some((ANSWER_PARTS + 1, ANSWER_PARTS))))
     );
     let most = MOST_SLACK_SECTION_CHARS;
     let whole = "\u{e9}".repeat(most);
@@ -352,4 +347,53 @@ fn a_slack_answer_written_is_held_to_what_slack_takes() {
         with(&[done], &[deploy.clone(), deploy]),
         Err((Kind::BadButton, None))
     );
+}
+
+#[test]
+fn an_answer_is_of_as_many_parts_as_the_limits_allow_and_no_more_on_slack() {
+    let done = [Written::new("Done"); MOST_ANSWER_PARTS + 1];
+    let held = |target: Target, reply: &Reply, set: usize, parts: usize| {
+        target
+            .limits(Limits::new().answer_parts(set))
+            .answer_written(reply, &done[..parts], Seen::Asker)
+            .map(|requests| requests.len())
+            .map_err(|error| (error.reason(), error.sizes()))
+    };
+    let refused = |count: usize, most: usize| Err((Kind::TooManyParts, Some((count, most))));
+    let matrix = |set: usize, parts: usize| held(room(), &reply(None), set, parts);
+    assert_eq!(matrix(8, 8), Ok(8));
+    assert_eq!(matrix(8, 9), refused(9, 8));
+    assert_eq!(matrix(0, 1), refused(1, 0));
+    // What the caller sets has a most of its own.
+    let most = MOST_ANSWER_PARTS;
+    assert_eq!(Limits::new().answer_parts(most).most_answer_parts(), most);
+    assert_eq!(matrix(usize::MAX, most), Ok(most));
+    assert_eq!(matrix(usize::MAX, most + 1), refused(most + 1, most));
+    // A response URL takes five, whatever is set, and fewer where fewer are.
+    let five = MOST_SLACK_ANSWERS;
+    assert_eq!(held(slack(), &hooked(), most, five), Ok(five));
+    assert_eq!(
+        held(slack(), &hooked(), most, five + 1),
+        refused(five + 1, five)
+    );
+    assert_eq!(held(slack(), &hooked(), 2, 3), refused(3, 2));
+}
+
+#[test]
+fn an_answer_in_markdown_is_cut_into_as_many_parts_as_the_limits_allow() {
+    let long = "word ".repeat(200);
+    let narrow = Limits::new().message(400);
+    let cut = |limits: Limits| {
+        room()
+            .limits(limits)
+            .answer(&reply(None), &long, Seen::Asker)
+    };
+    let (kind, sizes) = refused(cut(narrow));
+    let (count, most) = sizes.unwrap();
+    assert_eq!((kind, most), (Kind::TooManyParts, ANSWER_PARTS));
+    assert!(
+        count > ANSWER_PARTS && count <= MOST_ANSWER_PARTS,
+        "{count}"
+    );
+    assert_eq!(cut(narrow.answer_parts(count)).unwrap().len(), count);
 }

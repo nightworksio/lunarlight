@@ -41,8 +41,11 @@ mod written;
 use callback::Valued;
 pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
 pub use joined::MOST_JOINED_BYTES;
-pub use reply::MOST_ANSWER_PARTS;
-pub use sync::{MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced};
+pub use press::Pressing;
+pub use reply::MOST_SLACK_ANSWERS;
+pub use sync::{
+    MOST_SYNC_BYTES, MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced, Syncing,
+};
 
 /// The most bytes of a delivery that is read: a Slack press carries the
 /// whole message its button is on, blocks and all, and a Matrix

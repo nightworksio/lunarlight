@@ -16,7 +16,7 @@
 use lunarlight_http::Request;
 use lunarlight_markdown::chat::Message;
 
-use super::reply::{Carried, MOST_ANSWER_PARTS, matrix, matrix_buttons};
+use super::reply::{Carried, matrix, matrix_buttons};
 use super::{Reply, Seen, To};
 use crate::answer::shaped;
 use crate::button::Button;
@@ -53,6 +53,28 @@ impl Reply {
             },
         })
     }
+
+    /// The Matrix message it answers, the command or the press, where it is
+    /// a Matrix reply: with the room, which the command names as its
+    /// [`place`](super::Command::place), and the [`thread`](Self::thread),
+    /// what a caller keeps to make the reply again.
+    #[must_use]
+    pub fn event(&self) -> Option<&str> {
+        match &self.to {
+            To::Matrix { event, .. } => Some(event),
+            _ => None,
+        }
+    }
+
+    /// The Matrix thread its answer goes in, by the message it started
+    /// under, where it goes in one.
+    #[must_use]
+    pub fn thread(&self) -> Option<&str> {
+        match &self.to {
+            To::Matrix { thread, .. } => thread.as_deref(),
+            _ => None,
+        }
+    }
 }
 
 impl Target {
@@ -79,7 +101,7 @@ impl Target {
     /// Slack's or is another vendor's than the target, where the target of
     /// a Matrix reply is not a room's API, and for a Slack part with HTML;
     /// [`Kind::TooManyParts`], with the [`sizes`](Error::sizes), for more
-    /// than [`MOST_ANSWER_PARTS`]; [`Kind::TooNarrow`], with the sizes,
+    /// than an [`answer`](Self::answer) may be; [`Kind::TooNarrow`], with the sizes,
     /// where a Matrix part's content is longer than the target's
     /// [`Limits::message`](crate::Limits::message), or else
     /// [`MOST_MATRIX_CONTENT_BYTES`], or a Slack part than
@@ -137,7 +159,7 @@ impl Target {
         if !links.is_empty() {
             return Err(unsupported());
         }
-        few(parts, vendor)?;
+        self.few(parts.len())?;
         let member = format!("{}.button", self.marking);
         let pressed = action.map(|id| (member.as_str(), id));
         let most = self
@@ -173,7 +195,7 @@ impl Target {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
         let buttons = self.held_buttons(buttons)?;
-        few(parts, vendor)?;
+        self.few(parts.len())?;
         let last = parts.len().saturating_sub(1);
         parts
             .iter()
@@ -194,19 +216,6 @@ impl Target {
             })
             .collect()
     }
-}
-
-/// Whether `parts` are as few as one answer of `vendor`'s may be.
-///
-/// # Errors
-///
-/// [`Kind::TooManyParts`], with the sizes, for more than
-/// [`MOST_ANSWER_PARTS`].
-fn few(parts: &[Written<'_>], vendor: Vendor) -> Result<(), Error> {
-    if parts.len() > MOST_ANSWER_PARTS {
-        return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), MOST_ANSWER_PARTS));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

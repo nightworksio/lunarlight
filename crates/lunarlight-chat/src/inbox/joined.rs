@@ -13,13 +13,11 @@
 //! [`Inbox::read_press`] reads none of its answers until the whole id is
 //! known.
 
-use std::time::Duration;
-
 use lunarlight_http::Request;
 use lunarlight_json::Node;
 
 use super::matrix::{Own, command};
-use super::sync::{Synced, sync_url};
+use super::sync::{Synced, Syncing, sync_url};
 use super::{Inbox, Interaction, Taking, document, user_id};
 use crate::answer::MOST_ID_BYTES;
 use crate::error::{Error, Kind};
@@ -29,33 +27,33 @@ use crate::vendor::Vendor;
 
 /// The most bytes of the answer to a sync of every room joined that is
 /// read: as a page of a room's history, which holds the latest messages
-/// of a room at their longest three times over.
+/// of a room at their longest three times over. An answer to a sync that
+/// asks for more than [`SYNC_MESSAGES`](super::SYNC_MESSAGES) of each room
+/// is read to as many times more.
 pub const MOST_JOINED_BYTES: usize = 4 * 1024 * 1024;
 
 impl Target {
-    /// The request for what was said since `since` in every room the
-    /// target's user is joined to, waiting up to `wait` for a message, at
-    /// most [`MOST_SYNC_WAIT_MS`](super::MOST_SYNC_WAIT_MS): a
-    /// [`sync`](Self::sync) that names no room, each room's timeline its
-    /// latest [`SYNC_MESSAGES`](super::SYNC_MESSAGES).
+    /// The request for what was said in every room the target's user is
+    /// joined to, as `asked` asks for it: a [`sync`](Self::sync) that names
+    /// no room.
     ///
-    /// The first sync, which names no `since`, waits for nothing and asks
-    /// for no message at all, as none of them is read: it answers where
-    /// the next begins, however many rooms there are.
+    /// The first sync asks for no message at all, as none of them is read:
+    /// it answers where the next begins, however many rooms there are.
     ///
-    /// An answer longer than [`MOST_JOINED_BYTES`] is not read, and the
-    /// same sync asked again is as long. The sync after it is a first
-    /// one, which passes over what was said meanwhile.
+    /// An answer longer than [`MOST_JOINED_BYTES`], or as many times that
+    /// as it asks for more messages, is not read, and the same sync asked
+    /// again is as long. One that asks for fewer messages is shorter; the
+    /// first one again passes over what was said meanwhile.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target is not a Matrix room's.
-    pub fn sync_joined(&self, since: Option<&Cursor>, wait: Duration) -> Result<Request, Error> {
+    pub fn sync_joined(&self, asked: &Syncing) -> Result<Request, Error> {
         let (Way::Api { base, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
-        let url = sync_url(base, None, since.is_some(), since, wait);
-        Ok(self.reading(url, MOST_JOINED_BYTES))
+        let url = sync_url(base, None, asked.begins().is_some(), asked);
+        Ok(self.reading(url, asked.most_bytes(MOST_JOINED_BYTES)))
     }
 }
 
@@ -108,26 +106,26 @@ impl Inbox {
         })
     }
 
-    /// What the answer `body` to a [`sync_joined`](Target::sync_joined)
-    /// says: each command given in a room joined, read as
+    /// What `body`, the answer to the [`sync_joined`](Target::sync_joined)
+    /// that `asked` asked for, says: each command given in a room joined, read as
     /// [`read_sync`](Self::read_sync) reads one room's, with the room as
     /// its [`place`](super::Command::place), room by room in the order
     /// the answer names them; and where the next sync begins. The answer
-    /// to the first sync, asked with no `since`, gives no command.
+    /// to the first sync gives no command.
     ///
     /// A room whose name is not a room's id gives none.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Matrix;
-    /// [`Kind::Unread`] where `body` is longer than [`MOST_JOINED_BYTES`]
-    /// or is no sync's answer.
-    pub fn read_joined(&self, since: Option<&Cursor>, body: &[u8]) -> Result<Synced, Error> {
+    /// [`Kind::Unread`] where `body` is longer than
+    /// [`sync_joined`](Target::sync_joined) reads, or is no sync's answer.
+    pub fn read_joined(&self, asked: &Syncing, body: &[u8]) -> Result<Synced, Error> {
         let Taking::Matrix { prefix, own } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
-        let read = document(body, MOST_JOINED_BYTES).ok_or_else(unread)?;
+        let read = document(body, asked.most_bytes(MOST_JOINED_BYTES)).ok_or_else(unread)?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -138,7 +136,7 @@ impl Inbox {
             let name = room.name();
             let events = at(&room, "timeline").and_then(|timeline| at(&timeline, "events"));
             let given = events.iter().flat_map(Node::children);
-            if since.is_some() && room_id(name) {
+            if asked.begins().is_some() && room_id(name) {
                 interactions.extend(given.filter_map(|event| command(prefix, own, name, &event)));
             }
         }

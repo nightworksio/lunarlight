@@ -9,7 +9,7 @@ use lunarlight_webhook::{Keys, verify};
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::{MOST_DISCORD_CONTENT_CHARS, MOST_TEAMS_BOT_BYTES, Target};
+use crate::{ANSWER_PARTS, MOST_DISCORD_CONTENT_CHARS, MOST_TEAMS_BOT_BYTES, Target};
 
 /// Slack's published example of a signed slash command
 /// (<https://docs.slack.dev/authentication/verifying-requests-from-slack>).
@@ -782,7 +782,7 @@ fn an_answer_to_discord_edits_the_deferred_word_then_follows_it() {
         answered[0].url.expose().as_str(),
         format!("{hook}/messages/@original")
     );
-    let long = "word ".repeat(MOST_DISCORD_CONTENT_CHARS * MOST_ANSWER_PARTS / 5 + 1);
+    let long = "word ".repeat(MOST_DISCORD_CONTENT_CHARS * ANSWER_PARTS / 5 + 1);
     assert_eq!(
         target
             .answer(asked.reply(), &long, Seen::Asker)

@@ -5,7 +5,7 @@ use lunarlight_testkit::exchange::header;
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::inbox::{Command, MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS};
+use crate::inbox::{Command, MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES};
 use crate::testing::{matrix as room, matrix_text as message, slack};
 
 const DEPLOYS: &str = "!deploys:m.example";
@@ -54,9 +54,9 @@ fn asked(request: &Request) -> (Json, String) {
 
 #[test]
 fn a_sync_of_every_room_joined_names_no_room() {
-    let since = Cursor::new("s72595_4483_1934");
+    let since = Syncing::new().since(Cursor::new("s72595_4483_1934"));
     let request = room()
-        .sync_joined(Some(&since), Duration::from_secs(20))
+        .sync_joined(&since.clone().wait(Duration::from_secs(20)))
         .unwrap();
     assert_eq!(request.method, Method::Get);
     assert_eq!(request.most, Some(MOST_JOINED_BYTES));
@@ -79,7 +79,9 @@ fn a_sync_of_every_room_joined_names_no_room() {
     );
     assert_eq!(rest, "timeout=20000&since=s72595_4483_1934");
     // The room's own sync asks the same of the one room.
-    let one = room().sync(Some(&since), Duration::from_secs(20)).unwrap();
+    let one = room()
+        .sync(&since.clone().wait(Duration::from_secs(20)))
+        .unwrap();
     let (mut of_one, _) = asked(&one);
     assert_eq!(
         of_one["room"].as_object_mut().unwrap().remove("rooms"),
@@ -87,7 +89,7 @@ fn a_sync_of_every_room_joined_names_no_room() {
     );
     assert_eq!(of_one, filter);
     let long = room()
-        .sync_joined(Some(&since), Duration::from_secs(600))
+        .sync_joined(&since.clone().wait(Duration::from_secs(600)))
         .unwrap();
     assert!(
         asked(&long)
@@ -98,23 +100,22 @@ fn a_sync_of_every_room_joined_names_no_room() {
 
 #[test]
 fn the_first_sync_of_every_room_asks_for_no_message_and_waits_for_nothing() {
-    let first = room().sync_joined(None, Duration::from_secs(20)).unwrap();
+    let first = room()
+        .sync_joined(&Syncing::new().wait(Duration::from_secs(20)))
+        .unwrap();
     let (filter, rest) = asked(&first);
     assert_eq!(filter["room"]["timeline"], json!({ "types": [] }));
     assert_eq!(filter["room"].get("rooms"), None);
     assert_eq!(rest, "timeout=0");
     assert_eq!(
-        slack()
-            .sync_joined(None, Duration::ZERO)
-            .unwrap_err()
-            .reason(),
+        slack().sync_joined(&Syncing::new()).unwrap_err().reason(),
         Kind::Unsupported
     );
 }
 
 #[test]
 fn a_sync_of_every_room_gives_each_command_with_its_room() {
-    let since = Cursor::new("s1");
+    let since = Syncing::new().since(Cursor::new("s1"));
     let body = synced(&json!({
         DEPLOYS: [
             message("$1", "@ann:m.example", "!deploy staging"),
@@ -127,7 +128,7 @@ fn a_sync_of_every_room_gives_each_command_with_its_room() {
             message("$6", "@bot:other.example", "!deploy canary"),
         ],
     }));
-    let read = inbox().read_joined(Some(&since), &body).unwrap();
+    let read = inbox().read_joined(&since, &body).unwrap();
     assert_eq!(read.next().as_str(), "s2");
     assert_eq!(
         commands(&read),
@@ -138,13 +139,13 @@ fn a_sync_of_every_room_gives_each_command_with_its_room() {
         ]
     );
     // What a first sync carries was given before anything listened.
-    let first = inbox().read_joined(None, &body).unwrap();
+    let first = inbox().read_joined(&Syncing::new(), &body).unwrap();
     assert!(first.interactions().is_empty());
     assert_eq!(first.next().as_str(), "s2");
     // An inbox told its user by localpart passes over each user of it.
     let local = Inbox::matrix_local("!deploy", "bot").unwrap();
     assert_eq!(
-        commands(&local.read_joined(Some(&since), &body).unwrap()),
+        commands(&local.read_joined(&since, &body).unwrap()),
         [
             (DEPLOYS, "@ann:m.example", "staging"),
             (OPS, "@bob:other.example", "production"),
@@ -154,9 +155,9 @@ fn a_sync_of_every_room_gives_each_command_with_its_room() {
 
 #[test]
 fn an_answer_that_is_no_sync_s_is_unread_and_one_that_names_no_room_is_quiet() {
-    let since = Cursor::new("s1");
+    let since = Syncing::new().since(Cursor::new("s1"));
     for body in [&b"[]"[..], b"{}", br#"{"next_batch":""}"#, b"not json"] {
-        let error = inbox().read_joined(Some(&since), body).unwrap_err();
+        let error = inbox().read_joined(&since, body).unwrap_err();
         assert_eq!(
             (error.reason(), error.vendor()),
             (Kind::Unread, Some(Vendor::Matrix)),
@@ -172,7 +173,7 @@ fn an_answer_that_is_no_sync_s_is_unread_and_one_that_names_no_room_is_quiet() {
         json!({ "next_batch": "s2", "rooms": { "join": { DEPLOYS: { "timeline": { "events": 7 } } } } }),
     ] {
         let read = inbox()
-            .read_joined(Some(&since), quiet.to_string().as_bytes())
+            .read_joined(&since, quiet.to_string().as_bytes())
             .unwrap();
         assert!(read.interactions().is_empty(), "{quiet}");
         assert_eq!(read.next().as_str(), "s2");
@@ -181,18 +182,15 @@ fn an_answer_that_is_no_sync_s_is_unread_and_one_that_names_no_room_is_quiet() {
     let mut whole = br#"{"next_batch":"s2"}"#.to_vec();
     whole.resize(MOST_JOINED_BYTES, b' ');
     assert!(whole.len() > MOST_SYNC_BYTES);
-    assert!(inbox().read_joined(Some(&since), &whole).is_ok());
+    assert!(inbox().read_joined(&since, &whole).is_ok());
     whole.push(b' ');
     assert_eq!(
-        inbox()
-            .read_joined(Some(&since), &whole)
-            .unwrap_err()
-            .reason(),
+        inbox().read_joined(&since, &whole).unwrap_err().reason(),
         Kind::Unread
     );
     assert_eq!(
         Inbox::slack()
-            .read_joined(None, br#"{"next_batch":"s2"}"#)
+            .read_joined(&Syncing::new(), br#"{"next_batch":"s2"}"#)
             .unwrap_err()
             .reason(),
         Kind::Unsupported
@@ -241,7 +239,7 @@ fn an_inbox_is_told_its_user_by_localpart_and_learns_the_whole_id() {
     assert_eq!(own(learned.clone()), Own::Id("@bot:m.example".to_owned()));
     // Once it knows its id, the user of its localpart on another server
     // is someone else.
-    let since = Cursor::new("s1");
+    let since = Syncing::new().since(Cursor::new("s1"));
     let body = synced(&json!({
         OPS: [
             message("$5", "@bot:m.example", "!deploy loop"),
@@ -249,7 +247,7 @@ fn an_inbox_is_told_its_user_by_localpart_and_learns_the_whole_id() {
         ],
     }));
     assert_eq!(
-        commands(&learned.read_joined(Some(&since), &body).unwrap()),
+        commands(&learned.read_joined(&since, &body).unwrap()),
         [(OPS, "@bot:other.example", "canary")]
     );
     for (other, why) in [
@@ -279,4 +277,19 @@ fn an_inbox_is_told_its_user_by_localpart_and_learns_the_whole_id() {
         refused(Inbox::slack().owned_by(&account("@bot:m.example"))),
         (Kind::Unsupported, Some(Vendor::Slack))
     );
+}
+
+#[test]
+fn a_sync_of_every_room_asks_for_more_messages_and_reads_more_bytes() {
+    let since = Syncing::new().since(Cursor::new("s1")).messages(100);
+    let request = room().sync_joined(&since).unwrap();
+    assert_eq!(asked(&request).0["room"]["timeline"]["limit"], 100);
+    let most = MOST_JOINED_BYTES / SYNC_MESSAGES * 100;
+    assert_eq!(request.most, Some(most));
+    let mut whole = br#"{"next_batch":"s2"}"#.to_vec();
+    whole.resize(MOST_JOINED_BYTES + 1, b' ');
+    assert!(inbox().read_joined(&since, &whole).is_ok());
+    whole.resize(most + 1, b' ');
+    let error = inbox().read_joined(&since, &whole).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unread);
 }

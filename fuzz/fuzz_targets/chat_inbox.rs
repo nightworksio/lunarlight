@@ -33,7 +33,7 @@ use std::sync::OnceLock;
 
 use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
-use lunarlight_chat::{Cloud, Cursor, Inbox, Kind, Seen, TEAMS_CHANNEL, Vendor, Vouched};
+use lunarlight_chat::{Cloud, Cursor, Inbox, Kind, Seen, Syncing, TEAMS_CHANNEL, Vendor, Vouched};
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
@@ -168,9 +168,9 @@ const ROOM: &str = "!room:example.org";
 /// The sync's answer `body` read as the first sync's and as a later
 /// one's.
 fn synced(inbox: &Inbox, body: &[u8]) {
-    let since = Cursor::new("s1");
-    let later = inbox.read_sync(ROOM, Some(&since), body);
-    let first = inbox.read_sync(ROOM, None, body);
+    let since = Syncing::new().since(Cursor::new("s1"));
+    let later = inbox.read_sync(ROOM, &since, body);
+    let first = inbox.read_sync(ROOM, &Syncing::new(), body);
     if let Ok(first) = &first {
         assert!(first.interactions().is_empty(), "a first sync gives none");
     }

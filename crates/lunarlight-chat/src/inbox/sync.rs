@@ -25,16 +25,137 @@ use crate::vendor::Vendor;
 
 /// The most bytes of a sync's answer that is read: the room's latest
 /// [`SYNC_MESSAGES`] messages, each within an event's 65,536 bytes, and
-/// what the filter cannot leave out of the rest.
+/// what the filter cannot leave out of the rest. An answer to a sync that
+/// asks for more messages is read to as many times more.
 pub const MOST_SYNC_BYTES: usize = 2 * 1024 * 1024;
-/// How many of the room's messages one sync asks for at most: more given
-/// between two syncs than this are passed over, as the timeline says it is
-/// limited.
+/// How many of a room's messages one sync asks for at most, where the
+/// caller asks for no other number: more given between two syncs than this
+/// are passed over, as the timeline says it is limited.
 pub const SYNC_MESSAGES: usize = 20;
+/// The most of a room's messages a caller may have one sync ask for: a
+/// homeserver holds a filter to a most of its own, and Synapse's is this
+/// one unless its administrator sets another
+/// (<https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#filter_timeline_limit>).
+pub const MOST_SYNC_MESSAGES: usize = 100;
 /// The longest a sync waits for a message, in milliseconds: within the
 /// minute a proxy commonly holds an idle connection open, so that a wait
 /// that finds nothing is answered, and not cut.
 pub const MOST_SYNC_WAIT_MS: u64 = 30_000;
+
+/// How a sync is asked: since when, how long it waits for a message, and
+/// how many of each room's messages it asks for. One value asks the sync
+/// and reads its answer, so that an answer is read as it was asked for.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_chat::{Inbox, Syncing, Target};
+/// use lunarlight_secret::Secret;
+///
+/// let room = "!room:example.org";
+/// let token = Secret::new("a-token".to_owned());
+/// let target = Target::matrix("https://matrix.example.org", token, room)?;
+/// let inbox = Inbox::matrix("!deploy", "@bot:example.org")?;
+///
+/// let first = Syncing::new().wait(Duration::from_secs(20)).messages(50);
+/// let request = target.sync(&first)?;
+/// # drop(request);
+/// let read = inbox.read_sync(room, &first, br#"{"next_batch":"s1"}"#)?;
+/// let next = first.since(read.next().clone());
+/// assert_eq!(next.begins().map(|cursor| cursor.as_str()), Some("s1"));
+/// # Ok::<(), lunarlight_chat::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Syncing {
+    since: Option<Cursor>,
+    wait: Duration,
+    messages: usize,
+}
+
+impl Syncing {
+    /// The first sync: since nothing, waiting for nothing, for
+    /// [`SYNC_MESSAGES`] messages of each room.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            since: None,
+            wait: Duration::ZERO,
+            messages: SYNC_MESSAGES,
+        }
+    }
+
+    /// The same, of what was said since `since`, where the
+    /// [`next`](Synced::next) of an earlier sync begins.
+    #[must_use]
+    pub fn since(self, since: Cursor) -> Self {
+        Self {
+            since: Some(since),
+            ..self
+        }
+    }
+
+    /// The same, waiting up to `wait` for a message, at most
+    /// [`MOST_SYNC_WAIT_MS`]. The first sync waits for nothing, whatever
+    /// is set here.
+    #[must_use]
+    pub fn wait(self, wait: Duration) -> Self {
+        Self {
+            wait: wait.min(Duration::from_millis(MOST_SYNC_WAIT_MS)),
+            ..self
+        }
+    }
+
+    /// The same, for the latest `messages` messages of each room: one at
+    /// least, as a filter asks for no fewer, and [`MOST_SYNC_MESSAGES`] at
+    /// most. A bot that syncs seldom, or in a busy room, asks for more, so
+    /// that fewer are passed over between two syncs, and reads as many
+    /// times more of the answer.
+    #[must_use]
+    pub fn messages(self, messages: usize) -> Self {
+        Self {
+            messages: messages.clamp(1, MOST_SYNC_MESSAGES),
+            ..self
+        }
+    }
+
+    /// Where it begins, none where it is the first.
+    #[must_use]
+    pub const fn begins(&self) -> Option<&Cursor> {
+        self.since.as_ref()
+    }
+
+    /// How long it waits for a message: for nothing where it is the first.
+    #[must_use]
+    pub const fn waits(&self) -> Duration {
+        match self.since {
+            Some(_) => self.wait,
+            None => Duration::ZERO,
+        }
+    }
+
+    /// How many of each room's messages it asks for at most.
+    #[must_use]
+    pub const fn most_messages(&self) -> usize {
+        self.messages
+    }
+
+    /// The most bytes of its answer that are read, where an answer of
+    /// [`SYNC_MESSAGES`] messages is read to `bytes`: as many for fewer, as
+    /// what the filter cannot leave out is no shorter, and as many times
+    /// more for more.
+    pub(super) const fn most_bytes(&self, bytes: usize) -> usize {
+        if self.messages <= SYNC_MESSAGES {
+            return bytes;
+        }
+        (bytes / SYNC_MESSAGES).saturating_mul(self.messages)
+    }
+}
+
+impl Default for Syncing {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// What a sync read: the commands given since the sync before it, in the
 /// room or in every room joined, and where the next begins.
@@ -59,38 +180,28 @@ impl Synced {
 }
 
 impl Target {
-    /// The request for what was said in the target's room since `since`,
-    /// waiting up to `wait` for a message, at most [`MOST_SYNC_WAIT_MS`]:
-    /// a sync of the room's messages alone, its timeline the latest
-    /// [`SYNC_MESSAGES`], with no presence, state or account data. The
-    /// first sync, which names no `since`, waits for nothing.
+    /// The request for what was said in the target's room, as `asked` asks
+    /// for it: a sync of the room's messages alone, with no presence, state
+    /// or account data.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target is not a Matrix room.
-    pub fn sync(&self, since: Option<&Cursor>, wait: Duration) -> Result<Request, Error> {
+    pub fn sync(&self, asked: &Syncing) -> Result<Request, Error> {
         let (Way::Api { base, place, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
-        let url = sync_url(base, Some(place.as_str()), true, since, wait);
-        Ok(self.reading(url, MOST_SYNC_BYTES))
+        let url = sync_url(base, Some(place.as_str()), true, asked);
+        Ok(self.reading(url, asked.most_bytes(MOST_SYNC_BYTES)))
     }
 }
 
-/// The URL of a sync of the homeserver at `base` since `since`, waiting up
-/// to `wait`, at most [`MOST_SYNC_WAIT_MS`], and for nothing where it is
-/// the first: of the room `room` alone, or of every room joined where it
-/// names none, each room's timeline its latest [`SYNC_MESSAGES`] messages
-/// where `messages` says so and nothing at all where not, with no
-/// presence, state or account data.
-pub(super) fn sync_url(
-    base: &str,
-    room: Option<&str>,
-    messages: bool,
-    since: Option<&Cursor>,
-    wait: Duration,
-) -> String {
-    let limit = SYNC_MESSAGES.to_string();
+/// The URL of a sync of the homeserver at `base`, as `asked` asks for it:
+/// of the room `room` alone, or of every room joined where it names none,
+/// each room's timeline its latest messages where `messages` says so and
+/// nothing at all where not, with no presence, state or account data.
+pub(super) fn sync_url(base: &str, room: Option<&str>, messages: bool, asked: &Syncing) -> String {
+    let limit = asked.messages.to_string();
     let none = || New::Object(vec![("types", New::Array(Vec::new()))]);
     let timeline = if messages {
         New::Object(vec![
@@ -116,16 +227,12 @@ pub(super) fn sync_url(
         ("room", New::Object(within)),
     ])
     .compact();
-    let waited = since.map_or(0, |_| {
-        u64::try_from(wait.as_millis())
-            .unwrap_or(u64::MAX)
-            .min(MOST_SYNC_WAIT_MS)
-    });
+    let waited = asked.waits().as_millis();
     let mut url = format!(
         "{base}/_matrix/client/v3/sync?filter={}&timeout={waited}",
         segment(&filter)
     );
-    if let Some(since) = since {
+    if let Some(since) = asked.begins() {
         url.push_str("&since=");
         url.push_str(&segment(since.as_str()));
     }
@@ -133,23 +240,20 @@ pub(super) fn sync_url(
 }
 
 impl Inbox {
-    /// What the sync answer `body` says of the room `room`: each command
+    /// What `body`, the answer to the sync `asked` asked for, says of the
+    /// room `room`: each command
     /// given in it, read as a transaction's are, those that start with the
     /// inbox's prefix, from anyone but its own user, an edit passed over;
-    /// and where the next sync begins. The answer to the first sync, asked
-    /// with no `since`, gives no command.
+    /// and where the next sync begins. The answer to the first sync gives
+    /// no command.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Matrix; [`Kind::BadPlace`]
     /// where `room` is not a room's id; [`Kind::Unread`] where `body` is
-    /// longer than [`MOST_SYNC_BYTES`] or is no sync's answer.
-    pub fn read_sync(
-        &self,
-        room: &str,
-        since: Option<&Cursor>,
-        body: &[u8],
-    ) -> Result<Synced, Error> {
+    /// longer than [`MOST_SYNC_BYTES`], or for a sync of more than
+    /// [`SYNC_MESSAGES`] as many times that, or is no sync's answer.
+    pub fn read_sync(&self, room: &str, asked: &Syncing, body: &[u8]) -> Result<Synced, Error> {
         let Taking::Matrix { prefix, own } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
@@ -157,7 +261,7 @@ impl Inbox {
             return Err(Error::of(Kind::BadPlace, Vendor::Matrix));
         }
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
-        let read = document(body, MOST_SYNC_BYTES).ok_or_else(unread)?;
+        let read = document(body, asked.most_bytes(MOST_SYNC_BYTES)).ok_or_else(unread)?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -169,7 +273,7 @@ impl Inbox {
             .and_then(|timeline| at(&timeline, "events"))
             .map(|events| events.children().collect())
             .unwrap_or_default();
-        let interactions = match since {
+        let interactions = match asked.begins() {
             Some(_) => events
                 .iter()
                 .filter_map(|event| command(prefix, own, room, event))

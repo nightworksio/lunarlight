@@ -26,11 +26,11 @@ use crate::vendor::{
 };
 use crate::write::{CARD_VERSION, block, card, matrix_notice, matrix_reply, section};
 
-/// The most messages an answer is cut into: the five a Slack response URL
-/// takes in its thirty minutes
-/// (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>),
-/// and a Discord interaction's webhook of a user's app in its fifteen.
-pub const MOST_ANSWER_PARTS: usize = 5;
+/// The most messages of an answer to Slack: the five a response URL takes
+/// in its thirty minutes
+/// (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
+/// No limits of the caller's raise it, as Slack takes no more.
+pub const MOST_SLACK_ANSWERS: usize = 5;
 
 /// The tag each Matrix answer's transaction id is drawn under, from the
 /// command's event and the answer's place, so that an answer sent again
@@ -42,8 +42,9 @@ impl Target {
     /// says where the service shows an answer to one member, in order.
     ///
     /// The Markdown is written in the service's markup, inert as a post's
-    /// is, and cut into the fewest messages that fit, at most
-    /// [`MOST_ANSWER_PARTS`]. Slack's go to the response URL, which needs
+    /// is, and cut into the fewest messages that fit, at most as many as the
+    /// target's [`Limits::answer_parts`](crate::Limits::answer_parts), and
+    /// on Slack [`MOST_SLACK_ANSWERS`]. Slack's go to the response URL, which needs
     /// no token, each a message of its own that replaces none. Discord's first takes the place of the word that the app
     /// is working, and each other follows it, through the interaction's
     /// webhook, which needs none either. A Matrix answer is a notice in
@@ -68,8 +69,9 @@ impl Target {
     /// target of a Matrix or Teams answer is not its API's or its bot's;
     /// [`Kind::BadUrl`] where a Teams reply names a service off the
     /// target's origin; [`Kind::Markdown`] and [`Kind::TooNarrow`] as a
-    /// post's are; [`Kind::TooManyParts`] where it is cut into more than
-    /// [`MOST_ANSWER_PARTS`].
+    /// post's are; [`Kind::TooManyParts`], with the
+    /// [`sizes`](Error::sizes), where it is cut into more messages than
+    /// that.
     pub fn answer(&self, reply: &Reply, markdown: &str, seen: Seen) -> Result<Vec<Request>, Error> {
         self.answer_with(reply, markdown, seen, &[])
     }
@@ -159,9 +161,7 @@ impl Target {
                 })
             }
         }?;
-        if parts.len() > MOST_ANSWER_PARTS {
-            return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), MOST_ANSWER_PARTS));
-        }
+        self.few(parts.len())?;
         let last = parts.len().saturating_sub(1);
         parts
             .iter()
@@ -175,6 +175,26 @@ impl Target {
                 self.answered(&reply.to, index, part, seen, &carried)
             })
             .collect()
+    }
+
+    /// Whether `parts` messages are as few as one answer of the target's
+    /// may be: its limits' own number, and no more on Slack than a
+    /// response URL takes.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooManyParts`], with the sizes, for more.
+    pub(super) fn few(&self, parts: usize) -> Result<(), Error> {
+        let set = self.limits.most_answer_parts();
+        let most = if self.vendor == Vendor::Slack {
+            set.min(MOST_SLACK_ANSWERS)
+        } else {
+            set
+        };
+        if parts > most {
+            return Err(Error::of(Kind::TooManyParts, self.vendor).sized(parts, most));
+        }
+        Ok(())
     }
 
     /// The request for message `index` of an answer to `to`, `part`,

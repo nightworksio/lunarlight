@@ -5,7 +5,7 @@ use serde_json::{Value as Json, json};
 use super::*;
 use crate::button::{Button, Style};
 use crate::history::{Account, Cursor};
-use crate::inbox::Interaction;
+use crate::inbox::{Interaction, Syncing};
 use crate::testing::{matrix as room, secret, slack};
 
 const OPS: &str = "!ops:other.example";
@@ -29,9 +29,9 @@ fn given(relation: &Json) -> Command {
         "type": "m.room.message", "event_id": PRESS, "sender": "@ann:other.example",
         "content": content,
     }] } } } } });
-    let since = Cursor::new("s1");
+    let since = Syncing::new().since(Cursor::new("s1"));
     let read = inbox()
-        .read_joined(Some(&since), body.to_string().as_bytes())
+        .read_joined(&since, body.to_string().as_bytes())
         .unwrap();
     match read.interactions() {
         [Interaction::Command(command)] => command.clone(),
@@ -40,8 +40,13 @@ fn given(relation: &Json) -> Command {
 }
 
 /// The command given in reply to [`ANSWER`].
-fn replying() -> Command {
+fn command() -> Command {
     given(&json!({ "m.in_reply_to": { "event_id": ANSWER } }))
+}
+
+/// What that command may press.
+fn replying() -> Pressing {
+    Pressing::of(&command()).unwrap()
 }
 
 /// The answer the command replies to, as the homeserver gives it back,
@@ -90,25 +95,6 @@ fn the_answer_a_command_replies_to_is_asked_of_the_room_it_was_given_in() {
         Some("Bearer hidden")
     );
     assert_eq!(request.body, [] as [u8; 0]);
-    let asked = |command: &Command| {
-        let error = room().pressed_answer(command).unwrap_err();
-        (error.reason(), error.vendor())
-    };
-    let matrix = Some(Vendor::Matrix);
-    assert_eq!(asked(&given(&Json::Null)), (Kind::BadId, matrix));
-    // A message in a thread that falls back to a reply replies to none.
-    let falling = given(&json!({
-        "rel_type": "m.thread", "event_id": ROOT, "is_falling_back": true,
-        "m.in_reply_to": { "event_id": ANSWER },
-    }));
-    assert_eq!(asked(&falling), (Kind::BadId, matrix));
-    let mut hooked = replying();
-    hooked.reply = Reply {
-        to: To::Slack {
-            url: secret("https://hooks.slack.com/actions/T0/1/x"),
-        },
-    };
-    assert_eq!(asked(&hooked), (Kind::Unsupported, matrix));
     let error = slack().pressed_answer(&replying()).unwrap_err();
     assert_eq!(
         (error.reason(), error.vendor()),
@@ -308,10 +294,6 @@ fn a_press_is_read_by_a_matrix_inbox_that_knows_its_whole_id() {
     let press = other.read_press(&room(), &replying(), &found).unwrap();
     assert!(press.is_none());
     assert_eq!(
-        refused(inbox().read_press(&room(), &given(&Json::Null), &found)),
-        (Kind::BadId, matrix, None)
-    );
-    assert_eq!(
         refused(Inbox::slack().read_press(&room(), &replying(), &found)),
         (Kind::Unsupported, Some(Vendor::Slack), None)
     );
@@ -319,14 +301,68 @@ fn a_press_is_read_by_a_matrix_inbox_that_knows_its_whole_id() {
         refused(inbox().read_press(&slack(), &replying(), &found)),
         (Kind::Unsupported, Some(Vendor::Slack), None)
     );
-    let mut hooked = replying();
-    hooked.reply = Reply {
+}
+
+#[test]
+fn a_command_that_replies_to_a_message_may_press_what_it_carries() {
+    let of = |command: &Command| {
+        let error = Pressing::of(command).unwrap_err();
+        (error.reason(), error.vendor())
+    };
+    let pressing = replying();
+    assert_eq!(pressing.answer(), ANSWER);
+    assert_eq!(pressing.user(), "@ann:other.example");
+    let matrix = Some(Vendor::Matrix);
+    assert_eq!(of(&given(&Json::Null)), (Kind::BadId, matrix));
+    // A message in a thread that falls back to a reply replies to none.
+    let falling = given(&json!({
+        "rel_type": "m.thread", "event_id": ROOT, "is_falling_back": true,
+        "m.in_reply_to": { "event_id": ANSWER },
+    }));
+    assert_eq!(of(&falling), (Kind::BadId, matrix));
+    let mut hooked = command();
+    hooked.reply = hook();
+    assert_eq!(of(&hooked), (Kind::Unsupported, Some(Vendor::Slack)));
+}
+
+/// A Slack command's reply.
+fn hook() -> Reply {
+    Reply {
         to: To::Slack {
             url: secret("https://hooks.slack.com/actions/T0/1/x"),
         },
+    }
+}
+
+#[test]
+fn a_press_is_read_from_a_reply_kept_as_from_the_command_itself() {
+    let command = command();
+    let reply = command.reply();
+    assert_eq!((reply.event(), reply.thread()), (Some(PRESS), None));
+    let kept = Reply::kept(command.place(), reply.event().unwrap(), None).unwrap();
+    let pressing = Pressing::kept(&kept, ANSWER, command.user()).unwrap();
+    assert_eq!(pressing, replying());
+    let found = answered(200, &[], deploy().to_string());
+    let press = inbox().read_press(&room(), &pressing, &found);
+    let press = press.unwrap().unwrap();
+    assert_eq!((press.action(), press.user()), ("deploy", command.user()));
+    // The reply of a press says the thread its answer goes in, to keep.
+    assert_eq!(press.reply().thread(), Some(ANSWER));
+    assert_eq!((hook().event(), hook().thread()), (None, None));
+    let refused = |reply: &Reply, answer: &str, user: &str| {
+        let error = Pressing::kept(reply, answer, user).unwrap_err();
+        (error.reason(), error.vendor())
     };
+    let ann = "@ann:other.example";
+    let bad_id = (Kind::BadId, Some(Vendor::Matrix));
+    for answer in ["", "answer", "$", "$a/../b c"] {
+        assert_eq!(refused(&kept, answer, ann), bad_id, "{answer}");
+    }
+    for user in ["", "ann", "@ann", "@:other.example"] {
+        assert_eq!(refused(&kept, ANSWER, user), bad_id, "{user}");
+    }
     assert_eq!(
-        refused(inbox().read_press(&room(), &hooked, &found)),
-        (Kind::Unsupported, matrix, None)
+        refused(&hook(), ANSWER, ann),
+        (Kind::Unsupported, Some(Vendor::Slack))
     );
 }

@@ -39,7 +39,8 @@
 //!   `expect` is `{ "ok": <body> }`, the body that refuses it at once, or
 //!   `null` where its service takes none.
 //! - `sync`: `input` is `{ "target", "since", "wait_ms" }`, `since` the
-//!   cursor or `null` for the first sync, and `expect` is `{ "ok":
+//!   cursor or `null` for the first sync, with `messages`, how many of a
+//!   room's it asks for, 20 where it is left out, and `expect` is `{ "ok":
 //!   <request> }`, the sync of the target's room.
 //! - `read_sync`: `input` is `{ "inbox", "room", "since", "body" }`, and
 //!   `expect` is `{ "ok": { "interactions": [<interaction>, …], "next" }
@@ -53,6 +54,9 @@
 //!   `{ "target", "inbox", "since", "body" }`, a `read_joined` whose
 //!   first command is the one asked about, and `expect` is
 //!   `{ "ok": <request> }`, the request for the message it replies to.
+//!   Or, in place of `since` and `body`, `kept`, what was kept of the
+//!   command: `{ "reply", "answer", "user" }`, the reply as
+//!   `answer_written` has one, the message it replies to and who gave it.
 //! - `read_press`: `input` is a `pressed_answer`'s with `status`,
 //!   `headers` and `answer`, the answer to that request, its body `null`
 //!   where it was longer than is read. `expect` is `{ "ok": null }` where
@@ -70,8 +74,8 @@ use jiff::Timestamp;
 use std::time::Duration;
 
 use lunarlight_chat::{
-    Account, Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vendor,
-    Vouched, Written,
+    Account, Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Pressing, Reply, Seen,
+    Syncing, Vendor, Vouched, Written,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
@@ -459,20 +463,30 @@ struct Sync {
     target: Aimed,
     since: Option<String>,
     wait_ms: u64,
+    messages: Option<usize>,
+}
+
+/// The sync that begins at `since`, the first where it names none.
+fn begun(since: Option<&str>) -> Syncing {
+    since
+        .map(Cursor::new)
+        .map_or_else(Syncing::new, |since| Syncing::new().since(since))
 }
 
 /// A `call/` case of `sync`, or of `sync_joined` where `joined` says so.
 fn syncing(input: &Json, joined: bool) -> Json {
     let asked = Sync::deserialize(input).unwrap();
-    let since = asked.since.as_deref().map(Cursor::new);
-    let wait = Duration::from_millis(asked.wait_ms);
+    let mut syncing = begun(asked.since.as_deref()).wait(Duration::from_millis(asked.wait_ms));
+    if let Some(messages) = asked.messages {
+        syncing = syncing.messages(messages);
+    }
     outcome(
         target(asked.target)
             .and_then(|target| {
                 if joined {
-                    target.sync_joined(since.as_ref(), wait)
+                    target.sync_joined(&syncing)
                 } else {
-                    target.sync(since.as_ref(), wait)
+                    target.sync(&syncing)
                 }
             })
             .map(|request| written(&request)),
@@ -494,13 +508,13 @@ struct SyncRead {
 /// `read_joined`, which names none.
 fn reading_sync(input: &Json) -> Json {
     let asked = SyncRead::deserialize(input).unwrap();
-    let since = asked.since.as_deref().map(Cursor::new);
+    let since = begun(asked.since.as_deref());
     let body = asked.body.as_bytes();
     outcome(
         inbox(&asked.inbox)
             .and_then(|inbox| match &asked.room {
-                Some(room) => inbox.read_sync(room, since.as_ref(), body),
-                None => inbox.read_joined(since.as_ref(), body),
+                Some(room) => inbox.read_sync(room, &since, body),
+                None => inbox.read_joined(&since, body),
             })
             .map(|synced| {
                 let read: Vec<Json> = synced.interactions().iter().map(shown).collect();
@@ -575,36 +589,55 @@ fn answering_written(input: &Json) -> Json {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Pressing {
+struct Replied {
+    reply: Kept,
+    answer: String,
+    user: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Asked {
     #[serde(rename = "call")]
     _call: String,
     target: Aimed,
     inbox: Taking,
     since: Option<String>,
-    body: String,
+    body: Option<String>,
+    kept: Option<Replied>,
     status: Option<u16>,
     #[serde(default)]
     headers: Vec<(String, String)>,
     answer: Option<String>,
 }
 
+/// What the command a case names may press: the first that its sync gives,
+/// as `inbox` reads it, or the one it kept.
+fn replied(inbox: &Inbox, asked: &Asked) -> Result<Pressing, Error> {
+    if let Some(replied) = &asked.kept {
+        return Pressing::kept(&kept(&replied.reply)?, &replied.answer, &replied.user);
+    }
+    let body = asked.body.as_deref().expect("a case names a sync's answer");
+    let synced = inbox.read_joined(&begun(asked.since.as_deref()), body.as_bytes())?;
+    match synced.interactions().first() {
+        Some(Interaction::Command(command)) => Pressing::of(command),
+        _ => panic!("the sync gives no command first"),
+    }
+}
+
 /// A `call/` case of `pressed_answer`, or of `read_press` where it names
 /// a `status`.
 fn pressing(input: &Json) -> Json {
-    let asked = Pressing::deserialize(input).unwrap();
-    let since = asked.since.as_deref().map(Cursor::new);
+    let asked = Asked::deserialize(input).unwrap();
     let read = || -> Result<Json, Error> {
         let inbox = inbox(&asked.inbox)?;
+        let pressing = replied(&inbox, &asked)?;
         let target = target(asked.target)?;
-        let synced = inbox.read_joined(since.as_ref(), asked.body.as_bytes())?;
-        let Some(Interaction::Command(command)) = synced.interactions().first() else {
-            panic!("the sync gives no command first")
-        };
         let Some(status) = asked.status else {
-            return Ok(written(&target.pressed_answer(command)?));
+            return Ok(written(&target.pressed_answer(&pressing)?));
         };
         let found = response(status, asked.headers, asked.answer);
-        let Some(press) = inbox.read_press(&target, command, &found)? else {
+        let Some(press) = inbox.read_press(&target, &pressing, &found)? else {
             return Ok(Json::Null);
         };
         let done = [Written::new("Done")];

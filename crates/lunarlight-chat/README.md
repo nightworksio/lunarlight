@@ -156,9 +156,11 @@ them:
   id or by localpart (`Inbox::matrix_local`, `Inbox::owned_by`).
   It answers in parts already `Written`
   (`Target::answer_written`) to a `Reply` read or kept
-  (`Reply::kept`), and reads a reply to its own answer as a press
-  of the action it carries (`Target::pressed_answer`,
-  `Inbox::read_press`).
+  (`Reply::kept`), as many as `Limits::answer_parts` allows, and
+  reads a reply to its own answer, read or kept, as a press of the
+  action it carries (`Pressing`, `Target::pressed_answer`,
+  `Inbox::read_press`). A `Syncing` says since when it syncs, how
+  long it waits and how many of a room's messages it asks for.
 - An `Error` keeps the vendor's own words for why
   (`Error::message`) and the scopes Slack says a token lacks
   (`Error::needed`), and one for a post too narrow says how long

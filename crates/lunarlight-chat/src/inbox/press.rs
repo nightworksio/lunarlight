@@ -12,11 +12,15 @@
 //! whole id. Which words press, and whether they press this action, is
 //! the caller's to say: it asks for the answer where the command it read
 //! is one that presses.
+//!
+//! The answer is read over the network, so a caller may keep the command
+//! and read it from another process or after a restart. So what asks is a
+//! [`Pressing`], made of the command read or of what was kept of it.
 
 use lunarlight_http::{Request, Response};
 use lunarlight_json::Node;
 
-use super::{Command, Context, Inbox, Press, Reply, Taking, To};
+use super::{Command, Context, Inbox, Press, Reply, Taking, To, user_id};
 use crate::act::{matrix_absent, segment};
 use crate::answer::shaped;
 use crate::button::word;
@@ -27,70 +31,142 @@ use crate::target::{Target, Way};
 use crate::vendor::Vendor;
 use crate::write::MATRIX_THREAD;
 
-impl Target {
-    /// The request that reads the message the Matrix command `command`
-    /// replies to, from the room it was given in, which
-    /// [`Inbox::read_press`] reads the action it presses from. It reads at
-    /// most [`MOST_PAGE_BYTES`], as a message read back does.
+/// A member's message in a Matrix room that replies to another, and so
+/// presses the action that one carries where it is an answer of the bot's.
+///
+/// ```
+/// use lunarlight_chat::{Pressing, Reply};
+///
+/// // What was kept of a command: its place, its reply's event and thread,
+/// // the message it replies to and the member who gave it.
+/// let reply = Reply::kept("!room:example.org", "$yes:example.org", None)?;
+/// let pressing = Pressing::kept(&reply, "$answer:example.org", "@ann:example.org")?;
+/// assert_eq!(pressing.answer(), "$answer:example.org");
+/// # Ok::<(), lunarlight_chat::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pressing {
+    room: String,
+    event: String,
+    answer: String,
+    user: String,
+}
+
+impl Pressing {
+    /// What the Matrix command `command`, as an inbox read it, may press:
+    /// the message it [`replies_to`](Command::replies_to), by the member
+    /// who gave it.
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] where the target is not a Matrix room's API
-    /// or `command` is another service's; [`Kind::BadId`] where the
-    /// command replies to no message.
-    pub fn pressed_answer(&self, command: &Command) -> Result<Request, Error> {
-        let vendor = self.vendor;
-        let (Way::Api { base, .. }, Vendor::Matrix, To::Matrix { room, .. }) =
-            (&self.way, vendor, &command.reply.to)
-        else {
-            return Err(Error::of(Kind::Unsupported, vendor));
+    /// [`Kind::Unsupported`] where `command` is another service's, and
+    /// [`Kind::BadId`] where it replies to no message.
+    pub fn of(command: &Command) -> Result<Self, Error> {
+        let answer = command.replies_to().unwrap_or_default();
+        Self::kept(command.reply(), answer, command.user())
+    }
+
+    /// What the message `reply` answers may press, as a command read named
+    /// them and the caller kept them: the message `answer`, which it
+    /// replies to, by the member `user`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where `reply` is another service's than
+    /// Matrix; [`Kind::BadId`] where `answer` is not written as an event's
+    /// id is, or `user` as a user's.
+    pub fn kept(reply: &Reply, answer: &str, user: &str) -> Result<Self, Error> {
+        let To::Matrix { room, event, .. } = &reply.to else {
+            return Err(Error::of(Kind::Unsupported, reply.vendor()));
         };
-        let answer = command
-            .replies_to()
-            .ok_or_else(|| Error::of(Kind::BadId, vendor))?;
-        let url = format!("{}/event/{}", room_url(base, room), segment(answer));
+        if !shaped(Vendor::Matrix, answer) || !user_id(user) {
+            return Err(Error::of(Kind::BadId, Vendor::Matrix));
+        }
+        Ok(Self {
+            room: room.clone(),
+            event: event.clone(),
+            answer: answer.to_owned(),
+            user: user.to_owned(),
+        })
+    }
+
+    /// The message it replies to, which is read back.
+    #[must_use]
+    pub fn answer(&self) -> &str {
+        &self.answer
+    }
+
+    /// The member who gave it.
+    #[must_use]
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+}
+
+impl Target {
+    /// The request that reads the message `pressing` replies to, from the
+    /// room it was given in, which [`Inbox::read_press`] reads the action
+    /// it presses from. It reads at most [`MOST_PAGE_BYTES`], as a message
+    /// read back does.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the target is not a Matrix room's API.
+    pub fn pressed_answer(&self, pressing: &Pressing) -> Result<Request, Error> {
+        let (Way::Api { base, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        };
+        let url = format!(
+            "{}/event/{}",
+            room_url(base, &pressing.room),
+            segment(&pressing.answer)
+        );
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }
 }
 
 impl Inbox {
-    /// The press `command` is, as `response`, the answer to the request
+    /// The press `pressing` is, as `response`, the answer to the request
     /// [`pressed_answer`](Target::pressed_answer) wrote for it through
     /// `target`, says: the action the message it replies to carries,
-    /// under the target's marking, pressed by the member who gave the
-    /// command, where that message is an answer the inbox's own user
+    /// under the target's marking, pressed by the member who replied,
+    /// where that message is an answer the inbox's own user
     /// sent. Its [`message`](Press::message) is that answer, and its
     /// reply goes in the answer's thread, or one opened under it.
     ///
     /// None where the message is gone or redacted, is another user's, or
-    /// carries no action: the command presses nothing.
+    /// carries no action: the reply presses nothing.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Matrix, the target's
-    /// and the command's too; [`Kind::BadId`] where the inbox knows its
+    /// too; [`Kind::BadId`] where the inbox knows its
     /// user by localpart alone, which [`owned_by`](Self::owned_by) tells
-    /// it, or the command replies to no message; as
-    /// [`read`](Target::read) for a refusal; and [`Kind::Refused`] with
+    /// it; as [`read`](Target::read) for a refusal; and [`Kind::Refused`] with
     /// the status for an answer that is not read: longer than
     /// [`MOST_PAGE_BYTES`], not JSON, with a member named twice, or of
     /// another event or room than was asked for.
     pub fn read_press(
         &self,
         target: &Target,
-        command: &Command,
+        pressing: &Pressing,
         response: &Response,
     ) -> Result<Option<Press>, Error> {
         let Taking::Matrix { own, .. } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
-        let (Vendor::Matrix, To::Matrix { room, event, .. }) = (target.vendor, &command.reply.to)
-        else {
+        if target.vendor != Vendor::Matrix {
             return Err(Error::of(Kind::Unsupported, target.vendor));
-        };
-        let bad_id = || Error::of(Kind::BadId, Vendor::Matrix);
-        let own = own.id().ok_or_else(bad_id)?;
-        let answer = command.replies_to().ok_or_else(bad_id)?;
+        }
+        let own = own
+            .id()
+            .ok_or_else(|| Error::of(Kind::BadId, Vendor::Matrix))?;
+        let Pressing {
+            room,
+            event,
+            answer,
+            user,
+        } = pressing;
         if !response.succeeded()
             && target
                 .refusal(response)
@@ -100,7 +176,7 @@ impl Inbox {
         }
         let member = format!("{}.button", target.marking);
         let pressed = target.listing(response, |found| {
-            if text_at(found, "event_id") != Some(answer)
+            if text_at(found, "event_id") != Some(answer.as_str())
                 || text_at(found, "room_id").is_some_and(|named| named != room)
             {
                 return None;
@@ -110,14 +186,14 @@ impl Inbox {
         Ok(pressed.map(|(action, thread)| Press {
             action,
             value: None,
-            message: Some(answer.to_owned()),
+            message: Some(answer.clone()),
             place: room.clone(),
-            user: command.user.clone(),
+            user: user.clone(),
             reply: Reply {
                 to: To::Matrix {
                     room: room.clone(),
                     event: event.clone(),
-                    thread: Some(thread.unwrap_or_else(|| answer.to_owned())),
+                    thread: Some(thread.unwrap_or_else(|| answer.clone())),
                 },
             },
             context: Context::default(),
