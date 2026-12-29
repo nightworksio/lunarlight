@@ -22,8 +22,8 @@ After them, the feature boxes are taken by who can adopt them:
   built by then.
 
 A box no project asks for is ranked among them by its size and worth.
-Later, after all of these: .NET, Ruby and Elixir (P6.5, P6.6 and P6.8), which
-wait for the owner's word.
+.NET, Ruby and Elixir (P6.5, P6.6 and P6.8) are set aside (owner,
+2026-12-29): no agent takes them until the owner brings them back.
 
 Moth (P10) is ranked with the feature boxes by who can adopt it, and the
 boxes of the kit it builds on, P9.74, P9.93, P9.94, P9.96 and P9.97, are
@@ -256,12 +256,12 @@ language at once.
 - [x] **P6.4 Go** (agent: `lunarlight-languages`). `packages/go/<component>`
       over the core-wasm build run by wazero, so a `CGO_ENABLED=0` build and
       every `GOOS`/`GOARCH` work. Size: M.
-- [ ] **P6.5 .NET** (agent: `lunarlight-languages`; waits for the owner).
+- [ ] **P6.5 .NET** (set aside by the owner, 2026-12-29).
       `packages/dotnet/<component>` over `lunarlight-c`, P/Invoke generated
       by csbindgen, with native libraries for win-x64, win-arm64, linux-x64,
       linux-arm64, linux-musl-x64, osx-arm64 and osx-x64 in one nupkg.
       Size: M.
-- [ ] **P6.6 Ruby** (agent: `lunarlight-languages`; waits for the owner).
+- [ ] **P6.6 Ruby** (set aside by the owner, 2026-12-29).
       `bindings/ruby`
       (magnus, rb-sys) and `packages/ruby/<component>`, with precompiled
       gems for each platform and Ruby minor. Size: M.
@@ -275,7 +275,7 @@ language at once.
       first upload. A Panama FFM carrier for
       Java 22 and later is a second box, taken only if a benchmark asks for
       it. Size: L.
-- [ ] **P6.8 Elixir** (agent: `lunarlight-languages`; waits for the owner).
+- [ ] **P6.8 Elixir** (set aside by the owner, 2026-12-29).
       `bindings/elixir`
       (Rustler) and `packages/elixir/<component>`, with NIFs published with
       rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.
