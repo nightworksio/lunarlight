@@ -232,8 +232,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reads one, and for a change written on a GitHub branch in one query and one mutation.
     // Raised for a batch's member that GitHub refuses alone, and for files and a whole tree
     // written from a head the caller knows. Raised for many files read at one commit, each with
-    // its revision, and for a branch made of files with no history.
-    'forge-graphql': 7_400,
+    // its revision, and for a branch made of files with no history. Raised near 350 for a
+    // repository's tags the newest first, and a read GitHub refuses in part.
+    'forge-graphql': 7_750,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 8_000,
@@ -392,8 +393,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
     // before it is written into a path, and Google's token endpoint, issuer and lifetimes. Raised
     // for the forges' endpoints and an instance's base, near 700 of it. Raised for the forms of four
-    // vendors' access tokens, near 1,000 of it, most of it the form they are written in.
-    'oauth/vendors': 3_600,
+    // vendors' access tokens, near 1,000 of it, most of it the form they are written in. Raised
+    // near 2,500 for what GitLab says of a token, which brings the readers of an answer and of a
+    // refusal, which `oauth` holds too, and for the endpoints of a device and a revocation.
+    'oauth/vendors': 6_200,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request

@@ -28,6 +28,8 @@
  * - {@link batch} asks several repositories, each a {@link Member}, for their newest releases and,
  *   on GitHub, tags in one query, in {@link Fields} light or full, and finds each {@link Watched},
  *   none, or {@link Unresolved} where GitHub refuses the token that one alone, a query held to the {@link GRAPHQL_MOST_NODES} GitHub answers.
+ * - {@link tagsNewestFirst} lists a repository's tags the newest first, GitHub's by when each one's
+ *   commit was committed, so that a poll of them stops at a name it knows.
  *
  * Each is a free function of the core's `Api` or `Repository`, asked at the GraphQL endpoint it
  * names with its token, and a flow of the core's kind, which any HTTP client drives. Forgejo has no
@@ -60,5 +62,6 @@ export {
     foundBranch,
     replaceTree,
 } from './known.ts';
+export { tagsNewestFirst } from './tags.ts';
 export { type FileRead, ReadingFiles, readFiles } from './many.ts';
 export { FileAt, MOST_TEXTS, ReadingTexts, texts } from './texts.ts';

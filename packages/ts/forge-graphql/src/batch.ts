@@ -399,8 +399,12 @@ function pointed(found: Members): Pointed | undefined {
     return { kind: text(target, '__typename'), oid: text(target, 'oid'), found: target };
 }
 
-/** The tag GitHub's batch answers as `found`, or none where GitHub names nothing it points at. */
-function hubRef(found: Members): Tag[] {
+/**
+ * The tag GitHub's GraphQL API answers as `found`, or none where GitHub names nothing it points at.
+ *
+ * @internal
+ */
+export function hubRef(found: Members): Tag[] {
     const first = pointed(found);
     const object = first?.kind === TAG ? first : undefined;
     const last = object === undefined ? first : pointed(object.found);

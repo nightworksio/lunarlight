@@ -20,6 +20,7 @@ export const graphql: Family = {
         'commit_at',
         'replace_tree',
         'found_branch',
+        'tags_newest_first',
     ],
     done: true,
 };

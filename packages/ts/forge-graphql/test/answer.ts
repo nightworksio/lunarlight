@@ -29,6 +29,7 @@ import {
     graphql,
     graphqlMutation,
     replaceTree,
+    tagsNewestFirst,
     readFiles,
     texts,
 } from '../src/index.ts';
@@ -200,6 +201,9 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
                 commit: found.commit(),
             }));
         }
+        case 'tags_newest_first':
+            fields(value, []);
+            return tagsNewestFirst(asked);
         case 'texts': {
             const files = list(value).map((asking) => {
                 const file = fields(asking, ['reference', 'path']);

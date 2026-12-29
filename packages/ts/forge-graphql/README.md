@@ -13,6 +13,8 @@ A caller's own queries of GitHub's and GitLab's GraphQL APIs, past what
 - many files read at one commit, each with the revision a write names, one
   that is too long or no file told of its own path;
 - a GitHub branch with no history made of any number of files;
+- a repository's tags the newest first, so that a poll of them stops at a name
+  it knows;
 - a change of files written on a GitHub branch as one commit in two
   requests, whatever the files;
 - files, or a GitHub branch's whole tree, written from a head the caller
