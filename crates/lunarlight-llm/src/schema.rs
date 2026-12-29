@@ -95,11 +95,14 @@ pub const MOST_ENUM: usize = 1_000;
 /// widths, and a check would take longer than any answer is worth.
 pub const MOST_TRIALS: usize = 256;
 
-/// The most steps a check takes by default, a step for each schema applied
-/// to a value of the answer, each member looked up by its name and each
-/// pair of values compared, a string looked up in an `enum` counted as one,
-/// as `lunarlight_schema` counts its work: an answer as long as is read,
-/// against a schema of a few unions, takes fewer.
+/// The most steps a check takes by default. A check takes a step for each
+/// schema applied to a value of the answer; for each name of the schema
+/// looked up in an object of the answer, and each name of the answer
+/// looked up among the schema's, a step for each character of the name;
+/// for a string looked up in an `enum`, a step for each of its characters;
+/// and for any other value held to an `enum`, a step for each value it is
+/// compared with; each lookup at least one step. An answer as long as is
+/// read, against a schema of a few unions, takes fewer.
 pub const MOST_STEPS: usize = 1 << 22;
 
 /// Where a reference may point: a schema the root names under `$defs`.

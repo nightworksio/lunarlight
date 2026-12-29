@@ -589,15 +589,34 @@ fn an_answer_s_strings_are_found_in_a_long_enum_and_nothing_else_is() {
     ] {
         assert_eq!(off(wrong), Some(at.to_owned()));
     }
-    // Each of 1,000 strings takes three steps however long the list is, the
-    // schema of the items, the definition it names and the lookup, where a
-    // walk along the list would take hundreds.
+    // Each of 1,000 strings takes eleven steps however long the list is,
+    // the schema of the items, the definition it names and the lookup, a
+    // step for each of the string's nine characters, where a walk along the
+    // list would take thousands.
     let many = json!(vec![values.last().cloned(); 1_000]);
     assert!(
         schema
-            .check_within(&answer(many, json!([]), json!(null)), 10_000)
+            .check_within(&answer(many, json!([]), json!(null)), 12_000)
             .is_ok()
     );
+}
+
+#[test]
+fn a_name_or_a_string_looked_up_takes_a_step_for_each_character() {
+    // One for the object, ten for `abcdefghij` as `required` looks it up
+    // and ten as `properties` does, one for the property's schema, eleven
+    // for its string looked up in the `enum`, and ten for the answer's
+    // name among the schema's.
+    let schema = Schema::new(object(json!({
+        "abcdefghij": { "type": "string", "enum": ["abcdefghijk"] }
+    })))
+    .unwrap();
+    let answer = json!({ "abcdefghij": "abcdefghijk" });
+    assert_eq!(
+        schema.check_within(&answer, 42).unwrap_err().reason(),
+        Kind::TooCostly
+    );
+    assert!(schema.check_within(&answer, 43).is_ok());
 }
 
 #[test]
