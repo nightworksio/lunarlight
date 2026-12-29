@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tests\Support;
 
-use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,43 +25,15 @@ abstract class VectorsTestCase extends TestCase
     abstract protected function answer(Input $input): array;
 
     /**
-     * The cases the runner passes over, by the start of their paths: the kinds the code it runs
-     * does not answer. Each is named, so the list empties as that code goes.
+     * Every vector of the component the extension answers. What it passes over is marked in
+     * `vectors/` alone, by a `CRATE-ONLY.md` or a `PASSED-OVER-BY-PHP.md` the table of
+     * `lunarlight-arch` names, so no runner keeps a list of its own.
      *
-     * @var list<string>
+     * @return array<string, array{string}>
      */
-    protected const array PASSED_OVER = [];
-
-    /** @return array<string, array{string}> */
     public static function vectors(): array
     {
-        $cases = Vector::paths(static::COMPONENT);
-        foreach (static::PASSED_OVER as $start) {
-            // A start no case has passes nothing over, and would stay on the list for ever.
-            if (self::starting(array_keys($cases), $start) === []) {
-                throw new LogicException(static::COMPONENT . " has no case that starts with {$start}");
-            }
-        }
-
-        return array_filter(
-            $cases,
-            static fn(string $case): bool => array_filter(
-                static::PASSED_OVER,
-                static fn(string $start): bool => str_starts_with($case, $start),
-            ) === [],
-            ARRAY_FILTER_USE_KEY,
-        );
-    }
-
-    /**
-     * The cases of `cases` that start with `start`.
-     *
-     * @param list<string> $cases
-     * @return list<string>
-     */
-    private static function starting(array $cases, string $start): array
-    {
-        return array_values(array_filter($cases, static fn(string $case): bool => str_starts_with($case, $start)));
+        return Vector::paths(static::COMPONENT);
     }
 
     #[DataProvider('vectors')]

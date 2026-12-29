@@ -27,16 +27,6 @@ final class EncodingVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'encoding';
 
-    /**
-     * The reading of base64 into a caller's buffer, which PHP has no form of: a string is a value,
-     * not a buffer a caller lends. And the lenient reader, which the extension's own readers of a
-     * text nobody here wrote call, and no class hands on.
-     */
-    protected const array PASSED_OVER = [
-        'base64/decode-into/',
-        'base64/lenient/',
-    ];
-
     /** @return array<string, array{string}> */
     public static function vectors(): array
     {
