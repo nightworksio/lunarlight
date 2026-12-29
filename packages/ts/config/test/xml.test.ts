@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { dotted, get, Limits, set } from '../src/index.ts';
+import { nested } from '../src/xml.ts';
 import { refusal } from './refusal.ts';
 
 test.each([
@@ -515,6 +516,19 @@ test('a path far past the depth is refused before its elements are built', () =>
     expect(set('xml', '<a/>', indexed, '1')).toContain('<a>1</a>');
 });
 
+test('elements added under a wide indentation stop at the bytes', () => {
+    // The file indents by half its bytes, so each element added is indented as wide as the file,
+    // and wider: what is written stops once it passes the bytes, and is refused for them at the
+    // byte the whole would be.
+    const text = `<r>\n${' '.repeat(500_000)}<a/>\n</r>\n`;
+    const path = ['r', ...Array.from({ length: 60 }, (_, name) => `e${name}`)];
+    const refused = refusal(() => set('xml', text, path, '1'));
+    const limit = new Limits().mostBytes();
+    // The file's first two lines, and the first element's, end before that byte, and the second
+    // element's indentation holds it.
+    expect([refused.kind, refused.at, refused.line]).toEqual(['too_large', limit, 4]);
+});
+
 test('a byte order mark is one at the start alone', () => {
     expect(get('xml', '\ufeff<a>\ufeffx</a>', ['a'])).toBe('\ufeffx');
     expect(get('xml', '<a>\ufeffx</a>', ['a'])).toBe('\ufeffx');
@@ -559,4 +573,13 @@ test('an element stands on a line of its own after white space alone', () => {
     ] as const) {
         expect(set('xml', text, dotted(path), 'v'), text).toBe(written);
     }
+});
+
+test('elements added are written only until they pass the bytes', () => {
+    // An element is opened while what is written is no longer than the bytes, as long as them
+    // included.
+    const written = (most: number): string => nested(['b', 'c'], '<d>1</d>', ['\n  ', '  '], most);
+    expect(written(2)).toBe('\n  <d>1</d>');
+    expect(written(3)).toBe('\n  <b>\n    <d>1</d>\n  </b>');
+    expect(written(11)).toBe('\n  <b>\n    <c>\n      <d>1</d>\n    </c>\n  </b>');
 });

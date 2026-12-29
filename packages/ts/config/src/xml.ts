@@ -94,7 +94,10 @@ export function setXml(
     }
     // An unpaired surrogate is written as the U+FFFD that UTF-8 holds in its place.
     const held = wellFormed(value);
-    const written = new Edit(text, path, root, held).written(...followed(root, steps), attribute);
+    const written = new Edit(text, path, root, held, limits.mostBytes()).written(
+        ...followed(root, steps),
+        attribute,
+    );
     // A step that is no name of XML would be read as anything else, so what is written is read back,
     // and is handed out where it says what was asked. A name that is found again is one, so nothing
     // else changed.
@@ -214,12 +217,21 @@ class Edit {
     readonly #path: readonly string[];
     readonly #root: XmlElement;
     readonly #value: string;
+    /** The most bytes the file may have, which the elements it adds stop once they pass. */
+    readonly #most: number;
 
-    constructor(text: string, path: readonly string[], root: XmlElement, value: string) {
+    constructor(
+        text: string,
+        path: readonly string[],
+        root: XmlElement,
+        value: string,
+        most: number,
+    ) {
         this.#text = text;
         this.#path = path;
         this.#root = root;
         this.#value = value;
+        this.#most = most;
     }
 
     /** The text with the value at what `left` names in `element`, or at its attribute. */
@@ -347,21 +359,10 @@ class Edit {
         return tail;
     }
 
-    /**
-     * `leaf` within an element of each name in `outer`, each after `line`, a line end and its
-     * indentation, and one level more than the one it is in, or all on one line where there is none.
-     */
+    /** `leaf` within an element of each name in `outer`, as {@link nested} writes them. */
     #nested(outer: readonly string[], leaf: string, line: string | undefined): string {
         const unit = line === undefined ? '' : this.#unit();
-        let before = line ?? '';
-        let opens = before;
-        let closes = '';
-        for (const name of outer) {
-            closes = `${before}</${name}>${closes}`;
-            before += unit;
-            opens += `<${name}>${before}`;
-        }
-        return opens + leaf + closes;
+        return nested(outer, leaf, [line, unit], this.#most);
     }
 
     /** What stands before `element`: a line end, as the file has it, and white space alone, or nothing. */
@@ -384,4 +385,36 @@ class Edit {
         const margin = first === undefined ? undefined : this.#margin(first.start);
         return margin === undefined || margin === '' ? UNIT : margin;
     }
+}
+
+/**
+ * @internal `leaf` within an element of each name in `outer`, each after `line`, a line end and its
+ * indentation, and `unit` more than the one it is in, or all on one line where there is none.
+ *
+ * Each element is indented a step deeper than the one it is in, by as much as the file indents, so
+ * the elements stop once what is written passes `most` bytes, the bytes the file may have: the file
+ * is refused for its bytes once it is read back, at the same byte, as what comes before that byte
+ * is written all the same.
+ */
+export function nested(
+    outer: readonly string[],
+    leaf: string,
+    [line, unit]: readonly [string | undefined, string],
+    most: number,
+): string {
+    let before = line ?? '';
+    let opens = before;
+    let size = utf8(opens).length;
+    const closes: string[] = [];
+    for (const name of outer) {
+        if (size > most) {
+            break;
+        }
+        closes.push(`${before}</${name}>`);
+        before += unit;
+        const open = `<${name}>${before}`;
+        opens += open;
+        size += utf8(open).length;
+    }
+    return opens + leaf + closes.reverse().join('');
 }
