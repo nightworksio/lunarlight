@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/unsorted/shorter-array-first",
+  "input": {
+    "hex": "a282010200811903e800"
+  },
+  "expect": {
+    "error": "unsorted",
+    "at": 5
+  }
+}
