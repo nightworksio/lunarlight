@@ -14,7 +14,7 @@ state = "reviewed"
 source = "f1df976dcb23e581"
 
 [refused.checksum]
-message = "de upload bestaat niet uit de bytes waar de checksum van is"
+message = "de upload bestaat niet uit de bytes waar de controlesom van is"
 state = "reviewed"
 source = "2cf64a4c8f433f74"
 
