@@ -13,7 +13,7 @@ use crate::remedy::{Remedy, quoted};
 use crate::sentences::{Sentences, Titled};
 use crate::state::State;
 use crate::step::Step;
-use crate::withheld::{Quoted, QuotedSaid};
+use crate::withheld::{self, Quoted, QuotedSaid};
 
 /// Something that went wrong, in the form its reader can act on.
 ///
@@ -95,6 +95,23 @@ impl Problem {
     /// The problem `code`: `what` happened, in one plain sentence, what it
     /// `means` for the reader, and `todo`, phrased as something to do rather
     /// than something to know.
+    ///
+    /// Any credential in each is withheld, as a step's name is: `what` is
+    /// the line [`Display`](fmt::Display) writes and the document's
+    /// `detail`, and a caller may have made it of what another system said,
+    /// as `format!("… {error}")` does.
+    ///
+    /// ```
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 502, title: "Not sent", docs: "Try again." }
+    /// }
+    ///
+    /// let said = "the relay answered: Authorization: Bearer hunter2-hunter2";
+    /// let problem = lunarlight_problem::Problem::new(ACME_E0001, said, "m", "t");
+    /// assert!(!problem.what().contains("hunter2"));
+    /// assert!(!problem.to_string().contains("hunter2"));
+    /// ```
     #[must_use]
     pub fn new(
         code: Code,
@@ -102,11 +119,18 @@ impl Problem {
         means: impl Into<String>,
         todo: impl Into<String>,
     ) -> Self {
+        let [what, means, todo] =
+            [what.into(), means.into(), todo.into()].map(|text| withheld::withheld_text(&text));
+        Self::made(code, what, means, todo)
+    }
+
+    /// The problem `code` of three texts withheld already.
+    fn made(code: Code, what: String, means: String, todo: String) -> Self {
         Self {
             code,
-            what: String::into_boxed_str(what.into()),
-            means: String::into_boxed_str(means.into()),
-            todo: String::into_boxed_str(todo.into()),
+            what: what.into_boxed_str(),
+            means: means.into_boxed_str(),
+            todo: todo.into_boxed_str(),
             detail: None,
             retry_after: None,
             cause: None,
@@ -168,9 +192,11 @@ impl Problem {
             said: Some(said),
             ..Beside::default()
         };
+        // `Sentences::of` withholds each English that has an argument; one
+        // with none is the application's own words.
         Self {
             beside: Some(Box::new(beside)),
-            ..Self::new(code, what, means, todo)
+            ..Self::made(code, what, means, todo)
         }
     }
 
