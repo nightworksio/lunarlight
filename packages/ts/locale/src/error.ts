@@ -23,7 +23,9 @@ export type Kind = keyof typeof SAID;
  * Why a text is not a language tag, or not one that can be used.
  *
  * It may hold a part of the text, which can be anything: the message quotes it as Rust's `{:?}`
- * does, so that it reads the same in every language.
+ * does, so that it reads the same in every language. The part is what makes the message useful,
+ * so it is kept, and it is bounded, since no tag longer than {@link MOST_BYTES} is read; what the
+ * error says in no language keeps it private.
  */
 export class TagError extends Error implements Says {
     override readonly name = 'TagError';
