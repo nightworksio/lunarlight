@@ -165,10 +165,11 @@ func (a *Alike) DifferenceJSON(held, taken []byte) ([]string, error) {
 // naming the one it most likely meant.
 func Spelled(value, spelling string) (string, error) {
 	text, err := native.Run(component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_redact_spelled", f.Text(spelling), f.Text(value), f.OutBuffer()); err != nil {
+		// The value is lent as a secret, and its spelling handed back as one.
+		if _, err := f.Call("lunarlight_redact_spelled", f.Text(spelling), lend.Secret(f, secret.New(value)), f.OutHandle()); err != nil {
 			return "", err
 		}
-		return f.TakeText()
+		return lend.One(f)
 	})
 	if err != nil {
 		return "", raised(err)
@@ -177,32 +178,33 @@ func Spelled(value, spelling string) (string, error) {
 }
 
 // spelledAll is held in every spelling, and in either case where
-// eitherCase.
+// eitherCase, each made from held: of its name, bound to its hosts and
+// expiring when it does, so a spelling goes nowhere held may not.
 func spelledAll(held secret.Secret, eitherCase bool) ([]secret.Secret, error) {
 	values, err := native.Run(component, func(f *native.Frame) ([]string, error) {
-		if _, err := f.Call("lunarlight_redact_spellings", f.Text(held.Expose()), f.Bool(eitherCase), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_redact_spellings", lend.Secret(f, held), f.Bool(eitherCase), f.OutHandle()); err != nil {
 			return nil, err
 		}
-		var values []string
-		return values, f.TakeJSON(&values)
+		return lend.Taken(f)
 	})
 	if err != nil {
 		return nil, raised(err)
 	}
-	name, named := held.Name()
+	expires, timed := held.Expires()
 	spelled := make([]secret.Secret, 0, len(values))
 	for _, value := range values {
-		if named {
-			spelled = append(spelled, secret.NewNamed(name, value))
-		} else {
-			spelled = append(spelled, secret.New(value))
+		made := held.Derived(value)
+		if timed {
+			made = made.WithExpires(expires)
 		}
+		spelled = append(spelled, made)
 	}
 	return spelled, nil
 }
 
-// Spellings is held in every spelling, each text once, each a secret of the
-// same name to hand a redactor. A blank value has none.
+// Spellings is held in every spelling, each text once, each a secret made
+// from held to hand a redactor: of the same name, bound to the same hosts
+// and expiring when it does. A blank value has none.
 func Spellings(held secret.Secret) ([]secret.Secret, error) {
 	return spelledAll(held, false)
 }
