@@ -115,3 +115,24 @@ test('a kept bucket is read from an object holding its instant and nothing else'
     }
     expect(new UnreadableBucket('x').kind).toBe('unreadable');
 });
+
+test('a turn is never refused, waits until the bucket holds it, and keeps the bucket it was', () => {
+    const rate = new Rate(1000, 2);
+    let bucket = Bucket.FULL;
+    const waits: number[] = [];
+    for (let at = 0; at < 4; at++) {
+        const [wait, after] = bucket.turn(rate, T);
+        waits.push(wait);
+        bucket = after;
+    }
+    expect(waits).toEqual([0, 0, 1000, 2000]);
+    expect(bucket.fullAt).toBe(T + 4000);
+    expect(Bucket.FULL.fullAt).toBe(0);
+    const [quiet, filled] = bucket.turn(rate, T + 10_000);
+    expect([quiet, filled.fullAt]).toEqual([0, T + 11_000]);
+    const [unpaced, same] = bucket.turn(Rate.UNPACED, T);
+    expect(unpaced).toBe(0);
+    expect(same).toBe(bucket);
+    const [far, latest] = Bucket.from({ full_at_ms: MOST_INSTANT }).turn(rate, 0);
+    expect([far, latest.fullAt]).toEqual([MOST_INSTANT - 2000, MOST_INSTANT]);
+});

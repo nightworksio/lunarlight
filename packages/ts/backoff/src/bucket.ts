@@ -138,6 +138,27 @@ export class Bucket {
     }
 
     /**
+     * Takes the next turn from it at `now`, as `rate` says, whether it holds a request or not: how
+     * long the request waits for that turn, in milliseconds, none where the bucket held one, and the
+     * bucket after it. It never refuses, so a sender that sends every request it is handed, each at
+     * its turn, as a pace does, takes them this way, in the order they came. A rate that paces
+     * nothing waits none and changes nothing.
+     */
+    turn(rate: Rate, now: number): readonly [wait: number, bucket: Bucket] {
+        const moment = instant(now);
+        if (rate.every === 0) {
+            return [0, this];
+        }
+        // Worked out in whole numbers past what a number holds exactly, as Rust's 64 bits are.
+        const every = BigInt(rate.every);
+        const whole = every * BigInt(Math.max(rate.burst, 1));
+        const reach = BigInt(Math.max(this.#fullAt, moment)) + every;
+        const next = BigInt(Math.min(Number(reach), MOST_INSTANT));
+        const wait = next - BigInt(moment) - whole;
+        return [wait > 0n ? Number(wait) : 0, new Bucket(Number(next))];
+    }
+
+    /**
      * The bucket with `cost` requests given back, as `rate` counts them: requests it let through
      * that were never served, because a limit after it refused them. Never fuller than full.
      */
