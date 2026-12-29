@@ -21,7 +21,7 @@ import maven_central as maven
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 AT = "0.1.0"
-NAMES = ["lunarlight-engine", "lunarlight-secret"]
+NAMES = ["lunarlight-engine", "lunarlight-secret", "lunarlight-platform"]
 PHRASE = "a phrase of its own"
 WHOLE = """<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -90,6 +90,13 @@ class Asked(Repository):
                 self.assertEqual(self.faults(), [f"{path} is no part of a package"])
                 for each in ("", *(f".{kind}" for kind in maven.SUMS)):
                     (self.top / f"{path}{each}").unlink()
+
+    def test_the_platform_is_a_pom_and_a_module_and_no_jar(self):
+        self.assertEqual([pathlib.PurePosixPath(path).suffix for path in maven.files(NAMES[2], AT)],
+                         [".pom", ".module"])
+        jar = f"{maven.place(NAMES[2], AT)}/{NAMES[2]}-{AT}.jar"
+        self.jar(jar, self.texts)
+        self.assertEqual(self.faults(), [f"{jar} is no part of a package"])
 
     def test_a_jar_without_a_licence_is_a_fault(self):
         for path in maven.files(NAMES[0], AT):
