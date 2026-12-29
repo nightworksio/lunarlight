@@ -44,6 +44,7 @@ extractors:
 | `MaybeSession` | a session where there is one, for a page anyone may see |
 | `SameOrigin` | a request that changes something and passed the CSRF check |
 | `SameOriginHeader` | the same by its head alone, beside a `BodyStream` |
+| `Unchecked` | a route that changes something and goes without the check on purpose |
 | `Allowed<P>` | the policy `P`, asked for who the request is from |
 | `Callback` | the browser back from a provider |
 | `Followed` | the browser that followed a sign-in link |
@@ -421,6 +422,11 @@ of your own that a handler makes with `Allowed::of`.
   cookie names, and the one another tab's request is just beginning in its
   place. Take the request's `HeaderMap` and a `SameOrigin` in that route, and
   no `Session`, which refuses a sign-out that comes with the old id.
+- **A change checks where it came from.** A route that changes something,
+  a `POST` or a `DELETE`, and takes a `Session` takes `SameOrigin` or
+  `SameOriginHeader` beside it, or the app does not start. A browser sends
+  the cookie with a request another site's page makes. `Unchecked` says at
+  the route that it goes without the check on purpose.
 - **The store answers what was last written.** Each of these asks for a store
   that is `Current`, so one that lags, such as a Fastly KV store, does not
   compile. Whoever signed out would otherwise be let in for a while.
