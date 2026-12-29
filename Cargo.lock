@@ -3189,12 +3189,12 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-toml",
+ "lunarlight-unicode",
  "lunarlight-xml",
  "lunarlight-yaml",
  "markdown",
  "serde",
  "serde_json",
- "unicode-segmentation",
 ]
 
 [[package]]

@@ -21,7 +21,7 @@
 //! bounds more than the message, such as the request or the mail it is
 //! sent in, gives its own.
 
-use unicode_segmentation::UnicodeSegmentation;
+use lunarlight_unicode::grapheme;
 
 use super::events::{self, Block, End, Event, Tag};
 use super::profile::{LastResort, Message, Part, Profile};
@@ -556,12 +556,15 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
         }
     }
     let bytes = text.as_bytes();
+    // Where each character or grapheme starts but the first, which starts
+    // the piece, where no cut is.
     let starts: Vec<usize> = match level {
-        Level::Characters => text.char_indices().map(|(at, _)| at).collect(),
-        _ => text.grapheme_indices(true).map(|(at, _)| at).collect(),
+        Level::Characters => text.char_indices().skip(1).map(|(at, _)| at).collect(),
+        _ => grapheme::ends(&text)
+            .filter(|&end| end < text.len())
+            .collect(),
     };
-    // The first starts the piece, where no cut is.
-    let starts = starts.into_iter().skip(1).filter(|&at| {
+    let starts = starts.into_iter().filter(|&at| {
         let before = bytes.get(at.saturating_sub(1)).copied();
         match level {
             Level::Lines => before == Some(b'\n'),
