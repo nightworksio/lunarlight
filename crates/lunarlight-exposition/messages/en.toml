@@ -28,10 +28,6 @@ note = "A label is a name with a value that tells the lines of one metric apart.
 message = "a name, a value of a label or a help is longer than the {$most :integer useGrouping=never} bytes that are read"
 arguments.most = { kind = "whole", shown = "public" }
 
-[kind.not_text]
-note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. UTF-8 is the name of an encoding."
-message = "the text is not UTF-8"
-
 [kind.syntax]
 note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
 message = "the line is not written as the format writes one"

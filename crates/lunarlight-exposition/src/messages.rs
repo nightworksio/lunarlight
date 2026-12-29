@@ -47,11 +47,6 @@ pub(crate) fn kind_text_too_long(most: impl Into<Whole>) -> Message<'static> {
         .public("most", most)
 }
 
-/// Metrics are numbers a program tells of itself, each a line of a text it answers with. UTF-8 is the name of an encoding.
-pub(crate) const fn kind_not_text() -> Message<'static> {
-    Message::plain("exposition.kind.not_text", "the text is not UTF-8")
-}
-
 /// Metrics are numbers a program tells of itself, each a line of a text it answers with.
 pub(crate) const fn kind_syntax() -> Message<'static> {
     Message::plain("exposition.kind.syntax", "the line is not written as the format writes one")

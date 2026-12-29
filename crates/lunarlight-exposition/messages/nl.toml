@@ -23,11 +23,6 @@ message = "een naam, een waarde van een label of een helptekst is langer dan de 
 state = "reviewed"
 source = "0af9d1b86280b17a"
 
-[kind.not_text]
-message = "de tekst is geen UTF-8"
-state = "reviewed"
-source = "ca9d567d1a1af2ea"
-
 [kind.syntax]
 message = "de regel is niet geschreven zoals het formaat er een schrijft"
 state = "reviewed"
