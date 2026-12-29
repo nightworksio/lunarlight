@@ -114,7 +114,7 @@ message = "het token is geen JWS in de compacte vorm"
 state = "reviewed"
 source = "2d604977aab304b1"
 [jws.algorithm]
-message = "het token is ondertekend met een algoritme dat niet wordt aangenomen"
+message = "het token is ondertekend met een algoritme dat niet wordt geaccepteerd"
 state = "reviewed"
 source = "ee528fa8e84344d1"
 [jws.critical]
