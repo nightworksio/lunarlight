@@ -106,20 +106,27 @@ impl Jar {
     /// A jar told the time by `clock`, a `Lunarlight\Clock\Clock` or a
     /// PSR-20 `ClockInterface`, or PHP's own where it is left out, keeping
     /// cookies by `scope`, at most `perKey` for one origin and `total` in
-    /// all, and refusing a `Domain` that is one of `publicSuffixes` or has
-    /// one label.
+    /// all, and refusing a `Domain` that has one label or that the rules
+    /// make a public suffix: those of the Public Suffix List the extension
+    /// carries where `publicSuffixList` is true, and `publicSuffixes`,
+    /// each a line of the list as its file writes it, a name, a `*.`
+    /// wildcard or a `!` exception, with comments and blank lines skipped
+    /// and a name in Unicode matched by its A-label. A jar that keeps
+    /// cookies by host takes the list: without it a `Domain` of `co.uk` is
+    /// sent to every site under `co.uk`.
     ///
     /// # Errors
     ///
     /// A `TypeError` where `clock` is no clock or a suffix no text, and a
     /// `ValueError` where a count is below 1.
-    #[php(defaults(scope = Scope::Origin, perKey = 50, total = 3000))]
+    #[php(defaults(scope = Scope::Origin, perKey = 50, total = 3000, publicSuffixList = false))]
     pub fn __construct(
         clock: Option<&Zval>,
         scope: Scope,
         perKey: i64,
         total: i64,
         publicSuffixes: Option<&ZendHashTable>,
+        publicSuffixList: bool,
     ) -> Result<Self, PhpException> {
         let clock = clock.filter(|clock| !clock.is_null());
         if clock.is_some() {
@@ -134,8 +141,13 @@ impl Jar {
             .collect::<Result<Vec<_>, PhpException>>()?;
         let jar = jar::Jar::new(Told)
             .scope(scope.read())
-            .limits(at_least_one(perKey)?, at_least_one(total)?)
-            .public_suffixes(suffixes);
+            .limits(at_least_one(perKey)?, at_least_one(total)?);
+        let jar = if publicSuffixList {
+            jar.public_suffix_list()
+        } else {
+            jar
+        };
+        let jar = jar.public_suffixes(suffixes);
         Ok(Self {
             kept: RefCell::new(Some(Keeping::Own(jar))),
             clock: clock.map(Zval::shallow_clone),
