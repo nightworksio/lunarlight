@@ -3849,6 +3849,7 @@ dependencies = [
 name = "lunarlight-open"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-url",
 ]
 

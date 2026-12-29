@@ -2,7 +2,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_url::{Host, Url};
+
+use crate::messages;
 
 /// The name every loopback address answers to, and every name under it,
 /// which a browser resolves to this machine whatever a resolver says
@@ -108,16 +111,18 @@ impl PageError {
     }
 }
 
-impl fmt::Display for PageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unreadable => "the page's address is no URL",
-            Self::Scheme => "the page's address is neither http nor https",
-            Self::Login => "the page's address carries a login",
-            Self::Elsewhere => "the page is at another machine than this one",
-        })
+impl PageError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unreadable => messages::page_unreadable(),
+            Self::Scheme => messages::page_scheme(),
+            Self::Login => messages::page_login(),
+            Self::Elsewhere => messages::page_elsewhere(),
+        }
     }
 }
+
+lunarlight_said::says!(PageError);
 
 impl std::error::Error for PageError {}
 

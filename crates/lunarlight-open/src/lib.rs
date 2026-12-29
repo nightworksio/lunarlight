@@ -56,8 +56,20 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod opener;
 mod page;
 
 pub use opener::{NoBrowser, open};
 pub use page::{Page, PageError};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// page was not opened into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

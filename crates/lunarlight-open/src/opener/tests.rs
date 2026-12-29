@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 /// The page the tests open.
@@ -153,5 +155,6 @@ fn each_reason_has_its_kind_and_its_sentence() {
     ] {
         assert_eq!(none.kind(), kind);
         assert_eq!(none.to_string(), format!("No browser was opened, as {why}"));
+        assert_eq!(none.said().id(), format!("open.browser.{kind}"));
     }
 }

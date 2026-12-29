@@ -2,13 +2,15 @@
 //! could open one in.
 
 use std::ffi::{OsStr, OsString};
-use std::fmt;
 use std::io;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use lunarlight_said::Message;
+
+use crate::messages;
 use crate::page::Page;
 
 /// How long an opener is waited for. One that hands the page to a browser
@@ -157,16 +159,18 @@ impl NoBrowser {
     }
 }
 
-impl fmt::Display for NoBrowser {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Remote => "No browser was opened, as this runs over SSH",
-            Self::NoDisplay => "No browser was opened, as this machine has no display",
-            Self::NoOpener => "No browser was opened, as this machine has none that is known",
-            Self::Failed => "No browser was opened, as the one that was asked did not",
-        })
+impl NoBrowser {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Remote => messages::browser_remote(),
+            Self::NoDisplay => messages::browser_no_display(),
+            Self::NoOpener => messages::browser_no_opener(),
+            Self::Failed => messages::browser_failed(),
+        }
     }
 }
+
+lunarlight_said::says!(NoBrowser);
 
 impl std::error::Error for NoBrowser {}
 

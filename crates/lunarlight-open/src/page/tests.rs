@@ -1,3 +1,5 @@
+use lunarlight_said::Says as _;
+
 use super::*;
 
 #[test]
@@ -85,5 +87,6 @@ fn each_refusal_has_its_kind_and_its_sentence() {
         ),
     ] {
         assert_eq!((refused.kind(), refused.to_string().as_str()), (kind, said));
+        assert_eq!(refused.said().id(), format!("open.page.{kind}"));
     }
 }

@@ -1,0 +1,35 @@
+# Why an address is no page of this machine's own.
+
+[page.unreadable]
+note = "The page is one of a program on this machine, shown in a browser, and its address is that of the page."
+message = "the page's address is no URL"
+
+[page.scheme]
+note = "The page is one of a program on this machine, shown in a browser, and its address is that of the page. http and https are what an address begins with, and stay as they are."
+message = "the page's address is neither http nor https"
+
+[page.login]
+note = "The page is one of a program on this machine, shown in a browser, and its address is that of the page. A login is a name with or without a password, written in the address."
+message = "the page's address carries a login"
+
+[page.elsewhere]
+note = "The page is one of a program on this machine, shown in a browser, and its address is that of the page."
+message = "the page is at another machine than this one"
+
+# Why no page was opened. Each is followed by a full stop where it is printed.
+
+[browser.remote]
+note = "It is said to whoever runs a command. SSH is how a command is run on another machine."
+message = "No browser was opened, as this runs over SSH"
+
+[browser.no_display]
+note = "It is said to whoever runs a command, on a server for example."
+message = "No browser was opened, as this machine has no display"
+
+[browser.no_opener]
+note = "It is said to whoever runs a command."
+message = "No browser was opened, as this machine has none that is known"
+
+[browser.failed]
+note = "It is said to whoever runs a command. The one that was asked is a browser."
+message = "No browser was opened, as the one that was asked did not"
