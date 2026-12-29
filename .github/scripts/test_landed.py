@@ -147,7 +147,8 @@ class Landed(unittest.TestCase):
     def test_the_jobs_of_the_other_workflows_are_theirs(self):
         for workflow, job, asked in [
             ("php.yml", "php-ext 8.4", " php"), ("php.yml", "php-ext features", " php"),
-            ("php.yml", "extension / mutants", " php"), ("php.yml", "php-ext 8.5 zts", " php-platforms"),
+            ("php.yml", "extension / mutants", " php"), ("php.yml", "package / mutants", " php"),
+            ("php.yml", "php-ext 8.5 zts", " php-platforms"),
             ("python.yml", "python-features", " python"), ("python.yml", "wheel macos-arm64", " wheels"),
         ]:
             with self.subTest(job=job):
@@ -192,7 +193,8 @@ class Table(unittest.TestCase):
              "php-ext": "php-ext 8.4", "php-ext-macos": "php-ext 8.4 macos", "php-ext-zts": "php-ext 8.4 zts",
              "php-ext-features": "php-ext features", "wheels": "wheel windows-x64"}
     CALLS = {"rust": ["smoke", "supply-chain", "test", "coverage", "mutants", "vectors"], "ts": ["test", "mutants"],
-             "extension": ["coverage", "mutants"], "adapters": sorted(affected.WORKFLOWS["adapters"])}
+             "extension": ["coverage", "mutants"], "package": ["coverage", "mutants"],
+             "adapters": sorted(affected.WORKFLOWS["adapters"])}
     NONE = {"bases", "reach", "commits", "bench"}
 
     def test_every_job_of_a_workflow_is_listed_with_the_suite_its_if_names(self):

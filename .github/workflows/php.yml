@@ -261,3 +261,28 @@ jobs:
       mutants-setup: php-ext
       mutants-per-shard: 60
       mutants-minutes: 105
+
+  # nightworksio/lunarlight's adapters held to the bar of the rest, by the
+  # kit's PHP tiers (kit-php.yml), `package / <tier>` in a run: every line
+  # of its src run by its tests (PHPUnit's report, kit-coverage.py), and
+  # every mutant of it noticed by them (Infection, infection.json5), on the
+  # oldest PHP. Its tests run over ext-lunarlight, which each job builds
+  # and has every PHP it starts load (bindings/php/loads.sh), Infection's
+  # run for each mutant among them. The adapters are four classes, some
+  # hundred mutants of a second or two each, so every run mutates them all
+  # and no night need take a share.
+  package:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      caller: package
+      tiers: coverage ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
+      working-directory: packages/php/lunarlight
+      php-tools: bindings/php/tests
+      coverage-setup: php-ext
+      everything: true
+      before: ../../bindings/php/loads.sh "${RUNNER_TEMP}/lunarlight-ini"

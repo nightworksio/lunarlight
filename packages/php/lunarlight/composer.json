@@ -13,6 +13,7 @@
     "illuminate/config": "^13.0",
     "illuminate/container": "^13.0",
     "illuminate/log": "^13.0",
+    "infection/infection": "^0.35",
     "monolog/monolog": "^3.9",
     "nyholm/psr7": "^1.8",
     "phpstan/phpstan": "^2.1",
@@ -48,6 +49,9 @@
       "php": "8.4.1",
       "ext-lunarlight": "0.0.0"
     },
-    "sort-packages": true
+    "sort-packages": true,
+    "allow-plugins": {
+      "infection/extension-installer": false
+    }
   }
 }

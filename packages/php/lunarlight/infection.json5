@@ -1,0 +1,18 @@
+// Infection over the adapters in src, every mutator of its default set, with PHP loading
+// ext-lunarlight, whose classes the adapters are over (php.yml's `package` tiers). A mutant no
+// test notices fails the run, and so does one whose tests time out. Every skip is written here
+// with its reason beside it; there is none.
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "mutators": {
+        "@default": true
+    },
+    "timeout": 60,
+    "logs": {
+        "text": "build/infection.log"
+    },
+    "tmpDir": "build/infection"
+}
