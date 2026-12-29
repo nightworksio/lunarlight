@@ -441,9 +441,14 @@ impl Job {
                 job.event_name = get("BUILDKITE_SOURCE");
             }
             Ci::Circleci => {
+                // The link is GitHub's, `…/pull/<n>`, or Bitbucket's,
+                // `…/pull-requests/<n>`.
                 let number = variables
                     .get("CIRCLE_PULL_REQUEST")
-                    .and_then(|url| url.rsplit_once("/pull/"))
+                    .and_then(|url| {
+                        url.rsplit_once("/pull/")
+                            .or_else(|| url.rsplit_once("/pull-requests/"))
+                    })
                     .map(|(_, number)| number);
                 job.repository = joined(
                     variables,
