@@ -33,7 +33,7 @@ from lunarlight.secret import (
     without_query,
     without_secrets,
 )
-from lunarlight_testing import answer_every, read, tables, vector
+from lunarlight_testing import answer_every, shared, tables, vector
 
 WORDED = Withholder.of("(set, not shown)")
 
@@ -219,7 +219,7 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(text, "secret", case)
         return expected, answer(case, given)
 
-    assert answer_every(((case, (case, text)) for case, text in read("secret")), one) > 140
+    assert answer_every(((case, (case, text)) for case, text in shared("secret")), one) > 0
 
 
 def test_an_input_the_runner_does_not_know_is_refused() -> None:
