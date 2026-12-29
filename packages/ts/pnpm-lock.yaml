@@ -1238,6 +1238,9 @@ importers:
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

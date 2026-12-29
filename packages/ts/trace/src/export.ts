@@ -11,6 +11,7 @@ import {
     misdirected,
     succeeded,
 } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import {
     type Misdirected,
     type Secret,
@@ -29,6 +30,7 @@ import {
     grpcStatus,
     unframed,
 } from './grpc.ts';
+import * as messages from './messages.ts';
 import { protoRejected } from './proto.ts';
 import {
     type Encoding,
@@ -246,6 +248,13 @@ export class Export {
 
 inspectedAs(Export, 'Export', (sent) => sent.toJSON());
 
+/** What was lost of each signal, as an error says it. */
+const LOST: Readonly<Record<Signal, (records: number) => Message>> = {
+    traces: messages.lostTraces,
+    metrics: messages.lostMetrics,
+    logs: messages.lostLogs,
+};
+
 /** Why records sent to a collector were not taken, by the name it has in every language. */
 export type ExportKind = 'unanswered' | 'refused' | 'failed';
 
@@ -254,8 +263,10 @@ export type ExportKind = 'unanswered' | 'refused' | 'failed';
  * trace is worth less than the memory that would hold it until the collector is back. Its message
  * says what happened and how many records were lost, never the collector's address.
  */
-export class ExportError extends Error {
+export class ExportError extends Error implements Says {
     override readonly name = 'ExportError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** Its kind: the collector did not answer, refused with a status, or failed over gRPC. */
     readonly kind: ExportKind;
     /** What was sent. */
@@ -274,13 +285,14 @@ export class ExportError extends Error {
         unanswered: Unanswered | undefined,
         status: number | undefined,
     ) {
-        const lost = `${records} ${recordsOf(signal)} were lost`;
-        const said = {
-            unanswered: `the collector did not answer (${String(unanswered)}), and ${lost}`,
-            refused: `the collector answered ${String(status)}, and ${lost}`,
-            failed: `the collector answered with gRPC status ${String(status)}, and ${lost}`,
-        };
-        super(said[kind]);
+        const lost = LOST[signal](records);
+        const message = {
+            unanswered: () => messages.exportUnanswered(String(unanswered), lost),
+            refused: () => messages.exportRefused(Number(status), lost),
+            failed: () => messages.exportFailed(Number(status), lost),
+        }[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.signal = signal;
         this.records = records;
