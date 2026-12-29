@@ -38,6 +38,11 @@ message = "de poort is geen getal van 0 tot en met 65535"
 state = "reviewed"
 source = "bc7ec46f4d109235"
 
+[kind.too_long]
+message = "de tekst is te lang om als URL te worden gelezen"
+state = "draft"
+source = "1e4bf198399bca16"
+
 [platform.invalid]
 message = "de tekst is geen URL"
 state = "reviewed"
@@ -72,3 +77,8 @@ source = "ad3087b37e492300"
 message = "Schrijf de host als een domeinnaam of een IP-adres."
 state = "reviewed"
 source = "ef7a6b931754a005"
+
+[explained.todo.too_long]
+message = "Maak de URL korter: een lange tekst hoort in de body van een verzoek, niet in de URL."
+state = "draft"
+source = "8f9b5330549fd20a"

@@ -24,6 +24,16 @@ pub const SPECIAL_SCHEMES: [(&str, Option<u16>); 6] = [
     ("wss", Some(443)),
 ];
 
+/// The most bytes of a text read as a URL, counted as it is given, before
+/// the spaces at its ends and the breaks within are taken out. A text
+/// longer is refused before it is read, as a URL a stranger chose may be
+/// any length and each character read costs a few times its bytes.
+///
+/// 64 KiB is many times what a server takes in a request's line, from 8
+/// to 16 KiB in the common ones, so a URL a request could be sent to is
+/// not refused by it.
+pub const MOST_URL_BYTES: usize = 65_536;
+
 /// Whether `scheme` is special.
 pub(crate) fn is_special(scheme: &str) -> bool {
     SPECIAL_SCHEMES
@@ -160,6 +170,9 @@ fn prepared(input: &str) -> Vec<char> {
 
 /// The record `input` writes, against `base` where one is given.
 pub(crate) fn parse(input: &str, base: Option<&Record>) -> Result<Record, Error> {
+    if input.len() > MOST_URL_BYTES {
+        return Err(Error::TooLong);
+    }
     let mut parser = Parser {
         input: prepared(input),
         base,

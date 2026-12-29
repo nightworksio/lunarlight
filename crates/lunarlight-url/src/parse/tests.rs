@@ -127,3 +127,24 @@ fn a_password_is_the_url_s_whether_its_host_follows_or_not() {
     let url = parse("http://h/", None).unwrap();
     assert!(url.password.expose().is_empty());
 }
+
+#[test]
+fn a_text_is_read_up_to_its_most_bytes_and_refused_past_them() {
+    let run = "a".repeat(65_527);
+    let at = format!("http://h/{run}");
+    assert_eq!((at.len(), MOST_URL_BYTES), (65_536, 65_536));
+    assert!(parse(&at, None).is_ok());
+    assert_eq!(parse(&format!("{at}b"), None), Err(Error::TooLong));
+    // The spaces at its ends count, though they are taken off before it is
+    // read, and so do the bytes of a character written in more than one.
+    assert_eq!(parse(&format!(" {at}"), None), Err(Error::TooLong));
+    let wide = format!("http://h/{}ab", "\u{e9}".repeat(32_763));
+    assert_eq!(wide.len(), 65_537);
+    assert_eq!(parse(&wide, None), Err(Error::TooLong));
+    // Read against a base, the text alone is held to it.
+    let base = parse("http://h/", None).unwrap();
+    let path = format!("/{run}aaaaaaaa");
+    assert_eq!(path.len(), 65_536);
+    assert!(parse(&path, Some(&base)).is_ok());
+    assert_eq!(parse(&format!("{path}b"), Some(&base)), Err(Error::TooLong));
+}
