@@ -100,6 +100,10 @@ namespace Lunarlight\Ip {
      * `010` as octal and another as decimal. IPv6 is written as RFC 4291 writes it. Nothing else is
      * read: no older IPv4 form, no brackets, and no zone, which is refused by a reason of its own,
      * since it names one of this machine's links and means nothing to another.
+     *
+     * Two addresses are never `==`, nor found by `in_array` without its strict flag, whatever they
+     * are: an address is equal to itself alone. Whether two are the same is asked of
+     * {@see Address::same()}.
      */
     final class Address implements Stringable
     {
