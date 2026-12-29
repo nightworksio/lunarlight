@@ -135,6 +135,15 @@ test('a word wider than a line is broken between its pieces', () => {
     }
 });
 
+test('a count of columns that is no whole number from 0 is refused', () => {
+    for (const most of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => shownWithin('value', most)).toThrow(RangeError);
+        expect(() => wrapped('value', most)).toThrow(RangeError);
+    }
+    expect(shownWithin('value', 0)).toBe('');
+    expect(wrapped('value', 0)).toEqual(wrapped('value', LEAST_COLUMNS));
+});
+
 test('a width no character fits is the fewest columns', () => {
     for (const width of [-1, 0, 1, 2]) {
         expect(wrapped('a\u540dbc', width)).toEqual(['a', '\u540d', 'bc']);
