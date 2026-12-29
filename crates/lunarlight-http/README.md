@@ -83,7 +83,9 @@ What is here:
 - A cookie `Jar`, which keeps the cookies responses set, within
   bounds and until they expire by a `Clock`, and offers them back to the
   requests they belong to: by origin unless asked to keep them by host as
-  RFC 6265 does.
+  RFC 6265 does. It refuses a `Domain` the Public Suffix List names, read
+  with its own rules: `*.` wildcards, `!` exceptions and names in
+  Unicode.
 - `structured` field values (RFC 9651), the grammar newer fields are
   written in, read and written: lists, dictionaries and items, with
   their parameters.
@@ -204,6 +206,18 @@ a secret one marked sensitive.
 With the `problem` feature, which is off by default, every error of this
 crate, an `HttpError` among them, explains itself as a
 `lunarlight_problem::Problem`.
+
+With the `psl` feature, which is off by default, the crate carries the
+Public Suffix List (`jar::public_suffix_list`), and a jar takes it with
+`Jar::public_suffix_list`. A jar that keeps cookies by host needs a list:
+without one, a `Domain` of `co.uk` goes to every site under `co.uk`.
+
+The list is `data/public-suffix-list.txt`, under the MPL 2.0. Its first
+line records the day of the list's `VERSION`, and a comment beside it the
+commit it was made at. The weekly pins run (`.github/scripts/pins.py`)
+names it once the list's repository has changed it since. `python3 -I
+crates/lunarlight-http/data/regenerate.py` takes a newer one, as it takes
+IANA's special-use names; [`data/README.md`](data/README.md) says the rest.
 
 Nothing here opens a connection or resolves a name, and only the jar
 reads a clock, the one it is handed. What a request may reach, and for

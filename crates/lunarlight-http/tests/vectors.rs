@@ -213,12 +213,14 @@
 //! - `cookie/jar/…`: a jar, keeping cookies by its `scope`, `origin` or
 //!   `host` (`origin` where absent), holding at most `per_key` for one
 //!   origin, or one domain by host, and `total` in all (50 and 3000 where
-//!   absent), and refusing a `Domain` that is one of `public_suffixes` or
-//!   has one label. `steps` are done in turn, each at `at`, in seconds
-//!   since 1970, for `url`: where it has `set`, a list of `Set-Cookie`
-//!   values each of which reads as a cookie, each is kept as the answer to
-//!   a request to the URL set it; where it has none, a request to the URL
-//!   is sent. `expect` is `{ "ok": [ … ] }`, one item for each step: for a
+//!   absent), and refusing a `Domain` that has one label or that the rules
+//!   make a public suffix: those of the Public Suffix List the `psl` feature
+//!   carries where `public_suffix_list` is `true`, and `public_suffixes`,
+//!   each a line of the list as its file writes it. `steps` are done in
+//!   turn, each at `at`, in seconds since 1970, for `url`: where it has
+//!   `set`, a list of `Set-Cookie` values each of which reads as a cookie,
+//!   each is kept as the answer to a request to the URL set it; where it
+//!   has none, a request to the URL is sent. `expect` is `{ "ok": [ … ] }`, one item for each step: for a
 //!   `set`, a list of `kept` or the kind of the refusal for each cookie
 //!   (`url`, `character`, `too_long`, `domain`, `public_suffix`, `secure`,
 //!   `overwrite`, `same_site` or `prefix`); for a request, its `Cookie`

@@ -17,6 +17,11 @@ http = ["dep:http"]
 # `HttpError` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# The Public Suffix List, carried in the crate for a cookie jar to refuse a
+# `Domain` that is a public suffix by (`Jar::public_suffix_list`). Off by
+# default: it is a hundred kilobytes of rules of one day, and a caller that
+# keeps the list itself hands it over instead.
+psl = []
 
 [dependencies]
 # The request, the response and the headers of a server built on the `http`
@@ -32,7 +37,8 @@ lunarlight-clock.workspace = true
 # credentials, which are written in base64, and percent-encoding, which it
 # hands on.
 lunarlight-encoding.workspace = true
-# The grammar a host's name is held to, read once for every component.
+# The grammar a host's name is held to, read once for every component, and
+# a public suffix in Unicode written as the A-label a host is written in.
 lunarlight-idna.workspace = true
 # The addresses a proxy names a client by, and the ranges of the proxies a
 # caller trusts.

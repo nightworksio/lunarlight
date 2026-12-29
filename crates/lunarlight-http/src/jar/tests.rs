@@ -424,3 +424,69 @@ fn a_plain_cookie_beside_a_secure_one_of_its_name_is_let_go_all_the_same() {
     assert_eq!(sent(&jar, "http://api.example/api/x"), None);
     assert_eq!(jar.len(), 1);
 }
+
+#[test]
+fn rules_are_read_as_the_list_writes_them_and_added_to_those_held() {
+    let jar = Jar::new(clock())
+        .scope(Scope::Host)
+        .public_suffixes(["// the list's own comment", "*.ck", "!www.ck"])
+        .public_suffixes(["\u{516c}\u{53f8}.cn"]);
+    assert_eq!(
+        refused(&jar, "https://evil.co.ck/", "a=1; Domain=co.ck"),
+        Some("public_suffix")
+    );
+    assert_eq!(
+        refused(&jar, "https://a.www.ck/", "a=1; Domain=www.ck"),
+        None
+    );
+    assert_eq!(
+        refused(
+            &jar,
+            "https://a.xn--55qx5d.cn/",
+            "a=1; Domain=xn--55qx5d.cn"
+        ),
+        Some("public_suffix")
+    );
+    assert!(format!("{jar:?}").contains("suffixes: 3"), "{jar:?}");
+}
+
+#[cfg(feature = "psl")]
+#[test]
+fn the_list_the_crate_carries_refuses_its_suffixes_and_each_of_its_rules_is_read() {
+    let lines: Vec<&str> = public_suffix_list().collect();
+    assert!(lines.first().is_some_and(|line| line.starts_with("//")));
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.starts_with("public-suffix-list "))
+    );
+    let rules = lines
+        .iter()
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .count();
+    let jar = Jar::new(clock()).scope(Scope::Host).public_suffix_list();
+    assert!(
+        format!("{jar:?}").contains(&format!("suffixes: {rules}")),
+        "{jar:?}"
+    );
+    assert_eq!(
+        refused(&jar, "https://evil.co.uk/", "a=1; Domain=co.uk"),
+        Some("public_suffix")
+    );
+    assert_eq!(
+        refused(&jar, "https://evil.co.ck/", "a=1; Domain=co.ck"),
+        Some("public_suffix")
+    );
+    assert_eq!(
+        refused(&jar, "https://a.www.ck/", "a=1; Domain=www.ck"),
+        None
+    );
+    assert_eq!(
+        refused(
+            &jar,
+            "https://a.xn--55qx5d.cn/",
+            "a=1; Domain=xn--55qx5d.cn"
+        ),
+        Some("public_suffix")
+    );
+}
