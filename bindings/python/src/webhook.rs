@@ -34,7 +34,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// A delivery that is its vendor's.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Verified(pub(crate) bridge::Verified);
 
 #[pymethods]
@@ -96,7 +96,7 @@ fn webhook_check_jwks(jwks: &[u8]) -> PyResult<()> {
 /// An ID token that was checked. What it says is asked for, and never
 /// shown.
 #[cfg(feature = "webhook-id-token")]
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct IdToken(bridge::IdToken);
 
 #[cfg(feature = "webhook-id-token")]

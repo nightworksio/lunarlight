@@ -36,7 +36,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// A redactor, made once from its rules and used for every text.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Redactor(bridge::Redactor);
 
 #[cfg(feature = "trace")]
@@ -97,7 +97,7 @@ impl Redactor {
 
 /// A chunked scrubber, which answers as the text does wherever its input
 /// is cut. One whose call broke off answers `fault` from then on.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Stream(Mutex<bridge::Stream>);
 
 #[pymethods]
@@ -133,7 +133,7 @@ impl Stream {
 }
 
 /// What looks for known secrets, however a text writes them.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Gate(bridge::Gate);
 
 #[pymethods]
@@ -162,7 +162,7 @@ impl Gate {
 }
 
 /// Which values are held to their shape alone.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Alike(bridge::Alike);
 
 #[pymethods]
@@ -188,7 +188,7 @@ impl Alike {
 ///
 /// The values are behind a lock, under which the clock is read, so each
 /// method but the first lets go of the interpreter, as `clock` says.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Learned(bridge::Learned);
 
 #[pymethods]

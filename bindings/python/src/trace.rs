@@ -62,7 +62,7 @@ fn trace_carried(context: &str) -> PyResult<String> {
 
 /// A collector's address and headers, held as secrets: it shows its
 /// encoding and its host alone.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct TraceEndpoint(bridge::Endpoint);
 
 #[pymethods]
@@ -97,7 +97,7 @@ impl TraceEndpoint {
 }
 
 /// Records written as the request that sends them.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Export(bridge::Export);
 
 #[pymethods]
@@ -149,7 +149,7 @@ impl Export {
 }
 
 /// What begins spans and keeps them until they are sent.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Tracer(bridge::Tracer);
 
 #[pymethods]
@@ -205,7 +205,7 @@ impl Tracer {
 }
 
 /// One piece of work a tracer began.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Span(bridge::Span);
 
 #[pymethods]
@@ -247,7 +247,7 @@ impl Span {
 }
 
 /// What counts and measures a service's work.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Meter(bridge::Meter);
 
 #[pymethods]
@@ -309,7 +309,7 @@ impl Meter {
 }
 
 /// A sum that only ever grows.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Counter(bridge::Counter);
 
 #[pymethods]
@@ -326,7 +326,7 @@ impl Counter {
 }
 
 /// What is measured of each piece of work, in buckets.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Histogram(bridge::Histogram);
 
 #[pymethods]
@@ -343,7 +343,7 @@ impl Histogram {
 }
 
 /// What writes a service's log records and keeps them until they are sent.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Logger(bridge::Logger);
 
 #[pymethods]
