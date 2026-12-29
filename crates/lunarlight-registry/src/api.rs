@@ -340,20 +340,32 @@ impl Api {
 
     /// The request that exchanges the account's token for one of Docker
     /// Hub's own, where the API holds an account on Docker Hub: a `POST` of
-    /// the username and the token as JSON, sent as a sealed body, so that
-    /// no `Debug` of the request shows the token.
+    /// the username and the token as JSON, sealed from a text whose token
+    /// is a secret, so that no `Debug` of the request shows it, no plain
+    /// copy of it is left behind, and a token bound to hosts goes to those
+    /// alone.
     pub(crate) fn exchange(&self) -> Option<Request> {
         let Some(Access::Exchanged { username, token }) = &self.access else {
             return None;
         };
-        let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
+        // Room for every character escaped, so no shorter copy is left
+        // behind by a buffer that grew.
+        let room = token.expose().len().saturating_mul(6).saturating_add(2);
+        let mut secret = String::with_capacity(room);
+        lunarlight_json::quote_into(&mut secret, token.expose());
+        let body = SecretText::plain(format!(
+            "{{\"identifier\":{},\"secret\":",
+            lunarlight_json::quoted(username)
+        ))
+        .and_secret(token.derived(secret))
+        .and("}");
         let url = format!("{}/auth/token", self.base);
         let request = Request::new(Method::Post, SecretText::plain(url))
             .at_most(MOST_TOKEN_BYTES)
             .accepting(media::JSON)
             .header("Content-Type", SecretText::plain(media::JSON))
             .identified(self.agent.as_deref().unwrap_or(AGENT))
-            .sealed_body(body.to_string());
+            .sealed_from(&body);
         Some(request)
     }
 
