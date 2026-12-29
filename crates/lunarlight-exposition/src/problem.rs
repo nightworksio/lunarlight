@@ -1,8 +1,9 @@
-//! A text of metrics that is not read, explained.
+//! A text of metrics that is not read, and families that are not written,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Kind, MediaError, messages};
+use crate::{Kind, MediaError, WriteError, WriteKind, messages};
 
 /// A text refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
@@ -42,6 +43,26 @@ impl Explain for MediaError {
             &todo,
         )
         .detailed(self)
+    }
+}
+
+/// A family not written for this reason, explained without its place: a
+/// [`WriteError`] is explained so, with the family it names as the detail.
+impl Explain for WriteKind {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::saying(
+            code,
+            &messages::explained_unwritten_what(),
+            &messages::explained_unwritten_means(),
+            &messages::explained_unwritten_todo(),
+        )
+        .detailed(self)
+    }
+}
+
+impl Explain for WriteError {
+    fn explain(&self, code: Code) -> Problem {
+        self.kind().explain(code).detailed(self)
     }
 }
 
@@ -114,6 +135,30 @@ mod tests {
             assert_eq!([problem.what(), problem.means()], [UNREADABLE, NOTHING]);
             assert_eq!(problem.detail(), Some(detail));
             assert_eq!(problem.todo(), todo);
+        }
+    }
+
+    #[test]
+    fn a_family_not_written_names_its_place_and_what_to_do() {
+        let families = [crate::Family::new("", crate::MetricType::Gauge)];
+        let refused = crate::Writing::text().write(&families).unwrap_err();
+        for (problem, detail) in [
+            (
+                refused.explain(NO_METRICS),
+                "family 0: the family has no name",
+            ),
+            (refused.kind().explain(NO_METRICS), "the family has no name"),
+        ] {
+            assert_eq!(problem.code(), NO_METRICS);
+            assert_eq!(
+                [problem.what(), problem.means(), problem.todo()],
+                [
+                    "The metrics cannot be written.",
+                    "No metric was served.",
+                    "Mend the family in the program that makes it.",
+                ]
+            );
+            assert_eq!(problem.detail(), Some(detail));
         }
     }
 }

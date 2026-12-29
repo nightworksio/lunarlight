@@ -139,3 +139,30 @@ fn a_histogram_writes_each_bucket_with_every_value_at_most_its_bound() {
     assert_eq!(text(&[]), "");
     assert_eq!(spelled(f64::INFINITY), "+Inf");
 }
+
+#[test]
+fn a_metric_prometheus_would_refuse_is_left_out() {
+    let gauge = |name: &str, attributes: &[(&str, Value)]| {
+        Metric::new(
+            name,
+            "",
+            "",
+            Data::Sum {
+                temporality: Temporality::Cumulative,
+                monotonic: false,
+                points: vec![sum(attributes, Number::Int(1))],
+            },
+        )
+    };
+    let metrics = [
+        gauge("", &[]),
+        gauge("a.b", &[]),
+        gauge("named", &[("__name__", Value::from("x"))]),
+        gauge("a_b", &[]),
+        gauge("c", &[]),
+    ];
+    assert_eq!(
+        text(&metrics),
+        "# TYPE a_b gauge\na_b 1\n# TYPE c gauge\nc 1\n"
+    );
+}

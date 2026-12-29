@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Whole};
+use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -122,6 +122,40 @@ pub(crate) const fn media_other() -> Message<'static> {
     Message::plain("exposition.media.other", "the media type is no format of metrics")
 }
 
+/// A family is a metric with all its lines.
+pub(crate) const fn write_kind_empty_name() -> Message<'static> {
+    Message::plain("exposition.write_kind.empty_name", "the family has no name")
+}
+
+/// A label is a name with a value that tells the lines of one metric apart. `__name__` is the label that holds a metric's name.
+pub(crate) const fn write_kind_name_label() -> Message<'static> {
+    Message::plain("exposition.write_kind.name_label", "a label is written __name__, which holds the metric's name")
+}
+
+/// A family is a metric with all its lines. A name is written with a `_` for each character older readers do not take.
+pub(crate) const fn write_kind_written_alike() -> Message<'static> {
+    Message::plain("exposition.write_kind.written_alike", "the family's name is written as an earlier family's")
+}
+
+/// A label is a name with a value that tells the lines of one metric apart.
+pub(crate) const fn write_kind_empty_label() -> Message<'static> {
+    Message::plain("exposition.write_kind.empty_label", "a label has no name")
+}
+
+/// A sample is one line of a metric, and its part which of the metric's numbers it is, such as a bucket of a histogram. The type says how its numbers are counted.
+pub(crate) const fn write_kind_foreign_part() -> Message<'static> {
+    Message::plain("exposition.write_kind.foreign_part", "a sample is a part the family's type does not have")
+}
+
+/// A family is a metric with all its lines. The number is its place among those handed to be written, counted from 0. The fault is a message of its own.
+pub(crate) fn in_family(family: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
+    let family: Whole = family.into();
+    let english = format!("family {family}: {fault}");
+    Message::new("exposition.in_family", english)
+        .public("family", family)
+        .public("fault", fault.said())
+}
+
 /// Metrics are numbers a program tells of itself, each a line of a text it answers with.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_what() -> Sentence<'static> {
@@ -168,4 +202,22 @@ pub(crate) const fn explained_todo_unread() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_elsewhere() -> Sentence<'static> {
     Sentence::plain("exposition.explained.todo.elsewhere", "Check that the address is the one the metrics are served at.")
+}
+
+/// Metrics are numbers a program tells of itself, each a line of a text it answers with.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unwritten_what() -> Sentence<'static> {
+    Sentence::plain("exposition.explained.unwritten.what", "The metrics cannot be written.")
+}
+
+/// Metrics are numbers a program tells of itself, each a line of a text it answers with.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unwritten_means() -> Sentence<'static> {
+    Sentence::plain("exposition.explained.unwritten.means", "No metric was served.")
+}
+
+/// A family is a metric with all its lines.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unwritten_todo() -> Sentence<'static> {
+    Sentence::plain("exposition.explained.unwritten.todo", "Mend the family in the program that makes it.")
 }

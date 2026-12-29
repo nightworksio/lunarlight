@@ -98,6 +98,36 @@ message = "het mediatype is geen formaat voor metrieken"
 state = "reviewed"
 source = "1cec3e9557cb044a"
 
+[write_kind.empty_name]
+message = "de familie heeft geen naam"
+state = "draft"
+source = "333e39ee6059b7da"
+
+[write_kind.name_label]
+message = "een label wordt geschreven als __name__, dat de naam van de metriek bevat"
+state = "draft"
+source = "c0289925da422984"
+
+[write_kind.written_alike]
+message = "de naam van de familie wordt geschreven als die van een eerdere familie"
+state = "draft"
+source = "b4e786fc60942b44"
+
+[write_kind.empty_label]
+message = "een label heeft geen naam"
+state = "draft"
+source = "64fc0e4e11bf2e61"
+
+[write_kind.foreign_part]
+message = "een sample is een deel dat het type van de familie niet heeft"
+state = "draft"
+source = "b39e0728c00ab824"
+
+[in_family]
+message = "familie {$family :integer useGrouping=never}: {$fault}"
+state = "draft"
+source = "7748a3918d0c1f18"
+
 [explained.what]
 message = "De metrieken kunnen niet worden gelezen."
 state = "reviewed"
@@ -137,3 +167,18 @@ source = "cbaecccde6a6c534"
 message = "Controleer of het adres dat is waarop de metrieken worden aangeboden."
 state = "reviewed"
 source = "cbdb0a1f29049e6a"
+
+[explained.unwritten.what]
+message = "De metrieken kunnen niet worden geschreven."
+state = "draft"
+source = "806a0a777f34c4d2"
+
+[explained.unwritten.means]
+message = "Er is geen metriek aangeboden."
+state = "draft"
+source = "d10828d55ff28546"
+
+[explained.unwritten.todo]
+message = "Herstel de familie in het programma dat haar maakt."
+state = "draft"
+source = "77cde59de48761cc"

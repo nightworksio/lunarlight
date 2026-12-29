@@ -14,7 +14,7 @@ use crate::{Format, Limits, number};
 
 /// The label Prometheus holds a metric's name in, which no text may give
 /// beside it.
-const NAME: &str = "__name__";
+pub(crate) const NAME: &str = "__name__";
 
 /// What ends a text of `OpenMetrics`.
 const END: &str = "# EOF";
