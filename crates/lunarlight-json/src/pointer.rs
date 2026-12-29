@@ -260,7 +260,7 @@ impl PointerError {
     /// language: the kind's message, and the byte.
     #[must_use]
     pub fn message(&self) -> Message<'_> {
-        messages::placed_pointer(&self.kind, self.at)
+        lunarlight_said::joined::at_byte(&self.kind, self.at)
     }
 }
 

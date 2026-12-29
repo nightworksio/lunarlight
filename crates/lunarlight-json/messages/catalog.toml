@@ -15,4 +15,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/json/src/messages.ts"
-groups = ["kind", "placed.pointer", "pointer"]
+groups = ["kind", "pointer"]

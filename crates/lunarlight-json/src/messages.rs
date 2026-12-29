@@ -40,26 +40,6 @@ pub(crate) const fn kind_trailing() -> Sentence<'static> {
     Sentence::plain("json.kind.trailing", "something follows the value")
 }
 
-/// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        String::from("the text is longer than 1 byte")
-    } else {
-        format!("the text is longer than {limit} bytes")
-    };
-    Sentence::new("json.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit}");
-    Sentence::new("json.kind.too_deep", english)
-        .public("limit", limit)
-}
-
 /// An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is.
 pub(crate) fn kind_too_wide(limit: impl Into<Whole>) -> Sentence<'static> {
     let limit: Whole = limit.into();
@@ -181,15 +161,6 @@ pub(crate) const fn envelope_error() -> Sentence<'static> {
 /// The envelope is the outer part of a message in JSON-RPC, a way to call a program. A batch is several envelopes sent as one.
 pub(crate) const fn envelope_empty() -> Sentence<'static> {
     Sentence::plain("json.envelope.empty", "it is a batch of nothing")
-}
-
-/// What is wrong is one of the messages under `pointer`. The bytes are those of the pointer, counted from 0.
-pub(crate) fn placed_pointer(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{fault}, at byte {at}");
-    Message::new("json.placed.pointer", english)
-        .public("fault", fault.said())
-        .public("at", at)
 }
 
 /// The flaw is one of the messages under `envelope`. JSON-RPC is the name of a way to call a program and stays as it is. The bytes are those of the text, counted from 0.

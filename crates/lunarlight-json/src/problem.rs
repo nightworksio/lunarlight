@@ -454,7 +454,7 @@ mod tests {
             assert!(problem.said().is_some(), "{text}");
             assert_eq!(
                 problem.detail_said().map(Said::id),
-                Some("json.placed.pointer"),
+                Some("said.joined.at_byte"),
                 "{text}"
             );
         }
