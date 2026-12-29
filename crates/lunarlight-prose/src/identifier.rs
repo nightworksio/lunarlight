@@ -12,7 +12,9 @@ use crate::Style;
 /// between each two. One word alone, `save`, `Save` or `SAVE`, is a word:
 /// a style is told by what joins two words. So an underscore makes snake
 /// or SCREAMING case, a hyphen kebab case, and a change of case camel or
-/// Pascal case, where `lunarlight-named` finds two words or more.
+/// Pascal case, where `lunarlight-named` finds two words or more. An
+/// underscore before or after one word, as in `_private`, is snake case
+/// too.
 ///
 /// A brand written as an identifier is one here: `JavaScript` is Pascal
 /// case and `iPhone` is camel case.
