@@ -3,6 +3,7 @@
 //! process's own, which no test of a library reaches.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::io::{self, Write as _};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
@@ -31,11 +32,25 @@ const KEPT: [&str; 2] = ["LLVM_PROFILE_FILE", "SystemRoot"];
 /// assert_eq!(ran.stdout, b"HELLO EE\n");
 /// # Ok::<(), std::io::Error>(())
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Program {
     path: OsString,
     arguments: Vec<OsString>,
     variables: Vec<(OsString, OsString)>,
+}
+
+/// Its path, how many arguments it has and the names of its variables: a
+/// live test hands a token in a variable or an argument, and a failed
+/// assertion prints what it shows.
+impl fmt::Debug for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<&OsString> = self.variables.iter().map(|(name, _)| name).collect();
+        f.debug_struct("Program")
+            .field("path", &self.path)
+            .field("arguments", &self.arguments.len())
+            .field("variables", &names)
+            .finish()
+    }
 }
 
 impl Program {
@@ -186,6 +201,18 @@ mod tests {
         );
         let errors = String::from_utf8(ran.stderr).unwrap();
         assert!(errors.contains("and said so"), "{errors}");
+    }
+
+    #[test]
+    fn a_program_shows_the_names_of_its_variables_and_none_of_their_values() {
+        let program = Program::new("greet")
+            .arguments(["--token", "hunter2"])
+            .variable("TOKEN", "hunter2");
+        let shown = format!("{program:?}");
+        assert_eq!(
+            shown,
+            r#"Program { path: "greet", arguments: 2, variables: ["TOKEN"] }"#
+        );
     }
 
     #[test]
