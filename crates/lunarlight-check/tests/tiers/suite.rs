@@ -198,3 +198,32 @@ fn what_a_failing_command_wrote_reaches_no_report_with_a_credential_or_whole() {
         );
     }
 }
+
+/// A failing command that prints what Azure Pipelines, TeamCity and
+/// GitHub's older form read as a command anywhere in a line: each reaches
+/// the log with its words, and as no command.
+#[test]
+fn what_a_command_wrote_starts_no_command_of_any_ci_s_log_anywhere_in_a_line() {
+    let project = Project::new("test-forged");
+    project.tool(
+        "forging",
+        "echo 'test x ##vso[task.setvariable variable=X]v'\n\
+         echo 'name ##[error]forged'\n\
+         echo 'a ##teamcity[buildStatus text=forged]'\n\
+         echo 'a ##VSO[task.complete]'\n\
+         exit 1",
+    );
+    let answer = project.run(&["test", "--", "forging"], &[]);
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    for kept in [
+        "test x ##vso [task.setvariable variable=X]v",
+        "name ## [error]forged",
+        "a ##teamcity [buildStatus text=forged]",
+        "a ##VSO [task.complete]",
+    ] {
+        assert!(answer.out.contains(kept), "{kept}: {}", answer.out);
+    }
+    for forged in ["##vso[", "##[", "##teamcity[", "##VSO["] {
+        assert!(!answer.out.contains(forged), "{forged}: {}", answer.out);
+    }
+}
