@@ -31,7 +31,7 @@ pub enum Role {
         of: &'static str,
     },
     /// A crate that runs on a host and may reach a runtime, without
-    /// adapting any one crate.
+    /// adapting any one crate. No core crate names one but for its tests.
     Host,
     /// Tooling that runs on a developer's machine and in CI only. It stands
     /// outside the layers: it names no crate of the table but what tests are
