@@ -13,8 +13,38 @@ fn every_less_than_sign_is_escaped() {
 }
 
 #[test]
+fn every_ampersand_is_escaped() {
+    let json = r#"{"name":"x&quot;,&quot;@type&quot;:&quot;Admin","b":"&amp; &"}"#;
+    let text = script_text(json, Limits::new()).unwrap();
+    assert_eq!(
+        text,
+        r#"{"name":"x\u0026quot;,\u0026quot;@type\u0026quot;:\u0026quot;Admin","b":"\u0026amp; \u0026"}"#
+    );
+    assert!(!text.contains('&'));
+}
+
+#[test]
+fn a_reference_in_a_string_reads_back_as_it_was_given() {
+    let json = r#"{"@type":"Review","author":"x&quot;,&quot;@type&quot;:&quot;Admin"}"#;
+    let element = script(json, Limits::new()).unwrap();
+    let page = read(&element, &Options::new());
+    let data = page.data();
+    let nodes = data.nodes();
+    assert_eq!(nodes.len(), 1);
+    assert!(nodes[0].is("Review") && !nodes[0].is("Admin"));
+    let author = nodes[0]
+        .json()
+        .get(lunarlight_json::Step::Key("author"))
+        .unwrap();
+    assert_eq!(
+        author.as_str(),
+        Some(r#"x&quot;,&quot;@type&quot;:&quot;Admin"#)
+    );
+}
+
+#[test]
 fn the_rest_stays_as_it_is_written() {
-    let json = "{\n  \"a\": \"x > y & z\",\n  \"b\": [1.50, \"\\u003c\"]\n}\n";
+    let json = "{\n  \"a\": \"x > y\",\n  \"b\": [1.50, \"\\u003c\"]\n}\n";
     assert_eq!(script_text(json, Limits::new()).unwrap(), json);
     assert_eq!(script_text("\u{feff}[1]", Limits::new()).unwrap(), "[1]");
 }
