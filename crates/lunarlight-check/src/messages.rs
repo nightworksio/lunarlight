@@ -145,7 +145,8 @@ fn held(
         files.push((name.as_str(), text));
     }
     let files = files.iter().map(|(name, text)| (*name, text.as_str()));
-    let catalog = Catalog::read(files, Limits::new()).map_err(|error| unread(error.to_string()))?;
+    let catalog = Catalog::read(files, Limits::new())
+        .map_err(|error| unread(error.with_path().to_string()))?;
     if let Some(since) = &messages.since {
         kept(tools, directory, &catalog, since)?;
     }
@@ -222,8 +223,8 @@ fn kept(tools: &Tools, directory: &str, now: &Catalog, since: &str) -> Result<()
     let settings = asked(tools, &["show", &settings])?;
     let source = asked(tools, &["show", &source])?;
     let files = [(SETTINGS, settings.as_str()), (SOURCE, source.as_str())];
-    let before =
-        Catalog::read(files, Limits::new()).map_err(|error| as_it_was(since, error.to_string()))?;
+    let before = Catalog::read(files, Limits::new())
+        .map_err(|error| as_it_was(since, error.with_path().to_string()))?;
     let found = dropped(&before, now);
     if found.is_empty() {
         return Ok(());
