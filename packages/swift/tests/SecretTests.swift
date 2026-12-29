@@ -423,6 +423,23 @@ final class SecretHeaderTests: XCTestCase {
     }
 }
 
+/// What the vectors leave out of how a line and an excerpt are withheld.
+final class WithholderTests: XCTestCase {
+    private let redacted = Secret.redacted
+
+    func testAPassphraseUnderACredentialsNameInSmallLettersIsWithheldWhole() {
+        XCTAssertEqual(Withholder.standard.withheld("password: correct horse battery staple"), "password: \(redacted)")
+        XCTAssertEqual(Withholder.standard.withheld("passphrase=correct horse battery"), "passphrase= \(redacted)")
+        XCTAssertEqual(Withholder.standard.withheld("tokens: two words"), "tokens: \(redacted)")
+        for line in [
+            "Password: the account is locked until tomorrow", "Secret: the vault answered nothing",
+            "session: the cookie had expired", "passwordless: the link was sent",
+        ] {
+            XCTAssertEqual(Withholder.standard.withheld(line), line, "a sentence lost its words")
+        }
+    }
+}
+
 /// That nothing shows a secret.
 final class SecretTests: XCTestCase {
     private static let value = "not-a-real-key-made-for-this-test"
