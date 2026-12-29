@@ -1,0 +1,24 @@
+{
+  "component": "ical",
+  "case": "write/refused/an-rdate-of-a-time-on-an-event-of-days",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "date": "2026-12-24"
+        },
+        "rdates": [
+          {
+            "floating": "2026-12-26T09:00:00"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "recurrence"
+  }
+}

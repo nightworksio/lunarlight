@@ -1,0 +1,22 @@
+{
+  "component": "ical",
+  "case": "write/refused/a-recurrence-id-of-a-time-on-an-event-of-days",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "date": "2026-12-24"
+        },
+        "recurrence_id": {
+          "utc": "2026-12-24T09:00:00Z"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "error": "recurrence"
+  }
+}

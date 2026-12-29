@@ -1,0 +1,19 @@
+{
+  "component": "ical",
+  "case": "write/refused/a-rule-with-no-start",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "rules": [
+          "FREQ=DAILY;COUNT=3"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "recurrence"
+  }
+}

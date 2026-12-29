@@ -1,0 +1,29 @@
+{
+  "component": "ical",
+  "case": "write/refused/an-rdate-of-a-period-on-an-event-of-days",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "date": "2026-12-24"
+        },
+        "rdates": [
+          {
+            "period": {
+              "start": {
+                "utc": "2026-12-26T09:00:00Z"
+              },
+              "duration": "PT1H"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "recurrence"
+  }
+}
