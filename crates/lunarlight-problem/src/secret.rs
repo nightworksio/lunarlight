@@ -11,33 +11,41 @@ use crate::code::Code;
 use crate::messages;
 use crate::problem::{Explain, Problem};
 
+/// A secret's name is kept to the detail, which no document holds: an
+/// application that answers a stranger with the problem tells nobody the
+/// names of its environment variables, or which credential is absent or
+/// bound wrong. The sentences say what happened to a secret this needs,
+/// and whoever runs it reads which in the detail.
 impl Explain for SecretError {
     fn explain(&self, code: Code) -> Problem {
         let needed = messages::secret_needed();
-        match self {
-            Self::Missing { name } => {
-                let what = messages::secret_missing_what(name);
-                Problem::saying(code, &what, &needed, &messages::secret_missing_todo(name))
-            }
-            Self::Clashing { name } => Problem::saying(
+        let problem = match self {
+            Self::Missing { .. } => Problem::saying(
                 code,
-                &messages::secret_clashing_what(name),
-                &messages::secret_clashing_means(),
-                &messages::secret_clashing_todo(name),
+                &messages::secret_missing_what(),
+                &needed,
+                &messages::secret_missing_todo(),
             ),
-            Self::Unreadable { name, .. } => {
-                let what = messages::secret_unreadable_what(name);
-                let todo = messages::secret_unreadable_todo();
-                Problem::saying(code, &what, &needed, &todo).detailed(self)
-            }
-            Self::Unavailable { name, reason } => Problem::saying(
+            Self::Clashing { .. } => Problem::saying(
                 code,
-                &messages::secret_unavailable_what(name),
+                &messages::secret_clashing_what(),
+                &messages::secret_clashing_means(),
+                &messages::secret_clashing_todo(),
+            ),
+            Self::Unreadable { .. } => Problem::saying(
+                code,
+                &messages::secret_unreadable_what(),
+                &needed,
+                &messages::secret_unreadable_todo(),
+            ),
+            Self::Unavailable { .. } => Problem::saying(
+                code,
+                &messages::secret_unavailable_what(),
                 &messages::secret_unavailable_means(),
-                &messages::secret_unavailable_todo(name),
-            )
-            .with_detail(reason),
-        }
+                &messages::secret_unavailable_todo(),
+            ),
+        };
+        problem.detailed(self)
     }
 }
 
@@ -53,13 +61,13 @@ impl Explain for BoundError {
     }
 }
 
+/// The secret's name, where it has one, is in the refusal, which is the
+/// detail, and not in the sentences, as a [`SecretError`]'s is not.
 impl Explain for Misdirected {
     fn explain(&self, code: Code) -> Problem {
-        let what = match (self.reason(), self.secret()) {
-            (MisdirectedKind::Plain, Some(name)) => messages::secret_misdirected_plain(name),
-            (MisdirectedKind::Plain, None) => messages::secret_misdirected_plain_unnamed(),
-            (_, Some(name)) => messages::secret_misdirected_elsewhere(name),
-            (_, None) => messages::secret_misdirected_elsewhere_unnamed(),
+        let what = match self.reason() {
+            MisdirectedKind::Plain => messages::secret_misdirected_plain(),
+            _ => messages::secret_misdirected_elsewhere(),
         };
         let means = messages::secret_misdirected_means();
         Problem::saying(code, &what, &means, &messages::secret_misdirected_todo()).detailed(self)
@@ -81,25 +89,38 @@ mod tests {
         "SMTP_LOGIN".to_owned()
     }
 
-    #[test]
-    fn a_missing_secret_says_which_and_where_to_set_it() {
-        let problem = SecretError::Missing { name: name() }.explain(NO_SECRET);
-        assert_eq!(problem.code(), NO_SECRET);
-        assert_eq!(problem.what(), "No secret is named SMTP_LOGIN.");
-        assert_eq!(problem.means(), "What needs it cannot be done without it.");
-        assert_eq!(
-            problem.todo(),
-            "Set SMTP_LOGIN where this platform keeps its secrets."
-        );
-        assert_eq!(problem.detail(), None);
+    /// The secret's name is in none of the three sentences, and nowhere in
+    /// the document a stranger may be answered with.
+    fn unnamed(problem: &Problem) {
+        for said in [problem.what(), problem.means(), problem.todo()] {
+            assert!(!said.contains("SMTP_LOGIN"), "{said}");
+        }
+        assert!(!problem.document().contains("SMTP_LOGIN"));
     }
 
     #[test]
-    fn a_clashing_secret_says_what_to_keep_one_of() {
+    fn a_missing_secret_is_named_in_the_detail_alone() {
+        let problem = SecretError::Missing { name: name() }.explain(NO_SECRET);
+        assert_eq!(problem.code(), NO_SECRET);
+        assert_eq!(problem.what(), "A secret this needs is not set.");
+        assert_eq!(problem.means(), "What needs it cannot be done without it.");
+        assert_eq!(
+            problem.todo(),
+            "Set the secret the detail names where this platform keeps its secrets."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("no secret is named SMTP_LOGIN; set it where this platform keeps secrets")
+        );
+        unnamed(&problem);
+    }
+
+    #[test]
+    fn a_clashing_secret_says_to_keep_one_and_names_the_places_in_the_detail() {
         let problem = SecretError::Clashing { name: name() }.explain(NO_SECRET);
         assert_eq!(
             problem.what(),
-            "The secret SMTP_LOGIN is given more than one way."
+            "A secret this needs is given more than one way."
         );
         assert_eq!(
             problem.means(),
@@ -107,13 +128,20 @@ mod tests {
         );
         assert_eq!(
             problem.todo(),
-            "Keep one of SMTP_LOGIN, SMTP_LOGIN_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
+            "Keep the secret in one of the places the detail names, and remove it from the others."
         );
-        assert_eq!(problem.detail(), None);
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "SMTP_LOGIN is given more than one way, among SMTP_LOGIN, SMTP_LOGIN_FILE, \
+                 the secrets directory and the secret store; keep one"
+            )
+        );
+        unnamed(&problem);
     }
 
     #[test]
-    fn an_unreadable_secret_keeps_its_file_and_the_reason_as_detail() {
+    fn an_unreadable_secret_keeps_its_name_its_file_and_the_reason_as_detail() {
         let problem = SecretError::Unreadable {
             name: name(),
             path: "/run/secrets/smtp".to_owned(),
@@ -122,7 +150,7 @@ mod tests {
         .explain(NO_SECRET);
         assert_eq!(
             problem.what(),
-            "The file that holds the secret SMTP_LOGIN could not be read."
+            "The file that holds a secret this needs could not be read."
         );
         assert_eq!(problem.means(), "What needs it cannot be done without it.");
         assert_eq!(
@@ -137,6 +165,7 @@ mod tests {
             )
         );
         assert!(!problem.document().contains("/run"));
+        unnamed(&problem);
     }
 
     #[test]
@@ -164,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn a_misdirected_secret_is_named_and_keeps_the_refusal_as_detail() {
+    fn a_misdirected_secret_is_named_in_the_refusal_kept_as_detail() {
         let value = "not-a-real-login";
         let secret: Secret<String> = Secret::named(name(), value);
         let secret = secret.only_to(["api.example"]).unwrap();
@@ -173,7 +202,7 @@ mod tests {
         assert_eq!(problem.code(), NO_SECRET);
         assert_eq!(
             problem.what(),
-            "The secret SMTP_LOGIN would have been sent to a host it is not bound to."
+            "A secret would have been sent to a host it is not bound to."
         );
         assert_eq!(
             problem.means(),
@@ -192,12 +221,14 @@ mod tests {
             )
         );
         assert!(!format!("{problem:?} {problem}").contains(value));
+        unnamed(&problem);
 
         let hostless = secret.misdirected(None, true).unwrap().explain(NO_SECRET);
         assert_eq!(
             hostless.what(),
-            "The secret SMTP_LOGIN would have been sent to a host it is not bound to."
+            "A secret would have been sent to a host it is not bound to."
         );
+        unnamed(&hostless);
     }
 
     #[test]
@@ -213,10 +244,17 @@ mod tests {
         let named: Secret<String> = Secret::named(name(), "not-a-real-login");
         let named = named.only_to(["api.example"]).unwrap();
         let refused = named.misdirected(Some("api.example"), false).unwrap();
+        let problem = refused.explain(NO_SECRET);
         assert_eq!(
-            refused.explain(NO_SECRET).what(),
-            "The secret SMTP_LOGIN would have been sent over plain HTTP."
+            problem.what(),
+            "A secret would have been sent over plain HTTP."
         );
+        assert!(
+            problem
+                .detail()
+                .is_some_and(|detail| detail.contains("SMTP_LOGIN"))
+        );
+        unnamed(&problem);
         let unlisted = secret.misdirected(Some("evil.example"), true).unwrap();
         assert_eq!(
             unlisted.explain(NO_SECRET).what(),
@@ -225,13 +263,13 @@ mod tests {
     }
 
     #[test]
-    fn a_secret_its_store_could_not_read_says_which_and_keeps_the_reason_as_detail() {
+    fn a_secret_its_store_could_not_read_keeps_its_name_and_the_reason_as_detail() {
         let problem =
             SecretError::unavailable(name(), "the vault did not answer").explain(NO_SECRET);
         assert_eq!(problem.code(), NO_SECRET);
         assert_eq!(
             problem.what(),
-            "The secret SMTP_LOGIN could not be read where this platform keeps its secrets."
+            "A secret this needs could not be read where this platform keeps its secrets."
         );
         assert_eq!(
             problem.means(),
@@ -239,8 +277,16 @@ mod tests {
         );
         assert_eq!(
             problem.todo(),
-            "Check that the secret store answers, and that this process may read SMTP_LOGIN from it."
+            "Check that the secret store answers, and that this process may read the secret the \
+             detail names from it."
         );
-        assert_eq!(problem.detail(), Some("the vault did not answer"));
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "SMTP_LOGIN could not be read where this platform keeps secrets: the vault did \
+                 not answer"
+            )
+        );
+        unnamed(&problem);
     }
 }
