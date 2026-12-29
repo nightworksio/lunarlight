@@ -159,17 +159,20 @@ pub(crate) fn refused(response: &Response, service: Service, limits: &Limits) ->
             }
             _ => false,
         };
+    // `456` and `529` are DeepL's own: any other service's is read by its
+    // class alone.
+    let deepl = service == Service::DeepL;
     let kind = if let Some(kind) = told
         .code
         .filter(|_| service == Service::Azure)
         .and_then(azure)
     {
         kind
-    } else if code == DEEPL_QUOTA || told.named.contains(&Kind::Quota) {
+    } else if (deepl && code == DEEPL_QUOTA) || told.named.contains(&Kind::Quota) {
         Kind::Quota
     } else if told.named.contains(&Kind::Unauthorized) {
         Kind::Unauthorized
-    } else if code == TOO_MANY_REQUESTS || told.named.contains(&Kind::RateLimited) {
+    } else if (deepl && code == TOO_MANY_REQUESTS) || told.named.contains(&Kind::RateLimited) {
         Kind::RateLimited
     } else if language {
         Kind::UnsupportedLanguage
