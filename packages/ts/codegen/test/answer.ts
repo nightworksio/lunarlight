@@ -2,7 +2,13 @@
 // shapes are written at the head of `crates/lunarlight-codegen/tests/vectors.rs`. The kind of a
 // case is its first directory, which `cases.ts` hands over as `kind`.
 
-import { Schema } from '@nightworksio/lunarlight-schema';
+import {
+    type Model,
+    Schema,
+    type Shape,
+    type Struct,
+    type Type,
+} from '@nightworksio/lunarlight-schema';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
@@ -17,6 +23,9 @@ import {
     LANGUAGES,
     literal,
     type Named,
+    names,
+    objects,
+    Opened,
     PLACES,
     type Place,
     property,
@@ -111,9 +120,105 @@ export function answer(input: Fields): unknown {
                     'live_markdown',
                 ]),
             );
+        case 'objects': {
+            const asked = fields(rest, ['language', 'documents', 'entry', 'name']);
+            const model = modelled(asked);
+            const found = objects(model, language(asked['language']), text(asked['name']));
+            return { objects: found ?? null };
+        }
+        case 'names': {
+            const asked = fields(rest, ['language', 'documents', 'entry']);
+            return { names: [...names(modelled(asked), language(asked['language']))] };
+        }
+        case 'opened':
+            return opened(modelled(fields(rest, ['documents', 'entry'])));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/** The model of the schema the `documents` of `input` hold, read from its `entry` or the first. */
+function modelled({ documents, entry }: Fields): Model {
+    const given = list(documents).map((pair): readonly [string, string] => {
+        const [name, said] = list(pair);
+        return [text(name), text(said)];
+    });
+    return Schema.readAll(optional(entry) ?? given[0]?.[0] ?? '', given).model();
+}
+
+/**
+ * Where each closed set of strings of `model` that is opened is, and each opened union with what it
+ * tells its values apart by, as the head of `crates/lunarlight-codegen/tests/vectors.rs` places
+ * them.
+ */
+function opened(model: Model): unknown {
+    const asked = Opened.of(model);
+    const open: string[][] = [];
+    const known: unknown[] = [];
+    function shaped(shape: Shape, at: string[]): void {
+        const told = asked.known(shape);
+        if (told !== undefined) {
+            known.push({ at, known: told });
+        }
+        switch (shape.kind) {
+            case 'struct':
+                held(shape, at);
+                break;
+            case 'tagged':
+                for (const variant of shape.variants) {
+                    held(variant.fields, [...at, 'variant', variant.value]);
+                }
+                break;
+            case 'untagged':
+                shape.options.forEach((option, place) => {
+                    typed(option, [...at, 'option', String(place)]);
+                });
+                break;
+            case 'alias':
+                typed(shape.type, at);
+                break;
+        }
+    }
+    function held(struct: Struct, at: string[]): void {
+        for (const field of struct.fields) {
+            typed(field.type, [...at, 'field', field.name]);
+        }
+        if (struct.rest.kind === 'typed') {
+            typed(struct.rest.type, [...at, 'rest']);
+        }
+    }
+    function typed(type: Type, at: string[]): void {
+        switch (type.kind) {
+            case 'enum':
+                if (asked.holdsAny(type)) {
+                    open.push(at);
+                }
+                break;
+            case 'list':
+                typed(type.item, [...at, 'item']);
+                break;
+            case 'tuple':
+                type.items.forEach((item, place) => {
+                    typed(item, [...at, 'element', String(place)]);
+                });
+                break;
+            case 'map':
+                typed(type.value, [...at, 'value']);
+                break;
+            case 'nullable':
+                typed(type.inner, [...at, 'inner']);
+                break;
+            case 'inline':
+                shaped(type.shape, at);
+                break;
+            // Nothing else holds a closed set of strings or a union.
+        }
+    }
+    for (const definition of model.definitions()) {
+        shaped(definition.shape, ['type', definition.name]);
+    }
+    typed(model.entry(), ['entry']);
+    return { open, known };
 }
 
 /** The files of `input`, or the names of it that are written alike where it asks for those. */
@@ -136,13 +241,9 @@ function told({ collisions, ...input }: Fields): unknown {
 
 /** The files a generator writes for the schema `input` names. */
 function generated(input: Fields): unknown[] {
-    const { language: spoken, documents, entry, root, namespace, numbered, open, shapes } = input;
+    const { language: spoken, root, namespace, numbered, open, shapes } = input;
     const live = input['live_markdown'];
-    const given = list(documents).map((pair): readonly [string, string] => {
-        const [name, said] = list(pair);
-        return [text(name), text(said)];
-    });
-    const model = Schema.readAll(optional(entry) ?? given[0]?.[0] ?? '', given).model();
+    const model = modelled(input);
     const [named, spaced] = [optional(root), optional(namespace)];
     const generator = new Generator(language(spoken), {
         ...(named === undefined ? {} : { root: named }),

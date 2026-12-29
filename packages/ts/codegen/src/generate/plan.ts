@@ -147,16 +147,36 @@ export type Planned =
     | { readonly kind: 'nullable'; readonly inner: Planned }
     | { readonly kind: 'item'; readonly item: Item };
 
+/**
+ * Where a plan's closed sets of strings and its unions are in the model, each beside its item: the
+ * part of the model itself, which is told apart from an equal one by what it is.
+ */
+export interface Sources {
+    readonly words: readonly (readonly [Item, Type])[];
+    readonly unions: readonly (readonly [Item, Shape])[];
+}
+
 /** Every type to write, each by its place. */
 export class Plan {
     readonly items: readonly Item[];
     /** Each name that was taken when another wanted it, which has a number. */
     readonly collisions: readonly Collision[];
+    /** The item of each of the model's names. */
+    readonly named: ReadonlyMap<string, Item>;
+    /** Where each closed set of strings and each union of the items is in the model. */
+    readonly sources: Sources;
 
     /** The types `items` are, each by its place: as a planner makes them, or as a test builds them. */
-    constructor(items: readonly Item[], collisions: readonly Collision[] = []) {
+    constructor(
+        items: readonly Item[],
+        collisions: readonly Collision[] = [],
+        named: ReadonlyMap<string, Item> = new Map(),
+        sources: Sources = { words: [], unions: [] },
+    ) {
         this.items = items;
         this.collisions = collisions;
+        this.named = named;
+        this.sources = sources;
     }
 
     /**
@@ -196,12 +216,12 @@ export class Plan {
         const named = asked.shapes
             ? collisions.filter(({ within }) => within === undefined)
             : collisions;
-        return new Plan(planner.items, named);
+        return new Plan(planner.items, named, planner.byName, planner.sources);
     }
 }
 
 /** What a union tells its values apart by, the values of its tag or its options' keys. */
-function toldApart(
+export function toldApart(
     body: Body,
 ): { readonly tag: string | undefined; readonly known: readonly string[] } | undefined {
     switch (body.kind) {
@@ -316,7 +336,13 @@ class Planner {
     /** Whether a description is the Markdown its schema has. */
     readonly #live: boolean;
     readonly #names = new Map<string, string>();
-    readonly #named = new Map<string, Taken>();
+    /** The item of each of the model's names. */
+    readonly byName = new Map<string, Taken>();
+    /** Where each closed set of strings and each union is in the model. */
+    readonly sources: { words: [Item, Type][]; unions: [Item, Shape][] } = {
+        words: [],
+        unions: [],
+    };
 
     constructor(language: Language, shapes: boolean, live: boolean) {
         this.language = language;
@@ -344,12 +370,12 @@ class Planner {
      * name is taken before anything refers to one, so a reference finds the item of its name.
      */
     named(name: string, doc: string | undefined): Taken {
-        const known = this.#named.get(name);
+        const known = this.byName.get(name);
         if (known !== undefined) {
             return known;
         }
         const item = this.take(name, doc, kept(name));
-        this.#named.set(name, item);
+        this.byName.set(name, item);
         return item;
     }
 
@@ -444,6 +470,9 @@ class Planner {
     /** What `shape`, the type of `item`, is. */
     shape(shape: Shape, item: Item): Body {
         const name = item.name;
+        if (shape.kind === 'tagged' || shape.kind === 'untagged') {
+            this.sources.unions.push([item, shape]);
+        }
         switch (shape.kind) {
             case 'struct':
                 return { kind: 'struct', fields: this.fields(shape, name, this.members()) };
@@ -489,6 +518,7 @@ class Planner {
             case 'alias': {
                 const texts = shape.type.kind === 'enum' ? strings(shape.type.values) : undefined;
                 if (texts !== undefined) {
+                    this.sources.words.push([item, shape.type]);
                     return { kind: 'words', words: this.words(texts, name) };
                 }
                 return { kind: 'alias', type: this.planned(shape.type, within(shape.type, name)) };
@@ -572,7 +602,7 @@ class Planner {
             case 'string':
                 return { kind: 'string' };
             case 'enum':
-                return this.constants(type.values, base);
+                return this.constants(type, type.values, base);
             case 'list':
                 return { kind: 'list', item: this.planned(type.item, `${base} item`) };
             case 'tuple':
@@ -597,25 +627,26 @@ class Planner {
     }
 
     /**
-     * A closed set of `values`: a type of its own where they are strings, that type or null where
-     * `null` is among them too, and otherwise the values themselves.
+     * A closed set of `values`, the type `type`: a type of its own where they are strings, that type
+     * or null where `null` is among them too, and otherwise the values themselves.
      */
-    constants(values: readonly Constant[], base: string): Planned {
+    constants(type: Type, values: readonly Constant[], base: string): Planned {
         const texts = strings(values);
         if (texts !== undefined) {
-            return this.wordItem(texts, base);
+            return this.wordItem(type, texts, base);
         }
         // Values that are not all strings are strings and null where they are strings without it.
         const others = strings(values.filter((value) => value.kind !== 'null'));
         if (others !== undefined) {
-            return { kind: 'nullable', inner: this.wordItem(others, base) };
+            return { kind: 'nullable', inner: this.wordItem(type, others, base) };
         }
         return { kind: 'constants', values };
     }
 
-    /** An item of the strings `texts`, named after `base`. */
-    wordItem(texts: readonly string[], base: string): Planned {
+    /** An item of the strings `texts` of `type`, named after `base`. */
+    wordItem(type: Type, texts: readonly string[], base: string): Planned {
         const item = this.take(base, undefined);
+        this.sources.words.push([item, type]);
         item.body = { kind: 'words', words: this.words(texts, item.name) };
         return { kind: 'item', item };
     }
