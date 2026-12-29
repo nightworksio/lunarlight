@@ -47,3 +47,9 @@ shown in any, and whoever shows it decides last.
 The functions that make a package's messages are written by
 `lunarlight-catalog` from the crate's `messages/en.toml`, and never by hand,
 so a package says a thing in its crate's words, under its crate's id.
+
+What several packages say alike is said by this package's own messages, once,
+so that it is put into each language one way: `joined` joins what a package
+said to why, or to where, such as `joined.atByte(what, 12)`; `refused` holds
+the refusals every reader of a text gives, such as `refused.tooDeep(64)`; and
+`explained` what a problem says of them.
