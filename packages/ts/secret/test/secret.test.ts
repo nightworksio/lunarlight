@@ -180,6 +180,9 @@ test('a value presented is the one held by every byte, and not repeated or cut s
         ['abab', 'ab'],
         ['a', 'aaaa'],
         ['', 'aaaa'],
+        // An empty held value is read as one zero byte, which a zero presented is not.
+        ['', '\0'],
+        ['', '\0\0'],
     ] as const) {
         expect(same(bytes(held), bytes(presented))).toBe(false);
     }
