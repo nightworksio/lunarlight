@@ -270,7 +270,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   success names the thread (`Sent::thread`), and its refusal the reason
   of its first error. An address beyond ASCII goes through Mailgun alone,
   the one provider that says it takes one. Amazon SES is signed
-  by its caller with `aws` (`SES_SERVICE`). A Mailgun key HTTP Basic
+  by its caller with `aws` (`SES_SERVICE`), and its refusal is named as
+  `aws::protocol::error_name` names one, a throttled one a rate limit. A Mailgun key HTTP Basic
   cannot carry (a control character in it) is refused when it is given
   (`bad_credentials`), never sent without, and so is a message that holds
   the boundary of Mailgun's form or Gmail's multipart upload

@@ -68,6 +68,26 @@
   "QUIT": "QUIT\r\n",
   "RELATED_BOUNDARY": "=_related",
   "VENDORS": {
+    "AWS_MOST_ERROR_BYTES": 65536,
+    "AWS_MOST_ERROR_DEPTH": 8,
+    "AWS_MOST_ERROR_NAME": 64,
+    "AWS_THROTTLED": [
+      "Throttling",
+      "ThrottlingException",
+      "ThrottledException",
+      "RequestThrottledException",
+      "TooManyRequestsException",
+      "ProvisionedThroughputExceededException",
+      "TransactionInProgressException",
+      "RequestLimitExceeded",
+      "BandwidthLimitExceeded",
+      "LimitExceededException",
+      "RequestThrottled",
+      "SlowDown",
+      "PriorRequestNotComplete",
+      "EC2ThrottledException",
+      "KmsThrottled"
+    ],
     "FORM_BOUNDARY": "=_form:",
     "KINDS": {
       "ascii_only": "the provider takes addresses of ASCII alone",
