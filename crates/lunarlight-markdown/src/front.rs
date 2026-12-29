@@ -263,7 +263,7 @@ impl FrontMatter {
     /// `text` with the value at `path` holding `value`, and every other
     /// byte as it was.
     ///
-    /// YAML is written as `lunarlight_yaml::edit::set` writes it: in the
+    /// YAML is written as `lunarlight_yaml::Yaml::set` writes it: in the
     /// value's own style where that style holds the new one, a block after
     /// `|` or `>` among them, quoted where it would read as another type,
     /// such as `12` or `true`, and over any scalar `path` names, a value of
