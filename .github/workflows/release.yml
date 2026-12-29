@@ -1,7 +1,10 @@
 # What a release attaches: ext-lunarlight for PHP 8.4 and 8.5 on Linux and
 # macOS, and for a thread-safe (ZTS) PHP on Linux, as the archives PIE
-# installs from, and the wasm module with its glue. Each is the default build, which is every component it carries
-# (ADR-0011). A variant is one command for whoever needs it: `just ext
+# installs from, and the wasm module with its glue. Each is the default
+# build, which is every component it carries (ADR-0011). Beside them go
+# @nightworksio/lunarlight-auth and @nightworksio/lunarlight-web, the
+# packages an application installs whole, at the release's version
+# (ADR-0015). A variant is one command for whoever needs it: `just ext
 # redact,webhook`, `just ext engines`, `just wasm redact`. Nothing is
 # cached: what a release ships is built from its tag alone. Each archive
 # carries an attestation of the run that built it, and the release an SBOM
@@ -172,6 +175,52 @@ jobs:
       - id: built
         run: .github/scripts/release.sh wasm
         env:
+          GH_TOKEN: ${{ github.token }}
+      - if: env.DRY_RUN != '1'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.built.outputs.archive }}
+
+  # @nightworksio/lunarlight-auth and @nightworksio/lunarlight-web, each
+  # built from the tag by bindings/wasm/bundle.sh, with the toolchain,
+  # wasm-bindgen and wasm-opt the repository pins and dependencies fetched
+  # afresh, packed by bundle-pack.sh, and attested by this run, which built
+  # it. An application installs the tarball from the release, so it is
+  # attached once and never replaced.
+  bundle:
+    if: ${{ !startsWith(github.event.release.tag_name, 'check-v') && !startsWith(inputs.tag, 'check-v') }}
+    needs: ref
+    name: bundle ${{ matrix.bundle }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: [auth, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      # Node and the pinned pnpm, with no store restored: the packages are
+      # fetched from their lockfile here.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: .github/scripts/install-tool.sh pnpm
+      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: .github/scripts/install-tool.sh wasm-opt
+      - run: .github/scripts/install-tool.sh cargo-about
+      - id: built
+        run: .github/scripts/release.sh "$BUNDLE"
+        env:
+          BUNDLE: ${{ matrix.bundle }}
           GH_TOKEN: ${{ github.token }}
       - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
