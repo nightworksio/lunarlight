@@ -155,16 +155,22 @@ public final class Engine {
 
     /**
      * Calls the module's function {@code name}. One that does not return ends the instance, since
-     * what it holds may be half changed: the next call starts another.
+     * what it holds may be half changed: the next call starts another. A name the module lacks
+     * changes nothing in it, so it is a fault that ends nothing.
      */
     long invoke(String name, long... arguments) {
         Instance instance = current;
         if (instance == null) {
             throw new LunarlightException(LunarlightException.FAULT, FAULT_SAID);
         }
+        ExportFunction function;
+        try {
+            function = functions.computeIfAbsent(name, instance::export);
+        } catch (RuntimeException missing) {
+            throw new LunarlightException(LunarlightException.FAULT, FAULT_SAID);
+        }
         boolean returned = false;
         try {
-            ExportFunction function = functions.computeIfAbsent(name, instance::export);
             long[] answered = function.apply(arguments);
             returned = true;
             return answered == null || answered.length == 0 ? 0 : answered[0];
