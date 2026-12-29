@@ -1,0 +1,33 @@
+{
+  "component": "feed",
+  "case": "encodings/windows-1252-declared",
+  "input": {
+    "text_base64": "PD94bWwgdmVyc2lvbj0nMS4wJyBlbmNvZGluZz0nd2luZG93cy0xMjUyJz8+Cjxyc3MgdmVyc2lvbj0iMi4wIj48Y2hhbm5lbD48dGl0bGU+Q2Fm6TwvdGl0bGU+PGl0ZW0+PGd1aWQ+YTwvZ3VpZD48dGl0bGU+gCA1IJNxdW90ZWSUPC90aXRsZT48L2l0ZW0+PC9jaGFubmVsPjwvcnNzPgo="
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Caf\u00e9"
+      },
+      "link": null,
+      "next": null,
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": {
+            "markup": "plain",
+            "value": "\u20ac 5 \u201cquoted\u201d"
+          },
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}
