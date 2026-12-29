@@ -175,15 +175,6 @@ test.each([
         { what: { id: 'acme.within', arguments: {} }, status: 3 },
     ],
     [
-        messages.partSignature(within, within),
-        'within: within',
-        'activitypub.part.signature',
-        {
-            what: { id: 'acme.within', arguments: {} },
-            reason: { id: 'acme.within', arguments: {} },
-        },
-    ],
-    [
         messages.signatureCrypto(),
         'the implementation refused the key',
         'activitypub.signature.crypto',

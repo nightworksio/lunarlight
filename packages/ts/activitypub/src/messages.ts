@@ -162,14 +162,6 @@ export function partStatus(what: said.Message, status: number | bigint): said.Me
     ]);
 }
 
-/** What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own. */
-export function partSignature(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('activitypub.part.signature', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('reason', said.nested(reason.said)),
-    ]);
-}
-
 /** The implementation is the library that signs and checks. It ends a message that says a signature is refused. */
 export function signatureCrypto(): said.Message {
     return new said.Message('activitypub.signature.crypto', 'the implementation refused the key');
