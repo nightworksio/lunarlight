@@ -1,0 +1,55 @@
+# What a doctor's report says around its checks: how many came out each way,
+# the name of each part of a finding, and what was left out. A doctor runs
+# checks of an application and reports each as ok, warned, failed or skipped.
+
+[counted]
+note = "The name is the report's, such as acme doctor; each number is of the checks that came out that way."
+message = "{$name}: {$failed :integer useGrouping=never} failed, {$warned :integer useGrouping=never} warned, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} skipped"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.failed = { kind = "whole", shown = "public" }
+arguments.warned = { kind = "whole", shown = "public" }
+arguments.ok = { kind = "whole", shown = "public" }
+arguments.skipped = { kind = "whole", shown = "public" }
+
+[tally]
+note = "Each number is of the checks that came out that way."
+message = "{$failed :integer useGrouping=never} failed, {$warned :integer useGrouping=never} warned, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} skipped"
+arguments.failed = { kind = "whole", shown = "public" }
+arguments.warned = { kind = "whole", shown = "public" }
+arguments.ok = { kind = "whole", shown = "public" }
+arguments.skipped = { kind = "whole", shown = "public" }
+
+[left_out]
+note = "A report written within a number of bytes leaves out the checks that do not fit."
+message = "Left out to fit in {$limit :integer useGrouping=never} bytes: {$left :integer useGrouping=never} of {$total :integer useGrouping=never} checks."
+arguments.limit = { kind = "whole", shown = "public" }
+arguments.left = { kind = "whole", shown = "public" }
+arguments.total = { kind = "whole", shown = "public" }
+
+[field.what]
+note = "It names a part of a finding, before what it says. What is what the check saw."
+message = "what"
+
+[field.means]
+note = "It names a part of a finding, before what it says. Means is what it means."
+message = "means"
+
+[field.todo]
+note = "It names a part of a finding, before what it says. Todo is what to do about it."
+message = "todo"
+
+[field.at]
+note = "It names a part of a finding, before what it says. At is where in a file it points."
+message = "at"
+
+[field.id]
+note = "It names a part of a finding, before what it says. The id is the check's own name."
+message = "id"
+
+[field.evidence]
+note = "It names a part of a finding, before what it says. Evidence is what the check saw that led to its finding."
+message = "evidence"
+
+[root]
+note = "It describes, in a SARIF report, the folder the doctor looks at. SARIF is a format for the findings of a tool."
+message = "The root of what the doctor looks at, which every file is written from."

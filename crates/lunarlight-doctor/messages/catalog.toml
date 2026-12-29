@@ -1,0 +1,6 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "doctor"
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
