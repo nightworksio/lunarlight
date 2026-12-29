@@ -258,3 +258,67 @@ fn many_takers_of_one_bucket_let_through_its_burst_and_its_pace_alone() {
     }
     assert_eq!(admitted, 10 + 99);
 }
+
+#[test]
+fn a_turn_is_never_refused_and_waits_until_the_bucket_holds_it() {
+    let rate = Rate::every(SECOND).burst(2);
+    let mut bucket = Bucket::FULL;
+    let now = at(1_800_000_000_000);
+    let waits: Vec<Duration> = (0..4).map(|_| bucket.turn(rate, now)).collect();
+    assert_eq!(waits, [0, 0, 1000, 2000].map(Duration::from_millis));
+    assert_eq!(bucket.full_at_ms(), 1_800_000_004_000);
+    // A quiet spell fills it again, and no more than full.
+    let later = at(1_800_000_010_000);
+    assert_eq!(bucket.turn(rate, later), Duration::ZERO);
+    assert_eq!(bucket.full_at_ms(), 1_800_000_011_000);
+}
+
+#[test]
+fn a_turn_waits_what_a_take_of_one_would_wait_and_always_moves_the_bucket() {
+    let rate = Rate::every(Duration::from_millis(300)).burst(3);
+    let mut turned = Bucket::FULL;
+    for (step, ms) in [0_u64, 0, 0, 0, 100, 1000, 1000, 5000, 5000]
+        .into_iter()
+        .enumerate()
+    {
+        let instant = 1_800_000_000_000 + ms;
+        let now = at(i64::try_from(instant).unwrap());
+        let peeked = turned.peek(rate, now, 1);
+        let start = turned.full_at_ms().max(instant);
+        let wait = turned.turn(rate, now);
+        assert_eq!(Some(wait), peeked.wait(), "step {step}");
+        assert_eq!(turned.full_at_ms(), start + 300, "step {step}");
+    }
+}
+
+#[test]
+fn a_turn_of_a_rate_that_paces_nothing_is_at_once_and_changes_nothing() {
+    let mut bucket = Bucket { full_at: 7 };
+    assert_eq!(bucket.turn(Rate::UNPACED, at(0)), Duration::ZERO);
+    assert_eq!(bucket, Bucket { full_at: 7 });
+}
+
+#[test]
+fn a_turn_given_back_is_the_next_request_s() {
+    let rate = Rate::every(SECOND);
+    let mut bucket = Bucket::FULL;
+    let now = at(1_800_000_000_000);
+    assert_eq!(bucket.turn(rate, now), Duration::ZERO);
+    let before = bucket;
+    assert_eq!(bucket.turn(rate, now), SECOND);
+    bucket.give_back(rate, 1);
+    assert_eq!(bucket, before);
+    assert_eq!(bucket.turn(rate, now), SECOND);
+}
+
+#[test]
+fn a_turn_past_the_latest_instant_is_held_to_it() {
+    let rate = Rate::every(SECOND).burst(2);
+    let mut bucket = Bucket {
+        full_at: MOST_INSTANT_MS,
+    };
+    let now = at(0);
+    let wait = bucket.turn(rate, now);
+    assert_eq!(bucket.full_at_ms(), MOST_INSTANT_MS);
+    assert_eq!(wait, Duration::from_millis(MOST_INSTANT_MS - 2000));
+}
