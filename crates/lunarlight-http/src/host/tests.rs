@@ -249,7 +249,7 @@ fn an_error_says_its_kind_and_place_and_never_the_text() {
         assert_eq!(
             lunarlight_said::Says::said(&error).json(),
             format!(
-                r#"{{"id":"http.host.at_byte","arguments":{{"fault":{{"id":"idna.host.{kind}","arguments":{{}}}},"at":7}}}}"#
+                r#"{{"id":"said.joined.at_byte","arguments":{{"what":{{"id":"idna.host.{kind}","arguments":{{}}}},"at":7}}}}"#
             )
         );
     }

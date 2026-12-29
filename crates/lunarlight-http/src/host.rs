@@ -24,8 +24,6 @@ pub use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
 use lunarlight_idna::host::{Rules, check};
 use lunarlight_said::Message;
 
-use crate::messages;
-
 /// What parts the labels of a name, and what one more at its end stands for
 /// the root.
 const DOT: u8 = b'.';
@@ -328,7 +326,7 @@ impl HostNameError {
 
 impl HostNameError {
     fn message(&self) -> Message<'_> {
-        messages::host_at_byte(&self.fault, self.at)
+        lunarlight_said::joined::at_byte(&self.fault, self.at)
     }
 }
 
