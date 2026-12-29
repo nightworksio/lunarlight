@@ -12,7 +12,7 @@ use crate::bindings::exports::nightworksio::lunarlight::redact::{
     Refusal, Report, Rules, Shape, Sighting, Spelling, ToldBorrow,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
-use crate::crossing::{Request, answered, counted, exposed, held, kind, length, listed, quiet};
+use crate::crossing::{Request, answered, counted, handle, kind, length, listed, quiet};
 use crate::secret::Held;
 
 /// What the failure is about, as its case holds it: the marker, or the name
@@ -74,9 +74,7 @@ impl GuestRedactor for Ruled {
     }
 
     fn taken(&self, text: String) -> Vec<Secret> {
-        let taken = zeroize::Zeroizing::new(self.0.taken(&text));
-        let taken: Vec<String> = answered(&taken).unwrap_or_default();
-        taken.into_iter().map(held).collect()
+        self.0.taken(&text).into_iter().map(handle).collect()
     }
 
     fn scan(&self, text: String) -> Vec<Sighting> {
@@ -260,12 +258,15 @@ impl Guest for Component {
     }
 
     fn spelled(spelling: Spelling, value: SecretBorrow<'_>) -> Result<Secret, Failure> {
-        Ok(held(redact::spelled(name(spelling), exposed(&value)?)?))
+        quiet();
+        let value = &value.get::<Held>().0;
+        Ok(handle(redact::spelled(name(spelling), value)?))
     }
 
     fn spellings(value: SecretBorrow<'_>, either_case: bool) -> Result<Vec<Secret>, Failure> {
-        let spelled = zeroize::Zeroizing::new(redact::spellings(exposed(&value)?, either_case));
-        let spelled: Vec<String> = answered(&spelled)?;
-        Ok(spelled.into_iter().map(held).collect())
+        quiet();
+        let value = &value.get::<Held>().0;
+        let spelled = redact::spellings(value, either_case)?;
+        Ok(spelled.into_iter().map(handle).collect())
     }
 }

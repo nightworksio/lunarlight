@@ -21,6 +21,21 @@ impl Secret {
         }
     }
 
+    /// A secret the component made, and the same one here.
+    pub fn made(handle: Handle) -> Self {
+        let here = bridge::Secret::new(&handle.expose(), handle.name().as_deref());
+        Self {
+            // A test's handles live as long as it does.
+            handle: Box::leak(Box::new(handle)),
+            here,
+        }
+    }
+
+    /// Its value, as the component exposes it.
+    pub fn expose(&self) -> Vec<u8> {
+        self.handle.expose()
+    }
+
     pub fn bound_to_listed(self, hosts: &str, plain: bool) -> Result<Self, NotAHost> {
         let given: Vec<String> = serde_json::from_str(hosts).unwrap();
         Ok(Self {
@@ -40,4 +55,28 @@ impl Secret {
 /// The secrets of `secrets` that are here.
 pub(super) fn here<'a>(secrets: &[&'a Secret]) -> Vec<&'a bridge::Secret> {
     secrets.iter().map(|secret| &secret.here).collect()
+}
+
+/// What the component answered of a credential it made: the JSON a runner
+/// reads, which names each secret by its place, and the secrets.
+pub struct Answer {
+    json: String,
+    secrets: Vec<Secret>,
+}
+
+impl Answer {
+    pub fn of(json: &serde_json::Value, secrets: Vec<Secret>) -> Self {
+        Self {
+            json: json.to_string(),
+            secrets,
+        }
+    }
+
+    pub fn json(&self) -> &str {
+        &self.json
+    }
+
+    pub fn secrets(&self) -> &[Secret] {
+        &self.secrets
+    }
 }

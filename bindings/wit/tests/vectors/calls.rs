@@ -174,9 +174,20 @@ fn a_secret_is_spelled_as_it_is_asked() {
         (redact::Spelling::Base64url, "base64url"),
         (redact::Spelling::Base64urlUnpadded, "base64url_unpadded"),
     ] {
-        let here = lunarlight_bridge::redact::spelled(name, value).unwrap();
+        let here = lunarlight_bridge::secret::Secret::new(value.as_bytes(), None);
+        let here = lunarlight_bridge::redact::spelled(name, &here).unwrap();
         let spelled = redact::spelled(spelling, &held).unwrap();
-        assert_eq!(spelled.expose(), here.as_bytes(), "{name}");
+        assert_eq!(spelled.expose(), here.expose(), "{name}");
+    }
+    // A spelling is made from the value, so it goes where the value may.
+    let bound = held
+        .bound_to(&["api.example.com".to_owned()], false)
+        .unwrap()
+        .with_expires(1_800_000_000_000.0);
+    let spelled = redact::spelled(redact::Spelling::Url, &bound).unwrap();
+    assert_eq!(spelled.bound(), bound.bound());
+    for spelled in redact::spellings(&bound, true).unwrap() {
+        assert_eq!(spelled.bound(), bound.bound());
     }
 }
 

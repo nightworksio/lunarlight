@@ -2,17 +2,12 @@
 
 use serde_json::{Value, json};
 
-use super::secret::{Secret, here};
+use super::secret::{Answer, Secret, here};
 use super::{Failure, typed, unsaid, written};
 use crate::caller::nightworksio::lunarlight::secret::Secret as Handle;
 use crate::caller::nightworksio::lunarlight::token as wit;
 
 refused!(wit::Failure);
-
-/// The text of a secret the component made.
-fn exposed(secret: &Handle) -> String {
-    String::from_utf8(secret.expose()).unwrap()
-}
 
 /// The secret `request` names as `name`.
 fn lent(request: &Value, name: &str, secrets: &[&Secret]) -> &'static Handle {
@@ -20,16 +15,16 @@ fn lent(request: &Value, name: &str, secrets: &[&Secret]) -> &'static Handle {
     secrets[usize::try_from(place).unwrap()].handle
 }
 
-pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
     let minting: wit::Minting<'_> = typed(request, secrets).unwrap();
     let minted = wit::mint(&minting, random)?;
-    Ok(json!({
-        "token": exposed(&minted.token),
+    let json = json!({
+        "token": { "secret": 0 },
         "hash": minted.hash,
         "issued": minted.issued,
         "expires": minted.expires,
-    })
-    .to_string())
+    });
+    Ok(Answer::of(&json, vec![Secret::made(minted.token)]))
 }
 
 pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
@@ -37,9 +32,10 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     Ok(written(&wit::read_token(&reading)?))
 }
 
-pub fn random(random: &[u8]) -> Result<String, Failure> {
+pub fn random(random: &[u8]) -> Result<Answer, Failure> {
     let drawn = wit::random(random)?;
-    Ok(json!({ "token": exposed(&drawn.token), "hash": drawn.hash }).to_string())
+    let json = json!({ "token": { "secret": 0 }, "hash": drawn.hash });
+    Ok(Answer::of(&json, vec![Secret::made(drawn.token)]))
 }
 
 pub fn hash(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
@@ -51,10 +47,11 @@ pub fn hash(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     })
 }
 
-pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
     let coding: wit::Coding<'_> = typed(request, secrets).unwrap();
     let coded = wit::code_mint(&coding, random)?;
-    Ok(json!({ "code": exposed(&coded.code), "kept": coded.kept }).to_string())
+    let json = json!({ "code": { "secret": 0 }, "kept": coded.kept });
+    Ok(Answer::of(&json, vec![Secret::made(coded.code)]))
 }
 
 pub fn code_kept(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
@@ -74,14 +71,15 @@ pub fn code_holds(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     Ok(written(&wit::code_holds(&coding, kept, presented)?))
 }
 
-pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<Secret, Failure> {
     let totp: wit::Totp<'_> = typed(request, secrets).unwrap();
     let asked: Value = serde_json::from_str(request).unwrap();
     let Some(step) = asked["step"].as_u64() else {
         unsaid("token.totp-code");
-        return lunarlight_bridge::token::totp_code(request, &here(secrets));
+        let code = lunarlight_bridge::token::totp_code(request, &here(secrets))?;
+        return Ok(Secret::new(code.expose(), None));
     };
-    Ok(json!(exposed(&wit::totp_code(&totp, step)?)).to_string())
+    Ok(Secret::made(wit::totp_code(&totp, step)?))
 }
 
 pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {

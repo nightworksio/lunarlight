@@ -40,12 +40,8 @@ impl Redactor {
         written(&redacted)
     }
 
-    pub fn taken(&self, text: &str) -> String {
-        let taken = self.0.taken(text);
-        let taken = taken
-            .iter()
-            .map(|secret| String::from_utf8(secret.expose()).unwrap());
-        json!(taken.collect::<Vec<_>>()).to_string()
+    pub fn taken(&self, text: &str) -> Vec<Secret> {
+        self.0.taken(text).into_iter().map(Secret::made).collect()
     }
 
     pub fn scan(&self, text: &str) -> String {
@@ -209,11 +205,7 @@ pub fn is_reference(name: &[u8]) -> bool {
     wit::is_reference(name)
 }
 
-pub fn spellings(value: &str, either_case: bool) -> String {
-    let value = Secret::new(value.as_bytes(), None);
-    let spelled = wit::spellings(value.handle, either_case).unwrap();
-    let spelled = spelled
-        .iter()
-        .map(|text| String::from_utf8(text.expose()).unwrap());
-    json!(spelled.collect::<Vec<_>>()).to_string()
+pub fn spellings(value: &Secret, either_case: bool) -> Result<Vec<Secret>, Failure> {
+    let spelled = wit::spellings(value.handle, either_case)?;
+    Ok(spelled.into_iter().map(Secret::made).collect())
 }
