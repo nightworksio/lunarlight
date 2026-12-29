@@ -6,10 +6,12 @@ import { type HttpRequest, type HttpResponse, IdempotencyKey } from '@nightworks
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { tables } from '../../tools/files.ts';
+import { tables, vectorsOf } from '../../tools/files.ts';
+import { failures, fields, optional } from '../../tools/vectors.ts';
 import { Attachment, MailError, Mailbox, Message, MessageId, Recipients } from '../src/index.ts';
 import * as vendors from '../src/vendors.ts';
 import {
+    AWS_THROTTLED,
     Api,
     type Extras,
     MOST_ANSWER_BYTES,
@@ -19,6 +21,7 @@ import {
     type Provider,
     VENDOR_KINDS,
     VendorError,
+    awsErrorName,
 } from '../src/vendors.ts';
 import { refused } from './vendors.ts';
 
@@ -510,8 +513,13 @@ test('each code a provider names is the kind it names, whatever the status', () 
             'NotAuthorized',
             'UnrecognizedClientException',
         ].map((code): [Provider, string, string] => ['ses', `{"__type":"${code}"}`, 'auth_failed']),
-        ['ses', '{"__type":"ThrottlingException"}', 'rate_limited'],
-        ['ses', '{"__type":"TooManyRequestsException"}', 'rate_limited'],
+        ...AWS_THROTTLED.map((code): [Provider, string, string] => [
+            'ses',
+            `{"__type":"${code}"}`,
+            'rate_limited',
+        ]),
+        ['ses', '{"__type":"Under_score"}', 'refused'],
+        ['ses', '{"__type":"aws#"}', 'refused'],
     ];
     for (const [provider, body, kind] of cases) {
         expect((answered(provider, 400, body) as VendorError).kind, body).toBe(kind);
@@ -630,4 +638,28 @@ test('each base a provider names is its own', () => {
     );
     // Amazon SES's endpoint in a region is `https://email.<region>.amazonaws.com`, signed for `ses`.
     expect([vendors.SES_ENDPOINT, vendors.SES_SERVICE]).toEqual(['email', 'ses']);
+});
+
+test('the error a refusal of AWS’s names is the one vectors/aws/error-name holds', async () => {
+    const cases = vectorsOf('aws').filter(({ path }) => path.startsWith('error-name/'));
+    expect(cases.length).toBeGreaterThan(15);
+    const named = (input: Readonly<Record<string, unknown>>): string | null => {
+        const asked = fields(input['error_name'], ['header', 'body']);
+        const header = optional(asked['header']);
+        const body = optional(asked['body']);
+        const response = {
+            status: 400,
+            headers: header === undefined ? [] : [['X-Amzn-ErrorType', header] as const],
+            body: body ?? null,
+        } satisfies HttpResponse;
+        return awsErrorName(response) ?? null;
+    };
+    expect(await failures(cases, named)).toEqual([]);
+});
+
+test('a header that names nothing is not passed over for the body of a refusal of SES’s', () => {
+    const headed = answered('ses', 400, '{"__type":"ThrottlingException"}', [
+        ['X-Amzn-ErrorType', 'Not_A_Name'],
+    ]) as VendorError;
+    expect([headed.kind, headed.answered.code]).toEqual(['refused', undefined]);
 });
