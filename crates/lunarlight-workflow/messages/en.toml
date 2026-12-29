@@ -37,13 +37,13 @@ note = "The name is one of the messages under `named`."
 message = "{$name} is empty"
 arguments.name = { kind = "message", shown = "public" }
 
-[misnamed.long]
+[misnamed.too_long]
 note = "The name is one of the messages under `named`."
 message = "{$name} is longer than {$most :integer useGrouping=never} bytes"
 arguments.name = { kind = "message", shown = "public" }
 arguments.most = { kind = "whole", shown = "public" }
 
-[misnamed.byte]
+[misnamed.character]
 note = "The name is one of the messages under `named`. The byte is a place in it, counted from 0."
 message = "{$name} holds a byte it may not at {$at :integer useGrouping=never}"
 arguments.name = { kind = "message", shown = "public" }

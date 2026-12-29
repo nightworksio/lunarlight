@@ -20,6 +20,9 @@ problem = ["dep:lunarlight-problem", "lunarlight-pace/problem", "lunarlight-stor
 lunarlight-backoff.workspace = true
 # The time a lease is judged by, and an instance is due at.
 lunarlight-clock.workspace = true
+# The check a workflow's name, an instance's id and a step's name are held
+# to, with why one is refused.
+lunarlight-named.workspace = true
 # The boxed future of a try's work and of a run, which every port's twin
 # answers.
 lunarlight-port.workspace = true

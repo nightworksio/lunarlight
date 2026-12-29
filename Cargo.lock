@@ -4967,6 +4967,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
  "lunarlight-clock",
+ "lunarlight-named",
  "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
