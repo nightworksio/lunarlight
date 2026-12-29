@@ -2,7 +2,8 @@
 //! into `tables.json` for their tests to read: every bound, the boundaries
 //! and the words of the dialogue, what a step of it names next, and what
 //! each kind of error says, by its name; and under `VENDORS` the same of
-//! `vendors`.
+//! `vendors`, with the rule `aws` keeps the name of a refusal of Amazon
+//! SES's by, which the twins follow as `vendors` does.
 //!
 //! The file holds `vendors`'s constants, so it is checked where that
 //! feature is on, as every test is run in CI.
@@ -32,6 +33,9 @@ fn vendors() -> Value {
         MOST_POSTMARK_RECIPIENTS, MOST_POSTMARK_TAG, MOST_POSTMARK_TAGS, MOST_POSTMARK_VALUE,
         MOST_RESEND_BYTES, MOST_RESEND_TO, MOST_SES_BYTES, MOST_SES_RECIPIENTS, Provider,
     };
+    use lunarlight_aws::protocol::{
+        MOST_ERROR_BYTES, MOST_ERROR_DEPTH, MOST_ERROR_NAME, THROTTLED,
+    };
     let kinds: Map<String, Value> = KINDS
         .iter()
         .map(|&(kind, _)| {
@@ -40,6 +44,10 @@ fn vendors() -> Value {
         })
         .collect();
     json!({
+        "AWS_MOST_ERROR_BYTES": MOST_ERROR_BYTES,
+        "AWS_MOST_ERROR_DEPTH": MOST_ERROR_DEPTH,
+        "AWS_MOST_ERROR_NAME": MOST_ERROR_NAME,
+        "AWS_THROTTLED": THROTTLED,
         "FORM_BOUNDARY": FORM_BOUNDARY,
         "KINDS": kinds,
         "MOST_ANSWER_BYTES": MOST_ANSWER_BYTES,

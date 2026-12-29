@@ -9,6 +9,7 @@
 
 use std::time::Duration;
 
+use lunarlight_aws::protocol::{error_name, throttled};
 use lunarlight_http::{MediaReading, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse_object};
 
@@ -48,6 +49,8 @@ impl Api {
     ///   (<https://postmarkapp.com/developer/api/overview>, "API error
     ///   codes"), and Microsoft Graph's `ErrorInvalidRecipients`.
     /// - [`Kind::RateLimited`] for `429`, Mailgun's `420`, Amazon SES's
+    ///   throttling errors, `aws`'s
+    ///   [`THROTTLED`](lunarlight_aws::protocol::THROTTLED) such as
     ///   `ThrottlingException`, which it answers with `400`
     ///   (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>),
     ///   and Gmail's `dailyLimitExceeded`, `rateLimitExceeded` and
@@ -207,7 +210,8 @@ fn kept_as_id(id: Option<&str>) -> Option<String> {
 
 /// The provider's own code for the refusal `read` answers, where it names
 /// one that is kept: ASCII letters, digits and `_`, at most [`MOST_CODE`]
-/// bytes.
+/// bytes, and Amazon SES's as every client of AWS's JSON protocols keeps
+/// one, by `aws`'s [`error_name`].
 ///
 /// Postmark's is its numeric `ErrorCode`; Resend's its `name`; Microsoft
 /// Graph's its error's `code` (<https://learn.microsoft.com/en-us/graph/errors>);
@@ -222,7 +226,7 @@ fn kept_as_id(id: Option<&str>) -> Option<String> {
 /// sentence.
 fn coded(provider: Provider, read: Option<&Document<'_>>, response: &Response) -> Option<String> {
     if provider == Provider::Ses {
-        return kept(aws_error(read, response)?);
+        return error_name(response);
     }
     let read = read?;
     let named = match provider {
@@ -258,26 +262,6 @@ fn kept(named: String) -> Option<String> {
     word.then_some(named)
 }
 
-/// The name of the error Amazon SES answered with, as AWS's REST JSON
-/// protocol writes it: its header, which stands where its body is no JSON
-/// at all, else its body's.
-fn aws_error(read: Option<&Document<'_>>, response: &Response) -> Option<String> {
-    let header = response
-        .headers
-        .get("x-amzn-errortype")
-        .map(|value| value.expose().to_string());
-    let named = header.or_else(|| {
-        let read = read?;
-        ["__type", "code"]
-            .iter()
-            .find_map(|name| member(read, &[name]))
-            .map(str::to_owned)
-    })?;
-    let named = named.split(':').next().unwrap_or_default();
-    let named = named.rsplit_once('#').map_or(named, |(_, shape)| shape);
-    Some(named.to_owned())
-}
-
 /// The kind of refusal `status` and the provider's `code` name.
 fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
     let named = match (provider, code) {
@@ -297,8 +281,8 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
                 | "UnrecognizedClientException",
             ),
         ) => Some(Kind::AuthFailed),
-        (Provider::Ses, Some("ThrottlingException" | "TooManyRequestsException"))
-        | (
+        (Provider::Ses, Some(code)) if throttled(code) => Some(Kind::RateLimited),
+        (
             Provider::Gmail,
             Some("dailyLimitExceeded" | "rateLimitExceeded" | "userRateLimitExceeded"),
         ) => Some(Kind::RateLimited),
