@@ -1,0 +1,92 @@
+# Why a command cannot be added to an application's program, or a project is
+# not written by the starter. The program is the one an application builds to
+# run its commands, such as serve and migrate.
+
+[command.reserved]
+note = "The name is the command's. The commands are the program's own, listed with a comma between them."
+message = "the name `{$name}` is one of the program's own commands: {$commands}"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.commands = { kind = "text", shown = "public", holds = "name" }
+
+[command.repeated]
+note = "The name is the command's."
+message = "the program has a command `{$name}` already"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[starter.empty]
+note = "A project is what the starter writes, a crate in a directory of its own."
+message = "a project is named, and the name is empty"
+
+[starter.long]
+note = "A crate is a Rust package."
+message = "the name is {$bytes :integer useGrouping=never} bytes long, and a crate's name holds {$most :integer useGrouping=never} at most"
+arguments.bytes = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[starter.start]
+note = "The name is the one given, quoted as Rust writes a string. A crate is a Rust package."
+message = "the name {$name} does not start with one of `a` to `z`, as a crate's name does"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[starter.character]
+note = "The name is the one given, quoted as Rust writes a string. The byte is where in the name, counted from 0."
+message = "the name {$name} holds, at byte {$at :integer useGrouping=never}, something other than `a` to `z`, `0` to `9`, `-` and `_`"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[starter.reserved]
+note = "The name is the one given, quoted as Rust writes a string. cargo is Rust's build tool, and stays as it is."
+message = "the name {$name} is a word of Rust's or of cargo's, or a crate the project depends on"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[starter.unportable]
+note = "The name is the one given, quoted as Rust writes a string."
+message = "the name {$name} names no directory on every platform"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[starter.occupied]
+note = "The name is the one given, quoted as Rust writes a string. The directory is the one the project is written into."
+message = "the directory {$name} is there and holds something, and a project is written into a directory of its own"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[starter.unwritten]
+note = "A project is what the starter writes."
+message = "a file of the project is not written"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.command.what]
+note = "The program is the one an application builds to run its commands."
+message = "A command of the program cannot be added."
+
+[explained.command.means]
+note = "The program is the one an application builds to run its commands."
+message = "The program is not built, and runs no command until it is."
+
+[explained.command.reserved_todo]
+note = "An alias is another name of a command."
+message = "Name the command, and each of its aliases, otherwise than the program's own commands."
+
+[explained.command.repeated_todo]
+note = "An alias is another name of a command."
+message = "Give each command of the application's, and each of its aliases, a name of its own."
+
+[explained.starter.what]
+note = "A project is what the starter writes."
+message = "A project is not written."
+
+[explained.starter.means]
+note = "A project is what the starter writes."
+message = "Its directory holds no whole project to build."
+
+[explained.starter.occupied_todo]
+note = "The directory is the one the project is written into."
+message = "Name a directory that is not there, or empty the one that is."
+
+[explained.starter.unwritten_todo]
+note = "The program is the starter, which writes the project."
+message = "Make the directory one the program writes into, take out what it wrote, and run the command again."
+
+[explained.starter.name_todo]
+note = "A crate is a Rust package; the signs between backticks are written as they are."
+message = "Name the project as a crate and a directory are both named: `a` to `z` first, then `a` to `z`, `0` to `9`, `-` and `_`."
