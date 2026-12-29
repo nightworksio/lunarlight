@@ -37,7 +37,7 @@ test('the constants are the Rust crate’s', () => {
         PLACES: browser.PLACES,
         POLL: browser.POLL,
         PROTOCOLS: browser.PROTOCOLS,
-        REASONS: browser.REASONS.map((reason) => [reason, browser.SAYS[reason]]),
+        REASONS: browser.REASONS.map((reason) => [reason, browser.says(reason)]),
         SCALE: browser.SCALE,
         SCRIPT: browser.SCRIPT,
         SIGNATURE: browser.SIGNATURE,

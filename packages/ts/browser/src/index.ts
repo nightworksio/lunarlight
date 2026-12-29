@@ -43,7 +43,7 @@
 export { Address, MOST_URL } from './address.ts';
 export * as bidi from './bidi-frames.ts';
 export * as cdp from './cdp-frames.ts';
-export { BrowserError, REASONS, type Reason, SAYS } from './error.ts';
+export { BrowserError, REASONS, type Reason, says } from './error.ts';
 export { BYTES, DEPTH, Limits, type Message, type Node, read } from './frame.ts';
 export { type Element, type Page, SIGNATURE, SKIPPED, type Skipped } from './page.ts';
 export {
