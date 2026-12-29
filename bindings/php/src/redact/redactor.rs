@@ -110,14 +110,15 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
+    /// None: each value is handed over as the bridge's secret.
     #[php(sensitive(text))]
     pub fn taken(&self, text: BinarySlice<u8>) -> Result<Vec<Secret>, PhpException> {
         let text: &[u8] = text.into();
-        let taken: Vec<String> = bridged::typed(self.engine.taken(&String::from_utf8_lossy(text)))?;
-        Ok(taken
+        Ok(self
+            .engine
+            .taken(&String::from_utf8_lossy(text))
             .iter()
-            .map(|value| Secret::made(value.as_bytes(), None))
+            .map(|value| Secret::made(value.expose(), None))
             .collect())
     }
 
