@@ -205,7 +205,7 @@ impl Kind {
             Self::BadStep => messages::unmade_bad_step(TOTP_MOST_STEP),
             Self::BadLabel => messages::unmade_bad_label(MOST_SUBJECT_BYTES),
             Self::Crypto => messages::unmade_crypto(),
-            Self::Unrandom => messages::unmade_unrandom(),
+            Self::Unrandom => lunarlight_said::refused::unrandom().into(),
         }
     }
 }
@@ -285,7 +285,9 @@ impl Error {
     fn message(&self) -> Message<'_> {
         match &self.cause {
             Some(Cause::Crypto(error)) => messages::because_crypto(error).into_owned(),
-            Some(Cause::Random(error)) => messages::because_unrandom(error).into_owned(),
+            Some(Cause::Random(error)) => {
+                lunarlight_said::refused::unrandom_because(error).into_owned()
+            }
             None => self.reason.message(),
         }
     }

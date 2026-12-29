@@ -183,22 +183,10 @@ pub(crate) const fn unmade_crypto() -> Message<'static> {
     Message::plain("token.unmade.crypto", "the key could not sign or check the token")
 }
 
-/// A token is made of random bytes, so that nobody can guess it.
-pub(crate) const fn unmade_unrandom() -> Message<'static> {
-    Message::plain("token.unmade.unrandom", "no random bytes could be drawn")
-}
-
 /// The reason is a message of its own, which says why nothing was signed or checked.
 pub(crate) fn because_crypto(reason: &dyn Says) -> Message<'_> {
     let english = format!("the key could not sign or check the token: {reason}");
     Message::new("token.because.crypto", english)
-        .private("reason", reason.said())
-}
-
-/// The reason is a message of its own, which says why the source of the random bytes gave none.
-pub(crate) fn because_unrandom(reason: &dyn Says) -> Message<'_> {
-    let english = format!("no random bytes could be drawn: {reason}");
-    Message::new("token.because.unrandom", english)
         .private("reason", reason.said())
 }
 
@@ -332,12 +320,6 @@ pub(crate) const fn explained_crypto_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_crypto_todo() -> Sentence<'static> {
     Sentence::plain("token.explained.crypto.todo", "Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take.")
-}
-
-/// A token is made of random bytes, so that nobody can guess it.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_unrandom_what() -> Sentence<'static> {
-    Sentence::plain("token.explained.unrandom.what", "No random bytes could be drawn.")
 }
 
 /// The host is the machine or the platform the application runs on.

@@ -129,21 +129,12 @@ arguments.most = { kind = "whole", shown = "public" }
 note = "It is said where a token is made as well as where one is read."
 message = "the key could not sign or check the token"
 
-[unmade.unrandom]
-note = "A token is made of random bytes, so that nobody can guess it."
-message = "no random bytes could be drawn"
-
 # What was not made, with why the means of the host did not serve: as the crate
 # says it, and as a means that throws does.
 
 [because.crypto]
 note = "The reason is a message of its own, which says why nothing was signed or checked."
 message = "the key could not sign or check the token: {$reason}"
-arguments.reason = { kind = "message", shown = "private" }
-
-[because.unrandom]
-note = "The reason is a message of its own, which says why the source of the random bytes gave none."
-message = "no random bytes could be drawn: {$reason}"
 arguments.reason = { kind = "message", shown = "private" }
 
 [thrown.crypto]
@@ -156,11 +147,6 @@ note = "The reason is a message of its own, which says why nothing was signed or
 message = "the key could not sign or check the token: {$error}: {$reason}"
 arguments.error = { kind = "text", shown = "public", holds = "name" }
 arguments.reason = { kind = "message", shown = "private" }
-
-[thrown.unrandom]
-note = "The reason is what the source of the random bytes threw, in English."
-message = "no random bytes could be drawn: {$reason}"
-arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
 # token is refused in the same three whatever was wrong with it.
 
@@ -251,10 +237,6 @@ message = "The key could not sign or check a token here."
 [explained.crypto.todo]
 note = "A signer and a verifier are the parts of the program that sign and check; the two names are of ways to do so."
 message = "Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take."
-
-[explained.unrandom.what]
-note = "A token is made of random bytes, so that nobody can guess it."
-message = "No random bytes could be drawn."
 
 [explained.unrandom.todo]
 note = "The host is the machine or the platform the application runs on."
