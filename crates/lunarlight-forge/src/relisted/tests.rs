@@ -300,6 +300,41 @@ fn a_tree_github_answers_in_one_page_is_relisted_whole_or_cut_as_it_says() {
 }
 
 #[test]
+fn a_tree_forgejo_pages_is_relisted_to_the_page_at_which_its_pages_list_all_it_holds() {
+    let entries = |paths: &[&str]| {
+        let entries: Vec<String> = paths
+            .iter()
+            .map(|path| format!(r#"{{"path":"{path}","mode":"100644","type":"blob","sha":"1"}}"#))
+            .collect();
+        entries.join(",")
+    };
+    // Each page is `truncated` and counts the whole tree; the last is full
+    // in the second case, and no page past it is asked for in either.
+    for (total, last) in [(3, vec!["c"]), (4, vec!["c", "d"])] {
+        let tree = Api::codeberg()
+            .repository("a/b")
+            .unwrap()
+            .tree("main", None);
+        let mut relisting = tree.unwrap().relisted(vec![etag("\"1\"")]).unwrap();
+        let answers = [vec!["a", "b"], last.clone()].map(|paths| {
+            format!(
+                r#"{{"sha":"t","truncated":true,"total_count":{total},"tree":[{}]}}"#,
+                entries(&paths)
+            )
+        });
+        let [first, second] = answers;
+        let given = vec![page("\"2\"", first), page("\"3\"", second)];
+        let ran = driven(&mut relisting, &mut given.into_iter());
+        assert_eq!(ran.sent.len(), 2, "{total}");
+        let Some(Ok(Some(Relisted::Listed { listed, .. }))) = ran.came else {
+            panic!("the relisting asked past its last page: {total}");
+        };
+        assert_eq!(listed.items().len(), 2 + last.len());
+        assert!(listed.whole(), "{total}");
+    }
+}
+
+#[test]
 fn a_listing_read_again_says_how_many_it_holds_as_its_first_page_says() {
     let releases = Api::gitlab().repository("a/b").unwrap().releases();
     let body =

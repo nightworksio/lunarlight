@@ -89,6 +89,26 @@ pub(crate) enum End {
     /// The forge listed only part of it and lists no more, as GitHub cuts
     /// a tree short past its own limit.
     Cut,
+    /// The listing holds this many items, as each page of a tree Forgejo
+    /// pages says: the page at which its pages have listed that many is
+    /// the last, and the next is found as any listing's is until then, so
+    /// that no page past the last is asked for only to list nothing.
+    Holds(u64),
+}
+
+impl End {
+    /// Where a listing whose pages have listed `listed` items in all
+    /// stands after a page that ends at this: a count of what it holds is
+    /// its last page once that many are listed, and paged until then.
+    pub(crate) fn at(self, listed: usize) -> Self {
+        match self {
+            Self::Holds(total) if u64::try_from(listed).is_ok_and(|listed| listed >= total) => {
+                Self::Last
+            }
+            Self::Holds(_) => Self::Paged,
+            end => end,
+        }
+    }
 }
 
 /// How a listing's pages are read.
@@ -225,7 +245,9 @@ impl<T> Listed<T> {
 /// next is asked for by its number: on GitHub and GitLab after a full page,
 /// and on Forgejo after any page that lists anything, since Forgejo lists
 /// no more than its operator allows, which may be fewer than were asked
-/// for. A page that lists nothing ends the listing.
+/// for. A page that lists nothing ends the listing, and so does one at
+/// which the pages have listed as many as each says the listing holds, as
+/// a tree Forgejo pages says.
 pub struct List<T> {
     api: Api,
     read: Reader<T>,
@@ -625,11 +647,11 @@ impl<T> List<T> {
         end: End,
         listed: usize,
     ) -> Result<After<Next>, Error> {
-        let after = match end {
+        let after = match end.at(self.listed) {
             End::Cut => After::Unfollowed,
             End::Last => After::End,
             End::After(cursor) => After::Page(Next::After(cursor)),
-            End::Paged => match self.next(response, listed)? {
+            End::Paged | End::Holds(_) => match self.next(response, listed)? {
                 After::Page(url) => After::Page(Next::At(url)),
                 After::End => After::End,
                 After::Unfollowed => After::Unfollowed,

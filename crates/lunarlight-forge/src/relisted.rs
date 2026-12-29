@@ -50,8 +50,9 @@ struct Paged<T> {
 /// first page that changed, or was added, the pages before it, which did
 /// not change, are asked again whatever they hold, as their items are
 /// needed, and every page after it the same way, until a page that is not
-/// full on GitHub and GitLab, or one that lists nothing on Forgejo, ends
-/// the listing. The most items and pages of the API's limits bound it as
+/// full on GitHub and GitLab, or one that lists nothing on Forgejo, or the
+/// one at which the pages have listed as many as each page of a tree
+/// Forgejo pages says it holds, ends the listing. The most items and pages of the API's limits bound it as
 /// they bound any listing, and one stopped by them is not whole.
 #[derive(Debug)]
 pub struct Relisting<T> {
@@ -118,11 +119,11 @@ impl<T> Relisting<T> {
     fn onward(&mut self) -> Step<Option<Relisted<T>>> {
         let limits = self.list.limits();
         let last = self.read.last().and_then(Option::as_ref);
-        let goes_on = match last.map(|page| &page.end) {
+        let listed = self.read.iter().flatten().map(|page| page.listed).sum();
+        let goes_on = match last.map(|page| page.end.clone().at(listed)) {
             Some(End::Paged) => last.is_some_and(|page| self.list.full(page.listed)),
             _ => false,
         };
-        let listed = self.read.iter().flatten().map(|page| page.listed).sum();
         let cut =
             matches!(last.map(|page| &page.end), Some(End::Cut)) || self.list.holds_more(listed);
         let items: usize = self

@@ -21,6 +21,14 @@ fn tree(path: &str, kind: &str) -> String {
     )
 }
 
+/// The first page of a tree of two entries, which lists `path` alone, of
+/// git's `kind`: Forgejo says it is `truncated` and counts both.
+fn longer(path: &str, kind: &str) -> String {
+    format!(
+        r#"{{"sha":"t","truncated":true,"total_count":2,"tree":[{{"path":"{path}","mode":"040000","type":"{kind}","sha":"1"}}]}}"#
+    )
+}
+
 /// What a tree that lists nothing is written as.
 const NONE: &str = r#"{"sha":"t","truncated":false,"tree":[]}"#;
 
@@ -64,15 +72,9 @@ fn what_a_forge_reads_or_says_is_not_there_is_asked_for_alone() {
     }
     let page = tree("x", "tree");
     let deep = forgejo().confirmed_tree("main", Some("d")).unwrap();
-    let (sent, came) = asked(deep, &[(200, &page), (200, NONE)]);
+    let (sent, came) = asked(deep, &[(200, &page)]);
     assert_eq!(paths(came.unwrap()), Some(vec!["d/x".to_owned()]));
-    assert_eq!(
-        sent,
-        [
-            format!("{TREES}:d?recursive=true&per_page=50"),
-            format!("{TREES}:d?recursive=true&per_page=50&page=2"),
-        ]
-    );
+    assert_eq!(sent, [format!("{TREES}:d?recursive=true&per_page=50")]);
 }
 
 #[test]
@@ -80,27 +82,26 @@ fn a_tree_forgejo_does_not_read_is_nothing_where_the_directory_above_names_none(
     // Something else, and a file at its name: neither is a directory there.
     for listed in [tree("c", "tree"), tree("b", "blob"), tree("b", "commit")] {
         let flow = forgejo().confirmed_tree("main", Some("a/b")).unwrap();
-        let (sent, came) = asked(flow, &[UNREAD, (200, &listed), (200, NONE)]);
+        let (sent, came) = asked(flow, &[UNREAD, (200, &listed)]);
         assert_eq!(came.unwrap(), None, "{listed}");
         assert_eq!(
             sent,
             [
                 format!("{TREES}:a/b?recursive=true&per_page=50"),
                 format!("{TREES}:a?per_page=50"),
-                format!("{TREES}:a?per_page=50&page=2"),
             ]
         );
     }
     // The one above it is not read either, and the root names none.
     let flow = forgejo().confirmed_tree("main", Some("a/b")).unwrap();
     let listed = tree("b", "tree");
-    let (sent, came) = asked(flow, &[UNREAD, UNREAD, (200, &listed), (200, NONE)]);
+    let (sent, came) = asked(flow, &[UNREAD, UNREAD, (200, &listed)]);
     assert_eq!(came.unwrap(), None);
     assert_eq!(sent[2], format!("{TREES}?per_page=50"));
     // Three deep, each directory is asked for by its whole path.
     let flow = forgejo().confirmed_tree("main", Some("a/b/c")).unwrap();
     let listed = tree("x", "tree");
-    let (sent, came) = asked(flow, &[UNREAD, UNREAD, (200, &listed), (200, NONE)]);
+    let (sent, came) = asked(flow, &[UNREAD, UNREAD, (200, &listed)]);
     assert_eq!(came.unwrap(), None);
     assert_eq!(
         sent,
@@ -108,7 +109,6 @@ fn a_tree_forgejo_does_not_read_is_nothing_where_the_directory_above_names_none(
             format!("{TREES}:a/b/c?recursive=true&per_page=50"),
             format!("{TREES}:a/b?per_page=50"),
             format!("{TREES}:a?per_page=50"),
-            format!("{TREES}:a?per_page=50&page=2"),
         ]
     );
     // The one above it is not there, as another status says.
@@ -131,12 +131,13 @@ fn a_tree_forgejo_does_not_read_is_refused_where_a_directory_above_names_it() {
     };
     let other = (400, r#"{"message":"another refusal"}"#);
     let named = tree("b", "tree");
-    refused("a/b", &[UNREAD, (200, &named), (200, NONE)]);
+    refused("a/b", &[UNREAD, (200, &named)]);
     // On a later page of the directory above, and by the one above that.
-    let first = tree("c", "tree");
-    refused("a/b", &[UNREAD, (200, &first), (200, &named), (200, NONE)]);
+    let first = longer("c", "tree");
+    let later = r#"{"sha":"t","truncated":true,"total_count":2,"tree":[{"path":"b","mode":"040000","type":"tree","sha":"1"}]}"#;
+    refused("a/b", &[UNREAD, (200, &first), (200, later)]);
     let above = tree("a", "tree");
-    refused("a/b", &[UNREAD, other, (200, &above), (200, NONE)]);
+    refused("a/b", &[UNREAD, other, (200, &above)]);
 }
 
 #[test]
@@ -149,9 +150,12 @@ fn a_directory_above_that_is_longer_than_is_read_confirms_nothing() {
         assert_eq!(sent.len(), 2);
         came
     };
-    assert_eq!(refusal(&tree("c", "tree")).unwrap_err().status(), Some(400));
+    assert_eq!(
+        refusal(&longer("c", "tree")).unwrap_err().status(),
+        Some(400)
+    );
     // What it names is said, whatever follows it.
-    assert_eq!(refusal(&tree("d", "blob")).unwrap(), None);
+    assert_eq!(refusal(&longer("d", "blob")).unwrap(), None);
 }
 
 #[test]

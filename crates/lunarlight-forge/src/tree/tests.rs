@@ -5,7 +5,7 @@ use super::*;
 use crate::api::{Api, Limits};
 use crate::error::Kind;
 use crate::list::Listed;
-use crate::testing::{answered, first};
+use crate::testing::{answered, asked, first};
 
 fn url(flow: List<Entry>) -> String {
     first(flow).url.expose().to_string()
@@ -106,30 +106,98 @@ fn github_answers_a_tree_whole_or_cut_short_in_one_page() {
     assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
 }
 
+/// The trees on Forgejo below `d` asked two entries a page.
+const PAGED: &str =
+    "GET https://codeberg.org/api/v1/repos/a/b/git/trees/main:d?recursive=true&per_page=2";
+
+/// A page of a tree as Forgejo answers it: `truncated` wherever the whole
+/// tree, of `total` entries, is longer than a page, and a file of each
+/// path.
+fn forgejo_page(truncated: bool, total: usize, paths: &[&str]) -> String {
+    let entries: Vec<String> = paths
+        .iter()
+        .map(|path| format!(r#"{{"path":"{path}","mode":"100644","type":"blob","sha":"{path}"}}"#))
+        .collect();
+    format!(
+        r#"{{"sha":"t","truncated":{truncated},"total_count":{total},"tree":[{}]}}"#,
+        entries.join(",")
+    )
+}
+
+/// The tree below `d` on Forgejo, two entries a page, over `answers`: the
+/// requests it sent, and what it found.
+fn forgejo_tree(answers: &[(u16, &str)]) -> (Vec<String>, Result<Option<Listed<Entry>>, Error>) {
+    let forgejo = Api::codeberg()
+        .limits(Limits::default().page(2))
+        .repository("a/b")
+        .unwrap();
+    asked(forgejo.tree("main", Some("d")).unwrap(), answers)
+}
+
+/// The paths found and whether they are the whole tree.
+fn paths(came: Result<Option<Listed<Entry>>, Error>) -> (Vec<String>, bool) {
+    let (entries, whole) = found(came.unwrap());
+    (entries.into_iter().map(|entry| entry.0).collect(), whole)
+}
+
 #[test]
-fn forgejo_and_gitlab_page_a_tree() {
-    let forgejo = Api::codeberg().repository("a/b").unwrap();
-    let mut tree = forgejo.tree("main", Some("d")).unwrap();
+fn forgejo_s_tree_is_read_on_while_its_pages_have_listed_less_than_it_holds() {
+    let first = forgejo_page(true, 3, &["a", "b"]);
+    let mut tree = Api::codeberg()
+        .limits(Limits::default().page(2))
+        .repository("a/b")
+        .unwrap()
+        .tree("main", Some("d"))
+        .unwrap();
     tree.start();
-    let page = r#"{"sha":"t","truncated":true,"page":1,"total_count":1,"tree":[{"path":"x","mode":"100644","type":"blob","sha":"1"}]}"#;
-    let Step::Send(next) = tree.answer(response(200, &[], page)).unwrap() else {
+    let Step::Send(next) = tree.answer(response(200, &[], &first)).unwrap() else {
         panic!("the next page is not asked for");
     };
     assert_eq!(
-        next.url.expose().as_str(),
-        "https://codeberg.org/api/v1/repos/a/b/git/trees/main:d?recursive=true&per_page=50&page=2"
+        format!("GET {}", next.url.expose().as_str()),
+        format!("{PAGED}&page=2")
     );
-    let last = r#"{"sha":"t","truncated":false,"page":2,"total_count":1,"tree":null}"#;
-    let Step::Done(listed) = tree.answer(response(200, &[], last)).unwrap() else {
-        panic!("the listing goes on");
-    };
-    let (entries, whole) = found(listed);
-    assert_eq!(
-        entries,
-        [("d/x".to_owned(), "1".to_owned(), EntryKind::File)]
-    );
-    assert!(whole);
+    // A page that is `truncated` and counts nothing is read on as any is.
+    let uncounted = r#"{"sha":"t","truncated":true,"tree":[{"path":"a","mode":"100644","type":"blob","sha":"1"}]}"#;
+    let (sent, came) = forgejo_tree(&[(200, uncounted), (200, &forgejo_page(false, 1, &[]))]);
+    assert_eq!(sent, [PAGED.to_owned(), format!("{PAGED}&page=2")]);
+    assert_eq!(paths(came), (vec!["d/a".to_owned()], true));
+    // Pages that end before they list all it holds are not the whole tree.
+    let none = forgejo_page(false, 3, &[]);
+    let (sent, came) = forgejo_tree(&[(200, &first), (200, &none)]);
+    assert_eq!(sent.len(), 2);
+    assert!(!paths(came).1);
+}
 
+#[test]
+fn forgejo_s_tree_ends_at_the_page_at_which_its_pages_have_listed_all_it_holds() {
+    // One page that is not `truncated` is the whole tree.
+    let whole = forgejo_page(false, 1, &["a"]);
+    let (sent, came) = forgejo_tree(&[(200, &whole)]);
+    assert_eq!(sent, [PAGED]);
+    assert_eq!(paths(came), (vec!["d/a".to_owned()], true));
+    // The last of several pages is `truncated` too, and no page is asked
+    // for past it.
+    let first = forgejo_page(true, 3, &["a", "b"]);
+    let last = forgejo_page(true, 3, &["c"]);
+    let (sent, came) = forgejo_tree(&[(200, &first), (200, &last)]);
+    assert_eq!(sent, [PAGED.to_owned(), format!("{PAGED}&page=2")]);
+    let read = ["d/a", "d/b", "d/c"].map(str::to_owned).to_vec();
+    assert_eq!(paths(came), (read, true));
+}
+
+#[test]
+fn forgejo_s_full_last_page_ends_its_tree_with_no_page_asked_for_after_it() {
+    let first = forgejo_page(true, 4, &["a", "b"]);
+    let last = forgejo_page(true, 4, &["c", "d"]);
+    let (sent, came) = forgejo_tree(&[(200, &first), (200, &last)]);
+    assert_eq!(sent, [PAGED.to_owned(), format!("{PAGED}&page=2")]);
+    let read = ["d/a", "d/b", "d/c", "d/d"].map(str::to_owned).to_vec();
+    assert_eq!(paths(came), (read, true));
+}
+
+#[test]
+fn gitlab_pages_a_tree() {
     let gitlab = Api::gitlab().repository("a/b").unwrap();
     let body = r#"[{"id":"1","name":"x","type":"blob","path":"d/x","mode":"100644"},
                    {"id":"2","name":"e","type":"tree","path":"d/e","mode":"040000"}]"#;

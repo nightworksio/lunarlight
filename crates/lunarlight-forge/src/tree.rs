@@ -124,12 +124,14 @@ struct HubEntry {
     size: Option<Counted>,
 }
 
-/// A tree, as GitHub's and Forgejo's Git trees API answer it.
+/// A tree, as GitHub's and Forgejo's Git trees API answer it: Forgejo
+/// counts every entry of the whole tree on each page, and GitHub none.
 #[derive(Deserialize)]
 struct HubTree {
     tree: Option<Vec<HubEntry>>,
     #[serde(default)]
     truncated: bool,
+    total_count: Option<Counted>,
 }
 
 /// An entry, as GitLab's repository tree API answers it, its path from
@@ -163,9 +165,19 @@ const fn absent(forge: Forge) -> Option<u16> {
 /// The entries one page of `forge`'s lists of the tree at `below`.
 ///
 /// GitHub answers a tree in one page, and cuts it short past its own limit,
-/// which it says; Forgejo pages it, and says by `truncated` that there are
-/// more pages, which are read as any listing's are; GitLab pages it as
-/// any listing.
+/// which it says; GitLab pages it as any listing.
+///
+/// Forgejo pages it `per_page` entries at a time, no more than its
+/// operator's `DefaultGitTreesPerPage` whatever is asked, and gives the
+/// pages no `Link`. Its `truncated` does not say that pages remain past
+/// this one, whatever its API's description of `page` says: it is set
+/// wherever the whole tree is longer than one page, on its last page too,
+/// and each page counts every entry of the whole tree in `total_count`
+/// (`GetTreeBySHA` in `services/repository/files/tree.go` of Forgejo's
+/// source). So a page that is not `truncated` is the whole tree, and one
+/// that is ends the listing at the page at which the pages have listed
+/// that count, since the page past it lists nothing. A page that is
+/// `truncated` and counts nothing is read on as any listing is.
 fn page(forge: Forge, below: &str, body: &[u8]) -> Result<Page<Entry>, Error> {
     let from = |path: &str| match below {
         "" => path.to_owned(),
@@ -184,8 +196,10 @@ fn page(forge: Forge, below: &str, body: &[u8]) -> Result<Page<Entry>, Error> {
             let tree: HubTree = json(body)?;
             let end = match (forge, tree.truncated) {
                 (Forge::GitHub, true) => End::Cut,
-                (Forge::GitHub, false) => End::Last,
-                _ => End::Paged,
+                (_, false) => End::Last,
+                _ => tree
+                    .total_count
+                    .map_or(End::Paged, |Counted(total)| End::Holds(total)),
             };
             let read = tree
                 .tree
