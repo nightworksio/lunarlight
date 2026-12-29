@@ -492,7 +492,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
     // judged by `http`'s request, and addresses are `ip`'s. Raised for a handshake and a dial held
     // to the hosts a secret is bound to, near 130 of it; the judgement is `http`'s and `secret`'s.
-    socket: 4_400,
+    // Raised for the id and the arguments of what each refusal says.
+    socket: 4_900,
     // The parser fed in any chunks, the frame writer and the reconnect state. Raised for the id and
     // the arguments of what each refusal says.
     sse: 2_400,

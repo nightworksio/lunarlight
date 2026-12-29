@@ -2,24 +2,27 @@
 
 import { HostName, type HostNameError } from '@nightworksio/lunarlight-http';
 import { Address } from '@nightworksio/lunarlight-ip';
+import { type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 import type { Carried, Misdirected, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+
+import * as messages from './messages.ts';
 
 /** What a dial was given that no connection can be made to, by the name it has in every language. */
 export type NotADialKind = 'host' | 'port';
 
 /** What a dial was given that no connection can be made to. It holds nothing of the host. */
-export class NotADial extends Error {
+export class NotADial extends Error implements Says {
     override readonly name = 'NotADial';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What is wrong, the same in every language. */
     readonly kind: NotADialKind;
 
     /** @internal */
     constructor(kind: NotADialKind, why?: HostNameError) {
-        super(
-            kind === 'port'
-                ? 'port 0 is no port a connection is made to'
-                : `the host is neither an address nor a host name: ${String(why?.message)}`,
-        );
+        const message = why === undefined ? messages.dialPort() : messages.dialHost(messageOf(why));
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }

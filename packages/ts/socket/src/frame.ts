@@ -6,8 +6,10 @@
 // them reads as a request of its own (RFC 6455 §10.3).
 
 import { joined, lossy, textOf } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import { MESSAGE } from './handshake.ts';
+import * as messages from './messages.ts';
 
 /** The most bytes of a control frame's payload (RFC 6455 §5.5): a close, a ping and a pong carry no more. */
 export const CONTROL = 125;
@@ -153,8 +155,10 @@ const CODES: Readonly<Record<FaultKind, number>> = {
  * Why what the other side sent cannot be read, which ends the socket: it is closed with
  * {@link FrameError.code}. It holds nothing of what was sent.
  */
-export class FrameError extends Error {
+export class FrameError extends Error implements Says {
     override readonly name = 'FrameError';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** The fault's name, the same in every language. */
     readonly kind: FaultKind;
     /** The code the socket is closed with: `1002`, `1007` or `1009`. */
@@ -163,22 +167,22 @@ export class FrameError extends Error {
     readonly why: string | undefined;
 
     /** @internal */
-    constructor(kind: FaultKind, why?: string) {
-        super(said(kind, why));
+    constructor(kind: FaultKind, why?: Message) {
+        const message = messageFor(kind, why);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.code = CODES[kind];
-        this.why = why;
+        this.why = why?.english;
     }
 }
 
-/** What a fault of `kind` says, `why` with it where the protocol is broken. */
-function said(kind: FaultKind, why: string | undefined): string {
-    if (kind === 'protocol') {
-        return `the other side broke the WebSocket protocol: ${String(why)}`;
+/** What a fault of `kind` says, or `why` a frame breaks the protocol, where it does. */
+function messageFor(kind: FaultKind, why: Message | undefined): Message {
+    if (why !== undefined) {
+        return messages.faultProtocol(why);
     }
-    return kind === 'not_text'
-        ? 'the other side sent text that is not UTF-8'
-        : 'the other side sent a message longer than is taken';
+    return kind === 'not_text' ? messages.faultNotText() : messages.faultTooLong();
 }
 
 /**
@@ -193,7 +197,7 @@ function lengthBytesOf(length: number): number {
 }
 
 /** A refusal of a frame that breaks the protocol, for `why`. */
-function broke(why: string): FrameError {
+function broke(why: Message): FrameError {
     return new FrameError('protocol', why);
 }
 
@@ -426,34 +430,32 @@ export class Frames {
         const first = this.#at(0);
         const second = this.#at(1);
         if ((first & RESERVED) !== 0) {
-            return broke('a frame has a bit set that no extension agreed on');
+            return broke(messages.brokenExtended());
         }
         if (this.#fromClient && (second & MASKED) === 0) {
-            return broke('a frame from the client is not masked');
+            return broke(messages.brokenUnmasked());
         }
         if (!this.#fromClient && (second & MASKED) !== 0) {
-            return broke('a frame from the server is masked');
+            return broke(messages.brokenMasked());
         }
         const bits = first & 0x0f;
         if (bits === CONTINUATION) {
             this.#opcode = 'continuation';
-            return this.#text === undefined
-                ? broke('a frame goes on with a message that was never begun')
-                : undefined;
+            return this.#text === undefined ? broke(messages.brokenUnbegun()) : undefined;
         }
         const opcode = opcodeOf(bits);
         if (opcode === undefined) {
-            return broke("a frame's opcode is one kept for later");
+            return broke(messages.brokenOpcode());
         }
         this.#opcode = opcode;
         if (controls(opcode) && (first & FIN) === 0) {
-            return broke('a control frame is cut into fragments');
+            return broke(messages.brokenFragmented());
         }
         if (controls(opcode) && (second & 0x7f) > CONTROL) {
-            return broke('a control frame is longer than 125 bytes');
+            return broke(messages.brokenLongControl());
         }
         if (!controls(opcode) && this.#text !== undefined) {
-            return broke('a message is begun before the one going on has ended');
+            return broke(messages.brokenUnfinished());
         }
         return undefined;
     }
@@ -487,10 +489,10 @@ export class Frames {
             .subarray(2, this.#lengthy())
             .reduce((sum, byte) => sum * 0x100 + byte, 0);
         if (code === 127 && this.#at(2) >= 0x80) {
-            this.#refused(broke("a frame's length has its highest bit set"));
+            this.#refused(broke(messages.brokenHighBit()));
         }
         if (length < (code === 126 ? 126 : 0x10000)) {
-            this.#refused(broke("a frame's length is written longer than it needs"));
+            this.#refused(broke(messages.brokenLongLength()));
         }
         return length;
     }
@@ -550,12 +552,12 @@ export class Frames {
             return { kind: 'close', code: undefined };
         }
         if (payload.length === 1) {
-            this.#refused(broke("a close's code is cut short"));
+            this.#refused(broke(messages.brokenCutCode()));
         }
         const view = new DataView(payload.buffer);
         const code = view.getUint16(0);
         if (!sendable(code)) {
-            this.#refused(broke('a close carries a code that is never sent'));
+            this.#refused(broke(messages.brokenUnsentCode()));
         }
         if (textOf(payload.subarray(2)) === undefined) {
             this.#refused(new FrameError('not_text'));

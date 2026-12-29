@@ -19,6 +19,7 @@ import {
     frame,
     unmasked,
 } from '../src/index.ts';
+import { brokenMasked } from '../src/messages.ts';
 
 describe('frames', () => {
     test('a key is four bytes', () => {
@@ -66,9 +67,11 @@ describe('frames', () => {
         expect(new FrameError('not_text').message).toBe(
             'the other side sent text that is not UTF-8',
         );
-        expect(new FrameError('protocol', 'why').message).toBe(
-            'the other side broke the WebSocket protocol: why',
-        );
+        const broken = new FrameError('protocol', brokenMasked());
+        expect([broken.why, broken.message]).toEqual([
+            'a frame from the server is masked',
+            'the other side broke the WebSocket protocol: a frame from the server is masked',
+        ]);
     });
 
     test('a message as long as the default is taken, and its frames fed in pieces', () => {

@@ -1133,6 +1133,9 @@ importers:
       '@nightworksio/lunarlight-ip':
         specifier: workspace:^
         version: link:../ip
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

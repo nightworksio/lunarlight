@@ -4,31 +4,38 @@
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import { hostAndPort } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { SecretText } from '@nightworksio/lunarlight-secret';
+
+import * as messages from './messages.ts';
 
 /** Why a URL is no WebSocket's a socket can be opened to, by the name it has in every language. */
 export type NotASocketKind = 'scheme' | 'user' | 'host' | 'port' | 'target';
 
-const SAYS: Readonly<Record<NotASocketKind, string>> = {
-    scheme: 'it is no ws: or wss: URL',
-    user: 'it names a user, and a credential goes in a header',
-    host: 'its host cannot be read',
-    port: 'its port cannot be read',
-    target: 'its path or query cannot be sent as it is written',
+const SAID: Readonly<Record<NotASocketKind, () => Message>> = {
+    scheme: messages.urlScheme,
+    user: messages.urlUser,
+    host: messages.urlHost,
+    port: messages.urlPort,
+    target: messages.urlTarget,
 };
 
 /**
  * Why a URL is no WebSocket's that a socket can be opened to. It says what is wrong and never what
  * the URL says: a URL may carry a ticket, or a user and a password.
  */
-export class NotASocket extends Error {
+export class NotASocket extends Error implements Says {
     override readonly name = 'NotASocket';
+    /** What it says, in no language. */
+    readonly said: Said;
     /** What is wrong, the same in every language. */
     readonly kind: NotASocketKind;
 
     /** @internal */
     constructor(kind: NotASocketKind) {
-        super(SAYS[kind]);
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }
