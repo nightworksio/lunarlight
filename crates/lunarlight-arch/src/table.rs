@@ -568,7 +568,8 @@ pub const TABLE: Table<Layer> = Table {
     // extension is asked a dial and a handshake where its own socket opens,
     // holds no buffer a caller lends, nor the lenient reader of base64, nor
     // a spelling of base64 or hexadecimal its `crypto` and `http` do not
-    // hand on, and its problem takes texts and says no message.
+    // hand on, and its problem takes texts and says no message. No
+    // TypeScript package carries the sealed box, or a router's templates.
     passed_over: &[
         ("egress/pins", "BRIDGE"),
         ("egress/proxy", "BRIDGE"),
@@ -590,6 +591,9 @@ pub const TABLE: Table<Layer> = Table {
         ("encoding/hex/decode/lower", "PHP"),
         ("encoding/hex/encode/upper", "PHP"),
         ("problem/told", "PHP"),
+        ("crypto/box-open", "TS"),
+        ("crypto/box-public", "TS"),
+        ("crypto/box-seal", "TS"),
     ],
 };
 
