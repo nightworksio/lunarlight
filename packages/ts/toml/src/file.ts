@@ -584,7 +584,10 @@ export class Toml {
         // after the last item follows the new one, as the author ends the array's items. The spaces
         // after a `,` are read only after one, so no run of spaces is split two ways and the pattern
         // never backtracks.
-        const line = /^[ \t]*(?:(,)[ \t]*)?(?:#[^\r\n]*)?\r?\n/u.exec(text.slice(end));
+        // Sticky, from `end`, so the rest of the file is not copied to be read.
+        const after = /[ \t]*(?:(,)[ \t]*)?(?:#[^\r\n]*)?\r?\n/uy;
+        after.lastIndex = end;
+        const line = after.exec(text);
         if (line !== null) {
             const comma = line[1] === ',';
             const next = end + line[0].length;
