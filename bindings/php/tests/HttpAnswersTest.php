@@ -35,6 +35,7 @@ use Lunarlight\Http\UnansweredKind;
 use Lunarlight\Http\Untaken;
 use Lunarlight\Http\Validators;
 use Lunarlight\Http\WrittenLink;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Each;
 use Lunarlight\Tests\Support\Sending;
@@ -431,6 +432,70 @@ final class HttpAnswersTest extends TestCase
         self::assertSame([null, 'tok-3141', 'tok-3141', 'tok-2718'], $sent);
         $session->forget();
         self::assertFalse($session->isOpen());
+    }
+
+    public function testASessionsTokenGoesToItsHostsAndARequestElsewhereIsRefusedLoudly(): void
+    {
+        $answers = [new Response(200, Headers::received([['X-Auth-Token', 'tok-1']])), new Response(200)];
+        $sent = [];
+        $send = static function (Request $request) use (&$answers, &$sent): Response {
+            $sent[] = [$request->url()->expose(), $request->headers()->get('X-Auth-Token')?->expose()];
+
+            return array_shift($answers) ?? new Response(500);
+        };
+        $session = Session::signingIn(
+            new Jar(),
+            new Request(Method::Post, 'https://api.example/login'),
+            'X-Auth-Token',
+        );
+
+        try {
+            $session->run(new Each(['https://api.example/a', 'https://elsewhere.example/b']), $send);
+            self::fail('a token is sent to a host it is not bound to');
+        } catch (HttpError $refused) {
+            self::assertSame(UnansweredKind::Unsendable, $refused->unanswered);
+        }
+        self::assertSame(
+            [['https://api.example/login', null], ['https://api.example/a', 'tok-1']],
+            $sent,
+        );
+
+        $answers = [new Response(200, Headers::received([['X-Auth-Token', 'tok-2']])), new Response(200)];
+        $sent = [];
+        $named = Session::signingIn(
+            new Jar(),
+            new Request(Method::Post, 'https://login.example/'),
+            'X-Auth-Token',
+            null,
+            new Bound(['uploads.example']),
+        );
+        self::assertSame([200], $named->run(new Each(['https://uploads.example/b']), $send));
+        self::assertSame(
+            [['https://login.example/', null], ['https://uploads.example/b', 'tok-2']],
+            $sent,
+        );
+    }
+
+    public function testAHandedSessionIsTakenFromTheHostThatHandedItAlone(): void
+    {
+        $answers = [new Response(409, Headers::received([['X-Session-Id', 'id-1']])), new Response(200)];
+        $send = static function () use (&$answers): Response {
+            return array_shift($answers) ?? new Response(500);
+        };
+        $session = Session::handed(new Jar(), 'X-Session-Id');
+
+        self::assertSame([200], $session->run(new Each(['https://rpc.example/a']), $send));
+        $session->forget();
+        // Another host's refusal hands nothing: it is the flow's.
+        $answers = [new Response(409, Headers::received([['X-Session-Id', 'id-2']]))];
+        self::assertSame([409], $session->run(new Each(['https://other.example/a']), $send));
+        self::assertFalse($session->isOpen());
+        self::assertSame([], $answers);
+
+        $named = Session::handed(new Jar(), 'X-Session-Id', null, new Bound(['rpc.example', 'rpc2.example']));
+        $answers = [new Response(409, Headers::received([['X-Session-Id', 'id-3']])), new Response(200)];
+        self::assertSame([200], $named->run(new Each(['https://rpc2.example/a']), $send));
+        self::assertTrue($named->isOpen());
     }
 
     public function testASessionSignedInToIsRefusedWithTheStatusOfItsSignIn(): void

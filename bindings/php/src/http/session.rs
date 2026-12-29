@@ -5,6 +5,10 @@
 //! it rides in is held as a secret; a dump shows how it is opened and
 //! carried and whether it is open, and nothing it holds. Its jar is told
 //! the time by the jar's own clock before each step of a flow.
+//!
+//! A token it rides in is bound to the host it was read from, or to the
+//! hosts a `Bound` names, so a flow that asks for another host is refused
+//! as unsendable rather than sent with it.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -19,6 +23,7 @@ use lunarlight_http::jar::Jar as Kept;
 use super::flow::{self, Asked, Flow};
 use super::jar::{Told, tell};
 use super::{Jar, Request, held, status_of};
+use crate::secret::Bound;
 use crate::thrown::made_by_factories;
 
 /// A session, opened by signing in, a `POST` whose answer sets it, or
@@ -68,7 +73,9 @@ impl Session {
     /// `jar`, which keeps its cookies from then on; carried in cookies, or
     /// in the header `carriedIn`, which the answer that signs in names it
     /// in, and ended by an answer of `refusedWith`, 401 where it is left
-    /// out.
+    /// out. A token in `carried_in` goes to the host of `sign_in` alone, or
+    /// to those of `hosts` where it is given, for a service that answers at
+    /// several.
     ///
     /// # Errors
     ///
@@ -80,6 +87,7 @@ impl Session {
         signIn: &Request,
         carriedIn: Option<&str>,
         refusedWith: Option<i64>,
+        hosts: Option<&Bound>,
     ) -> Result<Self, PhpException> {
         let signIn = held(signIn.0.as_ref())?.clone();
         let refused = refusedWith.map(status_of).transpose()?;
@@ -90,7 +98,11 @@ impl Session {
                 Some(header) => session.carried_in(header),
                 None => session,
             };
-            session.refused_with(refused)
+            let session = session.refused_with(refused);
+            match hosts {
+                Some(hosts) => session.for_hosts(hosts.0.clone()),
+                None => session,
+            }
         })?;
         Ok(Self(Some(Opened {
             session,
@@ -103,16 +115,27 @@ impl Session {
 
     /// A session handed over in the header `header` of the answer that
     /// refuses a request, by the status `refusedWith`, 409 where it is left
-    /// out, and carried back in that header, over `jar`.
+    /// out, and carried back in that header, over `jar`. It is taken from,
+    /// and carried to, the host that first handed it alone, or those of
+    /// `hosts` where it is given.
     ///
     /// # Errors
     ///
     /// As `signingIn()`.
-    pub fn handed(jar: &Jar, header: &str, refusedWith: Option<i64>) -> Result<Self, PhpException> {
+    pub fn handed(
+        jar: &Jar,
+        header: &str,
+        refusedWith: Option<i64>,
+        hosts: Option<&Bound>,
+    ) -> Result<Self, PhpException> {
         let refused = refusedWith.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::HANDED);
         let (session, clock) = jar.opened(|jar: Kept<Told>| {
-            lunarlight_http::Session::handed(jar, header).refused_with(refused)
+            let session = lunarlight_http::Session::handed(jar, header).refused_with(refused);
+            match hosts {
+                Some(hosts) => session.for_hosts(hosts.0.clone()),
+                None => session,
+            }
         })?;
         Ok(Self(Some(Opened {
             session,
