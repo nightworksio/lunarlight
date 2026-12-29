@@ -5,7 +5,7 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isDigit, lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 
 /**
@@ -67,7 +67,6 @@ const WHOLE_DIGITS = 12;
 /** The most digits of a decimal after its point. */
 const FRACTION_DIGITS = 3;
 
-const isDigit = (byte: number): boolean => byte >= 0x30 && byte <= 0x39;
 const isLower = (byte: number): boolean => byte >= 0x61 && byte <= 0x7a;
 const isAlpha = (byte: number): boolean => isLower(byte | 0x20);
 const keyStart = (byte: number): boolean => isLower(byte) || byte === 0x2a;
@@ -224,7 +223,7 @@ class Reader {
 
     #bare(): Bare {
         const byte = this.#peek();
-        if (byte === 0x2d || (byte !== undefined && isDigit(byte))) {
+        if (byte === 0x2d || isDigit(byte)) {
             return this.#number();
         }
         if (byte === 0x22) {
@@ -252,8 +251,7 @@ class Reader {
     /** An integer or a decimal. */
     #number(): Bare {
         const negative = this.eat(0x2d);
-        const first = this.#peek();
-        if (first === undefined || !isDigit(first)) {
+        if (!isDigit(this.#peek())) {
             throw this.#malformed();
         }
         const whole = this.#takeWhile(isDigit);
