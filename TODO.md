@@ -185,9 +185,11 @@ another language asks.
       it is named `lunarlight-check` and versioned `check-vX` with the
       releases, and it is built from what Q14 proves on Lunarlight first.
       Every tier is a subcommand, and the GitHub, Forgejo and GitLab
-      wrappers and the presets are in the tree. Left: the first
-      `check-vX` tag, which publishes the command with its pins packed
-      inside it, and that release's version and SHA-256 in both wrappers.
+      wrappers and the presets are in the tree. Left: the leak gate over
+      a project's cassettes, a tier that waits for the owner's choice of
+      the secrets it looks for; the first `check-vX` tag, which publishes
+      the command with its pins packed inside it, and that release's
+      version and SHA-256 in both wrappers.
 
 ---
 
