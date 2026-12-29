@@ -8,7 +8,9 @@
 //! name. A secret is bytes, as a key that is no text is; its name, which
 //! is shown wherever its value would be, is text. A call that takes
 //! secrets is lent a list of handles, and its JSON names each by its
-//! place in the list.
+//! place in the list. A call that answers credentials it made hands them
+//! over the same way, as handles: one alone, or a
+//! [`LunarlightSecretList`] the host takes each from by its place.
 //!
 //! The hosts a secret is bound to are no secret, and are read as text: a
 //! host whose secrets hold their own binding asks what a list of hosts
@@ -29,6 +31,11 @@ use crate::abi::{
 /// A secret's value, with the name its configuration gives it where it has
 /// one.
 pub struct LunarlightSecret(pub(crate) Secret);
+
+/// Secrets the library answered, in their order: what a redactor takes
+/// out of a text, or a value's spellings. The host takes each as a handle
+/// of its own with [`lunarlight_secret_list_secret`], and frees the list.
+pub struct LunarlightSecretList(pub(crate) Vec<Secret>);
 
 /// Secrets a call is lent, in the order its JSON names them by their
 /// places, the first being 0: `len` handles at `ptr`, each one the library
@@ -259,4 +266,50 @@ pub unsafe extern "C" fn lunarlight_secret_host(
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_secret_free(secret: Option<Box<LunarlightSecret>>) {
     drop(secret);
+}
+
+/// How many secrets the list holds.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_list_len(
+    list: Option<&LunarlightSecretList>,
+    out: Option<&mut MaybeUninit<usize>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        Ok(told(out, held(list, "the list")?.0.len()))
+    })
+}
+
+/// The secret the list holds at `place`, the first being 0, as a handle of
+/// the host's own, which it frees.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_list_secret(
+    list: Option<&LunarlightSecretList>,
+    place: usize,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = self::place(out)?;
+        let list = held(list, "the list")?;
+        let secret = list.0.get(place).ok_or_else(|| nowhere(place))?;
+        Ok(handed(out, LunarlightSecret(secret.clone())))
+    })
+}
+
+/// That a list holds no secret at `place`.
+#[cold]
+fn nowhere(place: usize) -> lunarlight_bridge::Failure {
+    lunarlight_bridge::Failure::new(
+        lunarlight_bridge::Failure::REQUEST,
+        format_args!("the list holds no secret at {place}"),
+    )
+}
+
+/// Frees `list` and each secret it holds, writing 0 over each value. A
+/// null `list` is nothing to free.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_list_free(list: Option<Box<LunarlightSecretList>>) {
+    drop(list);
 }

@@ -117,7 +117,8 @@ fn a_task_refuses_a_null_and_frees_one() {
 fn a_secret_refuses_a_null_and_frees_one() {
     use lunarlight_c::secret::{
         lunarlight_secret_bound, lunarlight_secret_bound_to, lunarlight_secret_expose,
-        lunarlight_secret_free, lunarlight_secret_name, lunarlight_secret_new,
+        lunarlight_secret_free, lunarlight_secret_list_free, lunarlight_secret_list_len,
+        lunarlight_secret_list_secret, lunarlight_secret_name, lunarlight_secret_new,
         lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
     };
 
@@ -165,7 +166,16 @@ fn a_secret_refuses_a_null_and_frees_one() {
     unheld("the other secret", |out, failure| {
         lunarlight_secret_same(secret.0.lent(), None, out, failure)
     });
+    unplaced(|failure| lunarlight_secret_list_len(None, None, failure));
+    unplaced(|failure| lunarlight_secret_list_secret(None, 0, None, failure));
+    unheld("the list", |out, failure| {
+        lunarlight_secret_list_len(None, out, failure)
+    });
+    unheld("the list", |out, failure| {
+        lunarlight_secret_list_secret(None, 0, out, failure)
+    });
     lunarlight_secret_free(None);
+    lunarlight_secret_list_free(None);
 }
 
 #[cfg(feature = "statement")]
