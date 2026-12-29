@@ -6,7 +6,7 @@
 // are one, as are those of two runs that the clocks bring together, where the minutes between them
 // are skipped.
 
-import { byteLength, cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { days, weekday } from '@nightworksio/lunarlight-calendar';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
@@ -175,7 +175,7 @@ export class Part {
      * @throws {ScheduleError} why it is no part.
      */
     static parse(text: string): Part {
-        if (byteLength(text) > MOST_BYTES) {
+        if (longerThan(text, MOST_BYTES)) {
             throw new ScheduleError('too_long');
         }
         const part = trimmed(text, ' \t');
@@ -272,7 +272,7 @@ export class Weekly {
      * says, and `too_long` past {@link MOST_BYTES}.
      */
     static parse(text: string, zone: string): Weekly {
-        if (byteLength(text) > MOST_BYTES) {
+        if (longerThan(text, MOST_BYTES)) {
             throw new ScheduleError('too_long');
         }
         return Weekly.of(

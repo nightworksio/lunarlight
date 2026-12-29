@@ -1,7 +1,7 @@
 // A five-field cron expression, or one of the four shortcuts that stand for one, and the
 // wall-clock minutes it names.
 
-import { byteLength, cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
@@ -40,7 +40,7 @@ export class Cron {
      * @throws {ScheduleError} why it is no schedule.
      */
     static parse(text: string): Cron {
-        if (byteLength(text) > MOST_BYTES) {
+        if (longerThan(text, MOST_BYTES)) {
             throw new ScheduleError('too_long');
         }
         let written = trimmed(text, ' \t');
