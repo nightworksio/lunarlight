@@ -1,0 +1,30 @@
+{
+  "component": "exposition",
+  "case": "write/refused/empty-label",
+  "input": {
+    "format": "open_metrics",
+    "utf8": true,
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "",
+                "b"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "empty_label",
+    "family": 0
+  }
+}

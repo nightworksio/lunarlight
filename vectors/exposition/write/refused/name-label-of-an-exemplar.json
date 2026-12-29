@@ -1,0 +1,33 @@
+{
+  "component": "exposition",
+  "case": "write/refused/name-label-of-an-exemplar",
+  "input": {
+    "format": "open_metrics",
+    "families": [
+      {
+        "name": "a",
+        "type": "counter",
+        "samples": [
+          {
+            "part": "_total",
+            "labels": [],
+            "value": 1,
+            "exemplar": {
+              "labels": [
+                [
+                  "__name__",
+                  "b"
+                ]
+              ],
+              "value": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "name_label",
+    "family": 0
+  }
+}

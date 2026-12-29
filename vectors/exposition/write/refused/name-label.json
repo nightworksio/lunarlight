@@ -1,0 +1,29 @@
+{
+  "component": "exposition",
+  "case": "write/refused/name-label",
+  "input": {
+    "format": "text",
+    "families": [
+      {
+        "name": "a",
+        "type": "gauge",
+        "samples": [
+          {
+            "part": "",
+            "labels": [
+              [
+                "__name__",
+                "b"
+              ]
+            ],
+            "value": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "name_label",
+    "family": 0
+  }
+}
