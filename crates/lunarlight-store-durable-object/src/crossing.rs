@@ -164,8 +164,11 @@ pub(crate) fn replied(
                 Answers::Changes => {
                     let changed = member(&answer, "changed").as_f64();
                     let changed = changed.and_then(|changed| integer(changed, 0, "").ok());
+                    // SQLite counts no fewer than none, so a count below is
+                    // no count.
+                    let changed = changed.and_then(|changed| u64::try_from(changed).ok());
                     let changed = changed.ok_or_else(|| StoreError::unavailable(NO_ANSWER))?;
-                    Ok(Answer::changed(changed.unsigned_abs()))
+                    Ok(Answer::changed(changed))
                 }
             });
     answered.collect()
