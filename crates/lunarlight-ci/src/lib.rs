@@ -37,7 +37,7 @@
 //!   ([`inert_json_within`]).
 //! - [`Inline`] and [`Summary`]: text quoted in a step's summary that is no
 //!   Markdown, and a summary that keeps within the size a runner takes
-//!   ([`STEP_SUMMARY`]), saying what it left out.
+//!   ([`MOST_STEP_SUMMARY_BYTES`]), saying what it left out.
 //! - [`id_token`], the run's own OIDC ID token from what its CI hands the
 //!   job: held in a variable on GitLab CI, which a job's `id_tokens`
 //!   names, on `CircleCI` and on Bitbucket Pipelines, or the [`Asking`]
@@ -104,7 +104,7 @@ pub use id_token::{
 };
 pub use job::{Ci, Job, MOST_EVENT_BYTES, PullRequest, Unset, Variables, WorkflowRef};
 pub use log::{LogLine, continuing, inert, inert_json, inert_json_within};
-pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};
+pub use summary::{Inline, LeftOut, MOST_STEP_SUMMARY_BYTES, Summary};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why an

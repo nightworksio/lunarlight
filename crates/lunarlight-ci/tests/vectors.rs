@@ -249,7 +249,7 @@ mod runner {
             .collect();
         let within = input["within"]
             .as_u64()
-            .map_or(lunarlight_ci::STEP_SUMMARY, |within| {
+            .map_or(lunarlight_ci::MOST_STEP_SUMMARY_BYTES, |within| {
                 usize::try_from(within).unwrap()
             });
         let template = text(input, "left_out");

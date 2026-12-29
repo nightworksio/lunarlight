@@ -65,7 +65,7 @@ pub const CACHE_MODE: &str = "ACTIONS_CACHE_MODE";
 
 /// The most bytes of an answer of the service that are read: a listing of
 /// a run's artifacts is the longest, and a run has a few hundred at most.
-pub const MOST_ANSWER_BYTES: usize = 1 << 20;
+pub const MOST_RESULTS_ANSWER_BYTES: usize = 1 << 20;
 
 /// The cache service's methods, below the service's origin.
 const CACHE: &str = "/twirp/github.actions.results.api.v1.CacheService/";
@@ -269,7 +269,7 @@ impl Results {
         Request::new(Method::Post, SecretText::plain(url))
             .json(body.to_string())
             .bearer(&self.token)
-            .at_most(MOST_ANSWER_BYTES)
+            .at_most(MOST_RESULTS_ANSWER_BYTES)
     }
 }
 
@@ -634,7 +634,7 @@ fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
     // the later and other readers the first.
     let unanswered = || ResultsError::new(ResultsKind::Unanswered);
     let text = std::str::from_utf8(body).map_err(|_| unanswered())?;
-    let within = lunarlight_json::Limits::new().bytes(MOST_ANSWER_BYTES);
+    let within = lunarlight_json::Limits::new().bytes(MOST_RESULTS_ANSWER_BYTES);
     match strict::unique(text, within, Mark::Refused) {
         Ok(Value::Object(answer)) => Ok(answer),
         _ => Err(unanswered()),
