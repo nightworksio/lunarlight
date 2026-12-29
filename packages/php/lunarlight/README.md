@@ -13,8 +13,9 @@ composer require nightworksio/lunarlight
 
 ## What it declares
 
-`stubs/` holds a file for each component the extension carries:
-`secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`,
+`stubs/` holds a file for each component the extension carries.
+
+They are `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`, `ip`,
 `units`, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
 `json`, `csv`, `problem`, `sse`, `yaml`, `schedule`, `codegen`,
 `crypto`, `crawl`, `jsonld`, `trace`, `http`, `ident`, `merge`, `prose`,

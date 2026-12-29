@@ -93,8 +93,10 @@ discovered, so requiring the package changes no log on its own.
 `schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`,
 `trace`, `ip`, `glob`, `units`, `named`, `shown`, `backoff`, `socket`,
 `merge`, `prose`, `cloudevents`, `cassette`, `doctor`, `codeowners`,
-`ical`, `config`, `ci`, `token` and `egress`. Each [component
-page](../components/README.md) shows its PHP beside its Rust.
+`ical`, `config`, `ci`, `token` and `egress`.
+
+Each [component page](../components/README.md) shows its PHP beside its
+Rust.
 
 - [packages/php/lunarlight](../../packages/php/lunarlight/README.md): the
   stubs, the adapters and PHPStan.
