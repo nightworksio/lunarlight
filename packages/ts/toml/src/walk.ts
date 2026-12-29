@@ -1,6 +1,8 @@
 // Where a path leads in a TOML file's structure, what a node holds and is called, and which
 // characters go with it when it is taken out, as the Rust crate's document walks it.
 
+import { isWhole } from '@nightworksio/lunarlight-bytes';
+
 import { unescaped } from './place.ts';
 import {
     MOST_DEPTH,
@@ -85,7 +87,7 @@ export class Document {
                 }
                 at = child;
             } else {
-                const index = /^(?:0|[1-9]\d*)$/u.test(step);
+                const index = isWhole(step);
                 const item = index ? held.items[Number(step)] : undefined;
                 if (item === undefined) {
                     const array = held.shape === 'array' || held.shape === 'tables';
