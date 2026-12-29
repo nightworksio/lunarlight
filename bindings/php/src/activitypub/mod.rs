@@ -28,6 +28,7 @@ mod webfinger;
 use ext_php_rs::builders::ModuleBuilder;
 
 use crate::cases;
+use crate::identity::Classes;
 
 pub(crate) use actor::{Actor, ActorKey, Claimed, Key, Owned};
 pub(crate) use document::{Activity, ActivityObject, Document, Media};
@@ -44,33 +45,33 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Reason>()
         .enumeration::<OutcomeKind>()
-        .class::<ActivityPubError>()
-        .class::<Ids>()
-        .class::<Limits>()
-        .class::<Rules>()
-        .class::<Media>()
-        .class::<Document>()
-        .class::<ActorKey>()
-        .class::<Actor>()
-        .class::<Owned>()
-        .class::<Claimed>()
-        .class::<Key>()
-        .class::<ActivityObject>()
-        .class::<Activity>()
-        .class::<Inbox>()
-        .class::<Signed>()
-        .class::<Verified>()
-        .class::<Outcome>()
-        .class::<Outbox>()
-        .class::<Account>()
-        .class::<Resource>()
-        .class::<Asked>()
-        .class::<Link>()
-        .class::<Jrd>()
-        .class::<Located>()
-        .class::<Software>()
-        .class::<Usage>()
-        .class::<NodeInfo>()
+        .identity_class::<ActivityPubError>()
+        .identity_class::<Ids>()
+        .identity_class::<Limits>()
+        .identity_class::<Rules>()
+        .identity_class::<Media>()
+        .identity_class::<Document>()
+        .identity_class::<ActorKey>()
+        .identity_class::<Actor>()
+        .identity_class::<Owned>()
+        .identity_class::<Claimed>()
+        .identity_class::<Key>()
+        .identity_class::<ActivityObject>()
+        .identity_class::<Activity>()
+        .identity_class::<Inbox>()
+        .identity_class::<Signed>()
+        .identity_class::<Verified>()
+        .identity_class::<Outcome>()
+        .identity_class::<Outbox>()
+        .identity_class::<Account>()
+        .identity_class::<Resource>()
+        .identity_class::<Asked>()
+        .identity_class::<Link>()
+        .identity_class::<Jrd>()
+        .identity_class::<Located>()
+        .identity_class::<Software>()
+        .identity_class::<Usage>()
+        .identity_class::<NodeInfo>()
 }
 
 /// Registers `Context`, a case of which is the default of a parameter, as

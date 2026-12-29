@@ -14,6 +14,8 @@ mod sitemap;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{Reason, SitemapError, WriteError, WriteReason};
 pub(crate) use limits::Limits;
 pub(crate) use robots::{Agent, Availability, By, Grouping, Robots, Rule, Verdict};
@@ -27,13 +29,13 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<By>()
         .enumeration::<Reason>()
         .enumeration::<WriteReason>()
-        .class::<SitemapError>()
-        .class::<WriteError>()
-        .class::<Limits>()
-        .class::<Rule>()
-        .class::<Verdict>()
-        .class::<Agent>()
-        .class::<Robots>()
-        .class::<Entry>()
-        .class::<Sitemap>()
+        .identity_class::<SitemapError>()
+        .identity_class::<WriteError>()
+        .identity_class::<Limits>()
+        .identity_class::<Rule>()
+        .identity_class::<Verdict>()
+        .identity_class::<Agent>()
+        .identity_class::<Robots>()
+        .identity_class::<Entry>()
+        .identity_class::<Sitemap>()
 }

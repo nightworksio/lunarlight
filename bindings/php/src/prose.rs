@@ -14,11 +14,12 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_prose::{Kind, READ, Thresholds, kind};
 
+use crate::identity::Classes;
 use crate::number::held;
 
 /// The class of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Prose>()
+    module.identity_class::<Prose>()
 }
 
 /// The most bytes a character that starts among the bytes the crate reads

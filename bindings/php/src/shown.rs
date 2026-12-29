@@ -17,11 +17,12 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_shown::{ShownBytes, ShownLines, is_format, is_invisible};
 
+use crate::identity::Classes;
 use crate::number::{count, whole};
 
 /// The class of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Shown>()
+    module.identity_class::<Shown>()
 }
 
 /// Text from elsewhere, written so that a terminal or a log shows what it

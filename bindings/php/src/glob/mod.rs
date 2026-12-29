@@ -14,6 +14,8 @@ mod pattern;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use captures::{Candidate, Capture, Captures, Wildcard};
 pub(crate) use error::{GlobError, Reason};
 pub(crate) use options::{Limits, Options};
@@ -23,11 +25,11 @@ pub(crate) use pattern::Glob;
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Wildcard>()
-        .class::<GlobError>()
-        .class::<Limits>()
-        .class::<Options>()
-        .class::<Glob>()
-        .class::<Captures>()
-        .class::<Capture>()
-        .class::<Candidate>()
+        .identity_class::<GlobError>()
+        .identity_class::<Limits>()
+        .identity_class::<Options>()
+        .identity_class::<Glob>()
+        .identity_class::<Captures>()
+        .identity_class::<Capture>()
+        .identity_class::<Candidate>()
 }

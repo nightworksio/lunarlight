@@ -27,6 +27,7 @@ pub(crate) use fault::{Direction, Fault};
 pub(crate) use spelling::startup;
 pub(crate) use tag_error::TagError;
 
+use crate::identity::Classes;
 use crate::{bridged, failure};
 
 /// The classes of the component.
@@ -34,11 +35,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Fault>()
         .enumeration::<Direction>()
-        .class::<TagError>()
-        .class::<Tag>()
-        .class::<Range>()
-        .class::<Languages>()
-        .class::<AcceptLanguage>()
+        .identity_class::<TagError>()
+        .identity_class::<Tag>()
+        .identity_class::<Range>()
+        .identity_class::<Languages>()
+        .identity_class::<AcceptLanguage>()
 }
 
 /// The `TagError` for `failure`, with the part of the tag it names where

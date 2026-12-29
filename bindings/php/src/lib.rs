@@ -31,6 +31,9 @@
 //! the extension's panic hook writes nothing of it; a panic not the
 //! extension's it hands to the hook before it (`fault`).
 //!
+//! Two objects of the extension are equal only where they are one object,
+//! since what their properties show is not all they hold (`identity`).
+//!
 //! This is the one crate of the workspace that may hold `unsafe` (SPEC 2.1,
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
@@ -188,6 +191,54 @@ mod http;
 mod ical;
 #[cfg(feature = "ident")]
 mod ident;
+#[cfg(any(
+    feature = "activitypub",
+    feature = "backoff",
+    feature = "cassette",
+    feature = "cbor",
+    feature = "ci",
+    feature = "clock",
+    feature = "cloudevents",
+    feature = "codegen",
+    feature = "codeowners",
+    feature = "config",
+    feature = "crawl",
+    feature = "crypto",
+    feature = "csv",
+    feature = "doctor",
+    feature = "egress",
+    feature = "gateway",
+    feature = "glob",
+    feature = "http",
+    feature = "ical",
+    feature = "ident",
+    feature = "ip",
+    feature = "json",
+    feature = "jsonld",
+    feature = "locale",
+    feature = "mail",
+    feature = "merge",
+    feature = "messageformat",
+    feature = "named",
+    feature = "oauth",
+    feature = "problem",
+    feature = "prose",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "shown",
+    feature = "socket",
+    feature = "sse",
+    feature = "statement",
+    feature = "token",
+    feature = "toml",
+    feature = "trace",
+    feature = "units",
+    feature = "webhook",
+    feature = "webpush",
+    feature = "yaml"
+))]
+mod identity;
 #[cfg(any(feature = "messageformat", feature = "secret", feature = "webhook"))]
 mod interface;
 #[cfg(feature = "ip")]

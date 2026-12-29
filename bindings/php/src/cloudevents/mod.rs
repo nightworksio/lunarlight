@@ -23,17 +23,18 @@ pub(crate) use limits::Limits;
 pub(crate) use message::{Message, Received};
 
 use crate::cases;
+use crate::identity::Classes;
 
 /// The classes of the component. Its enums are registered when PHP starts
 /// the extension, as `startup` says.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<CloudEventError>()
-        .class::<Limits>()
-        .class::<Data>()
-        .class::<Event>()
-        .class::<Message>()
-        .class::<Received>()
+        .identity_class::<CloudEventError>()
+        .identity_class::<Limits>()
+        .identity_class::<Data>()
+        .identity_class::<Event>()
+        .identity_class::<Message>()
+        .identity_class::<Received>()
 }
 
 /// Registers the component's enums, whose cases are named as every

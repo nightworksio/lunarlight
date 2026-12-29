@@ -24,6 +24,7 @@ pub(crate) use error::{Reason, YamlError};
 pub(crate) use node::{Document, Key, Mapping, Node, Sequence};
 pub(crate) use options::{Limits, MergeKeys, Options, Quoting};
 
+use crate::identity::Classes;
 use crate::thrown::made_by_factories;
 
 /// How a text value is written, by the word every language spells it
@@ -135,14 +136,14 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Style>()
         .enumeration::<MergeKeys>()
         .enumeration::<Quoting>()
-        .class::<YamlError>()
-        .class::<Limits>()
-        .class::<Options>()
-        .class::<Document>()
-        .class::<Node>()
-        .class::<Sequence>()
-        .class::<Mapping>()
-        .class::<Key>()
-        .class::<Yaml>()
-        .class::<Edit>()
+        .identity_class::<YamlError>()
+        .identity_class::<Limits>()
+        .identity_class::<Options>()
+        .identity_class::<Document>()
+        .identity_class::<Node>()
+        .identity_class::<Sequence>()
+        .identity_class::<Mapping>()
+        .identity_class::<Key>()
+        .identity_class::<Yaml>()
+        .identity_class::<Edit>()
 }

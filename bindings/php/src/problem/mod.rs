@@ -30,6 +30,8 @@ mod retry;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use beside::{Came, Remedy, State, Step};
 pub(crate) use code::Code;
 pub(crate) use raised::{Problem, Repeated};
@@ -131,10 +133,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Severity>()
         .enumeration::<State>()
         .enumeration::<Came>()
-        .class::<Code>()
-        .class::<Remedy>()
-        .class::<Step>()
-        .class::<Problem>()
-        .class::<Repeated>()
-        .class::<Retry>()
+        .identity_class::<Code>()
+        .identity_class::<Remedy>()
+        .identity_class::<Step>()
+        .identity_class::<Problem>()
+        .identity_class::<Repeated>()
+        .identity_class::<Retry>()
 }

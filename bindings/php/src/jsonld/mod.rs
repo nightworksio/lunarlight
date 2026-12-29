@@ -21,6 +21,8 @@ mod stop;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use duration::{Duration, DurationError, DurationReason};
 pub(crate) use limits::Limits;
 pub(crate) use node::Node;
@@ -33,14 +35,14 @@ pub(crate) use stop::Stop;
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<DurationReason>()
-        .class::<DurationError>()
-        .class::<Limits>()
-        .class::<Options>()
-        .class::<Block>()
-        .class::<Stop>()
-        .class::<Skipped>()
-        .class::<Node>()
-        .class::<Page>()
-        .class::<Duration>()
-        .class::<Script>()
+        .identity_class::<DurationError>()
+        .identity_class::<Limits>()
+        .identity_class::<Options>()
+        .identity_class::<Block>()
+        .identity_class::<Stop>()
+        .identity_class::<Skipped>()
+        .identity_class::<Node>()
+        .identity_class::<Page>()
+        .identity_class::<Duration>()
+        .identity_class::<Script>()
 }

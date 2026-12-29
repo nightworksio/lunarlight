@@ -10,7 +10,8 @@ use ext_php_rs::prelude::*;
 /// The extension as PHP loads it: its name, which `extension_loaded()`
 /// answers to, the versions it registers when it starts, the thread it
 /// marks as each request starts, for the panic hook to read, and the
-/// classes of every component it was built with.
+/// classes of every component it was built with, each registered through
+/// `identity`, whose objects are equal to themselves alone.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = module
@@ -123,9 +124,9 @@ pub(crate) const SUCCESS: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_SUCCESS;
 pub(crate) const FAILURE: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_FAILURE;
 
 /// What the extension does when PHP starts it: sets the hooks that tell a
-/// panic as a fault, registers the
-/// interfaces an application implements and the enums whose cases have
-/// methods, then each component's version.
+/// panic as a fault, gives every class the handler that compares its objects
+/// by identity, registers the interfaces an application implements and the
+/// enums whose cases have methods, then each component's version.
 ///
 /// PHP refuses a class only for a name in use, and then the module does not
 /// start; nor does it where starting it panicked, which no step does on

@@ -17,6 +17,7 @@ use ext_php_rs::prelude::*;
 use lunarlight_merge::ConflictKind;
 
 use crate::failure;
+use crate::identity::Classes;
 
 pub(crate) use error::{MergeError, Reason};
 pub(crate) use keyed::{Conflict, Keyed, Merged};
@@ -111,11 +112,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Version>()
         .enumeration::<Kind>()
         .enumeration::<Reason>()
-        .class::<MergeError>()
-        .class::<Limits>()
-        .class::<Conflict>()
-        .class::<Merged>()
-        .class::<Keyed>()
-        .class::<Hunk>()
-        .class::<TextMerge>()
+        .identity_class::<MergeError>()
+        .identity_class::<Limits>()
+        .identity_class::<Conflict>()
+        .identity_class::<Merged>()
+        .identity_class::<Keyed>()
+        .identity_class::<Hunk>()
+        .identity_class::<TextMerge>()
 }

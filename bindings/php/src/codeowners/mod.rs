@@ -15,6 +15,8 @@ mod rule;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{CodeownersError, Reason};
 pub(crate) use file::{Codeowners, Ownership};
 pub(crate) use limits::Limits;
@@ -54,12 +56,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<OwnerKind>()
         .enumeration::<SkippedReason>()
         .enumeration::<Reason>()
-        .class::<CodeownersError>()
-        .class::<Limits>()
-        .class::<Owner>()
-        .class::<Rule>()
-        .class::<Section>()
-        .class::<Skipped>()
-        .class::<Ownership>()
-        .class::<Codeowners>()
+        .identity_class::<CodeownersError>()
+        .identity_class::<Limits>()
+        .identity_class::<Owner>()
+        .identity_class::<Rule>()
+        .identity_class::<Section>()
+        .identity_class::<Skipped>()
+        .identity_class::<Ownership>()
+        .identity_class::<Codeowners>()
 }

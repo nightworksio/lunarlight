@@ -28,22 +28,23 @@ pub(crate) use sums::{Reading, Sums};
 pub(crate) use vat::{Country, Vat};
 
 use crate::cases;
+use crate::identity::Classes;
 use crate::says::{self, Says};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Restricted>()
-        .class::<IdentError>()
-        .class::<Gtin>()
-        .class::<Iban>()
-        .class::<Kvk>()
-        .class::<Postcode>()
-        .class::<Vat>()
-        .class::<Dialling>()
-        .class::<Phone>()
-        .class::<Reading>()
-        .class::<Sums>()
+        .identity_class::<IdentError>()
+        .identity_class::<Gtin>()
+        .identity_class::<Iban>()
+        .identity_class::<Kvk>()
+        .identity_class::<Postcode>()
+        .identity_class::<Vat>()
+        .identity_class::<Dialling>()
+        .identity_class::<Phone>()
+        .identity_class::<Reading>()
+        .identity_class::<Sums>()
 }
 
 /// `Reason`, `Scheme` and `Country`, whose cases have methods, which

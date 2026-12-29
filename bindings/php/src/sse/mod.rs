@@ -17,6 +17,8 @@ mod write;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{Reason, SseError};
 pub(crate) use parse::{Event, Limits, Parser};
 pub(crate) use reconnect::Reconnect;
@@ -26,12 +28,12 @@ pub(crate) use write::Frame;
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Reason>()
-        .class::<SseError>()
-        .class::<Limits>()
-        .class::<Event>()
-        .class::<Reconnect>()
-        .class::<Parser>()
-        .class::<Frame>()
+        .identity_class::<SseError>()
+        .identity_class::<Limits>()
+        .identity_class::<Event>()
+        .identity_class::<Reconnect>()
+        .identity_class::<Parser>()
+        .identity_class::<Frame>()
 }
 
 /// `text`, bytes PHP handed over, as the crate's text: UTF-8, each piece

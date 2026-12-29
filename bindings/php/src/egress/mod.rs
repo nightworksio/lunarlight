@@ -20,18 +20,21 @@ pub(crate) use policy::{Policy, ProxyAt};
 pub(crate) use websocket::{BuildError, BuildKind, WebSocket};
 
 use crate::cases;
+use crate::identity::Classes;
 
 /// The classes of the component. Its enums are registered when PHP starts
 /// the extension, as `startup` says.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     let module = module
-        .class::<NotAHost>()
-        .class::<NotAPinList>()
-        .class::<NotAProxy>()
-        .class::<ProxyAt>()
-        .class::<Policy>();
+        .identity_class::<NotAHost>()
+        .identity_class::<NotAPinList>()
+        .identity_class::<NotAProxy>()
+        .identity_class::<ProxyAt>()
+        .identity_class::<Policy>();
     #[cfg(feature = "egress-tokio")]
-    let module = module.class::<BuildError>().class::<WebSocket>();
+    let module = module
+        .identity_class::<BuildError>()
+        .identity_class::<WebSocket>();
     module
 }
 

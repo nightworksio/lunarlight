@@ -41,6 +41,7 @@ use lunarlight_bridge::messageformat as bridge;
 use serde_json::{Map, Value as Json, json};
 
 use crate::failure::{refused, value_error};
+use crate::identity::Classes;
 use crate::{bridged, failure};
 
 pub(crate) use function::startup;
@@ -50,19 +51,19 @@ use unreadable::unreadable;
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<Number>()
-        .class::<function::FunctionError>()
-        .class::<Message>()
-        .class::<Formatter>()
-        .class::<Formatted>()
-        .class::<PluralRules>()
-        .class::<gettext::PluralForms>()
-        .class::<Unreadable>()
-        .class::<gettext::Unevaluable>()
-        .class::<pseudo::Pseudo>()
-        .class::<pseudo::PseudoRefused>()
-        .class::<samples::Samples>()
-        .class::<samples::Sample>()
+        .identity_class::<Number>()
+        .identity_class::<function::FunctionError>()
+        .identity_class::<Message>()
+        .identity_class::<Formatter>()
+        .identity_class::<Formatted>()
+        .identity_class::<PluralRules>()
+        .identity_class::<gettext::PluralForms>()
+        .identity_class::<Unreadable>()
+        .identity_class::<gettext::Unevaluable>()
+        .identity_class::<pseudo::Pseudo>()
+        .identity_class::<pseudo::PseudoRefused>()
+        .identity_class::<samples::Samples>()
+        .identity_class::<samples::Sample>()
 }
 
 /// The syntax a message is read in unless another is named.
