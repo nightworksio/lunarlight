@@ -127,11 +127,6 @@ pub(crate) const fn reason_bad_retry() -> Message<'static> {
     Message::plain("mcp.reason.bad_retry", "the wait is longer than a stream can say")
 }
 
-/// The host is the machine or the platform the program runs on.
-pub(crate) const fn reason_unrandom() -> Message<'static> {
-    Message::plain("mcp.reason.unrandom", "the host gave no random bytes")
-}
-
 /// What is one of the messages under `reason`. The detail is one word, as a schema is written with: the name of a rule that is not met, such as required.
 pub(crate) fn part_detail(what: &dyn Says, detail: Name) -> Message<'_> {
     let english = format!("{what}: {detail}");
@@ -162,15 +157,6 @@ pub(crate) fn typed_unlisted(tool: &str) -> Message<'_> {
     let english = format!("the tool `{tool}` is not listed: the server does not take it");
     Message::new("mcp.typed.unlisted", english)
         .public("tool", tool)
-}
-
-/// What is one of the messages above under `typed`. The reason is a message of its own.
-#[cfg(feature = "typed")]
-pub(crate) fn typed_because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("mcp.typed.because", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
 }
 
 /// The server is the program that offers tools to an assistant.

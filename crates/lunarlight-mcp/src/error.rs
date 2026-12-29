@@ -132,7 +132,7 @@ impl Reason {
     }
 
     /// What the reason means, as a sentence without its full stop.
-    const fn message(self) -> Message<'static> {
+    fn message(self) -> Message<'static> {
         match self {
             Self::Name => messages::reason_bad_name(),
             Self::Duplicate => messages::reason_duplicate(),
@@ -158,7 +158,7 @@ impl Reason {
             Self::Forgotten => messages::reason_forgotten(),
             Self::State => messages::reason_bad_state(),
             Self::Retry => messages::reason_bad_retry(),
-            Self::Unrandom => messages::reason_unrandom(),
+            Self::Unrandom => lunarlight_said::refused::host_unrandom().into(),
         }
     }
 
@@ -270,7 +270,12 @@ mod tests {
             assert_eq!(error.reason(), reason);
             assert_eq!(error.kind(), reason.name());
             assert_eq!(error.to_string(), reason.to_string());
-            assert_eq!(error.said().id(), format!("mcp.reason.{}", reason.name()));
+            // A host that gave no random bytes is said as every crate says it.
+            let id = match reason {
+                Reason::Unrandom => "said.refused.host_unrandom".to_owned(),
+                _ => format!("mcp.reason.{}", reason.name()),
+            };
+            assert_eq!(error.said().id(), id);
             assert_eq!(error.detail(), None);
             assert_eq!(error.status(), reason.status());
         }

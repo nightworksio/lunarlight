@@ -99,10 +99,6 @@ message = "the state is not what a stream writes"
 note = "A stream is what a client is sent events in. The wait is how long the client is asked to wait before it comes back."
 message = "the wait is longer than a stream can say"
 
-[reason.unrandom]
-note = "The host is the machine or the platform the program runs on."
-message = "the host gave no random bytes"
-
 # What the reader of a schema called it, after the reason.
 
 [part.detail]
@@ -127,12 +123,6 @@ arguments.tool = { kind = "text", shown = "public", holds = "name" }
 note = "A tool is something the program does when an assistant asks, and the server what lists it."
 message = "the tool `{$tool}` is not listed: the server does not take it"
 arguments.tool = { kind = "text", shown = "public", holds = "name" }
-
-[typed.because]
-note = "What is one of the messages above under `typed`. The reason is a message of its own."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
 
