@@ -481,25 +481,22 @@ impl Repository {
         let (tail, names) = match forge {
             Forge::GitHub => (
                 format!("/actions/runs?per_page={size}"),
-                ["status", "scope", "event", "branch", "head_sha"],
+                ["status", "event", "branch", "head_sha"],
             ),
             Forge::GitLab => (
                 format!("/pipelines?per_page={size}&order_by=updated_at&sort=desc"),
-                ["status", "scope", "source", "ref", "sha"],
+                ["status", "source", "ref", "sha"],
             ),
             Forge::Forgejo => (
                 format!("/actions/runs?limit={size}"),
-                ["status", "scope", "event", "ref", "head_sha"],
+                ["status", "event", "ref", "head_sha"],
             ),
         };
-        let values = [
-            &query.status,
-            &query.scope,
-            &query.event,
-            &query.branch,
-            &query.head_sha,
-        ];
+        let values = [&query.status, &query.event, &query.branch, &query.head_sha];
         let mut list = List::stamped(self, &tail, page);
+        if let Some(scope) = &query.scope {
+            list = list.asking("scope", &queried(scope)?);
+        }
         for (name, value) in names.into_iter().zip(values) {
             if let Some(value) = value {
                 let mut asked = queried(value)?;
