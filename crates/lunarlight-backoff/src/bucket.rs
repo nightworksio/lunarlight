@@ -204,6 +204,51 @@ impl Bucket {
         }
     }
 
+    /// Takes the next turn from it at `now`, as `rate` says, whether it
+    /// holds a request or not, and says how long the request waits for that
+    /// turn: none where the bucket held one, and otherwise until it does.
+    ///
+    /// It never refuses. A caller that sends every request it is handed,
+    /// each at its turn, as `pace` does, takes them this way: each request
+    /// is given the turn after the one before it when it arrives, so they
+    /// go in the order they came, and the rate is never passed. A rate
+    /// that paces nothing gives every request its turn at once and leaves
+    /// the bucket as it was.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use jiff::Timestamp;
+    /// use lunarlight_backoff::{Bucket, Rate};
+    ///
+    /// let rate = Rate::every(Duration::from_secs(1)).burst(2);
+    /// let now = Timestamp::from_second(1_800_000_000).unwrap();
+    /// let mut bucket = Bucket::FULL;
+    /// assert_eq!(bucket.turn(rate, now), Duration::ZERO);
+    /// assert_eq!(bucket.turn(rate, now), Duration::ZERO);
+    /// assert_eq!(bucket.turn(rate, now), Duration::from_secs(1));
+    /// assert_eq!(bucket.turn(rate, now), Duration::from_secs(2));
+    /// ```
+    pub fn turn(&mut self, rate: Rate, now: Timestamp) -> Duration {
+        let every = rate.every_ms();
+        if every == 0 {
+            return Duration::ZERO;
+        }
+        let now = instant_ms(now);
+        // As in `peek`: the whole bucket in 128 bits, which nothing passes.
+        let whole = u128::from(every).saturating_mul(u128::from(rate.held()));
+        let next = self
+            .full_at
+            .max(now)
+            .saturating_add(every)
+            .min(MOST_INSTANT_MS);
+        self.full_at = next;
+        let ahead = u128::from(next.saturating_sub(now));
+        // A wait is no more than `ahead`, which is a u64.
+        let wait = u64::try_from(ahead.saturating_sub(whole)).unwrap_or(u64::MAX);
+        Duration::from_millis(wait)
+    }
+
     /// Gives `cost` requests back, as `rate` counts them: requests it let
     /// through that were never served, because a limit after it refused
     /// them. A bucket is never fuller than full.
