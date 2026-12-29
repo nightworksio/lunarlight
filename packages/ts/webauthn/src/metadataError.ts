@@ -4,6 +4,7 @@ import type { x509 } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
     KindedError,
+    joined,
     type Message,
     type Sentence,
     kindsOf,
@@ -82,9 +83,9 @@ function saying(kind: MetadataKind, { status, mostBytes, chain, cause }: Told): 
         return messages.partStatus(answered, status);
     }
     if (chain !== undefined) {
-        return messages.because(answered, messageOf(chain));
+        return joined.becauseWithheld(answered, messageOf(chain));
     }
-    return cause instanceof Error ? messages.becauseUnanswered(answered, cause.message) : answered;
+    return cause instanceof Error ? joined.becauseWords(answered, cause.message) : answered;
 }
 
 /**

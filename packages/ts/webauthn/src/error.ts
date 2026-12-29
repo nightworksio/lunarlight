@@ -5,6 +5,7 @@ import { CryptoError, KeyError, x509 } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
     KindedError,
+    joined,
     type Message,
     type Sentence,
     kindsOf,
@@ -240,7 +241,7 @@ export class WebAuthnError extends KindedError<Kind> implements Explain {
     /** @internal The refusal it passes on, `cause`, is private in what it says. */
     constructor(kind: Kind, cause?: Cause) {
         const what = SAID[kind]();
-        const message = cause === undefined ? what : messages.because(what, messageOf(cause));
+        const message = cause === undefined ? what : joined.becauseWithheld(what, messageOf(cause));
         super(kind, message, { cause });
         this.key = cause instanceof KeyError ? cause : undefined;
         this.crypto = cause instanceof CryptoError ? cause : undefined;
