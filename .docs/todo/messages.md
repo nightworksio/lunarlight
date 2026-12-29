@@ -68,10 +68,12 @@ A box is ticked once its batch passes.
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
     `files`, `queue`, `workflow`, `schedule`, `mailer` and `cache` have
     theirs, and so have `egress`, `glob` and `mail`, whose words some of
-    them end an error in, and `tuf` and `typed`. Left are `ask`, `aws`,
-    `browser`, `chat`, `claim`, `daemon`, `doctor`, `forge`, `gateway`,
-    `llm`, `moth-cli`, `native`, `oci`, `pace`, `registry`, `socket`,
-    `trace`, `translate` and `webhook-sender`;
+    them end an error in, and `tuf` and `typed`. So have `open`, `claim`,
+    `daemon`, `daemon-std`, `aws-lambda`, `pace`, `socket`, `trace`,
+    `webhook-sender` and `browser`. Left are `ask`, `aws`, `chat`, `doctor`,
+    `files-forge`, `files-std`, `forge`, `gateway`, `llm`, `mcp-tokio`,
+    `moth-cli`, `moth-lambda`, `moth-workers`, `native`, `oci`, `registry`
+    and `translate`;
   - whoever builds it stays in English: `codegen`, `arch`, `check`,
     `bundle`, `shots`, `testkit`, `shortcuts`, `parts`, `spa`, `moth-spa`,
     `moth-queue`, `redact`, `clock`, `lock`, `bytes` and
