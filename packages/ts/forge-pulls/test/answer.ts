@@ -3,6 +3,8 @@
 // and each call's in `crates/lunarlight-forge/tests/vectors/pulls.rs`.
 
 import {
+    type Account,
+    Comment,
     type Flow,
     type Listed,
     NewPull,
@@ -10,6 +12,7 @@ import {
     type PullRequest,
     type QueueEntry,
     type Repository,
+    Review,
 } from '@nightworksio/lunarlight-forge';
 
 import { answerWith, written as coreWritten } from '../../forge/test/answer.ts';
@@ -24,12 +27,9 @@ import {
     Merge,
     Merged,
     UPDATES,
-    type Identified,
     LabelEvent,
     type Located,
-    Note,
     PushRecord,
-    Review,
     approve,
     car,
     comments,
@@ -53,7 +53,7 @@ import { pulls } from './family.ts';
 export { places } from '../../forge/test/answer.ts';
 
 /** An account as this family's vectors write one, with its number, or `null`. */
-function account(held: Identified | undefined): unknown {
+function account(held: Account | undefined): unknown {
     return held === undefined
         ? null
         : { login: held.login(), bot: held.bot(), id: held.id() ?? null };
@@ -273,7 +273,7 @@ function written(found: unknown): unknown {
     if (found instanceof Detailed) {
         return detailed(found);
     }
-    if (found instanceof Note) {
+    if (found instanceof Comment) {
         return {
             id: found.id(),
             body: found.body(),

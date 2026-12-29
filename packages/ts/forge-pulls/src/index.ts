@@ -6,7 +6,6 @@
  * client drives.
  */
 
-export * from './account.ts';
 export * from './comment.ts';
 export * from './detail.ts';
 export * from './gesture.ts';

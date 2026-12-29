@@ -2,6 +2,7 @@
 // taken off, and each push to a pull request's head.
 
 import {
+    Account,
     type Forge,
     ForgeError,
     Listing,
@@ -28,14 +29,13 @@ import {
     textIn,
 } from '@nightworksio/lunarlight-forge/family/read';
 
-import { Identified } from './account.ts';
 import type { Detailed } from './detail.ts';
 import type { Node } from './node.ts';
 
 /** A label added to an issue or a pull request, or taken off it. */
 export class LabelEvent {
     readonly #id: number;
-    readonly #actor: Identified | undefined;
+    readonly #actor: Account | undefined;
     readonly #at: Moment;
     readonly #label: string;
     readonly #added: boolean;
@@ -43,7 +43,7 @@ export class LabelEvent {
     /** @internal */
     constructor(
         id: number,
-        actor: Identified | undefined,
+        actor: Account | undefined,
         when: Moment,
         label: string,
         added: boolean,
@@ -61,7 +61,7 @@ export class LabelEvent {
     }
 
     /** Who added the label or took it off, where the forge names them. */
-    actor(): Identified | undefined {
+    actor(): Account | undefined {
         return this.#actor;
     }
 
@@ -105,7 +105,7 @@ function labelOf(found: Members): string | undefined {
 /** A label event as each forge writes one, every member read, and whether it is one, and added. */
 interface Said {
     readonly id: number;
-    readonly actor: Identified | undefined;
+    readonly actor: Account | undefined;
     readonly created: string;
     readonly label: string | undefined;
     readonly added: boolean | undefined;
@@ -120,7 +120,7 @@ function said(forge: Forge, node: Node): Said {
             const event = text(found, 'event');
             return {
                 id,
-                actor: Identified.maybe(forge, maybe(found, 'actor')),
+                actor: Account.maybe(forge, maybe(found, 'actor')),
                 created: text(found, 'created_at'),
                 label: labelOf(found),
                 added: LABELED.includes(event) ? event === LABELED[0] : undefined,
@@ -130,7 +130,7 @@ function said(forge: Forge, node: Node): Said {
             const action = text(found, 'action');
             return {
                 id,
-                actor: Identified.maybe(forge, maybe(found, 'user')),
+                actor: Account.maybe(forge, maybe(found, 'user')),
                 created: text(found, 'created_at'),
                 label: labelOf(found),
                 added: action === ADD || action === REMOVE ? action === ADD : undefined,
@@ -167,7 +167,7 @@ function labels(forge: Forge, body: string): readonly [readonly LabelEvent[], nu
 /** An entry of Forgejo's timeline of an issue or a pull request, every member it names read. */
 interface Entry {
     readonly kind: string;
-    readonly user: Identified | undefined;
+    readonly user: Account | undefined;
     readonly created: string;
     readonly body: string | undefined;
     readonly label: string | undefined;
@@ -177,7 +177,7 @@ interface Entry {
 function timeline(found: Members): Entry {
     return {
         kind: text(found, 'type'),
-        user: Identified.maybe('forgejo', maybe(found, 'user')),
+        user: Account.maybe('forgejo', maybe(found, 'user')),
         created: text(found, 'created_at'),
         body: maybeText(found, 'body'),
         label: labelOf(found),
@@ -190,7 +190,7 @@ export class PushRecord {
     readonly #before: string | undefined;
     readonly #after: string | undefined;
     readonly #forced: boolean | undefined;
-    readonly #actor: Identified | undefined;
+    readonly #actor: Account | undefined;
 
     /** @internal */
     constructor(
@@ -198,7 +198,7 @@ export class PushRecord {
         before: string | undefined,
         after: string | undefined,
         forced: boolean | undefined,
-        actor: Identified | undefined,
+        actor: Account | undefined,
     ) {
         this.#at = when;
         this.#before = before;
@@ -231,7 +231,7 @@ export class PushRecord {
     }
 
     /** Who pushed, where the forge names them: GitLab does not. */
-    actor(): Identified | undefined {
+    actor(): Account | undefined {
         return this.#actor;
     }
 }
@@ -255,7 +255,7 @@ function activity(node: Node): PushRecord | undefined {
     const after = maybeText(found, 'after');
     const timestamp = text(found, 'timestamp');
     const kind = text(found, 'activity_type');
-    const actor = Identified.maybe('github', maybe(found, 'actor'));
+    const actor = Account.maybe('github', maybe(found, 'actor'));
     if (kind === DELETION) {
         return undefined;
     }

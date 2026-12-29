@@ -4,7 +4,7 @@
 // before it hands a pull request on, and a forge that says nothing of one leaves it none.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
-import { type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
+import { Account, type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
 import {
     type Members,
     hubRead,
@@ -21,7 +21,6 @@ import {
     visibilityNamed,
 } from '@nightworksio/lunarlight-forge/family/read';
 
-import { Identified } from './account.ts';
 import type { Node } from './node.ts';
 
 /** GitLab's state of a merge request that is being merged. */
@@ -70,14 +69,14 @@ export class HeadPipeline {
 
 /** What a pull request's read says beside its fields, each none where its forge does not say it. */
 interface DetailFields {
-    readonly author: Identified | undefined;
-    readonly mergedBy: Identified | undefined;
+    readonly author: Account | undefined;
+    readonly mergedBy: Account | undefined;
     readonly nodeId: string | undefined;
     readonly headRepository: string | undefined;
     readonly sourceProject: number | undefined;
     readonly targetProject: number | undefined;
     readonly fork: boolean | undefined;
-    readonly reviewers: readonly Identified[];
+    readonly reviewers: readonly Account[];
     readonly milestone: string | undefined;
     readonly association: string | undefined;
     readonly mergeable: boolean | undefined;
@@ -155,12 +154,12 @@ export class Detailed {
     }
 
     /** Who opened it, with the forge's number of them, where the forge names them. */
-    author(): Identified | undefined {
+    author(): Account | undefined {
         return this.#of.author;
     }
 
     /** Who merged it, with the forge's number of them, where the forge names them. */
-    mergedBy(): Identified | undefined {
+    mergedBy(): Account | undefined {
         return this.#of.mergedBy;
     }
 
@@ -203,7 +202,7 @@ export class Detailed {
      * Who is asked to review it and has not yet: GitHub's and Forgejo's requested reviewers, and
      * GitLab's reviewers.
      */
-    reviewers(): readonly Identified[] {
+    reviewers(): readonly Account[] {
         return this.#of.reviewers;
     }
 
@@ -313,11 +312,9 @@ function repositoryOf(found: Members, name: string): Members | undefined {
 }
 
 /** The accounts the list `found` names `name` holds, none where it is not there. */
-function accounts(forge: Forge, found: Members, name: string): readonly Identified[] {
+function accounts(forge: Forge, found: Members, name: string): readonly Account[] {
     const listed = maybe(found, name);
-    return listed === undefined
-        ? []
-        : items(listed).map((account) => Identified.read(forge, account));
+    return listed === undefined ? [] : items(listed).map((account) => Account.read(forge, account));
 }
 
 /** The title of the milestone `found` names, where it names one. */
@@ -342,8 +339,8 @@ function hub(forge: Forge, found: Members): DetailFields {
     const headRepository = head === undefined ? undefined : maybeText(head, 'full_name');
     const basePath = base === undefined ? undefined : maybeText(base, 'full_name');
     return {
-        author: Identified.maybe(forge, maybe(found, 'user')),
-        mergedBy: Identified.maybe(forge, maybe(found, 'merged_by')),
+        author: Account.maybe(forge, maybe(found, 'user')),
+        mergedBy: Account.maybe(forge, maybe(found, 'merged_by')),
         nodeId: maybeText(found, 'node_id'),
         headRepository,
         sourceProject: undefined,
@@ -376,10 +373,10 @@ function lab(found: Members): DetailFields {
     const source = maybeNumber(found, 'source_project_id');
     const target = maybeNumber(found, 'target_project_id');
     const pipeline = maybe(found, 'head_pipeline');
-    const mergedBy = Identified.maybe('gitlab', maybe(found, 'merged_by'));
+    const mergedBy = Account.maybe('gitlab', maybe(found, 'merged_by'));
     return {
-        author: Identified.maybe('gitlab', maybe(found, 'author')),
-        mergedBy: Identified.maybe('gitlab', maybe(found, 'merge_user')) ?? mergedBy,
+        author: Account.maybe('gitlab', maybe(found, 'author')),
+        mergedBy: Account.maybe('gitlab', maybe(found, 'merge_user')) ?? mergedBy,
         nodeId: undefined,
         headRepository: undefined,
         sourceProject: source,

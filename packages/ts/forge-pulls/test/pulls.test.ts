@@ -49,12 +49,12 @@ const PULL = {
 };
 
 describe('a pull request read in detail', () => {
-    test('names the account by the core as it does with its number', () => {
+    test('names the account with its number', () => {
         const read = Detailed.one(
             'github',
             JSON.stringify({ ...PULL, user: { login: 'ana', id: 7, type: 'User' } }),
         );
-        expect(read.author()?.account().login()).toBe('ana');
+        expect(read.author()?.login()).toBe('ana');
         expect(read.author()?.id()).toBe(7);
     });
 
