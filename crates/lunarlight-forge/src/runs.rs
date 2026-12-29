@@ -36,6 +36,7 @@ pub(crate) use suites::HubSuite;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunQuery {
     status: Option<String>,
+    scope: Option<String>,
     event: Option<String>,
     branch: Option<String>,
     head_sha: Option<String>,
@@ -54,6 +55,17 @@ impl RunQuery {
     #[must_use]
     pub fn status(mut self, status: &str) -> Self {
         self.status = Some(status.to_owned());
+        self
+    }
+
+    /// Only GitLab's pipelines of the scope GitLab names `scope`, one of
+    /// `running`, `pending`, `finished`, `branches` and `tags`: `finished` is
+    /// every one that is done, however it ended, which no one `status` is, so
+    /// a poll for what came of them reads fewer. GitHub and Forgejo have no
+    /// scopes.
+    #[must_use]
+    pub fn scope(mut self, scope: &str) -> Self {
+        self.scope = Some(scope.to_owned());
         self
     }
 
@@ -458,25 +470,35 @@ impl Repository {
     /// # Errors
     ///
     /// [`Kind::BadName`] where a value `query` names is empty or longer
-    /// than [`MOST_NAME`](crate::MOST_NAME).
+    /// than [`MOST_NAME`](crate::MOST_NAME); and [`Kind::Unsupported`]
+    /// where it names a scope, and the forge is not GitLab.
     pub fn runs(&self, query: &RunQuery) -> Result<List<Run>, Error> {
         let forge = self.forge();
+        if query.scope.is_some() && forge != Forge::GitLab {
+            return Err(Error::new(Kind::Unsupported));
+        }
         let size = self.api().read_within().page_on(forge);
         let (tail, names) = match forge {
             Forge::GitHub => (
                 format!("/actions/runs?per_page={size}"),
-                ["status", "event", "branch", "head_sha"],
+                ["status", "scope", "event", "branch", "head_sha"],
             ),
             Forge::GitLab => (
                 format!("/pipelines?per_page={size}&order_by=updated_at&sort=desc"),
-                ["status", "source", "ref", "sha"],
+                ["status", "scope", "source", "ref", "sha"],
             ),
             Forge::Forgejo => (
                 format!("/actions/runs?limit={size}"),
-                ["status", "event", "ref", "head_sha"],
+                ["status", "scope", "event", "ref", "head_sha"],
             ),
         };
-        let values = [&query.status, &query.event, &query.branch, &query.head_sha];
+        let values = [
+            &query.status,
+            &query.scope,
+            &query.event,
+            &query.branch,
+            &query.head_sha,
+        ];
         let mut list = List::stamped(self, &tail, page);
         for (name, value) in names.into_iter().zip(values) {
             if let Some(value) = value {

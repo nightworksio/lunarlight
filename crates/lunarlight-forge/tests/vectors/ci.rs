@@ -11,8 +11,8 @@
 //! among the `found` of `pages/…`, and those a poll reads back, runs,
 //! tasks, check suites and statuses, among the `found` of `poll/…`.
 //!
-//! - `runs` `{ "status", "event", "branch", "head_sha" }`, each of which
-//!   may be left out; `tasks` `{}`; `run`: a run's id. A run is written `{
+//! - `runs` `{ "status", "scope", "event", "branch", "head_sha" }`, each of
+//!   which may be left out; `tasks` `{}`; `run`: a run's id. A run is written `{
 //!   "id", "number", "attempt", "workflow", "title", "event", "reference",
 //!   "sha", "state", "said", "actor", "url", "created", "updated",
 //!   "stopped" }`, `actor` an account.
@@ -86,6 +86,7 @@ use crate::item::{account, check, time};
 #[serde(deny_unknown_fields)]
 struct Runs {
     status: Option<String>,
+    scope: Option<String>,
     event: Option<String>,
     branch: Option<String>,
     head_sha: Option<String>,
@@ -424,6 +425,9 @@ fn runs(repository: &Repository, asked: &Runs) -> Result<Made, Error> {
     let mut query = RunQuery::new();
     if let Some(status) = &asked.status {
         query = query.status(status);
+    }
+    if let Some(scope) = &asked.scope {
+        query = query.scope(scope);
     }
     if let Some(event) = &asked.event {
         query = query.event(event);
