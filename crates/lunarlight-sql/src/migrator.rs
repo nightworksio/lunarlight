@@ -78,6 +78,7 @@ const LEAST_POLL: Duration = Duration::from_millis(1);
 
 /// What a failed migration leaves of what it changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Ddl {
     /// The transaction it ran in is rolled back whole, a table it made
     /// among it, so nothing of it is kept and it is tried again from its
@@ -96,6 +97,7 @@ pub enum Ddl {
 /// What is done to a migration that was begun and did not finish, once
 /// someone has looked at what it left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Repair {
     /// What it changed was taken back by hand: it is forgotten, and runs
     /// again from its start.
@@ -118,6 +120,7 @@ impl Repair {
 
 /// Where a migration stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum State {
     /// It ran, as the program has it.
     Done,
@@ -152,6 +155,7 @@ impl State {
 
 /// A migration of a list, or of the record, and where it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Entry {
     /// Its version.
     pub version: i64,
@@ -167,6 +171,7 @@ pub struct Entry {
 
 /// A migration that a run ran.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Applied {
     /// Its version.
     pub version: i64,
@@ -188,6 +193,7 @@ impl Applied {
 
 /// What a run came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Migrated {
     /// The migrations this run ran, in order: none where every one had
     /// run.
