@@ -288,9 +288,10 @@ describe('the key path of a byte', () => {
     });
 
     test("reads each byte a reader's lexer turns on as it reads it", () => {
-        // Each text with the needle whose last place is asked about: spaces, tabs and line ends
-        // between keys and items, a float's dot, a date's space, the quotes that open and close a
-        // string, a comment or a line with no end at the end of the text, and a line with no value.
+        // Each text with the needle whose last place is asked about: spaces, tabs and line ends, a
+        // lone `\r` among them, between keys and items, a float's dot, a date's space, the quotes
+        // that open and close a string, a comment or a line with no end at the end of the text, and
+        // a line with no value.
         const cases: [string, string, string][] = [
             ["a = [1 'x']", 'x', 'a.1'],
             ['a = [1 "x"]', 'x', 'a.1'],
@@ -300,6 +301,7 @@ describe('the key path of a byte', () => {
             ['[a\t.\tb]\nc = 1', 'c', 'a.b.c'],
             ['  [t]\na = 1', 'a', 't.a'],
             ['a = [1,\r\n2]', '2', 'a.1'],
+            ['a = [\r1, 2]', '2', 'a.1'],
             ['a = [1\t, 2]', '2', 'a.1'],
             ['a = [1.5, 2]', '2', 'a.1'],
             ['a = [1\tx, 2]', 'x', 'a.0'],
