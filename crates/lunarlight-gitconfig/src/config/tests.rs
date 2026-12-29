@@ -1,3 +1,5 @@
+use std::hash::{BuildHasher, RandomState};
+
 use super::*;
 
 fn config(text: &str) -> GitConfig {
@@ -67,15 +69,15 @@ fn an_entry_says_where_it_is_and_what_it_holds() {
 #[test]
 fn nothing_prints_a_value() {
     let config = config("[remote \"origin\"]\n\turl = https://me:hunter2@host/a/b\n");
-    let printed = format!("{config:?} {:?}", config.entries());
+    let printed = format!("{config:?} {:?}", config.entries().collect::<Vec<_>>());
     assert!(!printed.contains("hunter2"), "{printed}");
     assert_eq!(format!("{config:?}"), "GitConfig { settings: 1, .. }");
     assert_eq!(
-        format!("{:?}", config.entries()[0]),
+        format!("{:?}", config.entries().next().unwrap()),
         "Entry { section: \"remote\", subsection_bytes: Some(6), key: \"url\", value_bytes: Some(27), line: 2 }"
     );
     let bare = self::config("[s]\nk\n");
-    let printed = format!("{:?}", bare.entries()[0]);
+    let printed = format!("{:?}", bare.entries().next().unwrap());
     assert!(printed.contains("subsection_bytes: None"), "{printed}");
     assert!(printed.contains("value_bytes: None"), "{printed}");
 }
@@ -134,7 +136,6 @@ fn an_included_file_stands_where_it_is_named() {
     assert_eq!(author.email.as_deref(), Some("after@x"));
     let keys: Vec<(&str, usize)> = read
         .entries()
-        .iter()
         .map(|entry| (entry.key(), entry.line()))
         .collect();
     assert_eq!(
@@ -209,4 +210,76 @@ fn who_commits_is_the_role_s_own_else_the_user_s() {
     assert_eq!(self::config("").author(), Identity::default());
     let later = self::config("[user]\nname = a\n[user]\nname = b\n");
     assert_eq!(later.committer().name.as_deref(), Some("b"));
+}
+
+#[test]
+fn the_settings_under_one_header_share_it() {
+    let long = "x".repeat(4096);
+    let config = config(&format!("[a \"{long}\"]\n{}", "b\n".repeat(100)));
+    assert_eq!(config.entries().len(), 100);
+    let first = config.get(&format!("a.{long}.b")).unwrap();
+    assert!(config.entries().all(|entry| {
+        entry.subsection().map(str::as_ptr) == first.subsection().map(str::as_ptr)
+            && entry.subsection() == Some(long.as_str())
+    }));
+    assert_eq!(config.entries().next_back().unwrap().line(), 101);
+}
+
+#[test]
+fn an_included_file_s_settings_keep_their_own_headers() {
+    let main = config("[a]\n\tk = 1\n[include]\n\tpath = one\n[b \"s\"]\n\tk = 2\n");
+    let read = main.with_includes(|_| Some(config("x = 0\n[c \"t\"]\n\tk = 3\n[d]\n\tk = 4\n")));
+    let said: Vec<(&str, Option<&str>, &str, Option<&str>)> = read
+        .entries()
+        .map(|entry| {
+            (
+                entry.section(),
+                entry.subsection(),
+                entry.key(),
+                entry.value(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("a", None, "k", Some("1")),
+            ("include", None, "path", Some("one")),
+            ("", None, "x", Some("0")),
+            ("c", Some("t"), "k", Some("3")),
+            ("d", None, "k", Some("4")),
+            ("b", Some("s"), "k", Some("2")),
+        ]
+    );
+}
+
+#[test]
+fn configs_and_entries_are_equal_by_what_they_say() {
+    let state = RandomState::new();
+    let one = config("[a \"s\"]\nk = 1\n");
+    let same = config("[a \"s\"]\nk = 1\n");
+    assert_eq!(one, same);
+    assert_eq!(state.hash_one(&one), state.hash_one(&same));
+    for text in [
+        "[b \"s\"]\nk = 1\n",
+        "[a \"t\"]\nk = 1\n",
+        "[a]\nk = 1\n",
+        "[a \"s\"]\nj = 1\n",
+        "[a \"s\"]\nk = 2\n",
+        "[a \"s\"]\nk\n",
+        "[a \"s\"]\n\nk = 1\n",
+        "[a \"s\"]\nk = 1\nk = 1\n",
+    ] {
+        let other = config(text);
+        assert_ne!(one, other, "{text:?}");
+        assert_ne!(state.hash_one(&one), state.hash_one(&other), "{text:?}");
+    }
+    let entry = one.entries().next().unwrap();
+    let twin = same.entries().next().unwrap();
+    assert_eq!(entry, twin);
+    assert_eq!(state.hash_one(entry), state.hash_one(twin));
+    let moved = config("\n[a \"s\"]\nk = 1\n");
+    let moved = moved.entries().next().unwrap();
+    assert_ne!(entry, moved);
+    assert_ne!(state.hash_one(entry), state.hash_one(moved));
 }

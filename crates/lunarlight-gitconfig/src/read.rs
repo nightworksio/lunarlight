@@ -6,7 +6,8 @@
 //! ASCII are kept as they come: what is taken out or put in is ASCII, so
 //! what is kept is UTF-8 still.
 
-use crate::{Entry, Error, Kind, Limits};
+use crate::config::{Header, Setting};
+use crate::{Error, Kind, Limits};
 
 /// The bytes of a text and where the reading is in them.
 struct Cursor<'a> {
@@ -54,8 +55,13 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// The settings `text` writes, in order.
-pub(crate) fn settings(text: &str, limits: Limits) -> Result<Vec<Entry>, Error> {
+/// The headers `text` writes settings under, and its settings in order,
+/// each naming its header there.
+///
+/// A header is kept once, and only once a setting is under it, so what is
+/// read holds no more headers than settings and no more of a header's
+/// bytes than the text does.
+pub(crate) fn settings(text: &str, limits: Limits) -> Result<(Vec<Header>, Vec<Setting>), Error> {
     if text.len() > limits.most_bytes() {
         return Err(Error::whole(Kind::TooLarge {
             most: limits.most_bytes(),
@@ -68,7 +74,11 @@ pub(crate) fn settings(text: &str, limits: Limits) -> Result<Vec<Entry>, Error> 
         line: 1,
         here: 1,
     };
-    let mut section: Option<(String, Option<String>)> = None;
+    let mut headers = Vec::new();
+    // The header read last, until a setting is under it, and where the one
+    // settings are under is in `headers`.
+    let mut pending: Option<Header> = None;
+    let mut under = None;
     let mut entries = Vec::new();
     let mut comment = false;
     while let Some(byte) = cursor.next() {
@@ -79,14 +89,16 @@ pub(crate) fn settings(text: &str, limits: Limits) -> Result<Vec<Entry>, Error> 
         } else if byte == b'#' || byte == b';' {
             comment = true;
         } else if byte == b'[' {
-            section = Some(header(&mut cursor)?);
+            pending = Some(header(&mut cursor)?);
         } else if byte.is_ascii_alphabetic() {
             let line = cursor.here;
             let (key, value) = setting(&mut cursor, byte)?;
-            let (name, subsection) = section.clone().unwrap_or_default();
-            entries.push(Entry {
-                section: name,
-                subsection,
+            if let Some(header) = pending.take() {
+                under = Some(headers.len());
+                headers.push(header);
+            }
+            entries.push(Setting {
+                header: under,
                 key,
                 value,
                 line,
@@ -95,7 +107,7 @@ pub(crate) fn settings(text: &str, limits: Limits) -> Result<Vec<Entry>, Error> 
             return Err(cursor.refused(Kind::Key));
         }
     }
-    Ok(entries)
+    Ok((headers, entries))
 }
 
 /// The section and the subsection a header names, read after its `[`.
@@ -104,7 +116,7 @@ pub(crate) fn settings(text: &str, limits: Limits) -> Result<Vec<Entry>, Error> 
 /// any character taken as that character; `[remote.origin]`, the older
 /// form, holds a subsection in lower case. A section's name is in lower
 /// case either way, since git reads it in any.
-fn header(cursor: &mut Cursor<'_>) -> Result<(String, Option<String>), Error> {
+fn header(cursor: &mut Cursor<'_>) -> Result<Header, Error> {
     let mut name = Vec::new();
     let mut subsection = None;
     loop {
@@ -129,12 +141,16 @@ fn header(cursor: &mut Cursor<'_>) -> Result<(String, Option<String>), Error> {
     // A dot in the name parts the section from a subsection, as git joins
     // and parts them again: `[a.b "c"]` is the section `a` and `b.c`.
     let name = text(&name);
-    Ok(match (name.split_once('.'), subsection) {
+    let (section, subsection) = match (name.split_once('.'), subsection) {
         (Some((section, dotted)), None) => (section.to_owned(), Some(dotted.to_owned())),
         (Some((section, dotted)), Some(quoted)) => {
             (section.to_owned(), Some(format!("{dotted}.{quoted}")))
         }
         (None, subsection) => (name, subsection),
+    };
+    Ok(Header {
+        section,
+        subsection,
     })
 }
 

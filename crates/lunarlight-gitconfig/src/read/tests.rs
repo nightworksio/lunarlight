@@ -2,10 +2,21 @@ use super::*;
 
 /// Each setting `text` writes, as its section, subsection, key and value.
 fn read(text: &str) -> Vec<(String, Option<String>, String, Option<String>)> {
-    settings(text, Limits::new())
-        .unwrap()
+    let (headers, settings) = settings(text, Limits::new()).unwrap();
+    settings
         .into_iter()
-        .map(|entry| (entry.section, entry.subsection, entry.key, entry.value))
+        .map(|setting| {
+            let header = setting
+                .header
+                .map(|at| headers[at].clone())
+                .unwrap_or_default();
+            (
+                header.section,
+                header.subsection,
+                setting.key,
+                setting.value,
+            )
+        })
         .collect()
 }
 
@@ -173,7 +184,7 @@ fn comments_blank_lines_and_a_byte_order_mark_are_passed_over() {
 
 #[test]
 fn each_setting_knows_its_line() {
-    let entries = settings("[s]\n\nk = \\\n a\nl\r\nm", Limits::new()).unwrap();
+    let (_, entries) = settings("[s]\n\nk = \\\n a\nl\r\nm", Limits::new()).unwrap();
     let lines: Vec<usize> = entries.iter().map(|entry| entry.line).collect();
     assert_eq!(lines, [3, 5, 6]);
     assert_eq!(refused("[s]\r\n\r\nk = \"\r\n"), ("unclosed", Some(3)));
@@ -193,4 +204,33 @@ fn a_file_is_held_to_its_most_bytes() {
             None
         )
     );
+}
+
+#[test]
+fn a_header_is_held_once_for_every_setting_under_it() {
+    // A long subsection over many short settings, as a file can be written
+    // to make a copy for each setting cost its length that many times.
+    let long = "x".repeat(4096);
+    let text = format!("[a \"{long}\"]\n{}", "b\n".repeat(1000));
+    let (headers, settings) = settings(&text, Limits::new()).unwrap();
+    assert_eq!(headers.len(), 1);
+    assert_eq!(headers[0].subsection.as_deref(), Some(long.as_str()));
+    assert_eq!(settings.len(), 1000);
+    assert!(settings.iter().all(|setting| setting.header == Some(0)));
+}
+
+#[test]
+fn a_header_is_kept_only_once_a_setting_is_under_it() {
+    let (headers, settings) = settings("k\n[a]\n[b]\nk\nk\n[c]\n", Limits::new()).unwrap();
+    assert_eq!(headers.len(), 1);
+    assert_eq!(
+        (headers[0].section.as_str(), &headers[0].subsection),
+        ("b", &None)
+    );
+    let under: Vec<Option<usize>> = settings.iter().map(|setting| setting.header).collect();
+    assert_eq!(under, [None, Some(0), Some(0)]);
+    let (headers, settings) = settings("[a]\nk\n[b]\nk\n", Limits::new()).unwrap();
+    assert_eq!(headers.len(), 2);
+    let under: Vec<Option<usize>> = settings.iter().map(|setting| setting.header).collect();
+    assert_eq!(under, [Some(0), Some(1)]);
 }
