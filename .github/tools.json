@@ -329,9 +329,9 @@
       "why": "What builds lunarlight-native's wheels and its source distribution: release.yml runs this one for the source distribution, and .github/wheel-tools.txt pins the same version, by the SHA-256 of each system's file, for the wheels python-wheel.sh builds on every system. test_pins.py holds the two together."
     },
     "uv": {
-      "version": "0.13.15",
+      "version": "0.14.0",
       "url": "https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab",
+      "sha256": "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
       "member": "uv-x86_64-unknown-linux-gnu/uv"
     },
     "cbindgen": {
