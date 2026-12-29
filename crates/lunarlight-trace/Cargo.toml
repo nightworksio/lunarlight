@@ -31,8 +31,9 @@ lunarlight-exposition.workspace = true
 lunarlight-http.workspace = true
 # The one way a string is quoted in JSON, and a double written as
 # ECMAScript writes it, which an export and a label of Prometheus' text are
-# written with.
-lunarlight-json.workspace = true
+# written with; and a collector's answer read as a stranger's JSON is, with
+# each key of an object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes each trace's and span's id is drawn from.
 lunarlight-rand.workspace = true
@@ -41,8 +42,8 @@ lunarlight-said.workspace = true
 # The collector's address and headers, each of which may carry a
 # credential.
 lunarlight-secret.workspace = true
-# The value an attribute is handed to the redactor as, and a collector's
-# answer in JSON read.
+# The value an attribute is handed to the redactor as, and the one a
+# collector's answer in JSON is read into.
 serde_json.workspace = true
 
 [dev-dependencies]
