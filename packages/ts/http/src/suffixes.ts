@@ -60,7 +60,7 @@ export class Suffixes {
      * of one label always is, as the list's implicit `*` rule says; another is where a name or a
      * wildcard rule names it whole, and no exception names it or a name it is under.
      */
-    public(domain: string): boolean {
+    isPublic(domain: string): boolean {
         const bare = domain.endsWith('.') ? domain.slice(0, -1) : domain;
         const dot = bare.indexOf('.');
         if (dot < 0) {
