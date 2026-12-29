@@ -125,11 +125,6 @@ export function reasonBadRetry(): said.Message {
     return new said.Message('mcp.reason.bad_retry', 'the wait is longer than a stream can say');
 }
 
-/** The host is the machine or the platform the program runs on. */
-export function reasonUnrandom(): said.Message {
-    return new said.Message('mcp.reason.unrandom', 'the host gave no random bytes');
-}
-
 /** What is one of the messages under `reason`. The detail is one word, as a schema is written with: the name of a rule that is not met, such as required. */
 export function partDetail(what: said.Message, detail: string): said.Message {
     return new said.Message('mcp.part.detail', `${what.english}: ${detail}`, [

@@ -1,7 +1,7 @@
 // Why a server was not built, an answer not taken, a line not read or a request over HTTP not let
 // in, by the same reasons as in Rust.
 
-import { KindedError, type Message } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, refused } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -62,7 +62,7 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     forgotten: messages.reasonForgotten,
     bad_state: messages.reasonBadState,
     bad_retry: messages.reasonBadRetry,
-    unrandom: messages.reasonUnrandom,
+    unrandom: refused.hostUnrandom,
 };
 
 /** Every reason, in the order Rust declares them. */

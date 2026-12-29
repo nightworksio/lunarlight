@@ -38,7 +38,10 @@ test('each reason has its own name and its own sentence', () => {
         const error = new McpError(reason);
         expect(error.kind).toBe(reason);
         expect(error.message).toBe(says);
-        expect(error.said.id).toBe(`mcp.reason.${reason}`);
+        // A host that gave no random bytes is said as every package says it.
+        expect(error.said.id).toBe(
+            reason === 'unrandom' ? 'said.refused.host_unrandom' : `mcp.reason.${reason}`,
+        );
         expect(saysOf(reason)).toBe(says);
         expect(error.detail).toBeUndefined();
         expect(error.status).toBe(statusOf(reason));
