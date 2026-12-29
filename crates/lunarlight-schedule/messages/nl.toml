@@ -23,11 +23,6 @@ message = "het veld van de weekdag"
 state = "reviewed"
 source = "16fd7f050e192afd"
 
-[kind.too_long]
-message = "de tekst is langer dan {$limit :integer useGrouping=never} bytes"
-state = "reviewed"
-source = "6603eaa91f651aed"
-
 [kind.fields]
 message = """
 .input {$found :integer useGrouping=never}

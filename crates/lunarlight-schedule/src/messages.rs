@@ -32,14 +32,6 @@ pub(crate) const fn field_weekday() -> Message<'static> {
     Message::plain("schedule.field.weekday", "the weekday field")
 }
 
-/// A schedule says when something runs.
-pub(crate) fn kind_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text is longer than {limit} bytes");
-    Message::new("schedule.kind.too_long", english)
-        .public("limit", limit)
-}
-
 /// A cron expression says when something runs, in five fields apart by spaces.
 pub(crate) fn kind_fields(found: impl Into<Whole>) -> Message<'static> {
     let found: Whole = found.into();

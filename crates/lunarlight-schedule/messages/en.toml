@@ -24,11 +24,6 @@ message = "the weekday field"
 
 # Why the text is refused, in one sentence.
 
-[kind.too_long]
-note = "A schedule says when something runs."
-message = "the text is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
-
 [kind.fields]
 note = "A cron expression says when something runs, in five fields apart by spaces."
 message = """

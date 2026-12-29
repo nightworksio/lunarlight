@@ -197,7 +197,7 @@ impl Field {
 impl Error {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::TooLong { limit } => lunarlight_said::refused::text_too_long(limit).into(),
             Self::Fields { found } => messages::kind_fields(found),
             Self::Shortcut => messages::kind_shortcut(),
             Self::Name { field } => messages::kind_name(&field.said()).into_owned(),
@@ -330,7 +330,11 @@ mod tests {
         ];
         for (error, kind, message) in errors {
             assert_eq!((error.kind(), error.to_string().as_str()), (kind, message));
-            let id = format!("schedule.kind.{kind}");
+            // A text longer than is read is said as every reader says it.
+            let id = match kind {
+                "too_long" => "said.refused.text_too_long".to_owned(),
+                _ => format!("schedule.kind.{kind}"),
+            };
             assert_eq!(lunarlight_said::Says::said(&error).id(), id);
         }
     }
@@ -339,7 +343,7 @@ mod tests {
     fn a_refusal_holds_its_field_as_a_message_and_its_bounds() {
         assert_eq!(
             lunarlight_said::Says::said(&Error::TooLong { limit: 9 }).json(),
-            r#"{"id":"schedule.kind.too_long","arguments":{"limit":9}}"#
+            r#"{"id":"said.refused.text_too_long","arguments":{"limit":9}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&Error::Fields { found: 4 }).json(),
