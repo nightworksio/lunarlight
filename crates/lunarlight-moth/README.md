@@ -579,7 +579,9 @@ with the store's check that the key is free. So two instances that write
 at one instant each keep theirs, and none writes over another's.
 
 `Audit::entries` reads the log back in the order it was written, and
-`Audit::forget_before` deletes what the application need not keep.
+`Audit::between` the entries of a stretch of time.
+`Audit::forget_before` deletes what the application need not keep, and
+passes over a key it does not write, which it counts.
 
 An entry's actor, its action and its target are each bounded, by
 `MOST_ACTOR`, `MOST_ACTION` and `MOST_TARGET` bytes. One past its

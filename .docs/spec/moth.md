@@ -817,9 +817,12 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
   a string quoted as `JSON.stringify` quotes it, which
   `vectors/moth/audit/` holds every language to. The log is read back
   whole with `list`, sorted by key, which is the order it was written in,
-  and an entry the log did not write, under its prefix, fails the read
-  rather than being passed over; `forget_before` deletes what an
-  application need not keep. The actor is at most 256 bytes, the action
+  or a stretch of it with `between`, which lists the keys and reads the
+  values of the stretch's instants alone; an entry the log did not write,
+  under its prefix, fails the read rather than being passed over.
+  `forget_before` deletes what an application need not keep, passes over a
+  key the log does not write and counts it, so one stray key does not stop
+  retention. The actor is at most 256 bytes, the action
   at most 64, and the target at most 512, and an entry with a field past
   its bound, an empty actor or action, or a control character is refused
   whole. An actor and a target may be a credential, so an entry holds each
