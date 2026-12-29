@@ -161,10 +161,21 @@ export class Address {
             const client = new Address(this.#bytes.slice(12).map((byte) => ~byte & 0xff));
             return { form: 'teredo', ipv4: client, server: new Address(this.#bytes.slice(4, 8)) };
         }
-        if ((s[4] === 0 || s[4] === 0x200) && s[5] === 0x5efe) {
+        if (this.#isatap() !== undefined) {
             return plain('isatap');
         }
         return undefined;
+    }
+
+    /** The IPv4 address an ISATAP interface identifier carries, under whatever prefix it sits. */
+    #isatap(): Address | undefined {
+        if (this.#bytes.length !== 16) {
+            return undefined;
+        }
+        const s = this.#groups();
+        return (s[4] === 0 || s[4] === 0x200) && s[5] === 0x5efe
+            ? new Address(this.#bytes.slice(12))
+            : undefined;
     }
 
     /**
@@ -188,9 +199,13 @@ export class Address {
      * `3ff0::/12` around the retired 6bone. An IPv6 address that carries an IPv4 one is judged by
      * that address, as a connection to it ends there; Teredo, which lies in `2001::/23`, and
      * IPv4-compatible, which lies outside `2000::/3` (RFC 4291 deprecates it and nothing routes
-     * it), are judged as themselves, and ISATAP by both its prefix and the IPv4 address it carries.
+     * it), are judged as themselves, and ISATAP by both its prefix and the IPv4 address it carries,
+     * under 6to4's prefix too.
      */
     public(): boolean {
+        if (this.#isatap()?.public() === false) {
+            return false;
+        }
         const carried = this.carried();
         if (
             carried === undefined ||
@@ -198,10 +213,7 @@ export class Address {
             carried.form === 'compatible' ||
             carried.form === 'isatap'
         ) {
-            return (
-                (carried?.form !== 'isatap' || carried.ipv4.public()) &&
-                !REFUSED.some((range) => range.contains(this))
-            );
+            return !REFUSED.some((range) => range.contains(this));
         }
         return carried.ipv4.public();
     }
