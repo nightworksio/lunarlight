@@ -9,7 +9,7 @@
 //! refusal is any other status, its code a word within its bound, its wait
 //! asked for only where it is one to send again, and its excerpt within
 //! its bound and what withholding its cut again adds: a cut that leaves a
-//! value alone, as `token: a` of `token: a b`, puts the marker in its
+//! value alone, as `Session: a` of `Session: a b`, puts the marker in its
 //! place, of one character at least.
 
 #![no_main]
