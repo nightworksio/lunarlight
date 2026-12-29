@@ -525,7 +525,14 @@ function linesOf(block: Uint8Array): (readonly [Uint8Array, number])[] {
     if (block.length === 0) {
         return [];
     }
-    const ends = [...block.keys()].filter((at) => holdsAt(block, LINE_END, at));
+    // Each carriage return is looked at, and no list of every byte made: a block is up to the most
+    // bytes of a part's headers, and a body up to the most parts.
+    const ends: number[] = [];
+    for (let at = block.indexOf(0x0d); at >= 0; at = block.indexOf(0x0d, at + 1)) {
+        if (holdsAt(block, LINE_END, at)) {
+            ends.push(at);
+        }
+    }
     const starts = [0, ...ends.map((at) => at + LINE_END.length)];
     return starts.map((from, index) => [block.subarray(from, ends[index] ?? block.length), from]);
 }
@@ -549,7 +556,11 @@ function headerOf(line: Uint8Array): readonly [string, string] | undefined {
 
 /** Where the spaces and tabs from `at` of `text` end. */
 function space(text: string, at: number): number {
-    return text.length - text.slice(at).replace(/^[ \t]+/, '').length;
+    let end = at;
+    while (text[end] === ' ' || text[end] === '\t') {
+        end += 1;
+    }
+    return end;
 }
 
 /** A parameter of a disposition: its name in lower case, its value, and where what follows starts. */
