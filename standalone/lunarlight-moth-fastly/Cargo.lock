@@ -1118,6 +1118,7 @@ dependencies = [
  "lunarlight-backoff",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-json",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-said",

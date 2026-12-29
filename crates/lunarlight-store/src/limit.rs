@@ -45,6 +45,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_backoff::{Bucket, Rate};
 use lunarlight_clock::Clock;
+use lunarlight_json::strict::{self, Mark};
 
 use crate::kv::Kv;
 use crate::records::{Attempts, Change, Record, RecordError, Records, Unfit};
@@ -62,9 +63,17 @@ impl Record for Bucket {
     }
 
     fn from_bytes(bytes: &[u8]) -> Result<Self, Unfit> {
-        // The parser's own words may quote what it read, which may be what
-        // another program keeps at the key; they are not passed on.
-        serde_json::from_slice(bytes).map_err(|_| Unfit::new(UNKEPT))
+        // Read by `json`'s reader of a stranger's text, as another program
+        // may have kept it, within as many bytes as were kept: of two
+        // members with one name `serde_json` keeps the later and other
+        // readers the first, and isolates in two languages would judge one
+        // subject by two buckets. The parser's own words may quote what it
+        // read, which may be what another program keeps at the key; they
+        // are not passed on.
+        let unkept = || Unfit::new(UNKEPT);
+        let text = std::str::from_utf8(bytes).map_err(|_| unkept())?;
+        let within = lunarlight_json::Limits::new().bytes(bytes.len());
+        strict::unique(text, within, Mark::Refused).map_err(|_| unkept())
     }
 }
 
