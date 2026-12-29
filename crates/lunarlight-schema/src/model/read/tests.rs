@@ -789,3 +789,165 @@ fn a_constant_that_is_no_text_tags_nothing() {
         inline(Shape::Untagged(vec![kind("1"), kind("2")]))
     );
 }
+
+/// The model of `schema` read within `limits`.
+fn within(schema: &str, limits: Limits) -> Result<Model, Error> {
+    Schema::read_all("", &[("", schema)], &limits)
+        .unwrap()
+        .model()
+}
+
+/// Sixty schemas written in place, each referring to the next twice: a
+/// type for each way down would be two to the fifty-ninth.
+fn doubling() -> String {
+    let mut levels: Vec<String> = (0..59)
+        .zip(1..)
+        .map(|(level, deeper)| {
+            let next = format!(r##"{{"$ref": "#/properties/l{deeper}"}}"##);
+            format!(r#""l{level}": {{"properties": {{"a": {next}, "b": {next}}}}}"#)
+        })
+        .collect();
+    levels.push(r#""l59": {"type": "string"}"#.to_owned());
+    format!(r#"{{"properties": {{{}}}}}"#, levels.join(", "))
+}
+
+#[test]
+fn a_schema_reached_in_place_many_ways_is_read_once_and_its_copies_spent() {
+    let error = within(&doubling(), Limits::new().work(100_000)).unwrap_err();
+    assert_eq!(
+        (error.kind(), error.at(), error.keyword()),
+        ("too_much", "", None)
+    );
+    // One for each schema read, two for each field, `a` or `b`, and a
+    // type's weight where it is kept and where it is written again:
+    // `#/properties/b` is read once and written twice.
+    let twice = r##"{"properties": {"a": {"$ref": "#/properties/b"}, "b": {"type": "string"}}}"##;
+    assert_eq!(
+        within(twice, Limits::new().work(16)).unwrap_err().kind(),
+        "too_much"
+    );
+    assert_eq!(
+        within(twice, Limits::new().work(17)).unwrap().entry,
+        inline(Shape::Struct(Struct {
+            fields: vec![field("a", string(), false), field("b", string(), false)],
+            rest: Rest::Open,
+        }))
+    );
+    // A field's doc is spent with its name, each character one.
+    let documented = r#"{"properties": {"ab": {"description": "é d"}}}"#;
+    assert_eq!(
+        within(documented, Limits::new().work(16))
+            .unwrap_err()
+            .kind(),
+        "too_much"
+    );
+    assert!(within(documented, Limits::new().work(17)).is_ok());
+}
+
+#[test]
+fn a_type_written_again_is_held_to_the_nesting_where_it_is_written() {
+    // `c` is read one deep and reaches one deeper; `d` reaches it two
+    // deeper than itself, through `e`; `f` reaches `d` one deeper again.
+    let schema = r##"{"properties": {
+        "c": {"properties": {"x": {}}},
+        "d": {"properties": {"e": {"$ref": "#/properties/c"}, "g": {}}},
+        "f": {"$ref": "#/properties/d"}
+    }}"##;
+    let at = |nesting: usize| {
+        within(schema, Limits::new().nesting(nesting))
+            .map(|model| model.entry)
+            .map_err(|error| (error.kind(), error.at().to_owned()))
+    };
+    let deepest = Err(("too_deep", "/properties/c/properties/x".to_owned()));
+    assert_eq!(at(3), Err(("too_deep", "/properties/c".to_owned())));
+    assert_eq!(at(4), deepest);
+    assert_eq!(at(5), deepest);
+    let c = inline(Shape::Struct(Struct {
+        fields: vec![field("x", Type::Any, false)],
+        rest: Rest::Open,
+    }));
+    let d = inline(Shape::Struct(Struct {
+        fields: vec![field("e", c.clone(), false), field("g", Type::Any, false)],
+        rest: Rest::Open,
+    }));
+    assert_eq!(
+        at(6),
+        Ok(inline(Shape::Struct(Struct {
+            fields: vec![
+                field("c", c, false),
+                field("d", d.clone(), false),
+                field("f", d, false)
+            ],
+            rest: Rest::Open,
+        })))
+    );
+}
+
+#[test]
+fn a_type_weighs_each_type_field_variant_and_constant_and_each_character() {
+    assert_eq!(weight(&Type::Any), 1);
+    assert_eq!(weight(&Type::Null), 1);
+    assert_eq!(weight(&Type::Boolean), 1);
+    assert_eq!(weight(&Type::String(Some("date".to_owned()))), 5);
+    assert_eq!(weight(&Type::Integer(None)), 1);
+    assert_eq!(weight(&Type::Number(Some("é".to_owned()))), 2);
+    assert_eq!(
+        weight(&Type::Enum(vec![
+            Constant::Null,
+            Constant::Bool(true),
+            Constant::Number("12".to_owned()),
+            Constant::String("abc".to_owned()),
+        ])),
+        10
+    );
+    assert_eq!(weight(&Type::List(Box::new(string()))), 2);
+    assert_eq!(weight(&Type::Map(Box::new(Type::Any))), 2);
+    assert_eq!(weight(&Type::Nullable(Box::new(Type::Boolean))), 2);
+    assert_eq!(weight(&Type::Tuple(vec![Type::Any, Type::Null])), 3);
+    assert_eq!(weight(&named("ab")), 3);
+    let documented = Field {
+        doc: Some("xyz".to_owned()),
+        ..field("ab", Type::Any, true)
+    };
+    assert_eq!(
+        weight(&inline(Shape::Struct(Struct {
+            fields: vec![documented],
+            rest: Rest::Typed(Box::new(Type::Null)),
+        }))),
+        9
+    );
+    for rest in [Rest::Open, Rest::Closed] {
+        let empty = Struct {
+            fields: Vec::new(),
+            rest,
+        };
+        assert_eq!(weight(&inline(Shape::Struct(empty))), 1);
+    }
+    let tagged = Tagged {
+        tag: "kind".to_owned(),
+        variants: vec![
+            Variant {
+                value: "a".to_owned(),
+                doc: Some("d".to_owned()),
+                fields: Struct {
+                    fields: Vec::new(),
+                    rest: Rest::Open,
+                },
+            },
+            Variant {
+                value: "bc".to_owned(),
+                doc: None,
+                fields: Struct {
+                    fields: vec![field("x", Type::Any, false)],
+                    rest: Rest::Closed,
+                },
+            },
+        ],
+    };
+    assert_eq!(weight(&inline(Shape::Tagged(tagged))), 14);
+    assert_eq!(
+        weight(&inline(Shape::Untagged(vec![Type::Any, Type::Null]))),
+        3
+    );
+    assert_eq!(weight(&inline(Shape::Alias(Type::Boolean))), 2);
+}

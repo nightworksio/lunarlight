@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
 use crate::compile::{Compiled, Keywords, Schema, TYPES};
 use crate::error::{Error, Kind};
-use crate::value::{Json, Value};
+use crate::value::{Json, Value, characters};
 
 /// The keywords that have no place in a type, refused by name.
 const UNMODELLED: [&str; 11] = [
@@ -57,8 +57,9 @@ impl Schema {
     ///
     /// [`Error`] of the kind [`Kind::Unmodelled`] at a keyword or a shape
     /// that has no type, [`Kind::Duplicate`] where two types have one name,
-    /// and [`Kind::TooDeep`] where types are written in place deeper than
-    /// the limits' nesting.
+    /// [`Kind::TooDeep`] where types are written in place deeper than the
+    /// limits' nesting, and [`Kind::TooMuch`] where the types written are
+    /// more work than the limits take.
     pub fn model(&self) -> Result<Model, Error> {
         let mut names: BTreeMap<usize, String> = BTreeMap::new();
         let mut taken: BTreeMap<String, usize> = BTreeMap::new();
@@ -93,6 +94,12 @@ impl Schema {
             schema: self,
             names: &names,
             visiting: Vec::new(),
+            read: BTreeMap::new(),
+            deepest: 0,
+            budget: Budget {
+                work: 0,
+                most: self.limits.most_work(),
+            },
         };
         let mut definitions = Vec::with_capacity(taken.len());
         for (called, id) in &taken {
@@ -165,31 +172,141 @@ fn is_object(keywords: &Keywords) -> bool {
         && matches!(keywords.types, None | Some(4))
 }
 
+/// A schema read in place, kept to be written again wherever else it is
+/// reached.
+struct Read {
+    ty: Type,
+    /// What writing it again costs: [`weight`].
+    weight: u64,
+    /// How many schemas deeper than itself reading it reached in place.
+    height: usize,
+}
+
+/// The work a model has done, and the most it may.
+struct Budget {
+    work: u64,
+    most: u64,
+}
+
+impl Budget {
+    /// `cost` more work done, refused past the most.
+    fn spend(&mut self, cost: u64) -> Result<(), Error> {
+        self.work = self.work.saturating_add(cost);
+        if self.work > self.most {
+            return Err(Error::unfinished(Kind::TooMuch));
+        }
+        Ok(())
+    }
+}
+
+/// What a type costs to write: one for it and for each type in it, each
+/// field, each variant and each constant, and the characters of each name,
+/// doc, tag, format and constant it holds. A type is as large as this, so
+/// work spent by it bounds what a model holds.
+fn weight(ty: &Type) -> u64 {
+    let text = |text: Option<&str>| text.map_or(0, characters);
+    let inner = match ty {
+        Type::Any | Type::Null | Type::Boolean => 0,
+        Type::Integer(format) | Type::Number(format) | Type::String(format) => {
+            text(format.as_deref())
+        }
+        Type::Enum(values) => values.iter().fold(0_u64, |sum, value| {
+            let written = match value {
+                Constant::Null | Constant::Bool(_) => 0,
+                Constant::Number(written) | Constant::String(written) => characters(written),
+            };
+            sum.saturating_add(written).saturating_add(1)
+        }),
+        Type::List(one) | Type::Map(one) | Type::Nullable(one) => weight(one),
+        Type::Tuple(types) => weights(types),
+        Type::Named(name) => characters(name),
+        Type::Inline(shape) => match shape.as_ref() {
+            Shape::Struct(fields) => struct_weight(fields),
+            Shape::Tagged(tagged) => {
+                tagged
+                    .variants
+                    .iter()
+                    .fold(characters(&tagged.tag), |sum, variant| {
+                        sum.saturating_add(1)
+                            .saturating_add(characters(&variant.value))
+                            .saturating_add(text(variant.doc.as_deref()))
+                            .saturating_add(struct_weight(&variant.fields))
+                    })
+            }
+            Shape::Untagged(types) => weights(types),
+            Shape::Alias(one) => weight(one),
+        },
+    };
+    inner.saturating_add(1)
+}
+
+/// The weight of each of `types`, together.
+fn weights(types: &[Type]) -> u64 {
+    types
+        .iter()
+        .fold(0_u64, |sum, one| sum.saturating_add(weight(one)))
+}
+
+/// The weight of the fields and the rest of a struct: one for each field,
+/// with its name's and its doc's characters and its type's weight.
+fn struct_weight(shape: &Struct) -> u64 {
+    let rest = match &shape.rest {
+        Rest::Closed | Rest::Open => 0,
+        Rest::Typed(one) => weight(one),
+    };
+    shape.fields.iter().fold(rest, |sum, field| {
+        sum.saturating_add(1)
+            .saturating_add(characters(&field.name))
+            .saturating_add(field.doc.as_deref().map_or(0, characters))
+            .saturating_add(weight(&field.ty))
+    })
+}
+
 /// What reads the types of one schema.
+///
+/// A schema is read in place where it is referred to and has no name, and
+/// one reached in many places is the same type in each: it is read once,
+/// kept, and written again wherever else it is reached. What is written
+/// is spent as work, by its weight, so schemas that refer each to the next
+/// twice, which would write a type for each of the ways down, are refused
+/// as too much rather than written past what the limits take.
 struct Reader<'s> {
     schema: &'s Schema,
     names: &'s BTreeMap<usize, String>,
     /// The schemas being read in place, which a reference back to is a
     /// type that holds itself with no name to hold it by.
     visiting: Vec<usize>,
+    /// Each schema read in place, by its id.
+    read: BTreeMap<usize, Read>,
+    /// How many schemas within each other the reading has reached, at
+    /// most, since the schema being read was begun.
+    deepest: usize,
+    budget: Budget,
 }
 
-impl Reader<'_> {
+impl<'s> Reader<'s> {
     fn refused(&self, id: usize, keyword: &str) -> Error {
         self.schema.error(Kind::Unmodelled, id, Some(keyword))
     }
 
-    /// The `description` of the schema `id`, or its `title`.
-    fn doc(&self, id: usize) -> Option<String> {
-        let keywords = self.schema.keywords(id)?;
+    /// The `description` of the schema `id`, or its `title`, as written.
+    fn written(&self, id: usize) -> Option<&'s str> {
+        let schema: &'s Schema = self.schema;
+        let keywords = schema.keywords(id)?;
         keywords
             .description
-            .clone()
-            .or_else(|| keywords.title.clone())
+            .as_deref()
+            .or(keywords.title.as_deref())
+    }
+
+    /// The `description` of the schema `id`, or its `title`.
+    fn doc(&self, id: usize) -> Option<String> {
+        self.written(id).map(str::to_owned)
     }
 
     /// The type of the schema `id` where something refers to it: its name
-    /// where it has one, and otherwise its type read in place.
+    /// where it has one, and otherwise its type read in place, or written
+    /// again where it was read before.
     fn refer(&mut self, id: usize) -> Result<Type, Error> {
         if let Some(name) = self.names.get(&id) {
             return Ok(Type::Named(name.clone()));
@@ -199,17 +316,45 @@ impl Reader<'_> {
         if self.visiting.contains(&id) {
             return Err(self.schema.error(Kind::Unmodelled, id, None));
         }
-        if self.visiting.len() >= self.schema.limits.most_nesting() {
+        let start = self.visiting.len();
+        let most = self.schema.limits.most_nesting();
+        if start >= most {
             return Err(self.schema.error(Kind::TooDeep, id, None));
         }
+        // What reads in place without a fault reads the same wherever it is
+        // reached, but for how deep it reaches: one reached where it would
+        // reach past the nesting is read again, and refused where reading
+        // it is.
+        if let Some(read) = self.read.get(&id)
+            && start.saturating_add(read.height) < most
+        {
+            self.budget.spend(read.weight)?;
+            self.deepest = self.deepest.max(start.saturating_add(read.height));
+            return Ok(read.ty.clone());
+        }
+        let outer = std::mem::replace(&mut self.deepest, start);
         self.visiting.push(id);
         let read = self.body(id);
         self.visiting.pop();
-        read
+        let height = self.deepest.saturating_sub(start);
+        self.deepest = self.deepest.max(outer);
+        let ty = read?;
+        let cost = weight(&ty);
+        self.budget.spend(cost)?;
+        self.read.insert(
+            id,
+            Read {
+                ty: ty.clone(),
+                weight: cost,
+                height,
+            },
+        );
+        Ok(ty)
     }
 
-    /// The type the schema `id` itself says.
+    /// The type the schema `id` itself says, one work spent for reading it.
     fn body(&mut self, id: usize) -> Result<Type, Error> {
+        self.budget.spend(1)?;
         let keywords = match self.schema.compiled.get(id) {
             Some(Compiled::Keywords(keywords)) => keywords,
             Some(Compiled::Bool(false)) => {
@@ -373,7 +518,10 @@ impl Reader<'_> {
         }))))
     }
 
-    /// The fields of `properties`, but those named in `leaving`.
+    /// The fields of `properties`, but those named in `leaving`. Each is
+    /// spent before it is written, one and its name's and doc's
+    /// characters, as the fields beside a union are written for each of
+    /// its options.
     fn fields(
         &mut self,
         properties: &[(String, usize)],
@@ -385,11 +533,17 @@ impl Reader<'_> {
             if leaving.contains(&name.as_str()) {
                 continue;
             }
+            let doc = self.written(*id);
+            self.budget.spend(
+                characters(name)
+                    .saturating_add(doc.map_or(0, characters))
+                    .saturating_add(1),
+            )?;
             fields.push(Field {
                 name: name.clone(),
                 ty: self.refer(*id)?,
                 required: required.contains(name),
-                doc: self.doc(*id),
+                doc: doc.map(str::to_owned),
             });
         }
         Ok(fields)

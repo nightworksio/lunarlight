@@ -51,6 +51,12 @@ impl Limits {
     /// searched, its instructions, each class counted by its ranges, times
     /// the characters of the text and one; and, where formats are
     /// asserted, the characters of each string held to one and one.
+    ///
+    /// It is also the most work reading a model does, counted as one for
+    /// each schema read, one and its name's and doc's characters for each
+    /// field, and for each type read in place, where it is kept and each
+    /// time it is written again, one for each type, field, variant and
+    /// constant in it and each character of what they are called and say.
     pub const WORK: u64 = 10_000_000;
 
     /// The default limits.
@@ -121,7 +127,8 @@ impl Limits {
         }
     }
 
-    /// The same limits, doing at most `work` work in one check.
+    /// The same limits, doing at most `work` work in one check, and in
+    /// reading one model.
     #[must_use]
     pub const fn work(mut self, work: u64) -> Self {
         self.work = work;
@@ -164,7 +171,7 @@ impl Limits {
         self.nesting
     }
 
-    /// The most work of one check.
+    /// The most work of one check, and of reading one model.
     #[must_use]
     pub const fn most_work(self) -> u64 {
         self.work
