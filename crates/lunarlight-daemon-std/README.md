@@ -8,8 +8,8 @@ machine: `lunarlight-daemon`'s port over `systemctl`, `launchctl` and
   for one owner and one `Scope`: it finds the
   manager and the directory it reads.
 - `Programs` is the `Commands` port: it runs the manager's program with
-  each argument as it is and through no shell, with what it is to read, and
-  ends one that takes too long.
+  each argument as it is and through no shell, with what it is to read, on
+  a thread of its own, and ends one that takes too long.
 - `NoManager` is why there is none.
 
 ```rust
@@ -50,9 +50,10 @@ running if it is cut short.
 No run shows that a program starts with the machine or the sign-in, which
 takes one.
 
-The work is done on the thread that calls it, so a program on an async
-runtime calls it from a thread for blocking work: a manager may take a
-minute to stop a program.
+The manager's program is run, and waited for, on a thread of its own
+that starts when the future is first polled: a manager may take a minute
+to stop a program, and no thread of an async runtime sleeps through it.
+A future made and dropped runs nothing.
 
 ## Lunarlight
 

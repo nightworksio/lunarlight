@@ -1,9 +1,12 @@
 //! A manager's own program, run.
 
-use std::future::{Future, ready};
+use std::future::Future;
 use std::io::{Read, Write};
+use std::pin::Pin;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll, Waker};
 use std::thread;
 use std::time::Duration;
 
@@ -42,6 +45,12 @@ const MOST: u64 = 1 << 20;
 /// reason Windows' shell is handed nothing of the environment but where the
 /// person's own files are. `systemctl` is where the system's own `PATH` finds it,
 /// which is not one place on every Linux.
+///
+/// A program is run, and waited for, on a thread of its own, started when the
+/// future [`run`](Commands::run) answers is first polled: a future made and
+/// dropped runs nothing, and no thread of the caller's runtime sleeps while
+/// the manager works. A future dropped after that leaves its program to end,
+/// or be ended at its bound, on that thread.
 #[derive(Debug, Clone, Copy)]
 pub struct Programs {
     waits: Duration,
@@ -74,10 +83,112 @@ impl Commands for Programs {
         arguments: Vec<String>,
         input: Vec<u8>,
     ) -> impl Future<Output = Result<Ran, CommandsError>> + Send {
-        let ran = command(program, WINDOWS)
-            .map_err(Unrun::System)
-            .and_then(|mut command| ran(command.args(arguments), input, self.waits));
-        ready(ran.map_err(|why| why.of(program)))
+        let waits = self.waits;
+        let work = move || {
+            command(program, WINDOWS)
+                .map_err(Unrun::System)
+                .and_then(|mut command| ran(command.args(arguments), input, waits))
+        };
+        Answering {
+            program,
+            running: Running::Unstarted(work),
+        }
+    }
+}
+
+/// What [`Programs::run`] answers: the program's run, told as the port's.
+struct Answering<W> {
+    program: Program,
+    running: Running<W>,
+}
+
+impl<W: FnOnce() -> Result<Ran, Unrun> + Send + Unpin + 'static> Future for Answering<W> {
+    type Output = Result<Ran, CommandsError>;
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = self.get_mut();
+        let program = this.program;
+        Pin::new(&mut this.running)
+            .poll(context)
+            .map(|ran| ran.map_err(|why| why.of(program)))
+    }
+}
+
+/// Work that blocks, done on a thread of its own that is started when the
+/// future is first polled, and that wakes it when the work is done.
+enum Running<W> {
+    /// Not yet polled: nothing has run.
+    Unstarted(W),
+    /// Its thread works, and leaves the answer and wakes the future in
+    /// what both hold.
+    Started(Arc<Mutex<Told>>),
+    /// It answered.
+    Done,
+}
+
+/// What a running work's thread and its future share.
+struct Told {
+    answer: Option<Result<Ran, Unrun>>,
+    waker: Option<Waker>,
+}
+
+/// `told`, held: an answer or a waker is put in whole or not at all, so one
+/// that a panicking thread held still holds what is whole.
+fn held(told: &Mutex<Told>) -> std::sync::MutexGuard<'_, Told> {
+    told.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl<W: FnOnce() -> Result<Ran, Unrun> + Send + Unpin + 'static> Future for Running<W> {
+    type Output = Result<Ran, Unrun>;
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = self.get_mut();
+        match std::mem::replace(this, Self::Done) {
+            Self::Unstarted(work) => {
+                let told = Arc::new(Mutex::new(Told {
+                    answer: None,
+                    waker: Some(context.waker().clone()),
+                }));
+                let telling = Arc::clone(&told);
+                let working = move || {
+                    let answer = work();
+                    let waker = {
+                        let mut held = held(&telling);
+                        held.answer = Some(answer);
+                        held.waker.take()
+                    };
+                    if let Some(waker) = waker {
+                        waker.wake();
+                    }
+                };
+                match thread::Builder::new().spawn(working) {
+                    Ok(_) => {
+                        *this = Self::Started(told);
+                        Poll::Pending
+                    }
+                    Err(error) => Poll::Ready(Err(Unrun::System(error))),
+                }
+            }
+            Self::Started(told) => {
+                let answer = {
+                    let mut held = held(&told);
+                    let answer = held.answer.take();
+                    if answer.is_none() {
+                        held.waker = Some(context.waker().clone());
+                    }
+                    answer
+                };
+                answer.map_or_else(
+                    || {
+                        *this = Self::Started(told);
+                        Poll::Pending
+                    },
+                    Poll::Ready,
+                )
+            }
+            // A future that answered is not polled again; one that is waits.
+            Self::Done => Poll::Pending,
+        }
     }
 }
 
@@ -217,9 +328,74 @@ fn written(told: Option<Receiver<Vec<u8>>>) -> Result<Vec<u8>, Unrun> {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_testkit::answered;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Instant;
+
+    use lunarlight_testkit::{Counted, poll_with, waited};
 
     use super::*;
+
+    /// Waits until `waker` was woken `times`, for a few seconds at most.
+    fn woken(counted: &Counted, times: usize) -> bool {
+        let began = Instant::now();
+        while counted.woken() < times && began.elapsed() < Duration::from_secs(5) {
+            thread::sleep(LOOKS);
+        }
+        counted.woken() == times
+    }
+
+    #[test]
+    fn nothing_runs_before_the_future_is_polled() {
+        let ran = Arc::new(AtomicBool::new(false));
+        let running = Arc::clone(&ran);
+        let unpolled = Running::Unstarted(move || {
+            running.store(true, Ordering::SeqCst);
+            Err::<Ran, _>(Unrun::Late)
+        });
+        drop(unpolled);
+        thread::sleep(LOOKS);
+        assert!(!ran.load(Ordering::SeqCst));
+        drop(Programs::new().run(Program::Launchctl, Vec::new(), Vec::new()));
+    }
+
+    #[test]
+    fn the_work_is_done_on_its_own_thread_which_wakes_the_last_waker() {
+        let (release, released) = channel::<()>();
+        let caller = thread::current().id();
+        let mut running = Running::Unstarted(move || {
+            released.recv().ok();
+            let elsewhere = thread::current().id() != caller;
+            elsewhere.then(Ran::default).ok_or(Unrun::Long)
+        });
+        let (first, first_waker) = Counted::waker();
+        let (last, last_waker) = Counted::waker();
+        let mut running = Pin::new(&mut running);
+        assert!(poll_with(running.as_mut(), &first_waker).is_pending());
+        assert!(poll_with(running.as_mut(), &last_waker).is_pending());
+        release.send(()).unwrap();
+        assert!(woken(&last, 1), "the last waker was not woken");
+        assert_eq!(first.woken(), 0, "a waker given before was woken");
+        let answer = poll_with(running.as_mut(), &last_waker);
+        assert!(matches!(answer, Poll::Ready(Ok(_))), "{answer:?}");
+        assert!(
+            poll_with(running, &last_waker).is_pending(),
+            "it answers once"
+        );
+    }
+
+    #[test]
+    fn work_that_ends_before_the_second_poll_is_answered_by_it() {
+        let mut running = Running::Unstarted(|| Err(Unrun::Long));
+        let (counted, waker) = Counted::waker();
+        let mut running = Pin::new(&mut running);
+        assert!(poll_with(running.as_mut(), &waker).is_pending());
+        assert!(woken(&counted, 1), "the first waker was not woken");
+        let answer = poll_with(running, &waker);
+        assert!(
+            matches!(answer, Poll::Ready(Err(Unrun::Long))),
+            "{answer:?}"
+        );
+    }
 
     #[test]
     fn each_program_is_where_the_system_keeps_it() {
@@ -283,7 +459,7 @@ mod tests {
             arguments.map(str::to_owned).to_vec(),
             "<a>&#233;</a>".repeat(10_000).into_bytes(),
         );
-        let ran = answered(ran).unwrap().unwrap();
+        let ran = waited(ran).unwrap();
         let said = String::from_utf8_lossy(&ran.errors).into_owned();
         assert_eq!(ran.status, Some(0), "{said}");
         let output = String::from_utf8(ran.output).unwrap();
@@ -301,7 +477,7 @@ mod tests {
         assert!(matches!(none, Err(Unrun::System(_))), "{none:?}");
         // One of the three is missing on every machine.
         let missing = [Program::Schtasks, Program::Launchctl][usize::from(cfg!(windows))];
-        let refused = answered(Programs::default().run(missing, Vec::new(), Vec::new())).unwrap();
+        let refused = waited(Programs::default().run(missing, Vec::new(), Vec::new()));
         assert_eq!(refused.unwrap_err().program(), missing.name());
     }
 

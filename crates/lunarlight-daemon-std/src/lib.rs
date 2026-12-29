@@ -6,8 +6,8 @@
 //!   for one owner and one [`Scope`](lunarlight_daemon::Scope): it finds the
 //!   manager and the directory it reads.
 //! - [`Programs`] is the `Commands` port: it runs the manager's program with
-//!   each argument as it is and through no shell, with what it is to read, and
-//!   ends one that takes too long.
+//!   each argument as it is and through no shell, with what it is to read, on
+//!   a thread of its own, and ends one that takes too long.
 //! - [`NoManager`] is why there is none.
 //!
 //! ```no_run
