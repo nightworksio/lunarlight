@@ -223,18 +223,16 @@ encrypted as RFC 8291 says, signed with VAPID, and the service's answer
 read, an expired subscription among them. You send the request with your
 own client.
 
-In PHP the extension writes it under `Lunarlight\WebPush\`:
+In PHP the extension writes it under `Lunarlight\WebPush\`, as
+`http`'s `Request`, for your own client to send:
+
+<!-- from: bindings/php/tests/WebPushClassesTest.php -->
 
 ```php
-use Lunarlight\Crypto\{Subject, VapidKey};
-use Lunarlight\WebPush\{Answer, Message, Sender, Subscription};
-
-$sender = new Sender($vapidKey, Subject::of('mailto:push@example.com'));
-$request = $sender->request(Subscription::fromJson($stored), Message::of($payload, 3600));
-$answer = Answer::read($client->send($request));
-if ($answer->isGone()) {
-    // drop the subscription
-}
+$sender = new Sender(self::key(), Subject::of('mailto:push@example.com'));
+$clock = new StoppedClock(new DateTimeImmutable('2016-01-22T16:36:08Z'));
+$message = Message::wake(60)->withTopic(Topic::of('fruit'));
+$request = $sender->request(self::subscription(), $message, null, $clock);
 ```
 
 See the [crate README](../../crates/lunarlight-webpush/README.md),
