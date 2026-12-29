@@ -26,8 +26,9 @@ lunarlight-crypto.workspace = true
 lunarlight-gitconfig.workspace = true
 # JSON written on one line of a log is read first as every reader of
 # this workspace reads it, so a text the TypeScript package refuses is
-# refused here too.
-lunarlight-json.workspace = true
+# refused here too; and a service's answer and a runner's event are read
+# as a stranger's JSON is, with each key of an object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # A project's name in a run's URL is percent-encoded by http's one encoder,
 # so it is written as every other part of a URL is.
 lunarlight-http.workspace = true
@@ -45,8 +46,9 @@ lunarlight-shown.workspace = true
 # A workflow file is a stranger's YAML, read within bounds, its anchors
 # resolved and its merge keys refused, as a runner refuses them.
 lunarlight-yaml.workspace = true
-# The event a GitHub-style runner hands a job, which names the default
-# branch and the repository a pull request comes from.
+# The value an answer and the event a GitHub-style runner hands a job are
+# read into: the event names the default branch and the repository a pull
+# request comes from.
 serde_json.workspace = true
 
 [dev-dependencies]
