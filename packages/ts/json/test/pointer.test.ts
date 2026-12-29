@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { joined } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import { Limits, Pointer, PointerError, parse, pointed, pointerOf } from '../src/index.ts';
@@ -61,7 +62,7 @@ test('a refusal says in no language what it says in English', () => {
         ['escape', messages.pointerEscape()],
     ] as const) {
         const refused = new PointerError(kind, 7);
-        const placed = messages.placedPointer(fault, 7);
+        const placed = joined.atByte(fault, 7);
         expect(refused.message).toBe(placed.english);
         expect(JSON.stringify(refused.said)).toBe(JSON.stringify(placed.said));
     }

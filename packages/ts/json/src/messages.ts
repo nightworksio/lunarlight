@@ -40,24 +40,6 @@ export function kindTrailing(): said.Sentence {
     return new said.Sentence('json.kind.trailing', 'something follows the value');
 }
 
-/** The text is one that was sent as JSON. JSON is the name of a format and stays as it is. */
-export function kindTooLarge(limit: number | bigint): said.Sentence {
-    const given = [
-        said.publicly('limit', said.whole(limit)),
-    ];
-    if (String(limit) === '1') {
-        return new said.Sentence('json.kind.too_large', 'the text is longer than 1 byte', given);
-    }
-    return new said.Sentence('json.kind.too_large', `the text is longer than ${limit} bytes`, given);
-}
-
-/** The text is one that was sent as JSON. JSON is the name of a format and stays as it is. */
-export function kindTooDeep(limit: number | bigint): said.Sentence {
-    return new said.Sentence('json.kind.too_deep', `the text nests deeper than ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
-    ]);
-}
-
 /** An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is. */
 export function kindTooWide(limit: number | bigint): said.Sentence {
     return new said.Sentence('json.kind.too_wide', `an indent is wider than ${limit} spaces`, [
@@ -133,12 +115,4 @@ export function pointerRooted(): said.Sentence {
 /** JSON Pointer is the name of a way to write the path to a value in JSON, and the pointer is one. A token is a part of it, and the signs between accents stay as they are. */
 export function pointerEscape(): said.Sentence {
     return new said.Sentence('json.pointer.escape', 'a `~` in a pointer is written `~0`, and a `/` in a token `~1`');
-}
-
-/** What is wrong is one of the messages under `pointer`. The bytes are those of the pointer, counted from 0. */
-export function placedPointer(fault: said.Message, at: number | bigint): said.Message {
-    return new said.Message('json.placed.pointer', `${fault.english}, at byte ${at}`, [
-        said.publicly('fault', said.nested(fault.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
 }

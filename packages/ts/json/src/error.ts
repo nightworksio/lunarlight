@@ -1,7 +1,7 @@
 // Why a text is not read, where, and on which line.
 
 import { Refusal, onLine } from '@nightworksio/lunarlight-lines';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { type Message, refused, type Said, type Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -45,8 +45,8 @@ const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
     surrogate: messages.kindSurrogate,
     control: messages.kindControl,
     trailing: messages.kindTrailing,
-    too_large: messages.kindTooLarge,
-    too_deep: messages.kindTooDeep,
+    too_large: refused.textTooLong,
+    too_deep: refused.tooDeep,
     repeated: messages.kindRepeated,
     overflow: messages.kindOverflow,
     inexact: messages.kindInexact,
