@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "edit/put/keys-as-deep-as-the-bound-are-added",
+  "input": {
+    "text": "a: 1\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 3,
+      "values": 100000
+    },
+    "path": [
+      "b",
+      "c",
+      "d"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: 1\nb:\n  c:\n    d: 2\n"
+  }
+}

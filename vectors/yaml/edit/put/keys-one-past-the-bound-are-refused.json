@@ -1,0 +1,22 @@
+{
+  "component": "yaml",
+  "case": "edit/put/keys-one-past-the-bound-are-refused",
+  "input": {
+    "text": "a: 1\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 3,
+      "values": 100000
+    },
+    "path": [
+      "b",
+      "c",
+      "d",
+      "e"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}
