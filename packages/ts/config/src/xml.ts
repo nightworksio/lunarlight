@@ -86,6 +86,12 @@ export function setXml(
 ): string {
     const [steps, attribute] = asked(path);
     const root = read(text, limits);
+    // A path of more names than elements may be deep makes a file that is refused when it is read
+    // back, and the elements it adds are built a level at a time, each over all those within it: so
+    // it is refused before they are built, at no place, as the path is the reason.
+    if (steps.filter((step) => stepIndex(step) === undefined).length > XML_MOST_DEPTH) {
+        throw ConfigError.xml('too_deep', undefined, path);
+    }
     // An unpaired surrogate is written as the U+FFFD that UTF-8 holds in its place.
     const held = wellFormed(value);
     const written = new Edit(text, path, root, held).written(...followed(root, steps), attribute);

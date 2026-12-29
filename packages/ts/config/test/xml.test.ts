@@ -502,6 +502,19 @@ test('a file is held to the limits as it is read and as it is written', () => {
     expect(refusal(() => deep(128)).kind).toBe('too_deep');
 });
 
+test('a path far past the depth is refused before its elements are built', () => {
+    const path = Array.from({ length: 100_000 }, () => 'a');
+    const refused = refusal(() => set('xml', '<a/>', path, '1'));
+    expect([refused.kind, refused.at, refused.path?.length]).toEqual([
+        'too_deep',
+        undefined,
+        100_000,
+    ]);
+    // An index names an element beside another, so it is no level deeper.
+    const indexed = ['a', '0', ...Array.from({ length: 127 }, () => 'a')];
+    expect(set('xml', '<a/>', indexed, '1')).toContain('<a>1</a>');
+});
+
 test('a byte order mark is one at the start alone', () => {
     expect(get('xml', '\ufeff<a>\ufeffx</a>', ['a'])).toBe('\ufeffx');
     expect(get('xml', '<a>\ufeffx</a>', ['a'])).toBe('\ufeffx');
