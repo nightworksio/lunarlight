@@ -19,9 +19,10 @@ pub struct Script;
 #[php_impl]
 impl Script {
     /// `json`, a JSON text, as the text of a script element: each `<`
-    /// written as `\u003c`, which JSON reads back as `<` and which can only
-    /// stand in a string, so that no value can end the element or open a
-    /// comment in it, and a byte order mark before it left out. It is read
+    /// written as `\u003c` and each `&` as `\u0026`, which JSON reads back
+    /// as themselves and which can only stand in a string, so that no value
+    /// can end the element, open a comment in it or read as a reference,
+    /// and a byte order mark before it left out. It is read
     /// first, within `limits`, or `json`'s own.
     ///
     /// # Errors

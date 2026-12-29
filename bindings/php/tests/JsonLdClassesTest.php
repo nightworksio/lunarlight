@@ -273,6 +273,23 @@ final class JsonLdClassesTest extends TestCase
         }
     }
 
+    public function testAReferenceInAStringOfJsonCannotEndTheString(): void
+    {
+        $forged = '{"@type":"Review","author":"x&quot;,&quot;@type&quot;:&quot;Admin"}';
+        $page = Page::read(self::OPEN . $forged . '</script>');
+        self::assertSame($forged, $page->blocks[0]->text());
+        $nodes = $page->nodes();
+        self::assertCount(1, $nodes);
+        self::assertTrue($nodes[0]->is('Review') && !$nodes[0]->is('Admin'));
+        $escaped = Page::read(self::OPEN . '{&quot;a&quot;:&quot;Tom &amp; Jerry&quot;}</script>');
+        self::assertSame('{"a":"Tom & Jerry"}', $escaped->blocks[0]->text());
+        $text = '{"@type":"Review","author":"x\u0026quot;,\u0026quot;@type\u0026quot;:\u0026quot;Admin"}';
+        self::assertSame($text, Script::text($forged));
+        $written = Page::read(Script::element($forged))->nodes();
+        self::assertCount(1, $written);
+        self::assertTrue($written[0]->is('Review') && !$written[0]->is('Admin'));
+    }
+
     public function testAScriptIsWrittenWithEveryLessThanSignEscapedAndOnlyFromJson(): void
     {
         $json = '{"reviewBody":"</script><!--"}';

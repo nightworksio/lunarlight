@@ -40,9 +40,10 @@ impl Block {
         whole(self.end)
     }
 
-    /// Its raw text with HTML's references read, and each carriage return,
-    /// line feed or tab written as it is inside one of its strings taken as
-    /// its escape. It is a method, and no property, so that a block that is
+    /// Its text as a browser reads it, with HTML's references read only
+    /// where it is not JSON as written, and each carriage return, line feed
+    /// or tab written as it is inside one of its strings taken as its
+    /// escape. It is a method, and no property, so that a block that is
     /// dumped shows where it is and not what it says.
     pub fn text(&self) -> String {
         self.text.clone()
