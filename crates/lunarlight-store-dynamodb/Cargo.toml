@@ -17,6 +17,9 @@ lunarlight-clock.workspace = true
 # in lower-case hexadecimal.
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
+# DynamoDB's answer read as a stranger's JSON is, with each key of an
+# object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true

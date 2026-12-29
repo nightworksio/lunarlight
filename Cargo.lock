@@ -4524,6 +4524,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-store",
