@@ -455,6 +455,8 @@ fn a_bot_timed_out_sees_and_reads_alone_until_its_timeout_is_over() {
         Permission::ViewChannel.bit() | Permission::ReadMessageHistory.bit()
     );
     assert!(!timed_out.holds(Permission::SendMessages));
+    let until: Timestamp = "2027-01-15T09:00:00Z".parse().unwrap();
+    assert_eq!(timed_out.timed_out(), Some(until));
     for over in [
         r#"{"roles":[],"communication_disabled_until":"2027-01-15T07:00:00+00:00"}"#,
         r#"{"roles":[],"communication_disabled_until":"2027-01-15T08:00:00+00:00"}"#,
@@ -462,6 +464,7 @@ fn a_bot_timed_out_sees_and_reads_alone_until_its_timeout_is_over() {
         r#"{"roles":[]}"#,
     ] {
         assert_eq!(read(over).bits(), everyone, "{over}");
+        assert_eq!(read(over).timed_out(), None, "{over}");
     }
     let administrator = r#"{"owner_id":"1","roles":[{"id":"600","permissions":"8"}]}"#;
     let held = discord()
@@ -481,6 +484,7 @@ fn a_bot_timed_out_sees_and_reads_alone_until_its_timeout_is_over() {
         )
         .unwrap();
     assert_eq!(held.bits(), u64::MAX, "an administrator is not held back");
+    assert_eq!(held.timed_out(), None);
 }
 
 /// The permissions of the bot holding the roles `701` and `702`, each of

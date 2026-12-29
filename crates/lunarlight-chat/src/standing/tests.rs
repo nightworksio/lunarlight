@@ -132,15 +132,20 @@ fn a_bot_timed_out_gives_none_until_its_timeout_is_over() {
     let later = until("2027-01-15T09:00:00+00:00");
     let standing = read(&server("1", 1 << 10, MANAGE), &later).unwrap();
     assert_eq!(standing.permissions().bits(), 1 << 10);
+    let end: Timestamp = "2027-01-15T09:00:00Z".parse().unwrap();
+    assert_eq!(standing.timed_out(), Some(end));
     assert_eq!(given(&standing), [] as [&str; 0]);
     let over = until("2027-01-15T08:00:00+00:00");
     let standing = read(&server("1", 0, MANAGE), &over).unwrap();
+    assert_eq!(standing.timed_out(), None);
     assert_eq!(given(&standing), ["701"]);
     // Neither an administrator nor the owner is held back.
     let standing = read(&server("1", 0, ADMIN), &later).unwrap();
     assert_eq!(standing.permissions().bits(), u64::MAX);
+    assert_eq!(standing.timed_out(), None);
     let standing = read(&server(BOT, 0, 0), &later).unwrap();
     assert_eq!(standing.permissions().bits(), u64::MAX);
+    assert_eq!(standing.timed_out(), None);
 }
 
 #[test]

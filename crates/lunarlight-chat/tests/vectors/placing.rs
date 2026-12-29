@@ -14,7 +14,9 @@
 //!   `guild` at `now`, a time in RFC 3339: `{ "owner", "bits", "highest",
 //!   "gives" }`, Discord's bits of what it holds across the server, in
 //!   decimal, the position of its highest role, and the ids of those of
-//!   `roles`, each a role as Discord describes one, that it may give.
+//!   `roles`, each a role as Discord describes one, that it may give, with
+//!   `timed_out`, until when in RFC 3339, where a timeout holds the bot back
+//!   at `now`.
 //! - `power_levels`: what each may do in a Matrix room: `{ "powers",
 //!   "needed", "may" }`, for each of `users` the level they have, or
 //!   `creator`; for each of `acts` the level it takes; and for each of
@@ -132,12 +134,16 @@ fn standing(input: Asked) -> Result<Json, Error> {
         .iter()
         .map(|described| role(&target, described))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(json!({
+    let mut shown = json!({
         "owner": read.owner(),
         "bits": read.permissions().bits().to_string(),
         "highest": read.highest(),
         "gives": ids(roles.iter().filter(|role| read.gives(role))),
-    }))
+    });
+    if let Some(until) = read.timed_out() {
+        shown["timed_out"] = json!(until.to_string());
+    }
+    Ok(shown)
 }
 
 /// The act `name` names.

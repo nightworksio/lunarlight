@@ -339,12 +339,17 @@ pub struct Permissions {
     /// Discord's bits of them; every bit for the server's owner and an
     /// administrator, where they are a member's.
     bits: u64,
+    /// Until when a timeout holds the member back.
+    timed_out: Option<Timestamp>,
 }
 
 impl Permissions {
-    /// The permissions of Discord's bits `bits`.
+    /// The permissions of Discord's bits `bits`, held back by no timeout.
     pub(crate) const fn granting(bits: u64) -> Self {
-        Self { bits }
+        Self {
+            bits,
+            timed_out: None,
+        }
     }
 
     /// Whether `permission` is among them, as every one is where
@@ -360,6 +365,18 @@ impl Permissions {
     #[must_use]
     pub const fn bits(&self) -> u64 {
         self.bits
+    }
+
+    /// Until when the bot is timed out, where it is at the time they were
+    /// read for: it holds no more than View Channel and Read Message
+    /// History until then, so a permission missing here may be one it is
+    /// granted, and has again once the timeout is over. Nothing for the
+    /// server's owner and an administrator, whom no timeout holds back
+    /// (<https://discord.com/developers/docs/topics/permissions#permissions-for-timed-out-members>),
+    /// where the timeout is over, and for what a role grants.
+    #[must_use]
+    pub const fn timed_out(&self) -> Option<Timestamp> {
+        self.timed_out
     }
 }
 
@@ -469,14 +486,18 @@ pub(crate) struct Member {
 }
 
 impl Member {
-    /// `permissions`, those the member is granted, as far as it holds them
-    /// at `now`: no more than seeing a channel and reading its history
-    /// while it is timed out.
-    fn holding(&self, permissions: u64, now: Timestamp) -> u64 {
-        if self.timed_out.is_some_and(|until| until > now) {
-            permissions & TIMED_OUT
-        } else {
-            permissions
+    /// `granted`, the permissions the member is granted, as far as it holds
+    /// them at `now`: no more than seeing a channel and reading its history
+    /// while it is timed out, and until when it is.
+    fn holding(&self, granted: u64, now: Timestamp) -> Permissions {
+        let timed_out = self.timed_out.filter(|until| *until > now);
+        Permissions {
+            bits: if timed_out.is_some() {
+                granted & TIMED_OUT
+            } else {
+                granted
+            },
+            timed_out,
         }
     }
 }
@@ -537,11 +558,11 @@ pub(crate) fn across(
     now: Timestamp,
 ) -> Option<Permissions> {
     let granted = granted_across(bot, member, guild, server)?;
-    Some(Permissions::granting(if granted & ADMINISTRATOR == 0 {
+    Some(if granted & ADMINISTRATOR == 0 {
         member.holding(granted, now)
     } else {
-        granted
-    }))
+        Permissions::granting(granted)
+    })
 }
 
 /// The permissions the member `bot`, holding the roles `held`, has in the
@@ -562,10 +583,10 @@ fn resolved(
     server: &Server,
     channel: &Channel,
     now: Timestamp,
-) -> Option<u64> {
+) -> Option<Permissions> {
     let base = granted_across(bot, member, guild, server)?;
     if base & ADMINISTRATOR != 0 {
-        return Some(base);
+        return Some(Permissions::granting(base));
     }
     let roles = member.held.iter().fold((0, 0), |(allow, deny), id| {
         let (granted, taken) = channel.laying(false, id);
@@ -573,14 +594,15 @@ fn resolved(
     });
     let everyone = laid(base, channel.laying(false, guild));
     let own = laid(laid(everyone, roles), channel.laying(true, bot));
-    let permissions = member.holding(own, now);
-    if permissions & Permission::ViewChannel.bit() == 0 {
-        return Some(0);
-    }
-    if permissions & Permission::SendMessages.bit() == 0 {
-        return Some(permissions & !SENDING);
-    }
-    Some(permissions)
+    let held = member.holding(own, now);
+    let bits = if held.bits & Permission::ViewChannel.bit() == 0 {
+        0
+    } else if held.bits & Permission::SendMessages.bit() == 0 {
+        held.bits & !SENDING
+    } else {
+        held.bits
+    };
+    Some(Permissions { bits, ..held })
 }
 
 impl Target {
@@ -616,7 +638,7 @@ impl Target {
     /// requests [`permissions`](Self::permissions) wrote, in their order.
     /// A bot timed out until after `now` holds no more than View Channel
     /// and Read Message History, unless it owns the server or is an
-    /// administrator.
+    /// administrator, and [`timed_out`](Permissions::timed_out) says so.
     ///
     /// # Errors
     ///
@@ -647,11 +669,9 @@ impl Target {
         }
         let listed = self.listing(server, read_server)?;
         let held = self.listing(member, read_member)?;
-        resolved(bot, &held, guild, &listed, &read, now)
-            .map(Permissions::granting)
-            .ok_or_else(|| {
-                Error::of(Kind::Refused, vendor).answered(server.status, None, None, None)
-            })
+        resolved(bot, &held, guild, &listed, &read, now).ok_or_else(|| {
+            Error::of(Kind::Refused, vendor).answered(server.status, None, None, None)
+        })
     }
 
     /// The request that asks which server a Discord bot's channel is in:

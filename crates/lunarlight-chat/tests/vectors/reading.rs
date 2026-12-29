@@ -63,7 +63,8 @@
 //!   bits of the permissions it holds there, written in decimal as
 //!   Discord writes them, and the name of each permission
 //!   [`Permission`](lunarlight_chat::Permission) names that it holds, in
-//!   the order of `Permission::ALL`.
+//!   the order of `Permission::ALL`, with `timed_out`, until when in RFC
+//!   3339, where a timeout holds the bot back at `now`.
 
 use jiff::Timestamp;
 use lunarlight_chat::{Account, Cursor, Error, Found, Page, Permission, Pins, Posted, Vendor};
@@ -451,7 +452,11 @@ fn permissions(input: &Json) -> Result<Json, Error> {
         .filter(|permission| held.holds(*permission))
         .map(Permission::name)
         .collect();
-    Ok(json!({ "bits": held.bits().to_string(), "holds": holds }))
+    let mut shown = json!({ "bits": held.bits().to_string(), "holds": holds });
+    if let Some(until) = held.timed_out() {
+        shown["timed_out"] = json!(until.to_string());
+    }
+    Ok(shown)
 }
 
 /// The answer to the call `name` asked with `input`, where it is one this

@@ -44,6 +44,15 @@ impl Standing {
         self.permissions
     }
 
+    /// Until when it is timed out, where a timeout holds it back at the time
+    /// its standing was read for, as
+    /// [`Permissions::timed_out`] says: a role it does not
+    /// [`give`](Self::gives) may be one it gives once that is over.
+    #[must_use]
+    pub const fn timed_out(&self) -> Option<Timestamp> {
+        self.permissions.timed_out()
+    }
+
     /// The position of the highest role it holds, `@everyone`'s where it
     /// holds no other.
     #[must_use]
