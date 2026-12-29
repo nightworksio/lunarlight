@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -64,6 +65,12 @@ test('the bytes an id is drawn from are wiped once the module drew it', async ()
     expect(id.expose()).toBe('AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM');
     expect(module.asked).toEqual([32]);
     expect([...given]).toEqual(new Array<number>(32).fill(0));
+});
+
+test('an id the module names where it handed none is its fault, never an id', async () => {
+    const json = JSON.stringify({ id: { secret: 1 }, key: 'x' });
+    expect(await useWasm({ ...fake(), sessionDraw: () => ({ json, secrets: ['id'] }) })).toBe(true);
+    expect(() => SessionId.draw((into) => into.fill(3))).toThrow(Fault);
 });
 
 test('a module of another version is refused, and the own code answers', async () => {
