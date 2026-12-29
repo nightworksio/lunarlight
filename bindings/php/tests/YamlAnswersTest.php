@@ -233,16 +233,26 @@ final class YamlAnswersTest extends TestCase
     {
         $quoted = new Options()->quoting(Quoting::Yaml11);
 
-        self::assertSame("a: no\n", Edit::set("a: b\n", ['a'], 'no'));
-        self::assertSame("a: 'no'\n", Edit::set("a: b\n", ['a'], 'no', $quoted));
-        self::assertSame("a: b\n'on': '1:30'\n", Edit::put("a: b\n", ['on'], '1:30', $quoted));
+        $plain = Edit::read("a: b\n");
+        $plain->set(['a'], 'no');
+        self::assertSame("a: no\n", $plain->text());
+        $file = Edit::read("a: b\n", $quoted);
+        $file->set(['a'], 'no');
+        self::assertSame("a: 'no'\n", $file->text());
+        $file = Edit::read("a: b\n", $quoted);
+        $file->put(['on'], '1:30');
+        self::assertSame("a: b\n'on': '1:30'\n", $file->text());
         self::assertSame('no', Yaml::read('a: no', $quoted)->root()->get('a')?->asString());
     }
 
     public function testATextSetOverABlockIsABlockOfTheSameMark(): void
     {
-        self::assertSame("a: |-\n  c\n  d\n", Edit::set("a: |\n  b\n", ['a'], "c\nd"));
-        self::assertSame("a: >-\n  c\n\n  d\n", Edit::set("a: >\n  b\n", ['a'], "c\nd"));
+        $literal = Edit::read("a: |\n  b\n");
+        $literal->set(['a'], "c\nd");
+        self::assertSame("a: |-\n  c\n  d\n", $literal->text());
+        $folded = Edit::read("a: >\n  b\n");
+        $folded->set(['a'], "c\nd");
+        self::assertSame("a: >-\n  c\n\n  d\n", $folded->text());
     }
 
     public function testEachOptionChangesWhatIsRead(): void

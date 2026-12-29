@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
@@ -71,42 +72,43 @@ final class YamlVectorsTest extends VectorsTestCase
                 ),
                 str_starts_with($case, 'where/') => self::where($text, $options),
                 str_starts_with($case, 'node/') => self::node($input, $text, $options),
-                str_starts_with($case, 'edit/set/') => Edit::set(
-                    $text,
-                    $input->texts('path'),
-                    self::scalar($input),
-                    $options,
-                ),
-                str_starts_with($case, 'edit/put/') => Edit::put(
-                    $text,
-                    $input->texts('path'),
-                    self::scalar($input),
-                    $options,
-                ),
-                str_starts_with($case, 'edit/push/') => Edit::push(
-                    $text,
-                    $input->texts('path'),
-                    self::scalar($input),
-                    $options,
-                ),
-                str_starts_with($case, 'edit/insert_at/') => Edit::insertAt(
-                    $text,
-                    $input->texts('path'),
-                    $input->number('index'),
-                    self::scalar($input),
-                    $options,
-                ),
-                str_starts_with($case, 'edit/remove_at/') => Edit::removeAt(
-                    $text,
-                    $input->texts('path'),
-                    $input->number('index'),
-                    $options,
+                str_starts_with($case, 'edit/') => self::edited(
+                    $input,
+                    $case,
+                    static fn(): Edit => Edit::read($text, $options),
                 ),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
         } catch (YamlError $error) {
             return ['error' => $error->kind()];
         }
+    }
+
+    /**
+     * The text of the file `read` reads with the edit `case` names made on it, as `input` asks it.
+     * What `input` asks is read first, as a file that is refused ends the case.
+     *
+     * @param Closure(): Edit $read
+     */
+    private static function edited(Input $input, string $case, Closure $read): string
+    {
+        $op = explode('/', $case)[1];
+        $path = $input->texts('path');
+        if (str_starts_with($case, 'edit/set/')) {
+            $file->set($path, self::scalar($input));
+        } elseif (str_starts_with($case, 'edit/put/')) {
+            $file->put($path, self::scalar($input));
+        } elseif (str_starts_with($case, 'edit/push/')) {
+            $file->push($path, self::scalar($input));
+        } elseif (str_starts_with($case, 'edit/insert_at/')) {
+            $file->insertAt($path, $input->number('index'), self::scalar($input));
+        } elseif (str_starts_with($case, 'edit/remove_at/')) {
+            $file->removeAt($path, $input->number('index'));
+        } else {
+            throw new RuntimeException("no kind of edit {$case}");
+        }
+
+        return $file->text();
     }
 
     /** The options a vector reads within. */
