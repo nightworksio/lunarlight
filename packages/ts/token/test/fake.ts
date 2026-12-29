@@ -5,7 +5,7 @@
 // handed is kept.
 import { vi } from 'vitest';
 
-import { VERSION } from '../src/wasm.ts';
+import { type Holding, VERSION } from '../src/wasm.ts';
 
 vi.resetModules();
 const own = await import('../src/index.ts');
@@ -17,10 +17,14 @@ vi.resetModules();
 /** What the fake was asked, each request as it was handed over. */
 export interface Fake {
     readonly versions: () => string;
-    readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<string>;
+    readonly tokenMint: (
+        request: string,
+        random: Uint8Array,
+        secrets: string[],
+    ) => Promise<Holding>;
     readonly tokenRead: (request: string, secrets: string[]) => Promise<string>;
-    readonly tokenRandom: (random: Uint8Array) => string;
-    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<string>;
+    readonly tokenRandom: (random: Uint8Array) => Holding;
+    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<Holding>;
     readonly codeKept: (request: string, secrets: string[]) => Promise<string>;
     readonly codeHolds: (request: string, secrets: string[]) => Promise<string>;
     readonly totpCode: (request: string, secrets: string[]) => Promise<string>;
@@ -90,6 +94,29 @@ async function answering(answer: () => Promise<unknown>): Promise<string> {
     }
 }
 
+/**
+ * What `answer` gives, the credential at `field` handed beside its JSON as the module hands one,
+ * or the module's error for what the package's own code threw.
+ */
+async function holding(
+    answer: () => Promise<Record<string, unknown>>,
+    field: string,
+): Promise<Holding> {
+    try {
+        return held(await answer(), field);
+    } catch (error) {
+        throw failure(error);
+    }
+}
+
+/** `fields`, the credential at `field` beside the JSON, which names it by its place. */
+function held(fields: Record<string, unknown>, field: string): Holding {
+    return {
+        json: JSON.stringify({ ...fields, [field]: { secret: 0 } }),
+        secrets: [String(fields[field])],
+    };
+}
+
 /** The second `at` is, as the module writes it. */
 const second = (at: Date): number => at.getTime() / 1000;
 
@@ -114,7 +141,7 @@ export function fake(version: string = VERSION): Fake {
         asked,
         versions: () => JSON.stringify({ token: version }),
         tokenMint: (request, random, secrets) =>
-            answering(async () => {
+            holding(async () => {
                 asked.push(JSON.parse(request));
                 const { signing, purpose, lasts, subject, issuer, audience, now } = JSON.parse(
                     request,
@@ -149,7 +176,7 @@ export function fake(version: string = VERSION): Fake {
                     issued: second(minted.issued),
                     expires: second(minted.expires),
                 };
-            }),
+            }, 'token'),
         tokenRead: (request, secrets) =>
             answering(async () => {
                 asked.push(JSON.parse(request));
@@ -192,13 +219,13 @@ export function fake(version: string = VERSION): Fake {
         tokenRandom: (random) => {
             try {
                 const token = own.Token.random(from(random));
-                return JSON.stringify({ token: token.expose(), hash: token.hash().toString() });
+                return held({ token: token.expose(), hash: token.hash().toString() }, 'token');
             } catch (error) {
                 throw failure(error);
             }
         },
         codeMint: (request, random, secrets) =>
-            answering(async () => {
+            holding(async () => {
                 const coding = JSON.parse(request) as Coding;
                 asked.push(coding);
                 const minted = await codes(coding, secrets).mint(
@@ -207,7 +234,7 @@ export function fake(version: string = VERSION): Fake {
                     from(random),
                 );
                 return { code: minted.code.expose(), kept: minted.kept.toString() };
-            }),
+            }, 'code'),
         codeKept: (request, secrets) =>
             answering(async () => {
                 const coding = JSON.parse(request) as Coding;
@@ -231,8 +258,8 @@ export function fake(version: string = VERSION): Fake {
                     secrets[coding.presented?.secret ?? 0] ?? '',
                 );
             }),
-        totpCode: (request, secrets) =>
-            answering(async () => {
+        totpCode: async (request, secrets) => {
+            try {
                 const totping = JSON.parse(request) as Totping;
                 asked.push(totping);
                 // A step left out is no request; any other that is no step the package refuses as
@@ -243,7 +270,10 @@ export function fake(version: string = VERSION): Fake {
                     });
                 }
                 return (await totp(totping, secrets).code(totping.step)).expose();
-            }),
+            } catch (error) {
+                throw failure(error);
+            }
+        },
         totpCheck: (request, secrets) =>
             answering(async () => {
                 const totping = JSON.parse(request) as Totping;
