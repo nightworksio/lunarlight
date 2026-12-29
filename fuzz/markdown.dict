@@ -72,6 +72,13 @@
 "-|"
 ":-:"
 "[^a b]: "
+# An import or export across blank lines, asked about at each of them,
+# with what opens and closes its strings and comments.
+"export const a = {\x0ax\x0a\x0a"
+"\x0a\x0a}"
+"/*"
+"*/"
+"//"
 # A JSX element open where a heading ends: a heading whose text starts
 # with a line of `-`, a `#` that opens a heading in an item after a tag
 # read across lines, a heading whose text ends in `#`s of its own, and a
