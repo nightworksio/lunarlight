@@ -1,13 +1,14 @@
 // A path template is read as the Rust crate `lunarlight-http` reads one, held to its own vectors.
 import { expect, test } from 'vitest';
 
-import { vectorsOf } from '../../tools/files.ts';
+import { partOf } from '../../tools/files.ts';
+import { HTTP_PARTS } from '../../tools/parts.ts';
 import { failures, fields, text } from '../../tools/vectors.ts';
 import { Matching, TemplateError } from '../src/index.ts';
 import { segments } from '../src/template.ts';
 
 test('a template is checked as every vector of http’s template/check/ says', async () => {
-    const checks = vectorsOf('http').filter(({ path }) => path.startsWith('template/check/'));
+    const checks = partOf('http', HTTP_PARTS, 'cassette');
     expect(checks.length).toBeGreaterThan(25);
     const parameters = (input: Readonly<Record<string, unknown>>) => ({
         parameters: segments(text(fields(input, ['template'])['template'])).flatMap(
