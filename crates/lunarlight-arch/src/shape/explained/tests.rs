@@ -28,6 +28,7 @@ const TABLE: Table<u8> = Table {
     optional_only: &[],
     unpublished: false,
     crate_only: &[],
+    passed_over: &[],
 };
 
 /// A public error of a crate, which answers its kind.

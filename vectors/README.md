@@ -41,7 +41,7 @@ Every `.json` file below a component's directory is a vector, at any depth,
 except one whose name, or the name of a directory it is in, begins with
 `.`, which no vector's does. A file directly in `vectors/`, such as this
 one, is not. A file below a
-component's directory that is not `.json` is one of four things:
+component's directory that is not `.json` is one of five things:
 
 - input a vector names by its path, such as a bank's export beside the
   vector that expects its statement;
@@ -60,7 +60,19 @@ component's directory that is not `.json` is one of four things:
   `Vector::paths`, `vectorsOf`), so none lists them again, and the crate's
   runner answers them with the rest. Only a directory `lunarlight-arch`'s
   table names in its `crate_only` may hold one, so a twin cannot hide the
-  vectors it fails.
+  vectors it fails;
+- a `PASSED-OVER-BY-<carrier>.md`, which says why one carrier carries no
+  form of what the vectors below its directory ask, as
+  `egress/proxy/PASSED-OVER-BY-BRIDGE.md` does. The carrier is `BRIDGE`
+  (its own runner, and the C ABI, Python, Go, Swift, the JVM and WIT over
+  it), `PHP` (the extension) or `TS` (the TypeScript packages and the wasm
+  module under them). That carrier's reader passes over them, and every
+  other one answers them. Only a directory the table names in its
+  `passed_over`, beside that carrier, may hold one.
+
+No runner keeps a list of its own of what it passes over, by directory,
+by case or by what an input asks: a marker is the one way, so what each
+language leaves out is read in `vectors/` and held by the table.
 
 ## The format
 

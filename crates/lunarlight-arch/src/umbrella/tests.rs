@@ -35,6 +35,7 @@ const TABLE: Table<u8> = Table {
     optional_only: &[],
     unpublished: false,
     crate_only: &[],
+    passed_over: &[],
 };
 
 const WHOLE: Carrier = Carrier {

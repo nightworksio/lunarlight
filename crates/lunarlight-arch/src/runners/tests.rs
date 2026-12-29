@@ -98,7 +98,19 @@ impl Scratch {
     /// [`check`] of this directory, where the crate alone may answer the
     /// vectors of `crate_only`.
     fn allowing(&self, crate_only: &[&str]) -> Result<Vec<String>, String> {
-        check_by(crate::table::TABLE.prefix, crate_only, &self.0).map_err(|error| error.to_string())
+        self.letting(crate_only, &[])
+    }
+
+    /// [`check`] of this directory, where the crate alone may answer the
+    /// vectors of `crate_only`, and a carrier pass over those `passed_over`
+    /// names for it.
+    fn letting(
+        &self,
+        crate_only: &[&str],
+        passed_over: &[(&str, &str)],
+    ) -> Result<Vec<String>, String> {
+        check_by(crate::table::TABLE.prefix, crate_only, passed_over, &self.0)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -193,7 +205,13 @@ fn a_component_with_vectors_and_no_runner_is_named() {
     let through_table = check(table, &scratch.0).expect("the directories are read");
     assert_eq!(
         through_table,
-        check_by(table.prefix, table.crate_only, &scratch.0).expect("the directories are read")
+        check_by(
+            table.prefix,
+            table.crate_only,
+            table.passed_over,
+            &scratch.0
+        )
+        .expect("the directories are read")
     );
     assert!(through_table.contains(&found[0]), "{through_table:?}");
 }
@@ -269,4 +287,71 @@ fn only_a_directory_the_table_names_may_be_answered_by_the_crate_alone() {
             .starts_with("vectors/CRATE-ONLY.md has every binding and twin pass over vectors, "),
         "{found:?}"
     );
+}
+
+#[test]
+fn only_a_directory_the_table_names_for_a_carrier_may_be_passed_over_by_it() {
+    let scratch = Scratch::new("passed-over");
+    scratch.write("vectors/redact/text/a.json", b"{}");
+    scratch.write("vectors/redact/apart/b.json", b"{}");
+    scratch.write(
+        "crates/lunarlight-redact/tests/vectors.rs",
+        RUNNER.as_bytes(),
+    );
+    assert_eq!(
+        scratch.letting(&[], &[("redact/apart", "PHP")]),
+        Ok(vec![
+            "the table's `passed_over` names vectors/redact/apart for PHP, which holds no PASSED-OVER-BY-PHP.md; take it out of the list, or say there why PHP passes over it".to_owned(),
+        ])
+    );
+    scratch.write(
+        "vectors/redact/apart/PASSED-OVER-BY-PHP.md",
+        b"# Not PHP's\n",
+    );
+    assert_eq!(
+        scratch.letting(&[], &[("redact/apart", "PHP")]),
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        scratch.letting(&[], &[]),
+        Ok(vec![
+            "vectors/redact/apart/PASSED-OVER-BY-PHP.md has PHP pass over vectors/redact/apart, which the table does not let it; answer its vectors there, or name it in the table's `passed_over` where PHP carries no form of what they ask".to_owned(),
+        ])
+    );
+    // Let for one carrier, a directory is not let for another, nor is it
+    // the crate's alone.
+    assert_eq!(
+        scratch.letting(&["redact/apart"], &[("redact/apart", "TS")]),
+        Ok(vec![
+            "vectors/redact/apart/PASSED-OVER-BY-PHP.md has PHP pass over vectors/redact/apart, which the table does not let it; answer its vectors there, or name it in the table's `passed_over` where PHP carries no form of what they ask".to_owned(),
+            "the table's `crate_only` names vectors/redact/apart, which holds no CRATE-ONLY.md; take it out of the list, or say there why the crate alone answers it".to_owned(),
+            "the table's `passed_over` names vectors/redact/apart for TS, which holds no PASSED-OVER-BY-TS.md; take it out of the list, or say there why TS passes over it".to_owned(),
+        ])
+    );
+}
+
+#[test]
+fn a_marker_names_a_carrier_a_reader_is() {
+    let scratch = Scratch::new("carrier");
+    scratch.write("vectors/redact/apart/b.json", b"{}");
+    scratch.write(
+        "crates/lunarlight-redact/tests/vectors.rs",
+        RUNNER.as_bytes(),
+    );
+    scratch.write("vectors/redact/apart/PASSED-OVER-BY-COBOL.md", b"# No\n");
+    assert_eq!(
+        scratch.letting(&[], &[("redact/apart", "COBOL")]),
+        Ok(vec![
+            "vectors/redact/apart/PASSED-OVER-BY-COBOL.md names COBOL, which is no carrier; a carrier is one of BRIDGE, PHP, TS".to_owned(),
+        ])
+    );
+    // A file that only starts like a marker is none.
+    scratch.write("vectors/redact/apart/PASSED-OVER-BY-PHP.txt", b"no\n");
+    assert_eq!(marker("PASSED-OVER-BY-PHP.txt"), None);
+    assert_eq!(
+        marker("PASSED-OVER-BY-PHP.md"),
+        Some(Marker::By("PHP".to_owned()))
+    );
+    assert_eq!(marker("CRATE-ONLY.md"), Some(Marker::CrateOnly));
+    assert_eq!(marker("README.md"), None);
 }
