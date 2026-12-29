@@ -110,7 +110,8 @@ What is here:
   `Misdirected`, the refusal that names the secret and the host.
 - `Secrets`, the port a component asks for a secret by name, and
   `EnvSecrets`, over the environment and the files it names.
-- `Secret::matches` and `same`, comparisons in constant time.
+- `Secret::matches` and `same`, comparisons whose time follows the
+  length presented alone: not where the two differ, nor the held length.
 - `Secret::with_expires` and `expired_at`, for a token issued for a time.
 - `withheld`, which takes credentials out of a service's own words
   quoted in an error.
