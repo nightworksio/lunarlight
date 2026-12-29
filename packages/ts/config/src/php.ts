@@ -171,7 +171,7 @@ export class Php {
     #edited(path: readonly string[], edit: (edit: Edit) => string | undefined): void {
         let text: string | undefined;
         try {
-            text = edit(new Edit(new Layout(this.#text), this.#root));
+            text = edit(new Edit(new Layout(this.#text), this.#root, this.#limits.mostBytes()));
         } catch (error) {
             // An edit refuses with nothing but an `EditRefusal`.
             throw this.#refusal(error as EditRefusal);

@@ -14,7 +14,10 @@ import {
     PhpValue,
     set,
 } from '../src/index.ts';
+import { Edit } from '../src/php-edit.ts';
+import { Layout } from '../src/php-layout.ts';
 import { changed, quoted, said } from '../src/php-literal.ts';
+import { readArray } from '../src/php-read.ts';
 import { tables } from '../../tools/files.ts';
 
 const text = (value: string): PhpValue => PhpValue.text(value);
@@ -235,6 +238,59 @@ describe('a PHP file', () => {
             ['php_too_deep', undefined, ['k']],
             ['php_too_deep', undefined, undefined],
         ]);
+    });
+
+    test('pads an aligned group only until the pads pass the bytes', () => {
+        // A key as wide as the column moves it out, and each element of the group is padded to it:
+        // a pad is written while those before it are no longer than the bytes, as long as them
+        // included, and the elements past it are left as they were.
+        const file = "<?php return [\n    'a'  => 'x',\n    'bb' => 'y',\n];";
+        const put = (most: number): string | undefined =>
+            new Edit(new Layout(file), readArray(file), most).put(['ccc'], text('z'));
+        expect(put(2)).toBe(
+            "<?php return [\n    'a'   => 'x',\n    'bb' => 'y',\n    'ccc' => 'z',\n];",
+        );
+        expect(put(3)).toBe(
+            "<?php return [\n    'a'   => 'x',\n    'bb'  => 'y',\n    'ccc' => 'z',\n];",
+        );
+    });
+
+    test('writes a value only until it passes the bytes', () => {
+        // An element is written while what is written of the value is no longer than the bytes,
+        // as long as them included.
+        const file = "<?php return [\n    'a' => 'b',\n];";
+        const value = array(['x', text('1')], ['y', text('2')]);
+        const put = (most: number): string | undefined =>
+            new Edit(new Layout(file), readArray(file), most).put(['k'], value);
+        const start = "<?php return [\n    'a' => 'b',\n    'k' => [\n";
+        expect(put(1)).toBe(`${start},\n];`);
+        expect(put(2)).toBe(`${start}        'x' => '1',\n,\n];`);
+        expect(put(22)).toBe(`${start}        'x' => '1',\n        'y' => '2',\n    ],\n];`);
+    });
+
+    test('writes arrays under a wide indentation only until they pass the bytes', () => {
+        // The file indents by half its bytes, so each array written within it is indented as wide
+        // as the file, and wider: what is written stops once it passes the bytes, and is refused
+        // for them.
+        const start = `<?php\n\nreturn [\n${' '.repeat(500_000)}'a' => 'b',\n];\n`;
+        const limit = new Limits().mostBytes();
+        const file = Php.read(start);
+        let error: unknown;
+        try {
+            file.set(['a'], nested(60, text('v')));
+        } catch (thrown) {
+            error = thrown;
+        }
+        expect(error).toBeInstanceOf(ConfigError);
+        const { kind, at, path } = error as ConfigError;
+        expect([kind, at, path]).toEqual(['too_large', limit, ['a']]);
+        // An expression past where it would stop is refused all the same.
+        const value = array(['k', nested(60, text('v'))], ['x', PhpValue.expression()]);
+        expect(
+            refusal(start, (php) => {
+                php.set(['a'], value);
+            }),
+        ).toEqual(['php_expression', undefined, ['a']]);
     });
 
     test('writes an element with no key with none', () => {

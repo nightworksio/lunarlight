@@ -107,13 +107,20 @@ export function arrayValue(array: PhpArray): PhpValue {
     return PhpValue.array(entries);
 }
 
-/** `text` with each of `splices`, which do not overlap, made. */
+/**
+ * `text` with each of `splices`, which do not overlap, made: written from the start on, so that the
+ * text is copied once however many there are, as an aligned group of many elements makes one for
+ * each.
+ */
 function spliced(text: string, splices: readonly Splice[]): string {
-    let out = text;
-    for (const [start, end, fresh] of [...splices].sort((one, other) => other[0] - one[0])) {
-        out = `${out.slice(0, start)}${fresh}${out.slice(end)}`;
+    const parts: string[] = [];
+    let from = 0;
+    for (const [start, end, fresh] of [...splices].sort((one, other) => one[0] - other[0])) {
+        parts.push(text.slice(from, start), fresh);
+        from = end;
     }
-    return out;
+    parts.push(text.slice(from));
+    return parts.join('');
 }
 
 /**
@@ -151,6 +158,23 @@ function within(deep: number, value: PhpValue, steps: readonly string[]): void {
     }
 }
 
+/**
+ * Whether `value` holds an expression anywhere: looked for on a stack of its own, as a value is as
+ * deep as its caller makes it.
+ */
+function expressed(value: PhpValue): boolean {
+    const open = [value];
+    for (let held = open.pop(); held !== undefined; held = open.pop()) {
+        if (held.kind === 'expression') {
+            return true;
+        }
+        for (const [, inner] of held.entries()) {
+            open.push(inner);
+        }
+    }
+    return false;
+}
+
 /** Whether `text` is nothing but spaces, tabs and line ends. */
 function blank(text: string): boolean {
     return /^[ \t\n\r]*$/u.test(text);
@@ -161,16 +185,21 @@ function controlled(text: string): boolean {
     return /[^\P{Cc}\t]/u.test(text);
 }
 
-/** @internal An edit of the file `text`, whose array is `root`. */
+/**
+ * @internal An edit of the file `text`, whose array is `root`, which writes no further than the
+ * `most` bytes the file may have.
+ */
 export class Edit {
     readonly #layout: Layout;
     readonly #root: PhpArray;
     readonly #style: Style;
+    readonly #most: number;
 
-    constructor(layout: Layout, root: PhpArray) {
+    constructor(layout: Layout, root: PhpArray, most: number) {
         this.#layout = layout;
         this.#root = root;
         this.#style = layout.style(root);
+        this.#most = most;
     }
 
     #walk(steps: readonly string[]): Walk {
@@ -318,37 +347,68 @@ export class Edit {
         indent: number,
         column: number | undefined,
     ): string {
+        return `${this.#keyed(key, indent, column)}${value}`;
+    }
+
+    /** What comes before an element's value: its key and `=>`, as an element is written with them. */
+    #keyed(key: string | undefined, indent: number, column: number | undefined): string {
         if (key === undefined) {
-            return value;
+            return '';
         }
         const written = this.#key(key, this.#style.quote);
         const width = indent + chars(written);
         const pad = column === undefined ? 1 : Math.max(column - width, 1);
-        return `${written}${' '.repeat(pad)}=> ${value}`;
+        return `${written}${' '.repeat(pad)}=> `;
     }
 
-    /** `value` written at `place`, or the refusal of an expression. */
+    /**
+     * `value` written at `place`, or the refusal of an expression. An array whose keys are `0`, `1`
+     * and so on in order is written with none.
+     *
+     * It is written only until it is longer than the file's bytes. Each level of an array on lines of
+     * its own is indented a step deeper than the one it is in, by as much as the file indents, so
+     * what a file of wide indentation is given grows with the square of how deep it nests: what
+     * passes the bytes a file may have is refused for them when it is read back, so it is written no
+     * further. A string is no longer than its UTF-8, so one past the bytes is past as many. An
+     * expression is looked for first, so that one is refused wherever it is.
+     */
     #value(value: PhpValue, place: Place, steps: readonly string[]): string {
+        if (expressed(value)) {
+            throw new EditRefusal('php_expression', undefined, steps);
+        }
+        const out = { text: '' };
+        this.#write(value, place, out);
+        return out.text;
+    }
+
+    /** `value`, which holds no expression, written at `place` onto `out`, as `#value` writes it. */
+    #write(value: PhpValue, place: Place, out: { text: string }): void {
         const fresh = value.said();
         if (fresh !== undefined) {
-            return this.#text(fresh, this.#style.quote);
-        }
-        if (value.kind === 'expression') {
-            throw new EditRefusal('php_expression', undefined, steps);
+            out.text += this.#text(fresh, this.#style.quote);
+            return;
         }
         const [open, close] = place.long ? ['array(', ')'] : ['[', ']'];
         const entries = value.entries();
+        out.text += open;
         if (entries.length === 0) {
-            return `${open}${close}`;
+            out.text += close;
+            return;
         }
         const listed = entries.every(([key], index) => key === String(index));
         const keyOf = (key: string | undefined): string | undefined => (listed ? undefined : key);
         if (!place.lined) {
-            const written = entries.map(([key, held]) =>
-                this.#element(keyOf(key), this.#value(held, place, steps), 0, undefined),
-            );
-            return `${open}${written.join(', ')}${close}`;
+            // An array on one line is written with no indentation, so its place is the one it is
+            // in, and it is no longer than the value.
+            for (const [index, [key, held]] of entries.entries()) {
+                out.text += `${index > 0 ? ', ' : ''}${this.#keyed(keyOf(key), 0, undefined)}`;
+                this.#write(held, place, out);
+            }
+            out.text += close;
+            return;
         }
+        const end = this.#style.end;
+        out.text += end;
         const inner: Place = { ...place, indent: `${place.indent}${this.#style.unit}` };
         const width = chars(inner.indent);
         let column: number | undefined;
@@ -359,15 +419,16 @@ export class Edit {
             });
             column = width + Math.max(0, ...widths) + 1;
         }
-        const written = entries.map(([key, held]) =>
-            this.#element(keyOf(key), this.#value(held, inner, steps), width, column),
-        );
-        const end = this.#style.end;
-        const lines = written.map((element, index) => {
-            const comma = index === written.length - 1 && !this.#style.trailing ? '' : ',';
-            return `${inner.indent}${element}${comma}${end}`;
-        });
-        return `${open}${end}${lines.join('')}${place.indent}${close}`;
+        for (const [index, [key, held]] of entries.entries()) {
+            if (out.text.length > this.#most) {
+                return;
+            }
+            out.text += `${inner.indent}${this.#keyed(keyOf(key), width, column)}`;
+            this.#write(held, inner, out);
+            const comma = index === entries.length - 1 && !this.#style.trailing ? '' : ',';
+            out.text += `${comma}${end}`;
+        }
+        out.text += `${place.indent}${close}`;
     }
 
     /** The text with the key `key` and `value` added to `array` at `index` among its elements. */
@@ -507,12 +568,21 @@ export class Edit {
         skip: number | undefined,
     ): Splice[] {
         const splices: Splice[] = [];
+        // The column is as far out as the caller's key is wide, and each element of the group is
+        // padded out to it, so the pads stop once they pass the bytes the file may have: the file
+        // holds each pad written, so it is refused for its bytes once it is read back, at a byte
+        // before the elements left as they were.
+        let padded = 0;
         for (const [offset, item] of array.items.slice(group[0], group[1]).entries()) {
             const index = group[0] + offset;
             if (item.key === undefined || item.arrow === undefined || index === skip) {
                 continue;
             }
+            if (padded > this.#most) {
+                break;
+            }
             const pad = Math.max(column - this.#layout.column(item.key.end), 1);
+            padded += pad;
             splices.push([item.key.end, item.arrow, ' '.repeat(pad)]);
         }
         return splices;
