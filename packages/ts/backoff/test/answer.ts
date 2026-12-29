@@ -131,6 +131,11 @@ function filled(input: Fields): unknown {
                 case 'give_back':
                     bucket = bucket.giveBack(rate, number(cost));
                     return { bucket: bucket.toJSON() };
+                case 'turn': {
+                    const [wait, after] = bucket.turn(rate, number(at_ms));
+                    bucket = after;
+                    return { turn: { wait_ms: wait }, bucket: bucket.toJSON() };
+                }
                 case 'take':
                     taken = bucket.take(rate, number(at_ms), number(cost));
                     break;
