@@ -157,6 +157,12 @@ fn github_s_file_past_what_its_answer_holds_is_read_from_its_blob() {
         (file.path(), file.sha(), file.content()),
         ("big", "b9", &b"abc"[..])
     );
+    // Started again, it reads the same file, at the same path.
+    read.start();
+    read.answer(response(200, &[], without)).unwrap();
+    let again = done(read.answer(response(200, &[], "abc")).unwrap()).unwrap();
+    assert_eq!(again.as_ref().map(File::path), Some("big"));
+    assert_eq!(again, Some(file));
 
     let mut read = github().file("main", "big").unwrap();
     read.start();

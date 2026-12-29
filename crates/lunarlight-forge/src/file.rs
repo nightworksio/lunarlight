@@ -471,7 +471,7 @@ impl Flow for ReadFile {
         if let Some((sha, size, etag)) = self.blob.take() {
             let content = sized(checked(forge, &response)?.to_vec(), size)?;
             return Ok(Step::Done(Some(File {
-                path: std::mem::take(&mut self.path),
+                path: self.path.clone(),
                 revision: Revision(sha.clone()),
                 sha,
                 content,

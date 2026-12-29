@@ -171,6 +171,17 @@ pub(super) fn landed(status: u16, answered: &Answered) -> Result<Committed, Erro
     })
 }
 
+/// Why the read GitHub `answered`, with `status`, says nothing of the branch,
+/// where it lists an error of anything but what is not there: a repository
+/// or a file it shows the token none of is `null`, as one that is not there
+/// is, and is not to be taken for it, or a file there would be written over
+/// as one made.
+fn refused(status: u16, answered: &Answered) -> Option<Error> {
+    let errors = answered.errors();
+    let refused = errors.iter().any(|error| error.kind() != Some(NOT_FOUND));
+    refused.then(|| declined(status, &said(errors)))
+}
+
 impl Flow for CommittingGraphed {
     type Output = Committed;
     type Error = Error;
@@ -186,14 +197,18 @@ impl Flow for CommittingGraphed {
     /// [`Kind::Conflict`] where the branch holds other than the change
     /// expects, naming the file that differs, or moved on from the head
     /// read before the commit was written; as a query of the GraphQL API
-    /// is refused; [`Kind::Declined`] where the mutation is refused for
-    /// any other reason, saying what GitHub said; and
+    /// is refused; [`Kind::Declined`] where GitHub shows the token none of
+    /// the repository or of a file, or refuses the mutation for any other
+    /// reason, saying what GitHub said; and
     /// [`Kind::Malformed`] where it answers no commit and says nothing.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let answered = answered(Forge::GitHub, &response)?;
         let data = answered.data();
         match std::mem::replace(&mut self.stage, Stage::Read) {
             Stage::Read => {
+                if let Some(refused) = refused(response.status, &answered) {
+                    return Err(refused);
+                }
                 let head = data.and_then(|data| data.pointer("/repository/ref/target"));
                 let oid = head
                     .and_then(|head| head.get("oid"))
