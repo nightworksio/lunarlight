@@ -2,16 +2,12 @@ import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
 import { answer, places } from './answer.ts';
-import { CARRIED, cases } from './cases.ts';
+import { cases } from './cases.ts';
 
 test('every vector of id-token/ and json/ is answered', async () => {
     const all = cases();
-    for (const part of CARRIED) {
-        expect(
-            all.some((vector) => vector.path.startsWith(part)),
-            part,
-        ).toBe(true);
-    }
+    const kinds = new Set(all.map((vector) => vector.path.split('/')[0]));
+    expect(kinds).toEqual(new Set(['id-token', 'json']));
     expect(await failures(all, answer, places)).toEqual([]);
 });
 
