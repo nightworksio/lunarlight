@@ -23,6 +23,11 @@
 //! `list` of the keys below its prefix, a thousand an answer, started
 //! after a key and asked on where the bucket holds more.
 //!
+//! What the binding throws is refused in R2's words, unless R2 said it
+//! could not answer now (its internal error, a service that is unavailable,
+//! too many requests) or the connection to it was lost: that is
+//! unavailable, and asking again later may pass.
+//!
 //! A binding does not say which bucket it reaches, so `R2Objects::new` is
 //! told its name, and the cursor of a walk is bound to it: a bucket called
 //! otherwise refuses the cursor.
@@ -46,6 +51,9 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod binding;
+
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod said;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use binding::{R2Files, R2Objects};
