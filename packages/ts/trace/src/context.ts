@@ -1,12 +1,12 @@
 // Where a span stands in its trace, read from a request's `traceparent` and `tracestate` and
 // written onto the requests it sends on, as W3C Trace Context has it.
 
-import { cut, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, isLowerHex, sameAscii, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
 import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
-import { SpanId, TraceId, isLowerHex } from './id.ts';
+import { SpanId, TraceId } from './id.ts';
 import * as messages from './messages.ts';
 
 /** The header a span's trace and its place in it are carried in. */

@@ -1,11 +1,8 @@
 // The ids a trace and a span are known by, drawn from the host's random bytes and written as W3C
 // Trace Context writes them.
 
-import { type Random } from '@nightworksio/lunarlight-bytes';
+import { type Random, isLowerHex } from '@nightworksio/lunarlight-bytes';
 import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
-
-/** Hexadecimal digits in lower case, and nothing else. */
-const LOWER_HEX = /^[0-9a-f]*$/u;
 
 /**
  * An id: bytes, not all of them zero, written as hexadecimal digits in lower case, two to a byte.
@@ -91,11 +88,6 @@ export class SpanId extends Id {
     static drawn(random: Random): SpanId {
         return new SpanId(drawn(random, 8));
     }
-}
-
-/** Whether `text` is hexadecimal digits in lower case alone. */
-export function isLowerHex(text: string): boolean {
-    return LOWER_HEX.test(text);
 }
 
 /**
