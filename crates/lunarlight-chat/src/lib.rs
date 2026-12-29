@@ -120,7 +120,9 @@
 //!   channel to find.
 //! - A Discord application's commands are registered as [`Registered`]
 //!   ([`Target::register`]), and a server's roles given, taken, listed and
-//!   made ([`Target::give_role`]).
+//!   made ([`Target::give_role`]), each [`Role`] with what it grants, where
+//!   it stands and who may mention it, and a bot's [`Standing`] says which
+//!   of them it may give.
 //! - ntfy's notices carry [`tags`](Target::tags), which pick whom an
 //!   Apprise API notifies, and either is [logged in
 //!   to](Target::logged_in) by name and password. What an ntfy topic holds
@@ -135,6 +137,8 @@
 //!   server a Discord bot's channel is in ([`Target::guild`]), and the
 //!   [`Permissions`] the bot holds in the channel
 //!   ([`Target::permissions`]).
+//! - Who may view a Discord channel is read before anything is posted there:
+//!   its [`Viewers`] ([`Target::viewers`]).
 //! - A [`Command`] and a [`Press`] name the workspace, the thread and the
 //!   member they came from. A Discord member typing into an option that
 //!   completes is answered with choices ([`Inbox::completed`], or
@@ -205,6 +209,7 @@ mod post;
 #[cfg(feature = "problem")]
 mod problem;
 mod request;
+mod standing;
 #[cfg(test)]
 mod tables;
 mod target;
@@ -212,6 +217,7 @@ mod target;
 mod testing;
 mod thread;
 mod vendor;
+mod viewers;
 mod write;
 mod written;
 
@@ -245,6 +251,7 @@ pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
 pub use note::Noting;
 pub use pinned::PAGE_PINS;
 pub use post::Post;
+pub use standing::Standing;
 pub use target::{
     ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, SLACK_API, Statuses,
     Target, Tone, Visibility,
@@ -259,4 +266,5 @@ pub use vendor::{
     MOST_SLACK_SECTION_CHARS, MOST_SLACK_TEXT_CHARS, MOST_SLACK_TITLE_CHARS, MOST_TEAMS_BYTES,
     MOST_TEAMS_TITLE_BYTES, Vendor,
 };
+pub use viewers::Viewers;
 pub use written::Written;

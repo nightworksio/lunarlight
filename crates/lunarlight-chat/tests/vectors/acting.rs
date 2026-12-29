@@ -34,8 +34,10 @@
 //!   `give` or `take` with `user` and `role`, `list`, or `create` with
 //!   `name`, and `expect` its request. Or with `status`, `headers` and
 //!   `body`, its answer, and `expect` `{ "ok": {} }` for `give` and
-//!   `take`, `{ "ok": { "roles" } }` for `list`, each `{ "id", "name" }`,
-//!   and `{ "ok": { "id", "name" } }` for `create`.
+//!   `take`, `{ "ok": { "roles" } }` for `list`, each `{ "id", "name",
+//!   "permissions", "position", "mentionable", "managed" }`, its
+//!   permissions as Discord writes their bits, and `{ "ok": <role> }` for
+//!   `create`.
 //! - `note`: `input` is `{ "call", "target", "message", "markdown",
 //!   "noting" }`, with `thread` as an `act/` case has it, `key` where the
 //!   note is sent under one, and `other`, a vendor, where the message is
@@ -306,7 +308,14 @@ fn commands(input: &Json) -> Result<Json, Error> {
 
 /// `role` as a vector expects it.
 fn role(role: &Role) -> Json {
-    json!({ "id": role.id(), "name": role.name() })
+    json!({
+        "id": role.id(),
+        "name": role.name(),
+        "permissions": role.permissions().bits().to_string(),
+        "position": role.position(),
+        "mentionable": role.mentionable(),
+        "managed": role.managed(),
+    })
 }
 
 /// A `role` call's answer.

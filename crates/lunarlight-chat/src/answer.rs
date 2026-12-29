@@ -465,6 +465,15 @@ pub(crate) fn member<'d>(read: &'d Document<'_>, name: &str) -> Option<Node<'d>>
     read.find(&[Step::Key(name)])
 }
 
+/// The member `name` of the object `node`, where it is a whole number,
+/// below nothing or not.
+pub(crate) fn signed(node: &Node<'_>, name: &str) -> Option<i64> {
+    match node.get(Step::Key(name))?.value() {
+        Value::Number(number) => number.parse().ok(),
+        _ => None,
+    }
+}
+
 /// The text of the member `name` of the top object of `read`.
 fn text<'d>(read: &'d Document<'_>, name: &str) -> Option<&'d str> {
     member(read, name)?.as_str()

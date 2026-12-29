@@ -122,7 +122,9 @@ them:
   channel to find.
 - A Discord application's commands are registered as `Registered`
   (`Target::register`), and a server's roles given, taken, listed and
-  made (`Target::give_role`).
+  made (`Target::give_role`), each `Role` with what it grants, where
+  it stands and who may mention it, and a bot's `Standing` says which
+  of them it may give.
 - ntfy's notices carry `tags`, which pick whom an
   Apprise API notifies, and either is logged in
   to by name and password. What an ntfy topic holds
@@ -137,6 +139,8 @@ them:
   server a Discord bot's channel is in (`Target::guild`), and the
   `Permissions` the bot holds in the channel
   (`Target::permissions`).
+- Who may view a Discord channel is read before anything is posted there:
+  its `Viewers` (`Target::viewers`).
 - A `Command` and a `Press` name the workspace, the thread and the
   member they came from. A Discord member typing into an option that
   completes is answered with choices (`Inbox::completed`, or

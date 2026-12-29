@@ -313,7 +313,7 @@ impl Permission {
 
 /// `ADMINISTRATOR`, which grants every permission and passes over every
 /// overwrite.
-const ADMINISTRATOR: u64 = 1 << 3;
+pub(crate) const ADMINISTRATOR: u64 = 1 << 3;
 /// The permissions that need Send Messages, which a bot denied it holds
 /// none of: `MENTION_EVERYONE` (`1 << 17`), `SEND_TTS_MESSAGES`
 /// (`1 << 12`), `EMBED_LINKS` (`1 << 14`) and `ATTACH_FILES` (`1 << 15`)
@@ -331,25 +331,32 @@ const MEMBER_OVERWRITE: u64 = 1;
 /// (<https://discord.com/developers/docs/topics/permissions#permissions-for-timed-out-members>).
 const TIMED_OUT: u64 = 0x1_0400;
 
-/// The permissions a Discord bot holds in its target's channel, resolved
-/// as Discord resolves them.
+/// A set of Discord's permissions: those a bot holds in its target's
+/// channel, resolved as Discord resolves them, those a member holds across
+/// a server, or those a [`Role`](crate::Role) grants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Permissions {
     /// Discord's bits of them; every bit for the server's owner and an
-    /// administrator.
+    /// administrator, where they are a member's.
     bits: u64,
 }
 
 impl Permissions {
-    /// Whether the bot holds `permission` in the channel.
-    #[must_use]
-    pub const fn holds(&self, permission: Permission) -> bool {
-        self.bits & permission.bit() != 0
+    /// The permissions of Discord's bits `bits`.
+    pub(crate) const fn granting(bits: u64) -> Self {
+        Self { bits }
     }
 
-    /// Discord's bits of every permission it holds there, for one that
-    /// [`Permission`] does not name; every bit for the server's owner and
-    /// a member with `ADMINISTRATOR`.
+    /// Whether `permission` is among them, as every one is where
+    /// `ADMINISTRATOR` is.
+    #[must_use]
+    pub const fn holds(&self, permission: Permission) -> bool {
+        self.bits & permission.bit() != 0 || self.bits & ADMINISTRATOR != 0
+    }
+
+    /// Discord's bits of them, for a permission that [`Permission`] does
+    /// not name: a role's as Discord writes them, and every bit for the
+    /// server's owner and a member with `ADMINISTRATOR`.
     #[must_use]
     pub const fn bits(&self) -> u64 {
         self.bits
@@ -358,36 +365,47 @@ impl Permissions {
 
 /// An overwrite of a channel's: whose, and what it grants and takes away
 /// (<https://discord.com/developers/docs/resources/channel#overwrite-object>).
-struct Overwrite {
-    id: String,
-    member: bool,
-    allow: u64,
-    deny: u64,
+pub(crate) struct Overwrite {
+    pub(crate) id: String,
+    pub(crate) member: bool,
+    pub(crate) allow: u64,
+    pub(crate) deny: u64,
 }
 
 /// The channel a permissions' answer names, as far as they need it.
-struct Channel {
-    guild: Option<String>,
-    thread: bool,
-    overwrites: Vec<Overwrite>,
+pub(crate) struct Channel {
+    pub(crate) guild: Option<String>,
+    pub(crate) thread: bool,
+    pub(crate) overwrites: Vec<Overwrite>,
+}
+
+impl Channel {
+    /// What it grants and takes away of the role `id`, or of the member
+    /// where `member`: nothing where it has no overwrite of theirs.
+    pub(crate) fn laying(&self, member: bool, id: &str) -> (u64, u64) {
+        self.overwrites
+            .iter()
+            .find(|overwrite| overwrite.member == member && overwrite.id == id)
+            .map_or((0, 0), |overwrite| (overwrite.allow, overwrite.deny))
+    }
 }
 
 /// The server a permissions' answer names: its owner, and each role's
 /// id and permissions.
-struct Server {
-    owner: Option<String>,
+pub(crate) struct Server {
+    pub(crate) owner: Option<String>,
     roles: Vec<(String, u64)>,
 }
 
 /// `permissions` with an overwrite laid over them: what it takes away,
 /// `deny`, then what it grants, `allow`.
-const fn laid(permissions: u64, (allow, deny): (u64, u64)) -> u64 {
+pub(crate) const fn laid(permissions: u64, (allow, deny): (u64, u64)) -> u64 {
     (permissions & !deny) | allow
 }
 
 /// Discord's permissions written in the member `name` of `node`, a string
 /// of decimal digits.
-fn bits(node: &Node<'_>, name: &str) -> Option<u64> {
+pub(crate) fn bits(node: &Node<'_>, name: &str) -> Option<u64> {
     let text = text_at(node, name)?;
     if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -411,7 +429,7 @@ fn overwrite(node: &Node<'_>) -> Option<Overwrite> {
 }
 
 /// The channel the answer `root` names.
-fn read_channel(root: &Node<'_>) -> Option<Channel> {
+pub(crate) fn read_channel(root: &Node<'_>) -> Option<Channel> {
     let overwrites = match at(root, "permission_overwrites") {
         None => Vec::new(),
         Some(list) => list
@@ -427,7 +445,7 @@ fn read_channel(root: &Node<'_>) -> Option<Channel> {
 }
 
 /// The server the answer `root` names.
-fn read_server(root: &Node<'_>) -> Option<Server> {
+pub(crate) fn read_server(root: &Node<'_>) -> Option<Server> {
     let roles = at(root, "roles")?
         .children()
         .map(|role| {
@@ -445,14 +463,27 @@ fn read_server(root: &Node<'_>) -> Option<Server> {
 
 /// The member a permissions' answer names: the ids of the roles it
 /// holds, and until when it is timed out, where it is.
-struct Member {
-    held: Vec<String>,
+pub(crate) struct Member {
+    pub(crate) held: Vec<String>,
     timed_out: Option<Timestamp>,
+}
+
+impl Member {
+    /// `permissions`, those the member is granted, as far as it holds them
+    /// at `now`: no more than seeing a channel and reading its history
+    /// while it is timed out.
+    fn holding(&self, permissions: u64, now: Timestamp) -> u64 {
+        if self.timed_out.is_some_and(|until| until > now) {
+            permissions & TIMED_OUT
+        } else {
+            permissions
+        }
+    }
 }
 
 /// The member the answer `root` names. A timeout that is not a time is
 /// not read, rather than read as none.
-fn read_member(root: &Node<'_>) -> Option<Member> {
+pub(crate) fn read_member(root: &Node<'_>) -> Option<Member> {
     let held = at(root, "roles")?
         .children()
         .map(|id| id.as_str().map(str::to_owned))
@@ -466,13 +497,59 @@ fn read_member(root: &Node<'_>) -> Option<Member> {
     Some(Member { held, timed_out })
 }
 
+/// The permissions the server `server` whose id is `guild` grants the
+/// member `bot`, before any channel's overwrites: every one for the
+/// server's owner; else `@everyone`'s and those of each role held together,
+/// every one where they hold `ADMINISTRATOR`. Nothing where the server has
+/// no `@everyone` role, whose id is its own.
+fn granted_across(bot: &str, member: &Member, guild: &str, server: &Server) -> Option<u64> {
+    if server.owner.as_deref() == Some(bot) {
+        return Some(u64::MAX);
+    }
+    let role = |id: &str| {
+        server
+            .roles
+            .iter()
+            .find(|role| role.0 == id)
+            .map(|role| role.1)
+    };
+    // A role the member holds that the server no longer lists grants
+    // nothing, as a role deleted grants nothing.
+    let base = member
+        .held
+        .iter()
+        .fold(role(guild)?, |base, id| base | role(id).unwrap_or(0));
+    Some(if base & ADMINISTRATOR == 0 {
+        base
+    } else {
+        u64::MAX
+    })
+}
+
+/// The permissions the member `bot` holds across the server at `now`, as
+/// [`granted_across`] grants them: a timeout holds back neither the owner
+/// nor an administrator.
+pub(crate) fn across(
+    bot: &str,
+    member: &Member,
+    guild: &str,
+    server: &Server,
+    now: Timestamp,
+) -> Option<Permissions> {
+    let granted = granted_across(bot, member, guild, server)?;
+    Some(Permissions::granting(if granted & ADMINISTRATOR == 0 {
+        member.holding(granted, now)
+    } else {
+        granted
+    }))
+}
+
 /// The permissions the member `bot`, holding the roles `held`, has in the
 /// channel `channel` of the server `server` whose id is `guild`, as
 /// Discord resolves them
 /// (<https://discord.com/developers/docs/topics/permissions#permission-overwrites>):
-/// every one for the server's owner; else `@everyone`'s and those of each
-/// role held together, every one where they hold `ADMINISTRATOR`; else
-/// the channel's overwrites laid over them, `@everyone`'s, those of the
+/// what the server grants, every one for its owner and an administrator,
+/// with the channel's overwrites laid over it, `@everyone`'s, those of the
 /// roles held together, then the member's own. Without View Channel
 /// nothing is left, and without Send Messages nothing that needs it; a
 /// member timed out at `now` keeps no more than seeing the channel and
@@ -486,40 +563,17 @@ fn resolved(
     channel: &Channel,
     now: Timestamp,
 ) -> Option<u64> {
-    let held = &member.held;
-    if server.owner.as_deref() == Some(bot) {
-        return Some(u64::MAX);
-    }
-    let role = |id: &str| {
-        server
-            .roles
-            .iter()
-            .find(|role| role.0 == id)
-            .map(|role| role.1)
-    };
-    // A role the member holds that the server no longer lists grants
-    // nothing, as a role deleted grants nothing.
-    let base = held
-        .iter()
-        .fold(role(guild)?, |base, id| base | role(id).unwrap_or(0));
+    let base = granted_across(bot, member, guild, server)?;
     if base & ADMINISTRATOR != 0 {
-        return Some(u64::MAX);
+        return Some(base);
     }
-    let of = |member: bool, id: &str| {
-        channel
-            .overwrites
-            .iter()
-            .find(|overwrite| overwrite.member == member && overwrite.id == id)
-            .map_or((0, 0), |overwrite| (overwrite.allow, overwrite.deny))
-    };
-    let roles = held.iter().fold((0, 0), |(allow, deny), id| {
-        let (granted, taken) = of(false, id);
+    let roles = member.held.iter().fold((0, 0), |(allow, deny), id| {
+        let (granted, taken) = channel.laying(false, id);
         (allow | granted, deny | taken)
     });
-    let mut permissions = laid(laid(laid(base, of(false, guild)), roles), of(true, bot));
-    if member.timed_out.is_some_and(|until| until > now) {
-        permissions &= TIMED_OUT;
-    }
+    let everyone = laid(base, channel.laying(false, guild));
+    let own = laid(laid(everyone, roles), channel.laying(true, bot));
+    let permissions = member.holding(own, now);
     if permissions & Permission::ViewChannel.bit() == 0 {
         return Some(0);
     }
@@ -594,7 +648,7 @@ impl Target {
         let listed = self.listing(server, read_server)?;
         let held = self.listing(member, read_member)?;
         resolved(bot, &held, guild, &listed, &read, now)
-            .map(|bits| Permissions { bits })
+            .map(Permissions::granting)
             .ok_or_else(|| {
                 Error::of(Kind::Refused, vendor).answered(server.status, None, None, None)
             })
@@ -647,7 +701,7 @@ impl Target {
 
     /// The base of a Discord bot's API, its channel and the bot's id, where
     /// the target is one, `account` its bot and `guild` a server's id.
-    fn permitting<'a>(
+    pub(crate) fn permitting<'a>(
         &'a self,
         account: &'a Account,
         guild: &str,

@@ -104,7 +104,8 @@
 //! A request past these kinds is a call, a case under `call/<vendor>/…`,
 //! whose `input` names it as `call`. What it is asked with and what it
 //! expects is written at the head of the module under `vectors/` that
-//! answers it: `posting.rs`, `acting.rs`, `reading.rs` or `inbound.rs`.
+//! answers it: `posting.rs`, `acting.rs`, `reading.rs`, `placing.rs` or
+//! `inbound.rs`.
 //!
 //! An error is its kind, as `Kind::name` writes it. Where the vendor
 //! answered, it names `status`, and `code`, `wait_ms`, `message`, the
@@ -126,6 +127,10 @@ mod common;
 #[cfg(test)]
 #[path = "vectors/inbound.rs"]
 mod inbound;
+
+#[cfg(test)]
+#[path = "vectors/placing.rs"]
+mod placing;
 
 #[cfg(test)]
 #[path = "vectors/posting.rs"]

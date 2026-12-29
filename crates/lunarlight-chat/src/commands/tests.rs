@@ -2,6 +2,7 @@ use lunarlight_testkit::exchange::response as answer;
 use serde_json::{Value as Json, json};
 
 use super::*;
+use crate::conversation::Permission;
 use crate::testing::{discord, secret, sent, slack};
 
 fn status() -> Registered {
@@ -305,18 +306,77 @@ fn a_role_is_given_taken_listed_and_made() {
     );
 }
 
+/// A role as Discord describes one.
+fn described(id: &str, name: &str) -> Json {
+    json!({
+        "id": id, "name": name, "color": 0, "hoist": false, "position": 1,
+        "permissions": "2048", "managed": false, "mentionable": true, "flags": 0,
+    })
+}
+
 #[test]
-fn the_roles_listed_are_read_each_with_its_id_and_name() {
+fn the_roles_listed_are_read_whole() {
     let target = discord();
-    let roles = target
-        .read_roles(&answer(
-            200,
-            &[],
-            r#"[{"id":"333","name":"@everyone"},{"id":"x","name":"bad"},{"id":"555","name":"watchers","color":0},{"id":"556"}]"#,
-        ))
-        .unwrap();
-    let read: Vec<(&str, &str)> = roles.iter().map(|role| (role.id(), role.name())).collect();
-    assert_eq!(read, [("333", "@everyone"), ("555", "watchers")]);
+    let mut everyone = described("333", "@everyone");
+    everyone["position"] = json!(0);
+    everyone["mentionable"] = json!(false);
+    let mut bot = described("555", "a bot");
+    bot["position"] = json!(-1);
+    bot["managed"] = json!(true);
+    bot["permissions"] = json!("8");
+    let read = |roles: &Json| target.read_roles(&answer(200, &[], roles.to_string()));
+    let roles = read(&json!([everyone, bot])).unwrap();
+    let shown: Vec<_> = roles
+        .iter()
+        .map(|role| {
+            let who = (role.mentionable(), role.managed());
+            (
+                role.id(),
+                role.name(),
+                role.position(),
+                who,
+                role.permissions().bits(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("333", "@everyone", 0, (false, false), 2048),
+            ("555", "a bot", -1, (true, true), 8),
+        ]
+    );
+    // An administrator's role grants every permission.
+    let grants = |role: &Role| {
+        [Permission::SendMessages, Permission::ManageRoles]
+            .map(|permission| role.permissions().holds(permission))
+    };
+    assert_eq!(grants(&roles[0]), [true, false]);
+    assert_eq!(grants(&roles[1]), [true, true]);
+    // A role that is not one is not passed over.
+    let whole = described("555", "watchers");
+    let members = [
+        "id",
+        "name",
+        "position",
+        "permissions",
+        "managed",
+        "mentionable",
+    ];
+    for name in members {
+        let mut part = whole.clone();
+        part.as_object_mut().unwrap().remove(name).unwrap();
+        let error = read(&json!([whole, part])).unwrap_err();
+        assert_eq!(error.reason(), Kind::Refused, "{name}");
+    }
+    for position in [json!("1"), json!(1.5), json!(null)] {
+        let mut placed = whole.clone();
+        placed["position"] = position.clone();
+        let error = read(&json!([placed])).unwrap_err();
+        assert_eq!(error.reason(), Kind::Refused, "{position}");
+    }
+    let error = read(&json!([described("x", "bad")])).unwrap_err();
+    assert_eq!(error.reason(), Kind::Refused);
     for body in ["{}", "not json", r#"[{"id":"1","id":"2","name":"x"}]"#] {
         assert_eq!(
             target
@@ -340,11 +400,7 @@ fn the_roles_listed_are_read_each_with_its_id_and_name() {
 fn the_role_made_is_read_with_its_id_and_name() {
     let target = discord();
     let role = target
-        .read_role(&answer(
-            200,
-            &[],
-            r#"{"id":"555","name":"watchers","mentionable":true}"#,
-        ))
+        .read_role(&answer(200, &[], described("555", "watchers").to_string()))
         .unwrap();
     assert_eq!((role.id(), role.name()), ("555", "watchers"));
     assert_eq!(

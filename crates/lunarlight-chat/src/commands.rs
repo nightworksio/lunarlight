@@ -8,11 +8,13 @@
 //! (<https://discord.com/developers/docs/interactions/application-commands#bulk-overwrite-global-application-commands>).
 
 use lunarlight_http::{Method, Request, Response};
-use lunarlight_json::{Limits, New, Node, Options, Step, Value, parse_unique};
+use lunarlight_json::{Limits, New, Node, Options, Value, parse_unique};
 
 use crate::act::{segment, under};
-use crate::answer::{MOST_ANSWER_BYTES, object};
+use crate::answer::{MOST_ANSWER_BYTES, object, signed};
+use crate::conversation::{Permissions, bits};
 use crate::error::{Error, Kind};
+use crate::history::{flag, text_at};
 use crate::target::{Target, Way, snowflake};
 use crate::vendor::Vendor;
 
@@ -323,11 +325,18 @@ impl Registered {
     }
 }
 
-/// A role in a Discord server: its id and its name.
+/// A role in a Discord server, as Discord describes it
+/// (<https://discord.com/developers/docs/topics/permissions#role-object>):
+/// its id and its name, what it grants its holders, where it stands among
+/// the server's roles, and who may mention and give it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Role {
     id: String,
     name: String,
+    permissions: Permissions,
+    position: i64,
+    mentionable: bool,
+    managed: bool,
 }
 
 impl Role {
@@ -343,13 +352,46 @@ impl Role {
         &self.name
     }
 
-    /// The role `read` names, where it names its id as Discord writes one
-    /// and a name.
-    fn read(read: &Node<'_>) -> Option<Self> {
-        let text = |name: &str| read.get(Step::Key(name))?.as_str();
+    /// What it grants whoever holds it across the server, beside what
+    /// `@everyone` grants: a channel's overwrites may take it away there.
+    #[must_use]
+    pub const fn permissions(&self) -> Permissions {
+        self.permissions
+    }
+
+    /// Where it stands among the server's roles, `@everyone` at 0 and a
+    /// higher one above a lower. Two roles may stand at one position,
+    /// which Discord then orders by their ids.
+    #[must_use]
+    pub const fn position(&self) -> i64 {
+        self.position
+    }
+
+    /// Whether anyone may mention it. One that is not mentionable is pinged
+    /// by who holds [`MentionEveryone`](crate::Permission::MentionEveryone)
+    /// in the channel alone.
+    #[must_use]
+    pub const fn mentionable(&self) -> bool {
+        self.mentionable
+    }
+
+    /// Whether an integration manages it, such as a bot's own role: nobody
+    /// gives or takes it by hand.
+    #[must_use]
+    pub const fn managed(&self) -> bool {
+        self.managed
+    }
+
+    /// The role `read` describes, where it says each of what Discord
+    /// documents of every role, its id written as Discord writes one.
+    pub(crate) fn read(read: &Node<'_>) -> Option<Self> {
         Some(Self {
-            id: text("id").filter(|id| snowflake(id))?.to_owned(),
-            name: text("name")?.to_owned(),
+            id: text_at(read, "id").filter(|id| snowflake(id))?.to_owned(),
+            name: text_at(read, "name")?.to_owned(),
+            permissions: Permissions::granting(bits(read, "permissions")?),
+            position: signed(read, "position")?,
+            mentionable: flag(read, "mentionable")?,
+            managed: flag(read, "managed")?,
         })
     }
 }
@@ -441,14 +483,15 @@ impl Target {
     }
 
     /// The roles `response`, the answer to the request
-    /// [`roles`](Self::roles) wrote, lists, in the order it lists them,
-    /// each whose id is written as Discord writes one.
+    /// [`roles`](Self::roles) wrote, lists, in the order it lists them.
     ///
     /// # Errors
     ///
     /// As [`read`](Self::read) for a refusal; [`Kind::Refused`] for an
     /// answer that is not a list in JSON of at most [`MOST_ROLES_BYTES`],
-    /// or names a member twice; [`Kind::Unsupported`] as
+    /// names a member twice, or lists what does not say of a role what
+    /// Discord says of each, as a role left out would read as one the
+    /// server does not have; [`Kind::Unsupported`] as
     /// [`give_role`](Self::give_role).
     pub fn read_roles(&self, response: &Response) -> Result<Vec<Role>, Error> {
         self.discord_api()?;
@@ -470,10 +513,11 @@ impl Target {
         let Value::Array(listed) = read.root().value() else {
             return Err(unread());
         };
-        Ok(listed
+        listed
             .items()
-            .filter_map(|role| Role::read(&role))
-            .collect())
+            .map(|role| Role::read(&role))
+            .collect::<Option<_>>()
+            .ok_or_else(unread)
     }
 
     /// The request that makes a role named `name` in the server `guild`,
