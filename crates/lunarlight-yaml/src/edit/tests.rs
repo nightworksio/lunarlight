@@ -556,6 +556,33 @@ fn an_edit_that_would_pass_the_bounds_is_refused() {
 }
 
 #[test]
+fn keys_added_past_the_depth_are_refused_before_they_are_written() {
+    let options = Options::new().limits(Limits::default().depth(3));
+    let put_at = |text: &str, path: &[&str]| {
+        put(text, path, Scalar::Integer(2), &options).map_err(|error| error.reason())
+    };
+    let deep = Err(Kind::TooDeep { limit: 3 });
+    assert_eq!(
+        put_at("a: 1\n", &["b", "c", "d"]).as_deref(),
+        Ok("a: 1\nb:\n  c:\n    d: 2\n")
+    );
+    assert_eq!(put_at("a: 1\n", &["b", "c", "d", "e"]), deep);
+    // The steps the text has count with those added.
+    assert!(put_at("b:\n  c: 1\n", &["b", "x", "y"]).is_ok());
+    assert_eq!(put_at("b:\n  c: 1\n", &["b", "x", "y", "z"]), deep);
+    // Into a text that holds no document, every key is added.
+    assert!(put_at("# c\n", &["b", "c", "d"]).is_ok());
+    assert_eq!(put_at("# c\n", &["b", "c", "d", "e"]), deep);
+    // A path far past it is refused before its lines are written.
+    let far = vec!["k"; 100_000];
+    let limit = Options::new().limits.most_depth();
+    let refused = put("a: 1\n", &far, Scalar::Null, &Options::new()).unwrap_err();
+    assert_eq!(refused.reason(), Kind::TooDeep { limit });
+    let refused = put("", &far, Scalar::Null, &Options::new()).unwrap_err();
+    assert_eq!(refused.reason(), Kind::TooDeep { limit });
+}
+
+#[test]
 fn an_error_names_where_the_path_stops() {
     let refused = set("a:\n  b: 1\n", &["a", "c"], Scalar::Null, &Options::new()).unwrap_err();
     assert_eq!((refused.at(), refused.line()), (5, 2));

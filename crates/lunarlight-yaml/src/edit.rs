@@ -134,7 +134,9 @@ pub fn set(
 /// As [`set`], but for a key that is not there, which is added.
 /// [`Kind::Flow`] where the key would be added to a flow mapping, such as
 /// `{a: 1}`, and [`Kind::NoPath`] where an index is not there: no item is
-/// added to a sequence.
+/// added to a sequence. [`Kind::TooDeep`] where the path has more steps
+/// than the depth of `options`, before anything is written, at the end of
+/// the mapping the keys would be added to.
 pub fn put(
     text: &str,
     path: &[&str],
@@ -158,6 +160,7 @@ fn edit(
                 step: STEP,
                 end: text.len(),
             };
+            within(text, path, &place, options)?;
             added(text, &place, path, value, options.quoting)
         }
         Err(error) => return Err(error),
@@ -168,6 +171,7 @@ fn edit(
                 place: Some(place),
                 ..
             } if adds => {
+                within(text, path, &place, options)?;
                 let rest = path.get(depth..).unwrap_or_default();
                 added(text, &place, rest, value, options.quoting)
             }
@@ -182,6 +186,23 @@ fn edit(
     };
     read(&written, options)?;
     Ok(written)
+}
+
+/// Refuses the keys of `path` added at `place` where the text would then
+/// nest deeper than `options` allow: each step of a path is a collection
+/// within the one before, the document's own value the first, so the
+/// mapping the last key is added to is as deep as the path is long.
+///
+/// Such a text is refused once it is read back, but each key added is on
+/// a line of its own, indented a step deeper than the one before, so what
+/// is written grows with the square of their number: it is refused before
+/// it is written, where the keys would be added.
+fn within(text: &str, path: &[&str], place: &Place, options: &Options) -> Result<(), Error> {
+    let limit = options.limits.most_depth();
+    if path.len() > limit {
+        return Err(Error::new(Kind::TooDeep { limit }, text, place.end));
+    }
+    Ok(())
 }
 
 /// How far a mapping made on the way is indented within the one it is in,
