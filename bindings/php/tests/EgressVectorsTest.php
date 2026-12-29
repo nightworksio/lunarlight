@@ -26,22 +26,11 @@ final class EgressVectorsTest extends VectorsTestCase
     protected const string COMPONENT = 'egress';
 
     /**
-     * A dial's, a handshake's and a tunnel's judgment ask a resolver the policy calls, which a
-     * socket holds inside the extension and no PHP code hands over: they are answered where a
-     * socket opens, by the crate's own runner. So is a request's, whose lookup is also timed on
-     * that resolver's clock, and a request's that is held to a deadline (`deadline/`), keeps cookies
-     * (`cookies/`) or carries a secret bound to hosts (`bound/`), each sent through the policy to a
-     * client and a resolver of the runner's own.
+     * A dial's and a handshake's judgment ask a resolver the policy calls, which a socket holds
+     * inside the extension and no PHP code hands over: they are answered where a socket opens, by
+     * the crate's own runner and over the bridge.
      */
-    protected const array PASSED_OVER = [
-        'dial/',
-        'handshake/',
-        'tunnel/',
-        'request/',
-        'deadline/',
-        'cookies/',
-        'bound/',
-    ];
+    protected const array PASSED_OVER = ['dial/', 'handshake/'];
 
     protected function answer(Input $input): array
     {

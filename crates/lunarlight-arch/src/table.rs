@@ -530,7 +530,9 @@ pub const TABLE: Table<Layer> = Table {
     // of a Rust program. What a CI job's variables say of its run, the rest
     // of what it writes to its log and summary, its workflows and its
     // results service are `ci`'s alone, beside the ID token and JSON on a
-    // line of a log, which the twins carry.
+    // line of a log, which the twins carry. A tunnel's proxy head, and a
+    // request sent through `egress`'s policy to a client, are the crate's:
+    // every twin judges a connection its host dials itself.
     crate_only: &[
         "ci/action",
         "ci/annotation",
@@ -545,6 +547,11 @@ pub const TABLE: Table<Layer> = Table {
         "ci/summary",
         "ci/uses",
         "ci/workflow",
+        "egress/bound",
+        "egress/cookies",
+        "egress/deadline",
+        "egress/request",
+        "egress/tunnel",
         "gateway/driven",
         "mail/conversation",
         "messageformat/laravel",
