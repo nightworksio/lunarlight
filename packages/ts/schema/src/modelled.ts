@@ -3,7 +3,7 @@
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 
 import type { Keywords, Schema } from './compile.ts';
-import type { SchemaError } from './error.ts';
+import { SchemaError } from './error.ts';
 import { held } from './found.ts';
 import { TYPES } from './keyword.ts';
 import {
@@ -14,10 +14,11 @@ import {
     type Rest,
     type Shape,
     same,
+    type Struct,
     type Type,
     type Variant,
 } from './model.ts';
-import type { Held } from './value.ts';
+import { characters, type Held } from './value.ts';
 
 /** The keywords that have no place in a type, refused by name. */
 const UNMODELLED: ReadonlySet<string> = new Set([
@@ -210,7 +211,113 @@ function mergedProperties(
     return properties;
 }
 
-/** What reads the types of one schema. */
+/** The characters of `text`, and none where there is none. */
+function textWeight(text: string | undefined): number {
+    return text === undefined ? 0 : characters(text);
+}
+
+/**
+ * @internal What a type costs to write: one for it and for each type in it, each field, each variant and each
+ * constant, and the characters of each name, doc, tag, format and constant it holds. A type is as
+ * large as this, so work spent by it bounds what a model holds.
+ */
+export function weight(type: Type): number {
+    switch (type.kind) {
+        case 'any':
+        case 'null':
+        case 'boolean':
+            return 1;
+        case 'integer':
+        case 'number':
+        case 'string':
+            return 1 + textWeight(type.format);
+        case 'enum':
+            return type.values.reduce((sum, value) => sum + constantWeight(value), 1);
+        case 'list':
+            return 1 + weight(type.item);
+        case 'map':
+            return 1 + weight(type.value);
+        case 'nullable':
+            return 1 + weight(type.inner);
+        case 'tuple':
+            return 1 + weights(type.items);
+        case 'named':
+            return 1 + characters(type.name);
+        case 'inline':
+            return 1 + shapeWeight(type.shape);
+    }
+}
+
+/** The weight of a constant: one, and the characters of a number or a string. */
+function constantWeight(value: Constant): number {
+    switch (value.kind) {
+        case 'null':
+        case 'bool':
+            return 1;
+        case 'number':
+            return 1 + characters(value.written);
+        case 'string':
+            return 1 + characters(value.text);
+    }
+}
+
+/** The weight of what a type written in place is made of. */
+function shapeWeight(shape: Shape): number {
+    switch (shape.kind) {
+        case 'struct':
+            return structWeight(shape);
+        case 'tagged':
+            return shape.variants.reduce(
+                (sum, variant) =>
+                    sum +
+                    1 +
+                    characters(variant.value) +
+                    textWeight(variant.doc) +
+                    structWeight(variant.fields),
+                characters(shape.tag),
+            );
+        case 'untagged':
+            return weights(shape.options);
+        case 'alias':
+            return weight(shape.type);
+    }
+}
+
+/** The weight of each of `types`, together. */
+function weights(types: readonly Type[]): number {
+    return types.reduce((sum, one) => sum + weight(one), 0);
+}
+
+/**
+ * The weight of the fields and the rest of a struct: one for each field, with its name's and its
+ * doc's characters and its type's weight.
+ */
+function structWeight({ fields, rest }: Struct): number {
+    return fields.reduce(
+        (sum, field) =>
+            sum + 1 + characters(field.name) + textWeight(field.doc) + weight(field.type),
+        rest.kind === 'typed' ? weight(rest.type) : 0,
+    );
+}
+
+/** A schema read in place, kept to be written again wherever else it is reached. */
+interface Read {
+    readonly type: Type;
+    /** What writing it again costs: its weight. */
+    readonly weight: number;
+    /** How many schemas deeper than itself reading it reached in place. */
+    readonly height: number;
+}
+
+/**
+ * What reads the types of one schema.
+ *
+ * A schema is read in place where it is referred to and has no name, and one reached in many places
+ * is the same type in each: it is read once, kept, and written again wherever else it is reached.
+ * What is written is spent as work, by its weight, so schemas that refer each to the next twice,
+ * which would write a type for each of the ways down, are refused as too much rather than written
+ * past what the limits take.
+ */
 class Reader {
     readonly #schema: Schema;
     readonly #names: ReadonlyMap<number, string>;
@@ -219,6 +326,14 @@ class Reader {
      * no name to hold it by.
      */
     readonly #visiting: number[] = [];
+    /** Each schema read in place, by its id. */
+    readonly #read = new Map<number, Read>();
+    /**
+     * How many schemas within each other the reading has reached, at most, since the schema being
+     * read was begun.
+     */
+    #deepest = 0;
+    #work = 0;
 
     constructor(schema: Schema, names: ReadonlyMap<number, string>) {
         this.#schema = schema;
@@ -235,9 +350,17 @@ class Reader {
         return keywords?.description ?? keywords?.title;
     }
 
+    /** `cost` more work done, refused past the limit. */
+    #spend(cost: number): void {
+        this.#work += cost;
+        if (this.#work > this.#schema.limits().mostWork()) {
+            throw new SchemaError('too_much');
+        }
+    }
+
     /**
      * The type of the schema `id` where something refers to it: its name where it has one, and
-     * otherwise its type read in place.
+     * otherwise its type read in place, or written again where it was read before.
      */
     refer(id: number): Type {
         const name = this.#names.get(id);
@@ -249,17 +372,36 @@ class Reader {
         if (this.#visiting.includes(id)) {
             throw this.#schema.error('unmodelled', id);
         }
-        if (this.#visiting.length >= this.#schema.limits().mostNesting()) {
+        const start = this.#visiting.length;
+        const most = this.#schema.limits().mostNesting();
+        if (start >= most) {
             throw this.#schema.error('too_deep', id);
         }
+        // What reads in place without a fault reads the same wherever it is reached, but for how
+        // deep it reaches: one reached where it would reach past the nesting is read again, and
+        // refused where reading it is.
+        const read = this.#read.get(id);
+        if (read !== undefined && start + read.height < most) {
+            this.#spend(read.weight);
+            this.#deepest = Math.max(this.#deepest, start + read.height);
+            return read.type;
+        }
+        const outer = this.#deepest;
+        this.#deepest = start;
         this.#visiting.push(id);
-        const read = this.body(id);
+        const type = this.body(id);
         this.#visiting.pop();
-        return read;
+        const height = this.#deepest - start;
+        this.#deepest = Math.max(this.#deepest, outer);
+        const cost = weight(type);
+        this.#spend(cost);
+        this.#read.set(id, { type, weight: cost, height });
+        return type;
     }
 
-    /** The type the schema `id` itself says. */
+    /** The type the schema `id` itself says, one work spent for reading it. */
     body(id: number): Type {
+        this.#spend(1);
         const keywords = this.#schema.compiled[id];
         if (keywords === false) {
             throw this.#schema.error('unmodelled', id);
@@ -449,7 +591,11 @@ class Reader {
         return { kind: 'map', value: compiled === true ? ANY : this.refer(rest) };
     }
 
-    /** The fields of `properties`, but the one named `leaving`, a tagged union's tag. */
+    /**
+     * The fields of `properties`, but the one named `leaving`, a tagged union's tag. Each is spent
+     * before it is written, one and its name's and doc's characters, as the fields beside a union
+     * are written for each of its options.
+     */
     #fields(
         properties: readonly (readonly [string, number])[],
         required: readonly string[],
@@ -457,12 +603,11 @@ class Reader {
     ): Field[] {
         return properties
             .filter(([name]) => name !== leaving)
-            .map(([name, id]) => ({
-                name,
-                type: this.refer(id),
-                required: required.includes(name),
-                doc: this.doc(id),
-            }));
+            .map(([name, id]) => {
+                const doc = this.doc(id);
+                this.#spend(1 + characters(name) + textWeight(doc));
+                return { name, type: this.refer(id), required: required.includes(name), doc };
+            });
     }
 
     /** What members beside its fields `additionalProperties` lets an object have. */
