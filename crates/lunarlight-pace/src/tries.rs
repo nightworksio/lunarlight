@@ -80,7 +80,10 @@ impl Tries {
     ) -> Result<Duration, GivenUp> {
         let reason = failure.reason();
         if !failure.passes() {
-            return Err(GivenUp::new(GivenUpKind::Refused, messages::work_failed(reason)));
+            return Err(GivenUp::new(
+                GivenUpKind::Refused,
+                messages::work_failed(reason),
+            ));
         }
         let most = self.most();
         if attempt >= most {
@@ -103,6 +106,8 @@ impl Tries {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Says as _;
+
     use super::*;
 
     const SECOND: Duration = Duration::from_secs(1);
@@ -138,16 +143,29 @@ mod tests {
     #[test]
     fn work_is_given_up_where_it_never_passes_its_tries_are_spent_or_it_asks_too_long() {
         let gone = TRIES.decide(1, &Failure::never("gone"), None).unwrap_err();
-        assert_eq!((gone.kind(), gone.to_string().as_str()), (GivenUpKind::Refused, "gone"));
+        assert_eq!(
+            (gone.kind(), gone.to_string().as_str()),
+            (GivenUpKind::Refused, "gone")
+        );
+        assert_eq!(gone.said().id(), "pace.work.failed");
         let spent = TRIES.decide(3, &Failure::again("down"), None).unwrap_err();
         assert_eq!(spent.kind(), GivenUpKind::Spent);
         assert_eq!(spent.to_string(), "its last try, 3 of 3, failed: down");
+        assert_eq!(
+            spent.said().json(),
+            r#"{"id":"pace.work.spent","arguments":{"attempt":3,"most":3,"reason":null}}"#
+        );
         let year = Failure::after("busy", Duration::from_hours(24 * 365));
         let too_long = TRIES.decide(1, &year, None).unwrap_err();
         assert_eq!(too_long.kind(), GivenUpKind::TooLong);
         assert_eq!(
             too_long.to_string(),
             "it asked to wait 31536000s, longer than the 43200s it may wait: busy"
+        );
+        // The reason may quote what the work was of.
+        assert_eq!(
+            too_long.said().json(),
+            r#"{"id":"pace.work.too_long","arguments":{"after":31536000,"longest":43200,"reason":null}}"#
         );
     }
 

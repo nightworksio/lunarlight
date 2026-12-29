@@ -5,7 +5,6 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_backoff::Backoff;
 use lunarlight_http::{HttpError, Response};
 use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
@@ -13,7 +12,6 @@ use lunarlight_secret::withheld::Quoted;
 use crate::hint::Hint;
 use crate::messages;
 use crate::retry::{Decision, Retry, Wait};
-use crate::tries::Tries;
 
 /// Whether a failure may pass, and after how long.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -145,34 +143,9 @@ impl Failure {
             Again::Backoff | Again::Never => None,
         }
     }
-
-    /// How long the work waits before it is tried again, where its try
-    /// numbered `attempt`, the first being 1, failed so, and it is tried
-    /// `most` times in all: the wait the failure names, or `backoff`'s,
-    /// moved by `draw` where it is jittered.
-    ///
-    /// What a queue's message and a workflow's step each ask, so that the
-    /// two try work again by the one rule.
-    ///
-    /// # Errors
-    ///
-    /// [`GivenUp`] where the work is tried no more: the failure will never
-    /// pass, whatever the try; this try was the last; or the failure names
-    /// a wait longer than `longest`, which whatever tries the work does not
-    /// wait, as a service's `Retry-After` of a year is no wait at all.
-    pub fn decide(
-        &self,
-        attempt: u32,
-        most: u32,
-        backoff: &Backoff,
-        longest: Duration,
-        draw: Option<u16>,
-    ) -> Result<Duration, GivenUp> {
-        Tries::new(most, *backoff, longest).decide(attempt, self, draw)
-    }
 }
 
-/// Why a piece of work is tried no more, as [`Failure::decide`] says.
+/// Why a piece of work is tried no more, as [`Tries::decide`](crate::Tries::decide) says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum GivenUpKind {
@@ -242,7 +215,6 @@ impl std::error::Error for Failure {}
 #[cfg(test)]
 mod tests {
     use lunarlight_http::{Headers, UnansweredKind};
-    use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -313,56 +285,8 @@ mod tests {
         assert!(!failure(unanswered(UnansweredKind::Refused)).passes());
     }
 
-    const BACKOFF: Backoff = Backoff {
-        first: Duration::from_secs(30),
-        longest: Duration::from_mins(15),
-        jitter: false,
-    };
-
-    fn decided(failure: &Failure, attempt: u32) -> Result<Duration, GivenUp> {
-        failure.decide(attempt, 3, &BACKOFF, Duration::from_hours(12), None)
-    }
-
     #[test]
-    fn a_failure_that_may_pass_waits_its_backoff_or_the_wait_it_names() {
-        let down = Failure::again("down");
-        assert_eq!(decided(&down, 1), Ok(30 * SECOND));
-        assert_eq!(decided(&down, 2), Ok(60 * SECOND));
-        let jittered = Backoff {
-            jitter: true,
-            ..BACKOFF
-        };
-        let spread = down.decide(1, 3, &jittered, Duration::MAX, Some(0));
-        assert_eq!(spread, Ok(15 * SECOND));
-        let busy = Failure::after("busy", Duration::from_hours(12));
-        assert_eq!(decided(&busy, 1), Ok(Duration::from_hours(12)));
-    }
-
-    #[test]
-    fn work_is_given_up_where_it_never_passes_its_tries_are_spent_or_it_asks_too_long() {
-        let gone = decided(&Failure::never("gone"), 1).unwrap_err();
-        assert_eq!(gone.kind(), GivenUpKind::Refused);
-        assert_eq!(gone.to_string(), "gone");
-        assert_eq!(gone.said().id(), "pace.work.failed");
-        let spent = decided(&Failure::again("down"), 3).unwrap_err();
-        assert_eq!(spent.kind(), GivenUpKind::Spent);
-        assert_eq!(spent.to_string(), "its last try, 3 of 3, failed: down");
-        assert_eq!(
-            spent.said().json(),
-            r#"{"id":"pace.work.spent","arguments":{"attempt":3,"most":3,"reason":null}}"#
-        );
-        let year = Failure::after("busy", Duration::from_hours(24 * 365));
-        let too_long = decided(&year, 1).unwrap_err();
-        assert_eq!(too_long.kind(), GivenUpKind::TooLong);
-        assert_eq!(
-            too_long.to_string(),
-            "it asked to wait 31536000s, longer than the 43200s it may wait: busy"
-        );
-        // The reason may quote what the work was of.
-        assert_eq!(
-            too_long.said().json(),
-            r#"{"id":"pace.work.too_long","arguments":{"after":31536000,"longest":43200,"reason":null}}"#
-        );
+    fn each_kind_of_giving_up_has_its_name() {
         let names = [
             GivenUpKind::Refused,
             GivenUpKind::Spent,
