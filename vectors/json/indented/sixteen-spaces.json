@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "indented/sixteen-spaces",
+  "input": {
+    "value": [
+      null
+    ],
+    "indent": 16
+  },
+  "expect": {
+    "ok": "[\n                null\n]"
+  }
+}

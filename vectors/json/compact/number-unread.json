@@ -7,6 +7,6 @@
     }
   },
   "expect": {
-    "ok": "01"
+    "error": "spelling"
   }
 }
