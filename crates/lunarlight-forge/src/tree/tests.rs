@@ -184,6 +184,12 @@ fn forgejo_s_tree_ends_at_the_page_at_which_its_pages_have_listed_all_it_holds()
     assert_eq!(sent, [PAGED.to_owned(), format!("{PAGED}&page=2")]);
     let read = ["d/a", "d/b", "d/c"].map(str::to_owned).to_vec();
     assert_eq!(paths(came), (read, true));
+    // Pages that list more than the tree counts, as where it changed
+    // between them, end it too.
+    let past = forgejo_page(true, 1, &["a", "b"]);
+    let (sent, came) = forgejo_tree(&[(200, &past)]);
+    assert_eq!(sent, [PAGED]);
+    assert_eq!(paths(came).0.len(), 2);
 }
 
 #[test]
