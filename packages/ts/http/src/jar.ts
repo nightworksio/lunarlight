@@ -403,7 +403,7 @@ export class Jar {
 
     /** Whether `domain` is a public suffix: one label, or one the rules it holds make one. */
     #public(domain: string): boolean {
-        return this.#suffixes.public(domain);
+        return this.#suffixes.isPublic(domain);
     }
 
     /** Whether `kept` goes with a request to `place`. */

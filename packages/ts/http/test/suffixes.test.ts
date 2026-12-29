@@ -30,7 +30,7 @@ test('a name is public whole and no name under it is', () => {
     const list = read('co.uk', '.CO.JP', 'ac.uk.', '  gov.uk  and words after it');
     expect(
         ['co.uk', 'co.uk.', 'co.jp', 'ac.uk', 'gov.uk', 'example.co.uk'].map((name) =>
-            list.public(name),
+            list.isPublic(name),
         ),
     ).toEqual([true, true, true, true, true, false]);
     expect(list.size).toBe(4);
@@ -38,7 +38,7 @@ test('a name is public whole and no name under it is', () => {
 
 test('a name of one label is always public', () => {
     const list = new Suffixes();
-    expect(['uk', 'localhost.', '', 'example.uk'].map((name) => list.public(name))).toEqual([
+    expect(['uk', 'localhost.', '', 'example.uk'].map((name) => list.isPublic(name))).toEqual([
         true,
         true,
         true,
@@ -50,7 +50,7 @@ test('a wildcard names every name of one label under it and an exception takes o
     const list = read('*.ck', '!www.ck');
     expect(
         ['co.ck', 'ck', 'www.ck', 'a.www.ck', 'a.co.ck', 'ck.example'].map((name) =>
-            list.public(name),
+            list.isPublic(name),
         ),
     ).toEqual([true, true, false, false, false, false]);
     expect(list.size).toBe(2);
@@ -59,13 +59,13 @@ test('a wildcard names every name of one label under it and an exception takes o
 test('an exception prevails over a name the list also holds', () => {
     const list = read('*.kawasaki.jp', '!city.kawasaki.jp', 'city.kawasaki.jp');
     expect(
-        ['city.kawasaki.jp', 'ward.kawasaki.jp', 'kawasaki.jp'].map((name) => list.public(name)),
+        ['city.kawasaki.jp', 'ward.kawasaki.jp', 'kawasaki.jp'].map((name) => list.isPublic(name)),
     ).toEqual([false, true, false]);
 });
 
 test('comments, blank lines and empty rules are no rules', () => {
     const list = read('// co.uk', '  // ac.uk', '', '   ', '!', '*.', '.', '\tnet.uk\r');
-    expect(['co.uk', 'ac.uk', 'net.uk'].map((name) => list.public(name))).toEqual([
+    expect(['co.uk', 'ac.uk', 'net.uk'].map((name) => list.isPublic(name))).toEqual([
         false,
         false,
         true,
@@ -81,7 +81,7 @@ test('a name in Unicode is matched by its A-label', () => {
             'a.xn--55qx5d.xn--j6w193g',
             'xn--bcher-kva.xn--55qx5d.xn--j6w193g',
             '公司.cn',
-        ].map((name) => list.public(name)),
+        ].map((name) => list.isPublic(name)),
     ).toEqual([true, true, false, false]);
     // A label past ASCII that is no U-label, as one in capitals is not, names no host.
     expect(read('B\u00fccher.example', 'a.\u0300x').size).toBe(0);
