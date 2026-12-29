@@ -34,7 +34,8 @@
 //!   and the most characters kept of them. `expect` is `{ "ok": <text> }`,
 //!   what `Quoted::excerpt` keeps: at most `most` characters, withheld
 //!   before they are cut, of `said` as far as four times `most`, and 1024
-//!   characters at the least, reaches, and the cut withheld again.
+//!   characters at the least, reaches, and the cut withheld again. Where
+//!   `said` goes on past that, the last word of what is read is the marker.
 //! - `without-secrets/…`: `input` is `{ "text", "secrets", "named" }`, a
 //!   text, the secrets known to be in it, each `{ "value", "name" }` with
 //!   its name left out where it has none, and whether each is written as it

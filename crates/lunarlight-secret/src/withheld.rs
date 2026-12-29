@@ -60,6 +60,8 @@ pub use said::QuotedSaid;
 
 use std::borrow::Cow;
 
+use lunarlight_unicode::is_white_space;
+
 use crate::secret::REDACTED;
 use jwt::jwt_in;
 use logins::Logins;
@@ -128,15 +130,40 @@ impl<'a> Withholder<'a> {
     /// A credential that starts inside the excerpt ends within a few hundred characters
     /// of it, so four times as many, and never fewer than 1024, are read and withheld
     /// before the cut: the rest of a long text is never read.
+    ///
+    /// A credential can still run past what is read: a JWT of a few kilobytes is known
+    /// by the `.` after its claims, which is not read. So where `said` goes on past what
+    /// is read, its last word, which that end cuts, is withheld whole wherever the
+    /// excerpt reaches into it.
     #[must_use]
     pub fn excerpt(&self, said: &str, most_characters: usize) -> String {
-        let read: String = said
-            .chars()
+        let mut characters = said.chars();
+        let read: String = characters
+            .by_ref()
             .take(most_characters.saturating_mul(4).max(1024))
             .collect();
+        let read = if characters.next().is_some() {
+            self.without_last_word(&read)
+        } else {
+            read
+        };
         let withheld = self.withheld_text(&read);
         let cut: String = withheld.chars().take(most_characters).collect();
         self.withheld_text(&cut)
+    }
+
+    /// `read` with its last word, what follows its last white space, as the marker: a
+    /// word cut short is read as nothing else could be.
+    fn without_last_word(&self, read: &str) -> String {
+        let start = read
+            .char_indices()
+            .rev()
+            .find(|(_, character)| is_white_space(*character))
+            .map_or(0, |(at, space)| at.saturating_add(space.len_utf8()));
+        match read.get(..start) {
+            Some(kept) if start < read.len() => format!("{kept}{}", self.marker),
+            _ => read.to_owned(),
+        }
     }
 
     /// One line as it is safe to show: a setting whose name is not vouched for keeps

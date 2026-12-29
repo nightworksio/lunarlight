@@ -102,6 +102,34 @@ mod tests {
     }
 
     #[test]
+    fn a_word_that_runs_past_what_is_read_is_withheld_where_the_excerpt_reaches_it() {
+        // A JWT is known by the `.` after its claims, which is past what is read.
+        let token = format!("eyJhbGciOiJIUzI1NiJ9.eyJ{}.c2lnbmF0dXJl", "x".repeat(1100));
+        let said = format!("refused {token}");
+        assert_eq!(
+            Quoted::excerpt(&said, 256).as_str(),
+            format!("refused {REDACTED}")
+        );
+        assert_eq!(Quoted::excerpt(&said, 5).as_str(), "refus");
+        let word = "z".repeat(2000);
+        assert_eq!(Quoted::excerpt(&word, 300).as_str(), REDACTED);
+    }
+
+    #[test]
+    fn a_text_that_ends_where_reading_does_or_whose_read_ends_in_a_space_keeps_its_last_word() {
+        // 1023 characters before the space, and 1024 with it: all that is read.
+        let read = format!("refused https://ana:{}@host.example ", "x".repeat(990));
+        assert_eq!(read.chars().count(), 1024);
+        let shown = format!("refused https://{REDACTED}@host.example ");
+        assert_eq!(Quoted::excerpt(&format!("{read}tail"), 256).as_str(), shown);
+        let ended = format!("refused https://ana:{}@host.example tail", "x".repeat(900));
+        assert_eq!(
+            Quoted::excerpt(&ended, 256).as_str(),
+            format!("refused https://{REDACTED}@host.example tail")
+        );
+    }
+
+    #[test]
     fn a_cut_that_leaves_a_value_alone_is_withheld_again() {
         assert_eq!(withheld_text("Session: a b"), "Session: a b");
         assert_eq!(
