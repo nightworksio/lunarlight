@@ -4,17 +4,19 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{Headers, HttpError, Response, UnansweredKind, status};
+use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 
 use crate::hint::Hint;
+use crate::said::{Said, heard};
 
 /// How a request that may be repeated is sent again where it failed in a
 /// way that may pass: how many attempts in all, and how long it waits
 /// before each after the first.
 ///
-/// What may pass is a failure of the server's own other than `501`, no
-/// connection, and a connection that broke off: a service still starting,
-/// a host restarting, a moment of load. A host that took the connection
+/// What may pass is a failure of the server's own other than `501`, a
+/// `408`, no connection, and a connection that broke off: a service still
+/// starting, a host restarting, a moment of load, a server that gave up a
+/// request slow to arrive. A host that took the connection
 /// and did not answer in time is not asked again, unless
 /// [`timed_out`](Self::timed_out) says so: asking costs the whole wait
 /// again, and a host too slow once is slow the next time too. A rate
@@ -371,41 +373,34 @@ enum Asked {
 }
 
 /// What `response` asks of a retry, reading a wait its body names through
-/// `hints`, and when its rate limit resets where `reset` says to.
+/// `hints`, and when its rate limit resets where `reset` says to, as
+/// [`heard`] reads it.
 ///
-/// A rate limit names its wait, as the first of the hints that reads one,
-/// its `Retry-After`, or, where `reset`, when the limit resets: a `429`
-/// that names none is not asked again. A `403` is a refusal for the rate limit where `http`
-/// reads it as one, naming a wait or no requests left, or where a hint
-/// names a wait: one that does none of these refuses the credential, which
-/// no wait cures. A failure of the server's own, and an answer of any
-/// status that a hint reads as refused for the rate limit, may name its
-/// wait, and is otherwise sent again after a wait the sender chooses.
+/// A refusal for the rate limit, or a failure that may pass, is asked
+/// again after the wait it names. One that names none is asked again after
+/// a wait the sender chooses where it is a failure, or a refusal a hint
+/// read in its body, whose services name no reset and are waited out by
+/// backing off; and is not asked again where its status refuses, because
+/// asking blindly is what the limit is there to stop. Any other answer is
+/// not asked again.
 fn asked(response: &Response, hints: &[Hint], reset: bool) -> Asked {
-    let hinted = || hints.iter().find_map(|hint| hint.read(response));
-    let limited = || {
-        let named = hinted().or_else(|| response.retry_after());
-        named.or_else(|| reset.then(|| response.rate_limit_reset()).flatten())
-    };
-    if hints.iter().any(|hint| hint.limits(response)) {
-        return limited().map_or(Asked::Unsaid, Asked::After);
-    }
-    let wait = match response.status {
-        _ if response.rate_limited() => limited(),
-        status::FORBIDDEN => hinted(),
-        status if failing(status) => {
-            let named = hinted().or_else(|| response.retry_after());
-            return named.map_or(Asked::Unsaid, Asked::After);
+    match heard(response, hints, reset) {
+        Said::Limited {
+            wait: Some(wait), ..
         }
-        _ => None,
-    };
-    wait.map_or(Asked::Not, Asked::After)
-}
-
-/// Whether `status` is a failure of the server's own that may pass: any of
-/// the 500s but `501`, which says the server does not do what was asked.
-fn failing(status: u16) -> bool {
-    (status::SERVER_ERROR..600).contains(&status) && status != status::NOT_IMPLEMENTED
+        | Said::Failing(Some(wait)) => Asked::After(wait),
+        Said::Limited {
+            wait: None,
+            in_body: true,
+        }
+        | Said::Failing(None) => Asked::Unsaid,
+        Said::Limited {
+            wait: None,
+            in_body: false,
+        }
+        | Said::Forbidden
+        | Said::Answered => Asked::Not,
+    }
 }
 
 #[cfg(test)]
