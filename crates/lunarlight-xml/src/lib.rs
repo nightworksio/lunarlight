@@ -64,7 +64,7 @@
 //! `Options::flat` has an element that would nest past the depth read
 //! beside the deepest, as a browser puts it, rather than refused, so a
 //! reader that wants every word of a page reads it however deep it nests,
-//! in time linear in the text times the depth.
+//! in time linear in the text.
 //!
 //! The tokenizer and the table of HTML's names are most of what the crate
 //! weighs, so a reader of XML alone carries neither.
