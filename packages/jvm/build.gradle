@@ -38,6 +38,8 @@ subprojects {
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
         testLogging.exceptionFormat = 'full'
+        // The version an engine's own test holds a component to.
+        systemProperty 'lunarlight.version', project.version
     }
 
     // The oldest Java the packages are for, and the newest of long support.
@@ -81,6 +83,46 @@ subprojects {
                     ? 'io.nightworks.lunarlight'
                     : "io.nightworks.lunarlight.${project.name.replace('-', '.')}")
         }
+    }
+
+    // A component's package calls its engine through the class this writes,
+    // which holds the engine to the package's own version: Gradle may hand a
+    // package an engine of another, and the engine refuses that as a fault.
+    if (!(name in ['generator', 'vectors', 'engine', 'engine-phone', 'engine-full'])) {
+        def carried = layout.buildDirectory.dir('generated/carried')
+        def component = project.name
+        def at = project.version.toString()
+        // The engine is the one the package's own build.gradle takes.
+        def engine = providers.provider {
+            def phone = ['api', 'implementation'].any { taken ->
+                configurations.getByName(taken).dependencies.any { it.name == 'engine-phone' }
+            }
+            phone ? 'PhoneEngine' : 'FullEngine'
+        }
+        def writeCarried = tasks.register('writeCarried') {
+            description = 'Writes the engine the package calls, held to its version'
+            inputs.property('component', component)
+            inputs.property('version', at)
+            inputs.property('engine', engine)
+            outputs.dir(carried)
+            doLast {
+                def written = carried.get().file("io/nightworks/lunarlight/${component}/Carried.java").asFile
+                written.parentFile.mkdirs()
+                written.setText("""package io.nightworks.lunarlight.${component};
+
+import io.nightworks.lunarlight.internal.Component;
+import io.nightworks.lunarlight.internal.${engine.get()};
+
+/** The engine this package calls, held to the version the package is released at. */
+final class Carried {
+    static final Component ENGINE = ${engine.get()}.component("${component}", "${at}");
+
+    private Carried() {}
+}
+""", 'UTF-8')
+            }
+        }
+        sourceSets.main.java.srcDir(files(carried).builtBy(writeCarried))
     }
 
     if (!(name in ['generator', 'vectors'])) {

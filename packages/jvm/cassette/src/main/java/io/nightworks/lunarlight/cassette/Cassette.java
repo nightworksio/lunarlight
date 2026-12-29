@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.cassette;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -19,7 +18,7 @@ public final class Cassette implements AutoCloseable {
 
     // Kept as it is and not made again: a recording is of an engine that broke off with it.
     Cassette(Handle handle) {
-        kept = FullEngine.held(handle);
+        kept = Carried.ENGINE.held(handle);
     }
 
     /**
@@ -41,7 +40,7 @@ public final class Cassette implements AutoCloseable {
     }
 
     private static Cassette read(String text, Map<String, Object> limits) {
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame ->
                         new Cassette(
                                 frame.call("lunarlight_cassette_read")
@@ -63,7 +62,7 @@ public final class Cassette implements AutoCloseable {
      */
     public Map<String, @Nullable Object> exchanges() {
         return Json.object(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_cassette_exchanges")
                                         .handle(in(frame))
@@ -77,7 +76,7 @@ public final class Cassette implements AutoCloseable {
      *     request no client sends
      */
     public String written() {
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> frame.call("lunarlight_cassette_written").handle(in(frame)).answered());
     }
 
@@ -92,7 +91,7 @@ public final class Cassette implements AutoCloseable {
         Given.here(scrub, "scrub");
         Lent lent = new Lent();
         Map<String, Object> written = scrub.written(lent);
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame ->
                         new Cassette(
                                 frame.call("lunarlight_cassette_scrubbed")

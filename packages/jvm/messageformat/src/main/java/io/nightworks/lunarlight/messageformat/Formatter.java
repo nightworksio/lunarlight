@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.messageformat;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
@@ -70,7 +69,7 @@ public final class Formatter {
             request.put("isolate", isolate);
         }
         String written =
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 message.call(frame, "lunarlight_message_format")
                                         .json(request)

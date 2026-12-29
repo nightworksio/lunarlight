@@ -2,7 +2,6 @@ package io.nightworks.lunarlight.doctor;
 
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -54,7 +53,7 @@ public final class Report implements AutoCloseable {
         }
         String written = Json.write(report);
         return new Report(
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_report_new")
                                         .text(written)
@@ -67,7 +66,7 @@ public final class Report implements AutoCloseable {
     }
 
     private String rendered(String rendering, UnaryOperator<Frame.Call> given) {
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> given.apply(call(frame, "lunarlight_report_" + rendering)).answered());
     }
 
@@ -75,7 +74,7 @@ public final class Report implements AutoCloseable {
     public Status status() {
         return Word.read(
                 Status.values(),
-                FullEngine.run(frame -> call(frame, "lunarlight_report_status").word()));
+                Carried.ENGINE.run(frame -> call(frame, "lunarlight_report_status").word()));
     }
 
     /**
@@ -89,7 +88,7 @@ public final class Report implements AutoCloseable {
             throw new LunarlightException(
                     LunarlightException.REQUEST, "an exit code is from 0 to 255");
         }
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame ->
                         call(frame, "lunarlight_report_exit_code")
                                 .number(warn)

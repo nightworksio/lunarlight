@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.trace;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -47,14 +46,14 @@ public final class Endpoint implements AutoCloseable {
         }
         String written = Json.write(given);
         kept =
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_trace_endpoint_new")
                                         .text(written)
                                         .pointers(lent.handles(frame))
                                         .made("lunarlight_trace_endpoint_free"));
         host =
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_trace_endpoint_host")
                                         .handle(in(frame))

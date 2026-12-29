@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.trace;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
@@ -44,7 +43,7 @@ public final class Meter implements AutoCloseable {
         records =
                 new Records(
                         "meter",
-                        FullEngine.keep(
+                        Carried.ENGINE.keep(
                                 frame ->
                                         frame.call("lunarlight_trace_meter_new")
                                                 .text(described)
@@ -70,7 +69,7 @@ public final class Meter implements AutoCloseable {
         Given.here(unit, "unit");
         return new Counter(
                 name,
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 records.call(frame, "counter")
                                         .text(name)
@@ -102,7 +101,7 @@ public final class Meter implements AutoCloseable {
                         .collect(Collectors.toList());
         return new Histogram(
                 name,
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 records.call(frame, "histogram")
                                         .text(name)
@@ -148,7 +147,8 @@ public final class Meter implements AutoCloseable {
     /** Every metric as the text Prometheus reads, counted from when this started. */
     public String prometheus() {
         Instant now = now();
-        return FullEngine.run(frame -> records.call(frame, "prometheus").moment(now).answered());
+        return Carried.ENGINE.run(
+                frame -> records.call(frame, "prometheus").moment(now).answered());
     }
 
     /** Frees it, with what it counted. */

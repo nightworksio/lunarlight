@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.redact;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
@@ -62,7 +61,7 @@ public final class Shape {
 
     private static Shape checked(String name, Map<String, Object> written) {
         written.put("name", name);
-        FullEngine.run(
+        Carried.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_redact_check_shape").json(written).done();
                     return null;
@@ -74,7 +73,8 @@ public final class Shape {
     public static List<Shape> standard() {
         List<String> names =
                 Json.texts(
-                        FullEngine.run(frame -> frame.call("lunarlight_redact_standard").read()));
+                        Carried.ENGINE.run(
+                                frame -> frame.call("lunarlight_redact_standard").read()));
         List<Shape> shapes = new ArrayList<>();
         for (String name : names) {
             shapes.add(new Shape(name, Collections.singletonMap("standard", shapes.size())));

@@ -2,7 +2,6 @@ package io.nightworks.lunarlight.messageformat;
 
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -19,11 +18,12 @@ public final class PluralForms implements AutoCloseable {
 
     private PluralForms(String value) {
         kept =
-                FullEngine.keep(
+                Carried.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_plural_forms_parse").text(value).made(FREE));
         written =
-                FullEngine.run(frame -> call(frame, "lunarlight_plural_forms_written").answered());
+                Carried.ENGINE.run(
+                        frame -> call(frame, "lunarlight_plural_forms_written").answered());
     }
 
     /**
@@ -44,7 +44,7 @@ public final class PluralForms implements AutoCloseable {
     public static @Nullable PluralForms fromHeader(String header) {
         Given.here(header, "header");
         String value =
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame -> {
                             Handle found =
                                     frame.call("lunarlight_plural_forms_from_header")
@@ -70,7 +70,8 @@ public final class PluralForms implements AutoCloseable {
 
     /** How many forms the language has. */
     public int count() {
-        return FullEngine.run(frame -> call(frame, "lunarlight_plural_forms_nplurals").counted());
+        return Carried.ENGINE.run(
+                frame -> call(frame, "lunarlight_plural_forms_nplurals").counted());
     }
 
     /**
@@ -83,7 +84,7 @@ public final class PluralForms implements AutoCloseable {
      */
     public String evaluate(String count) {
         Given.here(count, "count");
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> call(frame, "lunarlight_plural_forms_evaluate").text(count).answered());
     }
 
@@ -95,7 +96,7 @@ public final class PluralForms implements AutoCloseable {
      */
     public int form(String count) {
         Given.here(count, "count");
-        return FullEngine.run(
+        return Carried.ENGINE.run(
                 frame -> call(frame, "lunarlight_plural_forms_form").text(count).counted());
     }
 
@@ -114,7 +115,7 @@ public final class PluralForms implements AutoCloseable {
     public Map<String, @Nullable Object> categories(String locale) {
         Given.here(locale, "locale");
         return Json.object(
-                FullEngine.run(
+                Carried.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_plural_forms_categories")
                                         .text(locale)
