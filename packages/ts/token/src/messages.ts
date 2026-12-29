@@ -166,11 +166,6 @@ export function unmadeCrypto(): said.Message {
     return new said.Message('token.unmade.crypto', 'the key could not sign or check the token');
 }
 
-/** A token is made of random bytes, so that nobody can guess it. */
-export function unmadeUnrandom(): said.Message {
-    return new said.Message('token.unmade.unrandom', 'no random bytes could be drawn');
-}
-
 /** The reason is what the means to sign and check threw, in English. */
 export function thrownCrypto(reason: string): said.Message {
     return new said.Message('token.thrown.crypto', `the key could not sign or check the token: ${reason}`, [
@@ -183,13 +178,6 @@ export function thrownCryptoNamed(error: string, reason: said.Message): said.Mes
     return new said.Message('token.thrown.crypto_named', `the key could not sign or check the token: ${error}: ${reason.english}`, [
         said.publicly('error', said.text(error)),
         said.privately('reason', said.nested(reason.said)),
-    ]);
-}
-
-/** The reason is what the source of the random bytes threw, in English. */
-export function thrownUnrandom(reason: string): said.Message {
-    return new said.Message('token.thrown.unrandom', `no random bytes could be drawn: ${reason}`, [
-        said.privately('reason', said.text(reason)),
     ]);
 }
 
@@ -301,11 +289,6 @@ export function explainedCryptoWhat(): said.Sentence {
 /** A signer and a verifier are the parts of the program that sign and check; the two names are of ways to do so. */
 export function explainedCryptoTodo(): said.Sentence {
     return new said.Sentence('token.explained.crypto.todo', 'Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take.');
-}
-
-/** A token is made of random bytes, so that nobody can guess it. */
-export function explainedUnrandomWhat(): said.Sentence {
-    return new said.Sentence('token.explained.unrandom.what', 'No random bytes could be drawn.');
 }
 
 /** The host is the machine or the platform the application runs on. */

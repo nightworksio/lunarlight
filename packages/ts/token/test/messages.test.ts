@@ -156,7 +156,6 @@ test.each([
         'token.unmade.crypto',
         {},
     ],
-    [messages.unmadeUnrandom(), 'no random bytes could be drawn', 'token.unmade.unrandom', {}],
     [
         messages.thrownCrypto('r1'),
         'the key could not sign or check the token: r1',
@@ -168,12 +167,6 @@ test.each([
         'the key could not sign or check the token: e1: within',
         'token.thrown.crypto_named',
         { error: 'e1', reason: null },
-    ],
-    [
-        messages.thrownUnrandom('r1'),
-        'no random bytes could be drawn: r1',
-        'token.thrown.unrandom',
-        { reason: null },
     ],
     [
         messages.explainedRefusedWhat(),
@@ -295,12 +288,6 @@ test.each([
         messages.explainedCryptoTodo(),
         'Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take.',
         'token.explained.crypto.todo',
-        {},
-    ],
-    [
-        messages.explainedUnrandomWhat(),
-        'No random bytes could be drawn.',
-        'token.explained.unrandom.what',
         {},
     ],
     [
