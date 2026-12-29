@@ -86,6 +86,9 @@ mod error;
 mod failure;
 mod function;
 mod invocation;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod run;
 mod runtime;
 
@@ -95,3 +98,13 @@ pub use function::{DynFunction, DynServe, Function, Serve, Served, Unhandled};
 pub use invocation::{Context, Invocation, RequestId};
 pub use run::{run, step, unstarted};
 pub use runtime::{Given, MOST_EVENT_BYTES, Next, RUNTIME_API, Runtime, VERSION};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// runtime stopped, or could not read an invocation, into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

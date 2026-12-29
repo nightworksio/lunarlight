@@ -1,4 +1,5 @@
 use lunarlight_http::UnansweredKind;
+use lunarlight_said::Says as _;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -65,4 +66,34 @@ fn each_reason_to_stop_names_its_kind_and_what_the_runtime_api_did() {
         Stopped::Unidentified.to_string(),
         "the runtime API handed over an invocation without an id"
     );
+}
+
+#[test]
+fn each_error_says_which_message_it_is() {
+    for error in [
+        RuntimeError::Unset,
+        RuntimeError::NotAnAddress,
+        RuntimeError::Deadline,
+        RuntimeError::from(TooLong::new(usize::MAX)),
+    ] {
+        assert_eq!(
+            error.said().id(),
+            format!("aws_lambda.runtime.{}", error.kind())
+        );
+    }
+    assert_eq!(
+        RuntimeError::from(TooLong::new(10)).said().json(),
+        r#"{"id":"aws_lambda.runtime.most","arguments":{"what":{"id":"aws_lambda.runtime.too_large","arguments":{}},"most":10}}"#
+    );
+    let url = SecretText::plain("http://127.0.0.1:9001/2018-06-01/runtime/invocation/next");
+    for stopped in [
+        Stopped::Unreachable(HttpError::new(UnansweredKind::Broken, &url, "cut")),
+        Stopped::Refused(500),
+        Stopped::Unidentified,
+    ] {
+        assert_eq!(
+            stopped.said().id(),
+            format!("aws_lambda.stopped.{}", stopped.kind())
+        );
+    }
 }

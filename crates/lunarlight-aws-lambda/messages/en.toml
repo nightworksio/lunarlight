@@ -1,0 +1,44 @@
+# Why where the runtime API is, or an invocation, could not be read.
+
+[runtime.unset]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. `AWS_LAMBDA_RUNTIME_API` is the name of a variable."
+message = "AWS_LAMBDA_RUNTIME_API is not set, so this is not running as a Lambda function's runtime"
+
+[runtime.not_an_address]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. `AWS_LAMBDA_RUNTIME_API` is the name of a variable."
+message = "AWS_LAMBDA_RUNTIME_API names no host and port"
+
+[runtime.bad_deadline]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The deadline is when it has to be done."
+message = "the invocation's deadline is not a moment in milliseconds"
+
+[runtime.too_large]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The event is what it was asked with."
+message = "the invocation's event is longer than is read"
+
+[runtime.most]
+note = "What is `runtime.too_large`. The number is the most bytes that are read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is 1 byte}}
+* {{{$what}, which is {$most} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# Why a runtime stops taking invocations.
+
+[stopped.unreachable]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The reason is a message of its own."
+message = "the runtime API could not be reached: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[stopped.refused]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each. The status is the number it answered with."
+message = "the runtime API answered {$status :integer useGrouping=never}"
+arguments.status = { kind = "whole", shown = "public" }
+
+[stopped.unidentified]
+note = "Lambda is Amazon's service that runs a function when it is asked for, and an invocation is one such run. The runtime API is where the program fetches each."
+message = "the runtime API handed over an invocation without an id"

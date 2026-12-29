@@ -1,8 +1,9 @@
 //! Why the runtime API could not be read, and why a runtime stops.
 
-use std::fmt;
-
 use lunarlight_http::{HttpError, TooLong};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why where the runtime API is, or an invocation it handed over, could not
 /// be read.
@@ -47,24 +48,23 @@ impl RuntimeError {
     }
 }
 
-impl fmt::Display for RuntimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl RuntimeError {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Unset => f.write_str(
-                "AWS_LAMBDA_RUNTIME_API is not set, so this is not running as a Lambda function's runtime",
-            ),
-            Self::NotAnAddress => f.write_str("AWS_LAMBDA_RUNTIME_API names no host and port"),
-            Self::Deadline => {
-                f.write_str("the invocation's deadline is not a moment in milliseconds")
-            }
-            Self::TooLarge(long) => write!(
-                f,
-                "the invocation's event is longer than is read{}",
-                long.clause()
-            ),
+            Self::Unset => messages::runtime_unset(),
+            Self::NotAnAddress => messages::runtime_not_an_address(),
+            Self::Deadline => messages::runtime_bad_deadline(),
+            Self::TooLarge(long) => match long.most() {
+                Some(most) => {
+                    messages::runtime_most(&messages::runtime_too_large(), most).into_owned()
+                }
+                None => messages::runtime_too_large(),
+            },
         }
     }
 }
+
+lunarlight_said::says!(RuntimeError);
 
 /// An event longer than is read, named by the limit that held.
 impl From<TooLong> for RuntimeError {
@@ -108,17 +108,17 @@ impl Stopped {
     }
 }
 
-impl fmt::Display for Stopped {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Stopped {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unreachable(error) => write!(f, "the runtime API could not be reached: {error}"),
-            Self::Refused(status) => write!(f, "the runtime API answered {status}"),
-            Self::Unidentified => {
-                f.write_str("the runtime API handed over an invocation without an id")
-            }
+            Self::Unreachable(error) => messages::stopped_unreachable(error),
+            Self::Refused(status) => messages::stopped_refused(*status),
+            Self::Unidentified => messages::stopped_unidentified(),
         }
     }
 }
+
+lunarlight_said::says!(Stopped);
 
 impl std::error::Error for Stopped {}
 

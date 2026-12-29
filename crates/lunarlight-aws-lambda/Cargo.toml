@@ -20,6 +20,8 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # `Function` and `Serve` are ports, each with its trait-object twin.
 lunarlight-port.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
