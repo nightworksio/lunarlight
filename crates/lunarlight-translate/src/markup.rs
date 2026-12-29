@@ -27,9 +27,10 @@
 //! a tag is looked for its end within [`MOST_TAG`] bytes, and each end tag
 //! is found once, by `Ends`, however many elements are opened before it.
 
-use std::fmt;
+use lunarlight_said::Message;
 
 use crate::api::Service;
+use crate::messages;
 use crate::text::{Piece, Text};
 
 /// The most bytes of a kept part's tag that are read between its name and
@@ -67,15 +68,17 @@ impl Lost {
     }
 }
 
-impl fmt::Display for Lost {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Dropped => "the service left out a part that is kept",
-            Self::Repeated => "the service wrote a part that is kept more than once",
-            Self::Markup => "the service wrote markup that was not sent",
-        })
+impl Lost {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Dropped => messages::lost_dropped(),
+            Self::Repeated => messages::lost_repeated(),
+            Self::Markup => messages::lost_markup(),
+        }
     }
 }
+
+lunarlight_said::says!(Lost);
 
 impl std::error::Error for Lost {}
 

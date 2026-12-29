@@ -86,6 +86,9 @@ mod error;
 mod glossary;
 mod language;
 mod markup;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
@@ -110,3 +113,13 @@ pub use language::{BRAZILIAN_PORTUGUESE, LATIN_AMERICAN_SPANISH, TRADITIONAL_CHI
 pub use lunarlight_http::{Flow, Step, run};
 pub use markup::{Lost, MOST_TAG};
 pub use text::{Formality, Piece, Text, Translate};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// translation service was not asked, or its answer is no translation, into its
+/// reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

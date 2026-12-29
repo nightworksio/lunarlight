@@ -1,0 +1,252 @@
+# Why a request to a translation service could not be written, or its answer
+# is no translation. DeepL, Google, Azure and LibreTranslate are such services,
+# and their names stay as they are.
+
+[kind.bad_url]
+note = "The API is the address of the translation service. HTTPS is the encrypted way to ask it."
+message = "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
+
+[kind.bad_project]
+note = "Google is a translation service, and stays as it is. A project and a location are the names it gives an account's work and where it runs."
+message = "the project or the location is not one Google names"
+
+[kind.bad_region]
+note = "Azure is a translation service, and stays as it is. A region is where it runs."
+message = "the region is not one Azure names"
+
+[kind.bad_glossary]
+note = "A glossary is a list of the words a service is to translate one way."
+message = "the glossary is not one the service takes"
+
+[kind.bad_language]
+note = "A tag names a language, such as nl-BE."
+message = "the tag names no language"
+
+[kind.no_texts]
+note = "The texts are those a service was asked to translate."
+message = "there is no text to translate"
+
+[kind.unsupported]
+note = "It may be a formality the service cannot hold to, or a glossary it reads none of."
+message = "the service takes nothing of the kind asked for"
+
+[kind.too_many]
+note = "The texts are those a service was asked to translate in one request."
+message = "there are more texts than the service takes at once"
+
+[kind.too_large]
+note = "The texts are those a service was asked to translate in one request."
+message = "the texts are longer than the service takes at once"
+
+[kind.unauthorized]
+note = "The key is what says who asks the translation service."
+message = "the service refused the key"
+
+[kind.rate_limited]
+note = "A rate limit is how many requests a service takes in a while."
+message = "the service's rate limit was reached"
+
+[kind.quota]
+note = "The account is the one the translation service charges."
+message = "the account has spent what it may"
+
+[kind.overloaded]
+note = "The service is the one asked to translate."
+message = "the service cannot answer now"
+
+[kind.unsupported_language]
+note = "The languages are the one a text is in and the one it is to be translated to."
+message = "the service does not translate between these languages"
+
+[kind.not_found]
+note = "What a request names may be a glossary."
+message = "what the request names is not there"
+
+[kind.rejected]
+note = "The service is the one asked to translate."
+message = "the service refused the request as it is written"
+
+[kind.server_error]
+note = "The service is the one asked to translate."
+message = "the service failed on its side"
+
+[kind.too_long]
+note = "The answer is the service's, read within a limit."
+message = "the service's answer is longer than is read"
+
+[kind.too_deep]
+note = "The answer is the service's, which is JSON read within a limit of how deep it nests."
+message = "the service's answer nests deeper than is read"
+
+[kind.malformed]
+note = "The answer is the service's, which should be JSON as its API writes it."
+message = "the service's answer is not the JSON its API writes"
+
+[kind.unanswered]
+note = "It is said where a service gave no answer, and a message of the client follows it."
+message = "nothing answered"
+
+# What more is known, after what it says.
+
+[part.text]
+note = "What is one of the messages under `kind`, with the status after it. The number is the place of the text it is about among those sent, counted from 0."
+message = "{$what}, text {$index :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.index = { kind = "whole", shown = "public" }
+
+[part.wait]
+note = "What is one of the messages under `kind`, or one around it. The seconds are how long the service asked to be left alone."
+message = "{$what}; wait {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
+[part.words]
+note = "What is one of the messages under `kind`, or one around it. The words are what the service said of it, in its own language."
+message = "{$what}: {$words}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.words = { kind = "text", shown = "private", holds = "words" }
+
+# Why a translation could not be read back with the parts of the text that are
+# kept as they were sent, such as a name or a placeholder.
+
+[lost.dropped]
+note = "A part that is kept is one of a text that a service is told to leave as it is."
+message = "the service left out a part that is kept"
+
+[lost.repeated]
+note = "A part that is kept is one of a text that a service is told to leave as it is."
+message = "the service wrote a part that is kept more than once"
+
+[lost.markup]
+note = "Markup is the tags a part that is kept is sent in, such as an HTML span the service is told not to translate."
+message = "the service wrote markup that was not sent"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unasked]
+note = "A translation service is asked to translate texts."
+message = "Nothing was asked of the service."
+
+[explained.unused]
+note = "A translation service is asked to translate texts."
+message = "Nothing the service answered was used."
+
+[explained.written.what]
+note = "The service is the one asked to translate. A language is asked for by its tag."
+message = "The service, or the language asked for, is not written as the service reads it."
+
+[explained.written.todo]
+note = "Google and Azure are translation services, and stay as they are. A project, a location and a region are the names they give an account's work and where it runs."
+message = "Name the API by its HTTPS URL, Google's project and location and Azure's region as each names them, and each language by a tag that names one."
+
+[explained.glossary.what]
+note = "A glossary is a list of the words a service is to translate one way."
+message = "The glossary is not one the service takes."
+
+[explained.glossary.todo]
+note = "A glossary is a list of terms. A dictionary holds the terms of one pair of languages."
+message = "Name a glossary by its id, and give one to create a name, at least one dictionary of each pair of languages once, and terms without control characters or spaces at their ends."
+
+[explained.no_texts.what]
+note = "The texts are those a service is asked to translate."
+message = "There is no text to translate."
+
+[explained.no_texts.todo]
+note = "The texts are those a service is asked to translate."
+message = "Give at least one text."
+
+[explained.unsupported.what]
+note = "It may be a formality the service cannot hold to, or a glossary it reads none of."
+message = "The service takes nothing of the kind asked for."
+
+[explained.unsupported.todo]
+note = "A formality is how polite a translation is. A glossary is a list of the words a service is to translate one way."
+message = "Leave it out for this service, such as a formality it cannot hold to or a glossary it reads none of, or ask a service that takes it."
+
+[explained.too_much.what]
+note = "The texts are those a service is asked to translate in one request."
+message = "The texts are more, or longer, than the service takes in one request."
+
+[explained.too_much.todo]
+note = "A batch is the texts sent in one request. The bounds are how many texts and how long a service takes in one."
+message = "Split them into batches as the service's bounds allow, and a text that is too long on its own into parts."
+
+[explained.unauthorized.what]
+note = "The key is what says who asks the translation service."
+message = "The service refused the key."
+
+[explained.unauthorized.todo]
+note = "The key or the token is what says who asks the translation service."
+message = "Give a key or a token the service issued, with access to translation."
+
+[explained.wait.what]
+note = "The service is the one asked to translate."
+message = "The service asks to be left alone for a while."
+
+[explained.wait.todo]
+note = "It is the service that asked to be left alone."
+message = "Wait as long as it asked, then ask again."
+
+[explained.quota.what]
+note = "The account is the one the translation service charges."
+message = "The account has spent what it may."
+
+[explained.quota.todo]
+note = "The account is the one the translation service charges, and its billing how it pays."
+message = "Raise the account's limit, add credit or turn its billing on; waiting does not help."
+
+[explained.language.what]
+note = "The languages are the one a text is in and the one it is to be translated to."
+message = "The service does not translate between these languages."
+
+[explained.language.todo]
+note = "A language both are translated to and from is one in between, such as English."
+message = "Ask another service, or translate through a language both are translated to and from."
+
+[explained.not_found.what]
+note = "What a request names may be a glossary."
+message = "What the request names is not there."
+
+[explained.not_found.todo]
+note = "A glossary is a list of the words a service is to translate one way."
+message = "Name a glossary the service holds."
+
+[explained.rejected.what]
+note = "The service is the one asked to translate."
+message = "The service refused the request as it is written."
+
+[explained.rejected.todo]
+note = "What the service said follows, in its own words."
+message = "Read what the service said and change the request."
+
+[explained.unanswered.what]
+note = "The service is the one asked to translate."
+message = "The service did not answer."
+
+[explained.unanswered.means]
+note = "The request is the one sent to the service."
+message = "The request may or may not have reached it."
+
+[explained.unanswered.todo]
+note = "The service is the one asked to translate."
+message = "Check that the service can be reached from here, then try again."
+
+[explained.unread.what]
+note = "The answer is the service's."
+message = "The service's answer cannot be read."
+
+[explained.unread.todo]
+note = "The service is the one asked to translate."
+message = "Try again later, and report the service if it answers the same."
+
+[explained.lost.what]
+note = "The parts that are kept are those of a text a service is told to leave as they were sent, such as a name or a placeholder."
+message = "The service's translation does not hold the parts that are kept as they were sent."
+
+[explained.lost.means]
+note = "The other texts are those sent in the same request."
+message = "The translation of this text was not used; the others of its request were."
+
+[explained.lost.todo]
+note = "The parts that are kept are those of a text a service is told to leave as they were sent."
+message = "Ask again, or send the text with fewer parts kept, and report the service if it answers the same."
