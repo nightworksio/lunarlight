@@ -380,6 +380,9 @@ one that speaks to GitHub, GitLab and Forgejo in
   length alone. A frame is one JSON object read within `Limits`, with a
   member written twice refused, and an `Error` names the byte, never the
   frame; behind the `problem` feature it explains itself as a `Problem`.
+- What an `Error` and a `Lost` say is a message of the crate's catalog,
+  the platform's word for a refusal private, and `said()` its id with its
+  arguments.
 - The TypeScript package is pure, and drives the same sessions to the
   same effects, with JSON, URLs and the wait read and written by the
   `json`, `http` and `backoff` packages. Vectors under
