@@ -143,9 +143,20 @@ public final class Withholder {
                                                 || one == '.');
     }
 
-    /** Whether a name and what follows it read as a setting rather than as a sentence. */
+    /**
+     * Whether a name and what follows it read as a setting rather than as a sentence. A
+     * credential's name, whole and in small letters, is one whatever follows it: {@code password:
+     * correct horse battery} is a passphrase, and nobody opens a sentence with a small letter.
+     */
     private static boolean readsAsSetting(String name, String value) {
-        return namesAField(name) || words(value).size() == 1;
+        return namesAField(name) || words(value).size() == 1 || isASmallKeyName(name);
+    }
+
+    /** Whether {@code name} is, whole, a credential's name and opens with a small letter. */
+    private static boolean isASmallKeyName(String name) {
+        return !name.isEmpty()
+                && Characters.isLowercase(name.codePointAt(0))
+                && SettingNames.isAKeyName(name);
     }
 
     /**

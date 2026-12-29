@@ -1,5 +1,6 @@
 package io.nightworks.lunarlight.secret;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
@@ -14,7 +15,10 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-/** What the vectors do not ask of the withholder: how long it takes. */
+/**
+ * What the vectors do not ask of the withholder: how long it takes, and the lines and excerpts the
+ * crate's own tests hold.
+ */
 class WithholderTest {
     /** Read once, each takes about a second, and once for every piece of it, minutes. */
     private static final Duration LONGEST = Duration.ofSeconds(20);
@@ -44,6 +48,27 @@ class WithholderTest {
                         },
                         piece);
             }
+        }
+    }
+
+    @Test
+    void aPassphraseUnderACredentialsNameInSmallLettersIsWithheldWhole() {
+        Withholder withholder = Withholder.STANDARD;
+        assertEquals(
+                "password: " + Secret.REDACTED,
+                withholder.withheld("password: correct horse battery staple"));
+        assertEquals(
+                "passphrase= " + Secret.REDACTED,
+                withholder.withheld("passphrase=correct horse battery"));
+        assertEquals("tokens: " + Secret.REDACTED, withholder.withheld("tokens: two words"));
+        List<String> sentences =
+                List.of(
+                        "Password: the account is locked until tomorrow",
+                        "Secret: the vault answered nothing",
+                        "session: the cookie had expired",
+                        "passwordless: the link was sent");
+        for (String line : sentences) {
+            assertEquals(line, withholder.withheld(line), "a sentence lost its words");
         }
     }
 }
