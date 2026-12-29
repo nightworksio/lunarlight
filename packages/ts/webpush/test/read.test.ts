@@ -251,6 +251,9 @@ test('JSON that is no subscription is refused', () => {
         `{"endpoint":"${ENDPOINT}","keys":{"p256dh":"${P256DH}","auth":12}}`,
         // Only its own members are read, and none it inherits.
         `{"__proto__":{"endpoint":"${ENDPOINT}",${keys}}}`,
+        // Of two values under one name, at any depth, another reader may keep the first.
+        `{"endpoint":"${ENDPOINT}","endpoint":"${ENDPOINT}",${keys}}`,
+        `{"endpoint":"${ENDPOINT}","keys":{"p256dh":"${P256DH}","auth":"${AUTH}","auth":"${AUTH}"}}`,
     ]) {
         expect(
             refusal(() => Subscription.fromJson(json)),
