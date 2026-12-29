@@ -137,14 +137,23 @@ export class RunQuery {
     }
 
     /**
-     * What it asks, in the order it is asked: the status, the scope, the event, the branch and the
+     * What it asks of any forge, in the order it is asked: the status, the event, the branch and the
      * commit.
      *
      * @internal
      */
     asked(): readonly (string | undefined)[] {
-        const { status, scope, event, branch, headSha } = this.#asked;
-        return [status, scope, event, branch, headSha];
+        const { status, event, branch, headSha } = this.#asked;
+        return [status, event, branch, headSha];
+    }
+
+    /**
+     * The scope it asks GitLab for.
+     *
+     * @internal
+     */
+    scoped(): string | undefined {
+        return this.#asked.scope;
     }
 }
 
@@ -398,20 +407,24 @@ function tasksOf(_forge: Forge, body: string): readonly Run[] {
  */
 export function runs(asked: Repository, query: RunQuery = new RunQuery()): Listing<Run> {
     const forge = asked.forge();
-    if (forge !== 'gitlab' && query.asked()[1] !== undefined) {
+    const scope = query.scoped();
+    if (forge !== 'gitlab' && scope !== undefined) {
         throw new ForgeError('unsupported');
     }
     const size = String(pageSize(asked.api()));
     let tail = `/actions/runs?per_page=${size}`;
-    let names = ['status', 'scope', 'event', 'branch', 'head_sha'];
+    let names = ['status', 'event', 'branch', 'head_sha'];
     if (forge === 'gitlab') {
         tail = `/pipelines?per_page=${size}&order_by=updated_at&sort=desc`;
-        names = ['status', 'scope', 'source', 'ref', 'sha'];
+        names = ['status', 'source', 'ref', 'sha'];
     } else if (forge === 'forgejo') {
         tail = `/actions/runs?limit=${size}`;
-        names = ['status', 'scope', 'event', 'ref', 'head_sha'];
+        names = ['status', 'event', 'ref', 'head_sha'];
     }
     let listing = weighing(asked, tail, runsOf);
+    if (scope !== undefined) {
+        listing = listing.asking('scope', queried(scope));
+    }
     query.asked().forEach((value, at) => {
         const name = names[at];
         if (value === undefined || name === undefined) {
