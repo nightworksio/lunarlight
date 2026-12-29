@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/a-number-before-a-key-php-works-out-writes-none-after-it",
+  "input": {
+    "text": "<?php\n\nreturn [K => 'a', 'b'];\n",
+    "path": [],
+    "index": 0,
+    "key": "9",
+    "typed": {
+      "text": "x"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [9 => 'x', K => 'a', 'b'];\n"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "component": "config",
-  "case": "php/insert_at/a-number-before-the-end-of-a-list-is-written-with-it",
+  "case": "php/insert_at/a-number-before-a-list-writes-the-keys-php-gave-it",
   "input": {
     "text": "<?php\n\nreturn ['a', 'b'];\n",
     "path": [],
@@ -11,6 +11,6 @@
     }
   },
   "expect": {
-    "ok": "<?php\n\nreturn [2 => 'x', 'a', 'b'];\n"
+    "ok": "<?php\n\nreturn [2 => 'x', 0 => 'a', 1 => 'b'];\n"
   }
 }

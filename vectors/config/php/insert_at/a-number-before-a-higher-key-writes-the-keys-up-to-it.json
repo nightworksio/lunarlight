@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/a-number-before-a-higher-key-writes-the-keys-up-to-it",
+  "input": {
+    "text": "<?php\n\nreturn ['a', 7 => 'b', 'c'];\n",
+    "path": [],
+    "index": 0,
+    "key": "3",
+    "typed": {
+      "text": "x"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [3 => 'x', 0 => 'a', 7 => 'b', 'c'];\n"
+  }
+}

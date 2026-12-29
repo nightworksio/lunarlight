@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-number-before-elements-with-none-keeps-their-keys",
+  "input": {
+    "text": "<?php\n\nreturn ['x', 'y', 'z'];\n",
+    "path": [
+      "1"
+    ],
+    "key": "5"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['x', 5 => 'y', 2 => 'z'];\n"
+  }
+}

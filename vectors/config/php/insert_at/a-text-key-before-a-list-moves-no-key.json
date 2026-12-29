@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/a-text-key-before-a-list-moves-no-key",
+  "input": {
+    "text": "<?php\n\nreturn ['a', 'b'];\n",
+    "path": [],
+    "index": 0,
+    "key": "k",
+    "typed": {
+      "text": "x"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['k' => 'x', 'a', 'b'];\n"
+  }
+}

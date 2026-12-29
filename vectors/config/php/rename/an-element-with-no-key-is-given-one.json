@@ -9,6 +9,6 @@
     "key": "k"
   },
   "expect": {
-    "ok": "<?php\n\nreturn ['k' => 'x', 'y'];\n"
+    "ok": "<?php\n\nreturn ['k' => 'x', 1 => 'y'];\n"
   }
 }
