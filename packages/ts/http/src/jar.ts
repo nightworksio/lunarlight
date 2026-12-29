@@ -8,6 +8,12 @@
 // and in origin scope a `Domain` widens nothing. A cookie lives as its `Max-Age`, or else its
 // `Expires`, says, read on a clock and never past 400 days. Every value is a secret, and nothing
 // the jar says shows a name or a value.
+//
+// Which names are public suffixes is the Public Suffix List's to say. A jar knows only that a name
+// of one label is one until it is handed the list's rules (`publicSuffixes`), such as those of the
+// list this package carries (`publicSuffixList`). In host scope, without them, a `Domain` of
+// `co.uk` set from `evil.co.uk` is kept and sent to every site under `co.uk`; a client that keeps
+// cookies by host takes the list.
 
 import { LATEST_TIMESTAMP_MILLIS, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
@@ -18,6 +24,7 @@ import { MOST_COOKIE_BYTES, MOST_MAX_AGE, type SetCookie, controlled } from './c
 import { numeric } from './host.ts';
 import { split } from './reference.ts';
 import { type HttpResponse, cookiesSetBy } from './response.ts';
+import { Suffixes } from './suffixes.ts';
 
 /** Which requests a cookie is sent with: those to its origin alone, or those RFC 6265 sends it with. */
 export type Scope = 'origin' | 'host';
@@ -145,7 +152,7 @@ export class Jar {
     #scope: Scope = 'origin';
     #perKey = JAR_PER_KEY;
     #total = JAR_TOTAL;
-    #suffixes: ReadonlySet<string> = new Set();
+    readonly #suffixes = new Suffixes();
     #cookies: Kept[] = [];
     /** Counts each cookie set and each header written, which orders what happens to them. */
     #tick = 0;
@@ -175,11 +182,19 @@ export class Jar {
     }
 
     /**
-     * The same, refusing a `Domain` that is one of `suffixes`, such as `co.uk`, unless it is the host
-     * itself, beside a domain of one label, which always is one.
+     * The same, refusing a `Domain` that `rules` make a public suffix, such as `co.uk`, unless it is
+     * the host itself, beside a domain of one label, which always is one. The rules are added to
+     * those it holds.
+     *
+     * Each is a line of the Public Suffix List as its own file writes it: a name, a `*.` wildcard of
+     * every name of one label under one, or a `!` exception to a wildcard, read up to the first
+     * white space, with comments (`//`) and blank lines skipped and a name in Unicode matched by its
+     * A-label. `publicSuffixList()` is the list this package carries.
      */
-    publicSuffixes(suffixes: readonly string[]): this {
-        this.#suffixes = new Set(suffixes.map((suffix) => lower(suffix.replace(/^\./, ''))));
+    publicSuffixes(rules: Iterable<string>): this {
+        for (const rule of rules) {
+            this.#suffixes.add(rule);
+        }
         return this;
     }
 
@@ -386,10 +401,9 @@ export class Jar {
         this.#cookies = [];
     }
 
-    /** Whether `domain` is a public suffix: one label, or one the caller named. */
+    /** Whether `domain` is a public suffix: one label, or one the rules it holds make one. */
     #public(domain: string): boolean {
-        const bare = domain.endsWith('.') ? domain.slice(0, -1) : domain;
-        return !bare.includes('.') || this.#suffixes.has(bare);
+        return this.#suffixes.public(domain);
     }
 
     /** Whether `kept` goes with a request to `place`. */

@@ -15,11 +15,20 @@ import {
     SetCookie,
     cookieHeader,
     cookiesOf,
+    publicSuffixList,
 } from '../src/index.ts';
 
 /** What each step of a case below `cookie/jar/` came to: what was kept, or the header sent. */
 function jar(input: Fields): unknown {
-    fields(input, ['case', 'scope', 'per_key', 'total', 'public_suffixes', 'steps']);
+    fields(input, [
+        'case',
+        'scope',
+        'per_key',
+        'total',
+        'public_suffix_list',
+        'public_suffixes',
+        'steps',
+    ]);
     const clock = new StoppedClock(new Date(0));
     const { scope = 'origin', per_key: perKey = JAR_PER_KEY, total = JAR_TOTAL } = input;
     if (
@@ -32,6 +41,7 @@ function jar(input: Fields): unknown {
     const held = new Jar(clock)
         .scope(scope)
         .limits(perKey, total)
+        .publicSuffixes(input['public_suffix_list'] === true ? publicSuffixList() : [])
         .publicSuffixes(list(input['public_suffixes']).map(text));
     return list(input['steps']).map((written) => {
         const step = fields(written, ['at', 'url', 'set']);

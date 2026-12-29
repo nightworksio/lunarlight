@@ -377,13 +377,20 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `scope('host')` keeps them as RFC 6265 does. Either way a cookie is checked
   as RFC 6265bis checks one, and one it would not keep is refused with a
   `JarError` naming why: `secure` over plain `http`, a `domain` the host is
-  not within, a `public_suffix` of one label or of `publicSuffixes`,
+  not within, a `public_suffix` of one label or that the rules of
+  `publicSuffixes` make one,
   `same_site` `None` without `Secure`, a `prefix` it does not hold to, a
   control `character`, `too_long`, an `overwrite` beside a secure cookie, or
   no `url` it can be kept for. It lives as its `Max-Age` or `Expires` says,
   read on the `Clock` it was given and never past 400 days, and `limits` holds
   it to so many for one origin and in all (`JAR_PER_KEY`, 50, and `JAR_TOTAL`,
   3000), the one used longest ago going first.
+- `publicSuffixes` reads each rule as the Public Suffix List's file writes
+  it: a name, a `*.` wildcard, a `!` exception, comments and blank lines
+  skipped, and a name in Unicode matched by its A-label. `publicSuffixList()`
+  is the list the Rust crate's `psl` feature carries, a module of its own
+  that a bundle leaves out unless it is imported; a jar that keeps cookies
+  by host takes it, `jar.publicSuffixes(publicSuffixList())`.
 - `MediaType.parse` reads a `Content-Type` as RFC 9110 writes one, or is
   nothing where it cannot, and `MediaType.read` with the `MediaReading`
   `lenient` also takes a parameter with no value or an unquoted value no

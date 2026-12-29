@@ -5,7 +5,8 @@
 // REST API, a reference resolved against a base, the links a response points onward with and an RFC
 // 3339 timestamp; the `Authorization` a request carries, and a credential checked once so that a
 // header carries it as it is written; a header held to what can be written as one header; its
-// target held to its normal form; cookies read and written, and kept in a jar by origin or by host;
+// target held to its normal form; cookies read and written, and kept in a jar by origin or by host,
+// with the Public Suffix List it refuses a cookie for a public suffix by;
 // a JSON call sent and read; an idempotency key made, carried and read, and a UUID's text; how a
 // request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-
 // encoding written and read; the content coding an answer is sent in, chosen by a request's
@@ -112,6 +113,7 @@ export {
     uuidText,
 } from './idempotency.ts';
 export { JAR_PER_KEY, JAR_TOTAL, Jar, JarError, type JarKind, type Scope } from './jar.ts';
+export { PUBLIC_SUFFIX_LIST, publicSuffixList } from './psl.ts';
 export { Link, LinkError, type LinkFault, WrittenLink } from './link.ts';
 export {
     FORM_TYPE,
