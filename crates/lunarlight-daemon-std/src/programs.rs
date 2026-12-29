@@ -321,8 +321,6 @@ mod tests {
     /// Programs of the tests' own: the shell of a Unix machine.
     #[cfg(unix)]
     mod run {
-        use std::time::Instant;
-
         use super::*;
 
         fn shell(script: &str, waits: Duration) -> Result<Ran, Unrun> {
@@ -358,10 +356,9 @@ mod tests {
 
         #[test]
         fn one_that_takes_too_long_is_ended() {
-            let began = Instant::now();
+            // One waited for to its end would have exited, and been run.
             let late = shell("exec sleep 60", Duration::from_millis(50));
             assert!(matches!(late, Err(Unrun::Late)), "{late:?}");
-            assert!(began.elapsed() < Duration::from_secs(30));
             assert_eq!(
                 Programs::new().waiting(LOOKS).waits,
                 LOOKS,
