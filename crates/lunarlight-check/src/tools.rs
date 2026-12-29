@@ -3,6 +3,7 @@
 //! the tier does.
 
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -21,7 +22,10 @@ pub struct Tools {
 /// What it said is kept as a report shows it, the end of it with every
 /// credential withheld, and what it answered on its standard output whole,
 /// for the check that reads it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` says how long each is and shows neither: the standard
+/// output is kept as the tool wrote it, credentials and all.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Ran {
     passed: bool,
     output: String,
@@ -102,6 +106,19 @@ impl Tools {
     }
 }
 
+/// Shows whether the tool passed and the length of what it said, never
+/// the words: a tool that printed a credential would have a `{ran:?}`
+/// print it too.
+impl fmt::Debug for Ran {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Ran")
+            .field("passed", &self.passed)
+            .field("output_bytes", &self.output.len())
+            .field("stdout_bytes", &self.stdout.len())
+            .finish()
+    }
+}
+
 impl Ran {
     /// Whether the tool exited with success.
     #[must_use]
@@ -123,5 +140,25 @@ impl Ran {
     #[must_use]
     pub fn stdout(&self) -> &str {
         &self.stdout
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_tool_said_is_never_printed_by_debug() {
+        let token = "s3cr3t-of-the-tool";
+        let ran = Ran {
+            passed: false,
+            output: format!("failed with {token}"),
+            stdout: format!("GITHUB_TOKEN={token}\n"),
+        };
+        assert_eq!(
+            format!("{ran:?}"),
+            "Ran { passed: false, output_bytes: 30, stdout_bytes: 32 }"
+        );
+        assert!(!format!("{ran:#?}").contains(token));
     }
 }
