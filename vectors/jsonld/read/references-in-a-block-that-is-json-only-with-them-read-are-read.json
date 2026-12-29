@@ -1,0 +1,32 @@
+{
+  "component": "jsonld",
+  "case": "read/references-in-a-block-that-is-json-only-with-them-read-are-read",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{&quot;@type&quot;:&quot;Organization&quot;,&quot;name&quot;:&quot;Tom &amp; Jerry&#39;s&quot;}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            210
+          ],
+          "text": "{\"@type\":\"Organization\",\"name\":\"Tom & Jerry's\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Organization"
+          ]
+        }
+      ]
+    }
+  }
+}
