@@ -114,7 +114,7 @@ impl Kind {
             Self::TooManySamples { most } => messages::kind_too_many_samples(most),
             Self::TooManyLabels { most } => messages::kind_too_many_labels(most),
             Self::TextTooLong { most } => messages::kind_text_too_long(most),
-            Self::NotText => messages::kind_not_text(),
+            Self::NotText => lunarlight_said::refused::not_utf8().into(),
             Self::Syntax => messages::kind_syntax(),
             Self::UnknownType => messages::kind_unknown_type(),
             Self::Unit => messages::kind_unit(),
@@ -296,10 +296,12 @@ mod tests {
             let error = Error::new(kind, "a\nb", 2);
             assert_eq!(error.kind(), name);
             assert_eq!(error.to_string(), format!("line 2: {sentence}"));
-            assert_eq!(
-                lunarlight_said::Says::said(&kind).id(),
-                format!("exposition.kind.{name}")
-            );
+            // A text that is not UTF-8 is said as every reader says it.
+            let id = match name {
+                "not_text" => "said.refused.not_utf8".to_owned(),
+                _ => format!("exposition.kind.{name}"),
+            };
+            assert_eq!(lunarlight_said::Says::said(&kind).id(), id);
         }
     }
 
