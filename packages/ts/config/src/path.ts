@@ -259,13 +259,13 @@ function written(
     if (format === 'xml') {
         return setXml(text, path, value, limits);
     }
-    const file = yaml(text, limits);
     try {
+        const file = Yaml.read(text, limits.yamlOptions());
         file.put(path, kept(file, path, value));
+        return file.text;
     } catch (error) {
         throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
     }
-    return file.text;
 }
 
 /**
