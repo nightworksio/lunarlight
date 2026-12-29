@@ -322,7 +322,7 @@ impl Reader<'_> {
                 Value::Null => Ok(Constant::Null),
                 Value::Bool(one) => Ok(Constant::Bool(*one)),
                 Value::Number(_, written) => Ok(Constant::Number(written.clone())),
-                Value::String(text) => Ok(Constant::String(text.clone())),
+                Value::String(text) => Ok(Constant::String(text.as_str().to_owned())),
                 Value::Array(_) | Value::Object(_) => Err(self.refused(id, keyword)),
             })
             .collect::<Result<Vec<_>, _>>()
@@ -604,7 +604,7 @@ impl Reader<'_> {
             _ => return None,
         };
         match &value.value {
-            Value::String(text) => Some(text.clone()),
+            Value::String(text) => Some(text.as_str().to_owned()),
             _ => None,
         }
     }

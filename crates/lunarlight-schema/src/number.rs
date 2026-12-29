@@ -129,6 +129,12 @@ impl Decimal {
         self.digits.len()
     }
 
+    /// The work of comparing it or dividing it: its significant digits,
+    /// each of which either reads, and one for zero, which has none.
+    pub(crate) fn cost(&self) -> u64 {
+        u64::try_from(self.precision()).unwrap_or(u64::MAX).max(1)
+    }
+
     /// The whole number it is, where it is one and not below zero, held at
     /// `u64::MAX` where it is larger: what a length or a count is compared
     /// with, and no count reaches that.

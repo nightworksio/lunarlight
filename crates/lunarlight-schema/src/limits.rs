@@ -42,10 +42,14 @@ impl Limits {
     /// The most schemas applied within each other in one check: a `$ref`,
     /// an `allOf` and an item each go one deeper.
     pub const NESTING: usize = 256;
-    /// The most work one check does, counted as the schemas applied, the
-    /// values compared, the members looked up and, for each pattern
+    /// The most work one check does, counted as one for each schema
+    /// applied; for each pair of values compared, the characters of the
+    /// shorter of two strings, the significant digits of the shorter of two
+    /// numbers, and one for any other pair; for each member looked up, the
+    /// characters of its key; for each keyword a number is held to, its
+    /// significant digits; each of these at least one; for each pattern
     /// searched, its instructions, each class counted by its ranges, times
-    /// the characters of the text and one, and, where formats are
+    /// the characters of the text and one; and, where formats are
     /// asserted, the characters of each string held to one and one.
     pub const WORK: u64 = 10_000_000;
 
