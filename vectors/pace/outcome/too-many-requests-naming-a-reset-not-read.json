@@ -1,0 +1,22 @@
+{
+  "component": "pace",
+  "case": "outcome/too-many-requests-naming-a-reset-not-read",
+  "input": {
+    "reset": false,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "RateLimit-Reset",
+          "45"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": null
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "component": "pace",
-  "case": "again/lasting/408-is-not-sent-again",
+  "case": "again/server/408-is-sent-again",
   "input": {
     "sent": 0,
     "answer": {
@@ -9,7 +9,7 @@
   },
   "expect": {
     "ok": {
-      "wait_ms": null
+      "wait_ms": 1000
     }
   }
 }
