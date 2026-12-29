@@ -8,8 +8,9 @@ use lunarlight_files::{Below, Names, PARAMETER};
 use lunarlight_http::percent::decode_text;
 use lunarlight_moth::{Extract, Incoming, Refusal, Wiring};
 
-/// The most segments a path below a route has.
-pub(crate) const DEPTH: usize = 16;
+/// The most segments a path below a route has: one route is added for each
+/// depth, as the router has no parameter that takes the rest of a path.
+pub const MOST_DEPTH: usize = 16;
 
 /// The name of the parameter that is the segment `at` of a path.
 fn segment(at: usize) -> String {
@@ -39,7 +40,7 @@ pub(crate) struct Asked {
 /// name every platform takes. One that decodes to more than one segment, or to
 /// none, names nothing.
 fn path(incoming: &Incoming) -> Option<Below> {
-    let values = (1..=DEPTH).map_while(|at| incoming.value(&segment(at)));
+    let values = (1..=MOST_DEPTH).map_while(|at| incoming.value(&segment(at)));
     let names: Option<Vec<String>> = values.map(|value| decode_text(value).ok()).collect();
     let names = names?;
     let path = Below::with(&names.join("/"), Names::Everywhere).ok()?;
