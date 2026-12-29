@@ -10,18 +10,6 @@ const within = new Message('acme.within', 'within');
 
 test.each([
     [
-        messages.kindTooLarge(1),
-        'the file is longer than 1 byte',
-        'config.kind.too_large',
-        { limit: 1 },
-    ],
-    [
-        messages.kindTooLarge(2),
-        'the file is longer than 2 bytes',
-        'config.kind.too_large',
-        { limit: 2 },
-    ],
-    [
         messages.kindTooManyLines(1),
         'the file has more than 1 line',
         'config.kind.too_many_lines',
@@ -108,12 +96,6 @@ test.each([
         'the value holds a character XML cannot hold',
         'config.xml.unwritable',
         {},
-    ],
-    [
-        messages.placed(2, 3, within),
-        'line 2, column 3: within',
-        'config.placed',
-        { line: 2, column: 3, fault: { id: 'acme.within', arguments: {} } },
     ],
     [
         messages.placedSetting(2, 3, 's1', within),

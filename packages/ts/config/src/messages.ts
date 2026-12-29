@@ -6,17 +6,6 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** The file holds settings, as an application or a person writes them. */
-export function kindTooLarge(limit: number | bigint): said.Message {
-    const given = [
-        said.publicly('limit', said.whole(limit)),
-    ];
-    if (String(limit) === '1') {
-        return new said.Message('config.kind.too_large', `the file is longer than ${limit} byte`, given);
-    }
-    return new said.Message('config.kind.too_large', `the file is longer than ${limit} bytes`, given);
-}
-
-/** The file holds settings, as an application or a person writes them. */
 export function kindTooManyLines(limit: number | bigint): said.Message {
     const given = [
         said.publicly('limit', said.whole(limit)),
@@ -131,15 +120,6 @@ export function xmlMalformed(): said.Message {
 /** XML is a way to write settings as text, in elements within each other. */
 export function xmlUnwritable(): said.Message {
     return new said.Message('config.xml.unwritable', 'the value holds a character XML cannot hold');
-}
-
-/** The column is the place of the character on its line, counted from 1. */
-export function placed(line: number | bigint, column: number | bigint, fault: said.Message): said.Message {
-    return new said.Message('config.placed', `line ${line}, column ${column}: ${fault.english}`, [
-        said.publicly('line', said.whole(line)),
-        said.publicly('column', said.whole(column)),
-        said.publicly('fault', said.nested(fault.said)),
-    ]);
 }
 
 /** The setting is named by the keys that lead to it, such as server.port. */

@@ -110,8 +110,8 @@ describe('an error', () => {
             'line 1, column 4: the path steps into a value of another kind',
         ]);
         expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
-            id: 'config.placed',
-            arguments: { line: 1, column: 4, fault: { id: 'yaml.kind.mismatch', arguments: {} } },
+            id: 'said.joined.at_line',
+            arguments: { line: 1, column: 4, what: { id: 'yaml.kind.mismatch', arguments: {} } },
         });
         const later = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl';
         const twelfth = ConfigError.read('yaml', new YamlError('no_path', utf8(later), 22), later);

@@ -8,7 +8,14 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-shared';
 import type { JsonError } from '@nightworksio/lunarlight-json';
-import { KindedError, Message, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import {
+    KindedError,
+    Message,
+    type Says,
+    joined,
+    messageOf,
+    refused,
+} from '@nightworksio/lunarlight-said';
 import { TomlError } from '@nightworksio/lunarlight-toml';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
@@ -63,7 +70,7 @@ type Named = 'yaml' | 'toml' | 'php' | 'json' | 'xml';
  * TOML, the PHP, the JSON or the XML says what its own kind means.
  */
 const SAID: Readonly<Record<Exclude<Reason, Named>, (limit: number) => Message>> = {
-    too_large: messages.kindTooLarge,
+    too_large: refused.fileTooLong,
     too_many_lines: messages.kindTooManyLines,
     too_deep: messages.kindTooDeep,
     line_break: messages.kindLineBreak,
@@ -144,7 +151,7 @@ export class ConfigError extends KindedError<string> {
     ) {
         const fault = named ?? SAID[reason as Exclude<Reason, Named>](limit ?? 0);
         const message =
-            place === undefined ? fault : messages.placed(place.line, place.column, fault);
+            place === undefined ? fault : joined.atLine(place.line, place.column, fault);
         super(reason, message);
         this.#fault = fault;
         this.reason = reason;
@@ -338,7 +345,9 @@ const PHP_SAID: Readonly<Record<PhpReason, () => Message>> = {
 
 /** What is wrong, as the package of a format says it within the place it gives. */
 function faultOf(error: Error & Says): Message {
-    const within = error.said.given.find(({ name }) => name === 'fault')?.argument;
+    // A line and a column are said by said's sentence, which names what is wrong `what`.
+    const named = error.said.id === 'said.joined.at_line' ? 'what' : 'fault';
+    const within = error.said.given.find(({ name }) => name === named)?.argument;
     if (within?.kind !== 'said') {
         return messageOf(error);
     }
