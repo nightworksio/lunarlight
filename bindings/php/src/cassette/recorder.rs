@@ -8,7 +8,7 @@ use ext_php_rs::convert::IntoZval as _;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendClassObject, Zval};
-use ext_php_rs::zend::{ExecutorGlobals, ce};
+use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_bridge::Step;
 use lunarlight_bridge::cassette as bridge;
 use serde_json::{Value, json};
@@ -123,7 +123,7 @@ impl Recorder {
                 }
                 Step::Done(done) => {
                     return match went? {
-                        Went::Unanswered(_, error) => Err(again(error)),
+                        Went::Unanswered(_, error) => Err(failure::throw(error)),
                         Went::Answered(response) => done
                             .map(|_| Response(Some(response)))
                             .map_err(|failure| failure::failed(UNRECORDED, failure)),
@@ -197,9 +197,4 @@ impl Went {
             Self::Unanswered(kind, _) => json!({ "error": kind }),
         }
     }
-}
-
-/// `error`, an exception the client threw, thrown again as it is.
-fn again(error: Zval) -> PhpException {
-    PhpException::new(String::new(), 0, ce::exception()).with_object(error)
 }

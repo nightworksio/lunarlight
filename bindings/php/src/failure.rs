@@ -122,9 +122,9 @@ pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval,
     object.into_zval(false).map_err(PhpException::from)
 }
 
-#[cfg(feature = "trace")]
+#[cfg(any(feature = "cassette", feature = "trace"))]
 /// `object`, which is an exception, to be thrown as it is.
-fn throw(object: Zval) -> PhpException {
+pub(crate) fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
 }
 
