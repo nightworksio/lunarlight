@@ -10,7 +10,8 @@
         "tab\there",
         "name\u202egnp.exe",
         "\udb40\udc41x",
-        "a\u2028b\u0085c"
+        "a\u2028b\u0085c",
+        "C:\\work\\acme"
       ]
     }
   },
@@ -45,6 +46,10 @@
         "a",
         "\\u{2028}",
         "b\\u{85}c"
+      ],
+      "C:\\work\\acme": [
+        "C:\\\\work",
+        "\\\\acme"
       ]
     }
   }
