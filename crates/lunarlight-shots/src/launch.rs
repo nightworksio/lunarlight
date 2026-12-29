@@ -19,6 +19,9 @@ pub const LOOK: Duration = Duration::from_millis(50);
 /// minute of them.
 pub const LOOKS: u32 = 600;
 
+/// The most of a browser's output read at a look for where it listens.
+pub const MOST_LOG_BYTES: usize = 64 * 1024;
+
 /// Why no browser was started.
 #[derive(Debug)]
 pub enum NotStarted {
@@ -111,7 +114,9 @@ impl Running {
 }
 
 /// The file `kind` is installed as in the directories of `path`, a PATH
-/// as the host writes one: the first of its programs a directory holds.
+/// as the host writes one: the first of its programs a directory holds
+/// that can be run, as a shell would take it, so a stale download of the
+/// name is passed over for a browser later on the PATH.
 #[must_use]
 pub fn find(kind: Kind, path: &OsStr) -> Option<PathBuf> {
     let directories: Vec<PathBuf> = std::env::split_paths(path).collect();
@@ -119,7 +124,7 @@ pub fn find(kind: Kind, path: &OsStr) -> Option<PathBuf> {
         directories
             .iter()
             .map(|directory| directory.join(program))
-            .find(|file| file.is_file())
+            .find(|file| runnable(file))
     })
 }
 
@@ -139,14 +144,44 @@ pub fn applications(macos: bool, home: Option<&OsStr>) -> Vec<PathBuf> {
 }
 
 /// The program of the app `kind` is installed as in the first of
-/// `applications` that holds it, each a directory of applications as macOS
-/// has them: `/Applications` and the user's own.
+/// `applications` that holds one that can be run, each a directory of
+/// applications as macOS has them: `/Applications` and the user's own.
 #[must_use]
 pub fn bundled(kind: Kind, applications: &[PathBuf]) -> Option<PathBuf> {
     applications
         .iter()
         .map(|directory| directory.join(kind.bundle()))
-        .find(|file| file.is_file())
+        .find(|file| runnable(file))
+}
+
+/// Whether `file` is a file that can be run: on Unix, one that somebody
+/// may execute.
+fn runnable(file: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        file.metadata()
+            .is_ok_and(|held| held.is_file() && held.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        file.is_file()
+    }
+}
+
+/// What the browser wrote, as far as the first [`MOST_LOG_BYTES`]: where
+/// it listens is among the first lines it writes, and a browser that logs
+/// much is read no further at each look.
+fn said(log: &Path) -> String {
+    let mut read = Vec::new();
+    let taken = File::open(log).and_then(|file| {
+        let most = u64::try_from(MOST_LOG_BYTES).unwrap_or(u64::MAX);
+        io::Read::read_to_end(&mut io::Read::take(file, most), &mut read)
+    });
+    match taken {
+        Ok(_) => String::from_utf8_lossy(&read).into_owned(),
+        Err(_) => String::new(),
+    }
 }
 
 /// `program` started as a `kind`, headless, on a fresh profile under
@@ -187,7 +222,7 @@ pub fn start(
     let mut last = None;
     for _ in 0..looks {
         let port = std::fs::read_to_string(profile.join(ACTIVE_PORT)).ok();
-        let said = std::fs::read_to_string(&log).unwrap_or_default();
+        let said = said(&log);
         let found = kind.endpoint(port.as_deref(), &said);
         if let Some(endpoint) = settled(&mut last, found) {
             return Ok((running, endpoint));
@@ -253,7 +288,7 @@ pub(crate) mod tests {
         // Brave is found by the last of its names where it has no other.
         assert_eq!(find(Kind::Brave, &path), None);
         let brave = home.path().join("brave");
-        std::fs::write(&brave, "").unwrap();
+        Program::written(&brave, "").unwrap();
         assert_eq!(find(Kind::Brave, &path), Some(brave));
     }
 
@@ -279,7 +314,7 @@ pub(crate) mod tests {
         for directory in [&mine, &theirs] {
             let file = program(directory);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(file, "").unwrap();
+            Program::written(&file, "").unwrap();
         }
         std::fs::create_dir_all(&none).unwrap();
         let applications = [none.clone(), mine.clone(), theirs];
@@ -292,8 +327,35 @@ pub(crate) mod tests {
         let brave = mine.join("Brave Browser.app/Contents/MacOS/Brave Browser");
         assert_eq!(bundled(Kind::Brave, &applications), None);
         std::fs::create_dir_all(brave.parent().unwrap()).unwrap();
+        // Nor is a file that nobody may run.
         std::fs::write(&brave, "").unwrap();
+        assert_eq!(bundled(Kind::Brave, &applications), None);
+        Program::written(&brave, "").unwrap();
         assert_eq!(bundled(Kind::Brave, &applications), Some(brave));
+    }
+
+    #[test]
+    fn a_file_nobody_may_run_is_passed_over_for_a_browser_later_on_the_path() {
+        let (home, program) = fake("shots-stale", "exit 0");
+        let empty = home.path().join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        let path = std::env::join_paths([empty.as_path(), home.path()]).unwrap();
+        let stale = empty.join("google-chrome");
+        std::fs::write(&stale, "not a program").unwrap();
+        assert_eq!(find(Kind::Chrome, &path), Some(program));
+        std::fs::set_permissions(&stale, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(find(Kind::Chrome, &path), Some(stale));
+    }
+
+    #[test]
+    fn a_browser_s_output_is_read_as_far_as_the_most_a_look_reads() {
+        let home = Scratch::new("shots-said").unwrap();
+        let output = home.path().join("output");
+        assert_eq!(said(&output), "");
+        let mut long = "a".repeat(MOST_LOG_BYTES);
+        long.push_str("past it");
+        std::fs::write(&output, &long).unwrap();
+        assert_eq!(said(&output), "a".repeat(MOST_LOG_BYTES));
     }
 
     #[test]
