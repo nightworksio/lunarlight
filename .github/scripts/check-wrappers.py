@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs each job of lunarlight-check's Forgejo and GitLab wrappers, as
-their CI would, over the kit's Rust project in examples/ci, so a wrapper
-whose commands do not run fails here before a project includes it.
+their CI would, over the kit's Rust project in examples/ci and over its
+twins, so a wrapper whose commands do not run, or that lets what a tier
+is meant to catch pass, fails here before a project includes it.
 
 usage: check-wrappers.py [--print] <wrapper>... [--tier <tier>]...
   <wrapper> is forgejo or gitlab. --tier runs those tiers alone. --print
@@ -24,7 +25,14 @@ asked to be merged into the default branch: a GitLab merge request, whose
 base is its target's commit, and a Forgejo pull request, whose base is
 the same. GitLab's pipeline runs where the wrapper's `workflow: rules:`
 say it does, read here, so a case those rules pass over runs no job.
+
+Each twin of the project, which kit.yml holds the kit to as well, is laid
+over it by examples/ci/prepare.sh and run as a branch's first push: the
+job of the tier it breaks must end in the one failing check meant, read
+from the report the job writes, SARIF or GitLab's Code Quality, and the
+jobs of the tiers it passes must pass.
 """
+import json
 import os
 import pathlib
 import re
@@ -54,6 +62,22 @@ FIRST_PUSH = "a branch's first push"
 # The tiers whose jobs read the event, which are run in every case; the
 # others in the first push alone.
 EVENTFUL = ["mutants"]
+
+# Each twin of the Rust project, as kit.yml's EXPECTED holds the kit to it:
+# the tier it breaks, the id of the one check of that tier's report that
+# fails, what that check says, a piece of evidence it must show or None,
+# and the tiers it passes. test_check_wrappers.py holds these to EXPECTED.
+TWINS = {
+    "mutant": ("mutants", "cargo-mutants", "a mutant the tests do not catch survives", "missed", ["test"]),
+    "uncovered": ("coverage", "floor", "the suite runs less than 100% of the lines", None, ["test"]),
+    "secret": ("secrets", "gitleaks", "gitleaks finds a secret in a commit", None, []),
+    "typo": ("smoke", "typos", "typos finds a misspelling", None, []),
+}
+# What lays a twin over its project, as kit.yml's jobs lay one.
+PREPARE = ROOT / "examples/ci/prepare.sh"
+# The report each wrapper's job writes, below the project, as its tier
+# command names it.
+REPORTS = {"forgejo": "{tier}.sarif", "gitlab": "gl-code-quality.json"}
 
 # What GitLab says of each case, beside the wrapper's own variables.
 GITLAB_CASES = {
@@ -196,18 +220,27 @@ def git(directory, *arguments):
         cwd=directory, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def project(scratch):
-    """A copy of the kit's Rust project as a branch's first push: a
-    repository whose first commit is empty and is its remote's default
-    branch, and whose second holds the project.
+def project(scratch, twin=""):
+    """A copy of the kit's Rust project, or of its `twin` where one is
+    named, as a branch's first push: a repository whose first commit is
+    empty and is its remote's default branch, and whose second holds the
+    project.
 
     Each file is written at the time of the copy, as a checkout writes it.
     Every job builds into the one target, where cargo-mutants --in-place
     leaves the build of its last mutant, and cargo takes a source no newer
-    than its build to be what was built."""
+    than its build to be what was built.
+
+    A twin is laid over the copy by prepare.sh, which reads the language
+    from the name of the directory it runs in, so the copy keeps the
+    project's name; the repository prepare.sh makes is set aside for this
+    one."""
     remote = scratch / "remote.git"
-    checked = scratch / "project"
+    checked = scratch / PROJECT.name
     shutil.copytree(PROJECT, checked, copy_function=shutil.copy)
+    if twin:
+        subprocess.run(["bash", str(PREPARE), twin], cwd=checked, check=True)
+        shutil.rmtree(checked / ".git")
     git(scratch, "init", "--quiet", "--bare", str(remote))
     git(checked, "init", "--quiet")
     git(checked, "commit", "--quiet", "--allow-empty", "--message", "the default branch")
@@ -221,9 +254,9 @@ def project(scratch):
 
 
 def run(script, directory, env):
-    """`script` by bash in `directory` with `env`; whether it passed."""
+    """`script` by bash in `directory` with `env`; the code it exited with."""
     return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
-                          cwd=directory, env=env).returncode == 0
+                          cwd=directory, env=env).returncode
 
 
 def printed(wrapper, name, variables, steps):
@@ -234,11 +267,13 @@ def printed(wrapper, name, variables, steps):
         print("".join(f"# {key}={value}\n" for key, value in env.items()) + script + "\n")
 
 
-def ran(directory, variables, steps, target):
-    """Runs a job's steps in a fresh copy of the project below `directory`,
-    each with the PATH the steps before it added; whether every one passed."""
+def ran(directory, variables, steps, target, twin=""):
+    """Runs a job's steps in a fresh copy of the project, or of its `twin`,
+    below `directory`, each with the PATH the steps before it added, until
+    one fails; the code the one that failed exited with, or 0, and the
+    copy."""
     directory.mkdir(parents=True)
-    checked = project(directory)
+    checked = project(directory, twin)
     parent = git(checked, "rev-parse", DEFAULT_BRANCH)
     variables = {key: value.replace(PARENT, parent) for key, value in variables.items()}
     steps = [({key: value.replace(PARENT, parent) for key, value in env.items()}, script.replace(PARENT, parent))
@@ -250,9 +285,51 @@ def ran(directory, variables, steps, target):
         environment = {**os.environ, **variables, **env, "GITHUB_PATH": str(path_file),
                        "CARGO_TARGET_DIR": str(target)}
         environment["PATH"] = os.pathsep.join([*reversed(added), environment["PATH"]])
-        if not run(script, checked, environment):
-            return False
-    return True
+        code = run(script, checked, environment)
+        if code != 0:
+            return code, checked
+    return 0, checked
+
+
+def failures(report):
+    """Each check that failed in `report`, a SARIF log or GitLab's Code
+    Quality report, as its id and the lines of its message; None where
+    there is no report, or none that can be read. A message's first line
+    is what the check says, and each piece of evidence is a line after it
+    that starts with its name."""
+    try:
+        written = json.loads(report.read_text())
+        if report.suffix == ".sarif":
+            found = [(result["ruleId"], result["message"]["text"])
+                     for log in written["runs"] for result in log["results"] if result["level"] == "error"]
+        else:
+            found = [(issue["check_name"], issue["description"]) for issue in written if issue["severity"] == "major"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return [(check, text.split("\n")) for check, text in found]
+
+
+def verdict(tier, twin, code, report):
+    """Why a job of `tier` over the project, or its `twin`, that exited with
+    `code` and wrote `report` did not end as it must; None where it did. The
+    project passes every tier, and a twin the tiers it passes; the tier a
+    twin breaks exits 1, a check that failed, and its report names that one
+    check alone, saying what it is meant to, with the evidence it must
+    show."""
+    if not twin or tier != TWINS[twin][0]:
+        return None if code == 0 else f"exited {code}"
+    _, check, what, shown, _ = TWINS[twin]
+    if code != 1:
+        return f"exited {code}, and a check that failed exits 1"
+    found = failures(report)
+    if found is None:
+        return f"wrote no report that can be read at {report.name}"
+    said = [(name, lines[0]) for name, lines in found]
+    if said != [(check, what)]:
+        return f"failed {said}, and {[(check, what)]} is meant"
+    if shown is not None and not any(line.startswith(f"{shown}: ") for line in found[0][1]):
+        return f"failed as meant, showing no {shown}"
+    return None
 
 
 def asked(arguments):
@@ -266,25 +343,36 @@ def asked(arguments):
 
 
 def checked(job, printing, scratch):
-    """Writes or runs one job of a wrapper in its case; the job's name
-    where it ran and failed, and None otherwise."""
-    wrapper, case, tier, name, variables, steps = job
+    """Writes or runs one job of a wrapper in its case, over the project or
+    a twin of it; the job's name and why where it ran and did not end as it
+    must, and None otherwise."""
+    wrapper, case, tier, name, variables, steps, twin = job
     if wrapper == "gitlab":
         steps = [({}, "\n".join(steps))]
-    name = f"{name}, as {case}"
+    name = f"{name}, as {case}" + (f", over the twin {twin}" if twin else "")
     if printing:
         printed(wrapper, name, variables, steps)
         return None
     if case != FIRST_PUSH and tier not in EVENTFUL:
         return None
     print(f"::group::{wrapper}: {name}", flush=True)
-    directory = scratch / wrapper / case.replace(" ", "-").replace("'", "") / tier
-    passed = ran(directory, variables, steps, scratch / "target")
+    directory = scratch / wrapper / case.replace(" ", "-").replace("'", "") / (twin or "as-it-is") / tier
+    code, copy = ran(directory, variables, steps, scratch / "target", twin)
     print("::endgroup::", flush=True)
-    if passed:
+    wrong = verdict(tier, twin, code, copy / REPORTS[wrapper].format(tier=tier))
+    if wrong is None:
         return None
-    print(f"::error::check-wrappers: the {wrapper} job {name} failed")
-    return f"{wrapper}: {name}"
+    print(f"::error::check-wrappers: the {wrapper} job {name} {wrong}")
+    return f"{wrapper}: {name}: {wrong}"
+
+
+def twinned(jobs):
+    """The jobs to run over the twins: for each twin, each job of a
+    branch's first push whose tier it breaks or passes."""
+    return [(wrapper, case, tier, name, variables, steps, twin)
+            for twin, (broken, _, _, _, passes) in TWINS.items()
+            for wrapper, case, tier, name, variables, steps, _ in jobs
+            if case == FIRST_PUSH and tier in (broken, *passes)]
 
 
 def main(arguments):
@@ -292,8 +380,10 @@ def main(arguments):
     readers = {"forgejo": (forgejo, FORGEJO_CASES), "gitlab": (gitlab, GITLAB_CASES)}
     if not wrappers or any(wrapper not in readers for wrapper in wrappers):
         raise SystemExit(__doc__.split("\n\n")[1])
-    jobs = [(wrapper, case, *job) for wrapper in wrappers for case in readers[wrapper][1]
+    jobs = [(wrapper, case, *job, "") for wrapper in wrappers for case in readers[wrapper][1]
             for job in readers[wrapper][0](case)]
+    if not printing:
+        jobs += twinned(jobs)
     with tempfile.TemporaryDirectory(prefix="check-wrappers-") as scratch:
         answers = [checked(job, printing, pathlib.Path(scratch)) for job in jobs if not tiers or job[2] in tiers]
     failed = [answer for answer in answers if answer]

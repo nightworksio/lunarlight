@@ -3,12 +3,15 @@
 # mutants job, which reads the event, as a GitLab merge request and a
 # Forgejo pull request too, in the image both wrappers name, with the
 # command built from this commit standing in for the released one
-# (check-wrappers.py). One job, run only where what
-# the command is built from changes: the command and its wrappers, the
-# kit's scripts and the manifest of pins it carries, the crates it depends
-# on and the lockfile, or the project. Each run builds the project's tools
-# in every tier of both wrappers. test_branches.py holds the paths to what
-# the crate carries and depends on.
+# (check-wrappers.py). Each twin of the project, which kit.yml holds the
+# kit to as well, is run in the jobs of the tier it breaks, which must end
+# in the one failing check meant, and of the tiers it passes. One job, run
+# only where what the command is built from changes: the command and its
+# wrappers, the kit's scripts and the manifest of pins it carries, the
+# crates it depends on and the lockfile, or the project, its twins and
+# what lays them. Each run builds the project's tools in every tier of
+# both wrappers. test_branches.py holds the paths to what the crate
+# carries and depends on, and test_check_wrappers.py those to the twins.
 name: check-wrappers
 
 on:
@@ -67,6 +70,8 @@ on:
       - .github/workflows/check-wrappers.yml
       - .github/scripts/check-wrappers.py
       - examples/ci/rust/**
+      - examples/ci/twins/rust/**
+      - examples/ci/prepare.sh
   push:
     branches: [main]
     paths: *paths
@@ -85,7 +90,8 @@ jobs:
     # rust:1, by the digest both wrappers name (test_check_wrappers.py).
     container:
       image: rust:1@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f
-    timeout-minutes: 60
+    # The twins' twelve jobs nearly double the fourteen of the project.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
