@@ -1,0 +1,335 @@
+# Why a step's output is not written. A step is one command of a job, which a CI
+# runs, and it hands values on as text with a name.
+
+[output.name]
+note = "The output is a value a step of a CI job hands on, by its name."
+message = "the name is empty, or holds a line break, `=` or `<`"
+
+[output.delimiter]
+note = "The delimiter is a line that ends the value."
+message = "the delimiter is empty, holds a line break, or is in the name"
+
+[output.delimiter_in_value]
+note = "The delimiter is a line that ends the value."
+message = "the delimiter is in the value"
+
+[unset]
+note = "The name is that of an environment variable."
+message = "{$name} is not set"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+# What stands around another message.
+
+[part.status]
+note = "What says that a request was refused. The status is the number a service answers with."
+message = "{$what} with {$status :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+[part.said]
+note = "What says that a request was refused. The answer is what the service said of it, in its own words."
+message = "{$what}: {$answer}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.answer = { kind = "text", shown = "private", holds = "words" }
+
+[part.fault]
+note = "What says that an address is refused, and the fault why."
+message = "{$what}: {$fault}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[part.unanswered]
+note = "What says that nothing answered a request, and the reason how far it got."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[part.limit]
+note = "What says that an answer is longer than is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is 1 byte}}
+* {{{$what}, which is {$most} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# Why the ID token of a run is not had: a text its CI signs, by which a job proves to
+# another service who it is.
+
+[id_token.no_ci]
+note = "A CI is a service that runs the jobs of a project."
+message = "no CI known here runs this job, so it has no ID token"
+
+[id_token.unsupported]
+note = "The CI is a service that runs jobs, by its name. An ID token is a text a job proves itself by."
+message = "{$ci} hands a job no ID token in a way read here; name the variable that holds one"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.unnamed_connection]
+note = "The CI is a service that runs jobs, by its name. A service connection is a setting of it."
+message = "{$ci} makes an ID token for a service connection; name it, or run the step in a task that sets {$variable}"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+arguments.variable = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.unnamed]
+note = "The CI is a service that runs jobs, by its name. `id_tokens` is a word of the job's configuration, and stays as it is."
+message = "{$ci} holds an ID token in the variable the job's id_tokens names; name that variable"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.not_set]
+note = "The CI is a service that runs jobs, by its name."
+message = "{$ci} set no variable that holds the ID token"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.not_mapped]
+note = "The CI is a service that runs jobs, by its name. The URL and the token are names of environment variables, and `System.AccessToken` is one of a variable of the CI."
+message = "{$ci} hands this step no {$url} and {$token}; map System.AccessToken into the step's environment"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+arguments.url = { kind = "text", shown = "public", holds = "name" }
+arguments.token = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.not_granted]
+note = "The CI is a service that runs jobs, by its name. The URL and the token are names of environment variables, and id-token is a word of the job's configuration."
+message = "{$ci} hands this job no {$url} and {$token}; give the job write access to id-token in its permissions"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+arguments.url = { kind = "text", shown = "public", holds = "name" }
+arguments.token = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.bad_token]
+note = "The refusal says why a credential is sent by no request. The CI is a service that runs jobs, by its name."
+message = "{$refusal}, so no ID token is asked of {$ci}"
+arguments.refusal = { kind = "message", shown = "public" }
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.address]
+note = "The CI is a service that runs jobs, by its name."
+message = "{$ci} names an address for ID tokens that is refused"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.refused]
+note = "The CI is a service that runs jobs, by its name."
+message = "{$ci} refused the request for an ID token"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.too_long]
+note = "The CI is a service that runs jobs, by its name."
+message = "{$ci} answered the request for an ID token with more than is read"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.unanswered]
+note = "The CI is a service that runs jobs, by its name."
+message = "{$ci} answered the request for an ID token with no token"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.unreadable]
+note = "The CI is a service that runs jobs, by its name. JWT is the format the token is written in."
+message = "the ID token from {$ci} is no JWT of at most {$most :integer useGrouping=never} bytes"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[id_token.audience]
+note = "The CI is a service that runs jobs, by its name. The audience is the service a token is made for."
+message = "the ID token from {$ci} is not meant for the audience asked"
+arguments.ci = { kind = "text", shown = "public", holds = "name" }
+
+[id_token.unreachable]
+note = "An ID token is a text a job proves itself by."
+message = "the request for an ID token went unanswered"
+
+# Why the results service of a CI could not be asked: the one a job keeps its cache
+# and the files it made in.
+
+[results.not_set]
+note = "The URL and the token are names of environment variables. The runner is the program that runs a job, and an action a part of one."
+message = "{$url} or {$token} is not set; the runner hands them to an action, and a step passes them on"
+arguments.url = { kind = "text", shown = "public", holds = "name" }
+arguments.token = { kind = "text", shown = "public", holds = "name" }
+
+[results.address]
+note = "The results service is the one a job keeps its cache and the files it made in."
+message = "the address of the results service is refused"
+
+[results.address_at]
+note = "The results service is the one a job keeps its cache and the files it made in. The field is a name of its answer."
+message = "the address the results service answered as {$field} is refused"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+
+[results.no_run]
+note = "The runtime token is a text a job proves itself by. An artifact is a file a job made."
+message = "the runtime token names no run and job for an artifact to belong to"
+
+[results.refused]
+note = "The results service is the one a job keeps its cache and the files it made in."
+message = "the results service refused the request"
+
+[results.too_long]
+note = "The results service is the one a job keeps its cache and the files it made in."
+message = "the results service answered with more than is read"
+
+[results.unanswered]
+note = "The method is a request the results service knows."
+message = "the results service answered with what its method does not"
+
+[results.unanswered_at]
+note = "The method is a request the results service knows, and the field a name of its answer."
+message = "the results service answered with what its method does not, at {$field}"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+
+[results.unsaid]
+note = "`ok` is a field of the answer, and stays as it is."
+message = "the results service's answer does not say whether it did what it was asked: it holds no readable ok"
+
+[results.not_kept]
+note = "The results service is the one a job keeps its cache and the files it made in."
+message = "the results service did not keep what it was asked to"
+
+[results.unreachable]
+note = "The results service is the one a job keeps its cache and the files it made in."
+message = "the results service went unanswered"
+
+# Why a `uses:` of a workflow names nothing. It is the line by which a job or a step
+# names an action, a program somebody else wrote.
+
+[uses.empty]
+note = "uses is a word of the workflow's file, and stays as it is."
+message = "uses names nothing"
+
+[uses.expression]
+note = "uses is a word of the workflow's file, and stays as it is. The runner is the program that runs a job."
+message = "uses holds an expression, which a runner does not evaluate there"
+
+[uses.no_reference]
+note = "uses is a word of the workflow's file, and stays as it is. A ref is the version of an action."
+message = "uses names an action with no ref after an @"
+
+[uses.malformed]
+note = "uses is a word of the workflow's file, and stays as it is, as do the four forms."
+message = "uses is not owner/repository[/path]@ref, https://host/owner/repository[/path]@ref, ./path or docker://image"
+
+# Why a workflow is not read: the file that says which jobs a CI runs.
+
+[workflow.line]
+note = "What is a message of its own."
+message = "line {$line :integer useGrouping=never}: {$what}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.what = { kind = "message", shown = "public" }
+
+[workflow.shape]
+note = "The runner is the program that runs a job."
+message = "a value is not in the shape a runner reads a workflow in"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.output.what]
+note = "A step is one command of a job, and its output a value it hands on."
+message = "A step's output could not be written."
+
+[explained.output.means]
+note = "A step is one command of a job."
+message = "Nothing was written, so no later step reads it."
+
+[explained.output.name]
+note = "The output is a value a step hands on, by its name."
+message = "Name the output with no line break, `=` or `<` in it."
+
+[explained.output.delimiter]
+note = "The delimiter is a line that ends the value. The runner is the program that runs a job."
+message = "Draw a new delimiter at random, one line long, as the runner's toolkit does."
+
+[explained.unset.what]
+note = "The variable is one of the environment a job runs in."
+message = "A variable the job needs is not set."
+
+[explained.unset.means]
+note = "It is said of a variable a job needs."
+message = "Nothing that needs it is done."
+
+[explained.unset.todo]
+note = "A CI is a service that runs the jobs of a project."
+message = "Set the variable for the job, as its CI's documentation says, or run the job where its CI sets it."
+
+[explained.id_token.what]
+note = "An ID token is a text a job proves itself by. A run is one time a CI runs a project's jobs."
+message = "The run's ID token could not be had."
+
+[explained.id_token.means]
+note = "The token is one a job proves itself by."
+message = "Nothing that takes the token is reached without it."
+
+[explained.id_token.other_ci]
+note = "A CI is a service that runs the jobs of a project."
+message = "Run the job on a CI that issues ID tokens, or name the variable that holds one."
+
+[explained.id_token.give]
+note = "A CI is a service that runs the jobs of a project."
+message = "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job."
+
+[explained.id_token.address]
+note = "A login is a name and a password before the host of an address."
+message = "Run the job where the CI's address for ID tokens is https, with no login in it."
+
+[explained.id_token.audience]
+note = "The audience is the service a token is made for."
+message = "Ask for the audience the token is made for, or have the CI make it for the one asked."
+
+[explained.id_token.again]
+note = "A CI is a service that runs the jobs of a project."
+message = "Ask again; if the CI answers the same, read what it said."
+
+[explained.uses.what]
+note = "uses: is a word of the workflow's file, and stays as it is."
+message = "A uses: names nothing a runner runs."
+
+[explained.uses.means]
+note = "The runner is the program that runs a job, and a workflow the file that says which jobs there are."
+message = "The runner refuses the workflow before any of its jobs starts."
+
+[explained.uses.todo]
+note = "The four forms stay as they are."
+message = "Write it as owner/repository[/path]@ref, https://host/owner/repository[/path]@ref on Forgejo, ./path or docker://image, with no expression."
+
+[explained.workflow.what]
+note = "A workflow is the file that says which jobs a CI runs."
+message = "A workflow could not be read."
+
+[explained.workflow.means]
+note = "It is said of a workflow, the file that says which jobs a CI runs."
+message = "Nothing in it is checked."
+
+[explained.workflow.shape]
+note = "The line is the one the detail names, a sentence beside this one."
+message = "Write the value at that line in the shape the runner reads."
+
+[explained.workflow.yaml]
+note = "YAML is the format the file is written in, and a key a name in it."
+message = "Write the file as YAML within the bounds it is read in, each key once."
+
+[explained.results.what]
+note = "The results service is the one a job keeps its cache and the files it made in."
+message = "The results service could not be asked."
+
+[explained.results.unknown]
+note = "The service is the one a job keeps its cache and the files it made in."
+message = "Whether the service did what it was asked, or holds what it was asked for, is not known."
+
+[explained.results.nothing]
+note = "The cache holds files between two runs, and an artifact is a file a job made."
+message = "Nothing was saved to or restored from the cache, and no artifact was kept."
+
+[explained.results.pass_on]
+note = "The two names are those of environment variables, and stay as they are."
+message = "Pass on the ACTIONS_RESULTS_URL and ACTIONS_RUNTIME_TOKEN the runner hands an action."
+
+[explained.results.address]
+note = "A login is a name and a password before the host of an address."
+message = "Reach the results service and its storage at an https address with no login in it."
+
+[explained.results.look_up]
+note = "The toolkit is the program GitHub publishes to ask the service with."
+message = "Look up what the service holds before doing it again; check its toolkit if it answers the same."
+
+[explained.results.again]
+note = "The toolkit is the program GitHub publishes to ask the service with."
+message = "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same."

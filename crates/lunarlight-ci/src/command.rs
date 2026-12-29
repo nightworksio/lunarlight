@@ -7,6 +7,7 @@ use lunarlight_lines::{Ends, split};
 use lunarlight_secret::Secret;
 
 use crate::log::unprintable;
+use crate::messages;
 
 /// How loud an annotation is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,15 +284,17 @@ impl OutputError {
     }
 }
 
-impl fmt::Display for OutputError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Name => "the name is empty, or holds a line break, `=` or `<`",
-            Self::Delimiter => "the delimiter is empty, holds a line break, or is in the name",
-            Self::DelimiterInValue => "the delimiter is in the value",
-        })
+impl OutputError {
+    const fn message(self) -> lunarlight_said::Message<'static> {
+        match self {
+            Self::Name => messages::output_name(),
+            Self::Delimiter => messages::output_delimiter(),
+            Self::DelimiterInValue => messages::output_delimiter_in_value(),
+        }
     }
 }
+
+lunarlight_said::says!(OutputError);
 
 impl std::error::Error for OutputError {}
 

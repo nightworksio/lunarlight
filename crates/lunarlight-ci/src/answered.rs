@@ -1,0 +1,58 @@
+//! What stands around a refusal of a service a job asks: the status, what
+//! the service said, the limit an answer was read within, and why nothing
+//! answered.
+
+use lunarlight_http::ServiceAnswer;
+use lunarlight_http::base::Fault;
+
+use crate::messages;
+
+/// `what`, with the fault of the address it is about after it, where one is
+/// known.
+pub(crate) fn faulted(
+    what: lunarlight_said::Message<'static>,
+    fault: Option<Fault>,
+) -> lunarlight_said::Message<'static> {
+    match fault {
+        Some(fault) => messages::part_fault(&what, &fault).into_owned(),
+        None => what,
+    }
+}
+
+/// `what`, with what the service answered after it: the status, and what it
+/// said where it said anything.
+pub(crate) fn refused_with(
+    mut what: lunarlight_said::Message<'static>,
+    answer: &ServiceAnswer,
+) -> lunarlight_said::Message<'static> {
+    if let Some(status) = answer.status() {
+        what = messages::part_status(&what, status).into_owned();
+    }
+    match answer.said().filter(|said| !said.as_str().is_empty()) {
+        Some(said) => messages::part_said(&what, said.as_str()).into_owned(),
+        None => what,
+    }
+}
+
+/// `what`, with the limit an answer too long was read within, where it names
+/// one.
+pub(crate) fn limited(
+    what: lunarlight_said::Message<'static>,
+    answer: &ServiceAnswer,
+) -> lunarlight_said::Message<'static> {
+    match answer.most() {
+        Some(most) => messages::part_limit(&what, most).into_owned(),
+        None => what,
+    }
+}
+
+/// `what`, with how far the request got that nothing answered.
+pub(crate) fn unanswered(
+    what: lunarlight_said::Message<'static>,
+    answer: &ServiceAnswer,
+) -> lunarlight_said::Message<'static> {
+    match answer.unanswered_by() {
+        Some(http) => messages::part_unanswered(&what, http).into_owned(),
+        None => what,
+    }
+}

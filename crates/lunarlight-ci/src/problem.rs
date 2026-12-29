@@ -2,10 +2,12 @@
 
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Says;
 
 use crate::command::OutputError;
 use crate::id_token::{IdTokenError, IdTokenKind};
 use crate::job::Unset;
+use crate::messages;
 use crate::results::{ResultsError, ResultsKind};
 use crate::workflow::{UsesError, WorkflowError, WorkflowKind};
 
@@ -14,31 +16,29 @@ use crate::workflow::{UsesError, WorkflowError, WorkflowKind};
 impl Explain for OutputError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Name => "Name the output with no line break, `=` or `<` in it.",
-            Self::Delimiter | Self::DelimiterInValue => {
-                "Draw a new delimiter at random, one line long, as the runner's toolkit does."
-            }
+            Self::Name => messages::explained_output_name(),
+            Self::Delimiter | Self::DelimiterInValue => messages::explained_output_delimiter(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "A step's output could not be written.",
-            "Nothing was written, so no later step reads it.",
-            todo,
+            &messages::explained_output_what(),
+            &messages::explained_output_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 /// The error names the variable, which is no secret, and holds no value.
 impl Explain for Unset {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A variable the job needs is not set.",
-            "Nothing that needs it is done.",
-            "Set the variable for the job, as its CI's documentation says, or run the job where its CI sets it.",
+            &messages::explained_unset_what(),
+            &messages::explained_unset_means(),
+            &messages::explained_unset_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -49,40 +49,34 @@ impl Explain for IdTokenError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
             IdTokenKind::BadToken => return refused(code, self),
-            IdTokenKind::NoCi | IdTokenKind::Unsupported => {
-                "Run the job on a CI that issues ID tokens, or name the variable that holds one."
-            }
+            IdTokenKind::NoCi | IdTokenKind::Unsupported => messages::explained_id_token_other_ci(),
             IdTokenKind::Unnamed | IdTokenKind::NotSet | IdTokenKind::NotGranted => {
-                "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job."
+                messages::explained_id_token_give()
             }
-            IdTokenKind::Address => {
-                "Run the job where the CI's address for ID tokens is https, with no login in it."
-            }
-            IdTokenKind::Audience => {
-                "Ask for the audience the token is made for, or have the CI make it for the one asked."
-            }
-            _ => "Ask again; if the CI answers the same, read what it said.",
+            IdTokenKind::Address => messages::explained_id_token_address(),
+            IdTokenKind::Audience => messages::explained_id_token_audience(),
+            _ => messages::explained_id_token_again(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "The run's ID token could not be had.",
-            "Nothing that takes the token is reached without it.",
-            todo,
+            &messages::explained_id_token_what(),
+            &messages::explained_id_token_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 /// The error holds its kind alone, and nothing of the text.
 impl Explain for UsesError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A uses: names nothing a runner runs.",
-            "The runner refuses the workflow before any of its jobs starts.",
-            "Write it as owner/repository[/path]@ref, https://host/owner/repository[/path]@ref on Forgejo, ./path or docker://image, with no expression.",
+            &messages::explained_uses_what(),
+            &messages::explained_uses_means(),
+            &messages::explained_uses_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -90,16 +84,16 @@ impl Explain for UsesError {
 impl Explain for WorkflowError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            WorkflowKind::Shape => "Write the value at that line in the shape the runner reads.",
-            _ => "Write the file as YAML within the bounds it is read in, each key once.",
+            WorkflowKind::Shape => messages::explained_workflow_shape(),
+            _ => messages::explained_workflow_yaml(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "A workflow could not be read.",
-            "Nothing in it is checked.",
-            todo,
+            &messages::explained_workflow_what(),
+            &messages::explained_workflow_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -113,35 +107,24 @@ impl Explain for ResultsError {
             ResultsKind::Unsaid
             | ResultsKind::Unanswered
             | ResultsKind::TooLong
-            | ResultsKind::Unreachable => {
-                "Whether the service did what it was asked, or holds what it was asked for, is not known."
-            }
-            _ => "Nothing was saved to or restored from the cache, and no artifact was kept.",
+            | ResultsKind::Unreachable => messages::explained_results_unknown(),
+            _ => messages::explained_results_nothing(),
         };
         let todo = match self.reason() {
             ResultsKind::BadToken => return refused(code, self),
-            ResultsKind::NotSet | ResultsKind::NoRun => {
-                "Pass on the ACTIONS_RESULTS_URL and ACTIONS_RUNTIME_TOKEN the runner hands an action."
-            }
-            ResultsKind::Address => {
-                "Reach the results service and its storage at an https address with no login in it."
-            }
-            ResultsKind::Unsaid => {
-                "Look up what the service holds before doing it again; check its toolkit if it answers the same."
-            }
-            _ => {
-                "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same."
-            }
+            ResultsKind::NotSet | ResultsKind::NoRun => messages::explained_results_pass_on(),
+            ResultsKind::Address => messages::explained_results_address(),
+            ResultsKind::Unsaid => messages::explained_results_look_up(),
+            _ => messages::explained_results_again(),
         };
-        Problem::new(code, "The results service could not be asked.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_results_what(), &means, &todo).detailed(self)
     }
 }
 
 /// The problem of a credential `error` refused, as `http` explains one.
-fn refused(code: Code, error: &impl std::fmt::Display) -> Problem {
-    let (what, means, todo) = Credential::EXPLAINED;
-    Problem::new(code, what, means, todo).with_detail(&error.to_string())
+fn refused(code: Code, error: &impl Says) -> Problem {
+    let (what, means, todo) = Credential::explained();
+    Problem::saying(code, &what, &means, &todo).detailed(error)
 }
 
 #[cfg(test)]

@@ -11,9 +11,9 @@
 //! its runner takes what follows `http://` or `https://` up to the first
 //! `/` as the host, and reads the rest as a name.
 
-use std::fmt;
-
 use lunarlight_bytes::is_lower_hex;
+
+use crate::messages;
 
 /// The schemes Forgejo's runner reads an action's whole URL by.
 const SCHEMES: [&str; 2] = ["https://", "http://"];
@@ -332,20 +332,18 @@ impl UsesError {
     }
 }
 
-impl fmt::Display for UsesError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.kind {
-            UsesKind::Empty => "uses names nothing",
-            UsesKind::Expression => {
-                "uses holds an expression, which a runner does not evaluate there"
-            }
-            UsesKind::NoReference => "uses names an action with no ref after an @",
-            UsesKind::Malformed => {
-                "uses is not owner/repository[/path]@ref, https://host/owner/repository[/path]@ref, ./path or docker://image"
-            }
-        })
+impl UsesError {
+    const fn message(self) -> lunarlight_said::Message<'static> {
+        match self.kind {
+            UsesKind::Empty => messages::uses_empty(),
+            UsesKind::Expression => messages::uses_expression(),
+            UsesKind::NoReference => messages::uses_no_reference(),
+            UsesKind::Malformed => messages::uses_malformed(),
+        }
     }
 }
+
+lunarlight_said::says!(UsesError);
 
 impl std::error::Error for UsesError {}
 

@@ -24,10 +24,10 @@
 mod uses;
 mod values;
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Lines};
 use lunarlight_yaml::{Key, Mapping, MergeKeys, Node, Style, Value};
+
+use crate::messages;
 
 /// The bounds a workflow is read within, which `yaml` holds it to.
 pub use lunarlight_yaml::Options;
@@ -838,17 +838,17 @@ impl WorkflowError {
 }
 
 /// `line 3: …`.
-impl fmt::Display for WorkflowError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: ", self.line)?;
-        match self.kind {
-            WorkflowKind::Yaml(kind) => write!(f, "{kind}"),
-            WorkflowKind::Shape => {
-                f.write_str("a value is not in the shape a runner reads a workflow in")
-            }
-        }
+impl WorkflowError {
+    fn message(&self) -> lunarlight_said::Message<'static> {
+        let what = match self.kind {
+            WorkflowKind::Yaml(kind) => lunarlight_said::Message::of(&kind).into_owned(),
+            WorkflowKind::Shape => messages::workflow_shape(),
+        };
+        messages::workflow_line(self.line, &what).into_owned()
     }
 }
+
+lunarlight_said::says!(WorkflowError);
 
 impl std::error::Error for WorkflowError {}
 

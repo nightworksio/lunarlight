@@ -45,7 +45,9 @@ use lunarlight_http::{
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
+use crate::answered::{faulted, limited, refused_with, unanswered};
 use crate::job::Variables;
+use crate::messages;
 
 /// Where the results service is, as the runner hands it to an action.
 pub const RESULTS_URL: &str = "ACTIONS_RESULTS_URL";
@@ -843,65 +845,31 @@ impl From<HttpError> for ResultsError {
     }
 }
 
-impl fmt::Display for ResultsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl ResultsError {
+    fn message(&self) -> lunarlight_said::Message<'static> {
         match self.kind {
-            ResultsKind::NotSet => write!(
-                f,
-                "{RESULTS_URL} or {RUNTIME_TOKEN} is not set; the runner hands them to an action, and a step passes them on"
+            ResultsKind::NotSet => messages::results_not_set(RESULTS_URL, RUNTIME_TOKEN),
+            ResultsKind::BadToken => Credential::refused(),
+            ResultsKind::Address => faulted(
+                self.field
+                    .map_or_else(messages::results_address, messages::results_address_at),
+                self.fault,
             ),
-            ResultsKind::BadToken => f.write_str(Credential::REFUSED),
-            ResultsKind::Address => {
-                match self.field {
-                    Some(field) => {
-                        write!(f, "the address the results service answered as {field}")?;
-                    }
-                    None => f.write_str("the address of the results service")?,
-                }
-                f.write_str(" is refused")?;
-                match self.fault {
-                    Some(fault) => write!(f, ": {fault}"),
-                    None => Ok(()),
-                }
-            }
-            ResultsKind::NoRun => {
-                f.write_str("the runtime token names no run and job for an artifact to belong to")
-            }
-            ResultsKind::Refused => {
-                f.write_str("the results service refused the request")?;
-                if let Some(status) = self.status() {
-                    write!(f, " with {status}")?;
-                }
-                if let Some(said) = self.said().filter(|said| !said.as_str().is_empty()) {
-                    write!(f, ": {said}")?;
-                }
-                Ok(())
-            }
-            ResultsKind::TooLong => write!(
-                f,
-                "the results service answered with more than is read{}",
-                self.answered.clause()
+            ResultsKind::NoRun => messages::results_no_run(),
+            ResultsKind::Refused => refused_with(messages::results_refused(), &self.answered),
+            ResultsKind::TooLong => limited(messages::results_too_long(), &self.answered),
+            ResultsKind::Unanswered => self.field.map_or_else(
+                messages::results_unanswered,
+                messages::results_unanswered_at,
             ),
-            ResultsKind::Unanswered => {
-                f.write_str("the results service answered with what its method does not")?;
-                match self.field {
-                    Some(field) => write!(f, ", at {field}"),
-                    None => Ok(()),
-                }
-            }
-            ResultsKind::Unsaid => f.write_str(
-                "the results service's answer does not say whether it did what it was asked: it holds no readable ok",
-            ),
-            ResultsKind::NotKept => {
-                f.write_str("the results service did not keep what it was asked to")
-            }
-            ResultsKind::Unreachable => match self.answered.unanswered_by() {
-                Some(http) => write!(f, "the results service went unanswered: {http}"),
-                None => f.write_str("the results service went unanswered"),
-            },
+            ResultsKind::Unsaid => messages::results_unsaid(),
+            ResultsKind::NotKept => messages::results_not_kept(),
+            ResultsKind::Unreachable => unanswered(messages::results_unreachable(), &self.answered),
         }
     }
 }
+
+lunarlight_said::says!(ResultsError);
 
 lunarlight_http::answers!(ResultsError.answered:
     status,

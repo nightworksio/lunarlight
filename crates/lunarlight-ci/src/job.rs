@@ -9,6 +9,8 @@ use lunarlight_gitconfig::Remote;
 use lunarlight_http::percent::{self, Kept};
 use serde_json::Value;
 
+use crate::messages;
+
 /// The largest number of a pull request, and the largest attempt, that is
 /// read: the largest integer every language holds exactly, so that every
 /// implementation reads the same numbers.
@@ -126,11 +128,13 @@ impl Unset {
 }
 
 /// `GITHUB_TOKEN is not set`.
-impl fmt::Display for Unset {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} is not set", self.name)
+impl Unset {
+    fn message(&self) -> lunarlight_said::Message<'_> {
+        messages::unset(&self.name)
     }
 }
+
+lunarlight_said::says!(Unset);
 
 impl std::error::Error for Unset {}
 

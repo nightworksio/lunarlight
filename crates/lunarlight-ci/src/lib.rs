@@ -80,10 +80,14 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod answered;
 mod command;
 mod id_token;
 mod job;
 mod log;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 pub mod results;
@@ -101,3 +105,13 @@ pub use id_token::{
 pub use job::{Ci, Job, PullRequest, Unset, Variables, WorkflowRef};
 pub use log::{LogLine, continuing, inert, inert_json, inert_json_within};
 pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why an
+/// output is not written, or an ID token not had into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

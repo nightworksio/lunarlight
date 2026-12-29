@@ -30,7 +30,9 @@ use lunarlight_http::{
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
+use crate::answered::{faulted, limited, refused_with, unanswered};
 use crate::job::{Ci, Variables};
+use crate::messages;
 
 /// The most bytes an ID token is read in. A CI's token is a JWT of a
 /// kilobyte or two; this leaves room for every claim one names, and no
@@ -619,81 +621,42 @@ impl From<HttpError> for IdTokenError {
     }
 }
 
-impl fmt::Display for IdTokenError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl IdTokenError {
+    fn message(&self) -> lunarlight_said::Message<'static> {
+        // Every reason but the two that name no CI is given with one.
         let ci = self.ci.map_or("the CI", Ci::title);
+        let azure = self.ci == Some(Ci::AzurePipelines);
         match self.kind {
-            IdTokenKind::NoCi => {
-                f.write_str("no CI known here runs this job, so it has no ID token")
+            IdTokenKind::NoCi => messages::id_token_no_ci(),
+            IdTokenKind::Unsupported => messages::id_token_unsupported(ci),
+            IdTokenKind::Unnamed if azure => {
+                messages::id_token_unnamed_connection(ci, AZURE_SERVICE_CONNECTION)
             }
-            IdTokenKind::Unsupported => write!(
-                f,
-                "{ci} hands a job no ID token in a way read here; name the variable that holds one"
-            ),
-            IdTokenKind::Unnamed if self.ci == Some(Ci::AzurePipelines) => write!(
-                f,
-                "{ci} makes an ID token for a service connection; name it, or run the step in a task that sets {AZURE_SERVICE_CONNECTION}"
-            ),
-            IdTokenKind::Unnamed => write!(
-                f,
-                "{ci} holds an ID token in the variable the job's id_tokens names; name that variable"
-            ),
-            IdTokenKind::NotSet => write!(f, "{ci} set no variable that holds the ID token"),
-            IdTokenKind::NotGranted if self.ci == Some(Ci::AzurePipelines) => write!(
-                f,
-                "{ci} hands this step no {AZURE_REQUEST_URL} and {AZURE_ACCESS_TOKEN}; map System.AccessToken into the step's environment"
-            ),
-            IdTokenKind::NotGranted => write!(
-                f,
-                "{ci} hands this job no {GITHUB_REQUEST_URL} and {GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions"
-            ),
-            IdTokenKind::BadToken => write!(
-                f,
-                "{}, so no ID token is asked of {ci}",
-                Credential::REFUSED
-            ),
-            IdTokenKind::Address => {
-                write!(f, "{ci} names an address for ID tokens that is refused")?;
-                match self.fault {
-                    Some(fault) => write!(f, ": {fault}"),
-                    None => Ok(()),
-                }
+            IdTokenKind::Unnamed => messages::id_token_unnamed(ci),
+            IdTokenKind::NotSet => messages::id_token_not_set(ci),
+            IdTokenKind::NotGranted if azure => {
+                messages::id_token_not_mapped(ci, AZURE_REQUEST_URL, AZURE_ACCESS_TOKEN)
             }
-            IdTokenKind::Refused => {
-                write!(f, "{ci} refused the request for an ID token")?;
-                if let Some(status) = self.status() {
-                    write!(f, " with {status}")?;
-                }
-                if let Some(said) = self.said().filter(|said| !said.as_str().is_empty()) {
-                    write!(f, ": {said}")?;
-                }
-                Ok(())
+            IdTokenKind::NotGranted => {
+                messages::id_token_not_granted(ci, GITHUB_REQUEST_URL, GITHUB_REQUEST_TOKEN)
             }
-            IdTokenKind::TooLong => write!(
-                f,
-                "{ci} answered the request for an ID token with more than is read{}",
-                self.answered.clause()
-            ),
-            IdTokenKind::Unanswered => {
-                write!(f, "{ci} answered the request for an ID token with no token")
+            IdTokenKind::BadToken => {
+                messages::id_token_bad_token(&Credential::refused(), ci).into_owned()
             }
-            IdTokenKind::Unreadable => write!(
-                f,
-                "the ID token from {ci} is no JWT of at most {MOST_ID_TOKEN_BYTES} bytes"
-            ),
-            IdTokenKind::Audience => {
-                write!(
-                    f,
-                    "the ID token from {ci} is not meant for the audience asked"
-                )
+            IdTokenKind::Address => faulted(messages::id_token_address(ci), self.fault),
+            IdTokenKind::Refused => refused_with(messages::id_token_refused(ci), &self.answered),
+            IdTokenKind::TooLong => limited(messages::id_token_too_long(ci), &self.answered),
+            IdTokenKind::Unanswered => messages::id_token_unanswered(ci),
+            IdTokenKind::Unreadable => messages::id_token_unreadable(ci, MOST_ID_TOKEN_BYTES),
+            IdTokenKind::Audience => messages::id_token_audience(ci),
+            IdTokenKind::Unreachable => {
+                unanswered(messages::id_token_unreachable(), &self.answered)
             }
-            IdTokenKind::Unreachable => match self.answered.unanswered_by() {
-                Some(http) => write!(f, "the request for an ID token went unanswered: {http}"),
-                None => f.write_str("the request for an ID token went unanswered"),
-            },
         }
     }
 }
+
+lunarlight_said::says!(IdTokenError);
 
 lunarlight_http::answers!(IdTokenError.answered:
     status,
