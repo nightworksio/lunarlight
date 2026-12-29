@@ -1,0 +1,129 @@
+{
+  "component": "schema",
+  "case": "model/limits/nesting-of-a-type-written-again-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"c\": {\"properties\": {\"x\": {}}}, \"d\": {\"properties\": {\"e\": {\"$ref\": \"#/properties/c\"}, \"g\": {}}}, \"f\": {\"$ref\": \"#/properties/d\"}}}"
+      ]
+    ],
+    "limits": {
+      "nesting": 6
+    }
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "struct": {
+            "fields": [
+              {
+                "name": "c",
+                "type": {
+                  "inline": {
+                    "struct": {
+                      "fields": [
+                        {
+                          "name": "x",
+                          "type": "any",
+                          "required": false,
+                          "doc": null
+                        }
+                      ],
+                      "rest": "open"
+                    }
+                  }
+                },
+                "required": false,
+                "doc": null
+              },
+              {
+                "name": "d",
+                "type": {
+                  "inline": {
+                    "struct": {
+                      "fields": [
+                        {
+                          "name": "e",
+                          "type": {
+                            "inline": {
+                              "struct": {
+                                "fields": [
+                                  {
+                                    "name": "x",
+                                    "type": "any",
+                                    "required": false,
+                                    "doc": null
+                                  }
+                                ],
+                                "rest": "open"
+                              }
+                            }
+                          },
+                          "required": false,
+                          "doc": null
+                        },
+                        {
+                          "name": "g",
+                          "type": "any",
+                          "required": false,
+                          "doc": null
+                        }
+                      ],
+                      "rest": "open"
+                    }
+                  }
+                },
+                "required": false,
+                "doc": null
+              },
+              {
+                "name": "f",
+                "type": {
+                  "inline": {
+                    "struct": {
+                      "fields": [
+                        {
+                          "name": "e",
+                          "type": {
+                            "inline": {
+                              "struct": {
+                                "fields": [
+                                  {
+                                    "name": "x",
+                                    "type": "any",
+                                    "required": false,
+                                    "doc": null
+                                  }
+                                ],
+                                "rest": "open"
+                              }
+                            }
+                          },
+                          "required": false,
+                          "doc": null
+                        },
+                        {
+                          "name": "g",
+                          "type": "any",
+                          "required": false,
+                          "doc": null
+                        }
+                      ],
+                      "rest": "open"
+                    }
+                  }
+                },
+                "required": false,
+                "doc": null
+              }
+            ],
+            "rest": "open"
+          }
+        }
+      }
+    }
+  }
+}
