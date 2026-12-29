@@ -246,6 +246,10 @@ namespace Lunarlight\Secret {
      * show its redaction, `[REDACTED]` or `[REDACTED:NAME]`; it cannot be serialised, and its value
      * leaves only through {@see Secret::expose()}. Bound to hosts, it holds a request it is
      * written into to them.
+     *
+     * Two secrets are never `==`, whatever they hold: a secret is equal to itself alone. Whether two
+     * hold the same is asked of {@see Secret::sameAs()}, and a presented value of
+     * {@see Secret::matches()}.
      */
     final class Secret implements JsonSerializable, Stringable
     {
