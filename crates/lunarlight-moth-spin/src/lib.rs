@@ -189,9 +189,6 @@ mod notes;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod reading;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
-#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
-mod sent;
-#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod start;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]

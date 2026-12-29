@@ -7,6 +7,7 @@ use std::task::{Context, Poll};
 
 use http::Request;
 use lunarlight_clock::SystemClock;
+use lunarlight_moth::handover::{Received, Sent, Target};
 use lunarlight_moth::{
     App, BodySource, Connection, Level, Limits, Line, Pieces, PolledTimer, Stalled, Taken, Then,
     Unread, Unserved, note_panics, run,
@@ -18,11 +19,10 @@ use wasip2::io::streams::{InputStream, OutputStream, StreamError};
 
 use crate::config::Config;
 use crate::cron::tick;
-use crate::head::Head;
+use crate::head::trusted;
 use crate::host::Host;
 use crate::notes::{self, shipped};
 use crate::reading::{PART, any, asked, went};
-use crate::sent::Sent;
 use crate::start::{configured, runs};
 use crate::until::Until;
 
@@ -148,18 +148,17 @@ where
 {
     let (_host, app) = match started(configure, build, notes) {
         Ok(started) => started,
-        Err(unserved) => return (Sent::unserved(unserved), None),
+        Err(unserved) => return (Sent::from(unserved), None),
     };
-    let head = head_of(request);
-    let is_head = head.is_head();
-    let (parts, _) = match head.request(Vec::new()) {
-        Ok(asked_for) => asked_for.into_parts(),
+    let parts = match received(request).head(&trusted()) {
+        Ok(parts) => parts,
         Err(unreceived) => {
             let line = format!("{}: {unreceived}", Unserved::Unread);
             notes.push(app.host_line(Level::Warning, &line));
-            return (Sent::unserved(Unserved::Unread), None);
+            return (Sent::from(Unserved::Unread), None);
         }
     };
+    let method = parts.method.clone();
     let until = Until::after(app.most_read().within());
     let answer = if app.reads_pieces(&parts) {
         let request = Request::from_parts(parts, Asked::of(request, until));
@@ -181,18 +180,20 @@ where
                 Some(Connection::Body(pieces)) => Some(pieces),
                 _ => None,
             };
-            (Sent::of(response, is_head), Some((app, pieces)))
+            // Spin fails an answer whose body is shorter than its length, as
+            // that of a `HEAD` is.
+            (Sent::answering(&method, response), Some((app, pieces)))
         }
         Err(stalled) => {
             let line = format!("the request was not answered: {stalled}");
             notes.push(app.host_line(Level::Error, &line));
-            (Sent::unserved(Unserved::Waited), None)
+            (Sent::from(Unserved::Waited), None)
         }
     }
 }
 
 /// The head of `request`, as Spin hands it over.
-fn head_of(request: &IncomingRequest) -> Head {
+fn received(request: &IncomingRequest) -> Received {
     use wasip2::http::types::{Method, Scheme};
 
     let method = match request.method() {
@@ -212,13 +213,15 @@ fn head_of(request: &IncomingRequest) -> Head {
         Scheme::Https => "https".to_owned(),
         Scheme::Other(other) => other,
     });
-    Head {
-        method,
+    let target = Target::Parts {
         scheme,
         authority: request.authority(),
-        target: request.path_with_query(),
-        fields: request.headers().entries(),
-    }
+        path_and_query: request.path_with_query(),
+    };
+    let fields = request.headers().entries().into_iter();
+    fields.fold(Received::of(method, target), |received, (name, value)| {
+        received.field(name, value)
+    })
 }
 
 /// The body of `request`, read into `taken` as far as it reads one, or why
@@ -338,7 +341,7 @@ fn send(
     let Ok(stream) = body.write() else {
         return Ok(());
     };
-    write(&stream, &sent.body, until)?;
+    write(&stream, sent.body.as_deref().unwrap_or_default(), until)?;
     if let Some(pieces) = pieces {
         let mut writing = pieces.writing(PolledTimer(SystemClock));
         loop {
