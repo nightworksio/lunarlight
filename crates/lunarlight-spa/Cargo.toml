@@ -23,6 +23,9 @@ lunarlight-encoding.workspace = true
 # The policy, the conditions, the ranges, the codings and the path templates.
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# The list of a build read as a stranger's JSON is: with each key of an
+# object once, and each struct from an object alone.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # The page read as a browser's tokenizer reads it, so that the text of an
 # inline script is the text a browser hashes.
 lunarlight-xml = { workspace = true, features = ["html"] }
