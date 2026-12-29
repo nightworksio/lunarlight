@@ -9,6 +9,7 @@ use lunarlight_forge::{
 };
 use lunarlight_http::Http;
 use lunarlight_problem::{Code, Problem};
+use lunarlight_said::Sentence;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -19,6 +20,8 @@ use super::explain::{
     ASK_LIMITED, ASK_MISSING, ASK_REFUSED, ASK_TOO_LONG, ASK_UNREADABLE, answered, missing,
     refused, unanswered, unasked, usage, waiting,
 };
+
+use crate::messages;
 
 /// What `call` is answered by its forge.
 ///
@@ -38,12 +41,20 @@ pub(super) async fn answer<H: Http>(
         OfForge::Releases => listed(run(repository.releases(), http).await, release),
         OfForge::Release => {
             let reading = repository.release(name).map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "release", release)
+            one(
+                run(reading, http).await,
+                messages::explained_missing_release(),
+                release,
+            )
         }
         OfForge::Tags => listed(run(repository.tags(), http).await, tag),
         OfForge::Tag => {
             let reading = repository.tag(name).map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "tag", tag)
+            one(
+                run(reading, http).await,
+                messages::explained_missing_tag(),
+                tag,
+            )
         }
         OfForge::Commits => {
             let reading = repository
@@ -53,21 +64,33 @@ pub(super) async fn answer<H: Http>(
         }
         OfForge::Commit => {
             let reading = repository.commit(name).map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "commit", commit)
+            one(
+                run(reading, http).await,
+                messages::explained_missing_commit(),
+                commit,
+            )
         }
         OfForge::Issues => listed(run(repository.issues(which(call)?), http).await, issue),
         OfForge::Issue => {
             let reading = repository
                 .issue(numbered(name)?)
                 .map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "issue", issue)
+            one(
+                run(reading, http).await,
+                messages::explained_missing_issue(),
+                issue,
+            )
         }
         OfForge::Pulls => listed(run(repository.pulls(which(call)?), http).await, pull),
         OfForge::Pull => {
             let reading = repository
                 .pull(numbered(name)?)
                 .map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "pull request", pull)
+            one(
+                run(reading, http).await,
+                messages::explained_missing_pull(),
+                pull,
+            )
         }
         OfForge::Checks => {
             let reading = repository.checks(name).map_err(|error| unasked(&error))?;
@@ -77,15 +100,21 @@ pub(super) async fn answer<H: Http>(
             let reading = repository
                 .file_at(name, call.one(REF))
                 .map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "file", file)
+            one(
+                run(reading, http).await,
+                messages::explained_missing_file(),
+                file,
+            )
         }
         OfForge::Compare => {
             let reading = repository
                 .compare(name, call.word(3))
                 .map_err(|error| unasked(&error))?;
-            one(run(reading, http).await, "base or head", |compared| {
-                json!(compared)
-            })
+            one(
+                run(reading, http).await,
+                messages::explained_missing_compared(),
+                |compared| json!(compared),
+            )
         }
     }
 }
@@ -96,8 +125,8 @@ pub(super) fn repository(
     call: &Call,
     secret: Option<&Secret<String>>,
 ) -> Result<Repository, Problem> {
-    let forge = Forge::named(call.word(0))
-        .ok_or_else(|| usage("A forge is `github`, `gitlab` or `forgejo`."))?;
+    let forge =
+        Forge::named(call.word(0)).ok_or_else(|| usage(&messages::explained_usage_forge()))?;
     let base = call.one(API).unwrap_or(public_api(forge));
     let api = if call.has(INSIDE) {
         Api::at_allowing_http(forge, base)
@@ -132,13 +161,13 @@ fn which(call: &Call) -> Result<Which, Problem> {
     match call.one(STATE) {
         None | Some("open") => Ok(Which::Open),
         Some("all") => Ok(Which::All),
-        Some(_) => Err(usage(format!("`{STATE}` is `open` or `all`."))),
+        Some(_) => Err(usage(&messages::explained_usage_state())),
     }
 }
 
 /// `text` as the number of an issue or a pull request.
 fn numbered(text: &str) -> Result<u64, Problem> {
-    number(text).ok_or_else(|| usage("An issue and a pull request are named by their number."))
+    number(text).ok_or_else(|| usage(&messages::explained_usage_number()))
 }
 
 /// A listing, each item as `each` shows it, and whether it is all there is.
@@ -147,7 +176,7 @@ fn listed<T>(
     each: fn(&T) -> Value,
 ) -> Result<Value, Problem> {
     let found = found.map_err(|error| told(&error))?;
-    let found = found.ok_or_else(|| missing("repository or commit"))?;
+    let found = found.ok_or_else(|| missing(&messages::explained_missing_listing()))?;
     Ok(json!({
         "whole": found.whole(),
         "total": found.total(),
@@ -158,11 +187,11 @@ fn listed<T>(
 /// One thing, as `shown` shows it, or that there is no such `what`.
 fn one<T>(
     found: Result<Option<T>, Error>,
-    what: &str,
+    what: Sentence<'static>,
     shown: fn(&T) -> Value,
 ) -> Result<Value, Problem> {
     let found = found.map_err(|error| told(&error))?;
-    found.as_ref().map(shown).ok_or_else(|| missing(what))
+    found.as_ref().map(shown).ok_or_else(|| missing(&what))
 }
 
 /// `at` as RFC 3339 writes it, where it is known.

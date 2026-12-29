@@ -5,6 +5,8 @@ use lunarlight_problem::Problem;
 
 use super::explain::usage;
 
+use crate::messages;
+
 /// Where a service's API is.
 pub(super) const API: &str = "--api";
 /// A host of the caller's own a request may lead to.
@@ -376,7 +378,7 @@ impl Call {
                 let option = option(argument, question)?;
                 let name = option.name;
                 if !option.repeats && options.iter().any(|(given, _)| *given == name) {
-                    return Err(usage(format!("`{name}` is given twice.")));
+                    return Err(usage(&messages::explained_call_twice(name)));
                 }
                 let value = if option.valued {
                     // One whose value was left out does not take the option
@@ -386,7 +388,7 @@ impl Call {
                         .filter(|value| !value.is_empty() && !value.starts_with("--"));
                     value
                         .cloned()
-                        .ok_or_else(|| usage(format!("`{name}` needs a value.")))?
+                        .ok_or_else(|| usage(&messages::explained_call_value(name)))?
                 } else {
                     String::new()
                 };
@@ -396,10 +398,9 @@ impl Call {
             }
         }
         if words.len() != question.words {
-            return Err(usage(format!(
-                "`{}` takes another number of words than it was given, which is {}.",
-                question.named(),
-                question.words
+            return Err(usage(&messages::explained_call_words(
+                &question.named(),
+                question.words,
             )));
         }
         Ok(Self {
@@ -451,7 +452,7 @@ impl Call {
         let count = number(value).and_then(|count| usize::try_from(count).ok());
         match count {
             Some(count) if (1..=most).contains(&count) => Ok(Some(count)),
-            _ => Err(usage(format!("`{name}` is a number from 1 to {most}."))),
+            _ => Err(usage(&messages::explained_call_count(name, most))),
         }
     }
 }
@@ -491,9 +492,9 @@ fn asked(engine: Option<&String>, name: Option<&String>) -> Result<&'static Ques
         )
         .map(str::to_owned),
     };
-    Err(usage(match meant {
-        Some(meant) => format!("There is no such question; `{meant}` is the nearest."),
-        None => "There is no such question.".to_owned(),
+    Err(usage(&match &meant {
+        Some(meant) => messages::explained_call_nearest(meant),
+        None => messages::explained_call_question(),
     }))
 }
 
@@ -503,25 +504,22 @@ fn option(argument: &str, question: &Question) -> Result<&'static Given, Problem
         return if question.takes(option.name) {
             Ok(option)
         } else {
-            Err(usage(format!(
-                "`{}` says nothing to `{}`.",
+            Err(usage(&messages::explained_call_unrelated(
                 option.name,
-                question.named()
+                &question.named(),
             )))
         };
     }
     if argument.starts_with("--token") || argument.starts_with("--password") {
-        return Err(usage(format!(
-            "A credential is never an argument, which every process here can read: name its variable with `{TOKEN_ENV}`, or hand it over with `{TOKEN_STDIN}`."
-        )));
+        return Err(usage(&messages::explained_call_credential()));
     }
     let known = OPTIONS
         .iter()
         .map(|option| option.name)
         .filter(|name| question.takes(name));
-    Err(usage(match nearest(argument, known, Budget::STANDARD) {
-        Some(meant) => format!("An option is none of this command's; `{meant}` is the nearest."),
-        None => "An option is none of this command's. Its value is an argument of its own, after a space.".to_owned(),
+    Err(usage(&match nearest(argument, known, Budget::STANDARD) {
+        Some(meant) => messages::explained_call_option_nearest(meant),
+        None => messages::explained_call_option(),
     }))
 }
 

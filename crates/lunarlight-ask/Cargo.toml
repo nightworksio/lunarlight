@@ -50,6 +50,8 @@ lunarlight-named.workspace = true
 lunarlight-oci.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-registry.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The credential, read from the environment or the standard input.
 lunarlight-secret.workspace = true
 lunarlight-version.workspace = true

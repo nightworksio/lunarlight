@@ -8,6 +8,7 @@ use lunarlight_registry::{
     Answered, Api, Elsewhere, Error, Kind, Limits, Listed, MOST_PAGE, Registry, Release, Releases,
     run,
 };
+use lunarlight_said::Sentence;
 use lunarlight_secret::{Secret, withheld::Quoted};
 use serde_json::{Value, json};
 
@@ -16,6 +17,8 @@ use super::explain::{
     ASK_LIMITED, ASK_REFUSED, ASK_TOO_LONG, ASK_UNREADABLE, answered, missing, refused, unanswered,
     unasked, usage, waiting,
 };
+
+use crate::messages;
 
 /// The pages of versions read where the caller says no other: a thousand
 /// versions, which few packages have.
@@ -33,9 +36,8 @@ pub(super) async fn answer<H: Http>(
     secret: Option<&Secret<String>>,
     http: &H,
 ) -> Result<Value, Problem> {
-    let registry = Registry::named(call.word(0)).ok_or_else(|| {
-        usage("A registry is `npm`, `crates-io`, `packagist`, `pypi` or `docker-hub`.")
-    })?;
+    let registry = Registry::named(call.word(0))
+        .ok_or_else(|| usage(&messages::explained_usage_registry()))?;
     let api = api(call, registry, secret)?;
     match asked {
         OfPackage::Versions => {
@@ -44,7 +46,7 @@ pub(super) async fn answer<H: Http>(
             // the most the limits take.
             let reading = package.versions().since(Timestamp::MIN);
             let found = run(reading, http).await.map_err(|error| told(&error))?;
-            let releases = present(found, "package")?;
+            let releases = present(found, &messages::explained_missing_package())?;
             Ok(versions(call, package.name(), registry, &releases))
         }
         OfPackage::Packages => {
@@ -52,7 +54,7 @@ pub(super) async fn answer<H: Http>(
                 .namespace(call.word(1))
                 .map_err(|error| unasked(&error))?;
             let found = run(reading, http).await.map_err(|error| told(&error))?;
-            let packages = present(found, "namespace")?;
+            let packages = present(found, &messages::explained_missing_namespace())?;
             Ok(json!({
                 "registry": registry.name(),
                 "whole": packages.whole(),
@@ -102,7 +104,7 @@ fn limits(registry: Registry, most: Option<usize>) -> Limits {
 }
 
 /// What was found, where it was.
-fn present<T>(found: Answered<T>, what: &str) -> Result<T, Problem> {
+fn present<T>(found: Answered<T>, what: &Sentence<'_>) -> Result<T, Problem> {
     found.found().ok_or_else(|| missing(what))
 }
 

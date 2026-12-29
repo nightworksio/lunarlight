@@ -185,7 +185,7 @@ fn a_credential_is_taken_out_of_a_service_s_names_and_of_every_depth() {
 fn a_credential_cut_short_is_in_no_problem() {
     let secret: Secret<String> = Secret::new("let-me-in");
     let kept = |said: &str| {
-        let problem = explain::usage("no").with_detail(said);
+        let problem = explain::usage(&messages::explained_call_question()).with_detail(said);
         let kept = credential::kept_out(problem, Some(&secret));
         kept.detail().map(str::to_owned)
     };
@@ -198,9 +198,12 @@ fn a_credential_cut_short_is_in_no_problem() {
     ] {
         assert_eq!(kept(said).as_deref(), Some(shown));
     }
-    let silent = credential::kept_out(explain::usage("no"), Some(&secret));
+    let silent = credential::kept_out(
+        explain::usage(&messages::explained_call_question()),
+        Some(&secret),
+    );
     assert_eq!(silent.detail(), None);
-    let unasked = explain::usage("no").with_detail("let-me");
+    let unasked = explain::usage(&messages::explained_call_question()).with_detail("let-me");
     assert_eq!(credential::kept_out(unasked.clone(), None), unasked);
 }
 
@@ -335,4 +338,59 @@ fn an_input_that_cannot_be_read_or_is_no_text_is_told() {
         (binary.kind(), binary.what()),
         ("ASK_USAGE", "The standard input is not text.")
     );
+}
+
+/// Each problem says its three sentences as messages, by an id a client
+/// says in its own language, the arguments with them.
+#[test]
+fn each_problem_says_its_sentences_by_their_ids() {
+    let ids = |problem: &Problem| {
+        let said = problem.said().unwrap();
+        [said.what(), said.means(), said.todo()].map(|said| said.id().to_owned())
+    };
+    assert_eq!(
+        ids(&explain::usage(&messages::explained_call_twice("--most"))),
+        [
+            "ask.explained.call.twice",
+            "ask.explained.usage.means",
+            "ask.explained.usage.todo",
+        ]
+    );
+    assert_eq!(
+        explain::usage(&messages::explained_call_count("--most", 1000_usize))
+            .said()
+            .unwrap()
+            .what()
+            .json(),
+        r#"{"id":"ask.explained.call.count","arguments":{"option":"--most","most":1000}}"#
+    );
+    assert_eq!(
+        ids(&explain::missing(&messages::explained_missing_pull())),
+        [
+            "ask.explained.missing.pull",
+            "ask.explained.missing.means",
+            "ask.explained.missing.todo",
+        ]
+    );
+    assert_eq!(
+        ids(&explain::late()),
+        [
+            "ask.explained.late.what",
+            "ask.explained.late.means",
+            "ask.explained.late.todo",
+        ]
+    );
+    let failed = explain::failed(
+        &messages::explained_failed_input(),
+        &io::Error::other("closed"),
+    );
+    assert_eq!(
+        ids(&failed),
+        [
+            "ask.explained.failed.input",
+            "ask.explained.failed.means",
+            "ask.explained.failed.todo",
+        ]
+    );
+    assert_eq!(failed.detail(), Some("closed"));
 }
