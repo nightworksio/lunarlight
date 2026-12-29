@@ -1,8 +1,8 @@
 # lunarlight-daemon-std
 
-Layer 3, edges: a program kept running by the manager of this machine:
-`lunarlight-daemon`'s port over `systemctl`, `launchctl` and `schtasks`,
-and which of them this machine has.
+Layer 3, edges, adapter: a program kept running by the manager of this
+machine: `lunarlight-daemon`'s port over `systemctl`, `launchctl` and
+`schtasks`, and which of them this machine has.
 
 - `installer` is what installs, asks after and removes a program here,
   for one owner and one `Scope`: it finds the
