@@ -17,7 +17,7 @@ import {
     readCoded,
 } from '@nightworksio/lunarlight-crypto';
 
-import { agree, half, imported, privateKey, publicKey, takes, throwing } from './agreement.ts';
+import { agree, half, imported, privateOf, publicKey, takes, throwing } from './agreement.ts';
 import { drawnUntil } from './drawing.ts';
 
 /** The bytes of a salt and of a tag. */
@@ -223,8 +223,7 @@ export async function openPush(
     auth: AuthSecret,
     sealed: Bytes,
 ): Promise<Bytes> {
-    const ours =
-        (await privateKey(key.exposeBytes())) ?? throwing(new CryptoError('refused', key.name()));
+    const ours = (await privateOf(key)) ?? throwing(new CryptoError('refused', key.name()));
     const browser = await half(ours);
     const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
     // The header is read from a copy, so a caller that changes `sealed` while it is opened changes
