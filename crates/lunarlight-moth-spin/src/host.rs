@@ -157,8 +157,10 @@ impl Host {
     /// alone unless [`queue`](Self::queue) was asked for as well. It is asked
     /// for once for each store, as each it hands out is polled.
     ///
-    /// Each poll reads every message that waits there, so it is for a queue of
-    /// hundreds, as `lunarlight_queue`'s `KvQueue` says.
+    /// Spin answers the names of a store's keys all at once, so each poll reads
+    /// every name the store holds in one call. Of the values it reads those of
+    /// the messages it claims and a batch it looks over, as `lunarlight_queue`'s
+    /// `KvQueue` says.
     ///
     /// # Errors
     ///
