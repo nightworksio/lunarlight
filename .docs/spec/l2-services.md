@@ -440,7 +440,9 @@ one that speaks to GitHub, GitLab and Forgejo in
   an answer too long (with the limit that held, `Error::most`), too deep
   or malformed. A provider's own words tell the kind first, and its
   status and headers, read as `lunarlight-http`'s `Refusal` reads them,
-  where none is known. What an error quotes is withheld and bounded, and the place of an answer off its schema is made
+  where none is known. Bedrock's word is its error, named as
+  `aws::protocol::error_name` names one, and any of `aws`'s throttled
+  names is a rate limit. What an error quotes is withheld and bounded, and the place of an answer off its schema is made
   only of the schema's property names and indexes, never a key the model
   wrote.
 - A schema is refused where one value could be tried against more than

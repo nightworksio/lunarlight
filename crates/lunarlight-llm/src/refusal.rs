@@ -4,7 +4,8 @@
 //! and an `error_code` beside it, `OpenAI` and the chat servers by
 //! `error.type` and `error.code`, Gemini by the gRPC `status` and the
 //! `reason` of its details, Bedrock by the exception it names in
-//! `x-amzn-ErrorType`, and `TypeSafe` by its `detail`, a sentence, an object
+//! `x-amzn-ErrorType` or its body, read as `aws`'s protocol reads one,
+//! and `TypeSafe` by its `detail`, a sentence, an object
 //! or a list of what failed to validate. The status alone does not tell them apart: a 429 is
 //! a rate limit to every provider but a spent budget to `OpenAI` and
 //! Anthropic, and the one asks for a wait where the other asks for money;
@@ -25,6 +26,7 @@
 
 use std::time::Duration;
 
+use lunarlight_aws::protocol::{error_name, throttled};
 use lunarlight_http::{Refusal, Response};
 use serde_json::Value;
 
@@ -69,13 +71,13 @@ const OVERLOADED: [&str; 5] = [
     "ModelNotReadyException",
 ];
 
-/// The words that say a rate limit was reached.
-const RATE_LIMITED: [&str; 6] = [
+/// The words that say a rate limit was reached, besides AWS's throttled
+/// errors, which `aws`'s protocol names.
+const RATE_LIMITED: [&str; 5] = [
     "rate_limit_error",
     "rate_limit_exceeded",
     "slow_down",
     "RESOURCE_EXHAUSTED",
-    "ThrottlingException",
     "ServiceQuotaExceededException",
 ];
 
@@ -159,7 +161,7 @@ fn told(body: &Value) -> Told {
             told.words.push(word.to_owned());
         }
     }
-    for key in ["type", "code", "status", "__type"] {
+    for key in ["type", "code", "status"] {
         if let Some(word) = inner
             .get(key)
             .and_then(Value::as_str)
@@ -219,11 +221,9 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
         .ok()
         .and_then(|text| json(text, limits).ok());
     let mut told = read.as_ref().map(told).unwrap_or_default();
-    if let Some(named) = response.headers.get("x-amzn-errortype") {
-        let named = named.expose();
-        let word = named.split(':').next().unwrap_or_default();
-        told.words.push(word.to_owned());
-    }
+    let aws = error_name(response);
+    let busy = aws.as_deref().is_some_and(throttled);
+    told.words.extend(aws);
     let said = match &told.message {
         Some(message) => quoted(message, limits),
         None if read.is_none() => quoted(&String::from_utf8_lossy(body), limits),
@@ -241,7 +241,7 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
         Kind::Unauthorized
     } else if code == OVERLOADED_STATUS || by(Refusal::Overloaded) || told.names(&OVERLOADED) {
         Kind::Overloaded
-    } else if by(Refusal::RateLimited) || told.names(&RATE_LIMITED) {
+    } else if by(Refusal::RateLimited) || busy || told.names(&RATE_LIMITED) {
         Kind::RateLimited
     } else if by(Refusal::TooLarge)
         || told.names(&TOO_LONG)
