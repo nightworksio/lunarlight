@@ -1,7 +1,7 @@
 # lunarlight-bundle
 
-A crate for the browser made into the files that are served, as one
-command, `lunarlight-bundle`.
+Tools, host: a crate for the browser made into the files that are served,
+as one command, `lunarlight-bundle`.
 
 What stands between `cargo build` and a page that runs is the same for
 every app: the module bound and shrunk, each file named by what it holds
