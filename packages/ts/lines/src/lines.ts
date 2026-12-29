@@ -95,7 +95,7 @@ export class Lines {
     lineOf(offset: number): number {
         let [low, high] = [0, this.#starts.length];
         while (low < high) {
-            const middle = (low + high) >>> 1;
+            const middle = Math.floor((low + high) / 2);
             if (Number(this.#starts[middle]) <= offset) {
                 low = middle + 1;
             } else {
