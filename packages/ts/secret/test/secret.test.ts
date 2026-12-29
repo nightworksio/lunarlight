@@ -12,6 +12,7 @@ import {
     STAND_IN,
     Secret,
     SecretText,
+    type Secrets,
     WHOLE_WORDS,
     inspectedAs,
     redaction,
@@ -390,4 +391,13 @@ test('a type of any package is inspected as its name and the view it gives of it
     expect(shown).toBe(`Held { kind: 'held', value: '${REDACTED}' }`);
     expect(inspect({ inner: new Held() })).toContain('Held {');
     expect(shown).not.toContain(VALUE);
+});
+
+test('a port of secrets is asked by name and answers the secret of the name', async () => {
+    const secrets: Secrets = {
+        get: (name) => Promise.resolve(Secret.named(name, 'hunter2')),
+    };
+    const token = await secrets.get('TOKEN');
+    expect(token.name).toBe('TOKEN');
+    expect(`${token}`).toBe('[REDACTED:TOKEN]');
 });
