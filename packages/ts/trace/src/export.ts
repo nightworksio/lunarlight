@@ -1,6 +1,6 @@
 // Where spans, metrics and log records are sent, the request that sends them, and what came of it.
 
-import { jsonMembers, jsonObject, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonMembers, jsonUnique, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type HttpRequest,
     type HttpResponse,
@@ -379,10 +379,11 @@ export function settled(signal: Signal, records: number, answer: HttpResponse | 
  * How many records a collector's answer in JSON says it did not take: its `partialSuccess`'s count
  * of those rejected, a number written as an integer or one in a string, as proto3's JSON writes it;
  * none where it says nothing that can be read, or a count past what 64 bits hold. The answer is read
- * as serde_json reads it, so that a count written `5.0` or `1e2` says none in every language.
+ * as the Rust crate reads it, so that a count written `5.0` or `1e2` says none in every language,
+ * and so does an answer that names a member twice, as another reader may keep the other of the two.
  */
 function jsonRejected(signal: Signal, body: Uint8Array): bigint {
-    const partial = jsonMembers(jsonObject(body, true)?.['partialSuccess']);
+    const partial = jsonMembers(jsonUnique(body, true)?.['partialSuccess']);
     const rejected = partial?.[rejectedOf(signal)];
     let count = 0n;
     if (typeof rejected === 'bigint') {
