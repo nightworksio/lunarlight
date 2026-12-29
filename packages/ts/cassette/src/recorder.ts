@@ -135,8 +135,9 @@ export class Recorder {
         const took = this.#clock.now().getTime() - began.getTime();
         let latencyMs: number | undefined;
         if (this.#timing) {
-            // A clock that went back took no time.
-            latencyMs = took <= LONGEST ? Math.max(took, 0) : 0;
+            // A clock that went back took no time, and one past what the field holds took the
+            // longest it holds.
+            latencyMs = Math.min(Math.max(took, 0), LONGEST);
         }
         return { request, answer, latencyMs };
     }
