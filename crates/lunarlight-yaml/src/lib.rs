@@ -208,6 +208,7 @@
 mod document;
 pub mod edit;
 mod error;
+mod file;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
@@ -221,7 +222,9 @@ mod scalar;
 mod tables;
 
 pub use document::{Document, Key, Mapping, Node, Sequence, Style, Value};
+pub use edit::Scalar;
 pub use error::{Error, Kind};
+pub use file::Yaml;
 pub use options::{Limits, MergeKeys, Options, Quoting};
 pub use read::{read, read_all};
 

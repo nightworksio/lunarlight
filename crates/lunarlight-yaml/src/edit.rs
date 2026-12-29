@@ -61,7 +61,7 @@ use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
 use crate::read::{held, own};
-use crate::{Error, Kind, Options, Quoting, read};
+use crate::{Document, Error, Kind, Options, Quoting, Yaml, read};
 
 mod block;
 mod events;
@@ -70,6 +70,7 @@ mod spell;
 
 use events::{Read, but, events, holds, keyed};
 
+pub(crate) use items::{added as added_item, removed as removed_item};
 pub use items::{insert_at, push, remove_at};
 
 /// A value written at a path.
@@ -128,7 +129,9 @@ pub fn set(
     value: Scalar<'_>,
     options: &Options,
 ) -> Result<String, Error> {
-    edit(text, path, value, options, false)
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.set(path, value)?;
+    Ok(yaml.text().to_owned())
 }
 
 /// `text` with the scalar `path` names written as `value`, as [`set`]
@@ -151,21 +154,28 @@ pub fn put(
     value: Scalar<'_>,
     options: &Options,
 ) -> Result<String, Error> {
-    edit(text, path, value, options, true)
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.put(path, value)?;
+    Ok(yaml.text().to_owned())
 }
 
-fn edit(
+/// `text`, which holds a document where `document` says so, with the
+/// scalar `path` names written as `value`, and, where it `adds`, the keys
+/// on the way that a block mapping does not have added; and the document
+/// the text it writes reads as. A text that holds no document is given
+/// one, a mapping of the keys of `path`.
+///
+/// # Errors
+///
+/// As [`Yaml::set`] and [`Yaml::put`] say.
+pub(crate) fn edited(
     text: &str,
+    document: bool,
     path: &[&str],
     value: Scalar<'_>,
     options: &Options,
     adds: bool,
-) -> Result<String, Error> {
-    let document = match read(text, options) {
-        Ok(_) => true,
-        Err(error) if adds && error.reason() == Kind::Empty && !path.is_empty() => false,
-        Err(error) => return Err(error),
-    };
+) -> Result<(String, Document), Error> {
     let old = events(text);
     let (written, change) = if document {
         match walk(text, &old, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
@@ -209,8 +219,9 @@ fn edit(
         within(text, path, &place, options)?;
         (added(text, &place, path, value, options), Change::Document)
     };
-    read(&written, options)?;
-    checked(text, &old, written, &change, path, value, options.quoting)
+    let document = read(&written, options)?;
+    let written = checked(text, &old, written, &change, path, value, options.quoting)?;
+    Ok((written, document))
 }
 
 /// What an edit writes in place of the events of a text.
@@ -627,7 +638,7 @@ fn ended(open: &mut [Frame], end: usize) {
 /// The index `step` names: decimal digits without a leading zero. A number too
 /// large to be held is the largest there is, as no sequence has an item at
 /// either.
-fn index(step: &str) -> Option<usize> {
+pub(crate) fn index(step: &str) -> Option<usize> {
     let first = step.bytes().next()?;
     let digits = step.bytes().all(|byte| byte.is_ascii_digit());
     let leading = first == b'0' && step.len() > 1;
