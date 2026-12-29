@@ -1,5 +1,5 @@
-//! What a script asks of image registries, package registries, versions and
-//! forges, as one command, `lunarlight-ask`.
+//! Tools, host: what a script asks of image registries, package registries,
+//! versions and forges, as one command, `lunarlight-ask`.
 //!
 //! A script wants the tags of an image, the highest version of a package,
 //! which of two versions is the later, or the releases of a repository. In
