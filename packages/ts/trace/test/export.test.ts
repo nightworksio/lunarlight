@@ -198,6 +198,11 @@ test('a collector’s answer is read in the encoding it says it is written in', 
         ]);
     }
     expect(json('{"partialSuccess":{"rejectedLogRecords":1}}')).toEqual([2, expect.anything()]);
+    // Of two counts another reader may keep the other, so neither is read.
+    expect(json('{"partialSuccess":{"rejectedSpans":1,"rejectedSpans":2}}')).toEqual([
+        2,
+        expect.anything(),
+    ]);
     expect(json('{"partialSuccess":[]}')).toEqual([2, expect.anything()]);
     expect(json('nothing')).toEqual([2, expect.anything()]);
     expect(taken().settle(response([], new Uint8Array([0xff])))).toEqual([2, expect.anything()]);
